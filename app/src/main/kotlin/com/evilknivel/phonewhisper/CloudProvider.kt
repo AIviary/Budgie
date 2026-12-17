@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 enum class CloudProvider(val label: String, val keyPref: String) {
     OPENAI("OpenAI", "api_key"),
     OPENROUTER("OpenRouter", "openrouter_api_key"),
+    /** Claude through the Anthropic Messages API; AI cleanup only (it doesn't transcribe audio). */
+    ANTHROPIC("Anthropic (Claude)", "anthropic_api_key"),
     /** Any OpenAI-compatible server (Groq, a self-hosted Whisper server, ...) at the `custom_base_url` pref. */
     CUSTOM("Custom (OpenAI-compatible)", "custom_api_key");
 
@@ -36,6 +38,7 @@ data class CloudTarget(
 fun defaultBaseUrl(provider: CloudProvider) = when (provider) {
     CloudProvider.OPENAI -> "https://api.openai.com/v1"
     CloudProvider.OPENROUTER -> OpenRouter.BASE_URL
+    CloudProvider.ANTHROPIC -> "https://api.anthropic.com/v1"
     CloudProvider.CUSTOM -> ""
 }
 
@@ -103,11 +106,13 @@ enum class CloudTask(
         modelPrefs = mapOf(
             CloudProvider.OPENAI to "openai_post_processing_model",
             CloudProvider.OPENROUTER to "openrouter_post_processing_model",
+            CloudProvider.ANTHROPIC to "anthropic_post_processing_model",
             CloudProvider.CUSTOM to "custom_post_processing_model",
         ),
         defaults = mapOf(
             CloudProvider.OPENAI to "gpt-4o-mini",
             CloudProvider.OPENROUTER to "openai/gpt-4o-mini",
+            CloudProvider.ANTHROPIC to "claude-haiku-5-5",
             CloudProvider.CUSTOM to "gpt-4o-mini",
         ),
         presets = mapOf(
@@ -117,9 +122,13 @@ enum class CloudTask(
                 "openai/gpt-4.1-mini",
                 "google/gemini-2.5-flash-lite",
             ),
+            CloudProvider.ANTHROPIC to listOf("claude-haiku-5-5", "claude-sonnet-5-5"),
             CloudProvider.CUSTOM to listOf("gpt-4o-mini"),
         ),
     );
+
+    /** The providers that can do this task, in display order. */
+    val providers: List<CloudProvider> get() = CloudProvider.entries.filter { it in modelPrefs }
 
     fun modelPref(provider: CloudProvider) = modelPrefs.getValue(provider)
     fun defaultModel(provider: CloudProvider) = defaults.getValue(provider)
@@ -127,7 +136,8 @@ enum class CloudTask(
 }
 
 fun SharedPreferences.cloudTarget(task: CloudTask): CloudTarget {
-    val provider = CloudProvider.from(getString(task.providerPref, null))
+    val provider = CloudProvider.from(getString(task.providerPref, null)).takeIf { it in task.providers }
+        ?: CloudProvider.OPENAI
     val model = getString(task.modelPref(provider), null)?.trim()
         ?.takeIf { it.isNotEmpty() } ?: task.defaultModel(provider)
     val baseUrl = if (provider == CloudProvider.CUSTOM) normalizeBaseUrl(getString(CUSTOM_BASE_URL_PREF, "").orEmpty())
@@ -135,14 +145,26 @@ fun SharedPreferences.cloudTarget(task: CloudTask): CloudTarget {
     return CloudTarget(provider, getString(provider.keyPref, "") ?: "", model, baseUrl)
 }
 
-/** `Authorization: Bearer` only when there is a key; custom servers may run without one. */
-fun okhttp3.Request.Builder.auth(target: CloudTarget): okhttp3.Request.Builder =
-    if (target.apiKey.isBlank()) this else header("Authorization", "Bearer ${target.apiKey}")
+/**
+ * `Authorization: Bearer` only when there is a key; custom servers may run without one.
+ * Anthropic takes the key as `x-api-key` and needs the API version.
+ */
+fun okhttp3.Request.Builder.auth(target: CloudTarget): okhttp3.Request.Builder = when {
+    target.provider == CloudProvider.ANTHROPIC ->
+        header("x-api-key", target.apiKey).header("anthropic-version", ANTHROPIC_VERSION)
+    target.apiKey.isBlank() -> this
+    else -> header("Authorization", "Bearer ${target.apiKey}")
+}
+
+const val ANTHROPIC_VERSION = "2026-10-21"
 
 fun SharedPreferences.transcriptionTarget() = cloudTarget(CloudTask.TRANSCRIPTION)
 fun SharedPreferences.postProcessingTarget() = cloudTarget(CloudTask.POST_PROCESSING)
 
-/** Error message from an OpenAI-style error body (`{"error": {"message": ...}}`), else `HTTP <code>`. */
+/**
+ * Error message from an OpenAI-style (`{"error": {"message": ...}}`) or Anthropic-style
+ * (`{"type": "error", "error": {"message": ...}}`) error body, else `HTTP <code>`.
+ */
 fun apiErrorMessage(code: Int, body: String): String =
     runCatching { org.json.JSONObject(body).getJSONObject("error").getString("message") }
         .getOrNull()?.takeIf { it.isNotBlank() } ?: "HTTP $code"

@@ -3,6 +3,8 @@ package com.evilknivel.phonewhisper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.json.JSONObject
 import org.junit.Test
 
 class PostProcessorTest {
@@ -90,5 +92,70 @@ class PostProcessorTest {
         assertEquals(0.0, with.getDouble("temperature"), 0.0)
         assertFalse(without.has("temperature"))
         assertEquals("hi", without.getJSONArray("messages").getJSONObject(1).getString("content"))
+    }
+
+    @Test
+    fun anthropicRequestBody() {
+        val body = JSONObject(PostProcessor.anthropicRequestBody("um hello", "Clean it.", "claude-haiku-5-5"))
+        assertEquals("claude-haiku-5-5", body.getString("model"))
+        assertEquals(PostProcessor.ANTHROPIC_MAX_TOKENS, body.getInt("max_tokens"))
+        assertTrue(body.getString("system").startsWith("Clean it.\n\n"))
+        assertTrue(body.getString("system").contains("<transcript>"))
+        val message = body.getJSONArray("messages").getJSONObject(0)
+        assertEquals("user", message.getString("role"))
+        assertEquals("<transcript>\num hello\n</transcript>", message.getString("content"))
+        assertFalse(body.has("temperature"))
+        assertEquals("disabled", body.getJSONObject("thinking").getString("type"))
+        assertEquals("low", body.getJSONObject("output_config").getString("effort"))
+
+        val sonnet = JSONObject(PostProcessor.anthropicRequestBody("x", "p", "claude-sonnet-5-5"))
+        assertEquals("between_tools", sonnet.getJSONObject("thinking").getString("type"))
+        val other = JSONObject(PostProcessor.anthropicRequestBody("x", "p", "claude-opus-5-5"))
+        assertFalse(other.has("thinking"))
+
+        val plain = JSONObject(PostProcessor.anthropicRequestBody("x", "p", "claude-haiku-5-5", tuned = false))
+        assertFalse(plain.has("thinking"))
+        assertFalse(plain.has("output_config"))
+    }
+
+    @Test
+    fun parseAnthropicResponse() {
+        val ok = PostProcessor.parseAnthropicResponse(
+            """{"type":"message","content":[{"type":"thinking","thinking":""},{"type":"text","text":"Hello, "},{"type":"text","text":"world."}],"stop_reason":"end_turn"}"""
+        )
+        assertEquals("Hello, world.", ok.text)
+        assertNull(ok.error)
+
+        val tagged = PostProcessor.parseAnthropicResponse(
+            """{"content":[{"type":"text","text":"<transcript>\nHi.\n</transcript>"}],"stop_reason":"end_turn"}"""
+        )
+        assertEquals("Hi.", tagged.text)
+
+        assertNull(PostProcessor.parseAnthropicResponse("""{"content":[],"stop_reason":"refusal"}""").text)
+        assertEquals(
+            "The cleaned text was cut off (too long)",
+            PostProcessor.parseAnthropicResponse("""{"content":[{"type":"text","text":"Hal"}],"stop_reason":"max_tokens"}""").error
+        )
+        assertEquals(
+            "Overloaded",
+            PostProcessor.parseAnthropicResponse("""{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}""").error
+        )
+        assertEquals("Empty response", PostProcessor.parseAnthropicResponse("""{"content":[],"stop_reason":"end_turn"}""").error)
+    }
+
+    @Test
+    fun rejectsTuning() {
+        assertTrue(PostProcessor.rejectsTuning(400, """{"type":"error","error":{"message":"thinking.type: disabled is not supported"}}"""))
+        assertTrue(PostProcessor.rejectsTuning(400, """{"type":"error","error":{"message":"effort is not supported on this model"}}"""))
+        assertFalse(PostProcessor.rejectsTuning(400, """{"type":"error","error":{"message":"max_tokens too large"}}"""))
+        assertFalse(PostProcessor.rejectsTuning(500, """{"type":"error","error":{"message":"thinking"}}"""))
+    }
+
+    @Test
+    fun cleanupTimeoutGrowsWithTheTranscript() {
+        val anthropic = CloudTarget(CloudProvider.ANTHROPIC, "k", "claude-haiku-5-5")
+        assertEquals(8_000L, PostProcessor.callTimeoutMs(anthropic, ""))
+        assertEquals(18_000L, PostProcessor.callTimeoutMs(anthropic, "x".repeat(1000)))
+        assertNull(PostProcessor.callTimeoutMs(CloudTarget(CloudProvider.CUSTOM, "", "m", "https://pc/v1"), "x"))
     }
 }

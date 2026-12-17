@@ -6,14 +6,17 @@ object ErrorMessages {
         val raw = error.orEmpty()
         val lower = raw.lowercase()
         return when {
-            statusCode == 401 || statusCode == 403 || "incorrect api key" in lower || "unauthorized" in lower ->
+            statusCode == 401 || statusCode == 403 || "incorrect api key" in lower || "unauthorized" in lower ||
+                "invalid x-api-key" in lower || "authentication" in lower ->
                 "API key rejected"
-            statusCode == 402 || "insufficient" in lower || "quota" in lower || "credits" in lower ->
+            statusCode == 402 || "insufficient" in lower || "quota" in lower || "credits" in lower ||
+                "credit balance" in lower ->
                 "No credit left on the API account"
             statusCode == 429 || "rate limit" in lower -> "Rate limited, try again shortly"
             statusCode == 404 || "model" in lower && ("not found" in lower || "does not exist" in lower) ->
                 "Model not found: check the model setting"
             statusCode != null && statusCode >= 500 -> "Server error ($statusCode)"
+            "overloaded" in lower -> "The provider is overloaded, try again shortly"
             "timeout" in lower || "timed out" in lower -> "Request timed out"
             "unable to resolve host" in lower || "failed to connect" in lower || "network" in lower ||
                 "connection" in lower -> "No connection"

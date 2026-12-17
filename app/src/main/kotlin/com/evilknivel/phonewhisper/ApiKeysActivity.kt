@@ -16,6 +16,11 @@ class ApiKeysActivity : SettingsScreen() {
             addView(sectionHeader("Hosted providers"))
             addView(keyRow(CloudProvider.OPENAI, "OpenAI API key"))
             addView(keyRow(CloudProvider.OPENROUTER, "OpenRouter API key"))
+            addView(keyRow(CloudProvider.ANTHROPIC, "Anthropic API key"))
+            addView(note(
+                "The Anthropic key is for AI cleanup with Claude; it doesn't transcribe. Create one in the " +
+                    "Claude Console (platform.claude.com) under API keys."
+            ))
 
             addView(sectionHeader("Custom server"))
             val addressRow = settingsRow("API address", "") { promptAddress() }

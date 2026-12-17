@@ -34,13 +34,44 @@ class CloudProviderTest {
     }
 
     @Test fun `every provider has a default among its presets`() {
-        for (task in CloudTask.entries) for (provider in CloudProvider.entries) {
+        for (task in CloudTask.entries) for (provider in task.providers) {
             assertTrue("$task/$provider", task.defaultModel(provider) in task.presets(provider))
         }
     }
 
+    @Test fun `Anthropic is a cleanup provider only`() {
+        assertFalse(CloudProvider.ANTHROPIC in CloudTask.TRANSCRIPTION.providers)
+        assertTrue(CloudProvider.ANTHROPIC in CloudTask.POST_PROCESSING.providers)
+        val prefs = FakePrefs(
+            "transcription_provider" to "anthropic",
+            "post_processing_provider" to "anthropic",
+            "anthropic_api_key" to "sk-ant-1",
+        )
+        assertEquals(CloudProvider.OPENAI, prefs.transcriptionTarget().provider)
+        assertEquals(
+            CloudTarget(CloudProvider.ANTHROPIC, "sk-ant-1", "claude-haiku-5-5", "https://api.anthropic.com/v1"),
+            prefs.postProcessingTarget()
+        )
+        assertTrue(prefs.postProcessingTarget().isConfigured)
+    }
+
+    @Test fun `Anthropic sends its key as x-api-key with the API version`() {
+        val target = CloudTarget(CloudProvider.ANTHROPIC, "sk-ant-1", "claude-haiku-5-5")
+        val request = okhttp3.Request.Builder().url("https://api.anthropic.com/v1/messages").auth(target).build()
+        assertEquals("sk-ant-1", request.header("x-api-key"))
+        assertEquals(ANTHROPIC_VERSION, request.header("anthropic-version"))
+        assertNull(request.header("Authorization"))
+        val openAi = okhttp3.Request.Builder().url("https://api.openai.com/v1/x")
+            .auth(CloudTarget(CloudProvider.OPENAI, "sk-1", "m")).build()
+        assertEquals("Bearer sk-1", openAi.header("Authorization"))
+    }
+
     @Test fun `api error message`() {
         assertEquals("Bad key", apiErrorMessage(401, """{"error":{"message":"Bad key"}}"""))
+        assertEquals(
+            "invalid x-api-key",
+            apiErrorMessage(401, """{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}""")
+        )
         assertEquals("HTTP 502", apiErrorMessage(502, "<html>Bad gateway</html>"))
         assertEquals("HTTP 500", apiErrorMessage(500, ""))
     }

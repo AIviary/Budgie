@@ -352,7 +352,7 @@ class SetupWizardActivity : SettingsScreen() {
     // --- Cloud helpers ---
 
     private fun LinearLayout.providerOptions(task: CloudTask) {
-        for (provider in CloudProvider.entries) {
+        for (provider in task.providers) {
             addView(option(provider.label, "", selected = { prefs().cloudTarget(task).provider == provider }) {
                 prefs().edit().putString(task.providerPref, provider.prefValue).apply()
                 show(step)

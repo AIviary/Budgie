@@ -1392,7 +1392,9 @@ class WhisperAccessibilityService : AccessibilityService() {
                 val cleaned = vocabulary.apply(result.text)
                 handler.post { injectText(cleaned); finish() }
             } else {
-                failPostProcessing(text, "AI cleanup failed: ${ErrorMessages.cloud(result.error, null)}")
+                // The dictation still lands; a cleanup that fails shouldn't cost the text.
+                val reason = ErrorMessages.cloud(result.error, null)
+                handler.post { injectText(text, feedback = "AI cleanup failed ($reason). Raw text inserted."); finish() }
             }
         }
     }

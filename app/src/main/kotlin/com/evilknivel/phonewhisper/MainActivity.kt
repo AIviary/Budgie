@@ -166,7 +166,7 @@ class MainActivity : SettingsScreen() {
             // --- More ---
             addView(sectionHeader("More settings"))
             addView(navRow("Setup assistant", "Walk through the setup again", SetupWizardActivity::class.java))
-            addView(navRow("API keys", "OpenAI, OpenRouter and custom server", ApiKeysActivity::class.java))
+            addView(navRow("API keys", "OpenAI, OpenRouter, Anthropic and custom server", ApiKeysActivity::class.java))
             addView(navRow("Button & insertion", "When the button shows, vibration, clipboard", ButtonSettingsActivity::class.java))
             addView(navRow("Advanced", "CPU threads, memory, silence trimming, microphone", AdvancedSettingsActivity::class.java))
             addView(settingsRow("About", "Budgie ${appVersion()} · based on evilknivel/phone-whisper") {
@@ -229,7 +229,7 @@ class MainActivity : SettingsScreen() {
     private fun providerRow(task: CloudTask, title: String) =
         choiceRow(
             title,
-            CloudProvider.entries.map { it to it.label },
+            task.providers.map { it to it.label },
             current = { prefs().cloudTarget(task).provider },
             onPick = { prefs().edit().putString(task.providerPref, it.prefValue).apply() },
         )
@@ -522,6 +522,8 @@ class MainActivity : SettingsScreen() {
         }
         when {
             provider == CloudProvider.OPENROUTER -> OpenRouter.listModels(task.outputModality, onModels)
+            // Only the Claude models picked for cleanup; any other Claude model ID can be typed in.
+            provider == CloudProvider.ANTHROPIC -> onModels(task.presets(provider), null)
             target.baseUrl.isBlank() -> status.text = "Set the custom API address under API keys."
             provider == CloudProvider.OPENAI && target.apiKey.isBlank() ->
                 status.text = "Set an OpenAI API key to load all models."
