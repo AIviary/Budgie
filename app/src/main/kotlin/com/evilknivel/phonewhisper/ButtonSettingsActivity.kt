@@ -13,15 +13,16 @@ class ButtonSettingsActivity : SettingsScreen() {
             addView(choiceRow(
                 "Show the button",
                 listOf(
-                    Prefs.OVERLAY_KEYBOARD to "Only while a keyboard is open",
+                    Prefs.OVERLAY_KEYBOARD to "Only while typing in a text field",
                     Prefs.OVERLAY_ALWAYS to "Always",
                 ),
                 current = { if (prefs().overlayKeyboardOnly()) Prefs.OVERLAY_KEYBOARD else Prefs.OVERLAY_ALWAYS },
                 onPick = { prefs().edit().putString(Prefs.OVERLAY_MODE, it).apply() },
             ))
             addView(note(
-                "While recording, transcribing or offering a retry, the button stays visible. If it never " +
-                    "shows in an app (e.g. with a hardware keyboard), choose \"Always\"."
+                "The button shows while a text field is focused, even if you close the keyboard. It never " +
+                    "shows over password fields or on the lock screen. While recording, transcribing or " +
+                    "offering a retry, it stays visible. If it never shows in an app, choose \"Always\"."
             ))
             addView(switchRow(
                 "Vibrate",

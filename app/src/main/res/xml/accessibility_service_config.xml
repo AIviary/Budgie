@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- flagRetrieveInteractiveWindows: getWindows() lists the keyboard window, which "show the button
-     only with the keyboard" needs. Window events tell the service when the keyboard opens or closes. -->
+<!-- flagRetrieveInteractiveWindows: getWindows() lists the keyboard window.
+     flagInputMethodEditor (Android 13+): the service gets input-method callbacks when a field gains
+     or loses input, and can type into the field through its input connection.
+     The event types cover Android 11-12; on 13+ the service narrows them to window changes. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowsChanged|typeWindowStateChanged"
-    android:accessibilityFlags="flagRetrieveInteractiveWindows"
+    android:accessibilityEventTypes="typeWindowsChanged|typeWindowStateChanged|typeViewFocused"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagInputMethodEditor"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:canRetrieveWindowContent="true"
-    android:notificationTimeout="100"
+    android:notificationTimeout="50"
     android:description="@string/accessibility_description" />

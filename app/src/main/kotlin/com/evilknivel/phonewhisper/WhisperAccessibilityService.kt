@@ -90,8 +90,8 @@ class WhisperAccessibilityService : AccessibilityService() {
          * the ring visibly fills before the hold triggers.
          */
         private const val HOLD_MS = 800L
-        private const val VISIBILITY_DEBOUNCE_MS = 100L
-        private const val KEYBOARD_WATCHDOG_MS = 1000L
+        /** Moving from one field to the next ends input and starts it again; don't flicker in between. */
+        private const val HIDE_GRACE_MS = 150L
         private const val LEVEL_UPDATE_MS = 50L
 
         private const val COLOR_IDLE = 0xDD1C1C1E.toInt()
@@ -186,22 +186,37 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    private val refreshVisibility = Runnable { updateOverlayVisibility() }
+    // --- When the button shows (see [TypingSignals]) ---
 
-    /** Android doesn't always report the keyboard closing (e.g. on the Home gesture), so re-check while shown. */
-    private val keyboardWatchdog = Runnable { updateOverlayVisibility() }
+    private val typing = TypingSignals()
+    private var evaluatePosted = false
+    private val evaluateVisibility = Runnable { evaluatePosted = false; updateOverlayVisibility() }
+    /** Hides after [HIDE_GRACE_MS] if nothing brought the button back meanwhile. */
+    private val hideAfterGrace = Runnable { updateOverlayVisibility(graceOver = true) }
 
-    private val screenOffReceiver = object : BroadcastReceiver() {
+    /** Coalesces a burst of events into one check on the next turn of the main loop. */
+    private fun requestEvaluate() {
+        if (evaluatePosted) return
+        evaluatePosted = true
+        handler.post(evaluateVisibility)
+    }
+
+    private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == Intent.ACTION_SCREEN_OFF && state == State.RECORDING && prefs().cancelOnScreenOff()) {
-                cancelRecording()
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    if (state == State.RECORDING && prefs().cancelOnScreenOff()) cancelRecording()
+                    requestEvaluate()
+                }
+                // Keyboard and focus events around unlocking can arrive while still locked.
+                Intent.ACTION_USER_PRESENT -> handler.post { typing.imeVisible = queryImeVisible(); requestEvaluate() }
             }
         }
     }
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
-            Prefs.OVERLAY_MODE -> handler.post { updateOverlayVisibility() }
+            Prefs.OVERLAY_MODE -> requestEvaluate()
             Prefs.IDLE_RELEASE_MINUTES -> handler.post { scheduleIdleRelease() }
             // Whisper takes the language at load time.
             Prefs.LANGUAGE -> if (prefs().getBoolean("use_local", true)) reloadModel()
@@ -238,18 +253,59 @@ class WhisperAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         instance = this
         onRunningChanged?.invoke()
+        configureEvents()
         showOverlay()
         ContextCompat.registerReceiver(
-            this, screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED
+            this, screenReceiver,
+            IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) },
+            ContextCompat.RECEIVER_NOT_EXPORTED
         )
         prefs().registerOnSharedPreferenceChangeListener(prefsListener)
         reloadModel()
     }
 
+    /**
+     * Android 13+: the system calls these whenever a text field gains or loses input, before the
+     * keyboard animates in, and the same input connection lets [commitText] type into the field.
+     * Needs flagInputMethodEditor in accessibility_service_config.xml.
+     */
+    @androidx.annotation.RequiresApi(33)
+    override fun onCreateInputMethod(): android.accessibilityservice.InputMethod {
+        typing.hooksActive = true
+        return object : android.accessibilityservice.InputMethod(this) {
+            override fun onStartInput(attribute: android.view.inputmethod.EditorInfo, restarting: Boolean) {
+                super.onStartInput(attribute, restarting)
+                val pkg = attribute.packageName
+                val inputType = attribute.inputType
+                handler.post { typing.onStartInput(pkg, inputType); requestEvaluate() }
+            }
+
+            override fun onFinishInput() {
+                super.onFinishInput()
+                handler.post { typing.onFinishInput(); requestEvaluate() }
+            }
+        }
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Window changes include the keyboard opening and closing.
-        handler.removeCallbacks(refreshVisibility)
-        handler.postDelayed(refreshVisibility, VISIBILITY_DEBOUNCE_MS)
+        event ?: return
+        // The keyboard window appearing or going away. Before Android 13 focus and window-state
+        // events stand in for the input-method hooks; see [updateLegacyFocus].
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) typing.imeVisible = queryImeVisible()
+        requestEvaluate()
+    }
+
+    /**
+     * Subscribe only to the events this Android version needs: every subscribed type makes every
+     * app on the phone send them. On 13+ the input-method hooks replace focus events.
+     */
+    private fun configureEvents() {
+        val info = serviceInfo ?: return
+        info.eventTypes = if (Build.VERSION.SDK_INT >= 33) AccessibilityEvent.TYPE_WINDOWS_CHANGED
+            else AccessibilityEvent.TYPE_WINDOWS_CHANGED or AccessibilityEvent.TYPE_VIEW_FOCUSED or
+                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        serviceInfo = info
+        typing.imeVisible = queryImeVisible()
     }
 
     override fun onInterrupt() {}
@@ -266,7 +322,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         state = State.IDLE
         handler.removeCallbacksAndMessages(null)
         prefs().unregisterOnSharedPreferenceChangeListener(prefsListener)
-        try { unregisterReceiver(screenOffReceiver) } catch (_: IllegalArgumentException) {}
+        try { unregisterReceiver(screenReceiver) } catch (_: IllegalArgumentException) {}
         releaseRecorder()
         removeOverlay()
         modelExecutor.execute {
@@ -623,16 +679,28 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * In "only with keyboard" mode the button shows while a keyboard is open, and always while it
-     * records, transcribes or offers a retry. It is hidden, not removed, so it keeps its place;
-     * the hidden window is made untouchable, or it would swallow taps meant for the app below.
+     * Shows the button per [shouldShowButton]: while recording, transcribing or offering a retry;
+     * otherwise never on the lock screen, and in "only while typing" mode only while a text field
+     * has input ([TypingSignals]). It is hidden, not removed, so it keeps its place; the hidden
+     * window is made untouchable, or it would swallow taps meant for the app below. Driven by
+     * events, with no polling.
      */
-    private fun updateOverlayVisibility() {
+    private fun updateOverlayVisibility(graceOver: Boolean = false) {
         val view = overlayView ?: return
         val params = layoutParams ?: return
-        handler.removeCallbacks(keyboardWatchdog)
-        val keyboardOnly = prefs().overlayKeyboardOnly()
-        val show = !keyboardOnly || state != State.IDLE || isKeyboardVisible()
+        val show = shouldShowButton(
+            onlyWhileTyping = prefs().overlayKeyboardOnly(),
+            busy = state != State.IDLE,
+            locked = isLocked(),
+            typing = isTyping(),
+        )
+        if (show) {
+            handler.removeCallbacks(hideAfterGrace)
+        } else if (view.visibility == View.VISIBLE && !graceOver) {
+            handler.removeCallbacks(hideAfterGrace)
+            handler.postDelayed(hideAfterGrace, HIDE_GRACE_MS)
+            return
+        }
         val visibility = if (show) View.VISIBLE else View.GONE
         if (view.visibility != visibility) {
             view.visibility = visibility
@@ -640,12 +708,31 @@ class WhisperAccessibilityService : AccessibilityService() {
                 else params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, params)
         }
-        if (keyboardOnly && show && state == State.IDLE) handler.postDelayed(keyboardWatchdog, KEYBOARD_WATCHDOG_MS)
     }
 
+    private fun isTyping(): Boolean {
+        if (!typing.hooksActive) updateLegacyFocus()
+        return typing.isTyping(packageName)
+    }
+
+    /** Before Android 13 there are no input-method hooks: the focused field stands in for them. */
+    private fun updateLegacyFocus() {
+        val focus = try { findFocus(AccessibilityNodeInfo.FOCUS_INPUT) } catch (_: Exception) { null }
+        if (focus != null && focus.isEditable) {
+            val inputType = focus.inputType.takeIf { it != android.text.InputType.TYPE_NULL }
+                ?: android.text.InputType.TYPE_CLASS_TEXT
+            typing.onStartInput(focus.packageName?.toString(), inputType, focus.isPassword || InputTypes.isPassword(inputType))
+        } else {
+            typing.onFinishInput()
+        }
+    }
+
+    private fun isLocked() = (getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked
+
     /** Needs flagRetrieveInteractiveWindows, otherwise [getWindows] is empty. */
-    private fun isKeyboardVisible(): Boolean =
+    private fun queryImeVisible(): Boolean = try {
         windows?.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } == true
+    } catch (_: Exception) { false }
 
     /**
      * Snap the button to its edge at its relative height, inside the [safeArea]: in landscape the
