@@ -52,7 +52,6 @@ import com.evilknivel.phonewhisper.Prefs.liveTranscription
 import com.evilknivel.phonewhisper.Prefs.micSource
 import com.evilknivel.phonewhisper.Prefs.numThreads
 import com.evilknivel.phonewhisper.Prefs.overlayKeyboardOnly
-import com.evilknivel.phonewhisper.Prefs.preserveClipboard
 import com.evilknivel.phonewhisper.Prefs.putButtonPosition
 import com.evilknivel.phonewhisper.Prefs.translationLanguages
 import com.evilknivel.phonewhisper.Prefs.trimSilence
@@ -1043,6 +1042,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         failedText = null
         cleanupThisDictation = cleanup
         translateTo = null
+        targetPackage = currentInputPackage()
         enter(State.RECORDING)
         vibrate(if (held && cleanup) Haptic.CLEANUP else Haptic.CLICK)
 
@@ -1157,6 +1157,8 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     private fun retry() {
+        // A retry is tapped where the text should go now.
+        targetPackage = currentInputPackage()
         failedText?.let { text ->
             failedText = null
             enter(State.TRANSCRIBING)
@@ -1407,37 +1409,95 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     // --- Text injection ---
 
+    /** The app the dictation started in: the text goes there or only to the clipboard. */
+    private var targetPackage: String? = null
+
+    private fun currentInputPackage(): String? =
+        typing.activeInputPackage ?: try { rootInActiveWindow?.packageName?.toString() } catch (_: Exception) { null }
+
     /**
-     * Insert [text] into the focused field. By default the text goes through the clipboard and is
-     * pasted. With "keep clipboard" on, it is written into the field directly (`ACTION_SET_TEXT`)
-     * when the caret position is known, and only pasted via the clipboard as a fallback.
-     * [feedback] replaces the default message shown after a successful insert.
+     * Insert [text] into the focused field, in this order:
+     * 1. Android 13+: commit it through the input connection the system gives the service, like a
+     *    keyboard does ([commitViaInputMethod]). Formatting, cursor and undo stay intact.
+     * 2. Write it at the caret with `ACTION_SET_TEXT`, only where the caret is known, and read the
+     *    field back to confirm ([setTextAtCaret]).
+     * 3. Copy it to the clipboard and paste.
+     * Never into a password field, never into an app other than the one the dictation started in
+     * (then it is only copied), and never into an unfocused field. [feedback] replaces the default
+     * message after a successful insert.
      */
     private fun injectText(text: String, feedback: String? = null) {
-        val candidates = findInjectionCandidates()
-        Log.i(TAG, "Injecting text into ${candidates.size} candidate node(s)")
+        val method = insert(text)
+        Log.i(TAG, "Insert: $method")
+        val message = when (method) {
+            InsertResult.COMMITTED, InsertResult.SET_TEXT -> feedback
+            InsertResult.PASTED -> feedback ?: "Pasted (also on the clipboard)"
+            InsertResult.OTHER_APP -> "You switched apps — copied to clipboard"
+            InsertResult.NO_FIELD -> "No text field focused — copied to clipboard"
+            InsertResult.PASSWORD -> "Not typed into a password field — copied to clipboard"
+            InsertResult.UNCONFIRMED -> "Couldn't confirm the text went in — also copied to clipboard"
+            InsertResult.FAILED -> "Could not insert — copied to clipboard"
+        }
+        message?.let { showFeedback(it, if (method.inserted && feedback == null) 2000 else 3500) }
+    }
 
-        var injected = prefs().preserveClipboard() && candidates.any { setTextAtCaret(it, text, strict = true) }
-        val usedClipboard = !injected
-        if (!injected) {
+    private enum class InsertResult(val inserted: Boolean) {
+        COMMITTED(true), SET_TEXT(true), PASTED(true),
+        OTHER_APP(false), NO_FIELD(false), PASSWORD(false), UNCONFIRMED(false), FAILED(false),
+    }
+
+    private fun insert(text: String): InsertResult {
+        if (!sameTargetApp(targetPackage, currentInputPackage())) {
+            copyToClipboard(text); return InsertResult.OTHER_APP
+        }
+        if (commitViaInputMethod(text)) return InsertResult.COMMITTED
+
+        val all = findInjectionCandidates()
+        Log.i(TAG, "Focused text fields: ${all.size}")
+        val candidates = all.filterNot { it.isPassword }
+        if (candidates.isEmpty()) {
             copyToClipboard(text)
-            injected = candidates.any { pasteInto(it) || setTextAtCaret(it, text, strict = false) }
+            return if (all.isEmpty()) InsertResult.NO_FIELD else InsertResult.PASSWORD
         }
-        Log.i(TAG, if (injected) "Text injection succeeded" else "No injection action succeeded; clipboard fallback only")
+        for (node in candidates) {
+            when (setTextAtCaret(node, text)) {
+                SetText.CONFIRMED -> return InsertResult.SET_TEXT
+                // The app took the action but shows something else: pasting now could double the text.
+                SetText.UNCONFIRMED -> { copyToClipboard(text); return InsertResult.UNCONFIRMED }
+                SetText.NOT_DONE -> {}
+            }
+        }
+        copyToClipboard(text)
+        return if (candidates.any { pasteInto(it) }) InsertResult.PASTED else InsertResult.FAILED
+    }
 
-        val message = when {
-            candidates.isEmpty() -> "No text field focused — copied to clipboard"
-            !injected -> "Could not insert — copied to clipboard"
-            feedback != null -> feedback
-            usedClipboard -> "Copied to clipboard"
-            else -> null
+    /**
+     * Android 13+: type [text] like a keyboard through the input connection of the field that has
+     * input. The system wraps the commit in a batch edit and finishes any half-typed word first.
+     * The call reports nothing back, so it counts as done once the checks before it pass: the field
+     * belongs to the app the dictation started in, takes text, and isn't a password field.
+     */
+    private fun commitViaInputMethod(text: String): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return false
+        val ime = inputMethod ?: return false
+        if (!ime.currentInputStarted) return false
+        val info = ime.currentInputEditorInfo ?: return false
+        val pkg = info.packageName
+        if (pkg == null || pkg == packageName || !sameTargetApp(targetPackage, pkg)) return false
+        if (!InputTypes.acceptsText(info.inputType) || InputTypes.isPassword(info.inputType)) return false
+        val connection = ime.currentInputConnection ?: return false
+        return try {
+            connection.commitText(text, 1, null)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "commitText failed: ${e.javaClass.simpleName}")
+            false
         }
-        message?.let { showFeedback(it, if (feedback != null || !injected) 3500 else 2000) }
     }
 
     /** Copy the transcript, marked sensitive so Android hides it in the clipboard preview. */
     private fun copyToClipboard(text: String) {
-        val clip = ClipData.newPlainText("phonewhisper", text)
+        val clip = ClipData.newPlainText("budgie", text)
         clip.description.extras = PersistableBundle().apply {
             val key = if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE else "android.content.extra.IS_SENSITIVE"
             putBoolean(key, true)
@@ -1446,28 +1506,16 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Only the field that has focus is a target. Trying every text field in the window could
-     * paste into an unrelated one (a search bar, say) when pasting into the focused one fails.
+     * Only the field with input focus is a target, in the active or focused window. Trying other
+     * text fields could put the text into an unrelated one (a search bar, say).
      */
     private fun findInjectionCandidates(): List<AccessibilityNodeInfo> {
         val roots = buildList {
             rootInActiveWindow?.let { add(it) }
             windows?.filter { it.isActive || it.isFocused }?.forEach { window -> window.root?.let { add(it) } }
         }
-
-        val candidates = mutableListOf<AccessibilityNodeInfo>()
-        for (root in roots) {
-            root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf(::isTextTarget)?.let { candidates += it }
-            collectFocusedTargets(root, candidates)
-        }
-        return candidates.distinct().sortedByDescending(::candidateScore)
-    }
-
-    private fun collectFocusedTargets(node: AccessibilityNodeInfo, out: MutableList<AccessibilityNodeInfo>) {
-        if (node.isFocused && isTextTarget(node)) out += node
-        for (i in 0 until node.childCount) {
-            node.getChild(i)?.let { collectFocusedTargets(it, out) }
-        }
+        return roots.mapNotNull { root -> root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf(::isTextTarget) }
+            .distinct().sortedByDescending(::candidateScore)
     }
 
     private fun isTextTarget(node: AccessibilityNodeInfo): Boolean {
@@ -1500,23 +1548,32 @@ class WhisperAccessibilityService : AccessibilityService() {
         return ok
     }
 
+    private enum class SetText { CONFIRMED, UNCONFIRMED, NOT_DONE }
+
     /**
-     * Write the field's new text directly. With [strict], only when the caret position is known
-     * (see [textAfterInsert]); otherwise the text is appended, as a last resort after pasting failed.
+     * Write the field's new text directly, only when the caret position is known (see
+     * [insertAtCaret]), then put the caret after the inserted text and read the field back.
      */
-    private fun setTextAtCaret(node: AccessibilityNodeInfo, text: String, strict: Boolean): Boolean {
-        if (!node.isEditable && node.className?.toString()?.contains("EditText") != true) return false
-        val current = node.text?.toString().orEmpty()
-        val updated = textAfterInsert(
-            current, node.hintText?.toString(), node.isShowingHintText,
+    private fun setTextAtCaret(node: AccessibilityNodeInfo, text: String): SetText {
+        if (!node.isEditable && node.className?.toString()?.contains("EditText") != true) return SetText.NOT_DONE
+        logNode("Set text in", node)
+        val insertion = insertAtCaret(
+            node.text?.toString().orEmpty(), node.hintText?.toString(), node.isShowingHintText,
             node.textSelectionStart, node.textSelectionEnd, text
-        ) ?: if (strict) return false else current + text
+        ) ?: return SetText.NOT_DONE
         val args = Bundle().apply {
-            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, updated)
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, insertion.text)
         }
         val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        Log.i(TAG, "ACTION_SET_TEXT (strict=$strict) => $ok")
-        return ok
+        Log.i(TAG, "ACTION_SET_TEXT => $ok")
+        if (!ok) return SetText.NOT_DONE
+        node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, insertion.caret)
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, insertion.caret)
+        })
+        val confirmed = try { node.refresh() && node.text?.toString()?.contains(text) == true } catch (_: Exception) { false }
+        Log.i(TAG, "Set text read back: $confirmed")
+        return if (confirmed) SetText.CONFIRMED else SetText.UNCONFIRMED
     }
 
     private fun findCustomPasteAction(node: AccessibilityNodeInfo): AccessibilityNodeInfo.AccessibilityAction? =

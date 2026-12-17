@@ -46,14 +46,11 @@ class ButtonSettingsActivity : SettingsScreen() {
             ))
 
             addView(sectionHeader("Insertion"))
-            addView(switchRow(
-                "Keep my clipboard",
-                "Write text straight into the field. Falls back to the clipboard where that isn't possible",
-                Prefs.PRESERVE_CLIPBOARD, false
-            ))
             addView(note(
-                "By default the text is copied to the clipboard and pasted, which works in the most apps. " +
-                    "Copied transcripts are marked sensitive, so Android hides them in the clipboard preview."
+                "Budgie types the text into the focused field the way a keyboard does. Where an app " +
+                    "doesn't allow that, it writes the text at the cursor, and only then pastes it from the " +
+                    "clipboard. Copied text is marked sensitive, so Android hides it in the clipboard preview. " +
+                    "If you switch apps while Budgie transcribes, the text is only copied."
             ))
         }
     }

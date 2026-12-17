@@ -21,7 +21,6 @@ object Prefs {
     const val EDGE_GLOW = "edge_glow"
     /** Keep the screen on while recording and transcribing, so it doesn't time out mid-dictation. */
     const val KEEP_SCREEN_ON = "keep_screen_on"
-    const val PRESERVE_CLIPBOARD = "preserve_clipboard"
     const val TRIM_SILENCE = "trim_silence"
     /** Local models transcribe each part of a dictation after a pause, while the user keeps talking. */
     const val LIVE_TRANSCRIPTION = "live_transcription"
@@ -100,7 +99,6 @@ object Prefs {
         val o = orientation(landscape)
         return putBoolean("button_right_edge_$o", position.rightEdge).putFloat("button_y_$o", position.yFraction)
     }
-    fun SharedPreferences.preserveClipboard() = getBoolean(PRESERVE_CLIPBOARD, false)
     fun SharedPreferences.trimSilence() = getBoolean(TRIM_SILENCE, true)
     fun SharedPreferences.liveTranscription() = getBoolean(LIVE_TRANSCRIPTION, false)
     fun SharedPreferences.numThreads() = getInt(NUM_THREADS, LocalTranscriber.DEFAULT_THREADS)

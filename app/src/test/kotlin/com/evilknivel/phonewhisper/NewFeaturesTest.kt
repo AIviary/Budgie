@@ -69,6 +69,19 @@ class InsertTextTest {
         assertNull(textAfterInsert("Message", null, false, -1, -1, "hi"))
         assertNull(textAfterInsert("abc", null, false, 5, 5, "hi"))
     }
+
+    @Test fun `caret goes after the inserted text`() {
+        assertEquals(Insertion("Hello big world", 10), insertAtCaret("Hello world", null, false, 6, 6, "big "))
+        assertEquals(Insertion("Hello there", 11), insertAtCaret("Hello world", null, false, 11, 6, "there"))
+        assertEquals(Insertion("hi", 2), insertAtCaret("Message", "Message", false, -1, -1, "hi"))
+    }
+
+    @Test fun `text only goes to the app the dictation started in`() {
+        assertTrue(sameTargetApp("com.whatsapp", "com.whatsapp"))
+        assertFalse(sameTargetApp("com.whatsapp", "org.telegram.messenger"))
+        assertTrue(sameTargetApp(null, "com.whatsapp"))
+        assertTrue(sameTargetApp("com.whatsapp", null))
+    }
 }
 
 class SilenceTrimmerTest {
