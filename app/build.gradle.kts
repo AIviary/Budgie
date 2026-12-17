@@ -9,7 +9,9 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.evilknivel.phonewhisper"
+        // Budgie installs as its own app; the Kotlin package stays com.evilknivel.phonewhisper so
+        // later commits from evilknivel/phone-whisper still merge.
+        applicationId = "io.github.oorgalorg.budgie"
         minSdk = 30
         targetSdk = 36
         versionCode = 17
@@ -19,7 +21,8 @@ android {
     }
 
     // Release builds are signed with a fixed key from the environment (see .github/workflows/release.yml),
-    // so new versions install over old ones. Without it they fall back to the debug key.
+    // so new versions install over old ones. Local release builds without it fall back to the debug
+    // key; the release workflow refuses to build without it.
     val releaseKeystore = System.getenv("RELEASE_KEYSTORE_FILE")?.let(::file)?.takeIf { it.exists() }
     signingConfigs {
         if (releaseKeystore != null) create("release") {
@@ -34,6 +37,11 @@ android {
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
+    }
+
+    packaging {
+        // Compressed in the APK: about 17 MB smaller download, unpacked by Android at install.
+        jniLibs.useLegacyPackaging = true
     }
 
     compileOptions {

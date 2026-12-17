@@ -102,7 +102,7 @@ object Prefs {
     }
     fun SharedPreferences.preserveClipboard() = getBoolean(PRESERVE_CLIPBOARD, false)
     fun SharedPreferences.trimSilence() = getBoolean(TRIM_SILENCE, true)
-    fun SharedPreferences.liveTranscription() = getBoolean(LIVE_TRANSCRIPTION, true)
+    fun SharedPreferences.liveTranscription() = getBoolean(LIVE_TRANSCRIPTION, false)
     fun SharedPreferences.numThreads() = getInt(NUM_THREADS, LocalTranscriber.DEFAULT_THREADS)
     fun SharedPreferences.idleReleaseMinutes() = getInt(IDLE_RELEASE_MINUTES, 5)
     fun SharedPreferences.micSource() = getString(MIC_SOURCE, MIC_VOICE_RECOGNITION) ?: MIC_VOICE_RECOGNITION

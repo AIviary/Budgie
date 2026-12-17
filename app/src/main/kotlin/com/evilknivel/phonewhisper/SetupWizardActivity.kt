@@ -160,19 +160,19 @@ class SetupWizardActivity : SettingsScreen() {
 
     private fun welcome() = page("Welcome", nextLabel = "Start setup") {
         addView(text(
-            "Phone Whisper lets you dictate into almost any app, without changing your keyboard.\n\n" +
+            "Budgie lets you dictate into almost any app, without changing your keyboard.\n\n" +
                 "• A small button appears while a keyboard is open.\n" +
                 "• Tap it, speak, tap again: your words appear in the text field.\n" +
                 "• Hold it instead to have an AI polish punctuation and grammar.\n\n" +
                 "This assistant sets up the microphone, where your speech is turned into text, " +
                 "optional AI cleanup, the permission to insert text, and your phone's settings that keep " +
-                "Phone Whisper running. It takes about two minutes."
+                "Budgie running. It takes about two minutes."
         ))
         addView(settingsRow("Skip setup", "Set everything up yourself in the settings") { finishSetup() })
     }
 
     private fun microphone() = page("Microphone") {
-        addView(text("Phone Whisper records only while you dictate: from your tap until your second tap."))
+        addView(text("Budgie records only while you dictate: from your tap until your second tap."))
         val status = settingsRow("Allow microphone", "") {
             ActivityCompat.requestPermissions(this@SetupWizardActivity, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
         }
@@ -319,7 +319,7 @@ class SetupWizardActivity : SettingsScreen() {
             "Only needed if you installed the APK yourself. If the ⋮ menu doesn't offer it, go on with step 2: " +
                 "some Android versions show it only after Android has refused once (\"App was denied access\")."
         ))
-        val open = settingsRow("2. Turn on Phone Whisper", "") {
+        val open = settingsRow("2. Turn on Budgie", "") {
             if (!agree.isChecked) { toast("Please read and agree first"); return@settingsRow }
             AccessibilityDisclosure.giveConsent(this@SetupWizardActivity)
             AccessibilityDisclosure.openSettings(this@SetupWizardActivity)
@@ -327,8 +327,8 @@ class SetupWizardActivity : SettingsScreen() {
         val sub = open.subtitle()
         onRefresh {
             sub.visibility = View.VISIBLE
-            sub.text = if (WhisperAccessibilityService.instance != null) "✓ Phone Whisper is enabled"
-                else "Opens the accessibility settings: find \"Phone Whisper\" under installed apps and turn it on"
+            sub.text = if (WhisperAccessibilityService.instance != null) "✓ Budgie is enabled"
+                else "Opens the accessibility settings: find \"Budgie\" under installed apps and turn it on"
         }
         addView(open)
     }
@@ -340,7 +340,7 @@ class SetupWizardActivity : SettingsScreen() {
 
     private fun done() = page("All set", nextLabel = "Finish") {
         addView(text(
-            "Open any app and tap into a text field. The Phone Whisper button appears next to the keyboard.\n\n" +
+            "Open any app and tap into a text field. The Budgie button appears next to the keyboard.\n\n" +
                 "• Tap: dictate. Tap again to stop.\n" +
                 "• Hold: dictate with AI cleanup (the button turns purple).\n" +
                 "• Orange button: something went wrong. Tap to retry, or tap the ✕ next to it to discard.\n\n" +

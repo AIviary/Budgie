@@ -58,7 +58,7 @@ class MainActivity : SettingsScreen() {
         super.onCreate(savedInstanceState)
         migratePrompts()
 
-        setScreen("Phone Whisper") {
+        setScreen("Budgie") {
             val statusRow = settingsRow("Status", "Checking...")
             statusSubtitle = statusRow.subtitle()
             addView(statusRow)
@@ -159,7 +159,7 @@ class MainActivity : SettingsScreen() {
             addView(navRow("API keys", "OpenAI, OpenRouter and custom server", ApiKeysActivity::class.java))
             addView(navRow("Button & insertion", "When the button shows, vibration, clipboard", ButtonSettingsActivity::class.java))
             addView(navRow("Advanced", "CPU threads, memory, silence trimming, microphone", AdvancedSettingsActivity::class.java))
-            addView(settingsRow("About", "Phone Whisper ${appVersion()} · fork of kafkasl/phone-whisper") {
+            addView(settingsRow("About", "Budgie ${appVersion()} · based on evilknivel/phone-whisper") {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL)))
             })
         }
@@ -598,6 +598,6 @@ class MainActivity : SettingsScreen() {
         packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
 
     companion object {
-        private const val REPO_URL = "https://github.com/evilknivel/phone-whisper"
+        private const val REPO_URL = "https://github.com/Oorgalorg/Budgie"
     }
 }

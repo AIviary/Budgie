@@ -37,7 +37,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
             addView(switchRow(
                 "Transcribe while you speak",
                 "Each part is transcribed after a pause while you keep talking, so the text is ready sooner. Needs \"Trim silence\"",
-                Prefs.LIVE_TRANSCRIPTION, true
+                Prefs.LIVE_TRANSCRIPTION, false
             ))
 
             addView(sectionHeader("Audio"))

@@ -30,13 +30,16 @@ data class Model(
     val legacy: Boolean = false,
     val baseUrl: String? = null,
     val files: List<ModelFile> = emptyList(),
+    /** SHA-256 of `<archive>.tar.bz2`, for models without [files]. */
+    val archiveSha256: String? = null,
 )
 
 private const val HF = "https://huggingface.co"
 
 val MODEL_CATALOG = listOf(
     Model("Parakeet 110M", "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8",
-        132, "★★★ Best value", "English only", recommended = true),
+        132, "★★★ Best value", "English only", recommended = true,
+        archiveSha256 = "17f945007b52ccd8b7200ffc7c5652e9e8e961dfdf479cefcabd06cf5703630b"),
     Model("Moonshine Tiny", "sherpa-onnx-moonshine-tiny-en-int8",
         124, "★★☆ Fast", "English only",
         baseUrl = "$HF/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/bf2b762c076d8ea61e2af0b3851c9564fb77552e",
@@ -195,9 +198,11 @@ object ModelDownloader {
         val tmpFile = File(ctx.cacheDir, "${model.archive}.tar.bz2")
         val staging = stagingDir(ctx, model)
         try {
-            downloadFile(url, tmpFile) { done, total ->
+            val sha = downloadFile(url, tmpFile) { done, total ->
                 if (total > 0) onState(DownloadState.Downloading(done.toFloat() / total))
             }
+            val expected = requireNotNull(model.archiveSha256) { "No checksum for ${model.name}" }
+            if (!sha.equals(expected, ignoreCase = true)) throw IOException("Checksum mismatch for ${model.archive}.tar.bz2")
             onState(DownloadState.Extracting)
             staging.deleteRecursively()
             extractTarBz2(tmpFile, staging)

@@ -25,7 +25,7 @@ class ApiKeysActivity : SettingsScreen() {
                 addressSub.visibility = View.VISIBLE
                 addressSub.text = when {
                     url.isEmpty() -> "Not set"
-                    url.startsWith("http://") -> "$url\nUnencrypted: only use this on your own network"
+                    url.startsWith("http://") -> "$url\nBlocked: Budgie only connects over https"
                     else -> url
                 }
             }
@@ -94,7 +94,7 @@ class ApiKeysActivity : SettingsScreen() {
         }
         android.app.AlertDialog.Builder(this)
             .setTitle("Custom API address")
-            .setMessage("A host (http://192.168.1.10:8000), a /v1 base URL, or a full /audio/transcriptions URL.")
+            .setMessage("An https host, a /v1 base URL, or a full /audio/transcriptions URL. Plain http is blocked.")
             .setView(input.apply { setPadding(dp(24), dp(8), dp(24), dp(8)) })
             .setPositiveButton("Save") { _, _ ->
                 prefs().edit().putString(CUSTOM_BASE_URL_PREF, input.text.toString().trim()).apply()

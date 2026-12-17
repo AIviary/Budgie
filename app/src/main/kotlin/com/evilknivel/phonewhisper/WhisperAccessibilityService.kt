@@ -921,7 +921,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun startRecording(cleanup: Boolean, held: Boolean = false) {
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
             != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            showFeedback("Grant audio permission in the Phone Whisper app", 3000); return
+            showFeedback("Grant audio permission in the Budgie app", 3000); return
         }
 
         val bufSize = AudioRecord.getMinBufferSize(
@@ -1108,7 +1108,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
         if (localTranscriber == null && !modelLoading) {
             if (LocalTranscriber.availableModels(this).isEmpty()) {
-                fail(null, "No local model. Download one in the Phone Whisper app.")
+                fail(null, "No local model. Download one in the Budgie app.")
                 return
             }
             reloadModel()
@@ -1178,7 +1178,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val target = prefs().transcriptionTarget()
         if (!target.isConfigured) {
             val missing = if (target.baseUrl.isBlank()) "custom API address" else "${target.provider.label} API key"
-            fail(pcm, "Set the $missing in Phone Whisper"); return
+            fail(pcm, "Set the $missing in Budgie"); return
         }
 
         val audio = if (trimmed) floatsToPcm(samples) else pcm
