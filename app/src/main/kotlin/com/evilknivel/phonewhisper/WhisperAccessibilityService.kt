@@ -1364,8 +1364,11 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /** [translated]: Whisper already translated it; there is no cleanup provider to do more. */
-    private fun handleTranscriptionResult(text: String?, translated: Boolean = false) {
-        if (text.isNullOrBlank()) { finish("No speech detected"); return }
+    private fun handleTranscriptionResult(raw: String?, translated: Boolean = false) {
+        if (raw.isNullOrBlank()) { finish("No speech detected"); return }
+        // Your vocabulary fixes the transcript in its own language, not a Whisper translation.
+        val vocabulary = vocabulary()
+        val text = if (translated) raw else vocabulary.apply(raw)
 
         val target = prefs().postProcessingTarget()
         val language = translateTo?.takeUnless { translated }
@@ -1385,7 +1388,9 @@ class WhisperAccessibilityService : AccessibilityService() {
 
         PostProcessor.process(text, currentCleanupPrompt(), target) { result ->
             if (result.text != null && result.text.isNotBlank()) {
-                handler.post { injectText(result.text); finish() }
+                // The model may still respell a term; the list wins.
+                val cleaned = vocabulary.apply(result.text)
+                handler.post { injectText(cleaned); finish() }
             } else {
                 failPostProcessing(text, "AI cleanup failed: ${ErrorMessages.cloud(result.error, null)}")
             }
@@ -1411,8 +1416,14 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun currentCleanupPrompt(): String =
-        PostProcessor.migratePrompt(prefs().getString("post_processing_prompt", null)) ?: PostProcessor.DEFAULT_PROMPT
+    /** The selected cleanup prompt, plus your vocabulary's spellings if you have any. */
+    private fun currentCleanupPrompt(): String {
+        val prompt = PostProcessor.migratePrompt(prefs().getString("post_processing_prompt", null)) ?: PostProcessor.DEFAULT_PROMPT
+        val hint = vocabulary().promptHint() ?: return prompt
+        return "$prompt\n\n$hint"
+    }
+
+    private fun vocabulary() = Vocabulary.parse(prefs().getString(Prefs.VOCABULARY, null))
 
     /** Distinct patterns, so the thumb that covers the button still feels what happened. */
     private enum class Haptic { CLICK, CLEANUP, DISCARD, TICK }

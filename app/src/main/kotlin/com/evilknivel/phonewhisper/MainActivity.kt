@@ -112,6 +112,16 @@ class MainActivity : SettingsScreen() {
             }
             addView(cloudContainer)
 
+            val vocabularyRow = settingsRow("Vocabulary", "") { editVocabulary() }
+            val vocabularySub = vocabularyRow.subtitle()
+            onRefresh {
+                val count = Vocabulary.parse(prefs().getString(Prefs.VOCABULARY, null)).entries.size
+                vocabularySub.visibility = View.VISIBLE
+                vocabularySub.text = if (count == 0) "Names and words to always spell your way"
+                    else "$count ${if (count == 1) "word" else "words"}"
+            }
+            addView(vocabularyRow)
+
             modelContainer = vertical(0).apply {
                 for (m in MODEL_CATALOG) addView(buildModelRow(m))
                 addView(note("Parakeet 110M and Moonshine understand English only."))
@@ -532,6 +542,31 @@ class MainActivity : SettingsScreen() {
             }
             .setNeutralButton("Default") { _, _ ->
                 prefs().edit().remove(prefKey).apply()
+                refresh()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    /** One entry per line, `Term = heard1, heard2`; see [Vocabulary]. */
+    private fun editVocabulary() {
+        val input = EditText(this).apply {
+            hint = "Claude Code = cloud code, clawed code\niPhone"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            minLines = 6
+            gravity = Gravity.TOP or Gravity.START
+            setText(prefs().getString(Prefs.VOCABULARY, "").orEmpty())
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Vocabulary")
+            .setMessage(
+                "One word or name per line. After \"=\", list what the transcript says instead, separated by " +
+                    "commas; those are replaced with your spelling. AI cleanup is told the spellings too."
+            )
+            .setView(input.apply { setPadding(dp(24), dp(8), dp(24), dp(8)) })
+            .setPositiveButton("Save") { _, _ ->
+                prefs().edit().putString(Prefs.VOCABULARY, input.text.toString().trim()).apply()
                 refresh()
             }
             .setNegativeButton("Cancel", null)

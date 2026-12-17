@@ -11,7 +11,10 @@ import android.content.SharedPreferences
 object Prefs {
     const val FILE = "phonewhisper"
 
-    /** "always" or "keyboard" (only while a keyboard is open). */
+    /** Your words and names, one per line: `Term = heard1, heard2`. See [Vocabulary]. */
+    const val VOCABULARY = "vocabulary"
+
+    /** "always" or "keyboard" (only while typing in a text field; the value predates that rule). */
     const val OVERLAY_MODE = "overlay_mode"
     const val OVERLAY_ALWAYS = "always"
     const val OVERLAY_KEYBOARD = "keyboard"

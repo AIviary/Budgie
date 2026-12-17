@@ -1,0 +1,99 @@
+package com.evilknivel.phonewhisper
+
+import java.util.Locale
+import java.util.regex.Pattern
+
+/**
+ * Your own words and names: a term, and optionally what the recognizer writes instead.
+ * Stored in the `vocabulary` pref, one entry per line: `Term = heard1, heard2` or just `Term`.
+ * The data model follows SGudbrandsson/phone-whisper; the single-pass replacement follows
+ * saltchang/phone-whisper, so one replacement never feeds another.
+ */
+data class VocabularyEntry(val term: String, val heard: List<String> = emptyList())
+
+class Vocabulary(val entries: List<VocabularyEntry>) {
+
+    /** Lowercased spelling with collapsed spaces → term. */
+    private val replacements: Map<String, String>
+    private val pattern: Pattern?
+
+    init {
+        val map = LinkedHashMap<String, String>()
+        for (entry in entries) {
+            for (heard in entry.heard) map.putIfAbsent(key(heard), entry.term)
+            // The bare term is matched too when its casing carries meaning ("iPhone", "GPT4"), so
+            // "iphone" becomes "iPhone". A term like "Will" is left alone: "will" is a word.
+            if (enforcesCase(entry.term)) map.putIfAbsent(key(entry.term), entry.term)
+        }
+        map.keys.removeAll { it.isEmpty() }
+        replacements = map
+        pattern = if (map.isEmpty()) null else {
+            // Longest first, so "Claude Code" wins over "Claude".
+            val alternatives = map.keys.sortedByDescending { it.length }.joinToString("|") { spelling ->
+                spelling.split(' ').joinToString("\\s+") { Pattern.quote(it) }
+            }
+            Pattern.compile(
+                "(?<![\\p{L}\\p{N}])(?:$alternatives)(?![\\p{L}\\p{N}])",
+                Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE,
+            )
+        }
+    }
+
+    val isEmpty get() = entries.isEmpty()
+
+    /** Replaces every heard spelling with its term in one pass over [text]. */
+    fun apply(text: String): String {
+        val p = pattern ?: return text
+        val matcher = p.matcher(text)
+        val out = StringBuilder()
+        var last = 0
+        while (matcher.find()) {
+            out.append(text, last, matcher.start())
+            out.append(replacements[key(matcher.group())] ?: matcher.group())
+            last = matcher.end()
+        }
+        out.append(text, last, text.length)
+        return out.toString()
+    }
+
+    /** Appended to the cleanup and translation prompt, or null without entries. */
+    fun promptHint(): String? {
+        if (entries.isEmpty()) return null
+        return "Spell these words and names exactly as written here: " +
+            entries.joinToString(", ") { it.term } + "."
+    }
+
+    companion object {
+        const val MAX_ENTRIES = 500
+
+        val EMPTY = Vocabulary(emptyList())
+
+        fun parse(text: String?): Vocabulary {
+            if (text.isNullOrBlank()) return EMPTY
+            val entries = text.lineSequence()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && !it.startsWith("#") }
+                .mapNotNull { line ->
+                    val term = line.substringBefore('=').trim()
+                    if (term.isEmpty()) return@mapNotNull null
+                    val heard = if ('=' in line) {
+                        line.substringAfter('=').split(',').map { it.trim() }
+                            .filter { it.isNotEmpty() && !it.equals(term, ignoreCase = false) }
+                    } else emptyList()
+                    VocabularyEntry(term, heard)
+                }
+                .take(MAX_ENTRIES)
+                .toList()
+            return Vocabulary(entries)
+        }
+
+        /**
+         * A term whose casing a plain "first letter capitalized" can't produce: a capital after
+         * the first letter, or a digit.
+         */
+        fun enforcesCase(term: String): Boolean =
+            term.drop(1).any { it.isUpperCase() } || term.any { it.isDigit() }
+
+        private fun key(spelling: String) = spelling.trim().split(Regex("\\s+")).joinToString(" ").lowercase(Locale.ROOT)
+    }
+}
