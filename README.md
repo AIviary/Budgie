@@ -1,16 +1,10 @@
-<p align="center">
-  <img src="docs/logo.svg" width="128" height="128" alt="Phone Whisper Logo">
-</p>
+# Budgie
 
-# Phone Whisper
+Push-to-talk dictation for Android, with your own keyboard.
 
-**English** | [Deutsch](README.de.md)
+Budgie lets you speak into most apps without switching keyboards. Tap the floating button, speak, tap again, and your text is typed into the field you are writing in. Transcription runs on the phone by default; AI cleanup with Claude or another provider is optional.
 
-Push-to-talk dictation for Android.
-
-Phone Whisper lets you speak into most apps without switching keyboards. Tap the floating button, speak, tap again, and your text is inserted into the currently focused text field when the app exposes a standard Android input field.
-
-> **This is a fork.** Phone Whisper was created by **Pol Alvarez** ([@kafkasl](https://github.com/kafkasl)) at [kafkasl/phone-whisper](https://github.com/kafkasl/phone-whisper). The idea, the original app and its design are his. This fork by **evilknivel** adds cloud providers, more models, languages, translation and many fixes. The ideas for this fork are evilknivel's, except for the features taken from open pull requests in the original repository, which are credited to their authors. Everyone involved is named under [Credits](#credits), and the [development history](#development-history) at the end shows what was added here.
+> **Budgie is a fork of a fork.** The app was created by **Pol Alvarez** ([@kafkasl](https://github.com/kafkasl)) as Phone Whisper at [kafkasl/phone-whisper](https://github.com/kafkasl/phone-whisper). **evilknivel** ([evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper)) added cloud providers, more models, languages, translation and many fixes; Budgie is based on evilknivel's version 1.3.0. Budgie adds Claude as a cleanup provider, keyboard-style text insertion, a button that follows the focused text field, and a vocabulary, with ideas from other forks. It has its own name because "Phone Whisper" and its logo belong to the original author. Everyone involved is named under [Credits](#credits).
 
 ## Features
 
@@ -19,10 +13,16 @@ Phone Whisper lets you speak into most apps without switching keyboards. Tap the
 - **Cloud** with OpenAI, [OpenRouter](https://openrouter.ai) (any speech-to-text model there), or your own **OpenAI-compatible server** (Groq, a Whisper server on your computer). The model is selectable per provider, from the provider's live model list.
 - **Languages**: Parakeet 0.6B and Ultra understand 25 European languages including German, Whisper 99 languages. A **Your language** setting (default: detect automatically) fixes the spoken language for Whisper and the cloud.
 - **Silence trimming** with Silero VAD before transcribing: faster, cheaper, and no invented text for silent stretches. If no speech is detected, nothing is sent; tapping retry sends the untrimmed recording.
-- **Transcribe while you speak** (local models): whenever you pause, the part before the pause is already transcribed while you keep talking. After you stop, only the last part is left, so long dictations are ready almost as fast as short ones.
+- **Transcribe while you speak** (local models, off by default): whenever you pause, the part before the pause is already transcribed while you keep talking. After you stop, only the last part is left, so long dictations are ready almost as fast as short ones.
+
+**Vocabulary**
+- A list of your own words and names (*Transcription → Vocabulary*), one per line, optionally with what the transcript says instead: `Claude Code = cloud code, clawed code`. Those spellings are replaced with yours, as whole words and in one pass, before and after AI cleanup. AI cleanup is also told your spellings.
+- A word whose capitals carry meaning (`iPhone`, `GPT4`) is also fixed when it is only spelled differently; a plain word such as `Will` is left alone.
 
 **AI cleanup (optional)**
-- A chat model (OpenAI, OpenRouter or your own server) fixes punctuation, grammar and obvious recognition errors. It keeps your language and never translates.
+- A chat model (Claude via the Anthropic API, OpenAI, OpenRouter or your own server) fixes punctuation, grammar and obvious recognition errors. It keeps your language and never translates.
+- With **Claude**, the default model is Claude Haiku 5.5 (Claude Sonnet 5.5 is offered too). Budgie sends it the transcript inside tags, with low effort and no extended thinking, to keep it fast.
+- If the cleanup fails or takes too long (8 s plus 1 s per 100 characters), the raw text is inserted with a note, so you never lose a dictation.
 - **Hold the button** to dictate with cleanup, tap it for a plain dictation (default). Cleanup can also be set to *always* or *never*.
 - Presets: *Simple cleanup* (default), *Dev cleanup* (turns "command mode …" into shell commands), or your own prompt.
 
@@ -34,19 +34,21 @@ Phone Whisper lets you speak into most apps without switching keyboards. Tap the
 - The arc also has **+** (opens the language list) and **⚙** (opens the settings). Letting go on them drops the recording.
 
 **The button**
-- Shows **only while a keyboard is open** (default) or always. It can be dragged to either edge. Portrait and landscape each remember their own spot, so turning the phone brings it back to where you put it in that orientation. It always stays clear of the status bar and the navigation buttons (also in landscape, where they sit at the side).
+- Shows **only while you are typing in a text field** (default) or always. On Android 13 and later Android tells Budgie the moment a field starts or stops taking input, so the button appears with the keyboard, stays when you close the keyboard while the field keeps focus, and needs no polling. It never shows over password fields or on the lock screen. It can be dragged to either edge. Portrait and landscape each remember their own spot, so turning the phone brings it back to where you put it in that orientation. It always stays clear of the status bar and the navigation buttons (also in landscape, where they sit at the side).
 - **Tap**: dictate (red while recording). **Hold**: dictate with AI cleanup (purple while recording).
 - Level bars while recording and a spinner while transcribing.
-- If something fails (no network, wrong key, no credit …), it turns **orange**: tap to retry the same recording, or tap the **✕** next to it to discard it. If only the AI cleanup or translation fails, the transcript is kept and a tap retries just that step: the raw or untranslated text is never inserted instead.
+- If transcription fails (no network, wrong key, no credit …), it turns **orange**: tap to retry the same recording (it then goes to the app you are in now), or tap the **✕** next to it to discard it. If a translation fails, the transcript is kept and a tap retries just the translation. A failed AI cleanup inserts the raw text instead.
 - Your thumb covers the button, so the app also tells you without looking: a **ring larger than the button** grows around it while you hold it (purple for AI cleanup, orange for discarding; it triggers after 0.8 s), and **different vibrations** mark a normal start (click), a start with AI cleanup (double pulse) and discarding (long buzz). Optionally the **screen edges glow** red or purple while recording (*Button & insertion → Glowing screen edge*).
 - Messages appear above your thumb, above the ring.
-- A **Quick Settings tile** (add *Phone Whisper* in the notification shade's edit mode) opens the settings from anywhere; so does the ⚙ on the arc.
+- A **Quick Settings tile** (add *Budgie* in the notification shade's edit mode) opens the settings from anywhere; so does the ⚙ on the arc.
 - The screen doesn't time out while you dictate or the text is being transcribed. Turning it off yourself while recording cancels the recording.
 
 **Inserting text**
-- Only into the focused field, never into another field on the screen.
-- By default the text is pasted via the clipboard, which works in the most apps. With **Keep my clipboard**, it is written straight into the field and your clipboard stays untouched. The clipboard is only used as a fallback then.
-- Copied transcripts are marked sensitive, so Android hides them in the clipboard preview.
+- On Android 13 and later, Budgie **types the text like a keyboard** through the field's input connection: at the cursor, with formatting and undo intact, and without touching the clipboard.
+- Where that isn't possible, it **writes the text at the cursor** (only when the cursor position is known) and reads the field back to check. Only if that fails too is the text **pasted from the clipboard**.
+- Only into the focused field, never into another field on the screen, and never into a password field.
+- Only into the **app you started dictating in**: if you switch apps while it transcribes, the text is copied to the clipboard instead.
+- Copied transcripts are marked sensitive, so Android hides them in the clipboard preview. Budgie doesn't restore your previous clipboard: Android doesn't let a background app read it.
 
 **Models and memory**
 - Downloads run in the background with a progress notification, also with the screen off. Every file is checked against a pinned SHA-256.
@@ -57,18 +59,18 @@ Phone Whisper lets you speak into most apps without switching keyboards. Tap the
 
 ### Download the APK
 
-Grab the latest APK from [GitHub Releases](https://github.com/evilknivel/phone-whisper/releases), open it on your phone and install it. Release APKs are signed with this fork's release key, so later versions install over earlier ones.
+Grab the latest APK from [GitHub Releases](https://github.com/Oorgalorg/Budgie/releases), open it on your phone and install it. Release APKs are signed with Budgie's release key, so later versions install over earlier ones.
 
-**Coming from 1.0.0 or a beta?** Since 1.1.0 the app ID is `com.evilknivel.phonewhisper` (before: `com.kafkasl.phonewhisper`), so Android installs it as a separate app. Uninstall the old Phone Whisper first, or at least switch off its accessibility service, otherwise two buttons appear. Settings and downloaded models don't carry over; the setup assistant walks you through again. Later updates install over 1.1.0 as usual.
+Budgie's app ID is `io.github.oorgalorg.budgie`, so it installs next to Phone Whisper. If you have Phone Whisper installed, switch off its accessibility service, otherwise two buttons appear.
 
-Android blocks the accessibility permission for apps installed from a file ("restricted settings"). So first open **Settings → Apps → Phone Whisper → ⋮ → Allow restricted settings**, then enable the service; the setup assistant walks you through it in this order. Some Android versions offer that menu entry only after enabling was refused once ("App was denied access").
+Android blocks the accessibility permission for apps installed from a file ("restricted settings"). So first open **Settings → Apps → Budgie → ⋮ → Allow restricted settings**, then enable the service; the setup assistant walks you through it in this order. Some Android versions offer that menu entry only after enabling was refused once ("App was denied access").
 
 ### Build from source
 
 Requires JDK 17 and an Android SDK with platform 37 (set `ANDROID_HOME` or `sdk.dir` in `local.properties`).
 
 ```bash
-git clone https://github.com/evilknivel/phone-whisper.git && cd phone-whisper
+git clone https://github.com/Oorgalorg/Budgie.git && cd Budgie
 make build
 ```
 
@@ -103,9 +105,9 @@ The main screen holds status, setup, transcription (mode, your language, models 
 
 | Page | Settings |
 |---|---|
-| **API keys** | OpenAI and OpenRouter keys; address and key of a custom server. Keys are entered in a masked field that never shows the saved key and can't be screenshotted. |
-| **Button & insertion** | Show the button only with a keyboard or always; vibration; glowing screen edge while recording (off by default); keep the screen on while dictating (on by default); cancel on screen off; *Keep my clipboard* |
-| **Advanced** | CPU threads for local models (default 4); free model memory when idle (never, 2–30 min, default 5); transcribe while you speak (default on); trim silence (default on); microphone source (speech recognition or standard microphone) |
+| **API keys** | OpenAI, OpenRouter and Anthropic keys; address and key of a custom server (https only). Keys are entered in a masked field that never shows the saved key and can't be screenshotted. |
+| **Button & insertion** | Show the button only with a keyboard or always; vibration; glowing screen edge while recording (off by default); keep the screen on while dictating (on by default); cancel on screen off |
+| **Advanced** | CPU threads for local models (default 4); free model memory when idle (never, 2–30 min, default 5); transcribe while you speak (default off); trim silence (default on); microphone source (speech recognition or standard microphone) |
 
 At the very bottom, **About** shows the installed version.
 
@@ -122,7 +124,7 @@ At the very bottom, **About** shows the installed version.
 
 Tap a model to download it, tap it again to select it, and use ✕ to delete it. Parakeet detects the spoken language itself; Whisper uses the **Your language** setting. The English-only Whisper Base of earlier versions stays usable while installed but is no longer offered.
 
-Most models are downloaded as individual files from Hugging Face (the sherpa-onnx mirrors and [mldecode/parakeet-ultra-onnx-int8](https://huggingface.co/mldecode/parakeet-ultra-onnx-int8)), pinned to a commit. Parakeet 110M comes from the sherpa-onnx release archive. Models live in app storage under `/data/data/com.evilknivel.phonewhisper/files/models/`.
+Most models are downloaded as individual files from Hugging Face (the sherpa-onnx mirrors and [mldecode/parakeet-ultra-onnx-int8](https://huggingface.co/mldecode/parakeet-ultra-onnx-int8)), pinned to a commit. Parakeet 110M comes from the sherpa-onnx release archive. Models live in app storage under `/data/data/io.github.oorgalorg.budgie/files/models/`.
 
 ## Cloud providers
 
@@ -130,13 +132,14 @@ Most models are downloaded as individual files from Hugging Face (the sherpa-onn
 |---|---|---|---|
 | OpenAI | `gpt-4o-mini-transcribe` | `gpt-4o-mini` | Model list loads with your API key |
 | OpenRouter | `openai/whisper-large-v3` | `openai/gpt-4o-mini` | Public model list, filterable by typing |
-| Custom | `whisper-1` | `gpt-4o-mini` | Any OpenAI-compatible server, e.g. `https://api.groq.com/openai/v1` or `http://192.168.1.10:8000`. Key optional; plain http allowed for your own network. |
+| Anthropic (Claude) | – | `claude-haiku-5-5` | Cleanup and translation only. Create a key in the [Claude Console](https://platform.claude.com). |
+| Custom | `whisper-1` | `gpt-4o-mini` | Any OpenAI-compatible server over https, e.g. `https://api.groq.com/openai/v1`. Key optional. |
 
-Transcription and cleanup pick their provider separately. Models that reject `temperature` (OpenAI's reasoning models) are retried without it.
+Transcription and cleanup pick their provider separately. Budgie only connects over https. Models that reject `temperature` (OpenAI's reasoning models) are retried without it.
 
 ## Why does it need Accessibility?
 
-Phone Whisper uses the Android Accessibility Service to insert dictated text into the focused text field across apps, and to see whether a keyboard is open so the button can be shown only then.
+Budgie uses the Android Accessibility Service to insert dictated text into the focused text field across apps, and to know when a text field takes input (or a keyboard is open) so the button can be shown only then.
 
 It does **not** replace your keyboard, does **not** run background automation, and does **not** log the contents of text fields. It only acts after you tap the button.
 
@@ -146,17 +149,17 @@ It does **not** replace your keyboard, does **not** run background automation, a
 - **Cloud mode**: audio goes directly from your device to the provider you pick, with your own API key. If no speech is detected, nothing is sent unless you tap retry.
 - **Cleanup**: the transcript goes directly to the chat API of the provider you pick.
 
-There is no backend. Full policy: [PRIVACY.md](PRIVACY.md) ([Deutsch](PRIVACY.de.md))
+There is no backend. Full policy: [PRIVACY.md](PRIVACY.md)
 
 ## App compatibility
 
-Phone Whisper works best in apps that use standard Android text fields. Some apps use custom text surfaces or block paste; then the transcript stays on the clipboard so you can paste it yourself.
+Budgie works best in apps that use standard Android text fields. Some apps use custom text surfaces or block paste; then the transcript stays on the clipboard so you can paste it yourself.
 
 **Termux:** the terminal area is not a standard text field. Swipe the extra keys row (`ESC`, `CTRL`, `ALT`, …) to switch to Termux's native text input box and dictate there.
 
 ## Keep the service running
 
-Many phone makers stop apps in the background on top of Android's own battery saving, and "clear all" in the recent apps kills every app that isn't exempt (on Xiaomi: *OneKeyClean*). Android restarts a killed accessibility service only if the phone lets the app start again. Otherwise the accessibility settings show Phone Whisper as not working, and the status says "on, but not running", until you turn the service off and on.
+Many phone makers stop apps in the background on top of Android's own battery saving, and "clear all" in the recent apps kills every app that isn't exempt (on Xiaomi: *OneKeyClean*). Android restarts a killed accessibility service only if the phone lets the app start again. Otherwise the accessibility settings show Budgie as not working, and the status says "on, but not running", until you turn the service off and on.
 
 **Setup → Keep running** (also a step of the setup assistant) recognizes the maker and opens the right screens, with a ✓ where the app can read the setting:
 
@@ -184,17 +187,13 @@ make clean
 
 CI runs the unit tests and builds the APK on every push. Pushing a tag like `v1.0.0` builds a release APK and attaches it to a GitHub release (pre-release for tags with a `-`). To sign releases with a fixed key, set the secrets described in `.github/workflows/release.yml`. [CLAUDE.md](CLAUDE.md) describes the architecture, [CHANGELOG.md](CHANGELOG.md) lists the changes per version, and [CONTRIBUTING.md](CONTRIBUTING.md) explains how to help.
 
-## Help translate
-
-The app is in English only so far, and its texts are still written directly in the Kotlin code. **Translators and Android developers are very welcome:** the first step is moving the texts into `res/values/strings.xml`, after which every language is just one more file. The documentation already exists in English and German. See [CONTRIBUTING.md](CONTRIBUTING.md#translations) for how to start.
-
 ## Current limitations
 
 - Accessibility permission is required for cross-app insertion
 - Some apps block paste or text injection, or use custom input surfaces
 - Good local models are large (130–670 MB)
 - Cloud mode requires your own API key (or your own server)
-- The app's interface is English only (see [Help translate](#help-translate))
+- The app's interface is English only
 
 ## Credits
 
@@ -220,6 +219,13 @@ None of these pull requests were merged here as code. We took their ideas and im
 - translation by sliding onto a language on the arc, offline English translation with Whisper, the + and ⚙ shortcuts and the Quick Settings tile
 - the English and German documentation and the 1.x releases
 
+**Budgie** ([Oorgalorg/Budgie](https://github.com/Oorgalorg/Budgie)), implemented with [Claude Code](https://claude.ai/code), on top of evilknivel's 1.3.0. Ideas taken from other forks of phone-whisper, reimplemented here:
+- typing the text through the accessibility service's input connection (Android 13+): SHAREN
+- showing the button from the input-method callbacks instead of polling, the vocabulary data model and compressed native libraries: SGudbrandsson
+- keeping the button while a field has focus with the keyboard closed: isaacweber613
+- single-pass vocabulary replacement and inserting without the clipboard where possible: saltchang
+- why the previous clipboard can't be restored on current Android: ingeb0rga
+
 **Software and models used**
 
 | Component | Author | License |
@@ -233,12 +239,13 @@ None of these pull requests were merged here as code. We took their ideas and im
 | Moonshine Tiny | Useful Sensors | MIT |
 | sherpa-onnx model conversions on Hugging Face | Fangjun Kuang ([csukuangfj](https://huggingface.co/csukuangfj)) | as the original models |
 | OkHttp, AndroidX, Material Components, Apache Commons Compress | Square, Google, Apache Software Foundation | Apache 2.0 |
+| Claude (optional cleanup, via your own API key) | Anthropic | [Commercial terms](https://www.anthropic.com/legal/commercial-terms) |
 
 The models are downloaded from their publishers at your request and are not part of this repository.
 
 ## License
 
-Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol Alvarez. The names "Phone Whisper" and the logo belong to the original author; the Apache license does not grant trademark rights.
+Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol Alvarez. The names "Phone Whisper" and the logo belong to the original author; the Apache license does not grant trademark rights, which is why this fork is called Budgie.
 
 ## Development history
 
@@ -266,10 +273,14 @@ Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol 
 16. **Version 1.1.1**: the button stays clear of the navigation bar, also in landscape (thanks to feedback from Reddit)
 17. **Version 1.2.0**: the screen stays on while dictating, and the button remembers its spot separately for portrait and landscape
 18. **Version 1.2.1**: a failed AI cleanup or translation offers a retry instead of inserting the raw text
-19. **Version 1.3.0**: local dictations are transcribed in parts while you speak, and *Keep running* walks through the phone maker's settings (Xiaomi Autostart and the like) so "clear all" no longer leaves the accessibility service broken
+19. **Version 1.3.0** (evilknivel): local dictations are transcribed in parts while you speak, and *Keep running* walks through the phone maker's settings (Xiaomi Autostart and the like) so "clear all" no longer leaves the accessibility service broken
+
+**Budgie (December 2026, with Claude Code)**
+1. **Rename and hardening**: own name and app ID, https only, no cloud backup of settings or keys, SHA-256 check for every model download, compressed native libraries, pinned CI actions
+2. **Button follows the text field**: input-method callbacks on Android 13+, kept while a field has focus, never over password fields or the lock screen
+3. **Keyboard-style insertion**: commit through the input connection, then set-text at the cursor with a read-back, then the clipboard; only into the app the dictation started in
+4. **Vocabulary**, **Claude as cleanup provider**, a deadline for cleanups with the raw text as fallback, and a fix for the idle model release racing a new recording
 
 ## Support
 
-If Phone Whisper saves you typing, you can buy me a coffee for the brainpower that went into this fork:
-
-[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-fmholzo-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/fmholzo)
+Budgie is a personal fork. If it saves you typing, consider supporting the people it is built on: [Pol Alvarez](https://github.com/sponsors/kafkasl), who created Phone Whisper, and [evilknivel](https://buymeacoffee.com/fmholzo), whose fork Budgie is based on.

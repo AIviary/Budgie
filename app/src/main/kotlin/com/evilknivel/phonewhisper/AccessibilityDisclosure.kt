@@ -16,7 +16,8 @@ object AccessibilityDisclosure {
     const val TEXT =
         "Budgie uses Android's Accessibility Service for two things:\n\n" +
             "• to insert your dictated text into the text field that has focus, after you tap the button\n" +
-            "• to see whether a keyboard is open, so the button can be shown only then\n\n" +
+            "• to know when a text field takes input or a keyboard is open, so the button can be shown " +
+            "only then and never over password fields\n\n" +
             "It does nothing until you tap the button. It does not read, log or store what is on your " +
             "screen, and it sends no screen content anywhere. Your audio goes only where you chose: " +
             "nowhere in offline mode, to your chosen provider in online mode."

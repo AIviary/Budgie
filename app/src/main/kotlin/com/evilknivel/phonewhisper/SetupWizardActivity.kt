@@ -161,7 +161,7 @@ class SetupWizardActivity : SettingsScreen() {
     private fun welcome() = page("Welcome", nextLabel = "Start setup") {
         addView(text(
             "Budgie lets you dictate into almost any app, without changing your keyboard.\n\n" +
-                "• A small button appears while a keyboard is open.\n" +
+                "• A small button appears while you type in a text field.\n" +
                 "• Tap it, speak, tap again: your words appear in the text field.\n" +
                 "• Hold it instead to have an AI polish punctuation and grammar.\n\n" +
                 "This assistant sets up the microphone, where your speech is turned into text, " +

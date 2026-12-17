@@ -1,6 +1,27 @@
 # Changelog
 
-All notable changes to this fork. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
+All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
+
+## 1.4.0 (Budgie) – unreleased
+
+### Added
+- **Claude as AI cleanup provider** (Anthropic API, default Claude Haiku 5.5, preset Claude Sonnet 5.5). Add the key under *More settings → API keys*. Anthropic is offered for cleanup and translation, not transcription.
+- **Vocabulary** (*Transcription → Vocabulary*): one word or name per line, optionally `Term = heard1, heard2`. Heard spellings are replaced with yours, as whole words and in one pass, before and after AI cleanup, and AI cleanup is told the spellings. Terms whose capitals carry meaning (iPhone, GPT4) are fixed on their own too.
+- Android 13+: dictated text is **typed into the field like a keyboard** (input connection of the accessibility service): at the cursor, keeping formatting and undo, without the clipboard.
+
+### Changed
+- New name and app ID (`io.github.oorgalorg.budgie`); it installs next to Phone Whisper.
+- The button shows **while a text field takes input**, also after you close the keyboard, instead of only while a keyboard window is open. Android 13+ reports this directly, so there is no more polling. It never shows over password fields or on the lock screen. *Button & insertion → Show the button* now reads "Only while typing in a text field".
+- Insertion order: typing like a keyboard, then writing the text at a known cursor position (read back to confirm), then pasting from the clipboard. The *Keep my clipboard* switch is gone. Text never goes into a password field, never into an unfocused field (no more search through the whole window), and never blindly appended to the field's text.
+- If you switch apps while a dictation is transcribed, the text is copied to the clipboard instead of going into the other app. A retry goes to the app you are in when you tap it.
+- A failed AI cleanup inserts the raw text with a note instead of waiting for a retry. Cleanups have a deadline (8 s plus 1 s per 100 characters; custom servers keep the general timeouts). A failed translation still waits for a retry.
+- *Transcribe while you speak* is off by default.
+- Only https connections: custom server addresses with http are refused.
+- Settings, keys and the vocabulary are excluded from Android's cloud backup and device transfer.
+
+### Fixed
+- Releasing the model after idle time could race a recording that had just started, which then failed with "Could not load the local model".
+- Parakeet 110M's archive download is now checked against a pinned SHA-256 like every other model file.
 
 ## 1.3.0 – 2026-10-28
 
