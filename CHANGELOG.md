@@ -5,7 +5,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ## Unreleased
 
 ### Changed
-- *Simple cleanup* (the default prompt) applies corrections you make while speaking ("at five, no wait, six" → "at six") and formats three or more spoken items as a numbered list when the order matters, otherwise a bulleted one; a list inside a sentence or question stays comma-separated. It also fixes the recognizer's punctuation, such as a question that ended with a period. A stored copy of the previous default is updated to the new one; your own prompts are kept.
+- *Simple cleanup* (the default prompt) applies corrections you make while speaking ("at five, no wait, six" → "at six") and formats three or more spoken items as a numbered list when the order matters, otherwise a bulleted one; a list inside a sentence or question stays comma-separated. It drops a phrase you break off and restart ("I need, I know we need" → "I know we need") and fixes the recognizer's punctuation, such as a question that ended with a period. A stored copy of the previous default is updated to the new one; your own prompts are kept.
 
 ## 1.4.0 (Budgie) – 2026-12-17
 
