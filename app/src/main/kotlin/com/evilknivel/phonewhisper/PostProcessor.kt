@@ -11,7 +11,7 @@ object PostProcessor {
     data class Result(val text: String?, val error: String?)
 
     const val SIMPLE_PROMPT = "Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. " +
-        "The recognizer's own punctuation is often wrong: a sentence that asks something ends with a question mark, even a casual or trailing question such as \"anything else I'm missing\". " +
+        "The recognizer's own punctuation can be wrong: a sentence that asks something ends with a question mark, even a casual or trailing question such as \"anything else I'm missing\". " +
         "When the speaker breaks off and restarts a phrase, keep only the restart (\"I need, I know we need eggs\" becomes \"I know we need eggs\"); keep repetition that is meant, such as \"very, very good\". " +
         "When the speaker corrects themselves (for example \"at five, no wait, six\" or \"Tuesday, I mean Wednesday\"), keep only the correction: \"at six\", \"Wednesday\". " +
         "When the speaker lists three or more items, steps or options, put each on its own line: numbered (1., 2., 3.) when the order matters or the speaker counts them, otherwise bulleted with \"- \". " +
@@ -19,6 +19,9 @@ object PostProcessor {
         "Keep the original meaning and the original language: never translate. Return only the cleaned text."
 
     /** [SIMPLE_PROMPT] before it applied self-corrections and formatted lists (Budgie 1.4.0 and evilknivel 1.x). */
+    /** Third version shared for testing: with restarts, before "can be wrong". */
+    private const val SIMPLE_PROMPT_RESTARTS = "Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. The recognizer's own punctuation is often wrong: a sentence that asks something ends with a question mark, even a casual or trailing question such as \"anything else I'm missing\". When the speaker breaks off and restarts a phrase, keep only the restart (\"I need, I know we need eggs\" becomes \"I know we need eggs\"); keep repetition that is meant, such as \"very, very good\". When the speaker corrects themselves (for example \"at five, no wait, six\" or \"Tuesday, I mean Wednesday\"), keep only the correction: \"at six\", \"Wednesday\". When the speaker lists three or more items, steps or options, put each on its own line: numbered (1., 2., 3.) when the order matters or the speaker counts them, otherwise bulleted with \"- \". A list that is part of a sentence or a question stays in it, separated by commas. Keep everything else as ordinary sentences. Keep the original meaning and the original language: never translate. Return only the cleaned text."
+
     /** Second version shared for testing: question marks and inline lists, without restarts. */
     private const val SIMPLE_PROMPT_QUESTIONS = "Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. The recognizer's own punctuation is often wrong: a sentence that asks something ends with a question mark, even a casual or trailing question such as \"anything else I'm missing\". When the speaker corrects themselves (for example \"at five, no wait, six\" or \"Tuesday, I mean Wednesday\"), keep only the correction: \"at six\", \"Wednesday\". When the speaker lists three or more items, steps or options, put each on its own line: numbered (1., 2., 3.) when the order matters or the speaker counts them, otherwise bulleted with \"- \". A list that is part of a sentence or a question stays in it, separated by commas. Keep everything else as ordinary sentences. Keep the original meaning and the original language: never translate. Return only the cleaned text."
 
@@ -75,6 +78,7 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
         SIMPLE_PROMPT_1_4 to SIMPLE_PROMPT,
         SIMPLE_PROMPT_LISTS to SIMPLE_PROMPT,
         SIMPLE_PROMPT_QUESTIONS to SIMPLE_PROMPT,
+        SIMPLE_PROMPT_RESTARTS to SIMPLE_PROMPT,
         DEV_PROMPT.replace("  0. Keep the language of the transcript. Never translate it.\n", "") to DEV_PROMPT,
     )
 
