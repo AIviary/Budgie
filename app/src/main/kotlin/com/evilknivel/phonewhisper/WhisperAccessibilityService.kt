@@ -178,10 +178,17 @@ class WhisperAccessibilityService : AccessibilityService() {
     private var silenceTrimmer: SilenceTrimmer? = null
     private var trimmerFailed = false
 
+    /**
+     * Checks the state again on the model thread: a recording that started after this was queued
+     * keeps the model. [ensureModelLoaded] covers a recording that starts while it unloads.
+     */
     private val idleRelease = Runnable {
-        if (state == State.IDLE || state == State.RETRY) {
-            Log.i(TAG, "Releasing local model after inactivity")
-            modelExecutor.execute { unloadModel() }
+        if (state != State.IDLE && state != State.RETRY) return@Runnable
+        modelExecutor.execute {
+            if (state == State.IDLE || state == State.RETRY) {
+                Log.i(TAG, "Releasing local model after inactivity")
+                unloadModel()
+            }
         }
     }
 
@@ -352,6 +359,26 @@ class WhisperAccessibilityService : AccessibilityService() {
             } finally {
                 pendingLoads.decrementAndGet()
                 handler.post { scheduleIdleRelease() }
+            }
+        }
+    }
+
+    /**
+     * Load the model if it isn't loaded by the time this runs on the model thread. Queued, not
+     * checked here, so an idle release already running on that thread is followed by a load.
+     */
+    private fun ensureModelLoaded() {
+        handler.removeCallbacks(idleRelease)
+        pendingLoads.incrementAndGet()
+        modelExecutor.execute {
+            try {
+                if (localTranscriber == null && prefs().getBoolean("use_local", true)) {
+                    val loaded = loadSelectedModel()
+                    synchronized(transcriberLock) { localTranscriber = loaded }
+                    Log.i(TAG, if (loaded != null) "Local model loaded again" else "No usable local model")
+                }
+            } finally {
+                pendingLoads.decrementAndGet()
             }
         }
     }
@@ -1047,7 +1074,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         vibrate(if (held && cleanup) Haptic.CLEANUP else Haptic.CLICK)
 
         // Load the local model while the user speaks if it was released for inactivity.
-        if (prefs().getBoolean("use_local", true) && localTranscriber == null && !modelLoading) reloadModel()
+        if (prefs().getBoolean("use_local", true)) ensureModelLoaded()
 
         recorderThread = thread {
             val segmenter = createLiveSegmenter()
@@ -1195,14 +1222,12 @@ class WhisperAccessibilityService : AccessibilityService() {
 
         if (!prefs().getBoolean("use_local", true)) { transcribeApi(pcm, samples, trimmed = trim); return }
 
-        if (localTranscriber == null && !modelLoading) {
-            if (LocalTranscriber.availableModels(this).isEmpty()) {
-                fail(null, "No local model. Download one in the Budgie app.")
-                return
-            }
-            reloadModel()
+        if (localTranscriber == null && !modelLoading && LocalTranscriber.availableModels(this).isEmpty()) {
+            fail(null, "No local model. Download one in the Budgie app.")
+            return
         }
-        if (modelLoading) showFeedback("Loading model...", 1500)
+        ensureModelLoaded()
+        if (localTranscriber == null) showFeedback("Loading model...", 1500)
         // Queued behind any load, so it runs as soon as the model is ready.
         modelExecutor.execute { transcribeLocal(pcm, samples) }
     }
