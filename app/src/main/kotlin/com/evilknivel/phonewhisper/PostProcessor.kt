@@ -10,7 +10,14 @@ import java.io.IOException
 object PostProcessor {
     data class Result(val text: String?, val error: String?)
 
-    const val SIMPLE_PROMPT = "Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. Keep the original meaning and the original language: never translate. Return only the cleaned text."
+    const val SIMPLE_PROMPT = "Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. " +
+        "When the speaker corrects themselves (for example \"at five, no wait, six\" or \"Tuesday, I mean Wednesday\"), keep only the correction: \"at six\", \"Wednesday\". " +
+        "When the speaker lists three or more items, steps or options, put each on its own line: numbered (1., 2., 3.) when the order matters or the speaker counts them, otherwise bulleted with \"- \". " +
+        "Keep everything else as ordinary sentences. " +
+        "Keep the original meaning and the original language: never translate. Return only the cleaned text."
+
+    /** [SIMPLE_PROMPT] before it applied self-corrections and formatted lists (Budgie 1.4.0 and evilknivel 1.x). */
+    private const val SIMPLE_PROMPT_1_4 = "Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. Keep the original meaning and the original language: never translate. Return only the cleaned text."
 
     const val DEV_PROMPT = """<task>A text is provided which is a draft transcription from a speech to text model.
 Refine and polish the provided text, if needed, as follows:
@@ -54,9 +61,10 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
 
     const val DEFAULT_PROMPT = SIMPLE_PROMPT
 
-    /** Earlier versions of the presets, without the keep-the-language rule. */
+    /** Earlier versions of the presets; a stored copy of one becomes the current version. */
     private val LEGACY_PRESETS = mapOf(
         "Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. Keep the original meaning. Return only the cleaned text." to SIMPLE_PROMPT,
+        SIMPLE_PROMPT_1_4 to SIMPLE_PROMPT,
         DEV_PROMPT.replace("  0. Keep the language of the transcript. Never translate it.\n", "") to DEV_PROMPT,
     )
 

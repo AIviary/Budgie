@@ -108,6 +108,12 @@ class PromptMigrationTest {
             PostProcessor.SIMPLE_PROMPT,
             PostProcessor.migratePrompt("Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. Keep the original meaning. Return only the cleaned text.")
         )
+        assertEquals(
+            PostProcessor.SIMPLE_PROMPT,
+            PostProcessor.migratePrompt("Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. Keep the original meaning and the original language: never translate. Return only the cleaned text.")
+        )
+        assertTrue("corrects themselves" in PostProcessor.SIMPLE_PROMPT)
+        assertTrue("numbered" in PostProcessor.SIMPLE_PROMPT && "bulleted" in PostProcessor.SIMPLE_PROMPT)
         assertEquals("my own prompt", PostProcessor.migratePrompt("my own prompt"))
         assertNull(PostProcessor.migratePrompt(null))
         assertTrue("never translate" in PostProcessor.SIMPLE_PROMPT)

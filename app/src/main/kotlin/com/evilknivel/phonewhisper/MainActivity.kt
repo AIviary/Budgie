@@ -614,7 +614,7 @@ class MainActivity : SettingsScreen() {
         PromptPreset(
             key = "simple",
             title = "Simple cleanup",
-            subtitle = "Grammar, punctuation, and light cleanup",
+            subtitle = "Punctuation and grammar, applies your corrections, formats lists",
             prompt = PostProcessor.SIMPLE_PROMPT
         ),
         PromptPreset(

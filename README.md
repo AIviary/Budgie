@@ -24,6 +24,7 @@ Budgie lets you speak into most apps without switching keyboards. Tap the floati
 - With **Claude**, the default model is Claude Haiku 5.5 (Claude Sonnet 5.5 is offered too). Budgie sends it the transcript inside tags, with low effort and no extended thinking, to keep it fast.
 - If the cleanup fails or takes too long (8 s plus 1 s per 100 characters), the raw text is inserted with a note, so you never lose a dictation.
 - **Hold the button** to dictate with cleanup, tap it for a plain dictation (default). Cleanup can also be set to *always* or *never*.
+- *Simple cleanup* also applies corrections you make while speaking ("at five, no wait, six" becomes "at six") and turns three or more spoken items into a numbered list when the order matters, otherwise a bulleted one.
 - Presets: *Simple cleanup* (default), *Dev cleanup* (turns "command mode …" into shell commands), or your own prompt.
 
 **Translation (optional)**
