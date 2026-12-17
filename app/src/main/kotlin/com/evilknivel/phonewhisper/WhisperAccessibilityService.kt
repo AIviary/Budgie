@@ -100,6 +100,26 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val COLOR_RETRY = 0xDDF59E0B.toInt()
         private const val COLOR_FEEDBACK_BG = 0xEE1C1C1E.toInt()
         private const val COLOR_RING = 0xFFE8EAED.toInt()
+        private const val NO_SPEECH = "No speech detected"
+    }
+
+    /** What a dictation from Gboard's mic (see [recognize]) comes to. */
+    sealed class VoiceResult {
+        data class Text(val text: String) : VoiceResult()
+        object NoSpeech : VoiceResult()
+        /** The message was shown and, if the recording can be retried, it waits on the button. */
+        object Failed : VoiceResult()
+    }
+
+    /** Where a transcription goes: the button's own steps, or a caller such as Gboard's mic. */
+    private interface Sink {
+        fun text(raw: String?, translated: Boolean = false)
+        fun fail(pcm: ByteArray?, message: String)
+    }
+
+    private val buttonSink = object : Sink {
+        override fun text(raw: String?, translated: Boolean) = handleTranscriptionResult(raw, translated)
+        override fun fail(pcm: ByteArray?, message: String) = this@WhisperAccessibilityService.fail(pcm, message)
     }
 
     /** RETRY: the recording (or, after a failed cleanup or translation, its transcript) is kept; tap retries, the ✕ next to it (or a long press) discards it. */
@@ -337,6 +357,60 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         modelExecutor.shutdown()
         super.onDestroy()
+    }
+
+    // --- Gboard's mic (BudgieRecognitionService) ---
+
+    /** The button has a dictation of its own going; Gboard's mic has to wait. */
+    val isDictating get() = state == State.RECORDING || state == State.TRANSCRIBING
+
+    /** Gboard's mic started recording: load the local model meanwhile, as a tap does. */
+    fun prepareForVoiceInput() {
+        if (prefs().getBoolean("use_local", true)) ensureModelLoaded()
+    }
+
+    /**
+     * A recording from Gboard's mic goes through the same steps as one started by tapping the
+     * button: silence trimming, the local or cloud model, your vocabulary, and AI cleanup when the
+     * cleanup mode is "Always" (a tap, not a hold). Gboard inserts the text itself. [done] runs on
+     * the main thread. A failed transcription also leaves the recording on the button for a retry.
+     */
+    fun recognize(pcm: ByteArray, done: (VoiceResult) -> Unit) {
+        val deliver: (VoiceResult) -> Unit = { result -> handler.post { done(result); scheduleIdleRelease() } }
+        val sink = object : Sink {
+            override fun text(raw: String?, translated: Boolean) = finishVoiceInput(raw, deliver)
+            override fun fail(pcm: ByteArray?, message: String) {
+                if (message == NO_SPEECH) { deliver(VoiceResult.NoSpeech); return }
+                // Unless the button is busy with its own dictation, it offers the retry.
+                if (state == State.IDLE || state == State.RETRY) this@WhisperAccessibilityService.fail(pcm, message)
+                else showFeedback(message, 4000)
+                deliver(VoiceResult.Failed)
+            }
+        }
+        if (pcm.isEmpty()) { deliver(VoiceResult.NoSpeech); return }
+        thread { transcribe(pcm, trim = prefs().trimSilence(), sink = sink) }
+    }
+
+    private fun finishVoiceInput(raw: String?, deliver: (VoiceResult) -> Unit) {
+        if (raw.isNullOrBlank()) { deliver(VoiceResult.NoSpeech); return }
+        val vocabulary = vocabulary()
+        val text = vocabulary.apply(raw)
+        if (prefs().cleanupMode() != Prefs.CLEANUP_ALWAYS) { deliver(VoiceResult.Text(text)); return }
+
+        val target = prefs().postProcessingTarget()
+        if (!target.isConfigured) {
+            showFeedback("AI cleanup is not set up (provider or API key). Raw text used.", 3000)
+            deliver(VoiceResult.Text(text))
+            return
+        }
+        PostProcessor.process(text, currentCleanupPrompt(), target) { result ->
+            if (result.text != null && result.text.isNotBlank()) {
+                deliver(VoiceResult.Text(vocabulary.apply(result.text)))
+            } else {
+                showFeedback("AI cleanup failed (${ErrorMessages.cloud(result.error, null)}). Raw text inserted.", 3000)
+                deliver(VoiceResult.Text(text))
+            }
+        }
     }
 
     // --- Local model ---
@@ -1162,7 +1236,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                 Log.i(TAG, "Live transcription: ${result.parts} part(s), $earlyParts while recording, ${System.currentTimeMillis() - t0}ms after stop")
                 handleTranscriptionResult(result.text)
             }
-            LiveSegmenter.Result.NoSpeech -> fail(pcm, "No speech detected")
+            LiveSegmenter.Result.NoSpeech -> fail(pcm, NO_SPEECH)
             LiveSegmenter.Result.Failed -> {
                 Log.w(TAG, "Live transcription failed, transcribing the whole recording")
                 transcribe(pcm, trim = true)
@@ -1205,47 +1279,47 @@ class WhisperAccessibilityService : AccessibilityService() {
      * Runs on a worker thread. Local mode never falls back to the cloud: if the model is still
      * loading it waits for it, and a missing model is reported instead.
      */
-    private fun transcribe(pcm: ByteArray, trim: Boolean) {
+    private fun transcribe(pcm: ByteArray, trim: Boolean, sink: Sink = buttonSink) {
         var samples = pcmToFloats(pcm)
         if (trim) {
             val trimmed = trimSilence(samples)
-            if (trimmed == null) { fail(pcm, "No speech detected"); return }
+            if (trimmed == null) { sink.fail(pcm, NO_SPEECH); return }
             Log.i(TAG, "Trimmed silence: ${samples.size / SAMPLE_RATE}s -> ${trimmed.size / SAMPLE_RATE}s")
             samples = trimmed
         }
 
-        if (whisperTranslates()) {
+        if (sink === buttonSink && whisperTranslates()) {
             showFeedback("Translating with Whisper...", 1500)
             modelExecutor.execute { translateWithWhisper(pcm, samples) }
             return
         }
 
-        if (!prefs().getBoolean("use_local", true)) { transcribeApi(pcm, samples, trimmed = trim); return }
+        if (!prefs().getBoolean("use_local", true)) { transcribeApi(pcm, samples, trimmed = trim, sink = sink); return }
 
         if (localTranscriber == null && !modelLoading && LocalTranscriber.availableModels(this).isEmpty()) {
-            fail(null, "No local model. Download one in the Budgie app.")
+            sink.fail(null, "No local model. Download one in the Budgie app.")
             return
         }
         ensureModelLoaded()
         if (localTranscriber == null) showFeedback("Loading model...", 1500)
         // Queued behind any load, so it runs as soon as the model is ready.
-        modelExecutor.execute { transcribeLocal(pcm, samples) }
+        modelExecutor.execute { transcribeLocal(pcm, samples, sink) }
     }
 
-    private fun transcribeLocal(pcm: ByteArray, samples: FloatArray) {
+    private fun transcribeLocal(pcm: ByteArray, samples: FloatArray, sink: Sink = buttonSink) {
         try {
             val text = synchronized(transcriberLock) {
-                val transcriber = localTranscriber ?: return fail(pcm, "Could not load the local model")
+                val transcriber = localTranscriber ?: return sink.fail(pcm, "Could not load the local model")
                 val t0 = System.currentTimeMillis()
                 transcriber.transcribe(samples, SAMPLE_RATE).also {
                     val ms = System.currentTimeMillis() - t0
                     Log.i(TAG, "Local transcription: ${ms}ms, ${samples.size / SAMPLE_RATE}s audio")
                 }
             }
-            handleTranscriptionResult(text)
+            sink.text(text)
         } catch (e: Exception) {
             Log.e(TAG, "Local transcription failed", e)
-            fail(pcm, ErrorMessages.local(e.message))
+            sink.fail(pcm, ErrorMessages.local(e.message))
         }
     }
 
@@ -1288,21 +1362,21 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun transcribeApi(pcm: ByteArray, samples: FloatArray, trimmed: Boolean) {
+    private fun transcribeApi(pcm: ByteArray, samples: FloatArray, trimmed: Boolean, sink: Sink = buttonSink) {
         val target = prefs().transcriptionTarget()
         if (!target.isConfigured) {
             val missing = if (target.baseUrl.isBlank()) "custom API address" else "${target.provider.label} API key"
-            fail(pcm, "Set the $missing in Budgie"); return
+            sink.fail(pcm, "Set the $missing in Budgie"); return
         }
 
         val audio = if (trimmed) floatsToPcm(samples) else pcm
         TranscriberClient.transcribe(WavWriter.encode(audio), target, prefs().language()) { result ->
             if (result.text != null && result.text.isNotBlank()) {
-                handleTranscriptionResult(result.text)
+                sink.text(result.text)
             } else if (result.error == null) {
-                handleTranscriptionResult(null)
+                sink.text(null)
             } else {
-                fail(pcm, ErrorMessages.cloud(result.error, result.statusCode))
+                sink.fail(pcm, ErrorMessages.cloud(result.error, result.statusCode))
             }
         }
     }
@@ -1365,7 +1439,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** [translated]: Whisper already translated it; there is no cleanup provider to do more. */
     private fun handleTranscriptionResult(raw: String?, translated: Boolean = false) {
-        if (raw.isNullOrBlank()) { finish("No speech detected"); return }
+        if (raw.isNullOrBlank()) { finish(NO_SPEECH); return }
         // Your vocabulary fixes the transcript in its own language, not a Whisper translation.
         val vocabulary = vocabulary()
         val text = if (translated) raw else vocabulary.apply(raw)

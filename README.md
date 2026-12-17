@@ -44,6 +44,13 @@ Budgie lets you speak into most apps without switching keyboards. Tap the floati
 - A **Quick Settings tile** (add *Budgie* in the notification shade's edit mode) opens the settings from anywhere; so does the ⚙ on the arc.
 - The screen doesn't time out while you dictate or the text is being transcribed. Turning it off yourself while recording cancels the recording.
 
+**Gboard's mic button**
+- Budgie can be the phone's **voice input**, so Gboard's own mic button dictates through Budgie: *Button & insertion → Use Budgie for Gboard's mic* (on Samsung: *General management → Keyboard list and default → Default voice input*). Gboard stays your keyboard.
+- A dictation from Gboard's mic goes through the same steps as a tap on the button: your local or cloud model, your vocabulary, and AI cleanup when cleanup is set to *Always*. Gboard inserts the text.
+- Recording stops when you tap the mic again or, by default, after 5 seconds of silence (*Stop recording*: 2–20 seconds, or only on a tap).
+- Budgie's accessibility service must be on (it holds the model). If a transcription fails, the recording waits on the floating button for a retry.
+- Other apps that ask Android for speech recognition use Budgie too.
+
 **Inserting text**
 - On Android 13 and later, Budgie **types the text like a keyboard** through the field's input connection: at the cursor, with formatting and undo intact, and without touching the clipboard.
 - Where that isn't possible, it **writes the text at the cursor** (only when the cursor position is known) and reads the field back to check. Only if that fails too is the text **pasted from the clipboard**.
@@ -107,7 +114,7 @@ The main screen holds status, setup, transcription (mode, your language, models 
 | Page | Settings |
 |---|---|
 | **API keys** | OpenAI, OpenRouter and Anthropic keys; address and key of a custom server (https only). Keys are entered in a masked field that never shows the saved key and can't be screenshotted. |
-| **Button & insertion** | Show the button only with a keyboard or always; vibration; glowing screen edge while recording (off by default); keep the screen on while dictating (on by default); cancel on screen off |
+| **Button & insertion** | Show the button only with a keyboard or always; vibration; glowing screen edge while recording (off by default); keep the screen on while dictating (on by default); cancel on screen off; Budgie as the voice input for Gboard's mic, and when such a recording stops (tap only, or after 2–20 s of silence, default 5) |
 | **Advanced** | CPU threads for local models (default 4); free model memory when idle (never, 2–30 min, default 5); transcribe while you speak (default off); trim silence (default on); microphone source (speech recognition or standard microphone) |
 
 At the very bottom, **About** shows the installed version.
@@ -226,6 +233,7 @@ None of these pull requests were merged here as code. We took their ideas and im
 - keeping the button while a field has focus with the keyboard closed: isaacweber613
 - single-pass vocabulary replacement and inserting without the clipboard where possible: saltchang
 - why the previous clipboard can't be restored on current Android: ingeb0rga
+- Budgie as the voice input behind Gboard's mic button: [Parakeet Voice](https://github.com/mpnikhil/parakeet-voice-android) by Nikhil Pujari (MIT), and the ivkiwi and gtubolcev forks
 
 **Software and models used**
 

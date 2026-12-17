@@ -40,6 +40,10 @@ Budgie uses Android Accessibility Service only to identify the currently focused
 
 On Android 13 and later the text is typed into the field like a keyboard would, without the clipboard. Only where that and writing the text into the field both fail, or when you switched apps while it was transcribed, is it copied to the clipboard. Copied transcripts are marked as sensitive: Android then hides their content in the clipboard preview, and keyboards that honor the flag don't show them as suggestions.
 
+## Voice input
+
+If you choose Budgie as the phone's voice input (speech recognition) in Android's settings, Gboard's mic button and other apps that ask Android for speech recognition record through Budgie. That audio is handled exactly like a dictation started with Budgie's button, under the mode you chose (local or cloud, and cleanup when it is set to always), and the resulting text is returned to the app that asked for it, which inserts it. Android checks that the asking app has microphone permission.
+
 Budgie is not designed to monitor browsing, collect screen content for analytics, or perform background automation.
 
 ## Data collection
