@@ -2,7 +2,7 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-## Unreleased
+## 1.4.1 – 2026-12-17
 
 ### Changed
 - *Simple cleanup* (the default prompt) applies corrections you make while speaking ("at five, no wait, six" → "at six") and formats three or more spoken items as a numbered list when the order matters, otherwise a bulleted one; a list inside a sentence or question stays comma-separated. It drops a phrase you break off and restart ("I need, I know we need" → "I know we need") and fixes the recognizer's punctuation, such as a question that ended with a period. A stored copy of the previous default is updated to the new one; your own prompts are kept.
