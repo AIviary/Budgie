@@ -23,7 +23,7 @@ class BudgieApp : Application() {
  */
 data class OverlayColors(
     val button: Int, val onButton: Int,
-    val busy: Int, val onBusy: Int, val spinner: Int,
+    val busy: Int, val onBusy: Int, val accent: Int,
     val bubble: Int, val onBubble: Int,
     val chip: Int, val onChip: Int,
 ) {
@@ -31,17 +31,13 @@ data class OverlayColors(
         private fun themed(context: Context): Context =
             DynamicColors.wrapContextIfAvailable(ContextThemeWrapper(context, R.style.Theme_PhoneWhisper))
 
-        /** A Material context whose circular progress indicator is the Expressive wavy one. */
-        fun spinnerContext(context: Context): Context =
-            ContextThemeWrapper(themed(context), R.style.ThemeOverlay_Budgie_WavySpinner)
-
         fun from(context: Context): OverlayColors {
             val themed = themed(context)
             fun c(attr: Int) = MaterialColors.getColor(themed, attr, 0xFF000000.toInt())
             return OverlayColors(
                 button = c(androidx.appcompat.R.attr.colorPrimary), onButton = c(MR.attr.colorOnPrimary),
                 busy = c(MR.attr.colorPrimaryContainer), onBusy = c(MR.attr.colorOnPrimaryContainer),
-                spinner = c(androidx.appcompat.R.attr.colorPrimary),
+                accent = c(androidx.appcompat.R.attr.colorPrimary),
                 bubble = c(MR.attr.colorSurfaceInverse), onBubble = c(MR.attr.colorOnSurfaceInverse),
                 chip = c(MR.attr.colorSecondaryContainer), onChip = c(MR.attr.colorOnSecondaryContainer),
             )

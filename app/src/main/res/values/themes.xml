@@ -54,9 +54,4 @@
         <item name="colorOnTertiaryFixedVariant">@color/m3_onTertiaryFixedVariant</item>
         <item name="android:windowBackground">?attr/colorSurfaceContainer</item>
     </style>
-
-    <!-- The floating button's spinner while transcribing. -->
-    <style name="ThemeOverlay.Budgie.WavySpinner" parent="">
-        <item name="circularProgressIndicatorStyle">@style/Widget.Material3Expressive.CircularProgressIndicator.Wavy</item>
-    </style>
 </resources>

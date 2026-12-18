@@ -162,9 +162,9 @@ class CatalogTest {
 
 class LevelTest {
     @Test fun `silence is zero and loud audio saturates`() {
-        assertEquals(0f, LevelBarsView.levelOf(ByteArray(640), 640), 0f)
+        assertEquals(0f, MicLevel.of(ByteArray(640), 640), 0f)
         val loud = ByteArray(640) { if (it % 2 == 1) 0x40 else 0 } // 0x4000 = half scale
-        assertEquals(1f, LevelBarsView.levelOf(loud, loud.size), 0f)
+        assertEquals(1f, MicLevel.of(loud, loud.size), 0f)
     }
 }
 

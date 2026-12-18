@@ -39,7 +39,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
-import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.evilknivel.phonewhisper.Prefs.cancelOnScreenOff
 import com.evilknivel.phonewhisper.Prefs.cleanupMode
 import com.evilknivel.phonewhisper.Prefs.edgeGlow
@@ -78,7 +77,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val MARGIN_DP = 8
         private const val TAP_THRESHOLD_DP = 10
         private const val RING_DP = 56
-        private const val BARS_DP = 22
         private const val FEEDBACK_GAP_DP = 8
         private const val HOLD_RING_DP = 128
         private const val DISCARD_DP = 36
@@ -106,9 +104,11 @@ class WhisperAccessibilityService : AccessibilityService() {
     @Volatile private var state = State.IDLE
     private var overlayView: FrameLayout? = null
     private var button: ImageView? = null
-    private var levelBars: LevelBarsView? = null
+    /** The animated budgie on the button while recording and transcribing; the [button] shows it otherwise. */
+    private var budgie: BudgieView? = null
+    /** Transcribed, and now with the cleanup (or translation) model: the budgie preens instead of pecking. */
+    @Volatile private var polishing = false
     private var languageBadge: TextView? = null
-    private var spinner: CircularProgressIndicator? = null
     /** Wallpaper or Budgie colors; read in [onServiceConnected] and on every configuration change. */
     private lateinit var colors: OverlayColors
     private var feedbackView: TextView? = null
@@ -420,14 +420,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         val ringSize = (RING_DP * dp).toInt()
         val pad = (PAD_DP * dp).toInt()
 
-        // Material's wavy spinner around the button while transcribing.
-        val ring = CircularProgressIndicator(OverlayColors.spinnerContext(this)).apply {
-            isIndeterminate = true
-            indicatorSize = ringSize - (4 * dp).toInt()
-            trackThickness = (4 * dp).toInt()
-            trackColor = android.graphics.Color.TRANSPARENT
-            visibility = View.GONE
-        }
 
         val img = ImageView(this).apply {
             setImageResource(R.drawable.ic_budgie)
@@ -438,7 +430,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
 
         // Above the button, whose elevation would otherwise draw it over the bars.
-        val bars = LevelBarsView(this).apply { visibility = View.GONE; elevation = 4 * dp }
+        // Above the button (and its elevation); the button keeps the circle and the shadow.
+        val bird = BudgieView(this).apply { visibility = View.GONE; elevation = 4 * dp; inset = pad.toFloat() }
 
         // The target language of a translating dictation, at the bottom of the button.
         val badge = TextView(this).apply {
@@ -450,9 +443,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
 
         val overlay = FrameLayout(this).apply {
-            addView(ring, FrameLayout.LayoutParams(ringSize, ringSize, Gravity.CENTER))
             addView(img, FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.CENTER))
-            addView(bars, FrameLayout.LayoutParams((BARS_DP * dp).toInt(), (BARS_DP * dp).toInt(), Gravity.CENTER))
+            addView(bird, FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.CENTER))
             addView(badge, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
@@ -545,9 +537,8 @@ class WhisperAccessibilityService : AccessibilityService() {
 
         overlayView = overlay
         button = img
-        levelBars = bars
+        budgie = bird
         languageBadge = badge
-        spinner = ring
         feedbackView = feedback
         layoutParams = params
         feedbackLayoutParams = feedbackParams
@@ -817,8 +808,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         discardView = null; discardParams = null
         edgeGlow = null
         button = null
-        levelBars = null
-        spinner = null
+        budgie = null
         layoutParams = null
         feedbackLayoutParams = null
     }
@@ -828,7 +818,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         feedbackView?.apply { background = pill(colors.bubble); setTextColor(colors.onBubble) }
         languageBadge?.apply { background = pill(colors.bubble); setTextColor(colors.onBubble) }
         discardView?.apply { background = circle(colors.bubble); setTextColor(colors.onBubble) }
-        spinner?.setIndicatorColor(colors.spinner)
         radialMenu?.apply { chipColor = colors.chip; onChipColor = colors.onChip; invalidate() }
         applyAppearance()
     }
@@ -888,6 +877,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Switch state and update the button to match. Safe to call from any thread. */
     private fun enter(newState: State) {
         state = newState
+        polishing = false
         handler.post {
             applyAppearance()
             updateOverlayVisibility()
@@ -901,7 +891,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val (color, icon) = when (state) {
             State.IDLE -> colors.button to R.drawable.ic_budgie
             State.RECORDING -> (if (cleanupThisDictation) COLOR_RECORDING_CLEANUP else COLOR_RECORDING) to null
-            State.TRANSCRIBING -> colors.busy to R.drawable.ic_budgie
+            State.TRANSCRIBING -> colors.busy to null
             State.RETRY -> COLOR_RETRY to R.drawable.ic_retry
         }
         val glyph = when (state) {
@@ -912,11 +902,19 @@ class WhisperAccessibilityService : AccessibilityService() {
         img.background = circle(color)
         if (icon != null) img.setImageResource(icon) else img.setImageDrawable(null)
         img.imageTintList = ColorStateList.valueOf(glyph)
-        levelBars?.apply {
-            reset()
-            visibility = if (state == State.RECORDING) View.VISIBLE else View.GONE
+        budgie?.apply {
+            val animated = state == State.RECORDING || state == State.TRANSCRIBING
+            val newMode = when {
+                state == State.RECORDING -> BudgieView.Mode.SING
+                polishing -> BudgieView.Mode.PREEN
+                else -> BudgieView.Mode.PECK
+            }
+            if (visibility != View.VISIBLE || mode != newMode) reset()
+            mode = newMode
+            glyphColor = glyph
+            accentColor = colors.accent
+            visibility = if (animated) View.VISIBLE else View.GONE
         }
-        spinner?.visibility = if (state == State.TRANSCRIBING) View.VISIBLE else View.GONE
         setKeepScreenOn((state == State.RECORDING || state == State.TRANSCRIBING) && prefs().keepScreenOn())
         languageBadge?.apply {
             val target = translateTo
@@ -1111,8 +1109,8 @@ class WhisperAccessibilityService : AccessibilityService() {
                     val now = System.currentTimeMillis()
                     if (now - lastLevelAt >= LEVEL_UPDATE_MS) {
                         lastLevelAt = now
-                        val level = LevelBarsView.levelOf(buf, n)
-                        handler.post { levelBars?.setLevel(level); edgeGlow?.setLevel(level) }
+                        val level = MicLevel.of(buf, n)
+                        handler.post { budgie?.setLevel(level); edgeGlow?.setLevel(level) }
                     }
                 } else if (n < 0) break
             }
@@ -1408,6 +1406,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
 
+        startPolishing()
         PostProcessor.process(text, currentCleanupPrompt(), target) { result ->
             if (result.text != null && result.text.isNotBlank()) {
                 // The model may still respell a term; the list wins.
@@ -1431,12 +1430,22 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
         val prompt = Translation.prompt(currentCleanupPrompt(), prefs().language(), language)
+        startPolishing()
         PostProcessor.process(text, prompt, target) { result ->
             if (result.text != null && result.text.isNotBlank()) {
                 handler.post { injectText(result.text); finish() }
             } else {
                 failPostProcessing(text, "Translation failed: ${ErrorMessages.cloud(result.error, null)}")
             }
+        }
+    }
+
+    /** The text goes to the cleanup model now: the budgie stops pecking and preens. */
+    private fun startPolishing() {
+        handler.post {
+            if (state != State.TRANSCRIBING) return@post
+            polishing = true
+            applyAppearance()
         }
     }
 
