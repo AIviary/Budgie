@@ -110,7 +110,11 @@ class SetupWizardActivity : SettingsScreen() {
         refresh()
         // A new page shows its choices as they are, without the radio buttons' check animation.
         window.decorView.jumpDrawablesToCurrentState()
+        shownStep = step
     }
+
+    /** The step on screen; a choice on a page shows the same step again, scrolled where it was. */
+    private var shownStep: Step? = null
 
     private fun finishSetup() {
         prefs().edit().putBoolean(Prefs.SETUP_DONE, true).apply()
@@ -141,7 +145,7 @@ class SetupWizardActivity : SettingsScreen() {
                 }
             })
         }
-        setScreen(title, bottomBar = buttons) {
+        setScreen(title, bottomBar = buttons, keepPosition = step == shownStep) {
             addView(LinearProgressIndicator(this@SetupWizardActivity).apply {
                 max = steps.size
                 progress = shownProgress.coerceIn(0, steps.size)

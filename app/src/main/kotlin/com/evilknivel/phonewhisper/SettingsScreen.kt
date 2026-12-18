@@ -26,6 +26,7 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.doOnNextLayout
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.R as MR
@@ -55,6 +56,8 @@ abstract class SettingsScreen : AppCompatActivity() {
 
     private val refreshers = mutableListOf<() -> Unit>()
     private var page: LinearLayout? = null
+    private var pageScroll: NestedScrollView? = null
+    private var titleExpanded = true
     private var groups: List<View?> = emptyList()
 
     /** The main screen is the app's root and has no back arrow. */
@@ -67,10 +70,15 @@ abstract class SettingsScreen : AppCompatActivity() {
 
     /**
      * Build the screen. Calling it again (the setup assistant does, once per step) replaces it.
-     * A [bottomBar] stays at the bottom, outside the scrolling page.
+     * A [bottomBar] stays at the bottom, outside the scrolling page. With [keepPosition] the new
+     * screen opens scrolled where the old one was, for a page rebuilt after a choice on it.
      */
-    protected fun setScreen(title: String, bottomBar: View? = null, content: LinearLayout.() -> Unit) {
+    protected fun setScreen(
+        title: String, bottomBar: View? = null, keepPosition: Boolean = false, content: LinearLayout.() -> Unit,
+    ) {
         refreshers.clear()
+        val keptScroll = if (keepPosition) pageScroll?.scrollY ?: 0 else 0
+        val keptExpanded = !keepPosition || titleExpanded
         val surface = attrColor(MR.attr.colorSurfaceContainer)
 
         val root = vertical(0, 0).apply { setPadding(0, dp(4), 0, dp(32)) }
@@ -111,7 +119,12 @@ abstract class SettingsScreen : AppCompatActivity() {
             setBackgroundColor(surface)
             addView(collapsing)
             layoutParams = CoordinatorLayout.LayoutParams(LP_MATCH, LP_WRAP)
+            setExpanded(keptExpanded, false)
+            titleExpanded = keptExpanded
+            addOnOffsetChangedListener { bar, offset -> titleExpanded = -offset < bar.totalScrollRange }
         }
+        pageScroll = scroll
+        if (keptScroll > 0) scroll.doOnLayout { scroll.scrollTo(0, keptScroll) }
         val coordinator = CoordinatorLayout(this).apply {
             addView(appBar)
             addView(scroll)
