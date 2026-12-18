@@ -2,7 +2,7 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-## Unreleased
+## 1.4.7 – 2026-12-18
 
 ### Added
 - Three memory options under Advanced, all off by default so dictation stays as fast as before: count idle time while the phone sleeps (so the model is freed on time overnight), free the model when the screen turns off, and load the model only at the first dictation instead of when the phone starts. *Thanks to JagerSprinkles.*
