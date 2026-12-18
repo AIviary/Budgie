@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## Unreleased
 
+### Changed
+- The budgie on the button moves more. It follows how loud your voice sounds rather than the raw microphone signal, so it lifts its head and sings clearly at a normal speaking voice, not only when you speak up. While transcribing it now leans into its nod, and it flaps its wing further during AI cleanup.
+
 ### Fixed
 - The microphone could be freed while it was still being read, which can crash the service, and cancelling a recording in its first moment could leave the silence detector in memory. *Thanks to JagerSprinkles.*
 - After a recording was aborted while the local model was loading, the model stayed in memory instead of being freed after the idle time. *Thanks to JagerSprinkles.*

@@ -15,8 +15,8 @@ import org.xmlpull.v1.XmlPullParser
 
 /**
  * The budgie on the floating button, animated: it sings while recording (head lifted and song
- * lines from its beak, both following the microphone level), bobs its head while transcribing and
- * flaps its wing a little during AI cleanup or translation.
+ * lines from its beak, both following the loudness of the voice), bobs (leaning forward and nodding)
+ * while transcribing and flaps its wing during AI cleanup or translation.
  *
  * Coordinates are those of `ic_budgie` (24 × 24), inside [inset] on each side. The moving parts
  * are cut from the glyph once with [Path.op], so their edges stay smooth. With animations turned
@@ -48,9 +48,13 @@ class BudgieView(context: Context) : View(context) {
     private var level = 0f
     private var started = SystemClock.uptimeMillis()
 
-    /** [value] in 0..1. Rises immediately, falls smoothly. */
+    /**
+     * [value] is [MicLevel.of]'s 0..1, which follows the signal linearly; the bird follows its
+     * [MicLevel.loudness] instead, so a normal speaking voice moves it clearly. Rises immediately,
+     * falls smoothly.
+     */
     fun setLevel(value: Float) {
-        val v = value.coerceIn(0f, 1f)
+        val v = MicLevel.loudness(value)
         level = if (v > level) v else level * 0.7f + v * 0.3f
         invalidate()
     }
@@ -78,21 +82,36 @@ class BudgieView(context: Context) : View(context) {
 
     /** The bird turns about its feet, lifting its head with the voice; the perch stays put. */
     private fun drawSinging(canvas: Canvas, t: Long, moving: Boolean) {
-        canvas.drawPath(shapes.perch, glyphPaint)
+        val angle = SING_ANGLE * level
         canvas.save()
-        canvas.rotate(10f * level, FEET_X, FEET_Y)
-        canvas.drawPath(shapes.bird, glyphPaint)
+        if (angle < 0.05f) {
+            canvas.drawPath(glyph, glyphPaint) // in one piece: no seam along the perch
+        } else {
+            canvas.drawPath(shapes.perch, glyphPaint)
+            canvas.rotate(angle, FEET_X, FEET_Y)
+            canvas.drawPath(shapes.bird, glyphPaint)
+        }
         drawSong(canvas, t, moving)
         canvas.restore()
     }
 
-    /** The head nods about the neck; the body under it reaches a little higher than the cut. */
+    /**
+     * The bird leans forward and nods its head about the neck at the same time. It leans about the
+     * back corner of the perch, so its feet press into the perch rather than lifting off it; the
+     * body under the head reaches a little higher than the cut.
+     */
     private fun drawBobbing(canvas: Canvas, angle: Float) {
-        canvas.drawPath(shapes.headless, glyphPaint)
+        if (angle == 0f) {
+            canvas.drawPath(glyph, glyphPaint)
+            return
+        }
         val nod = angle / BOB_ANGLE
+        canvas.drawPath(shapes.perch, glyphPaint)
         canvas.save()
+        canvas.rotate(BOB_LEAN * nod, PERCH_END_X, PERCH_END_Y)
+        canvas.drawPath(shapes.headlessBird, glyphPaint)
         canvas.rotate(angle, NECK_X, NECK_Y)
-        canvas.translate(-0.15f * nod, 0.2f * nod)
+        canvas.translate(0.2f * nod, 0.5f * nod)
         canvas.drawPath(shapes.head, glyphPaint)
         canvas.restore()
     }
@@ -116,9 +135,9 @@ class BudgieView(context: Context) : View(context) {
         canvas.restoreToCount(layer)
     }
 
-    /** Three song lines leaving the beak in turn, as strong as the voice. */
+    /** Three song lines leaving the beak in turn, as strong as the voice; clear at any speaking voice. */
     private fun drawSong(canvas: Canvas, t: Long, moving: Boolean) {
-        val strength = 0.1f + 0.9f * level
+        val strength = 0.1f + 0.9f * (1.5f * level).coerceAtMost(1f)
         arcPaint.strokeWidth = 1.1f
         for (i in 0 until 3) {
             val phase = if (moving) ((t + i * 367L) % 1100L) / 1100f else 0.3f + i * 0.3f
@@ -139,7 +158,8 @@ class BudgieView(context: Context) : View(context) {
         val bird = op(glyph, perchRect, Path.Op.DIFFERENCE)
 
         val head = op(glyph, polygon(-3f, -3f, 15f, -3f, 10.6f, 4.5f, 4.2f, 6.1f, -3f, 6.1f), Path.Op.INTERSECT)
-        val headless = op(glyph, polygon(-3f, -3f, 15f, -3f, 10.3f, 3.2f, 4.2f, 4.6f, -3f, 4.6f), Path.Op.DIFFERENCE)
+        private val headless = op(glyph, polygon(-3f, -3f, 15f, -3f, 10.3f, 3.2f, 4.2f, 4.6f, -3f, 4.6f), Path.Op.DIFFERENCE)
+        val headlessBird = op(headless, perchRect, Path.Op.DIFFERENCE)
 
         /** The light gap between the wing and the chest, part of the glyph's outline. */
         val gap: Path = PathParser.createPathFromPathData(
@@ -159,7 +179,7 @@ class BudgieView(context: Context) : View(context) {
         /** The bird with the gap filled, less the wingtip that overhangs the tail. */
         val backing = op(
             op(glyph, gap, Path.Op.UNION),
-            polygon(15.45f, 14.95f, 14.9f, 13.2f, 15.6f, 12.2f, 20f, 12f, 20f, 15.6f, 16.5f, 15.6f, 16.0f, 15.0f),
+            polygon(15.45f, 14.95f, 14.9f, 13.2f, 15.6f, 12.2f, 20f, 12f, 20f, 15.6f, 16.5f, 15.6f, 16.1f, 15.35f),
             Path.Op.DIFFERENCE,
         )
 
@@ -179,11 +199,19 @@ class BudgieView(context: Context) : View(context) {
         private const val NECK_Y = 5.3f
         private const val SHOULDER_X = 9.3f
         private const val SHOULDER_Y = 7.0f
+        private const val PERCH_END_X = 14.3f
+        private const val PERCH_END_Y = 17.35f
         private const val BEAK_X = 3.3f
         private const val BEAK_Y = 3.2f
 
+        /** How far the bird lifts its head at full voice, in degrees. */
+        private const val SING_ANGLE = 12f
+
         private const val BOB_MS = 1300L
-        private const val BOB_ANGLE = -8f
+        private const val BOB_ANGLE = -10f
+
+        /** How far the whole bird leans forward at the bottom of a nod, in degrees. */
+        private const val BOB_LEAN = -5f
 
         /** Two nods, then a pause: (fraction of the loop, degrees). */
         private val BOB = floatArrayOf(0f, 0f, .18f, BOB_ANGLE, .36f, 0f, .54f, BOB_ANGLE, .72f, 0f, 1f, 0f)
@@ -191,7 +219,7 @@ class BudgieView(context: Context) : View(context) {
         private const val FLAP_MS = 1500L
 
         /** Three small flutters, then a rest. */
-        private val FLAP = floatArrayOf(0f, 0f, .09f, -8f, .18f, -1f, .27f, -8f, .36f, -1f, .45f, -8f, .54f, 0f, 1f, 0f)
+        private val FLAP = floatArrayOf(0f, 0f, .09f, -11f, .18f, -1.5f, .27f, -11f, .36f, -1.5f, .45f, -11f, .54f, 0f, 1f, 0f)
 
         /** The outline of `ic_budgie`, read from the drawable so the two never differ. */
         @SuppressLint("ResourceType") // a vector drawable is an XML resource; getXml reads any of them
@@ -226,7 +254,7 @@ class BudgieView(context: Context) : View(context) {
 
 /** The microphone level of a buffer, for the singing budgie and the edge glow. */
 object MicLevel {
-    /** RMS of 16-bit PCM bytes mapped to 0..1 (speech at normal distance ends up around 0.3–0.8). */
+    /** RMS of 16-bit PCM bytes mapped linearly to 0..1 (a normal speaking voice stays low; see [loudness]). */
     fun of(pcm: ByteArray, count: Int): Float {
         val samples = count / 2
         if (samples == 0) return 0f
@@ -236,6 +264,21 @@ object MicLevel {
             sum += s * s
         }
         val rms = kotlin.math.sqrt(sum / samples) / 32768.0
-        return (rms * 8.5).coerceIn(0.0, 1.0).toFloat()
+        return (rms * GAIN).coerceIn(0.0, 1.0).toFloat()
     }
+
+    /**
+     * A level from [of] on a loudness scale: decibels from [QUIET_DB] (0) to [LOUD_DB] (1). The
+     * linear level leaves a normal speaking voice in the bottom quarter, so the bird barely moved
+     * unless you spoke up; this puts it at about two thirds to four fifths.
+     */
+    fun loudness(level: Float): Float {
+        if (level <= 0f) return 0f
+        val db = 20.0 * kotlin.math.log10(level / GAIN)
+        return ((db - QUIET_DB) / (LOUD_DB - QUIET_DB)).coerceIn(0.0, 1.0).toFloat()
+    }
+
+    private const val GAIN = 8.5
+    private const val QUIET_DB = -50.0
+    private const val LOUD_DB = -25.0
 }
