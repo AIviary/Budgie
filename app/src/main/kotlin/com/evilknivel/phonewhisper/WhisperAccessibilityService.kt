@@ -59,6 +59,7 @@ import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
@@ -128,9 +129,49 @@ class WhisperAccessibilityService : AccessibilityService() {
     private var discardView: TextView? = null
     private var discardParams: WindowManager.LayoutParams? = null
     private var edgeGlow: EdgeGlowView? = null
-    private var audioRecord: AudioRecord? = null
-    private var recorderThread: Thread? = null
-    private var pcmStream: ByteArrayOutputStream? = null
+
+    /** Owns one audio capture; the reader thread releases [recorder] in its finally block. */
+    private class CaptureSession(val recorder: AudioRecord) {
+        private val stream = ByteArrayOutputStream()
+        private val streamLock = Any()
+        val active = AtomicBoolean(true)
+        private val segmenterLock = Any()
+        private var segmenterClosed = false
+        private var segmenter: LiveSegmenter? = null
+        @Volatile var thread: Thread? = null
+
+        fun attachSegmenter(candidate: LiveSegmenter?): LiveSegmenter? {
+            if (candidate == null) return null
+            val accepted = synchronized(segmenterLock) {
+                if (!active.get() || segmenterClosed) false
+                else { segmenter = candidate; true }
+            }
+            if (!accepted) {
+                candidate.cancel()
+                return null
+            }
+            return candidate
+        }
+
+        fun takeSegmenter(): LiveSegmenter? = synchronized(segmenterLock) {
+            segmenterClosed = true
+            segmenter.also { segmenter = null }
+        }
+
+        fun cancelSegmenter() {
+            takeSegmenter()?.cancel()
+        }
+
+        fun appendAudio(buf: ByteArray, count: Int) = synchronized(streamLock) {
+            stream.write(buf, 0, count)
+        }
+
+        fun snapshotAudio(): ByteArray = synchronized(streamLock) {
+            stream.toByteArray()
+        }
+    }
+
+    private var captureSession: CaptureSession? = null
     private val handler = Handler(Looper.getMainLooper())
     private val hideFeedback = Runnable {
         feedbackView?.animate()?.alpha(0f)?.setDuration(180)?.withEndAction {
@@ -178,9 +219,6 @@ class WhisperAccessibilityService : AccessibilityService() {
     @Volatile private var localTranscriber: LocalTranscriber? = null
     private val pendingLoads = AtomicInteger()
     private val modelLoading get() = pendingLoads.get() > 0
-
-    /** Transcribes the current local dictation in parts while it is recorded (see [LiveSegmenter]). */
-    @Volatile private var liveSegmenter: LiveSegmenter? = null
 
     private val trimmerLock = Any()
     private var silenceTrimmer: SilenceTrimmer? = null
@@ -350,9 +388,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         prefs().unregisterOnSharedPreferenceChangeListener(prefsListener)
         try { unregisterReceiver(screenReceiver) } catch (_: IllegalArgumentException) {}
         dismissArc()
-        releaseRecorder()
-        pcmStream = null
-        cancelLiveSegmenter()
+        releaseRecorder()?.cancelSegmenter()
         removeOverlay()
         try {
             modelExecutor.execute {
@@ -421,6 +457,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                 }
             } finally {
                 pendingLoads.decrementAndGet()
+                if (!destroyed) runOnMain { if (!destroyed) scheduleIdleRelease() }
             }
         }
         if (!submitted) pendingLoads.decrementAndGet()
@@ -1090,9 +1127,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         translateTo = null
         cleanupThisDictation = false
         enter(State.IDLE, sessionId)
-        releaseRecorder()
-        pcmStream = null
-        cancelLiveSegmenter()
+        releaseRecorder()?.cancelSegmenter()
         return true
     }
 
@@ -1144,9 +1179,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
 
-        val stream = ByteArrayOutputStream()
-        audioRecord = recorder
-        pcmStream = stream
+        val session = CaptureSession(recorder)
+        captureSession = session
         retryPayload = null
         cleanupThisDictation = cleanup
         translateTo = null
@@ -1158,24 +1192,42 @@ class WhisperAccessibilityService : AccessibilityService() {
         // Load the local model while the user speaks if it was released for inactivity.
         if (prefs().getBoolean("use_local", true)) ensureModelLoaded()
 
-        recorderThread = thread {
-            val segmenter = createLiveSegmenter()
-            liveSegmenter = segmenter
-            val buf = ByteArray(bufSize)
-            var lastLevelAt = 0L
-            while (state == State.RECORDING) {
-                val n = recorder.read(buf, 0, buf.size)
-                if (n > 0) {
-                    stream.write(buf, 0, n)
-                    segmenter?.feed(pcmToFloats(buf.copyOf(n)))
-                    val now = System.currentTimeMillis()
-                    if (now - lastLevelAt >= LEVEL_UPDATE_MS) {
-                        lastLevelAt = now
-                        val level = MicLevel.of(buf, n)
-                        handler.post { budgie?.setLevel(level); edgeGlow?.setLevel(level) }
+        try {
+            session.thread = thread {
+                try {
+                    val segmenter = if (session.active.get()) session.attachSegmenter(createLiveSegmenter()) else null
+                    val buf = ByteArray(bufSize)
+                    var lastLevelAt = 0L
+                    while (session.active.get()) {
+                        val n = recorder.read(buf, 0, buf.size)
+                        if (n > 0) {
+                            session.appendAudio(buf, n)
+                            segmenter?.feed(pcmToFloats(buf.copyOf(n)))
+                            val now = System.currentTimeMillis()
+                            if (now - lastLevelAt >= LEVEL_UPDATE_MS) {
+                                lastLevelAt = now
+                                val level = MicLevel.of(buf, n)
+                                handler.post {
+                                    if (isSessionActive(sessionId)) {
+                                        budgie?.setLevel(level)
+                                        edgeGlow?.setLevel(level)
+                                    }
+                                }
+                            }
+                        } else if (n < 0) break
                     }
-                } else if (n < 0) break
+                } finally {
+                    try { recorder.release() } catch (_: Exception) {}
+                }
             }
+        } catch (t: Throwable) {
+            if (captureSession === session) captureSession = null
+            session.active.set(false)
+            session.cancelSegmenter()
+            try { recorder.stop() } catch (_: IllegalStateException) {}
+            try { recorder.release() } catch (_: Exception) {}
+            enter(State.IDLE, sessionId)
+            throw t
         }
     }
 
@@ -1200,32 +1252,25 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Drop the parts of a dictation that won't be transcribed. */
-    private fun cancelLiveSegmenter() {
-        liveSegmenter?.cancel()
-        liveSegmenter = null
-    }
-
-    /** Stop the recorder, wait for the reader thread so the last buffer isn't lost, and free it. */
-    private fun releaseRecorder() {
-        val recorder = audioRecord ?: return
-        audioRecord = null
-        try { recorder.stop() } catch (_: IllegalStateException) {}
-        recorderThread?.join(1000)
-        recorderThread = null
-        recorder.release()
+    /** Stop the recorder and wait for the reader thread so the last buffer is not lost. The reader thread releases it. */
+    private fun releaseRecorder(): CaptureSession? {
+        val session = captureSession ?: return null
+        captureSession = null
+        session.active.set(false)
+        try { session.recorder.stop() } catch (_: IllegalStateException) {}
+        session.thread?.join(1000)
+        session.thread = null
+        return session
     }
 
     private fun stopAndTranscribe() {
         val sessionId = activeSessionId
         enter(State.TRANSCRIBING, sessionId)
-        releaseRecorder()
+        val session = releaseRecorder()
         vibrate()
 
-        val pcm = pcmStream?.toByteArray() ?: ByteArray(0)
-        pcmStream = null
-        val segmenter = liveSegmenter
-        liveSegmenter = null
+        val pcm = session?.snapshotAudio() ?: ByteArray(0)
+        val segmenter = session?.takeSegmenter()
 
         if (pcm.isEmpty()) { segmenter?.cancel(); finish("No audio captured", sessionId); return }
         thread {
