@@ -23,7 +23,7 @@ class BudgieApp : Application() {
  */
 data class OverlayColors(
     val button: Int, val onButton: Int,
-    val busy: Int, val onBusy: Int, val accent: Int,
+    val busy: Int, val onBusy: Int,
     val bubble: Int, val onBubble: Int,
     val chip: Int, val onChip: Int,
 ) {
@@ -37,7 +37,6 @@ data class OverlayColors(
             return OverlayColors(
                 button = c(androidx.appcompat.R.attr.colorPrimary), onButton = c(MR.attr.colorOnPrimary),
                 busy = c(MR.attr.colorPrimaryContainer), onBusy = c(MR.attr.colorOnPrimaryContainer),
-                accent = c(androidx.appcompat.R.attr.colorPrimary),
                 bubble = c(MR.attr.colorSurfaceInverse), onBubble = c(MR.attr.colorOnSurfaceInverse),
                 chip = c(MR.attr.colorSecondaryContainer), onChip = c(MR.attr.colorOnSecondaryContainer),
             )

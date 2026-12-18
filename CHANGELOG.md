@@ -5,7 +5,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ## Unreleased
 
 ### Changed
-- **The budgie comes alive**: while you speak it lifts its head and sings, with song lines from its beak that follow your voice (since 1.4.2 the button's shadow had hidden the level bars, so there was no sign the microphone was live). It pecks while it transcribes and preens, with a sparkle, during AI cleanup or translation, in place of the wavy ring. With animations turned off in Android's settings it holds still, though singing still follows your voice.
+- **The budgie comes alive**: while you speak it lifts its head and sings, with song lines from its beak that follow your voice (since 1.4.2 the button's shadow had hidden the level bars, so there was no sign the microphone was live). It bobs its head while it transcribes and flaps its wing a little during AI cleanup or translation, in place of the wavy ring. With animations turned off in Android's settings it holds still, though singing still follows your voice.
 
 ### Fixed
 - In the setup assistant, picking an option (such as the service for AI cleanup) no longer scrolls the page back to the top.

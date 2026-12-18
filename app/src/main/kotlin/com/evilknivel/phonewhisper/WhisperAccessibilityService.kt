@@ -906,13 +906,12 @@ class WhisperAccessibilityService : AccessibilityService() {
             val animated = state == State.RECORDING || state == State.TRANSCRIBING
             val newMode = when {
                 state == State.RECORDING -> BudgieView.Mode.SING
-                polishing -> BudgieView.Mode.PREEN
-                else -> BudgieView.Mode.PECK
+                polishing -> BudgieView.Mode.FLAP
+                else -> BudgieView.Mode.BOB
             }
             if (visibility != View.VISIBLE || mode != newMode) reset()
             mode = newMode
             glyphColor = glyph
-            accentColor = colors.accent
             visibility = if (animated) View.VISIBLE else View.GONE
         }
         setKeepScreenOn((state == State.RECORDING || state == State.TRANSCRIBING) && prefs().keepScreenOn())

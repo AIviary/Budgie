@@ -6,25 +6,26 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.os.SystemClock
 import android.view.View
 import androidx.core.graphics.PathParser
 import org.xmlpull.v1.XmlPullParser
-import kotlin.math.PI
-import kotlin.math.sin
 
 /**
  * The budgie on the floating button, animated: it sings while recording (head lifted and song
- * lines from its beak, both following the microphone level), pecks while transcribing and preens
- * (with a sparkle) during AI cleanup or translation. The perch stays put; only the bird moves.
+ * lines from its beak, both following the microphone level), bobs its head while transcribing and
+ * flaps its wing a little during AI cleanup or translation.
  *
- * Coordinates are those of `ic_budgie` (24 × 24), inside [inset] on each side. With animations
- * turned off in the system settings the bird holds still; singing still follows the level, since
- * that shows the microphone is live.
+ * Coordinates are those of `ic_budgie` (24 × 24), inside [inset] on each side. The moving parts
+ * are cut from the glyph once with [Path.op], so their edges stay smooth. With animations turned
+ * off in the system settings the bird holds still; singing still follows the level, since that
+ * shows the microphone is live.
  */
 class BudgieView(context: Context) : View(context) {
 
-    enum class Mode { SING, PECK, PREEN }
+    enum class Mode { SING, BOB, FLAP }
 
     var mode = Mode.SING
         set(value) { if (field != value) { field = value; started = SystemClock.uptimeMillis(); invalidate() } }
@@ -35,22 +36,15 @@ class BudgieView(context: Context) : View(context) {
     var glyphColor = 0xFFFFFFFF.toInt()
         set(value) { field = value; glyphPaint.color = value; arcPaint.color = value; invalidate() }
 
-    /** The sparkles while preening. */
-    var accentColor = 0xFFFFFFFF.toInt()
-        set(value) { field = value; sparkPaint.color = value; invalidate() }
-
-    // Drawn as a path, not the drawable: a vector drawable turns blurry while rotated.
+    // Drawn as paths, not the drawable: a vector drawable turns blurry while rotated.
     private val glyph: Path = glyphPath(context)
+    private val shapes = Shapes(glyph)
     private val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = glyphColor }
+    private val clearPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = glyphColor
     }
-    private val sparkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentColor }
     private val arc = Path().apply { moveTo(2.1f, 1.6f); quadTo(1.1f, 3.2f, 2.1f, 4.8f) }
-    private val star = Path().apply {
-        moveTo(0f, -1.5f); lineTo(.4f, -.4f); lineTo(1.5f, 0f); lineTo(.4f, .4f)
-        lineTo(0f, 1.5f); lineTo(-.4f, .4f); lineTo(-1.5f, 0f); lineTo(-.4f, -.4f); close()
-    }
     private var level = 0f
     private var started = SystemClock.uptimeMillis()
 
@@ -72,34 +66,54 @@ class BudgieView(context: Context) : View(context) {
         canvas.save()
         canvas.translate(inset, inset)
         canvas.scale(unit, unit)
-        // The perch, still.
-        canvas.save()
-        canvas.clipRect(PERCH_L, PERCH_T, PERCH_R, PERCH_B)
-        canvas.drawPath(glyph, glyphPaint)
-        canvas.restore()
-
-        // The bird, turning about its feet.
-        val angle = when (mode) {
-            Mode.SING -> 10f * level
-            Mode.PECK -> keyframes(t, 1500, PECK)
-            Mode.PREEN -> keyframes(t, 2000, PREEN)
-        }
-        canvas.save()
-        canvas.rotate(angle, PIVOT_X, PIVOT_Y)
-        canvas.save()
-        canvas.clipOutRect(PERCH_L, PERCH_T, PERCH_R, PERCH_B)
-        canvas.drawPath(glyph, glyphPaint)
-        canvas.restore()
-        if (mode == Mode.SING) drawSong(canvas, t, moving)
-        canvas.restore()
-
-        if (mode == Mode.PREEN) {
-            drawSpark(canvas, 19f, 6f, if (moving) twinkle(t) else 1f)
-            drawSpark(canvas, 21f, 10.5f, if (moving) twinkle(t + 500) else 1f)
+        when (mode) {
+            Mode.SING -> drawSinging(canvas, t, moving)
+            Mode.BOB -> drawBobbing(canvas, keyframes(t, BOB_MS, BOB))
+            Mode.FLAP -> drawFlapping(canvas, keyframes(t, FLAP_MS, FLAP))
         }
         canvas.restore()
 
         if (moving) postInvalidateOnAnimation()
+    }
+
+    /** The bird turns about its feet, lifting its head with the voice; the perch stays put. */
+    private fun drawSinging(canvas: Canvas, t: Long, moving: Boolean) {
+        canvas.drawPath(shapes.perch, glyphPaint)
+        canvas.save()
+        canvas.rotate(10f * level, FEET_X, FEET_Y)
+        canvas.drawPath(shapes.bird, glyphPaint)
+        drawSong(canvas, t, moving)
+        canvas.restore()
+    }
+
+    /** The head nods about the neck; the body under it reaches a little higher than the cut. */
+    private fun drawBobbing(canvas: Canvas, angle: Float) {
+        canvas.drawPath(shapes.headless, glyphPaint)
+        val nod = angle / BOB_ANGLE
+        canvas.save()
+        canvas.rotate(angle, NECK_X, NECK_Y)
+        canvas.translate(-0.15f * nod, 0.2f * nod)
+        canvas.drawPath(shapes.head, glyphPaint)
+        canvas.restore()
+    }
+
+    /**
+     * The wing lifts about the shoulder from a solid back: the static layer is the whole bird with
+     * the gap under the wing filled in, and the gap moves with the wing, cleared out of that layer.
+     */
+    private fun drawFlapping(canvas: Canvas, angle: Float) {
+        if (angle == 0f) {
+            canvas.drawPath(glyph, glyphPaint)
+            return
+        }
+        val layer = canvas.saveLayer(-12f, -12f, 36f, 36f, null)
+        canvas.drawPath(shapes.backing, glyphPaint)
+        canvas.save()
+        canvas.rotate(angle, SHOULDER_X, SHOULDER_Y)
+        canvas.drawPath(shapes.gap, clearPaint)
+        canvas.drawPath(shapes.wing, glyphPaint)
+        canvas.restore()
+        canvas.restoreToCount(layer)
     }
 
     /** Three song lines leaving the beak in turn, as strong as the voice. */
@@ -118,33 +132,66 @@ class BudgieView(context: Context) : View(context) {
         }
     }
 
-    private fun drawSpark(canvas: Canvas, x: Float, y: Float, amount: Float) {
-        if (amount <= 0f) return
-        sparkPaint.alpha = (255 * amount).toInt()
-        canvas.save()
-        canvas.translate(x, y)
-        canvas.scale(0.3f + 0.7f * amount, 0.3f + 0.7f * amount)
-        canvas.drawPath(star, sparkPaint)
-        canvas.restore()
+    /** The glyph cut into the parts that move, in glyph coordinates. */
+    private class Shapes(glyph: Path) {
+        private val perchRect = Path().apply { addRect(5.8f, 15.85f, 14.3f, 17.35f, Path.Direction.CW) }
+        val perch = op(glyph, perchRect, Path.Op.INTERSECT)
+        val bird = op(glyph, perchRect, Path.Op.DIFFERENCE)
+
+        val head = op(glyph, polygon(-3f, -3f, 15f, -3f, 10.6f, 4.5f, 4.2f, 6.1f, -3f, 6.1f), Path.Op.INTERSECT)
+        val headless = op(glyph, polygon(-3f, -3f, 15f, -3f, 10.3f, 3.2f, 4.2f, 4.6f, -3f, 4.6f), Path.Op.DIFFERENCE)
+
+        /** The light gap between the wing and the chest, part of the glyph's outline. */
+        val gap: Path = PathParser.createPathFromPathData(
+            "M18.0 15.1C18.0 15.7 14.6 14.4 12.4 12.9C12.2 12.8 11.8 12.6 11.6 12.4C11.3 12.1 11.2 12.1 " +
+                "11.0 12.0C10.2 11.9 9.1 10.9 8.4 9.8L8.2 9.5L8.1 9.5L7.9 9.5L7.9 9.7C7.9 9.9 8.5 10.8 9.1 " +
+                "11.4C9.7 12.0 10.2 12.4 10.8 12.5C11.0 12.6 11.1 12.6 11.3 12.8C12.4 13.6 13.9 14.4 15.5 15.0Z",
+        )
+        val wing = op(
+            glyph,
+            polygon(
+                7.95f, 9.3f, 9.0f, 11.15f, 10.9f, 12.3f, 11.4f, 12.6f, 15.4f, 14.75f, 16.3f, 15.2f,
+                19.5f, 15.7f, 19.5f, 2f, 10.8f, 2f, 10.6f, 4.5f, 8.9f, 6.3f, 7.8f, 8.2f,
+            ),
+            Path.Op.INTERSECT,
+        )
+
+        /** The bird with the gap filled, less the wingtip that overhangs the tail. */
+        val backing = op(
+            op(glyph, gap, Path.Op.UNION),
+            polygon(15.45f, 14.95f, 14.9f, 13.2f, 15.6f, 12.2f, 20f, 12f, 20f, 15.6f, 16.5f, 15.6f, 16.0f, 15.0f),
+            Path.Op.DIFFERENCE,
+        )
+
+        private fun op(a: Path, b: Path, op: Path.Op) = Path().apply { op(a, b, op) }
+
+        private fun polygon(vararg xy: Float) = Path().apply {
+            moveTo(xy[0], xy[1])
+            for (i in 2 until xy.size step 2) lineTo(xy[i], xy[i + 1])
+            close()
+        }
     }
 
-    private fun twinkle(t: Long): Float = sin(PI * ((t % 1000L) / 1000.0)).toFloat()
-
     companion object {
-        private const val PERCH_L = 5.8f
-        private const val PERCH_T = 15.85f
-        private const val PERCH_R = 14.3f
-        private const val PERCH_B = 17.35f
-        private const val PIVOT_X = 8.4f
-        private const val PIVOT_Y = 15.6f
+        private const val FEET_X = 8.4f
+        private const val FEET_Y = 15.6f
+        private const val NECK_X = 7.4f
+        private const val NECK_Y = 5.3f
+        private const val SHOULDER_X = 9.3f
+        private const val SHOULDER_Y = 7.0f
         private const val BEAK_X = 3.3f
         private const val BEAK_Y = 3.2f
 
-        /** Two quick pecks, then a pause: (fraction of the loop, degrees). */
-        private val PECK = floatArrayOf(0f, 0f, .10f, -27f, .18f, -4f, .26f, -27f, .40f, 0f, 1f, 0f)
+        private const val BOB_MS = 1300L
+        private const val BOB_ANGLE = -8f
 
-        /** Three strokes along the wing, then a pause. */
-        private val PREEN = floatArrayOf(0f, 0f, .15f, 11f, .25f, 5f, .35f, 11f, .45f, 5f, .55f, 11f, .65f, 5f, .85f, 0f, 1f, 0f)
+        /** Two nods, then a pause: (fraction of the loop, degrees). */
+        private val BOB = floatArrayOf(0f, 0f, .18f, BOB_ANGLE, .36f, 0f, .54f, BOB_ANGLE, .72f, 0f, 1f, 0f)
+
+        private const val FLAP_MS = 1500L
+
+        /** Three small flutters, then a rest. */
+        private val FLAP = floatArrayOf(0f, 0f, .09f, -8f, .18f, -1f, .27f, -8f, .36f, -1f, .45f, -8f, .54f, 0f, 1f, 0f)
 
         /** The outline of `ic_budgie`, read from the drawable so the two never differ. */
         @SuppressLint("ResourceType") // a vector drawable is an XML resource; getXml reads any of them
