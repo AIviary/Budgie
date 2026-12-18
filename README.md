@@ -2,11 +2,43 @@
 
 <p align="center"><img src="docs/images/budgie.png" width="160" alt="Budgie logo: a budgie on a perch that ends in a microphone, with sound waves at its beak"></p>
 
-Push-to-talk dictation for Android, with your own keyboard.
+**Your voice, typed into any app. Offline by default, polished by AI when you want it, and your keyboard stays.**
 
-Budgie lets you speak into most apps without switching keyboards. Tap the floating button, speak, tap again, and your text is typed into the field you are writing in. Transcription runs on the phone by default; AI cleanup with Claude or another provider is optional.
+Budgie is a free, open-source alternative to Wispr Flow for Android, built to replace the voice typing in your keyboard (such as Gboard's). A small floating button sits over any app you're typing in. Tap it and speak, and your words land in the text field as if you'd typed them, while you keep using your own keyboard. Speech is recognized on the phone by default, so it works offline and your audio never leaves the device. Hold the button instead, and an AI model tidies up what you said, much like Wispr Flow does: punctuation, the corrections you made mid-sentence, spoken lists. Slide your thumb onto a language, and the text arrives translated.
 
-> **Budgie is a fork of a fork.** The app was created by **Pol Alvarez** ([@kafkasl](https://github.com/kafkasl)) as Phone Whisper at [kafkasl/phone-whisper](https://github.com/kafkasl/phone-whisper). **evilknivel** ([evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper)) added cloud providers, more models, languages, translation and many fixes; Budgie is based on evilknivel's version 1.3.0. Budgie adds Claude as a cleanup provider, keyboard-style text insertion, a button that follows the focused text field, and a vocabulary, with ideas from other forks. It has its own name because "Phone Whisper" and its logo belong to the original author. Everyone involved is named under [Credits](#credits).
+**Bring your own AI.** AI cleanup uses your own API key: Claude (Anthropic), OpenAI, OpenRouter, or a server you run yourself. There is no Budgie account, subscription or backend. With Claude Haiku 5.5, a cleanup costs a small fraction of a cent in API usage. Note that the Anthropic API is billed separately from a Claude Pro or Max subscription: you create the key and add credit in the [Claude Console](https://platform.claude.com).
+
+Budgie is not affiliated with Wispr.
+
+> **Budgie is a fork of a fork.** The app was created by **Pol Alvarez** ([@kafkasl](https://github.com/kafkasl)) as Phone Whisper at [kafkasl/phone-whisper](https://github.com/kafkasl/phone-whisper). **evilknivel** ([evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper)) added cloud providers, more models, languages, translation and many fixes; Budgie is based on evilknivel's version 1.3.0. Budgie builds on it substantially (see [What Budgie adds](#what-budgie-adds)), so it goes by its own name. Everyone involved is named under [Credits](#credits).
+
+## What Budgie adds
+
+**Ideas from other forks of phone-whisper**, rebuilt here (the authors are named under [Credits](#credits)):
+- **Text insertion with fallbacks**, so the text gets in wherever it can:
+  1. On Android 13 and later it is **typed like a keyboard** through the field's input connection: at the cursor, keeping formatting and undo, without touching the clipboard. *Idea: SHAREN*
+  2. Where that isn't possible, it is **written at the cursor** and read back to confirm it arrived.
+  3. Only if both fail is it **pasted from the clipboard**. *Clipboard as the last resort: saltchang*
+- **A button that follows the text field**: Android reports when a field starts taking input, so the button appears without polling. *Idea: SGudbrandsson.* It stays when you close the keyboard while the field keeps focus. *Idea: isaacweber613*
+- **Vocabulary** for names and jargon, replaced in one pass. *Ideas: SGudbrandsson, saltchang*
+- **A smaller download**, with compressed native libraries. *Idea: SGudbrandsson*
+
+**Budgie's own**
+- **Claude for AI cleanup and translation**: Claude Haiku 5.5 by default, Claude Sonnet 5.5 offered, set up for speed.
+- **Wispr Flow-style cleanup**: the default *Simple cleanup* turns rambling speech into clean text. It applies corrections you make while speaking ("at five, no wait, six" becomes "at six"), turns spoken lists into real lists, drops phrases you restart and fixes question marks.
+- **Material 3 Expressive design**:
+  - Settings and the setup assistant take your wallpaper colors, with Budgie's navy and yellow on phones without them.
+  - Large titles shrink as you scroll, settings rows are grouped in rounded cards with icons, and the status sits in a card at the top.
+  - The setup assistant has a progress bar and a Back / Next bar.
+- **A budgie of its own**:
+  - A new icon on the app, the floating button and the Quick Settings tile, which follows your wallpaper colors when themed icons are on.
+  - On the button, the budgie sings along while you speak, bobs its head while it transcribes and flaps its wing during AI cleanup.
+- **Safer insertion**: text only goes into the app you started dictating in, never into a password field or an unfocused field. A cleanup that fails or takes too long inserts the raw text, so you never lose a dictation.
+- **Hardening**:
+  - Connections are https only.
+  - Settings and keys are kept out of Android's cloud backup.
+  - Every model download is checked against a pinned SHA-256.
+- **A friendlier setup assistant**: the keyboard never covers the field you're typing in, choosing an option doesn't jump the page, and it explains why Claude isn't offered for transcription.
 
 ## Features
 
@@ -109,7 +141,7 @@ The main screen holds status, setup, transcription (mode, your language, models 
 | Page | Settings |
 |---|---|
 | **API keys** | OpenAI, OpenRouter and Anthropic keys; address and key of a custom server (https only). Keys are entered in a masked field that never shows the saved key and can't be screenshotted. |
-| **Button & insertion** | Show the button only with a keyboard or always; vibration; glowing screen edge while recording (off by default); keep the screen on while dictating (on by default); cancel on screen off |
+| **Button & insertion** | Show the button only while typing in a text field, or always; vibration; glowing screen edge while recording (off by default); keep the screen on while dictating (on by default); cancel on screen off |
 | **Advanced** | CPU threads for local models (default 4); free model memory when idle (never, 2–30 min, default 5); transcribe while you speak (default off); trim silence (default on); microphone source (speech recognition or standard microphone) |
 
 At the very bottom, **About** shows the installed version.
@@ -249,7 +281,7 @@ The models are downloaded from their publishers at your request and are not part
 
 ## License
 
-Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol Alvarez. The names "Phone Whisper" and the logo belong to the original author; the Apache license does not grant trademark rights, which is why this fork is called Budgie.
+Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol Alvarez. The names "Phone Whisper" and the logo belong to the original author; the Apache license does not grant trademark rights, so Budgie doesn't use them.
 
 ## Development history
 
@@ -283,7 +315,11 @@ Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol 
 1. **Rename and hardening**: own name and app ID, https only, no cloud backup of settings or keys, SHA-256 check for every model download, compressed native libraries, pinned CI actions
 2. **Button follows the text field**: input-method callbacks on Android 13+, kept while a field has focus, never over password fields or the lock screen
 3. **Keyboard-style insertion**: commit through the input connection, then set-text at the cursor with a read-back, then the clipboard; only into the app the dictation started in
-4. **Vocabulary**, **Claude as cleanup provider**, a deadline for cleanups with the raw text as fallback, and a fix for the idle model release racing a new recording
+4. **Version 1.4.0**: vocabulary, Claude as cleanup provider, a deadline for cleanups with the raw text as fallback, and a fix for the idle model release racing a new recording
+5. **Version 1.4.1**: *Simple cleanup* handles spoken corrections, lists, restarted phrases and question marks
+6. **Version 1.4.2**: the budgie icon and the Material 3 Expressive design. A pre-release tried Budgie as the voice input behind Gboard's mic button and was dropped, because Samsung hides the setting that turns it on.
+7. **Version 1.4.3**: setup fixes, so example text no longer covers field labels and the keyboard no longer covers the field
+8. **Version 1.4.4**: the animated budgie on the button, and the setup assistant keeps its scroll position
 
 ## Support
 
