@@ -5,7 +5,7 @@ import android.text.InputType
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
-import android.widget.EditText
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /** API keys of the hosted providers, and the address and key of a custom OpenAI-compatible server. */
 class ApiKeysActivity : SettingsScreen() {
@@ -23,7 +23,7 @@ class ApiKeysActivity : SettingsScreen() {
             ))
 
             addView(sectionHeader("Custom server"))
-            val addressRow = settingsRow("API address", "") { promptAddress() }
+            val addressRow = settingsRow("API address", "", icon = R.drawable.ic_sym_link) { promptAddress() }
             val addressSub = addressRow.subtitle()
             onRefresh {
                 val url = normalizeBaseUrl(prefs().getString(CUSTOM_BASE_URL_PREF, "").orEmpty())
@@ -44,7 +44,7 @@ class ApiKeysActivity : SettingsScreen() {
     }
 
     private fun keyRow(provider: CloudProvider, title: String) =
-        settingsRow(title, "") { promptApiKey(provider) }.also { row ->
+        settingsRow(title, "", icon = R.drawable.ic_sym_key) { promptApiKey(provider) }.also { row ->
             val sub = row.subtitle()
             onRefresh { sub.visibility = View.VISIBLE; sub.text = maskedKey(provider) }
         }
@@ -62,16 +62,16 @@ class ApiKeysActivity : SettingsScreen() {
      */
     private fun promptApiKey(provider: CloudProvider) {
         val saved = prefs().getString(provider.keyPref, "").orEmpty()
-        val input = EditText(this).apply {
-            hint = if (saved.isBlank()) "Paste your API key" else "Saved key ${maskedKey(provider)} — leave empty to keep"
+        val field = textField(if (saved.isBlank()) "Paste your API key" else "Saved key ${maskedKey(provider)} — leave empty to keep") {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             isSingleLine = true
         }
-        val builder = android.app.AlertDialog.Builder(this)
+        val input = field.input
+        val builder = MaterialAlertDialogBuilder(this)
             .setTitle("${provider.label} API key")
-            .setView(input.apply { setPadding(dp(24), dp(8), dp(24), dp(8)) })
+            .setView(dialogContent(field))
             .setPositiveButton("Save") { _, _ ->
                 val key = input.text.toString().trim()
                 if (key.isNotEmpty()) prefs().edit().putString(provider.keyPref, key).apply()
@@ -91,16 +91,17 @@ class ApiKeysActivity : SettingsScreen() {
     }
 
     private fun promptAddress() {
-        val input = EditText(this).apply {
+        val field = textField("API address") {
             hint = "https://api.groq.com/openai/v1"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             isSingleLine = true
             setText(prefs().getString(CUSTOM_BASE_URL_PREF, ""))
         }
-        android.app.AlertDialog.Builder(this)
+        val input = field.input
+        MaterialAlertDialogBuilder(this)
             .setTitle("Custom API address")
             .setMessage("An https host, a /v1 base URL, or a full /audio/transcriptions URL. Plain http is blocked.")
-            .setView(input.apply { setPadding(dp(24), dp(8), dp(24), dp(8)) })
+            .setView(dialogContent(field))
             .setPositiveButton("Save") { _, _ ->
                 prefs().edit().putString(CUSTOM_BASE_URL_PREF, input.text.toString().trim()).apply()
                 refresh()

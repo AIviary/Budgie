@@ -1,14 +1,62 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.PhoneWhisper" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Accent Colors -->
-        <item name="colorPrimary">@color/primary</item>
-        <item name="colorPrimaryContainer">@color/primary_container</item>
-        <item name="colorOnPrimaryContainer">@color/on_primary_container</item>
-        
-        <!-- Status / Navigation Bars -->
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:statusBarColor">?android:attr/colorBackground</item>
-        <item name="android:navigationBarColor">?android:attr/colorBackground</item>
+    <!--
+        Material 3 Expressive. BudgieApp applies the wallpaper colors (dynamic color) on top where the
+        phone offers them; these navy and yellow roles are the fallback. values-night/colors_m3.xml
+        holds the dark variants.
+    -->
+    <style name="Theme.PhoneWhisper" parent="Theme.Material3Expressive.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/m3_primary</item>
+        <item name="colorOnPrimary">@color/m3_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/m3_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/m3_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/m3_secondary</item>
+        <item name="colorOnSecondary">@color/m3_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/m3_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/m3_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/m3_tertiary</item>
+        <item name="colorOnTertiary">@color/m3_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/m3_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/m3_onTertiaryContainer</item>
+        <item name="colorError">@color/m3_error</item>
+        <item name="colorOnError">@color/m3_onError</item>
+        <item name="colorErrorContainer">@color/m3_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/m3_onErrorContainer</item>
+        <item name="android:colorBackground">@color/m3_background</item>
+        <item name="colorOnBackground">@color/m3_onBackground</item>
+        <item name="colorSurface">@color/m3_surface</item>
+        <item name="colorOnSurface">@color/m3_onSurface</item>
+        <item name="colorSurfaceVariant">@color/m3_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/m3_onSurfaceVariant</item>
+        <item name="colorOutline">@color/m3_outline</item>
+        <item name="colorOutlineVariant">@color/m3_outlineVariant</item>
+        <item name="colorSurfaceInverse">@color/m3_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/m3_inverseOnSurface</item>
+        <item name="colorPrimaryInverse">@color/m3_inversePrimary</item>
+        <item name="colorSurfaceDim">@color/m3_surfaceDim</item>
+        <item name="colorSurfaceBright">@color/m3_surfaceBright</item>
+        <item name="colorSurfaceContainerLowest">@color/m3_surfaceContainerLowest</item>
+        <item name="colorSurfaceContainerLow">@color/m3_surfaceContainerLow</item>
+        <item name="colorSurfaceContainer">@color/m3_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/m3_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/m3_surfaceContainerHighest</item>
+        <item name="colorPrimaryFixed">@color/m3_primaryFixed</item>
+        <item name="colorPrimaryFixedDim">@color/m3_primaryFixedDim</item>
+        <item name="colorOnPrimaryFixed">@color/m3_onPrimaryFixed</item>
+        <item name="colorOnPrimaryFixedVariant">@color/m3_onPrimaryFixedVariant</item>
+        <item name="colorSecondaryFixed">@color/m3_secondaryFixed</item>
+        <item name="colorSecondaryFixedDim">@color/m3_secondaryFixedDim</item>
+        <item name="colorOnSecondaryFixed">@color/m3_onSecondaryFixed</item>
+        <item name="colorOnSecondaryFixedVariant">@color/m3_onSecondaryFixedVariant</item>
+        <item name="colorTertiaryFixed">@color/m3_tertiaryFixed</item>
+        <item name="colorTertiaryFixedDim">@color/m3_tertiaryFixedDim</item>
+        <item name="colorOnTertiaryFixed">@color/m3_onTertiaryFixed</item>
+        <item name="colorOnTertiaryFixedVariant">@color/m3_onTertiaryFixedVariant</item>
+        <item name="android:windowBackground">?attr/colorSurfaceContainer</item>
+    </style>
+
+    <!-- The floating button's spinner while transcribing. -->
+    <style name="ThemeOverlay.Budgie.WavySpinner" parent="">
+        <item name="circularProgressIndicatorStyle">@style/Widget.Material3Expressive.CircularProgressIndicator.Wavy</item>
     </style>
 </resources>

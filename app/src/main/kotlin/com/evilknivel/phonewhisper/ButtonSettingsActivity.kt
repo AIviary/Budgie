@@ -16,6 +16,7 @@ class ButtonSettingsActivity : SettingsScreen() {
                     Prefs.OVERLAY_KEYBOARD to "Only while typing in a text field",
                     Prefs.OVERLAY_ALWAYS to "Always",
                 ),
+                R.drawable.ic_sym_touch_app,
                 current = { if (prefs().overlayKeyboardOnly()) Prefs.OVERLAY_KEYBOARD else Prefs.OVERLAY_ALWAYS },
                 onPick = { prefs().edit().putString(Prefs.OVERLAY_MODE, it).apply() },
             ))
@@ -27,22 +28,22 @@ class ButtonSettingsActivity : SettingsScreen() {
             addView(switchRow(
                 "Vibrate",
                 "Click when recording starts and stops, double pulse for AI cleanup, long buzz when discarding",
-                Prefs.HAPTICS, true
+                Prefs.HAPTICS, true, R.drawable.ic_sym_vibration
             ))
             addView(switchRow(
                 "Glowing screen edge",
                 "While recording, the screen edges glow red (purple with AI cleanup), so you see it even when your thumb covers the button",
-                Prefs.EDGE_GLOW, false
+                Prefs.EDGE_GLOW, false, R.drawable.ic_sym_crop_free
             ))
             addView(switchRow(
                 "Keep the screen on while dictating",
                 "The screen doesn't time out while you speak or the text is transcribed",
-                Prefs.KEEP_SCREEN_ON, true
+                Prefs.KEEP_SCREEN_ON, true, R.drawable.ic_sym_brightness_high
             ))
             addView(switchRow(
                 "Cancel when the screen turns off",
                 "Discards the recording, so audio from a pocket isn't transcribed",
-                Prefs.CANCEL_ON_SCREEN_OFF, true
+                Prefs.CANCEL_ON_SCREEN_OFF, true, R.drawable.ic_sym_lock
             ))
 
             addView(sectionHeader("Insertion"))

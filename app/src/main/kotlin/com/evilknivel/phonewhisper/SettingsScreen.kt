@@ -1,54 +1,141 @@
 package com.evilknivel.phonewhisper
 
+import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
-import android.graphics.Typeface
+import android.content.res.ColorStateList
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Bundle
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.NestedScrollView
+import com.google.android.material.R as MR
+import com.google.android.material.appbar.AppBarLayout
+import com.google.android.material.appbar.CollapsingToolbarLayout
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.shape.CornerFamily
+import com.google.android.material.shape.MaterialShapeDrawable
+import com.google.android.material.shape.ShapeAppearanceModel
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 
 /**
  * Base for the settings screens, built in code like the rest of the UI. A screen calls
  * [setScreen] in onCreate; rows that show a current value register an updater with [onRefresh],
  * and all of them run in [refresh] (on resume and after every change).
+ *
+ * The look is Material 3 Expressive: a large title that shrinks as the page scrolls, and rows
+ * drawn as rounded cards. Consecutive visible rows form one group (rounder outer corners, small
+ * gaps); a header, a note or any other view between them starts a new group. Groups are worked
+ * out before every draw, so rows that are shown or hidden later regroup by themselves.
  */
 abstract class SettingsScreen : AppCompatActivity() {
 
     private val refreshers = mutableListOf<() -> Unit>()
+    private var page: LinearLayout? = null
+    private var groups: List<View?> = emptyList()
 
-    /** Build the screen. Calling it again (the setup assistant does, once per step) replaces it. */
-    protected fun setScreen(title: String, content: LinearLayout.() -> Unit) {
+    /** The main screen is the app's root and has no back arrow. */
+    protected open val showsBackArrow = true
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+    }
+
+    /**
+     * Build the screen. Calling it again (the setup assistant does, once per step) replaces it.
+     * A [bottomBar] stays at the bottom, outside the scrolling page.
+     */
+    protected fun setScreen(title: String, bottomBar: View? = null, content: LinearLayout.() -> Unit) {
         refreshers.clear()
-        val root = vertical(0, 0)
-        root.addView(TextView(this).apply {
-            text = title
-            textSize = if (this@SettingsScreen is MainActivity) 32f else 28f
-            setPadding(dp(24), dp(32), dp(24), dp(16))
-        })
-        root.content()
+        val surface = attrColor(MR.attr.colorSurfaceContainer)
 
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(attrColor(android.R.attr.colorBackground))
+        val root = vertical(0, 0).apply { setPadding(0, dp(4), 0, dp(32)) }
+        root.content()
+        page = root
+        groups = emptyList()
+        root.viewTreeObserver.addOnPreDrawListener { regroup(); true }
+
+        val scroll = NestedScrollView(this).apply {
             clipToPadding = false
             addView(root)
+            layoutParams = CoordinatorLayout.LayoutParams(LP_MATCH, LP_MATCH).apply {
+                behavior = AppBarLayout.ScrollingViewBehavior()
+            }
         }
-        // targetSdk 35+ draws edge-to-edge: keep content clear of the status and navigation bars.
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
+        val toolbar = MaterialToolbar(this).apply {
+            if (showsBackArrow) {
+                setNavigationIcon(R.drawable.ic_sym_arrow_back)
+                navigationContentDescription = "Back"
+                setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+            }
+            layoutParams = CollapsingToolbarLayout.LayoutParams(LP_MATCH, attrSize(androidx.appcompat.R.attr.actionBarSize)).apply {
+                collapseMode = CollapsingToolbarLayout.LayoutParams.COLLAPSE_MODE_PIN
+            }
+        }
+        val collapsing = CollapsingToolbarLayout(this, null, MR.attr.collapsingToolbarLayoutLargeStyle).apply {
+            this.title = title
+            setContentScrimColor(surface)
+            setStatusBarScrimColor(surface)
+            addView(toolbar)
+            layoutParams = AppBarLayout.LayoutParams(LP_MATCH, attrSize(MR.attr.collapsingToolbarLayoutLargeSize)).apply {
+                scrollFlags = AppBarLayout.LayoutParams.SCROLL_FLAG_SCROLL or
+                    AppBarLayout.LayoutParams.SCROLL_FLAG_EXIT_UNTIL_COLLAPSED or
+                    AppBarLayout.LayoutParams.SCROLL_FLAG_SNAP
+            }
+        }
+        val appBar = AppBarLayout(this).apply {
+            setBackgroundColor(surface)
+            addView(collapsing)
+            layoutParams = CoordinatorLayout.LayoutParams(LP_MATCH, LP_WRAP)
+        }
+        val coordinator = CoordinatorLayout(this).apply {
+            addView(appBar)
+            addView(scroll)
+            layoutParams = LinearLayout.LayoutParams(LP_MATCH, 0, 1f)
+        }
+        val frame = vertical(0, 0).apply {
+            setBackgroundColor(surface)
+            addView(coordinator)
+            if (bottomBar != null) addView(bottomBar, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP))
+        }
+
+        // targetSdk 35+ draws edge-to-edge: the title bar takes the status bar's height, and the
+        // page (or the bottom bar) ends above the navigation bar and the keyboard.
+        val barPadding = bottomBar?.paddingBottom ?: 0
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            val bottom = maxOf(bars.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
+            v.setPadding(bars.left, 0, bars.right, 0)
+            appBar.setPadding(0, bars.top, 0, 0)
+            if (bottomBar != null) {
+                bottomBar.setPadding(bottomBar.paddingLeft, bottomBar.paddingTop, bottomBar.paddingRight, barPadding + bottom)
+            } else {
+                scroll.setPadding(0, 0, 0, bottom)
+            }
             WindowInsetsCompat.CONSUMED
         }
-        setContentView(scroll)
+        setContentView(frame)
     }
 
     override fun onResume() {
@@ -63,60 +150,83 @@ abstract class SettingsScreen : AppCompatActivity() {
 
     // --- Rows ---
 
-    protected fun settingsRow(title: String, subtitle: String, widget: View? = null, onClick: (() -> Unit)? = null): LinearLayout {
-        val row = LinearLayout(this).apply {
+    /** A settings row; [regroup] gives it its card shape. */
+    private class Row(context: Context) : LinearLayout(context)
+
+    protected fun settingsRow(
+        title: String, subtitle: String, widget: View? = null, icon: Int? = null, onClick: (() -> Unit)? = null,
+    ): LinearLayout {
+        val row = Row(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(24), dp(16), dp(24), dp(16))
+            minimumHeight = dp(64)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            layoutParams = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply {
+                setMargins(dp(16), dp(1), dp(16), dp(1))
+            }
             isClickable = onClick != null
             isFocusable = onClick != null
-            if (onClick != null) {
-                val outValue = TypedValue()
-                context.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
-                setBackgroundResource(outValue.resourceId)
-                setOnClickListener { onClick() }
-            }
+            if (onClick != null) setOnClickListener { onClick() }
+        }
+
+        if (icon != null) {
+            row.addView(ImageView(this).apply {
+                setImageResource(icon)
+                imageTintList = ColorStateList.valueOf(attrColor(androidx.appcompat.R.attr.colorPrimary))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(16) })
         }
 
         val textContainer = vertical(0).apply {
+            tag = "text"
             layoutParams = LinearLayout.LayoutParams(0, LP_WRAP, 1f)
         }
 
         textContainer.addView(TextView(this).apply {
             text = title
-            textSize = 18f
-            setTextColor(attrColor(android.R.attr.textColorPrimary))
+            setTextAppearance(MR.style.TextAppearance_Material3_BodyLarge)
+            setTextColor(attrColor(MR.attr.colorOnSurface))
         })
 
         textContainer.addView(TextView(this).apply {
             tag = "subtitle"
             text = subtitle
-            textSize = 14f
-            setTextColor(attrColor(android.R.attr.textColorSecondary))
+            setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
+            setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
             setPadding(0, dp(2), 0, 0)
             visibility = if (subtitle.isEmpty()) View.GONE else View.VISIBLE
         })
 
         row.addView(textContainer)
-        if (widget != null) row.addView(widget)
+        if (widget != null) {
+            row.addView(widget, LinearLayout.LayoutParams(LP_WRAP, LP_WRAP).apply { marginStart = dp(12) })
+        }
 
         return row
     }
 
     protected fun LinearLayout.subtitle(): TextView = findViewWithTag("subtitle")
 
+    /** The column with a row's title and subtitle, for adding a progress bar under them. */
+    protected fun LinearLayout.textColumn(): LinearLayout = findViewWithTag("text")
+
     /** A boolean pref as a switch row; [onChange] runs after the pref is written. */
     protected fun switchRow(
-        title: String, subtitle: String, key: String, default: Boolean, onChange: (Boolean) -> Unit = {}
-    ): LinearLayout = toggleRow(title, subtitle, get = { prefs().getBoolean(key, default) }) {
+        title: String, subtitle: String, key: String, default: Boolean, icon: Int? = null, onChange: (Boolean) -> Unit = {}
+    ): LinearLayout = toggleRow(title, subtitle, icon, get = { prefs().getBoolean(key, default) }) {
         prefs().edit().putBoolean(key, it).apply()
         onChange(it)
     }
 
     /** A switch row for a value that isn't stored as a plain boolean pref. */
-    protected fun toggleRow(title: String, subtitle: String, get: () -> Boolean, set: (Boolean) -> Unit): LinearLayout {
-        val switch = MaterialSwitch(this).apply { isClickable = false }
-        val row = settingsRow(title, subtitle, switch) {
+    protected fun toggleRow(
+        title: String, subtitle: String, icon: Int? = null, get: () -> Boolean, set: (Boolean) -> Unit,
+    ): LinearLayout {
+        val switch = MaterialSwitch(this).apply {
+            isClickable = false
+            isFocusable = false
+        }
+        val row = settingsRow(title, subtitle, switch, icon) {
             set(!get())
             refresh()
         }
@@ -126,11 +236,11 @@ abstract class SettingsScreen : AppCompatActivity() {
 
     /** A row whose subtitle shows the current choice; tapping it offers [options] (pref value to label). */
     protected fun <T> choiceRow(
-        title: String, options: List<Pair<T, String>>, current: () -> T, onPick: (T) -> Unit
+        title: String, options: List<Pair<T, String>>, icon: Int? = null, current: () -> T, onPick: (T) -> Unit
     ): LinearLayout {
-        val row = settingsRow(title, "") {
+        val row = settingsRow(title, "", icon = icon) {
             val index = options.indexOfFirst { it.first == current() }
-            android.app.AlertDialog.Builder(this)
+            MaterialAlertDialogBuilder(this)
                 .setTitle(title)
                 .setSingleChoiceItems(options.map { it.second }.toTypedArray(), index) { dialog, which ->
                     onPick(options[which].first)
@@ -149,12 +259,12 @@ abstract class SettingsScreen : AppCompatActivity() {
     }
 
     /** A row that opens another settings screen. */
-    protected fun navRow(title: String, subtitle: String, screen: Class<out SettingsScreen>): LinearLayout =
-        settingsRow(title, subtitle, TextView(this).apply {
-            text = "›"
-            textSize = 24f
-            setTextColor(attrColor(android.R.attr.textColorSecondary))
-        }) { startActivity(Intent(this, screen)) }
+    protected fun navRow(title: String, subtitle: String, screen: Class<out SettingsScreen>, icon: Int? = null): LinearLayout =
+        settingsRow(title, subtitle, ImageView(this).apply {
+            setImageResource(R.drawable.ic_sym_chevron_right)
+            imageTintList = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, icon) { startActivity(Intent(this, screen)) }
 
     /**
      * The settings this phone's maker needs so the service survives "clear all" and battery
@@ -183,18 +293,87 @@ abstract class SettingsScreen : AppCompatActivity() {
     /** A short explanation under a group of rows. */
     protected fun note(text: String) = TextView(this).apply {
         this.text = text
-        textSize = 13f
-        setTextColor(attrColor(android.R.attr.textColorSecondary))
-        setPadding(dp(24), dp(4), dp(24), dp(12))
+        setTextAppearance(MR.style.TextAppearance_Material3_BodySmall)
+        setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
+        setPadding(dp(32), dp(8), dp(32), dp(8))
     }
 
     protected fun sectionHeader(title: String) = TextView(this).apply {
         text = title
-        textSize = 14f
-        setTypeface(typeface, Typeface.BOLD)
+        setTextAppearance(MR.style.TextAppearance_Material3_TitleSmall)
         setTextColor(attrColor(androidx.appcompat.R.attr.colorPrimary))
-        setPadding(dp(24), dp(24), dp(24), dp(8))
+        setPadding(dp(32), dp(24), dp(32), dp(8))
+        isAccessibilityHeading = true
     }
+
+    /** An outlined Material text field; [field] is the editable part. */
+    protected fun textField(label: String, field: TextInputEditText.() -> Unit = {}): TextInputLayout =
+        TextInputLayout(this, null, MR.attr.textInputOutlinedStyle).apply {
+            hint = label
+            addView(TextInputEditText(context).apply(field))
+        }
+
+    protected val TextInputLayout.input: TextInputEditText get() = editText as TextInputEditText
+
+    /** A view for a dialog, with the dialog's side margins. */
+    protected fun dialogContent(vararg views: View) = vertical(dp(24), dp(8)).apply {
+        for (v in views) addView(v, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP))
+    }
+
+    /** Rounded background in [color] with [radiusDp] corners, for cards that aren't rows. */
+    protected fun rounded(color: Int, radiusDp: Int): Drawable = MaterialShapeDrawable(
+        ShapeAppearanceModel.builder().setAllCorners(CornerFamily.ROUNDED, dp(radiusDp).toFloat()).build()
+    ).apply { fillColor = ColorStateList.valueOf(color) }
+
+    // --- Groups ---
+
+    /** Give every visible row the shape of its place in its group; only when the order changed. */
+    private fun regroup() {
+        val root = page ?: return
+        val items = mutableListOf<View?>()
+        fun walk(group: ViewGroup) {
+            for (i in 0 until group.childCount) {
+                val child = group.getChildAt(i)
+                if (child.visibility != View.VISIBLE) continue
+                when {
+                    child is Row -> items += child
+                    // Plain containers (e.g. the model list) are looked through; anything else separates groups.
+                    child.javaClass == LinearLayout::class.java -> walk(child as ViewGroup)
+                    else -> if (items.lastOrNull() != null) items += null
+                }
+            }
+        }
+        walk(root)
+        if (items.size == groups.size && items.indices.all { items[it] === groups[it] }) return
+        groups = items
+        items.forEachIndexed { i, view ->
+            if (view == null) return@forEachIndexed
+            view.background = rowBackground(
+                first = items.getOrNull(i - 1) == null,
+                last = items.getOrNull(i + 1) == null,
+                clickable = view.isClickable,
+            )
+        }
+    }
+
+    private fun rowBackground(first: Boolean, last: Boolean, clickable: Boolean): Drawable {
+        val outer = dp(20).toFloat()
+        val inner = dp(4).toFloat()
+        val top = if (first) outer else inner
+        val bottom = if (last) outer else inner
+        val shape = ShapeAppearanceModel.builder()
+            .setTopLeftCorner(CornerFamily.ROUNDED, top).setTopRightCorner(CornerFamily.ROUNDED, top)
+            .setBottomLeftCorner(CornerFamily.ROUNDED, bottom).setBottomRightCorner(CornerFamily.ROUNDED, bottom)
+            .build()
+        val fill = MaterialShapeDrawable(shape).apply {
+            fillColor = ColorStateList.valueOf(attrColor(MR.attr.colorSurfaceBright))
+        }
+        if (!clickable) return fill
+        val ripple = ColorStateList.valueOf(attrColor(androidx.appcompat.R.attr.colorControlHighlight))
+        return RippleDrawable(ripple, fill, MaterialShapeDrawable(shape))
+    }
+
+    // --- Helpers ---
 
     protected fun vertical(padH: Int, padV: Int = padH) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -203,11 +382,11 @@ abstract class SettingsScreen : AppCompatActivity() {
 
     protected fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     protected fun hasPerm(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
-    protected fun attrColor(attr: Int): Int {
-        val ta = obtainStyledAttributes(intArrayOf(attr))
-        val color = ta.getColor(0, 0)
-        ta.recycle()
-        return color
+    protected fun attrColor(attr: Int): Int = MaterialColors.getColor(this, attr, 0)
+    private fun attrSize(attr: Int): Int {
+        val value = TypedValue()
+        theme.resolveAttribute(attr, value, true)
+        return TypedValue.complexToDimensionPixelSize(value.data, resources.displayMetrics)
     }
     protected fun prefs(): SharedPreferences = Prefs.of(this)
     protected fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()

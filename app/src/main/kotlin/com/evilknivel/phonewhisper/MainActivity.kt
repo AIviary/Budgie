@@ -13,7 +13,9 @@ import android.view.View
 import android.widget.*
 import androidx.core.app.ActivityCompat
 import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.radiobutton.MaterialRadioButton
 import com.evilknivel.phonewhisper.Prefs.cleanupMode
@@ -26,6 +28,11 @@ import com.evilknivel.phonewhisper.Prefs.translationLanguages
  */
 class MainActivity : SettingsScreen() {
 
+    override val showsBackArrow = false
+
+    private lateinit var statusCard: LinearLayout
+    private lateinit var statusBadge: ImageView
+    private lateinit var statusTitle: TextView
     private lateinit var statusSubtitle: TextView
     private lateinit var audioRowSub: TextView
     private lateinit var accRowSub: TextView
@@ -59,13 +66,11 @@ class MainActivity : SettingsScreen() {
         migratePrompts()
 
         setScreen("Budgie") {
-            val statusRow = settingsRow("Status", "Checking...")
-            statusSubtitle = statusRow.subtitle()
-            addView(statusRow)
+            addView(statusCard())
 
             // --- Setup ---
             addView(sectionHeader("Setup"))
-            val audioRow = settingsRow("Audio permission", "Checking...") {
+            val audioRow = settingsRow("Audio permission", "Checking...", icon = R.drawable.ic_sym_mic) {
                 if (!hasPerm(Manifest.permission.RECORD_AUDIO)) {
                     ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
                 }
@@ -73,20 +78,20 @@ class MainActivity : SettingsScreen() {
             audioRowSub = audioRow.subtitle()
             addView(audioRow)
 
-            val accRow = settingsRow("Accessibility service", "Checking...") {
+            val accRow = settingsRow("Accessibility service", "Checking...", icon = R.drawable.ic_sym_accessibility_new) {
                 AccessibilityDisclosure.open(this@MainActivity)
             }
             accRowSub = accRow.subtitle()
             addView(accRow)
             addView(navRow(
                 "Keep running", "Background and battery settings for ${BackgroundSettings.vendor().label}",
-                BackgroundSettingsActivity::class.java,
+                BackgroundSettingsActivity::class.java, R.drawable.ic_sym_battery_full,
             ))
 
             // --- Transcription ---
             addView(sectionHeader("Transcription"))
             addView(toggleRow(
-                "Use cloud transcription", "OpenAI, OpenRouter or your own server",
+                "Use cloud transcription", "OpenAI, OpenRouter or your own server", R.drawable.ic_sym_cloud,
                 get = { !prefs().getBoolean("use_local", true) },
             ) { cloud ->
                 prefs().edit().putBoolean("use_local", !cloud).apply()
@@ -96,6 +101,7 @@ class MainActivity : SettingsScreen() {
             addView(choiceRow(
                 "Your language",
                 Prefs.LANGUAGES,
+                R.drawable.ic_sym_language,
                 current = { prefs().language() },
                 // The service reloads a local Whisper model when this pref changes.
                 onPick = { prefs().edit().putString(Prefs.LANGUAGE, it).apply() },
@@ -112,7 +118,7 @@ class MainActivity : SettingsScreen() {
             }
             addView(cloudContainer)
 
-            val vocabularyRow = settingsRow("Vocabulary", "") { editVocabulary() }
+            val vocabularyRow = settingsRow("Vocabulary", "", icon = R.drawable.ic_sym_spellcheck) { editVocabulary() }
             val vocabularySub = vocabularyRow.subtitle()
             onRefresh {
                 val count = Vocabulary.parse(prefs().getString(Prefs.VOCABULARY, null)).entries.size
@@ -123,6 +129,7 @@ class MainActivity : SettingsScreen() {
             addView(vocabularyRow)
 
             modelContainer = vertical(0).apply {
+                addView(sectionHeader("On-device models"))
                 for (m in MODEL_CATALOG) addView(buildModelRow(m))
                 addView(note("Parakeet 110M and Moonshine understand English only."))
             }
@@ -133,6 +140,7 @@ class MainActivity : SettingsScreen() {
             addView(choiceRow(
                 "Clean up with AI",
                 Prefs.CLEANUP_CHOICES,
+                R.drawable.ic_sym_auto_awesome,
                 current = { prefs().cleanupMode() },
                 onPick = { prefs().edit().putString(Prefs.CLEANUP_MODE, it).apply() },
             ))
@@ -140,7 +148,7 @@ class MainActivity : SettingsScreen() {
                 "A language model fixes punctuation, grammar and recognition errors. " +
                     "Tap the button for a plain dictation; hold it to dictate with cleanup (the button turns purple)."
             ))
-            val translationRow = navRow("Translation", "", TranslationSettingsActivity::class.java)
+            val translationRow = navRow("Translation", "", TranslationSettingsActivity::class.java, R.drawable.ic_sym_translate)
             val translationSub = translationRow.subtitle()
             onRefresh {
                 val selected = prefs().translationLanguages()
@@ -152,8 +160,9 @@ class MainActivity : SettingsScreen() {
             promptContainer = vertical(0).apply {
                 addView(providerRow(CloudTask.POST_PROCESSING, "Cleanup provider"))
                 addView(modelRow(CloudTask.POST_PROCESSING, "Cleanup model"))
+                addView(sectionHeader("Cleanup prompt"))
                 for (preset in promptPresets()) addView(buildPromptRow(preset))
-                val editRow = settingsRow("Edit current prompt", "") { promptPostProcessing() }
+                val editRow = settingsRow("Edit current prompt", "", icon = R.drawable.ic_sym_edit_note) { promptPostProcessing() }
                 val editSub = editRow.subtitle().apply {
                     maxLines = 2
                     ellipsize = android.text.TextUtils.TruncateAt.END
@@ -165,11 +174,11 @@ class MainActivity : SettingsScreen() {
 
             // --- More ---
             addView(sectionHeader("More settings"))
-            addView(navRow("Setup assistant", "Walk through the setup again", SetupWizardActivity::class.java))
-            addView(navRow("API keys", "OpenAI, OpenRouter, Anthropic and custom server", ApiKeysActivity::class.java))
-            addView(navRow("Button & insertion", "When the button shows, vibration, clipboard", ButtonSettingsActivity::class.java))
-            addView(navRow("Advanced", "CPU threads, memory, silence trimming, microphone", AdvancedSettingsActivity::class.java))
-            addView(settingsRow("About", "Budgie ${appVersion()} · based on evilknivel/phone-whisper") {
+            addView(navRow("Setup assistant", "Walk through the setup again", SetupWizardActivity::class.java, R.drawable.ic_sym_rocket_launch))
+            addView(navRow("API keys", "OpenAI, OpenRouter, Anthropic and custom server", ApiKeysActivity::class.java, R.drawable.ic_sym_key))
+            addView(navRow("Button & insertion", "When the button shows, vibration, clipboard", ButtonSettingsActivity::class.java, R.drawable.ic_sym_touch_app))
+            addView(navRow("Advanced", "CPU threads, memory, silence trimming, microphone", AdvancedSettingsActivity::class.java, R.drawable.ic_sym_tune))
+            addView(settingsRow("About", "Budgie ${appVersion()} · based on evilknivel/phone-whisper", icon = R.drawable.ic_sym_info) {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL)))
             })
         }
@@ -230,12 +239,13 @@ class MainActivity : SettingsScreen() {
         choiceRow(
             title,
             task.providers.map { it to it.label },
+            R.drawable.ic_sym_dns,
             current = { prefs().cloudTarget(task).provider },
             onPick = { prefs().edit().putString(task.providerPref, it.prefValue).apply() },
         )
 
     private fun modelRow(task: CloudTask, title: String) =
-        settingsRow(title, "") { pickModel(task, title) }.also { row ->
+        settingsRow(title, "", icon = R.drawable.ic_sym_memory) { pickModel(task, title) }.also { row ->
             val sub = row.subtitle()
             onRefresh { sub.visibility = View.VISIBLE; sub.text = prefs().cloudTarget(task).model }
         }
@@ -245,20 +255,16 @@ class MainActivity : SettingsScreen() {
     private fun buildModelRow(model: Model): View {
         val radio = MaterialRadioButton(this).apply {
             isClickable = false
-            buttonTintList = ColorStateList.valueOf(attrColor(androidx.appcompat.R.attr.colorPrimary))
         }
-        val dlBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialIconButtonStyle).apply {
-            text = "↓"
-            textSize = 18f
+        val dlBtn = MaterialButton(this, null, MR.attr.materialIconButtonFilledTonalStyle).apply {
+            setIconResource(R.drawable.ic_sym_download)
             contentDescription = "Download ${model.name}"
-            setTextColor(attrColor(androidx.appcompat.R.attr.colorPrimary))
             setOnClickListener { onModelAction(model) }
         }
-        val deleteBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialIconButtonStyle).apply {
-            text = "✕"
-            textSize = 16f
+        val deleteBtn = MaterialButton(this, null, MR.attr.materialIconButtonStyle).apply {
+            setIconResource(R.drawable.ic_sym_delete)
+            iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
             contentDescription = "Delete ${model.name}"
-            setTextColor(attrColor(android.R.attr.textColorSecondary))
             setOnClickListener { confirmDelete(model) }
         }
 
@@ -281,7 +287,7 @@ class MainActivity : SettingsScreen() {
             onModelAction(model)
         }
 
-        val textContainer = row.getChildAt(0) as LinearLayout
+        val textContainer = row.textColumn()
         textContainer.addView(progress)
 
         modelRows[model.archive] = ModelRowViews(
@@ -324,7 +330,7 @@ class MainActivity : SettingsScreen() {
     }
 
     private fun confirmDelete(model: Model) {
-        android.app.AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle("Delete ${model.name}?")
             .setMessage("Frees about ${model.sizeMb} MB. You can download it again later.")
             .setPositiveButton("Delete") { _, _ ->
@@ -385,7 +391,6 @@ class MainActivity : SettingsScreen() {
     private fun buildPromptRow(preset: PromptPreset): View {
         val radio = MaterialRadioButton(this).apply {
             isClickable = false
-            buttonTintList = ColorStateList.valueOf(attrColor(androidx.appcompat.R.attr.colorPrimary))
         }
 
         val row = settingsRow(preset.title, preset.subtitle, radio) {
@@ -452,8 +457,7 @@ class MainActivity : SettingsScreen() {
 
         val missing = missingSetup(audio, acc, useLocal, installedModels.isNotEmpty(), transTarget, usePostProcessing, ppTarget)
         val ready = missing.isEmpty()
-        statusSubtitle.text = if (ready) "Ready — tap the button to dictate" else "Setup required: ${missing.joinToString()}"
-        statusSubtitle.setTextColor(if (ready) attrColor(androidx.appcompat.R.attr.colorPrimary) else attrColor(android.R.attr.textColorSecondary))
+        showStatus(ready, missing)
 
         super.refresh()
     }
@@ -477,15 +481,16 @@ class MainActivity : SettingsScreen() {
         val default = task.defaultModel(provider)
         val prefKey = task.modelPref(provider)
         var allModels = presets
-        val input = EditText(this).apply {
+        val field = textField("Model ID") {
             hint = if (provider == CloudProvider.OPENROUTER) "provider/model" else "model"
             isSingleLine = true
             setText(target.model)
         }
+        val input = field.input
         val status = TextView(this).apply {
             text = "Loading models from ${provider.label}..."
-            textSize = 14f
-            setTextColor(attrColor(android.R.attr.textColorSecondary))
+            setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
+            setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
             setPadding(0, dp(8), 0, dp(8))
         }
         val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, presets.toMutableList())
@@ -505,7 +510,7 @@ class MainActivity : SettingsScreen() {
 
         list.setOnItemClickListener { _, _, pos, _ ->
             input.setText(adapter.getItem(pos))
-            input.setSelection(input.text.length)
+            input.setSelection(input.length())
         }
         input.doAfterTextChanged { edited = true; applyFilter() }
 
@@ -530,13 +535,9 @@ class MainActivity : SettingsScreen() {
             else -> OpenAiModels.listModels(target, task, onModels)
         }
 
-        android.app.AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle("$title (${provider.label})")
-            .setView(vertical(dp(24), dp(8)).apply {
-                addView(input)
-                addView(status)
-                addView(list)
-            })
+            .setView(dialogContent(field, status).apply { addView(list) })
             .setPositiveButton("Save") { _, _ ->
                 val model = input.text.toString().trim().ifBlank { default }
                 prefs().edit().putString(prefKey, model).apply()
@@ -552,7 +553,7 @@ class MainActivity : SettingsScreen() {
 
     /** One entry per line, `Term = heard1, heard2`; see [Vocabulary]. */
     private fun editVocabulary() {
-        val input = EditText(this).apply {
+        val field = textField("Words and names") {
             hint = "Claude Code = cloud code, clawed code\niPhone"
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -560,13 +561,14 @@ class MainActivity : SettingsScreen() {
             gravity = Gravity.TOP or Gravity.START
             setText(prefs().getString(Prefs.VOCABULARY, "").orEmpty())
         }
-        android.app.AlertDialog.Builder(this)
+        val input = field.input
+        MaterialAlertDialogBuilder(this)
             .setTitle("Vocabulary")
             .setMessage(
                 "One word or name per line. After \"=\", list what the transcript says instead, separated by " +
                     "commas; those are replaced with your spelling. AI cleanup is told the spellings too."
             )
-            .setView(input.apply { setPadding(dp(24), dp(8), dp(24), dp(8)) })
+            .setView(dialogContent(field))
             .setPositiveButton("Save") { _, _ ->
                 prefs().edit().putString(Prefs.VOCABULARY, input.text.toString().trim()).apply()
                 refresh()
@@ -576,16 +578,16 @@ class MainActivity : SettingsScreen() {
     }
 
     private fun promptPostProcessing() {
-        val input = EditText(this).apply {
-            hint = "Prompt"
+        val field = textField("Prompt") {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 3
             gravity = Gravity.TOP or Gravity.START
             setText(currentPrompt())
         }
-        android.app.AlertDialog.Builder(this)
+        val input = field.input
+        MaterialAlertDialogBuilder(this)
             .setTitle("Edit current prompt")
-            .setView(input.apply { setPadding(dp(24), dp(8), dp(24), dp(8)) })
+            .setView(dialogContent(field))
             .setPositiveButton("Save") { _, _ ->
                 val text = input.text.toString().trim()
                 val finalPrompt = if (text.isBlank()) PostProcessor.DEFAULT_PROMPT else text
@@ -630,6 +632,58 @@ class MainActivity : SettingsScreen() {
             prompt = customPrompt()
         )
     )
+
+    // --- Status card ---
+
+    /** The card at the top: Budgie in a circle, "Ready" or what is still missing. */
+    private fun statusCard(): LinearLayout {
+        statusBadge = ImageView(this).apply {
+            setImageResource(R.drawable.ic_budgie)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        statusTitle = TextView(this).apply {
+            setTextAppearance(MR.style.TextAppearance_Material3_TitleLarge)
+            text = "Checking..."
+        }
+        statusSubtitle = TextView(this).apply {
+            setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
+            setPadding(0, dp(2), 0, 0)
+        }
+        val texts = vertical(0).apply {
+            addView(statusTitle)
+            addView(statusSubtitle)
+        }
+        statusCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+            addView(statusBadge, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) })
+            addView(texts, LinearLayout.LayoutParams(0, LP_WRAP, 1f))
+            layoutParams = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply {
+                setMargins(dp(16), dp(4), dp(16), dp(8))
+            }
+        }
+        return statusCard
+    }
+
+    private fun showStatus(ready: Boolean, missing: List<String>) {
+        val container = attrColor(if (ready) MR.attr.colorPrimaryContainer else MR.attr.colorErrorContainer)
+        val onContainer = attrColor(if (ready) MR.attr.colorOnPrimaryContainer else MR.attr.colorOnErrorContainer)
+        val accent = attrColor(if (ready) androidx.appcompat.R.attr.colorPrimary else androidx.appcompat.R.attr.colorError)
+        val onAccent = attrColor(if (ready) MR.attr.colorOnPrimary else MR.attr.colorOnError)
+        statusCard.background = rounded(container, 28)
+        statusBadge.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(accent)
+        }
+        statusBadge.imageTintList = ColorStateList.valueOf(onAccent)
+        statusTitle.setTextColor(onContainer)
+        statusSubtitle.setTextColor(onContainer)
+        statusTitle.text = if (ready) "Ready" else "Setup needed"
+        statusSubtitle.text = if (ready) "Tap the Budgie button in any text field to dictate"
+            else "Missing: ${missing.joinToString()}"
+    }
 
     private fun appVersion(): String =
         packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()

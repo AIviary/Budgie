@@ -32,7 +32,7 @@ object AccessibilityDisclosure {
             openSettings(activity)
             return
         }
-        android.app.AlertDialog.Builder(activity)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
             .setTitle("Accessibility permission")
             .setMessage(TEXT)
             .setPositiveButton("Agree and continue") { _, _ ->

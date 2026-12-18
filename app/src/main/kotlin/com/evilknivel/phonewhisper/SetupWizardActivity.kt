@@ -1,7 +1,6 @@
 package com.evilknivel.phonewhisper
 
 import android.Manifest
-import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
@@ -9,15 +8,18 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
-import android.widget.CheckBox
-import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.core.app.ActivityCompat
+import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.radiobutton.MaterialRadioButton
+import com.google.android.material.textfield.TextInputEditText
 import com.evilknivel.phonewhisper.Prefs.cleanupMode
 import java.util.Locale
 
@@ -33,6 +35,8 @@ class SetupWizardActivity : SettingsScreen() {
     private enum class Step { WELCOME, MICROPHONE, MODE, LOCAL_MODEL, CLOUD, CLEANUP, ACCESSIBILITY, BACKGROUND, DONE }
 
     private var step = Step.WELCOME
+    /** Where the progress bar stood on the previous step, so it can move from there. */
+    private var shownProgress = 0
 
     private val useLocal get() = prefs().getBoolean("use_local", true)
 
@@ -110,47 +114,68 @@ class SetupWizardActivity : SettingsScreen() {
         finish()
     }
 
-    /** Step counter, the step's content, and Back / Next at the bottom. */
+    /** Progress at the top, the step's content, and Back / Next in a bar at the bottom. */
     private fun page(title: String, nextLabel: String = "Next", onNext: () -> Boolean = { true }, content: LinearLayout.() -> Unit) {
         val steps = visibleSteps()
-        setScreen(title) {
-            addView(note("Step ${steps.indexOf(step) + 1} of ${steps.size}"))
-            content()
-            addView(LinearLayout(this@SetupWizardActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.END
-                setPadding(dp(24), dp(24), dp(24), dp(32))
-                if (previousStep() != null) {
-                    addView(MaterialButton(this@SetupWizardActivity, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                        text = "Back"
-                        setOnClickListener { previousStep()?.let { show(it) } }
-                    })
-                }
-                addView(MaterialButton(this@SetupWizardActivity).apply {
-                    text = nextLabel
-                    setOnClickListener {
-                        if (!onNext()) return@setOnClickListener
-                        val next = nextStep()
-                        if (next == null) finishSetup() else show(next)
-                    }
+        val number = steps.indexOf(step) + 1
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(24), dp(12), dp(24), dp(16))
+            if (previousStep() != null) {
+                addView(MaterialButton(this@SetupWizardActivity, null, MR.attr.materialButtonOutlinedStyle).apply {
+                    text = "Back"
+                    setOnClickListener { previousStep()?.let { show(it) } }
                 })
+            }
+            addView(View(this@SetupWizardActivity), LinearLayout.LayoutParams(0, 0, 1f))
+            addView(MaterialButton(this@SetupWizardActivity).apply {
+                text = nextLabel
+                setOnClickListener {
+                    if (!onNext()) return@setOnClickListener
+                    val next = nextStep()
+                    if (next == null) finishSetup() else show(next)
+                }
             })
         }
+        setScreen(title, bottomBar = buttons) {
+            addView(LinearProgressIndicator(this@SetupWizardActivity).apply {
+                max = steps.size
+                progress = shownProgress.coerceIn(0, steps.size)
+                post { setProgressCompat(number, true) }
+                contentDescription = "Step $number of ${steps.size}"
+            }, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { setMargins(dp(32), dp(4), dp(32), dp(4)) })
+            addView(note("Step $number of ${steps.size}"))
+            content()
+        }
+        shownProgress = number
     }
 
     private fun text(body: String) = TextView(this).apply {
         text = body
-        textSize = 16f
-        setTextColor(attrColor(android.R.attr.textColorPrimary))
-        setPadding(dp(24), dp(8), dp(24), dp(8))
-        setLineSpacing(0f, 1.2f)
+        setTextAppearance(MR.style.TextAppearance_Material3_BodyLarge)
+        setTextColor(attrColor(MR.attr.colorOnSurface))
+        setPadding(dp(32), dp(8), dp(32), dp(8))
+        setLineSpacing(0f, 1.15f)
+    }
+
+    /** The app icon, large, at the top of the first and last step. */
+    private fun budgie() = FrameLayout(this).apply {
+        addView(ImageView(this@SetupWizardActivity).apply {
+            setImageResource(R.drawable.ic_launcher_foreground)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(getColor(R.color.budgie_navy))
+            }
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, FrameLayout.LayoutParams(dp(120), dp(120), Gravity.CENTER))
+        setPadding(0, dp(16), 0, dp(16))
     }
 
     /** A radio option row; [selected] is re-read on every refresh. */
     private fun option(title: String, subtitle: String, selected: () -> Boolean, onSelect: () -> Unit): LinearLayout {
         val radio = MaterialRadioButton(this).apply {
             isClickable = false
-            buttonTintList = ColorStateList.valueOf(attrColor(androidx.appcompat.R.attr.colorPrimary))
         }
         onRefresh { radio.isChecked = selected() }
         return settingsRow(title, subtitle, radio) { onSelect(); refresh() }
@@ -159,6 +184,7 @@ class SetupWizardActivity : SettingsScreen() {
     // --- Steps ---
 
     private fun welcome() = page("Welcome", nextLabel = "Start setup") {
+        addView(budgie())
         addView(text(
             "Budgie lets you dictate into almost any app, without changing your keyboard.\n\n" +
                 "• A small button appears while you type in a text field.\n" +
@@ -168,12 +194,12 @@ class SetupWizardActivity : SettingsScreen() {
                 "optional AI cleanup, the permission to insert text, and your phone's settings that keep " +
                 "Budgie running. It takes about two minutes."
         ))
-        addView(settingsRow("Skip setup", "Set everything up yourself in the settings") { finishSetup() })
+        addView(settingsRow("Skip setup", "Set everything up yourself in the settings", icon = R.drawable.ic_sym_tune) { finishSetup() })
     }
 
     private fun microphone() = page("Microphone") {
         addView(text("Budgie records only while you dictate: from your tap until your second tap."))
-        val status = settingsRow("Allow microphone", "") {
+        val status = settingsRow("Allow microphone", "", icon = R.drawable.ic_sym_mic) {
             ActivityCompat.requestPermissions(this@SetupWizardActivity, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
         }
         val sub = status.subtitle()
@@ -232,7 +258,7 @@ class SetupWizardActivity : SettingsScreen() {
                 DownloadService.start(this, model)
             }
         }
-        (row.getChildAt(0) as LinearLayout).addView(progress)
+        row.textColumn().addView(progress)
         val sub = row.subtitle()
         onRefresh {
             sub.visibility = View.VISIBLE
@@ -303,11 +329,10 @@ class SetupWizardActivity : SettingsScreen() {
 
     private fun accessibility() = page("Insert text into apps") {
         addView(text(AccessibilityDisclosure.TEXT))
-        val agree = CheckBox(this@SetupWizardActivity).apply {
+        val agree = MaterialCheckBox(this@SetupWizardActivity).apply {
             text = "I agree"
             isChecked = AccessibilityDisclosure.hasConsent(this@SetupWizardActivity)
-            setPadding(dp(8), 0, 0, 0)
-            layoutParams = LinearLayout.LayoutParams(LP_WRAP, LP_WRAP).apply { marginStart = dp(16) }
+            layoutParams = LinearLayout.LayoutParams(LP_WRAP, LP_WRAP).apply { marginStart = dp(24); bottomMargin = dp(8) }
         }
         addView(agree)
         // Apps installed from a file need "Allow restricted settings" before Android lets the
@@ -339,6 +364,7 @@ class SetupWizardActivity : SettingsScreen() {
     }
 
     private fun done() = page("All set", nextLabel = "Finish") {
+        addView(budgie())
         addView(text(
             "Open any app and tap into a text field. The Budgie button appears next to the keyboard.\n\n" +
                 "• Tap: dictate. Tap again to stop.\n" +
@@ -360,33 +386,32 @@ class SetupWizardActivity : SettingsScreen() {
         }
     }
 
-    private var keyInput: EditText? = null
-    private var addressInput: EditText? = null
+    private var keyInput: TextInputEditText? = null
+    private var addressInput: TextInputEditText? = null
 
     /** Key field (masked, never prefilled) and, for a custom server, the address. */
     private fun LinearLayout.keyFields(task: CloudTask) {
         val target = prefs().cloudTarget(task)
-        addressInput = if (target.provider == CloudProvider.CUSTOM) EditText(this@SetupWizardActivity).apply {
-            hint = "Server address, e.g. https://api.groq.com/openai/v1"
+        addressInput = if (target.provider == CloudProvider.CUSTOM) textField("Server address") {
+            hint = "https://api.groq.com/openai/v1"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             isSingleLine = true
             setText(prefs().getString(CUSTOM_BASE_URL_PREF, ""))
-        }.also { addView(it, fieldParams()) } else null
-        keyInput = EditText(this@SetupWizardActivity).apply {
-            hint = when {
-                target.apiKey.isNotBlank() -> "Key saved. Paste a new one to replace it"
-                target.provider == CloudProvider.CUSTOM -> "API key (optional)"
-                else -> "${target.provider.label} API key"
-            }
+        }.also { addView(it, fieldParams()) }.input else null
+        keyInput = textField(when {
+            target.apiKey.isNotBlank() -> "Key saved. Paste a new one to replace it"
+            target.provider == CloudProvider.CUSTOM -> "API key (optional)"
+            else -> "${target.provider.label} API key"
+        }) {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             isSingleLine = true
-        }.also { addView(it, fieldParams()) }
+        }.also { addView(it, fieldParams()) }.input
     }
 
     private fun fieldParams() = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply {
-        marginStart = dp(24); marginEnd = dp(24); topMargin = dp(8)
+        marginStart = dp(16); marginEnd = dp(16); topMargin = dp(12)
     }
 
     /** Store what was typed; returns false (stay on the step) while the provider isn't usable. */

@@ -37,9 +37,9 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.evilknivel.phonewhisper.Prefs.cancelOnScreenOff
 import com.evilknivel.phonewhisper.Prefs.cleanupMode
 import com.evilknivel.phonewhisper.Prefs.edgeGlow
@@ -93,13 +93,11 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val HIDE_GRACE_MS = 150L
         private const val LEVEL_UPDATE_MS = 50L
 
-        private const val COLOR_IDLE = 0xDD1C1C1E.toInt()
-        private const val COLOR_RECORDING = 0xDDEF4444.toInt()
-        private const val COLOR_RECORDING_CLEANUP = 0xDD8B5CF6.toInt()
-        private const val COLOR_BUSY = 0xDD6B6B6B.toInt()
-        private const val COLOR_RETRY = 0xDDF59E0B.toInt()
-        private const val COLOR_FEEDBACK_BG = 0xEE1C1C1E.toInt()
-        private const val COLOR_RING = 0xFFE8EAED.toInt()
+        // Fixed, because they carry meaning; everything else comes from [OverlayColors].
+        private const val COLOR_RECORDING = 0xFFE5484D.toInt()
+        private const val COLOR_RECORDING_CLEANUP = 0xFF8B5CF6.toInt()
+        private const val COLOR_RETRY = 0xFFF59E0B.toInt()
+        private const val COLOR_ON_FIXED = 0xFFFFFFFF.toInt()
     }
 
     /** RETRY: the recording (or, after a failed cleanup or translation, its transcript) is kept; tap retries, the ✕ next to it (or a long press) discards it. */
@@ -110,7 +108,9 @@ class WhisperAccessibilityService : AccessibilityService() {
     private var button: ImageView? = null
     private var levelBars: LevelBarsView? = null
     private var languageBadge: TextView? = null
-    private var spinner: ProgressBar? = null
+    private var spinner: CircularProgressIndicator? = null
+    /** Wallpaper or Budgie colors; read in [onServiceConnected] and on every configuration change. */
+    private lateinit var colors: OverlayColors
     private var feedbackView: TextView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
     private var feedbackLayoutParams: WindowManager.LayoutParams? = null
@@ -260,6 +260,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         instance = this
         onRunningChanged?.invoke()
         configureEvents()
+        colors = OverlayColors.from(this)
         showOverlay()
         ContextCompat.registerReceiver(
             this, screenReceiver,
@@ -319,7 +320,12 @@ class WhisperAccessibilityService : AccessibilityService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // Window metrics are updated after the configuration callback.
-        handler.post { placeOverlay() }
+        handler.post {
+            // Dark mode or a new wallpaper changes the colors.
+            colors = OverlayColors.from(this)
+            applyColors()
+            placeOverlay()
+        }
     }
 
     override fun onDestroy() {
@@ -414,9 +420,12 @@ class WhisperAccessibilityService : AccessibilityService() {
         val ringSize = (RING_DP * dp).toInt()
         val pad = (PAD_DP * dp).toInt()
 
-        val ring = ProgressBar(this).apply {
+        // Material's wavy spinner around the button while transcribing.
+        val ring = CircularProgressIndicator(OverlayColors.spinnerContext(this)).apply {
             isIndeterminate = true
-            indeterminateTintList = ColorStateList.valueOf(COLOR_RING)
+            indicatorSize = ringSize - (4 * dp).toInt()
+            trackThickness = (4 * dp).toInt()
+            trackColor = android.graphics.Color.TRANSPARENT
             visibility = View.GONE
         }
 
@@ -424,7 +433,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             setImageResource(R.drawable.ic_budgie)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(pad, pad, pad, pad)
-            background = circle(COLOR_IDLE)
+            elevation = 3 * dp
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
         }
 
         val bars = LevelBarsView(this).apply { visibility = View.GONE }
@@ -433,9 +443,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         val badge = TextView(this).apply {
             textSize = 9f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(0xFFFFFFFF.toInt())
             setPadding((4 * dp).toInt(), 0, (4 * dp).toInt(), 0)
-            background = pill(COLOR_FEEDBACK_BG)
+            elevation = 4 * dp
             visibility = View.GONE
         }
 
@@ -517,10 +526,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
 
         val feedback = TextView(this).apply {
-            textSize = 13f
-            setTextColor(0xFFFFFFFF.toInt())
-            setPadding((12 * dp).toInt(), (8 * dp).toInt(), (12 * dp).toInt(), (8 * dp).toInt())
-            background = pill(COLOR_FEEDBACK_BG)
+            textSize = 14f
+            setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt())
             alpha = 0f
             visibility = View.GONE
         }
@@ -549,6 +556,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         wm.addView(overlay, params)
         wm.addView(feedback, feedbackParams)
         addSatellites(wm)
+        applyColors()
         updateOverlayVisibility()
     }
 
@@ -570,8 +578,6 @@ class WhisperAccessibilityService : AccessibilityService() {
             text = "✕"
             textSize = 16f
             gravity = Gravity.CENTER
-            setTextColor(0xFFFFFFFF.toInt())
-            background = circle(COLOR_IDLE)
             contentDescription = "Discard recording"
             visibility = View.GONE
             setOnClickListener { discardFailed() }
@@ -816,6 +822,16 @@ class WhisperAccessibilityService : AccessibilityService() {
         feedbackLayoutParams = null
     }
 
+    /** Colors of everything but the button itself, which [applyAppearance] colors per state. */
+    private fun applyColors() {
+        feedbackView?.apply { background = pill(colors.bubble); setTextColor(colors.onBubble) }
+        languageBadge?.apply { background = pill(colors.bubble); setTextColor(colors.onBubble) }
+        discardView?.apply { background = circle(colors.bubble); setTextColor(colors.onBubble) }
+        spinner?.setIndicatorColor(colors.spinner)
+        radialMenu?.apply { chipColor = colors.chip; onChipColor = colors.onChip; invalidate() }
+        applyAppearance()
+    }
+
     private fun circle(color: Int) = GradientDrawable().apply {
         shape = GradientDrawable.OVAL; setColor(color)
     }
@@ -882,14 +898,19 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun applyAppearance() {
         val img = button ?: return
         val (color, icon) = when (state) {
-            State.IDLE -> COLOR_IDLE to R.drawable.ic_budgie
+            State.IDLE -> colors.button to R.drawable.ic_budgie
             State.RECORDING -> (if (cleanupThisDictation) COLOR_RECORDING_CLEANUP else COLOR_RECORDING) to null
-            State.TRANSCRIBING -> COLOR_BUSY to R.drawable.ic_budgie
+            State.TRANSCRIBING -> colors.busy to R.drawable.ic_budgie
             State.RETRY -> COLOR_RETRY to R.drawable.ic_retry
+        }
+        val glyph = when (state) {
+            State.IDLE -> colors.onButton
+            State.TRANSCRIBING -> colors.onBusy
+            else -> COLOR_ON_FIXED
         }
         img.background = circle(color)
         if (icon != null) img.setImageResource(icon) else img.setImageDrawable(null)
-        img.alpha = if (state == State.TRANSCRIBING) 0.6f else 1f
+        img.imageTintList = ColorStateList.valueOf(glyph)
         levelBars?.apply {
             reset()
             visibility = if (state == State.RECORDING) View.VISIBLE else View.GONE

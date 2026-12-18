@@ -6,6 +6,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ### Changed
 - **Budgie's own icon**: a budgie on a perch replaces the microphone on the app icon, the floating button and the Quick Settings tile. On Android 13+ the app icon follows your wallpaper colors when themed icons are on.
+- **New look (Material 3 Expressive)**: the settings and the setup assistant take your wallpaper colors (Budgie's navy and yellow on phones without them), with a large title that shrinks as you scroll, rows grouped in rounded cards with icons, a status card at the top, Material dialogs and text fields, and a progress bar and a Back / Next bar in the setup assistant.
+- The floating button takes your wallpaper colors too, with a wavy spinner while it transcribes; messages, the language badge, the ✕ and the language arc follow the same colors. Recording stays red, AI cleanup purple and errors orange.
 
 ### Removed
 - Budgie as the voice input behind Gboard's mic button, tried in the pre-release 1.5.0-beta.1. Android only lets you choose the speech-recognition app on a settings screen that Samsung (and stock Android while Google's assistant is the default) doesn't show, so it couldn't be turned on. The code is kept on the `voice-input-service` branch.

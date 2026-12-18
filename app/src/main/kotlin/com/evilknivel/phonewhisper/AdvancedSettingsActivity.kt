@@ -15,6 +15,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
             addView(choiceRow(
                 "CPU threads",
                 (1..cores).map { it to if (it == LocalTranscriber.DEFAULT_THREADS) "$it of $cores (default)" else "$it of $cores" },
+                R.drawable.ic_sym_memory,
                 current = { prefs().numThreads().coerceIn(1, cores) },
                 onPick = {
                     prefs().edit().putInt(Prefs.NUM_THREADS, it).apply()
@@ -25,6 +26,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
             addView(choiceRow(
                 "Free model memory when idle",
                 Prefs.IDLE_RELEASE_CHOICES.map { it to if (it == 0) "Never" else "After $it minutes" },
+                R.drawable.ic_sym_memory_alt,
                 current = { prefs().idleReleaseMinutes() },
                 onPick = { prefs().edit().putInt(Prefs.IDLE_RELEASE_MINUTES, it).apply() },
             ))
@@ -37,14 +39,14 @@ class AdvancedSettingsActivity : SettingsScreen() {
             addView(switchRow(
                 "Transcribe while you speak",
                 "Each part is transcribed after a pause while you keep talking, so the text is ready sooner. Needs \"Trim silence\"",
-                Prefs.LIVE_TRANSCRIPTION, false
+                Prefs.LIVE_TRANSCRIPTION, false, R.drawable.ic_sym_speed
             ))
 
             addView(sectionHeader("Audio"))
             addView(switchRow(
                 "Trim silence",
                 "Cuts pauses before transcribing: faster, cheaper, and fewer invented words",
-                Prefs.TRIM_SILENCE, true
+                Prefs.TRIM_SILENCE, true, R.drawable.ic_sym_content_cut
             ))
             addView(choiceRow(
                 "Microphone",
@@ -52,6 +54,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
                     Prefs.MIC_VOICE_RECOGNITION to "Speech recognition (recommended)",
                     Prefs.MIC_RAW to "Standard microphone",
                 ),
+                R.drawable.ic_sym_mic,
                 current = { prefs().micSource() },
                 onPick = { prefs().edit().putString(Prefs.MIC_SOURCE, it).apply() },
             ))

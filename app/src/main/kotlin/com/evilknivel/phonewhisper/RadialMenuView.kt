@@ -20,7 +20,10 @@ class RadialMenuView(context: Context) : View(context) {
         set(value) { field = value; invalidate() }
     var highlighted = -1
         set(value) { if (field != value) { field = value; invalidate() } }
-    var highlightColor = 0xDD8B5CF6.toInt()
+    var highlightColor = 0xFF8B5CF6.toInt()
+    /** The other chips: the theme's secondary container (wallpaper colors), set by the service. */
+    var chipColor = 0xEE1C1C1E.toInt()
+    var onChipColor = 0xFFFFFFFF.toInt()
 
     /** Distance of the chip centers from the button's center. */
     val radius = RADIUS_DP * density
@@ -28,7 +31,6 @@ class RadialMenuView(context: Context) : View(context) {
 
     private val chipPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFFFFFF.toInt()
         textAlign = Paint.Align.CENTER
         typeface = Typeface.DEFAULT_BOLD
         textSize = 14 * density
@@ -42,7 +44,9 @@ class RadialMenuView(context: Context) : View(context) {
             val angle = angles.getOrNull(i) ?: return@forEachIndexed
             val (dx, dy) = RadialMenu.position(angle, radius)
             val selected = i == highlighted
-            chipPaint.color = if (selected) highlightColor else 0xEE1C1C1E.toInt()
+            chipPaint.color = if (selected) highlightColor else chipColor
+            chipPaint.setShadowLayer(3 * density, 0f, density, 0x40000000)
+            textPaint.color = if (selected) 0xFFFFFFFF.toInt() else onChipColor
             val r = if (selected) chipRadius * 1.2f else chipRadius
             canvas.drawCircle(cx + dx, cy + dy, r, chipPaint)
             canvas.drawText(label, cx + dx, cy + dy - baseline, textPaint)

@@ -242,6 +242,7 @@ None of these pull requests were merged here as code. We took their ideas and im
 | Moonshine Tiny | Useful Sensors | MIT |
 | sherpa-onnx model conversions on Hugging Face | Fangjun Kuang ([csukuangfj](https://huggingface.co/csukuangfj)) | as the original models |
 | OkHttp, AndroidX, Material Components, Apache Commons Compress | Square, Google, Apache Software Foundation | Apache 2.0 |
+| [Material Symbols](https://github.com/google/material-design-icons) (settings icons) | Google | Apache 2.0 |
 | Claude (optional cleanup, via your own API key) | Anthropic | [Commercial terms](https://www.anthropic.com/legal/commercial-terms) |
 
 The models are downloaded from their publishers at your request and are not part of this repository.
