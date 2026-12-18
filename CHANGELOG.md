@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## Unreleased
 
+### Changed
+- **Budgie's own icon**: a budgie on a perch replaces the microphone on the app icon, the floating button and the Quick Settings tile. On Android 13+ the app icon follows your wallpaper colors when themed icons are on.
+
 ### Removed
 - Budgie as the voice input behind Gboard's mic button, tried in the pre-release 1.5.0-beta.1. Android only lets you choose the speech-recognition app on a settings screen that Samsung (and stock Android while Google's assistant is the default) doesn't show, so it couldn't be turned on. The code is kept on the `voice-input-service` branch.
 

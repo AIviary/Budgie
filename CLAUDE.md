@@ -72,4 +72,6 @@ README.md, PRIVACY.md and CONTRIBUTING.md are in English only (Budgie dropped th
 
 ## Other directories
 
+- `docs/images/budgie.png` is the README logo. The launcher icon (`ic_launcher_foreground`, `ic_launcher_monochrome` for themed icons) and the button and tile glyph (`ic_budgie`) are vector drawables traced from the icon artwork; the colors are `budgie_navy`, `budgie_yellow` and `budgie_cream`.
+
 - `PRIVACY.md` describes the data flows (local vs. direct to OpenAI/OpenRouter/Anthropic/custom server, model downloads, clipboard). Keep it in sync if network behavior changes.

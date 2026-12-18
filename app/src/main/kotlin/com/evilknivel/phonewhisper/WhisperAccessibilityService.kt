@@ -74,7 +74,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val TAG = "PhoneWhisper"
         private const val SAMPLE_RATE = 16000
         private const val BTN_DP = 44
-        private const val PAD_DP = 10
+        private const val PAD_DP = 8
         private const val MARGIN_DP = 8
         private const val TAP_THRESHOLD_DP = 10
         private const val RING_DP = 56
@@ -421,7 +421,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
 
         val img = ImageView(this).apply {
-            setImageResource(R.drawable.ic_mic)
+            setImageResource(R.drawable.ic_budgie)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(pad, pad, pad, pad)
             background = circle(COLOR_IDLE)
@@ -882,9 +882,9 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun applyAppearance() {
         val img = button ?: return
         val (color, icon) = when (state) {
-            State.IDLE -> COLOR_IDLE to R.drawable.ic_mic
+            State.IDLE -> COLOR_IDLE to R.drawable.ic_budgie
             State.RECORDING -> (if (cleanupThisDictation) COLOR_RECORDING_CLEANUP else COLOR_RECORDING) to null
-            State.TRANSCRIBING -> COLOR_BUSY to R.drawable.ic_mic
+            State.TRANSCRIBING -> COLOR_BUSY to R.drawable.ic_budgie
             State.RETRY -> COLOR_RETRY to R.drawable.ic_retry
         }
         img.background = circle(color)

@@ -1,5 +1,7 @@
 # Budgie
 
+<p align="center"><img src="docs/images/budgie.png" width="160" alt="Budgie logo: a budgie on a perch that ends in a microphone, with sound waves at its beak"></p>
+
 Push-to-talk dictation for Android, with your own keyboard.
 
 Budgie lets you speak into most apps without switching keyboards. Tap the floating button, speak, tap again, and your text is typed into the field you are writing in. Transcription runs on the phone by default; AI cleanup with Claude or another provider is optional.
