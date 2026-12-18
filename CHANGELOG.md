@@ -5,6 +5,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ## Unreleased
 
 ### Fixed
+- The level bars on the button while recording are back; since 1.4.2 the button's shadow hid them.
 - In the setup assistant, picking an option (such as the service for AI cleanup) no longer scrolls the page back to the top.
 
 ## 1.4.3 – 2026-12-18

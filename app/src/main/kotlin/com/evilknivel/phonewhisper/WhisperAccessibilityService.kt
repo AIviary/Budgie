@@ -437,7 +437,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
         }
 
-        val bars = LevelBarsView(this).apply { visibility = View.GONE }
+        // Above the button, whose elevation would otherwise draw it over the bars.
+        val bars = LevelBarsView(this).apply { visibility = View.GONE; elevation = 4 * dp }
 
         // The target language of a translating dictation, at the bottom of the button.
         val badge = TextView(this).apply {
