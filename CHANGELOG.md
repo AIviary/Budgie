@@ -2,6 +2,13 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## Unreleased
+
+### Fixed
+- The setup assistant no longer gets lost when it comes back on a step that doesn't fit your choice of offline or online (it showed step 0, and Back closed it); it opens the matching step instead. *Thanks to JagerSprinkles.*
+- A dictation that is cancelled, discarded or cut short by Android stopping the service can no longer change the button or insert text afterwards. *Thanks to JagerSprinkles.*
+- Model downloads show as started the moment you tap them, so a quick second tap can't start one twice, and two downloads at once share one notification instead of overwriting each other. *Thanks to JagerSprinkles.*
+
 ## 1.4.4 – 2026-12-18
 
 ### Changed
