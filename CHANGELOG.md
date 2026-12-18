@@ -2,7 +2,7 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-## Unreleased
+## 1.4.4 – 2026-12-18
 
 ### Changed
 - **The budgie comes alive**: while you speak it lifts its head and sings, with song lines from its beak that follow your voice (since 1.4.2 the button's shadow had hidden the level bars, so there was no sign the microphone was live). It bobs its head while it transcribes and flaps its wing a little during AI cleanup or translation, in place of the wavy ring. With animations turned off in Android's settings it holds still, though singing still follows your voice.
