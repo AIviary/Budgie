@@ -110,6 +110,50 @@ class ModelDownloaderTest {
         }
     }
 
+    @Test fun `reserve prevents duplicate reservations until canceled`() {
+        val model = Model("Test Model", "sherpa-onnx-test-reserve", 10, "★", "en")
+        try {
+            assertTrue(ModelDownloader.reserve(model))
+            assertFalse(ModelDownloader.reserve(model))
+            assertEquals(DownloadState.Downloading(0f), ModelDownloader.state(model))
+            assertTrue(model.archive in ModelDownloader.activeDownloads())
+
+            ModelDownloader.cancelReservation(model)
+            assertNull(ModelDownloader.state(model))
+            assertTrue(ModelDownloader.reserve(model))
+        } finally {
+            ModelDownloader.cancelReservation(model)
+        }
+    }
+
+    @Test fun `summarizeDownloads handles empty, single, and concurrent states`() {
+        val m1 = Model("Model A", "a", 10, "★", "en")
+        val m2 = Model("Model B", "b", 10, "★", "en")
+        val catalog = listOf(m1, m2)
+
+        assertNull(summarizeDownloads(emptyMap(), catalog))
+        assertEquals(
+            DownloadNotification("Downloading Model A", 42, false),
+            summarizeDownloads(mapOf("a" to DownloadState.Downloading(0.42f)), catalog)
+        )
+        assertEquals(
+            DownloadNotification("Installing Model A", 0, true),
+            summarizeDownloads(mapOf("a" to DownloadState.Extracting), catalog)
+        )
+        assertEquals(
+            DownloadNotification("Downloading 2 models", 50, false),
+            summarizeDownloads(mapOf("a" to DownloadState.Downloading(0.4f), "b" to DownloadState.Downloading(0.6f)), catalog)
+        )
+        assertEquals(
+            DownloadNotification("Downloading 2 models", 75, false),
+            summarizeDownloads(mapOf("a" to DownloadState.Downloading(0.5f), "b" to DownloadState.Extracting), catalog)
+        )
+        assertEquals(
+            DownloadNotification("Installing 2 models", 0, true),
+            summarizeDownloads(mapOf("a" to DownloadState.Extracting, "b" to DownloadState.Extracting), catalog)
+        )
+    }
+
     // -- helpers --
 
     private fun withTempDir(block: (File) -> Unit) {
