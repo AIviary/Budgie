@@ -33,13 +33,6 @@ object Prefs {
     const val IDLE_RELEASE_MINUTES = "idle_release_minutes"
     val IDLE_RELEASE_CHOICES = listOf(0, 2, 5, 15, 30)
 
-    /**
-     * Seconds of silence after which a dictation started from Gboard's mic (Budgie as the phone's
-     * voice input) stops by itself; 0 = only when the mic is tapped again.
-     */
-    const val VOICE_INPUT_PAUSE_S = "voice_input_pause_s"
-    val VOICE_INPUT_PAUSE_CHOICES = listOf(0, 2, 3, 5, 10, 20)
-
     /** "voice_recognition" (tuned for speech recognition) or "mic" (the raw microphone). */
     const val MIC_SOURCE = "mic_source"
     const val MIC_VOICE_RECOGNITION = "voice_recognition"
@@ -113,7 +106,6 @@ object Prefs {
     fun SharedPreferences.liveTranscription() = getBoolean(LIVE_TRANSCRIPTION, false)
     fun SharedPreferences.numThreads() = getInt(NUM_THREADS, LocalTranscriber.DEFAULT_THREADS)
     fun SharedPreferences.idleReleaseMinutes() = getInt(IDLE_RELEASE_MINUTES, 5)
-    fun SharedPreferences.voiceInputPauseSeconds() = getInt(VOICE_INPUT_PAUSE_S, 5)
     fun SharedPreferences.micSource() = getString(MIC_SOURCE, MIC_VOICE_RECOGNITION) ?: MIC_VOICE_RECOGNITION
 
     fun of(ctx: Context): SharedPreferences = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)

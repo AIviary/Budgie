@@ -2,10 +2,10 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-## 1.5.0-beta.1 – 2026-12-17
+## Unreleased
 
-### Added
-- **Budgie behind Gboard's mic button**: choose Budgie as the phone's voice input (*Button & insertion → Use Budgie for Gboard's mic*) and Gboard's mic dictates through Budgie, with the same steps as a tap on the button: your model, vocabulary, and AI cleanup when it is set to *Always*. Recording stops on a second tap or after a pause you choose (default 5 seconds). Idea from Parakeet Voice and the ivkiwi and gtubolcev forks.
+### Removed
+- Budgie as the voice input behind Gboard's mic button, tried in the pre-release 1.5.0-beta.1. Android only lets you choose the speech-recognition app on a settings screen that Samsung (and stock Android while Google's assistant is the default) doesn't show, so it couldn't be turned on. The code is kept on the `voice-input-service` branch.
 
 ## 1.4.1 – 2026-12-17
 
