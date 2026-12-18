@@ -41,6 +41,18 @@ class TypingSignals {
         input = null
     }
 
+    /** Return true if [imeVisible] can change the result of [isTyping]. */
+    fun needsImeVisibility(ownPackage: String): Boolean {
+        val active = input
+        if (active != null) {
+            if (active.packageName == ownPackage || active.password) return false
+            if (InputTypes.acceptsText(active.inputType)) return false
+        } else if (hooksActive) {
+            return false
+        }
+        return true
+    }
+
     fun isTyping(ownPackage: String): Boolean {
         val active = input
         if (active != null) {

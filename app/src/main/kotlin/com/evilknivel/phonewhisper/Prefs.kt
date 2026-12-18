@@ -33,6 +33,23 @@ object Prefs {
     const val IDLE_RELEASE_MINUTES = "idle_release_minutes"
     val IDLE_RELEASE_CHOICES = listOf(0, 2, 5, 15, 30)
 
+    /** Clock mode for the idle release timer. */
+    const val IDLE_TIMER_MODE = "idle_timer_mode"
+    const val IDLE_TIMER_AWAKE = "awake"
+    const val IDLE_TIMER_ELAPSED = "elapsed"
+    const val IDLE_TIMER_WAKEUP = "wakeup"
+    val IDLE_TIMER_CHOICES = listOf(
+        IDLE_TIMER_AWAKE to "Awake time only (default)",
+        IDLE_TIMER_ELAPSED to "Include sleep (no wake-up)",
+        IDLE_TIMER_WAKEUP to "Include sleep (wake CPU)",
+    )
+
+    /** Release loaded native models when the screen turns off. */
+    const val RELEASE_ON_SCREEN_OFF = "release_on_screen_off"
+
+    /** Skip model load when the service connects; load on first dictation instead. */
+    const val LAZY_MODEL_LOAD = "lazy_model_load"
+
     /** "voice_recognition" (tuned for speech recognition) or "mic" (the raw microphone). */
     const val MIC_SOURCE = "mic_source"
     const val MIC_VOICE_RECOGNITION = "voice_recognition"
@@ -106,6 +123,12 @@ object Prefs {
     fun SharedPreferences.liveTranscription() = getBoolean(LIVE_TRANSCRIPTION, false)
     fun SharedPreferences.numThreads() = getInt(NUM_THREADS, LocalTranscriber.DEFAULT_THREADS)
     fun SharedPreferences.idleReleaseMinutes() = getInt(IDLE_RELEASE_MINUTES, 5)
+    fun SharedPreferences.idleTimerMode(): String = when (val mode = getString(IDLE_TIMER_MODE, IDLE_TIMER_AWAKE)) {
+        IDLE_TIMER_ELAPSED, IDLE_TIMER_WAKEUP -> mode
+        else -> IDLE_TIMER_AWAKE
+    }
+    fun SharedPreferences.releaseOnScreenOff() = getBoolean(RELEASE_ON_SCREEN_OFF, false)
+    fun SharedPreferences.lazyModelLoad() = getBoolean(LAZY_MODEL_LOAD, false)
     fun SharedPreferences.micSource() = getString(MIC_SOURCE, MIC_VOICE_RECOGNITION) ?: MIC_VOICE_RECOGNITION
 
     fun of(ctx: Context): SharedPreferences = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)

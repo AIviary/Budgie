@@ -2,6 +2,15 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## Unreleased
+
+### Added
+- **Advanced memory options** (off by default to preserve current speed): choose the idle timer clock (`Awake time only`, `Include sleep (no wake-up)`, or `Include sleep (wake CPU)`), release loaded models when the screen turns off, or load the local model on the first dictation.
+
+### Changed
+- Reduced idle CPU, Binder IPC, and memory usage: disable accessibility events in "Always" mode, filter and coalesce IME window checks, attach satellite overlay windows only while visible, time out the idle model worker thread, release Silero VAD alongside the local model when idle, and free idle native models on `onTrimMemory`.
+- Reduced active allocations and redraws in `EdgeGlowView`, `BudgieView`, `SilenceTrimmer`, `LiveSegmenter`, `Vocabulary`, and `SettingsScreen`; enabled R8 minification and resource shrinking for release builds.
+
 ## 1.4.5 – 2026-12-18
 
 ### Fixed

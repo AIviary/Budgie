@@ -1,7 +1,9 @@
 package com.evilknivel.phonewhisper
 
 import android.os.Bundle
+import android.view.View
 import com.evilknivel.phonewhisper.Prefs.idleReleaseMinutes
+import com.evilknivel.phonewhisper.Prefs.idleTimerMode
 import com.evilknivel.phonewhisper.Prefs.micSource
 import com.evilknivel.phonewhisper.Prefs.numThreads
 
@@ -34,6 +36,25 @@ class AdvancedSettingsActivity : SettingsScreen() {
                 "Large models use several hundred MB while loaded, which makes Android more likely to stop " +
                     "the service. Once freed, the model loads again while you speak; the first dictation " +
                     "after a pause can take a few seconds longer."
+            ))
+            val timerRow = choiceRow(
+                "Idle timer clock",
+                Prefs.IDLE_TIMER_CHOICES,
+                R.drawable.ic_sym_battery_full,
+                current = { prefs().idleTimerMode() },
+                onPick = { prefs().edit().putString(Prefs.IDLE_TIMER_MODE, it).apply() },
+            )
+            onRefresh { timerRow.visibility = if (prefs().idleReleaseMinutes() > 0) View.VISIBLE else View.GONE }
+            addView(timerRow)
+            addView(switchRow(
+                "Release model when screen turns off",
+                "Frees loaded model memory on lock. The next dictation reloads the model.",
+                Prefs.RELEASE_ON_SCREEN_OFF, false, R.drawable.ic_sym_lock
+            ))
+            addView(switchRow(
+                "Load model on first dictation",
+                "Saves memory at start. The first dictation takes a few seconds longer.",
+                Prefs.LAZY_MODEL_LOAD, false, R.drawable.ic_sym_rocket_launch
             ))
 
             addView(switchRow(

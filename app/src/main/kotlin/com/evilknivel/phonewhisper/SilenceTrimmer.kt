@@ -15,14 +15,16 @@ import java.io.File
  */
 class SilenceTrimmer private constructor(private val vad: Vad) {
 
+    private val windowBuf = FloatArray(WINDOW)
+
     /** The speech parts of 16 kHz [samples], or null if there is no speech at all. */
     fun trim(samples: FloatArray): FloatArray? {
         vad.reset()
-        val window = WINDOW
         var i = 0
-        while (i + window <= samples.size) {
-            vad.acceptWaveform(samples.copyOfRange(i, i + window))
-            i += window
+        while (i + WINDOW <= samples.size) {
+            samples.copyInto(windowBuf, 0, i, i + WINDOW)
+            vad.acceptWaveform(windowBuf)
+            i += WINDOW
         }
         if (i < samples.size) vad.acceptWaveform(samples.copyOfRange(i, samples.size))
         vad.flush()
