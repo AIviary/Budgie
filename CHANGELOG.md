@@ -2,7 +2,7 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-## Unreleased
+## 1.4.2 – 2026-12-18
 
 ### Changed
 - **Budgie's own icon**: a budgie on a perch replaces the microphone on the app icon, the floating button and the Quick Settings tile. On Android 13+ the app icon follows your wallpaper colors when themed icons are on.
