@@ -114,7 +114,9 @@ object ModelDownloader {
     /** Written as the last step of an install; a model dir without it was interrupted. */
     const val INSTALLED_MARKER = ".installed"
 
+    private val stateLock = Any()
     private val active = ConcurrentHashMap<String, DownloadState>()
+    private val running = ConcurrentHashMap.newKeySet<String>()
     private val listeners = CopyOnWriteArrayList<(Model, DownloadState) -> Unit>()
 
     fun modelDir(ctx: Context, model: Model) =
@@ -129,13 +131,33 @@ object ModelDownloader {
     /** Current state of a running download, or null if none is running. */
     fun state(model: Model): DownloadState? = active[model.archive]
 
+    /** Snapshot of all reserved or running downloads. */
+    fun activeDownloads(): Map<String, DownloadState> = active.toMap()
+
+    /** Reserve a download slot before the foreground service starts. Returns false if already active. */
+    fun reserve(model: Model): Boolean = synchronized(stateLock) {
+        if (active.containsKey(model.archive)) return false
+        active[model.archive] = DownloadState.Downloading(0f)
+        true
+    }
+
+    /** Release an unstarted reservation. Has no effect once [download] is running. */
+    fun cancelReservation(model: Model) {
+        synchronized(stateLock) {
+            if (model.archive !in running) active.remove(model.archive)
+        }
+    }
+
     /** Listeners are called on a background thread. */
     fun addListener(listener: (Model, DownloadState) -> Unit) { listeners += listener }
     fun removeListener(listener: (Model, DownloadState) -> Unit) { listeners -= listener }
 
     /** Start downloading and installing [model]. Returns false if it is already downloading. */
     fun download(ctx: Context, model: Model): Boolean {
-        if (active.putIfAbsent(model.archive, DownloadState.Downloading(0f)) != null) return false
+        synchronized(stateLock) {
+            if (!running.add(model.archive)) return false
+            active.putIfAbsent(model.archive, DownloadState.Downloading(0f))
+        }
         val appCtx = ctx.applicationContext
         // Only report download progress when the whole percentage changes, not per 16 KB chunk.
         var lastPercent = -1
@@ -149,17 +171,29 @@ object ModelDownloader {
                 listeners.forEach { it(model, state) }
             }
         }
-        Thread {
-            val result = try {
-                if (model.files.isEmpty()) downloadArchive(appCtx, model, onState)
-                else downloadFiles(appCtx, model, onState)
-                DownloadState.Done
-            } catch (e: Exception) {
-                DownloadState.Error(e.message ?: "Unknown error")
+        try {
+            Thread {
+                val result = try {
+                    if (model.files.isEmpty()) downloadArchive(appCtx, model, onState)
+                    else downloadFiles(appCtx, model, onState)
+                    DownloadState.Done
+                } catch (e: Exception) {
+                    DownloadState.Error(e.message ?: "Unknown error")
+                } finally {
+                    synchronized(stateLock) {
+                        running.remove(model.archive)
+                        active.remove(model.archive)
+                    }
+                }
+                onState(result)
+            }.start()
+        } catch (t: Throwable) {
+            synchronized(stateLock) {
+                running.remove(model.archive)
+                active.remove(model.archive)
             }
-            active.remove(model.archive)
-            onState(result)
-        }.start()
+            throw t
+        }
         return true
     }
 
