@@ -25,7 +25,7 @@ Budgie is not affiliated with Wispr.
 
 **Budgie's own**
 - **Claude for AI cleanup and translation**: Claude Haiku 5.5 by default, Claude Sonnet 5.5 offered, set up for speed.
-- **Wispr Flow-style cleanup**: the default *Simple cleanup* turns rambling speech into clean text. It applies corrections you make while speaking ("at five, no wait, six" becomes "at six"), turns spoken lists into real lists, drops phrases you restart and fixes question marks.
+- **Wispr Flow-style cleanup**: the default *Simple cleanup* turns rambling speech into clean text. It applies corrections you make while speaking ("at five, no wait, six" becomes "at six"), turns spoken lists into real lists and drops phrases you restart.
 - **Material 3 Expressive design**:
   - Settings and the setup assistant take your wallpaper colors, with Budgie's navy and yellow on phones without them.
   - Large titles shrink as you scroll, settings rows are grouped in rounded cards with icons, and the status sits in a card at the top.
@@ -39,7 +39,6 @@ Budgie is not affiliated with Wispr.
   - Settings and keys are kept out of Android's cloud backup.
   - Every model download is checked against a pinned SHA-256.
 - **Lighter**: the app is about half the size, and it does less in the background between dictations (from JagerSprinkles).
-- **A friendlier setup assistant**: the keyboard never covers the field you're typing in, choosing an option doesn't jump the page, and it explains why Claude isn't offered for transcription.
 
 ## Features
 
@@ -320,7 +319,7 @@ Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol 
 2. **Button follows the text field**: input-method callbacks on Android 13+, kept while a field has focus, never over password fields or the lock screen
 3. **Keyboard-style insertion**: commit through the input connection, then set-text at the cursor with a read-back, then the clipboard; only into the app the dictation started in
 4. **Version 1.4.0**: vocabulary, Claude as cleanup provider, a deadline for cleanups with the raw text as fallback, and a fix for the idle model release racing a new recording
-5. **Version 1.4.1**: *Simple cleanup* handles spoken corrections, lists, restarted phrases and question marks
+5. **Version 1.4.1**: *Simple cleanup* handles spoken corrections, lists and restarted phrases
 6. **Version 1.4.2**: the budgie icon and the Material 3 Expressive design. A pre-release tried Budgie as the voice input behind Gboard's mic button and was dropped, because Samsung hides the setting that turns it on.
 7. **Version 1.4.3**: setup fixes, so example text no longer covers field labels and the keyboard no longer covers the field
 8. **Version 1.4.4**: the animated budgie on the button, and the setup assistant keeps its scroll position
