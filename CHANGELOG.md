@@ -2,6 +2,13 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## Unreleased
+
+### Fixed
+- The microphone could be freed while it was still being read, which can crash the service, and cancelling a recording in its first moment could leave the silence detector in memory. *Thanks to JagerSprinkles.*
+- After a recording was aborted while the local model was loading, the model stayed in memory instead of being freed after the idle time. *Thanks to JagerSprinkles.*
+- The button no longer moves a few pixels when your thumb wobbles on a tap, dragging it away and back no longer counts as a tap, an interrupted drag puts it back where it was, and the hold ring no longer flickers when you press again quickly. *Thanks to JagerSprinkles.*
+
 ## 1.4.5 – 2026-12-18
 
 ### Fixed
