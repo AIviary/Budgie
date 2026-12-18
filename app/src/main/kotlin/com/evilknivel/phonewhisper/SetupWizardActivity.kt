@@ -24,6 +24,40 @@ import com.google.android.material.textfield.TextInputEditText
 import com.evilknivel.phonewhisper.Prefs.cleanupMode
 import java.util.Locale
 
+internal enum class SetupStep { WELCOME, MICROPHONE, MODE, LOCAL_MODEL, CLOUD, CLEANUP, ACCESSIBILITY, BACKGROUND, DONE }
+
+internal fun parseSetupStep(name: String?): SetupStep =
+    SetupStep.entries.firstOrNull { it.name == name } ?: SetupStep.WELCOME
+
+internal fun visibleSetupSteps(useLocal: Boolean): List<SetupStep> = SetupStep.entries.filter {
+    when (it) {
+        SetupStep.LOCAL_MODEL -> useLocal
+        SetupStep.CLOUD -> !useLocal
+        else -> true
+    }
+}
+
+internal fun resolveSetupStep(current: SetupStep, useLocal: Boolean): SetupStep = when {
+    current == SetupStep.LOCAL_MODEL && !useLocal -> SetupStep.CLOUD
+    current == SetupStep.CLOUD && useLocal -> SetupStep.LOCAL_MODEL
+    else -> current
+}
+
+internal fun nextSetupStep(current: SetupStep, useLocal: Boolean): SetupStep? {
+    val steps = visibleSetupSteps(useLocal)
+    return steps.getOrNull(steps.indexOf(resolveSetupStep(current, useLocal)) + 1)
+}
+
+internal fun previousSetupStep(current: SetupStep, useLocal: Boolean): SetupStep? {
+    val steps = visibleSetupSteps(useLocal)
+    return steps.getOrNull(steps.indexOf(resolveSetupStep(current, useLocal)) - 1)
+}
+
+internal fun setupStepNumber(current: SetupStep, useLocal: Boolean): Int {
+    val steps = visibleSetupSteps(useLocal)
+    return steps.indexOf(resolveSetupStep(current, useLocal)) + 1
+}
+
 /**
  * First-run setup: explains the app, then walks through the microphone permission, offline or
  * online transcription, a model or a provider with its key, AI cleanup, the accessibility
@@ -33,9 +67,7 @@ import java.util.Locale
  */
 class SetupWizardActivity : SettingsScreen() {
 
-    private enum class Step { WELCOME, MICROPHONE, MODE, LOCAL_MODEL, CLOUD, CLEANUP, ACCESSIBILITY, BACKGROUND, DONE }
-
-    private var step = Step.WELCOME
+    private var step = SetupStep.WELCOME
     /** Where the progress bar stood on the previous step, so it can move from there. */
     private var shownProgress = 0
 
@@ -45,7 +77,7 @@ class SetupWizardActivity : SettingsScreen() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        step = savedInstanceState?.getString("step")?.let { Step.valueOf(it) } ?: Step.WELCOME
+        step = resolveSetupStep(parseSetupStep(savedInstanceState?.getString("step")), useLocal)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val previous = previousStep()
@@ -64,6 +96,8 @@ class SetupWizardActivity : SettingsScreen() {
         ModelDownloader.addListener(downloadListener)
         // Coming back from the accessibility settings: show whether the service now runs.
         WhisperAccessibilityService.onRunningChanged = { refresh() }
+        val resolved = resolveSetupStep(step, useLocal)
+        if (resolved != step) show(resolved)
         super.onResume()
     }
 
@@ -80,32 +114,26 @@ class SetupWizardActivity : SettingsScreen() {
     // --- Navigation ---
 
     /** Local mode skips the cloud step and vice versa. */
-    private fun visibleSteps() = Step.entries.filter {
-        when (it) {
-            Step.LOCAL_MODEL -> useLocal
-            Step.CLOUD -> !useLocal
-            else -> true
-        }
-    }
+    private fun visibleSteps() = visibleSetupSteps(useLocal)
 
-    private fun nextStep() = visibleSteps().let { steps -> steps.getOrNull(steps.indexOf(step) + 1) }
-    private fun previousStep() = visibleSteps().let { steps -> steps.getOrNull(steps.indexOf(step) - 1) }
+    private fun nextStep() = nextSetupStep(step, useLocal)
+    private fun previousStep() = previousSetupStep(step, useLocal)
 
-    private fun show(newStep: Step) {
-        step = newStep
+    private fun show(newStep: SetupStep) {
+        step = resolveSetupStep(newStep, useLocal)
         // API keys are typed on the cloud and cleanup steps: keep them out of screenshots.
-        if (step == Step.CLOUD || step == Step.CLEANUP) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (step == SetupStep.CLOUD || step == SetupStep.CLEANUP) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         when (step) {
-            Step.WELCOME -> welcome()
-            Step.MICROPHONE -> microphone()
-            Step.MODE -> mode()
-            Step.LOCAL_MODEL -> localModel()
-            Step.CLOUD -> cloud()
-            Step.CLEANUP -> cleanup()
-            Step.ACCESSIBILITY -> accessibility()
-            Step.BACKGROUND -> background()
-            Step.DONE -> done()
+            SetupStep.WELCOME -> welcome()
+            SetupStep.MICROPHONE -> microphone()
+            SetupStep.MODE -> mode()
+            SetupStep.LOCAL_MODEL -> localModel()
+            SetupStep.CLOUD -> cloud()
+            SetupStep.CLEANUP -> cleanup()
+            SetupStep.ACCESSIBILITY -> accessibility()
+            SetupStep.BACKGROUND -> background()
+            SetupStep.DONE -> done()
         }
         refresh()
         // A new page shows its choices as they are, without the radio buttons' check animation.
@@ -114,7 +142,7 @@ class SetupWizardActivity : SettingsScreen() {
     }
 
     /** The step on screen; a choice on a page shows the same step again, scrolled where it was. */
-    private var shownStep: Step? = null
+    private var shownStep: SetupStep? = null
 
     private fun finishSetup() {
         prefs().edit().putBoolean(Prefs.SETUP_DONE, true).apply()
@@ -124,7 +152,7 @@ class SetupWizardActivity : SettingsScreen() {
     /** Progress at the top, the step's content, and Back / Next in a bar at the bottom. */
     private fun page(title: String, nextLabel: String = "Next", onNext: () -> Boolean = { true }, content: LinearLayout.() -> Unit) {
         val steps = visibleSteps()
-        val number = steps.indexOf(step) + 1
+        val number = setupStepNumber(step, useLocal)
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -320,7 +348,7 @@ class SetupWizardActivity : SettingsScreen() {
             addView(option(label, subtitle, selected = { prefs().cleanupMode() == mode }) {
                 prefs().edit().putString(Prefs.CLEANUP_MODE, mode).apply()
                 // The provider and key fields below only matter with cleanup.
-                show(Step.CLEANUP)
+                show(SetupStep.CLEANUP)
             })
         }
         if (prefs().cleanupMode() != Prefs.CLEANUP_NEVER) {
