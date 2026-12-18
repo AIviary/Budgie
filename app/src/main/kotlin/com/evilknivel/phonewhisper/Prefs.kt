@@ -33,15 +33,19 @@ object Prefs {
     const val IDLE_RELEASE_MINUTES = "idle_release_minutes"
     val IDLE_RELEASE_CHOICES = listOf(0, 2, 5, 15, 30)
 
-    /** Clock mode for the idle release timer. */
+    /**
+     * Whether the idle release timer counts while the phone sleeps: "awake" (no, a handler delay
+     * that pauses in deep sleep), "elapsed" (yes; an alarm that fires when the phone next wakes)
+     * or "wakeup" (yes; an alarm that wakes the phone briefly to free the model on time).
+     */
     const val IDLE_TIMER_MODE = "idle_timer_mode"
     const val IDLE_TIMER_AWAKE = "awake"
     const val IDLE_TIMER_ELAPSED = "elapsed"
     const val IDLE_TIMER_WAKEUP = "wakeup"
     val IDLE_TIMER_CHOICES = listOf(
-        IDLE_TIMER_AWAKE to "Awake time only (default)",
-        IDLE_TIMER_ELAPSED to "Include sleep (no wake-up)",
-        IDLE_TIMER_WAKEUP to "Include sleep (wake CPU)",
+        IDLE_TIMER_AWAKE to "No",
+        IDLE_TIMER_ELAPSED to "Yes, free it when the phone wakes",
+        IDLE_TIMER_WAKEUP to "Yes, wake the phone briefly to free it on time",
     )
 
     /** Release loaded native models when the screen turns off. */

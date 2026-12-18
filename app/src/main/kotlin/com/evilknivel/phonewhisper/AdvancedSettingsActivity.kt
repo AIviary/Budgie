@@ -38,7 +38,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
                     "after a pause can take a few seconds longer."
             ))
             val timerRow = choiceRow(
-                "Idle timer clock",
+                "Count idle time while the phone sleeps",
                 Prefs.IDLE_TIMER_CHOICES,
                 R.drawable.ic_sym_battery_full,
                 current = { prefs().idleTimerMode() },
@@ -47,13 +47,13 @@ class AdvancedSettingsActivity : SettingsScreen() {
             onRefresh { timerRow.visibility = if (prefs().idleReleaseMinutes() > 0) View.VISIBLE else View.GONE }
             addView(timerRow)
             addView(switchRow(
-                "Release model when screen turns off",
-                "Frees loaded model memory on lock. The next dictation reloads the model.",
+                "Free the model when the screen turns off",
+                "Saves memory while the phone is locked. The next dictation loads it again and can take a few seconds longer.",
                 Prefs.RELEASE_ON_SCREEN_OFF, false, R.drawable.ic_sym_lock
             ))
             addView(switchRow(
-                "Load model on first dictation",
-                "Saves memory at start. The first dictation takes a few seconds longer.",
+                "Load the model at the first dictation",
+                "Saves memory after the phone starts until you first dictate; that dictation takes a few seconds longer.",
                 Prefs.LAZY_MODEL_LOAD, false, R.drawable.ic_sym_rocket_launch
             ))
 

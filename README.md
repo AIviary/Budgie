@@ -38,6 +38,7 @@ Budgie is not affiliated with Wispr.
   - Connections are https only.
   - Settings and keys are kept out of Android's cloud backup.
   - Every model download is checked against a pinned SHA-256.
+- **Lighter**: the app is about half the size, and it does less in the background between dictations (from JagerSprinkles).
 - **A friendlier setup assistant**: the keyboard never covers the field you're typing in, choosing an option doesn't jump the page, and it explains why Claude isn't offered for transcription.
 
 ## Features
@@ -260,6 +261,9 @@ None of these pull requests were merged here as code. We took their ideas and im
 - keeping the button while a field has focus with the keyboard closed: isaacweber613
 - single-pass vocabulary replacement and inserting without the clipboard where possible: saltchang
 - why the previous clipboard can't be restored on current Android: ingeb0rga
+
+Code contributed to Budgie:
+- **JagerSprinkles** ([pull requests](https://github.com/Oorgalorg/Budgie/pulls?q=is%3Apr+author%3AJagerSprinkles)): dictation sessions, so a cancelled dictation can't act later; the recorder's capture session; fixes to the setup assistant, model downloads and the button's touch handling; and the work that halved the app's size and lightened it between dictations
 
 **Software and models used**
 

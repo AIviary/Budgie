@@ -5,11 +5,12 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ## Unreleased
 
 ### Added
-- **Advanced memory options** (off by default to preserve current speed): choose the idle timer clock (`Awake time only`, `Include sleep (no wake-up)`, or `Include sleep (wake CPU)`), release loaded models when the screen turns off, or load the local model on the first dictation.
+- Three memory options under Advanced, all off by default so dictation stays as fast as before: count idle time while the phone sleeps (so the model is freed on time overnight), free the model when the screen turns off, and load the model only at the first dictation instead of when the phone starts. *Thanks to JagerSprinkles.*
 
 ### Changed
-- Reduced idle CPU, Binder IPC, and memory usage: disable accessibility events in "Always" mode, filter and coalesce IME window checks, attach satellite overlay windows only while visible, time out the idle model worker thread, release Silero VAD alongside the local model when idle, and free idle native models on `onTrimMemory`.
-- Reduced active allocations and redraws in `EdgeGlowView`, `BudgieView`, `SilenceTrimmer`, `LiveSegmenter`, `Vocabulary`, and `SettingsScreen`; enabled R8 minification and resource shrinking for release builds.
+- The app is about half the size: release builds leave out the library code Budgie never uses. *Thanks to JagerSprinkles.*
+- Budgie does less in the background between dictations. With the button set to show always, it no longer follows every window change on the phone; the windows around the button (hold ring, ✕, language arc, edge glow, messages) only exist while they show; the silence detector is freed together with the model; and Android's low-memory warnings free an idle model. *Thanks to JagerSprinkles.*
+- Fewer redraws and allocations while recording and animating, and the budgie rests between its moves instead of redrawing the same frame. *Thanks to JagerSprinkles.*
 
 ## 1.4.6 – 2026-12-18
 
