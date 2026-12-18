@@ -2,7 +2,7 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-## Unreleased
+## 1.4.5 – 2026-12-18
 
 ### Fixed
 - The setup assistant no longer gets lost when it comes back on a step that doesn't fit your choice of offline or online (it showed step 0, and Back closed it); it opens the matching step instead. *Thanks to JagerSprinkles.*
