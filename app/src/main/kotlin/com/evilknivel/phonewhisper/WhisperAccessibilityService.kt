@@ -126,6 +126,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private var holdRing: HoldRingView? = null
     private var holdRingParams: WindowManager.LayoutParams? = null
     private var holdRingAnimator: android.animation.ValueAnimator? = null
+    private var holdRingFading = false
     private var discardView: TextView? = null
     private var discardParams: WindowManager.LayoutParams? = null
     private var edgeGlow: EdgeGlowView? = null
@@ -538,6 +539,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         var touchX = 0f; var touchY = 0f
         // The long press fires while the finger is still down, so holding gives immediate feedback.
         var longPressed = false
+        var dragged = false
         val longPress = Runnable { longPressed = true; onLongPress() }
 
         overlay.setOnTouchListener { v, ev ->
@@ -546,12 +548,15 @@ class WhisperAccessibilityService : AccessibilityService() {
                     startX = params.x; startY = params.y
                     touchX = ev.rawX; touchY = ev.rawY
                     longPressed = false
+                    dragged = false
                     handler.postDelayed(longPress, HOLD_MS)
                     startHoldRing()
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (abs(ev.rawX - touchX) + abs(ev.rawY - touchY) >= TAP_THRESHOLD_DP * dp) {
+                    val moved = abs(ev.rawX - touchX) + abs(ev.rawY - touchY)
+                    if (!dragged && !longPressed && moved >= TAP_THRESHOLD_DP * dp) {
+                        dragged = true
                         handler.removeCallbacks(longPress)
                         stopHoldRing()
                     }
@@ -559,25 +564,24 @@ class WhisperAccessibilityService : AccessibilityService() {
                         trackArc(ev.rawX - touchX, ev.rawY - touchY)
                         return@setOnTouchListener true
                     }
-                    val safe = safeArea
-                    params.x = startX + (ev.rawX - touchX).toInt()
-                    params.y = (startY + (ev.rawY - touchY).toInt()).coerceIn(safe.top, maxOf(safe.top, safe.bottom - ringSize))
-                    wm.updateViewLayout(v, params)
-                    updateFeedbackPosition()
-                    updateSatellitePositions()
+                    if (dragged) {
+                        val safe = safeArea
+                        params.x = startX + (ev.rawX - touchX).toInt()
+                        params.y = (startY + (ev.rawY - touchY).toInt()).coerceIn(safe.top, maxOf(safe.top, safe.bottom - ringSize))
+                        wm.updateViewLayout(v, params)
+                        updateFeedbackPosition()
+                        updateSatellitePositions()
+                    }
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     handler.removeCallbacks(longPress)
                     stopHoldRing()
-                    val moved = abs(ev.rawX - touchX) + abs(ev.rawY - touchY)
                     if (longPressed) {
                         releaseArc(if (ev.action == MotionEvent.ACTION_UP) radialMenu?.highlighted ?: -1 else -1)
-                    } else if (ev.action == MotionEvent.ACTION_CANCEL) {
-                        // Nothing was started.
-                    } else if (moved < TAP_THRESHOLD_DP * dp) {
-                        onTap()
-                    } else {
+                    } else if (dragged && ev.action == MotionEvent.ACTION_CANCEL) {
+                        placeOverlay()
+                    } else if (dragged) {
                         val safe = safeArea
                         val position = Prefs.ButtonPosition(
                             rightEdge = params.x + ringSize / 2 > safe.centerX(),
@@ -585,6 +589,8 @@ class WhisperAccessibilityService : AccessibilityService() {
                         )
                         prefs().edit().putButtonPosition(isLandscape(), position).apply()
                         placeOverlay()
+                    } else if (ev.action == MotionEvent.ACTION_UP) {
+                        onTap()
                     }
                     true
                 }
@@ -726,6 +732,10 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         val total = HOLD_MS
         holdRingAnimator?.cancel()
+        ring.animate().cancel()
+        holdRingFading = false
+        ring.visibility = View.GONE
+        ring.alpha = 1f
         holdRingAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
             startDelay = HOLD_RING_DELAY_MS
             duration = (total - HOLD_RING_DELAY_MS).coerceAtLeast(100)
@@ -768,9 +778,11 @@ class WhisperAccessibilityService : AccessibilityService() {
         val ring = holdRing ?: return
         holdRingAnimator?.cancel()
         holdRingAnimator = null
-        if (ring.visibility != View.VISIBLE) return
+        if (ring.visibility != View.VISIBLE || holdRingFading) return
+        holdRingFading = true
         val delay = if (ring.progress >= 1f) 400L else 0L
         ring.animate().alpha(0f).setStartDelay(delay).setDuration(150).withEndAction {
+            holdRingFading = false
             ring.visibility = View.GONE
             ring.alpha = 1f
         }.start()
@@ -875,6 +887,9 @@ class WhisperAccessibilityService : AccessibilityService() {
             feedbackView = null
         }
         holdRingAnimator?.cancel()
+        holdRingAnimator = null
+        holdRing?.animate()?.cancel()
+        holdRingFading = false
         listOf(holdRing, radialMenu, discardView, edgeGlow).forEach { it?.let(wm::removeView) }
         holdRing = null; holdRingParams = null
         radialMenu = null; radialParams = null
@@ -1114,6 +1129,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
         translateTo = code
+        if (method == Translation.Method.WHISPER) captureSession?.cancelSegmenter()
         applyAppearance()
         val via = if (method == Translation.Method.WHISPER) " (Whisper, offline)" else ""
         showFeedback("Translating into ${Translation.languageName(code)}$via", 2000)
