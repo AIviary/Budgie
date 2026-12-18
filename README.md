@@ -6,7 +6,7 @@
 
 Budgie is a free, open-source alternative to Wispr Flow for Android, built to replace the voice typing in your keyboard (such as Gboard's). A small floating button sits over any app you're typing in. Tap it and speak, and your words land in the text field as if you'd typed them, while you keep using your own keyboard. Speech is recognized on the phone by default, so it works offline and your audio never leaves the device. Hold the button instead, and an AI model tidies up what you said, much like Wispr Flow does: punctuation, the corrections you made mid-sentence, spoken lists. Slide your thumb onto a language, and the text arrives translated.
 
-**Bring your own AI.** AI cleanup uses your own API key: Claude (Anthropic), OpenAI, OpenRouter, or a server you run yourself. There is no Budgie account, subscription or backend. With Claude Haiku 5.5, a cleanup costs a small fraction of a cent in API usage. The Anthropic API is billed separately from a Claude subscription: you create the key and add credit in the [Claude Console](https://platform.claude.com). Some Claude memberships come with monthly API credit, which covers a lot of dictation; the Console shows whether yours does.
+**Bring your own AI.** AI cleanup uses your own API key: Claude (Anthropic), OpenAI, OpenRouter, or a server you run yourself. There is no Budgie account, subscription or backend. With Claude Haiku 5.5, a cleanup costs a small fraction of a cent in API usage.
 
 Budgie is not affiliated with Wispr.
 
