@@ -2,6 +2,17 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## Unreleased
+
+### Fixed
+- Text fields with an example (the server address, a model ID, the vocabulary) showed the example over their label; the example now appears once you tap the field.
+- When the keyboard opens, the settings and the setup assistant scroll the field you're typing in above it.
+- The setup assistant showed the selected choice unselected for a moment when a page opened.
+- API key fields use the normal font instead of a typewriter font.
+
+### Changed
+- The setup assistant's cloud step says why Claude isn't listed there (it can't turn speech into text) and that you can pick it for AI cleanup in the next step.
+
 ## 1.4.2 – 2026-12-18
 
 ### Changed

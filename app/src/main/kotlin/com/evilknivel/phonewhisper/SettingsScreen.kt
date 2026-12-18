@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
@@ -13,6 +14,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -24,6 +26,7 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnNextLayout
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.R as MR
 import com.google.android.material.appbar.AppBarLayout
@@ -123,9 +126,13 @@ abstract class SettingsScreen : AppCompatActivity() {
         // targetSdk 35+ draws edge-to-edge: the title bar takes the status bar's height, and the
         // page (or the bottom bar) ends above the navigation bar and the keyboard.
         val barPadding = bottomBar?.paddingBottom ?: 0
+        var keyboardOpen = false
         ViewCompat.setOnApplyWindowInsetsListener(frame) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            val bottom = maxOf(bars.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            val bottom = maxOf(bars.bottom, ime)
+            if (ime > 0 && !keyboardOpen) scroll.doOnNextLayout { revealFocusedField(appBar, scroll) }
+            keyboardOpen = ime > 0
             v.setPadding(bars.left, 0, bars.right, 0)
             appBar.setPadding(0, bars.top, 0, 0)
             if (bottomBar != null) {
@@ -135,7 +142,40 @@ abstract class SettingsScreen : AppCompatActivity() {
             }
             WindowInsetsCompat.CONSUMED
         }
+        // Moving to another field while the keyboard is open.
+        root.viewTreeObserver.addOnGlobalFocusChangeListener { _, _ ->
+            if (keyboardOpen) scroll.post { revealFocusedField(appBar, scroll) }
+        }
         setContentView(frame)
+    }
+
+    /**
+     * Scroll the focused text field (with its label) above the keyboard. The large title bar
+     * collapses first: while expanded it pushes the bottom of the page off screen, so the page
+     * itself would think the field is visible.
+     */
+    private fun revealFocusedField(appBar: AppBarLayout, scroll: NestedScrollView) {
+        val focused = scroll.findFocus() as? EditText ?: return
+        appBar.setExpanded(false, true)
+        val target = (focused.parentOfType<TextInputLayout>() ?: focused)
+        val rect = Rect(0, 0, target.width, target.height)
+        scroll.offsetDescendantRectToMyCoords(target, rect)
+        val margin = dp(16)
+        // While the title bar is (still) expanded, the page reaches below the screen: count only
+        // what is on screen, so the field ends up visible however far the bar has collapsed.
+        val visible = minOf(scroll.height, (scroll.parent as View).height - scroll.top) - scroll.paddingBottom
+        val y = when {
+            rect.bottom + margin > scroll.scrollY + visible -> rect.bottom + margin - visible
+            rect.top - margin < scroll.scrollY -> rect.top - margin
+            else -> return
+        }
+        scroll.smoothScrollTo(0, y.coerceAtLeast(0))
+    }
+
+    private inline fun <reified T : View> View.parentOfType(): T? {
+        var p = parent
+        while (p is View) { if (p is T) return p; p = p.parent }
+        return null
     }
 
     override fun onResume() {
@@ -307,9 +347,16 @@ abstract class SettingsScreen : AppCompatActivity() {
     }
 
     /** An outlined Material text field; [field] is the editable part. */
-    protected fun textField(label: String, field: TextInputEditText.() -> Unit = {}): TextInputLayout =
+    /**
+     * An outlined text field. [label] is the floating label; an example goes in [placeholder],
+     * shown once the label has moved up (an EditText hint would be drawn over the label).
+     */
+    protected fun textField(
+        label: String, placeholder: String? = null, field: TextInputEditText.() -> Unit = {},
+    ): TextInputLayout =
         TextInputLayout(this, null, MR.attr.textInputOutlinedStyle).apply {
             hint = label
+            placeholderText = placeholder
             addView(TextInputEditText(context).apply(field))
         }
 

@@ -481,8 +481,7 @@ class MainActivity : SettingsScreen() {
         val default = task.defaultModel(provider)
         val prefKey = task.modelPref(provider)
         var allModels = presets
-        val field = textField("Model ID") {
-            hint = if (provider == CloudProvider.OPENROUTER) "provider/model" else "model"
+        val field = textField("Model ID", placeholder = if (provider == CloudProvider.OPENROUTER) "provider/model" else "model") {
             isSingleLine = true
             setText(target.model)
         }
@@ -553,8 +552,7 @@ class MainActivity : SettingsScreen() {
 
     /** One entry per line, `Term = heard1, heard2`; see [Vocabulary]. */
     private fun editVocabulary() {
-        val field = textField("Words and names") {
-            hint = "Claude Code = cloud code, clawed code\niPhone"
+        val field = textField("Words and names", placeholder = "Claude Code = cloud code, clawed code\niPhone") {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             minLines = 6

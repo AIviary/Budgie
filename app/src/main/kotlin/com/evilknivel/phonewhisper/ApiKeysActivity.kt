@@ -1,5 +1,6 @@
 package com.evilknivel.phonewhisper
 
+import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
@@ -64,6 +65,7 @@ class ApiKeysActivity : SettingsScreen() {
         val saved = prefs().getString(provider.keyPref, "").orEmpty()
         val field = textField(if (saved.isBlank()) "Paste your API key" else "Saved key ${maskedKey(provider)} — leave empty to keep") {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            typeface = Typeface.DEFAULT // a password field would otherwise switch to monospace
             imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             isSingleLine = true
@@ -91,8 +93,7 @@ class ApiKeysActivity : SettingsScreen() {
     }
 
     private fun promptAddress() {
-        val field = textField("API address") {
-            hint = "https://api.groq.com/openai/v1"
+        val field = textField("API address", placeholder = "https://api.groq.com/openai/v1") {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             isSingleLine = true
             setText(prefs().getString(CUSTOM_BASE_URL_PREF, ""))

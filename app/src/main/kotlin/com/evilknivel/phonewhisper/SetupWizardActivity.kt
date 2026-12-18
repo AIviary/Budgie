@@ -1,5 +1,6 @@
 package com.evilknivel.phonewhisper
 
+import android.graphics.Typeface
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -107,6 +108,8 @@ class SetupWizardActivity : SettingsScreen() {
             Step.DONE -> done()
         }
         refresh()
+        // A new page shows its choices as they are, without the radio buttons' check animation.
+        window.decorView.jumpDrawablesToCurrentState()
     }
 
     private fun finishSetup() {
@@ -279,12 +282,14 @@ class SetupWizardActivity : SettingsScreen() {
     }
 
     private fun cloud() = page("Cloud service", onNext = { saveCloud(CloudTask.TRANSCRIPTION) }) {
-        addView(text("Pick a service and paste your API key. Your key stays on this phone."))
+        addView(text("Pick the service that turns your speech into text and paste its API key. Your key stays on this phone."))
         providerOptions(CloudTask.TRANSCRIPTION)
         keyFields(CloudTask.TRANSCRIPTION)
         addView(note(
             "OpenAI: platform.openai.com → API keys. OpenRouter: openrouter.ai → Keys (many models, one key). " +
-                "Custom: any OpenAI-compatible server, e.g. Groq or a Whisper server on your computer."
+                "Custom: any OpenAI-compatible server, e.g. Groq or a Whisper server on your computer.\n\n" +
+                "Claude (Anthropic) isn't listed because it can't turn speech into text. " +
+                "You can pick it for AI cleanup in the next step."
         ))
     }
 
@@ -392,8 +397,7 @@ class SetupWizardActivity : SettingsScreen() {
     /** Key field (masked, never prefilled) and, for a custom server, the address. */
     private fun LinearLayout.keyFields(task: CloudTask) {
         val target = prefs().cloudTarget(task)
-        addressInput = if (target.provider == CloudProvider.CUSTOM) textField("Server address") {
-            hint = "https://api.groq.com/openai/v1"
+        addressInput = if (target.provider == CloudProvider.CUSTOM) textField("Server address", placeholder = "https://api.groq.com/openai/v1") {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             isSingleLine = true
             setText(prefs().getString(CUSTOM_BASE_URL_PREF, ""))
@@ -404,6 +408,7 @@ class SetupWizardActivity : SettingsScreen() {
             else -> "${target.provider.label} API key"
         }) {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            typeface = Typeface.DEFAULT // a password field would otherwise switch to monospace
             imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             isSingleLine = true
