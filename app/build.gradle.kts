@@ -15,8 +15,8 @@ android {
         minSdk = 30
         targetSdk = 36
         // 20 was 1.5.0-beta.1; the next release must be higher to install over it.
-        versionCode = 25
-        versionName = "1.4.6"
+        versionCode = 26
+        versionName = "1.4.7-beta.1"
 
         ndk { abiFilters += "arm64-v8a" }
     }
