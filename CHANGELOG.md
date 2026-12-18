@@ -2,7 +2,7 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-## Unreleased
+## 1.4.6 – 2026-12-18
 
 ### Changed
 - The budgie on the button moves more. It follows how loud your voice sounds rather than the raw microphone signal, so it lifts its head and sings clearly at a normal speaking voice, not only when you speak up. While transcribing it now leans into its nod, and it flaps its wing further during AI cleanup.

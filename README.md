@@ -320,6 +320,8 @@ Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol 
 6. **Version 1.4.2**: the budgie icon and the Material 3 Expressive design. A pre-release tried Budgie as the voice input behind Gboard's mic button and was dropped, because Samsung hides the setting that turns it on.
 7. **Version 1.4.3**: setup fixes, so example text no longer covers field labels and the keyboard no longer covers the field
 8. **Version 1.4.4**: the animated budgie on the button, and the setup assistant keeps its scroll position
+9. **Version 1.4.5** (with JagerSprinkles): a cancelled dictation can no longer insert text later, the setup assistant no longer gets lost, and a model download can't start twice
+10. **Version 1.4.6** (with JagerSprinkles): the budgie moves visibly at a normal speaking voice, and fixes for the microphone thread, the idle model release and the button's touch handling
 
 ## Support
 
