@@ -69,4 +69,13 @@ class VocabularyTest {
         assertNull(Vocabulary.EMPTY.promptHint())
         assertEquals("unchanged", Vocabulary.EMPTY.apply("unchanged"))
     }
+
+    @Test fun `parse caches the last raw vocabulary string`() {
+        val raw = "Budgie = budgy\nClaude Code = cloud code"
+        val first = Vocabulary.parse(raw)
+        val second = Vocabulary.parse(raw)
+        assertSame(first, second)
+        assertNotSame(first, Vocabulary.parse("Other"))
+        assertSame(Vocabulary.EMPTY, Vocabulary.parse("   "))
+    }
 }

@@ -1,10 +1,12 @@
 package com.evilknivel.phonewhisper
 
 import android.accessibilityservice.AccessibilityService
+import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -22,6 +24,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -45,21 +48,26 @@ import com.evilknivel.phonewhisper.Prefs.edgeGlow
 import com.evilknivel.phonewhisper.Prefs.haptics
 import com.evilknivel.phonewhisper.Prefs.buttonPosition
 import com.evilknivel.phonewhisper.Prefs.idleReleaseMinutes
+import com.evilknivel.phonewhisper.Prefs.idleTimerMode
 import com.evilknivel.phonewhisper.Prefs.keepScreenOn
 import com.evilknivel.phonewhisper.Prefs.language
+import com.evilknivel.phonewhisper.Prefs.lazyModelLoad
 import com.evilknivel.phonewhisper.Prefs.liveTranscription
 import com.evilknivel.phonewhisper.Prefs.micSource
 import com.evilknivel.phonewhisper.Prefs.numThreads
 import com.evilknivel.phonewhisper.Prefs.overlayKeyboardOnly
 import com.evilknivel.phonewhisper.Prefs.putButtonPosition
+import com.evilknivel.phonewhisper.Prefs.releaseOnScreenOff
 import com.evilknivel.phonewhisper.Prefs.translationLanguages
 import com.evilknivel.phonewhisper.Prefs.trimSilence
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
@@ -173,10 +181,14 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     private var captureSession: CaptureSession? = null
+    private var edgeGlowParams: WindowManager.LayoutParams? = null
+    /** Tracks satellite overlay windows currently attached to WindowManager. */
+    private val attachedWindows = HashSet<View>()
     private val handler = Handler(Looper.getMainLooper())
     private val hideFeedback = Runnable {
         feedbackView?.animate()?.alpha(0f)?.setDuration(180)?.withEndAction {
             feedbackView?.visibility = View.GONE
+            detachWindow(feedbackView)
         }?.start()
     }
 
@@ -213,28 +225,39 @@ class WhisperAccessibilityService : AccessibilityService() {
     private var radialParams: WindowManager.LayoutParams? = null
     private var arcChoices: List<ArcChoice> = emptyList()
 
-    // Local transcription engine. Loading, releasing and local transcription all run on
-    // [modelExecutor], one at a time, so a model is never released while it transcribes.
-    private val modelExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    // Single worker thread with idle timeout; prevents holding a thread when idle.
+    private val modelExecutor: ExecutorService = ThreadPoolExecutor(
+        1, 1, 60L, TimeUnit.SECONDS, LinkedBlockingQueue()
+    ).apply { allowCoreThreadTimeOut(true) }
     private val transcriberLock = Any()
     @Volatile private var localTranscriber: LocalTranscriber? = null
     private val pendingLoads = AtomicInteger()
     private val modelLoading get() = pendingLoads.get() > 0
 
     private val trimmerLock = Any()
-    private var silenceTrimmer: SilenceTrimmer? = null
+    @Volatile private var silenceTrimmer: SilenceTrimmer? = null
     private var trimmerFailed = false
+
+    private fun hasLoadedNative(): Boolean = localTranscriber != null || silenceTrimmer != null
 
     /**
      * Checks the state again on the model thread: a recording that started after this was queued
      * keeps the model. [ensureModelLoaded] covers a recording that starts while it unloads.
      */
     private val idleRelease = Runnable {
-        if (destroyed || (state != State.IDLE && state != State.RETRY)) return@Runnable
+        releaseIdleResources("inactivity")
+    }
+
+    private val idleAlarmListener = AlarmManager.OnAlarmListener { idleRelease.run() }
+
+    private fun releaseIdleResources(reason: String) {
+        if (destroyed || (state != State.IDLE && state != State.RETRY) || !hasLoadedNative()) return
+        cancelIdleRelease()
         submitModelTask {
             if (!destroyed && (state == State.IDLE || state == State.RETRY)) {
-                Log.i(TAG, "Releasing local model after inactivity")
+                Log.i(TAG, "Releasing native models ($reason)")
                 unloadModel()
+                unloadTrimmer()
             }
         }
     }
@@ -242,6 +265,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     // --- When the button shows (see [TypingSignals]) ---
 
     private val typing = TypingSignals()
+    private var imeDirty = true
     private var evaluatePosted = false
     private val evaluateVisibility = Runnable { evaluatePosted = false; updateOverlayVisibility() }
     /** Hides after [HIDE_GRACE_MS] if nothing brought the button back meanwhile. */
@@ -259,18 +283,19 @@ class WhisperAccessibilityService : AccessibilityService() {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     if (state == State.RECORDING && prefs().cancelOnScreenOff()) cancelRecording()
+                    if (prefs().releaseOnScreenOff()) handler.post { releaseIdleResources("screen off") }
                     requestEvaluate()
                 }
                 // Keyboard and focus events around unlocking can arrive while still locked.
-                Intent.ACTION_USER_PRESENT -> handler.post { typing.imeVisible = queryImeVisible(); requestEvaluate() }
+                Intent.ACTION_USER_PRESENT -> handler.post { imeDirty = true; requestEvaluate() }
             }
         }
     }
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
-            Prefs.OVERLAY_MODE -> requestEvaluate()
-            Prefs.IDLE_RELEASE_MINUTES -> handler.post { scheduleIdleRelease() }
+            Prefs.OVERLAY_MODE -> handler.post { configureEvents(); requestEvaluate() }
+            Prefs.IDLE_RELEASE_MINUTES, Prefs.IDLE_TIMER_MODE -> handler.post { scheduleIdleRelease() }
             // Whisper takes the language at load time.
             Prefs.LANGUAGE -> if (prefs().getBoolean("use_local", true)) reloadModel()
         }
@@ -315,7 +340,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         prefs().registerOnSharedPreferenceChangeListener(prefsListener)
-        reloadModel()
+        if (prefs().getBoolean("use_local", true) && !prefs().lazyModelLoad()) reloadModel()
     }
 
     /**
@@ -343,26 +368,40 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
-        // The keyboard window appearing or going away. Before Android 13 focus and window-state
-        // events stand in for the input-method hooks; see [updateLegacyFocus].
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) typing.imeVisible = queryImeVisible()
+        if (!prefs().overlayKeyboardOnly()) return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            val changes = event.windowChanges
+            val mask = AccessibilityEvent.WINDOWS_CHANGE_ADDED or AccessibilityEvent.WINDOWS_CHANGE_REMOVED
+            if (changes != 0 && (changes and mask) == 0) return
+            imeDirty = true
+        }
         requestEvaluate()
     }
 
     /**
-     * Subscribe only to the events this Android version needs: every subscribed type makes every
-     * app on the phone send them. On 13+ the input-method hooks replace focus events.
+     * Subscribe only to the events the active mode and Android version require.
+     * In always mode, disable events because the button does not depend on focus.
      */
     private fun configureEvents() {
         val info = serviceInfo ?: return
-        info.eventTypes = if (Build.VERSION.SDK_INT >= 33) AccessibilityEvent.TYPE_WINDOWS_CHANGED
-            else AccessibilityEvent.TYPE_WINDOWS_CHANGED or AccessibilityEvent.TYPE_VIEW_FOCUSED or
+        info.eventTypes = if (!prefs().overlayKeyboardOnly()) {
+            0
+        } else if (Build.VERSION.SDK_INT >= 33) {
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        } else {
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED or AccessibilityEvent.TYPE_VIEW_FOCUSED or
                 AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        }
         serviceInfo = info
-        typing.imeVisible = queryImeVisible()
+        imeDirty = true
     }
 
     override fun onInterrupt() {}
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (shouldTrimModels(level)) handler.post { releaseIdleResources("memory trim $level") }
+    }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -385,6 +424,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         retryPayload = null
         translateTo = null
         cleanupThisDictation = false
+        cancelIdleRelease()
         handler.removeCallbacksAndMessages(null)
         prefs().unregisterOnSharedPreferenceChangeListener(prefsListener)
         try { unregisterReceiver(screenReceiver) } catch (_: IllegalArgumentException) {}
@@ -394,7 +434,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         try {
             modelExecutor.execute {
                 unloadModel()
-                synchronized(trimmerLock) { silenceTrimmer?.release(); silenceTrimmer = null }
+                unloadTrimmer()
             }
         } catch (_: RejectedExecutionException) {}
         modelExecutor.shutdown()
@@ -444,7 +484,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      * checked here, so an idle release already running on that thread is followed by a load.
      */
     private fun ensureModelLoaded() {
-        handler.removeCallbacks(idleRelease)
+        cancelIdleRelease()
         if (destroyed) return
         pendingLoads.incrementAndGet()
         val submitted = submitModelTask {
@@ -471,6 +511,13 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun unloadTrimmer() {
+        synchronized(trimmerLock) {
+            silenceTrimmer?.release()
+            silenceTrimmer = null
+        }
+    }
+
     private fun loadSelectedModel(): LocalTranscriber? {
         val available = LocalTranscriber.availableModels(this)
         val selected = prefs().getString("model_name", "").orEmpty()
@@ -478,23 +525,78 @@ class WhisperAccessibilityService : AccessibilityService() {
         return LocalTranscriber.create(File(LocalTranscriber.modelsDir(this), name), prefs().numThreads(), prefs().language())
     }
 
-    /** Free the local model after the configured idle time; it is loaded again when recording starts. */
-    private fun scheduleIdleRelease() {
+    private fun cancelIdleRelease() {
         handler.removeCallbacks(idleRelease)
+        (getSystemService(ALARM_SERVICE) as? AlarmManager)?.cancel(idleAlarmListener)
+    }
+
+    /** Free native models after the configured idle time; the next dictation loads them again. */
+    private fun scheduleIdleRelease() {
+        cancelIdleRelease()
         val minutes = prefs().idleReleaseMinutes()
-        if (minutes > 0 && localTranscriber != null && state != State.RECORDING && state != State.TRANSCRIBING) {
-            handler.postDelayed(idleRelease, minutes * 60_000L)
+        if (minutes <= 0 || !hasLoadedNative() || state == State.RECORDING || state == State.TRANSCRIBING) return
+        val delayMs = minutes * 60_000L
+        when (prefs().idleTimerMode()) {
+            Prefs.IDLE_TIMER_ELAPSED -> scheduleIdleAlarm(AlarmManager.ELAPSED_REALTIME, delayMs)
+            Prefs.IDLE_TIMER_WAKEUP -> scheduleIdleAlarm(AlarmManager.ELAPSED_REALTIME_WAKEUP, delayMs)
+            else -> handler.postDelayed(idleRelease, delayMs)
+        }
+    }
+
+    private fun scheduleIdleAlarm(type: Int, delayMs: Long) {
+        val am = getSystemService(ALARM_SERVICE) as? AlarmManager
+        if (am != null) {
+            am.set(type, SystemClock.elapsedRealtime() + delayMs, "Budgie:idleRelease", idleAlarmListener, handler)
+        } else {
+            handler.postDelayed(idleRelease, delayMs)
         }
     }
 
     // --- Overlay ---
 
+    private fun windowManager(): WindowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+
+    private fun attachWindow(view: View, params: WindowManager.LayoutParams): Boolean {
+        if (!attachedWindows.add(view)) return false
+        return try {
+            windowManager().addView(view, params)
+            true
+        } catch (e: Exception) {
+            attachedWindows.remove(view)
+            Log.w(TAG, "addView failed: ${e.javaClass.simpleName}")
+            false
+        }
+    }
+
+    private fun detachWindow(view: View?) {
+        if (view != null && attachedWindows.remove(view)) {
+            try { windowManager().removeView(view) } catch (_: Exception) {}
+        }
+    }
+
+    private fun updateAttachedLayout(view: View?, params: WindowManager.LayoutParams?) {
+        if (view != null && params != null && view in attachedWindows) {
+            windowManager().updateViewLayout(view, params)
+        }
+    }
+
+    private fun ensureBudgie(): BudgieView? {
+        budgie?.let { return it }
+        val overlay = overlayView ?: return null
+        val buttonSize = (BTN_DP * dp).toInt()
+        val pad = (PAD_DP * dp).toInt()
+        val bird = BudgieView(this).apply { visibility = View.GONE; elevation = 4 * dp; inset = pad.toFloat() }
+        // Place between the static button and the language badge.
+        overlay.addView(bird, 1, FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.CENTER))
+        budgie = bird
+        return bird
+    }
+
     private fun showOverlay() {
-        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        val wm = windowManager()
         val buttonSize = (BTN_DP * dp).toInt()
         val ringSize = (RING_DP * dp).toInt()
         val pad = (PAD_DP * dp).toInt()
-
 
         val img = ImageView(this).apply {
             setImageResource(R.drawable.ic_budgie)
@@ -503,10 +605,6 @@ class WhisperAccessibilityService : AccessibilityService() {
             elevation = 3 * dp
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
         }
-
-        // Above the button, whose elevation would otherwise draw it over the bars.
-        // Above the button (and its elevation); the button keeps the circle and the shadow.
-        val bird = BudgieView(this).apply { visibility = View.GONE; elevation = 4 * dp; inset = pad.toFloat() }
 
         // The target language of a translating dictation, at the bottom of the button.
         val badge = TextView(this).apply {
@@ -519,7 +617,6 @@ class WhisperAccessibilityService : AccessibilityService() {
 
         val overlay = FrameLayout(this).apply {
             addView(img, FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.CENTER))
-            addView(bird, FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.CENTER))
             addView(badge, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
@@ -617,23 +714,21 @@ class WhisperAccessibilityService : AccessibilityService() {
 
         overlayView = overlay
         button = img
-        budgie = bird
+        budgie = null
         languageBadge = badge
         feedbackView = feedback
         layoutParams = params
         feedbackLayoutParams = feedbackParams
         positionOverlay(params)
-        positionFeedback(feedbackParams, params)
 
         wm.addView(overlay, params)
-        wm.addView(feedback, feedbackParams)
-        addSatellites(wm)
+        initSatellites()
         applyColors()
         updateOverlayVisibility()
     }
 
-    /** Windows next to the button: the hold ring, the discard button and the edge glow. */
-    private fun addSatellites(wm: WindowManager) {
+    /** Create satellite windows without attaching them; each attaches only while visible. */
+    private fun initSatellites() {
         val untouchable = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
             // The ring may reach past the screen edge; without this Android would shift it off-center.
@@ -684,13 +779,9 @@ class WhisperAccessibilityService : AccessibilityService() {
 
         holdRing = ring; holdRingParams = ringParams
         discardView = discard; discardParams = discardLp
-        edgeGlow = glow
+        edgeGlow = glow; edgeGlowParams = glowParams
         radialMenu = menu; radialParams = menuParams
         positionSatellites()
-        wm.addView(glow, glowParams)
-        wm.addView(ring, ringParams)
-        wm.addView(menu, menuParams)
-        wm.addView(discard, discardLp)
     }
 
     /** Center the hold ring on the button and put the discard button on its inner side. */
@@ -711,11 +802,14 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     private fun updateSatellitePositions() {
+        val ringAttached = holdRing?.let { it in attachedWindows } == true
+        val menuAttached = radialMenu?.let { it in attachedWindows } == true
+        val discardAttached = discardView?.let { it in attachedWindows } == true
+        if (!ringAttached && !menuAttached && !discardAttached) return
         positionSatellites()
-        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        holdRing?.let { v -> holdRingParams?.let { wm.updateViewLayout(v, it) } }
-        radialMenu?.let { v -> radialParams?.let { wm.updateViewLayout(v, it) } }
-        discardView?.let { v -> discardParams?.let { wm.updateViewLayout(v, it) } }
+        if (ringAttached) updateAttachedLayout(holdRing, holdRingParams)
+        if (menuAttached) updateAttachedLayout(radialMenu, radialParams)
+        if (discardAttached) updateAttachedLayout(discardView, discardParams)
     }
 
     /**
@@ -725,6 +819,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     private fun startHoldRing() {
         val ring = holdRing ?: return
+        val params = holdRingParams ?: return
         ring.color = when (state) {
             State.IDLE -> if (prefs().cleanupMode() != Prefs.CLEANUP_NEVER) COLOR_RECORDING_CLEANUP else COLOR_RECORDING
             State.RETRY -> COLOR_RETRY
@@ -742,9 +837,11 @@ class WhisperAccessibilityService : AccessibilityService() {
             addUpdateListener { ring.progress = it.animatedValue as Float }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationStart(animation: android.animation.Animator) {
+                    positionSatellites()
                     ring.progress = 0f
                     ring.alpha = 1f
                     ring.visibility = View.VISIBLE
+                    if (!attachWindow(ring, params)) updateAttachedLayout(ring, params)
                 }
             })
             start()
@@ -761,16 +858,20 @@ class WhisperAccessibilityService : AccessibilityService() {
         (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, params)
     }
 
-    /** Like the button, the hidden discard window must not take touches meant for the app below. */
+    /** Attach the discard window while visible and detach it when hidden. */
     private fun setDiscardVisible(visible: Boolean) {
         val view = discardView ?: return
         val params = discardParams ?: return
-        val visibility = if (visible) View.VISIBLE else View.GONE
-        if (view.visibility == visibility) return
-        view.visibility = visibility
-        params.flags = if (visible) params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-            else params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, params)
+        if (visible) {
+            positionSatellites()
+            view.visibility = View.VISIBLE
+            params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            if (!attachWindow(view, params)) updateAttachedLayout(view, params)
+        } else {
+            view.visibility = View.GONE
+            params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            detachWindow(view)
+        }
     }
 
     /** Hide the ring; after a completed hold it stays full for a moment as confirmation. */
@@ -778,13 +879,18 @@ class WhisperAccessibilityService : AccessibilityService() {
         val ring = holdRing ?: return
         holdRingAnimator?.cancel()
         holdRingAnimator = null
-        if (ring.visibility != View.VISIBLE || holdRingFading) return
+        if (ring.visibility != View.VISIBLE) {
+            detachWindow(ring)
+            return
+        }
+        if (holdRingFading) return
         holdRingFading = true
         val delay = if (ring.progress >= 1f) 400L else 0L
         ring.animate().alpha(0f).setStartDelay(delay).setDuration(150).withEndAction {
             holdRingFading = false
             ring.visibility = View.GONE
             ring.alpha = 1f
+            detachWindow(ring)
         }.start()
     }
 
@@ -798,11 +904,14 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun updateOverlayVisibility(graceOver: Boolean = false) {
         val view = overlayView ?: return
         val params = layoutParams ?: return
+        val onlyWhileTyping = prefs().overlayKeyboardOnly()
+        val busy = state != State.IDLE
+        val locked = !busy && isLocked()
         val show = shouldShowButton(
-            onlyWhileTyping = prefs().overlayKeyboardOnly(),
-            busy = state != State.IDLE,
-            locked = isLocked(),
-            typing = isTyping(),
+            onlyWhileTyping = onlyWhileTyping,
+            busy = busy,
+            locked = locked,
+            typing = !busy && !locked && onlyWhileTyping && isTyping(),
         )
         if (show) {
             handler.removeCallbacks(hideAfterGrace)
@@ -822,6 +931,10 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private fun isTyping(): Boolean {
         if (!typing.hooksActive) updateLegacyFocus()
+        if (typing.needsImeVisibility(packageName) && imeDirty) {
+            imeDirty = false
+            typing.imeVisible = queryImeVisible()
+        }
         return typing.isTyping(packageName)
     }
 
@@ -869,33 +982,33 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     private fun updateFeedbackPosition() {
-        val view = feedbackView ?: return
+        val view = feedbackView?.takeIf { it in attachedWindows } ?: return
         val params = feedbackLayoutParams ?: return
         val bubble = layoutParams ?: return
         positionFeedback(params, bubble)
-        (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, params)
+        updateAttachedLayout(view, params)
     }
 
     private fun removeOverlay() {
-        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        val wm = windowManager()
         overlayView?.let {
             wm.removeView(it)
             overlayView = null
         }
-        feedbackView?.let {
-            wm.removeView(it)
-            feedbackView = null
-        }
         holdRingAnimator?.cancel()
         holdRingAnimator = null
+        feedbackView?.animate()?.cancel()
         holdRing?.animate()?.cancel()
+        radialMenu?.animate()?.cancel()
         holdRingFading = false
-        listOf(holdRing, radialMenu, discardView, edgeGlow).forEach { it?.let(wm::removeView) }
+        listOf(feedbackView, holdRing, radialMenu, discardView, edgeGlow).forEach(::detachWindow)
+        attachedWindows.clear()
+        feedbackView = null
         holdRing = null; holdRingParams = null
         radialMenu = null; radialParams = null
         languageBadge = null
         discardView = null; discardParams = null
-        edgeGlow = null
+        edgeGlow = null; edgeGlowParams = null
         button = null
         budgie = null
         layoutParams = null
@@ -907,7 +1020,11 @@ class WhisperAccessibilityService : AccessibilityService() {
         feedbackView?.apply { background = pill(colors.bubble); setTextColor(colors.onBubble) }
         languageBadge?.apply { background = pill(colors.bubble); setTextColor(colors.onBubble) }
         discardView?.apply { background = circle(colors.bubble); setTextColor(colors.onBubble) }
-        radialMenu?.apply { chipColor = colors.chip; onChipColor = colors.onChip; invalidate() }
+        radialMenu?.apply {
+            chipColor = colors.chip
+            onChipColor = colors.onChip
+            if (this in attachedWindows) invalidate()
+        }
         applyAppearance()
     }
 
@@ -950,8 +1067,11 @@ class WhisperAccessibilityService : AccessibilityService() {
         handler.post {
             if (destroyed) return@post
             val view = feedbackView ?: return@post
+            val params = feedbackLayoutParams ?: return@post
+            val bubble = layoutParams ?: return@post
             view.text = text
-            updateFeedbackPosition()
+            positionFeedback(params, bubble)
+            if (!attachWindow(view, params)) updateAttachedLayout(view, params)
 
             handler.removeCallbacks(hideFeedback)
             view.animate().cancel()
@@ -980,7 +1100,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             applyAppearance()
             updateOverlayVisibility()
             if (newState == State.IDLE || newState == State.RETRY) scheduleIdleRelease()
-            else handler.removeCallbacks(idleRelease)
+            else cancelIdleRelease()
         }
     }
 
@@ -1000,14 +1120,15 @@ class WhisperAccessibilityService : AccessibilityService() {
         img.background = circle(color)
         if (icon != null) img.setImageResource(icon) else img.setImageDrawable(null)
         img.imageTintList = ColorStateList.valueOf(glyph)
-        budgie?.apply {
-            val animated = state == State.RECORDING || state == State.TRANSCRIBING
+        val animated = state == State.RECORDING || state == State.TRANSCRIBING
+        val bird = if (animated) ensureBudgie() else budgie
+        bird?.apply {
             val newMode = when {
                 state == State.RECORDING -> BudgieView.Mode.SING
                 polishing -> BudgieView.Mode.FLAP
                 else -> BudgieView.Mode.BOB
             }
-            if (visibility != View.VISIBLE || mode != newMode) reset()
+            if (animated && (visibility != View.VISIBLE || mode != newMode)) reset()
             mode = newMode
             glyphColor = glyph
             visibility = if (animated) View.VISIBLE else View.GONE
@@ -1019,10 +1140,18 @@ class WhisperAccessibilityService : AccessibilityService() {
             text = target?.uppercase().orEmpty()
         }
         setDiscardVisible(state == State.RETRY && overlayView?.visibility == View.VISIBLE)
-        edgeGlow?.apply {
-            visibility = if (state == State.RECORDING && prefs().edgeGlow()) View.VISIBLE else View.GONE
-            setColor(if (cleanupThisDictation) COLOR_RECORDING_CLEANUP else COLOR_RECORDING)
-            setLevel(0f)
+        val showGlow = state == State.RECORDING && prefs().edgeGlow()
+        edgeGlow?.let { glow ->
+            if (showGlow) {
+                glow.setColor(if (cleanupThisDictation) COLOR_RECORDING_CLEANUP else COLOR_RECORDING)
+                glow.setLevel(0f)
+                glow.visibility = View.VISIBLE
+                edgeGlowParams?.let { attachWindow(glow, it) }
+            } else {
+                glow.visibility = View.GONE
+                glow.setLevel(0f)
+                detachWindow(glow)
+            }
         }
     }
 
@@ -1079,6 +1208,10 @@ class WhisperAccessibilityService : AccessibilityService() {
         val tilt = RadialMenu.tilt(roomAbove = cy - safe.top, roomBelow = safe.bottom - cy, reach = reach)
         menu.angles = RadialMenu.angles(arcChoices.size, onRightEdge, tilt)
         menu.highlighted = -1
+        positionSatellites()
+        radialParams?.let { params ->
+            if (!attachWindow(menu, params)) updateAttachedLayout(menu, params)
+        }
         menu.alpha = 0f
         menu.visibility = View.VISIBLE
         menu.animate().alpha(1f).setDuration(120).start()
@@ -1100,6 +1233,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val wasVisible = menu?.visibility == View.VISIBLE
         menu?.animate()?.cancel()
         menu?.visibility = View.GONE
+        detachWindow(menu)
         val choices = arcChoices
         arcChoices = emptyList()
         return if (wasVisible) choices else null
@@ -1218,7 +1352,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                         val n = recorder.read(buf, 0, buf.size)
                         if (n > 0) {
                             session.appendAudio(buf, n)
-                            segmenter?.feed(pcmToFloats(buf.copyOf(n)))
+                            segmenter?.feed(pcmToFloats(buf, n))
                             val now = System.currentTimeMillis()
                             if (now - lastLevelAt >= LEVEL_UPDATE_MS) {
                                 lastLevelAt = now
@@ -1350,6 +1484,12 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     private fun transcribe(pcm: ByteArray, trim: Boolean, sessionId: Long) {
         if (!isSessionActive(sessionId)) return
+        val useWhisper = whisperTranslates()
+        val useLocal = prefs().getBoolean("use_local", true)
+        if (!trim && !useWhisper && !useLocal) {
+            transcribeApi(pcm, FloatArray(0), trimmed = false, sessionId = sessionId)
+            return
+        }
         var samples = pcmToFloats(pcm)
         if (trim) {
             val trimmed = trimSilence(samples)
@@ -1359,13 +1499,13 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         if (!isSessionActive(sessionId)) return
 
-        if (whisperTranslates()) {
+        if (useWhisper) {
             showFeedback("Translating with Whisper...", 1500)
             submitModelTask { translateWithWhisper(pcm, samples, sessionId) }
             return
         }
 
-        if (!prefs().getBoolean("use_local", true)) { transcribeApi(pcm, samples, trimmed = trim, sessionId = sessionId); return }
+        if (!useLocal) { transcribeApi(pcm, samples, trimmed = trim, sessionId = sessionId); return }
 
         if (localTranscriber == null && !modelLoading && LocalTranscriber.availableModels(this).isEmpty()) {
             fail(null, "No local model. Download one in the Budgie app.", sessionId)
@@ -1465,8 +1605,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         silenceTrimmer?.trim(samples) ?: if (trimmerFailed) samples else null
     }
 
-    private fun pcmToFloats(pcm: ByteArray): FloatArray {
-        val samples = FloatArray(pcm.size / 2)
+    private fun pcmToFloats(pcm: ByteArray, length: Int = pcm.size): FloatArray {
+        val samples = FloatArray(length / 2)
         for (i in samples.indices) {
             val lo = pcm[i * 2].toInt() and 0xFF
             val hi = pcm[i * 2 + 1].toInt()
@@ -1805,3 +1945,10 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private fun prefs() = Prefs.of(this)
 }
+
+/** Return true when Android memory pressure requires release of idle native models. */
+@Suppress("DEPRECATION")
+internal fun shouldTrimModels(level: Int): Boolean =
+    level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+        level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+        level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL

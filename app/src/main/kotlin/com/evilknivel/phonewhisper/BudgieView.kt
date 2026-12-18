@@ -28,13 +28,19 @@ class BudgieView(context: Context) : View(context) {
     enum class Mode { SING, BOB, FLAP }
 
     var mode = Mode.SING
-        set(value) { if (field != value) { field = value; started = SystemClock.uptimeMillis(); invalidate() } }
+        set(value) { if (field != value) { field = value; started = SystemClock.uptimeMillis(); if (visibility == VISIBLE) invalidate() } }
 
     /** Padding around the 24-unit glyph, in pixels. */
     var inset = 0f
 
     var glyphColor = 0xFFFFFFFF.toInt()
-        set(value) { field = value; glyphPaint.color = value; arcPaint.color = value; invalidate() }
+        set(value) {
+            if (field == value) return
+            field = value
+            glyphPaint.color = value
+            arcPaint.color = value
+            if (visibility == VISIBLE) invalidate()
+        }
 
     // Drawn as paths, not the drawable: a vector drawable turns blurry while rotated.
     private val glyph: Path = glyphPath(context)
@@ -56,10 +62,10 @@ class BudgieView(context: Context) : View(context) {
     fun setLevel(value: Float) {
         val v = MicLevel.loudness(value)
         level = if (v > level) v else level * 0.7f + v * 0.3f
-        invalidate()
+        if (visibility == VISIBLE) invalidate()
     }
 
-    fun reset() { level = 0f; started = SystemClock.uptimeMillis(); invalidate() }
+    fun reset() { level = 0f; started = SystemClock.uptimeMillis(); if (visibility == VISIBLE) invalidate() }
 
     override fun onDraw(canvas: Canvas) {
         val unit = (width - 2 * inset) / 24f
@@ -77,7 +83,14 @@ class BudgieView(context: Context) : View(context) {
         }
         canvas.restore()
 
-        if (moving) postInvalidateOnAnimation()
+        if (moving && visibility == VISIBLE) {
+            val delay = when (mode) {
+                Mode.SING -> 0L
+                Mode.BOB -> nextFrameDelayMs(t, BOB_MS, BOB)
+                Mode.FLAP -> nextFrameDelayMs(t, FLAP_MS, FLAP)
+            }
+            if (delay > 0L) postInvalidateDelayed(delay) else postInvalidateOnAnimation()
+        }
     }
 
     /** The bird turns about its feet, lifting its head with the voice; the perch stays put. */
@@ -244,10 +257,23 @@ class BudgieView(context: Context) : View(context) {
             val f = (t % period) / period.toFloat()
             var i = 0
             while (i + 2 < frames.size && frames[i + 2] < f) i += 2
-            val (f0, a0, f1, a1) = listOf(frames[i], frames[i + 1], frames[i + 2], frames[i + 3])
+            val f0 = frames[i]
+            val a0 = frames[i + 1]
+            val f1 = frames[i + 2]
+            val a1 = frames[i + 3]
             val x = if (f1 > f0) ((f - f0) / (f1 - f0)).coerceIn(0f, 1f) else 0f
             val eased = x * x * (3 - 2 * x)
             return a0 + (a1 - a0) * eased
+        }
+
+        /** Return milliseconds until the next angle change, or 0 during motion. */
+        internal fun nextFrameDelayMs(t: Long, period: Long, frames: FloatArray): Long {
+            val pos = t % period
+            val f = pos / period.toFloat()
+            var i = 0
+            while (i + 2 < frames.size && frames[i + 2] <= f) i += 2
+            if (i + 3 >= frames.size || frames[i + 1] != frames[i + 3]) return 0L
+            return ((frames[i + 2] * period).toLong() - pos).coerceAtLeast(1L)
         }
     }
 }

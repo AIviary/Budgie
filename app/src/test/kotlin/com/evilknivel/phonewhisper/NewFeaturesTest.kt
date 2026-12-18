@@ -1,5 +1,9 @@
 package com.evilknivel.phonewhisper
 
+import android.content.ComponentCallbacks2
+import com.evilknivel.phonewhisper.Prefs.idleTimerMode
+import com.evilknivel.phonewhisper.Prefs.lazyModelLoad
+import com.evilknivel.phonewhisper.Prefs.releaseOnScreenOff
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
@@ -219,5 +223,38 @@ class CleanupModeTest {
         val target = FakePrefs("api_key" to "k").transcriptionTarget()
         assertEquals(emptyList<String>(), missingSetup(true, AccessibilityState.RUNNING, false, false, target, false, noKey))
         assertEquals(listOf("OpenAI API key for cleanup"), missingSetup(true, AccessibilityState.RUNNING, false, false, target, true, noKey))
+    }
+}
+
+class IdleAndMemoryTest {
+    @Test fun `nextFrameDelayMs returns 0 during motion and sleeps during rest`() {
+        val frames = floatArrayOf(0f, 0f, 0.5f, -8f, 0.7f, 0f, 1f, 0f)
+        assertEquals(0L, BudgieView.nextFrameDelayMs(0L, 1000L, frames))
+        assertEquals(0L, BudgieView.nextFrameDelayMs(250L, 1000L, frames))
+        assertEquals(300L, BudgieView.nextFrameDelayMs(700L, 1000L, frames))
+        assertEquals(100L, BudgieView.nextFrameDelayMs(1900L, 1000L, frames))
+    }
+
+    @Suppress("DEPRECATION")
+    @Test fun `shouldTrimModels ignores UI hidden and trims on real pressure`() {
+        assertFalse(shouldTrimModels(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN))
+        assertFalse(shouldTrimModels(ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE))
+        assertTrue(shouldTrimModels(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW))
+        assertTrue(shouldTrimModels(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL))
+        assertTrue(shouldTrimModels(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND))
+        assertTrue(shouldTrimModels(ComponentCallbacks2.TRIM_MEMORY_COMPLETE))
+    }
+
+    @Test fun `idle timer and model release prefs keep fast defaults`() {
+        val empty = FakePrefs()
+        assertEquals(Prefs.IDLE_TIMER_AWAKE, empty.idleTimerMode())
+        assertFalse(empty.releaseOnScreenOff())
+        assertFalse(empty.lazyModelLoad())
+
+        assertEquals(Prefs.IDLE_TIMER_AWAKE, FakePrefs(Prefs.IDLE_TIMER_MODE to "unknown").idleTimerMode())
+        assertEquals(Prefs.IDLE_TIMER_ELAPSED, FakePrefs(Prefs.IDLE_TIMER_MODE to Prefs.IDLE_TIMER_ELAPSED).idleTimerMode())
+        assertEquals(Prefs.IDLE_TIMER_WAKEUP, FakePrefs(Prefs.IDLE_TIMER_MODE to Prefs.IDLE_TIMER_WAKEUP).idleTimerMode())
+        assertTrue(FakePrefs(Prefs.RELEASE_ON_SCREEN_OFF to true).releaseOnScreenOff())
+        assertTrue(FakePrefs(Prefs.LAZY_MODEL_LOAD to true).lazyModelLoad())
     }
 }

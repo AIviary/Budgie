@@ -94,4 +94,22 @@ class TypingSignalsTest {
         assertFalse(shouldShowButton(onlyWhileTyping = true, busy = false, locked = false, typing = false))
         assertTrue(shouldShowButton(onlyWhileTyping = false, busy = false, locked = false, typing = false))
     }
+
+    @Test fun `needsImeVisibility is true only when imeVisible can change isTyping`() {
+        val h = hooked()
+        assertFalse(h.needsImeVisibility(own))
+        h.onStartInput("com.slack", text)
+        assertFalse(h.needsImeVisibility(own))
+        h.onStartInput(own, InputType.TYPE_NULL)
+        assertFalse(h.needsImeVisibility(own))
+        h.onStartInput("com.bank", password)
+        assertFalse(h.needsImeVisibility(own))
+        h.onStartInput("com.termux", InputType.TYPE_NULL)
+        assertTrue(h.needsImeVisibility(own))
+
+        val legacy = TypingSignals()
+        assertTrue(legacy.needsImeVisibility(own))
+        legacy.onStartInput("com.slack", text)
+        assertFalse(legacy.needsImeVisibility(own))
+    }
 }

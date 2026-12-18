@@ -26,7 +26,7 @@ class LiveSegmenter(
     }
 
     private val lock = Any()
-    private var audio = FloatArray(16000 * 30)
+    private var audio = FloatArray(SAMPLE_RATE * 4)
     private var size = 0
     private val planner = PartPlanner((MIN_PART_S * SAMPLE_RATE).toInt())
     private val parts = mutableListOf<Future<String?>>()
@@ -76,6 +76,8 @@ class LiveSegmenter(
 
     private fun close() {
         closed = true
+        audio = FloatArray(0)
+        size = 0
         vad.release()
     }
 

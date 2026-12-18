@@ -14,6 +14,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -59,6 +60,9 @@ abstract class SettingsScreen : AppCompatActivity() {
     private var pageScroll: NestedScrollView? = null
     private var titleExpanded = true
     private var groups: List<View?> = emptyList()
+    private var observedRoot: View? = null
+    private var preDrawListener: ViewTreeObserver.OnPreDrawListener? = null
+    private var focusChangeListener: ViewTreeObserver.OnGlobalFocusChangeListener? = null
 
     /** The main screen is the app's root and has no back arrow. */
     protected open val showsBackArrow = true
@@ -66,6 +70,23 @@ abstract class SettingsScreen : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+    }
+
+    override fun onDestroy() {
+        detachTreeListeners()
+        super.onDestroy()
+    }
+
+    private fun detachTreeListeners() {
+        val observer = observedRoot?.viewTreeObserver?.takeIf { it.isAlive }
+            ?: window?.decorView?.viewTreeObserver?.takeIf { it.isAlive }
+        if (observer != null) {
+            preDrawListener?.let { observer.removeOnPreDrawListener(it) }
+            focusChangeListener?.let { observer.removeOnGlobalFocusChangeListener(it) }
+        }
+        observedRoot = null
+        preDrawListener = null
+        focusChangeListener = null
     }
 
     /**
@@ -76,6 +97,7 @@ abstract class SettingsScreen : AppCompatActivity() {
     protected fun setScreen(
         title: String, bottomBar: View? = null, keepPosition: Boolean = false, content: LinearLayout.() -> Unit,
     ) {
+        detachTreeListeners()
         refreshers.clear()
         val keptScroll = if (keepPosition) pageScroll?.scrollY ?: 0 else 0
         val keptExpanded = !keepPosition || titleExpanded
@@ -85,7 +107,10 @@ abstract class SettingsScreen : AppCompatActivity() {
         root.content()
         page = root
         groups = emptyList()
-        root.viewTreeObserver.addOnPreDrawListener { regroup(); true }
+        val onPreDraw = ViewTreeObserver.OnPreDrawListener { regroup(); true }
+        observedRoot = root
+        preDrawListener = onPreDraw
+        root.viewTreeObserver.addOnPreDrawListener(onPreDraw)
 
         val scroll = NestedScrollView(this).apply {
             clipToPadding = false
@@ -155,10 +180,12 @@ abstract class SettingsScreen : AppCompatActivity() {
             }
             WindowInsetsCompat.CONSUMED
         }
-        // Moving to another field while the keyboard is open.
-        root.viewTreeObserver.addOnGlobalFocusChangeListener { _, _ ->
+        // Move the focused field above the keyboard when focus changes.
+        val onFocus = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
             if (keyboardOpen) scroll.post { revealFocusedField(appBar, scroll) }
         }
+        focusChangeListener = onFocus
+        root.viewTreeObserver.addOnGlobalFocusChangeListener(onFocus)
         setContentView(frame)
     }
 

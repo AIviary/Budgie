@@ -16,28 +16,50 @@ class EdgeGlowView(context: Context) : View(context) {
     private val paint = Paint()
     private var color = 0xFFEF4444.toInt()
     private var level = 0f
+    private var topShader: LinearGradient? = null
+    private var bottomShader: LinearGradient? = null
+    private var leftShader: LinearGradient? = null
+    private var rightShader: LinearGradient? = null
+    private var shaderW = 0f
+    private var shaderH = 0f
+    private var shaderRgb = -1
 
-    fun setColor(value: Int) { color = value; invalidate() }
+    fun setColor(value: Int) {
+        if (color == value) return
+        color = value
+        if (visibility == VISIBLE) invalidate()
+    }
 
     fun setLevel(value: Float) {
-        level = value.coerceIn(0f, 1f)
-        invalidate()
+        val clamped = value.coerceIn(0f, 1f)
+        if (level == clamped) return
+        level = clamped
+        if (visibility == VISIBLE) invalidate()
+    }
+
+    private fun ensureShaders(w: Float, h: Float) {
+        val rgb = color and 0x00FFFFFF
+        if (topShader != null && w == shaderW && h == shaderH && rgb == shaderRgb) return
+        shaderW = w
+        shaderH = h
+        shaderRgb = rgb
+        val solid = rgb or (0xFF shl 24)
+        topShader = LinearGradient(0f, 0f, 0f, thickness, solid, rgb, Shader.TileMode.CLAMP)
+        bottomShader = LinearGradient(0f, h, 0f, h - thickness, solid, rgb, Shader.TileMode.CLAMP)
+        leftShader = LinearGradient(0f, 0f, thickness, 0f, solid, rgb, Shader.TileMode.CLAMP)
+        rightShader = LinearGradient(w, 0f, w - thickness, 0f, solid, rgb, Shader.TileMode.CLAMP)
     }
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
-        // Base glow plus a little more with the voice, so it is never invisible during pauses.
-        val alpha = (140 + 115 * level).toInt().coerceIn(0, 255)
-        val solid = (color and 0x00FFFFFF) or (alpha shl 24)
-        val clear = color and 0x00FFFFFF
-        fun edge(x0: Float, y0: Float, x1: Float, y1: Float, l: Float, t: Float, r: Float, b: Float) {
-            paint.shader = LinearGradient(x0, y0, x1, y1, solid, clear, Shader.TileMode.CLAMP)
-            canvas.drawRect(l, t, r, b, paint)
-        }
-        edge(0f, 0f, 0f, thickness, 0f, 0f, w, thickness)                  // top
-        edge(0f, h, 0f, h - thickness, 0f, h - thickness, w, h)            // bottom
-        edge(0f, 0f, thickness, 0f, 0f, 0f, thickness, h)                  // left
-        edge(w, 0f, w - thickness, 0f, w - thickness, 0f, w, h)            // right
+        if (w <= 0f || h <= 0f) return
+        ensureShaders(w, h)
+        // Base glow plus extra alpha with voice level, so pauses stay visible.
+        paint.alpha = (140 + 115 * level).toInt().coerceIn(0, 255)
+        paint.shader = topShader; canvas.drawRect(0f, 0f, w, thickness, paint)
+        paint.shader = bottomShader; canvas.drawRect(0f, h - thickness, w, h, paint)
+        paint.shader = leftShader; canvas.drawRect(0f, 0f, thickness, h, paint)
+        paint.shader = rightShader; canvas.drawRect(w - thickness, 0f, w, h, paint)
     }
 }

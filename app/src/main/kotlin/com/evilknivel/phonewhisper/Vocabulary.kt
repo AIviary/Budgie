@@ -68,8 +68,12 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
 
         val EMPTY = Vocabulary(emptyList())
 
+        private val WHITESPACE = Regex("\\s+")
+        @Volatile private var cached: Pair<String, Vocabulary>? = null
+
         fun parse(text: String?): Vocabulary {
             if (text.isNullOrBlank()) return EMPTY
+            cached?.let { if (it.first == text) return it.second }
             val entries = text.lineSequence()
                 .map { it.trim() }
                 .filter { it.isNotEmpty() && !it.startsWith("#") }
@@ -84,7 +88,7 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
                 }
                 .take(MAX_ENTRIES)
                 .toList()
-            return Vocabulary(entries)
+            return Vocabulary(entries).also { cached = text to it }
         }
 
         /**
@@ -94,6 +98,6 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
         fun enforcesCase(term: String): Boolean =
             term.drop(1).any { it.isUpperCase() } || term.any { it.isDigit() }
 
-        private fun key(spelling: String) = spelling.trim().split(Regex("\\s+")).joinToString(" ").lowercase(Locale.ROOT)
+        private fun key(spelling: String) = spelling.trim().split(WHITESPACE).joinToString(" ").lowercase(Locale.ROOT)
     }
 }
