@@ -2,6 +2,9 @@ package com.evilknivel.phonewhisper
 
 import org.junit.Assert.*
 import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 class AudioTest {
     @Test fun `PCM16 converts to floats and back`() {
@@ -24,5 +27,92 @@ class AudioTest {
     @Test fun `seconds become samples`() {
         assertEquals(4800, Audio.samples(Audio.PAD_S))
         assertEquals(16000, Audio.samples(1f))
+    }
+
+    private fun sine(hz: Float, amplitude: Float, seconds: Float = 1f) =
+        FloatArray(Audio.samples(seconds)) { amplitude * sin(2 * PI * hz * it / Audio.SAMPLE_RATE).toFloat() }
+
+    private fun rms(samples: FloatArray, from: Int = 0): Double {
+        var sum = 0.0
+        for (i in from until samples.size) sum += samples[i].toDouble() * samples[i]
+        return sqrt(sum / (samples.size - from))
+    }
+
+    /** [samples] through a fresh [Audio.HighPass] as PCM16; the first 0.1 s (the filter settling) is left out by callers. */
+    private fun highPass(samples: FloatArray): FloatArray {
+        val pcm = Audio.floatsToPcm(samples)
+        Audio.HighPass().process(pcm)
+        return Audio.pcmToFloats(pcm)
+    }
+
+    private val settled = Audio.samples(0.1f)
+
+    @Test fun `the high-pass filter removes a DC offset`() {
+        val out = highPass(FloatArray(Audio.SAMPLE_RATE) { 0.3f })
+        assertTrue(rms(out, settled) < 0.001)
+    }
+
+    @Test fun `the high-pass filter cuts rumble below the voice`() {
+        val input = sine(20f, 0.5f)
+        assertTrue(rms(highPass(input), settled) < rms(input, settled) * 0.1)
+    }
+
+    @Test fun `the high-pass filter keeps speech frequencies`() {
+        for (hz in listOf(200f, 1000f, 4000f)) {
+            val input = sine(hz, 0.5f)
+            assertEquals("$hz Hz", rms(input, settled), rms(highPass(input), settled), rms(input) * 0.03)
+        }
+    }
+
+    @Test fun `the high-pass filter gives the same result buffer by buffer`() {
+        val input = Audio.floatsToPcm(FloatArray(Audio.SAMPLE_RATE) { 0.2f + sine(50f, 0.3f)[it] })
+        val whole = input.copyOf().also { Audio.HighPass().process(it) }
+        val filter = Audio.HighPass()
+        val buffered = input.copyOf()
+        val buf = ByteArray(1280)
+        for (start in buffered.indices step buf.size) {
+            val n = minOf(buf.size, buffered.size - start)
+            buffered.copyInto(buf, 0, start, start + n)
+            filter.process(buf, n)
+            buf.copyInto(buffered, start, 0, n)
+        }
+        assertArrayEquals(whole, buffered)
+    }
+
+    @Test fun `normalizing brings quiet speech to the target level`() {
+        val samples = sine(300f, 0.02f)
+        val gain = Audio.normalize(samples)
+        assertEquals(Audio.TARGET_RMS / (0.02 / sqrt(2.0)), gain.toDouble(), 0.05)
+        assertEquals(Audio.TARGET_RMS.toDouble(), rms(samples), 0.002)
+    }
+
+    @Test fun `pauses don't count toward the level`() {
+        val speech = sine(300f, 0.02f)
+        val withPauses = FloatArray(speech.size * 3).also { speech.copyInto(it, speech.size) }
+        assertEquals(Audio.normalize(speech.copyOf()), Audio.normalize(withPauses), 0.01f)
+    }
+
+    @Test fun `a loud recording is turned down`() {
+        val samples = sine(300f, 0.5f)
+        assertTrue(Audio.normalize(samples) < 1f)
+        assertEquals(Audio.TARGET_RMS.toDouble(), rms(samples), 0.002)
+    }
+
+    @Test fun `the gain is capped so near-silence isn't blown up`() {
+        assertEquals(Audio.MAX_GAIN, Audio.normalize(sine(300f, 0.001f)), 0f)
+    }
+
+    @Test fun `peaks stay below the ceiling`() {
+        val samples = sine(300f, 0.02f).also { it[100] = 0.5f }
+        val gain = Audio.normalize(samples)
+        assertEquals(Audio.PEAK_CEILING / 0.5f, gain, 0.001f)
+        assertTrue(samples.all { kotlin.math.abs(it) <= Audio.PEAK_CEILING + 1e-6f })
+    }
+
+    @Test fun `silence and empty audio are left alone`() {
+        val silence = FloatArray(Audio.SAMPLE_RATE)
+        assertEquals(1f, Audio.normalize(silence), 0f)
+        assertTrue(silence.all { it == 0f })
+        assertEquals(1f, Audio.normalize(FloatArray(0)), 0f)
     }
 }
