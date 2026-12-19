@@ -84,13 +84,13 @@ class ModelDownloaderTest {
         withTempDir { tmp ->
             val archive = File(tmp, "m.tar.bz2")
             writeTarBz2(archive, mapOf(
-                "./mymodel/tokens.txt" to "a",
-                "./mymodel/model.int8.onnx" to "x",
+                "./$CTC/tokens.txt" to "a",
+                "./$CTC/model.int8.onnx" to "x",
             ))
             val staging = File(tmp, "staging")
-            val target = File(tmp, "models/mymodel")
+            val target = File(tmp, "models/$CTC")
             ModelDownloader.extractTarBz2(archive, staging)
-            ModelDownloader.installArchive(staging, "mymodel", target)
+            ModelDownloader.installArchive(staging, CTC, target)
 
             assertTrue(File(target, ModelDownloader.INSTALLED_MARKER).exists())
             assertEquals("a", File(target, "tokens.txt").readText())
@@ -111,7 +111,7 @@ class ModelDownloaderTest {
     }
 
     @Test fun `reserve prevents duplicate reservations until canceled`() {
-        val model = Model("Test Model", "sherpa-onnx-test-reserve", 10, "★", "en")
+        val model = Model("Test Model", "sherpa-onnx-test-reserve", 10, "★", "en", family = ModelFamily.WHISPER)
         try {
             assertTrue(ModelDownloader.reserve(model))
             assertFalse(ModelDownloader.reserve(model))
@@ -127,8 +127,8 @@ class ModelDownloaderTest {
     }
 
     @Test fun `summarizeDownloads handles empty, single, and concurrent states`() {
-        val m1 = Model("Model A", "a", 10, "★", "en")
-        val m2 = Model("Model B", "b", 10, "★", "en")
+        val m1 = Model("Model A", "a", 10, "★", "en", family = ModelFamily.WHISPER)
+        val m2 = Model("Model B", "b", 10, "★", "en", family = ModelFamily.WHISPER)
         val catalog = listOf(m1, m2)
 
         assertNull(summarizeDownloads(emptyMap(), catalog))
@@ -170,5 +170,10 @@ class ModelDownloaderTest {
                 tar.closeArchiveEntry()
             }
         }
+    }
+
+    private companion object {
+        /** The catalog's Parakeet 110M: one model.int8.onnx plus tokens.txt. */
+        const val CTC = "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8"
     }
 }

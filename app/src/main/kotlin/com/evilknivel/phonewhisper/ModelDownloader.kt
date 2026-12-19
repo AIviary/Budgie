@@ -32,14 +32,20 @@ data class Model(
     val files: List<ModelFile> = emptyList(),
     /** SHA-256 of `<archive>.tar.bz2`, for models without [files]. */
     val archiveSha256: String? = null,
+    /** How sherpa-onnx loads it; an installed catalog model is configured by this, not by guessing. */
+    val family: ModelFamily,
 )
+
+/** The model kinds Budgie can configure (see [LocalTranscriber.detectModelConfig]). */
+enum class ModelFamily { NEMO_CTC, NEMO_TRANSDUCER, WHISPER, MOONSHINE }
 
 private const val HF = "https://huggingface.co"
 
 val MODEL_CATALOG = listOf(
     Model("Parakeet 110M", "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8",
         132, "★★★ Best value", "English only", recommended = true,
-        archiveSha256 = "17f945007b52ccd8b7200ffc7c5652e9e8e961dfdf479cefcabd06cf5703630b"),
+        archiveSha256 = "17f945007b52ccd8b7200ffc7c5652e9e8e961dfdf479cefcabd06cf5703630b",
+        family = ModelFamily.NEMO_CTC),
     Model("Moonshine Tiny", "sherpa-onnx-moonshine-tiny-en-int8",
         124, "★★☆ Fast", "English only",
         baseUrl = "$HF/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/bf2b762c076d8ea61e2af0b3851c9564fb77552e",
@@ -49,7 +55,8 @@ val MODEL_CATALOG = listOf(
             ModelFile("uncached_decode.int8.onnx", 53_216_096, "216737000dd5881a17aa043f6bbd286add33e4c3b0ae257153e2ec15438bdc41"),
             ModelFile("cached_decode.int8.onnx", 45_264_830, "2aff28bba6a03d8dcf5c9feac45462629bae37317442299f28115ad09da773f6"),
             ModelFile("tokens.txt", 436_688, "1165c2aeb9f72f457a83be2d459a09054f27490acd9b41bd43794dfd25e296ea"),
-        )),
+        ),
+        family = ModelFamily.MOONSHINE),
     Model("Whisper Base", "sherpa-onnx-whisper-base",
         161, "★★★ Many languages", "99 languages",
         baseUrl = "$HF/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc",
@@ -57,7 +64,8 @@ val MODEL_CATALOG = listOf(
             ModelFile("base-encoder.int8.onnx", 29_120_534, "0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11"),
             ModelFile("base-decoder.int8.onnx", 130_672_026, "9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d"),
             ModelFile("base-tokens.txt", 816_730, "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"),
-        )),
+        ),
+        family = ModelFamily.WHISPER),
     Model("Whisper Small", "sherpa-onnx-whisper-small",
         375, "★★★★ Many languages", "99 languages",
         baseUrl = "$HF/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309",
@@ -65,7 +73,8 @@ val MODEL_CATALOG = listOf(
             ModelFile("small-encoder.int8.onnx", 112_442_483, "4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9"),
             ModelFile("small-decoder.int8.onnx", 262_226_114, "acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee"),
             ModelFile("small-tokens.txt", 816_730, "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"),
-        )),
+        ),
+        family = ModelFamily.WHISPER),
     Model("Parakeet 0.6B", "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
         671, "★★★★ Best quality", "25 European languages incl. German",
         baseUrl = "$HF/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78",
@@ -74,7 +83,8 @@ val MODEL_CATALOG = listOf(
             ModelFile("decoder.int8.onnx", 11_845_275, "179e50c43d1a9de79c8a24149a2f9bac6eb5981823f2a2ed88d655b24248db4e"),
             ModelFile("joiner.int8.onnx", 6_355_277, "3164c13fc2821009440d20fcb5fdc78bff28b4db2f8d0f0b329101719c0948b3"),
             ModelFile("tokens.txt", 93_939, "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"),
-        )),
+        ),
+        family = ModelFamily.NEMO_TRANSDUCER),
     Model("Parakeet Ultra", "sherpa-onnx-parakeet-ultra-int8",
         630, "★★★★★ Most accurate", "25 European languages incl. German",
         baseUrl = "$HF/mldecode/parakeet-ultra-onnx-int8/resolve/3282a6e32885b431c1543d58c7710e6e3412eac0",
@@ -83,7 +93,8 @@ val MODEL_CATALOG = listOf(
             ModelFile("decoder.int8.onnx", 12_257_685, "0ba8ace2de04bb2d9a6b20ed2d67138c23df4a385f268438df0ff200502de77a"),
             ModelFile("joiner.int8.onnx", 5_281_747, "20ae4350c2484ba607d94f08ef25ae3ead762d8aaf70753758ffcc504e255ebb"),
             ModelFile("tokens.txt", 93_939, "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"),
-        )),
+        ),
+        family = ModelFamily.NEMO_TRANSDUCER),
     // Replaced by the multilingual Whisper Base; listed only while still installed.
     Model("Whisper Base (English, older)", "sherpa-onnx-whisper-base.en",
         161, "★★★", "English only", legacy = true,
@@ -92,7 +103,8 @@ val MODEL_CATALOG = listOf(
             ModelFile("base.en-encoder.int8.onnx", 29_120_534, "ef6b936f4c9b1d90a3b68634b60c4ed8576b26172b33c2535ec0e933c9edb823"),
             ModelFile("base.en-decoder.int8.onnx", 130_669_978, "f7162ad6db2dbef16cfaeaa7f945b9d7dd9c1b8d472f6aca82f2273d185e4d41"),
             ModelFile("base.en-tokens.txt", 835_554, "306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930"),
-        )),
+        ),
+        family = ModelFamily.WHISPER),
 )
 
 sealed class DownloadState {

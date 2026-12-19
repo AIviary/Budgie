@@ -88,22 +88,6 @@ class InsertTextTest {
     }
 }
 
-class SilenceTrimmerTest {
-    @Test fun `pads, clamps and merges speech ranges`() {
-        assertEquals(
-            listOf(0..35, 60..90),
-            SilenceTrimmer.speechRanges(listOf(70..80, 5..20, 15..25), total = 100, pad = 10)
-        )
-        assertEquals(emptyList<IntRange>(), SilenceTrimmer.speechRanges(emptyList(), 100, 10))
-    }
-
-    @Test fun `joins ranges with a gap of silence`() {
-        val samples = FloatArray(10) { it.toFloat() }
-        val joined = SilenceTrimmer.joinRanges(samples, listOf(1..2, 7..8), gap = 3)
-        assertArrayEquals(floatArrayOf(1f, 2f, 0f, 0f, 0f, 7f, 8f), joined, 0f)
-    }
-}
-
 class PromptMigrationTest {
     @Test fun `old preset versions become the current presets`() {
         val oldDev = javaClass.classLoader!!.getResource("legacy_dev_prompt.txt")!!.readText()
@@ -143,24 +127,20 @@ class CatalogTest {
         }
     }
 
-    @Test fun `prune keeps only the files the recognizer loads`() {
-        val dir = Files.createTempDirectory("model").toFile()
-        try {
-            listOf("base.en-encoder.onnx", "base.en-encoder.int8.onnx", "base.en-decoder.onnx",
-                "base.en-decoder.int8.onnx", "base.en-tokens.txt", ModelDownloader.INSTALLED_MARKER)
-                .forEach { File(dir, it).writeText("x") }
-            File(dir, "test_wavs").mkdirs()
-            File(dir, "test_wavs/0.wav").writeText("x")
+    @Test fun `prune keeps only the files the recognizer loads`() = TestModels.withDir(
+        "sherpa-onnx-whisper-base.en",
+        listOf("base.en-encoder.onnx", "base.en-encoder.int8.onnx", "base.en-decoder.onnx",
+            "base.en-decoder.int8.onnx", "base.en-tokens.txt", ModelDownloader.INSTALLED_MARKER),
+    ) { dir ->
+        File(dir, "test_wavs").mkdirs()
+        File(dir, "test_wavs/0.wav").writeText("x")
 
-            ModelDownloader.pruneUnusedFiles(dir)
+        ModelDownloader.pruneUnusedFiles(dir)
 
-            assertEquals(
-                setOf("base.en-encoder.int8.onnx", "base.en-decoder.int8.onnx", "base.en-tokens.txt", ModelDownloader.INSTALLED_MARKER),
-                dir.list()!!.toSet()
-            )
-        } finally {
-            dir.deleteRecursively()
-        }
+        assertEquals(
+            setOf("base.en-encoder.int8.onnx", "base.en-decoder.int8.onnx", "base.en-tokens.txt", ModelDownloader.INSTALLED_MARKER),
+            dir.list()!!.toSet()
+        )
     }
 }
 
@@ -189,15 +169,11 @@ class LanguageTest {
     }
 
     @Test fun `whisper transcribes in the chosen or detected language instead of translating`() {
-        val dir = Files.createTempDirectory("model").toFile()
-        try {
-            listOf("small-encoder.int8.onnx", "small-decoder.int8.onnx", "small-tokens.txt").forEach { File(dir, it).writeText("x") }
+        TestModels.withDir("sherpa-onnx-whisper-small", listOf("small-encoder.int8.onnx", "small-decoder.int8.onnx", "small-tokens.txt")) { dir ->
             val auto = LocalTranscriber.detectModelConfig(dir, 2)!!.modelConfig.whisper
             assertEquals("", auto.language)
             assertEquals("transcribe", auto.task)
             assertEquals("de", LocalTranscriber.detectModelConfig(dir, 2, "de")!!.modelConfig.whisper.language)
-        } finally {
-            dir.deleteRecursively()
         }
     }
 

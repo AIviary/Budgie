@@ -82,7 +82,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         /** Called on the main thread when the service starts or stops; MainActivity uses it to refresh its status. */
         var onRunningChanged: (() -> Unit)? = null
         private const val TAG = "PhoneWhisper"
-        private const val SAMPLE_RATE = 16000
         private const val BTN_DP = 44
         private const val PAD_DP = 8
         private const val MARGIN_DP = 8
@@ -124,7 +123,11 @@ class WhisperAccessibilityService : AccessibilityService() {
     @Volatile private var activeSessionId = 0L
 
     private val sessionLock = Any()
-    private fun advanceSession(): Long = synchronized(sessionLock) { nextSessionId.incrementAndGet().also { activeSessionId = it } }
+    private fun advanceSession(): Long = synchronized(sessionLock) {
+        // Each dictation and each retry may try a model that failed to load once more.
+        failedLoad = null
+        nextSessionId.incrementAndGet().also { activeSessionId = it }
+    }
     private fun isSessionActive(sessionId: Long): Boolean = !destroyed && activeSessionId == sessionId
 
     /** What the dictation in TRANSCRIBING can be retried from, with its session ID; see [stopWaiting]. */
@@ -315,8 +318,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         when (key) {
             Prefs.OVERLAY_MODE -> handler.post { configureEvents(); requestEvaluate() }
             Prefs.IDLE_RELEASE_MINUTES, Prefs.IDLE_TIMER_MODE -> handler.post { scheduleIdleRelease() }
-            // Whisper takes the language at load time.
-            Prefs.LANGUAGE -> if (prefs().getBoolean("use_local", true)) reloadModel()
+            Prefs.LANGUAGE -> reloadWhisperForLanguage()
         }
     }
 
@@ -480,6 +482,8 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     fun reloadModel() {
         if (destroyed) return
+        // Asked for (a setting changed, or a model was downloaded again): try even a failed model.
+        failedLoad = null
         pendingLoads.incrementAndGet()
         val submitted = submitModelTask {
             try {
@@ -524,6 +528,18 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (!submitted) pendingLoads.decrementAndGet()
     }
 
+    /**
+     * Whisper takes the language at load time; the other models ignore it. Checked on the model
+     * thread, after any load already queued, and an unloaded model reads the new language when the
+     * next dictation loads it.
+     */
+    private fun reloadWhisperForLanguage() {
+        submitModelTask {
+            val loaded = localTranscriber
+            if (!destroyed && loaded != null && loaded.isWhisper && loaded.language != prefs().language()) reloadModel()
+        }
+    }
+
     private fun unloadModel() {
         synchronized(transcriberLock) {
             localTranscriber?.release()
@@ -538,11 +554,22 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** What failed to load in this session (model, threads, language); see [loadSelectedModel]. */
+    @Volatile private var failedLoad: Triple<String, Int, String>? = null
+
+    /**
+     * Load the selected model, or null. A load that failed isn't tried again with the same settings
+     * until the next dictation or retry ([advanceSession]): it can take seconds to fail, and the
+     * start and the end of a recording would both try it.
+     */
     private fun loadSelectedModel(): LocalTranscriber? {
         val available = LocalTranscriber.availableModels(this)
         val selected = prefs().getString("model_name", "").orEmpty()
         val name = selected.takeIf { it in available } ?: available.firstOrNull() ?: return null
-        return LocalTranscriber.create(File(LocalTranscriber.modelsDir(this), name), prefs().numThreads(), prefs().language())
+        val attempt = Triple(name, prefs().numThreads(), prefs().language())
+        if (attempt == failedLoad) return null
+        return LocalTranscriber.create(File(LocalTranscriber.modelsDir(this), name), attempt.second, attempt.third)
+            .also { failedLoad = if (it == null) attempt else null }
     }
 
     private fun cancelIdleRelease() {
@@ -1334,7 +1361,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
 
         val bufSize = AudioRecord.getMinBufferSize(
-            SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+            Audio.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
         )
         if (bufSize <= 0) { showFeedback("Microphone not available", 3000); return }
 
@@ -1344,7 +1371,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
         // Creating or starting the recorder fails when another app (or a call) holds the microphone.
         val recorder = try {
-            AudioRecord(source, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize)
+            AudioRecord(source, Audio.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize)
         } catch (_: SecurityException) { showFeedback("Audio permission denied", 3000); return }
         catch (e: IllegalArgumentException) { showFeedback("Microphone not available", 3000); return }
 
@@ -1381,7 +1408,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                         val n = recorder.read(buf, 0, buf.size)
                         if (n > 0) {
                             session.appendAudio(buf, n)
-                            segmenter?.feed(pcmToFloats(buf, n))
+                            segmenter?.feed(Audio.pcmToFloats(buf, n))
                             val now = System.currentTimeMillis()
                             if (now - lastLevelAt >= LEVEL_UPDATE_MS) {
                                 lastLevelAt = now
@@ -1423,7 +1450,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             try {
                 // Queued behind a model load, like a whole recording.
                 modelExecutor.submit<String?> {
-                    synchronized(transcriberLock) { localTranscriber?.transcribe(part, SAMPLE_RATE) }
+                    synchronized(transcriberLock) { localTranscriber?.transcribe(part, Audio.SAMPLE_RATE) }
                 }
             } catch (_: java.util.concurrent.RejectedExecutionException) {
                 java.util.concurrent.CompletableFuture.completedFuture(null)
@@ -1521,11 +1548,11 @@ class WhisperAccessibilityService : AccessibilityService() {
             transcribeApi(pcm, FloatArray(0), trimmed = false, sessionId = sessionId)
             return
         }
-        var samples = pcmToFloats(pcm)
+        var samples = Audio.pcmToFloats(pcm)
         if (trim) {
             val trimmed = trimSilence(samples)
             if (trimmed == null) { fail(pcm, "No speech detected", sessionId); return }
-            Log.i(TAG, "Trimmed silence: ${samples.size / SAMPLE_RATE}s -> ${trimmed.size / SAMPLE_RATE}s")
+            Log.i(TAG, "Trimmed silence: ${samples.size / Audio.SAMPLE_RATE}s -> ${trimmed.size / Audio.SAMPLE_RATE}s")
             samples = trimmed
         }
         if (!isSessionActive(sessionId)) return
@@ -1554,9 +1581,9 @@ class WhisperAccessibilityService : AccessibilityService() {
             val text = synchronized(transcriberLock) {
                 val transcriber = localTranscriber ?: return fail(pcm, "Could not load the local model", sessionId)
                 val t0 = System.currentTimeMillis()
-                transcriber.transcribe(samples, SAMPLE_RATE).also {
+                transcriber.transcribe(samples, Audio.SAMPLE_RATE).also {
                     val ms = System.currentTimeMillis() - t0
-                    Log.i(TAG, "Local transcription: ${ms}ms, ${samples.size / SAMPLE_RATE}s audio")
+                    Log.i(TAG, "Local transcription: ${ms}ms, ${samples.size / Audio.SAMPLE_RATE}s audio")
                 }
             }
             handleTranscriptionResult(text, sessionId = sessionId)
@@ -1582,28 +1609,31 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     private fun translateWithWhisper(pcm: ByteArray, samples: FloatArray, sessionId: Long) {
         if (!isSessionActive(sessionId)) return
+        var swapped = false
         try {
             val text = synchronized(transcriberLock) {
                 localTranscriber?.takeIf { it.canTranslateToEnglish }
-                    ?.let { return@synchronized it.transcribe(samples, SAMPLE_RATE, translateToEnglish = true) }
+                    ?.let { return@synchronized it.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true) }
                 val name = LocalTranscriber.whisperTranslators(this).firstOrNull()
                     ?: return fail(pcm, "No Whisper model for offline translation", sessionId)
-                localTranscriber?.release()
-                localTranscriber = null
+                swapped = true
+                unloadModel()
                 if (!isSessionActive(sessionId)) return
                 val whisper = LocalTranscriber.create(File(LocalTranscriber.modelsDir(this), name), prefs().numThreads(), prefs().language())
                     ?: return fail(pcm, "Could not load Whisper for translation", sessionId)
                 try {
-                    whisper.transcribe(samples, SAMPLE_RATE, translateToEnglish = true)
+                    whisper.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true)
                 } finally {
                     whisper.release()
-                    if (!destroyed && prefs().getBoolean("use_local", true)) localTranscriber = loadSelectedModel()
                 }
             }
             handleTranscriptionResult(text, translated = true, sessionId = sessionId)
         } catch (e: Exception) {
             Log.e(TAG, "Whisper translation failed", e)
             fail(pcm, ErrorMessages.local(e.message), sessionId)
+        } finally {
+            // Queued after this task, so the text is inserted before the selected model loads again.
+            if (swapped) ensureModelLoaded()
         }
     }
 
@@ -1614,7 +1644,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             fail(pcm, "Set the $missing in Budgie", sessionId); return
         }
 
-        val wav = WavWriter.encode(if (trimmed) floatsToPcm(samples) else pcm)
+        val wav = WavWriter.encode(if (trimmed) Audio.floatsToPcm(samples) else pcm)
         val handle = startNetworkStep(sessionId, TranscriberClient.callTimeoutMs(wav.size))
         TranscriberClient.transcribe(wav, target, prefs().language(), handle) { result ->
             if (!isSessionActive(sessionId)) return@transcribe
@@ -1635,26 +1665,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         // Without a working VAD the recording is used as is.
         silenceTrimmer?.trim(samples) ?: if (trimmerFailed) samples else null
-    }
-
-    private fun pcmToFloats(pcm: ByteArray, length: Int = pcm.size): FloatArray {
-        val samples = FloatArray(length / 2)
-        for (i in samples.indices) {
-            val lo = pcm[i * 2].toInt() and 0xFF
-            val hi = pcm[i * 2 + 1].toInt()
-            samples[i] = ((hi shl 8) or lo).toShort().toFloat() / 32768f
-        }
-        return samples
-    }
-
-    private fun floatsToPcm(samples: FloatArray): ByteArray {
-        val out = ByteArray(samples.size * 2)
-        for (i in samples.indices) {
-            val v = (samples[i] * 32768f).toInt().coerceIn(-32768, 32767)
-            out[i * 2] = (v and 0xFF).toByte()
-            out[i * 2 + 1] = (v shr 8 and 0xFF).toByte()
-        }
-        return out
     }
 
     /** Show [message]. With [pcm], the recording is kept and the button offers a retry. */

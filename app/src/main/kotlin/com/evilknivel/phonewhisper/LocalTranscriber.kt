@@ -20,6 +20,9 @@ class LocalTranscriber private constructor(
     /** Whisper reads at most 30 s at a time; longer audio is decoded in [WhisperChunks]. */
     val isWhisper get() = config.modelConfig.whisper.encoder.isNotEmpty()
 
+    /** The language Whisper was loaded with ("" = detect); the other models ignore it. */
+    val language get() = config.modelConfig.whisper.language
+
     /**
      * Transcribe raw PCM float samples. Blocking — call from background thread. With
      * [translateToEnglish], a multilingual Whisper model translates instead of transcribing.
@@ -64,13 +67,26 @@ class LocalTranscriber private constructor(
 
         fun modelsDir(ctx: Context) = File(ctx.filesDir, "models")
 
+        /**
+         * What [scan] found, and the folders (name and modification time) it looked at. Adding or
+         * removing a model, or a file in one, changes a modification time, so the next call scans
+         * again; otherwise the folders aren't read again (that took a while on the main thread).
+         */
+        private class Scan(val key: List<Pair<String, Long>>, val models: List<String>, val translators: List<String>)
+        @Volatile private var lastScan: Scan? = null
+
+        private fun scan(ctx: Context): Scan {
+            val dirs = modelsDir(ctx).listFiles()?.filter { it.isDirectory }?.sortedBy { it.name }.orEmpty()
+            val key = dirs.map { it.name to it.lastModified() }
+            lastScan?.takeIf { it.key == key }?.let { return it }
+            val configs = dirs.mapNotNull { dir -> detectModelConfig(dir, 1)?.let { dir.name to it } }
+            val translators = configs.filter { isMultilingualWhisper(it.second) }.map { it.first }
+                .sortedByDescending { if (it.contains("small")) 1 else 0 }
+            return Scan(key, configs.map { it.first }, translators).also { lastScan = it }
+        }
+
         /** Model dir names under files/models/ that contain a recognizable model. */
-        fun availableModels(ctx: Context): List<String> =
-            modelsDir(ctx).listFiles()
-                ?.filter { it.isDirectory && hasModelFiles(it) }
-                ?.map { it.name }
-                ?.sorted()
-                ?: emptyList()
+        fun availableModels(ctx: Context): List<String> = scan(ctx).models
 
         fun hasModelFiles(dir: File) = detectModelConfig(dir, 1) != null
 
@@ -112,10 +128,7 @@ class LocalTranscriber private constructor(
         }
 
         /** Installed multilingual Whisper models, the larger (better translating) first. */
-        fun whisperTranslators(ctx: Context): List<String> =
-            availableModels(ctx)
-                .filter { name -> detectModelConfig(File(modelsDir(ctx), name), 1)?.let(::isMultilingualWhisper) == true }
-                .sortedByDescending { if (it.contains("small")) 1 else 0 }
+        fun whisperTranslators(ctx: Context): List<String> = scan(ctx).translators
 
         /** English-only Whisper models (`base.en`) cannot translate. */
         fun isMultilingualWhisper(config: OfflineRecognizerConfig): Boolean {
@@ -124,100 +137,95 @@ class LocalTranscriber private constructor(
             return encoder.isNotEmpty() && !file.name.contains(".en-") && file.parentFile?.name?.endsWith(".en") != true
         }
 
-        /** Auto-detect model type from files present in the directory. */
+        /**
+         * The recognizer config for the model in [dir], or null if Budgie doesn't know how to load
+         * it. The folder is listed once. A catalog model (the folder is named after its archive)
+         * is configured as its [Model.family] says. Any other folder, such as one copied over with
+         * `make push-model`, must match one of the known layouts exactly, and its `model_type`
+         * ([OnnxMetadata]) must say the same: SenseVoice, Paraformer and Moonshine v2, for example,
+         * share file names with these but need settings Budgie doesn't have, so they are refused
+         * instead of being loaded wrongly.
+         */
         fun detectModelConfig(dir: File, numThreads: Int, language: String = ""): OfflineRecognizerConfig? {
-            val p = dir.absolutePath
-            val tokens = findTokens(dir) ?: return null
-
-            // Moonshine (has preprocess.onnx)
-            if (File("$p/preprocess.onnx").exists()) {
-                return OfflineRecognizerConfig(
-                    modelConfig = OfflineModelConfig(
-                        moonshine = OfflineMoonshineModelConfig(
-                            preprocessor = "$p/preprocess.onnx",
-                            encoder = findFile(p, "encode") ?: return null,
-                            uncachedDecoder = findFile(p, "uncached_decode") ?: return null,
-                            cachedDecoder = findFile(p, "cached_decode") ?: return null,
-                        ),
-                        tokens = tokens,
-                        numThreads = numThreads,
-                    )
+            val names = dir.list()?.toList() ?: return null
+            val tokens = pickTokens(names) ?: return null
+            val family = MODEL_CATALOG.firstOrNull { it.archive == dir.name }?.family
+                ?: detectFamily(dir, names)
+                ?: return null
+            fun path(part: String) = pick(names, part)?.let { File(dir, it).absolutePath }
+            val modelConfig = when (family) {
+                ModelFamily.MOONSHINE -> OfflineModelConfig(
+                    moonshine = OfflineMoonshineModelConfig(
+                        preprocessor = path("preprocess") ?: return null,
+                        encoder = path("encode") ?: return null,
+                        uncachedDecoder = path("uncached_decode") ?: return null,
+                        cachedDecoder = path("cached_decode") ?: return null,
+                    ),
+                )
+                ModelFamily.WHISPER -> OfflineModelConfig(
+                    // sherpa-onnx defaults to language "en", which makes a multilingual Whisper
+                    // translate other languages into English. "" detects the language.
+                    whisper = OfflineWhisperModelConfig(
+                        encoder = path("encoder") ?: return null,
+                        decoder = path("decoder") ?: return null,
+                        language = language,
+                        task = "transcribe",
+                        // With the default 1000, Whisper Base drops the last sentence of a recording.
+                        tailPaddings = 2000,
+                    ),
+                    modelType = "whisper",
+                )
+                ModelFamily.NEMO_TRANSDUCER -> OfflineModelConfig(
+                    transducer = OfflineTransducerModelConfig(
+                        encoder = path("encoder") ?: return null,
+                        decoder = path("decoder") ?: return null,
+                        joiner = path("joiner") ?: return null,
+                    ),
+                    modelType = "nemo_transducer",
+                )
+                ModelFamily.NEMO_CTC -> OfflineModelConfig(
+                    nemo = OfflineNemoEncDecCtcModelConfig(model = path("model") ?: return null),
                 )
             }
+            return OfflineRecognizerConfig(
+                modelConfig = modelConfig.copy(tokens = File(dir, tokens).absolutePath, numThreads = numThreads),
+            )
+        }
 
-            // Whisper (has encoder + decoder, no joiner)
-            val encoder = findFile(p, "encoder")
-            val decoder = findFile(p, "decoder")
-            val joiner = findFile(p, "joiner")
-            if (encoder != null && decoder != null && joiner == null) {
-                return OfflineRecognizerConfig(
-                    modelConfig = OfflineModelConfig(
-                        // sherpa-onnx defaults to language "en", which makes a multilingual Whisper
-                        // translate other languages into English. "" detects the language.
-                        whisper = OfflineWhisperModelConfig(
-                            encoder = encoder,
-                            decoder = decoder,
-                            language = language,
-                            task = "transcribe",
-                            // With the default 1000, Whisper Base drops the last sentence of a recording.
-                            tailPaddings = 2000,
-                        ),
-                        tokens = tokens,
-                        numThreads = numThreads,
-                        modelType = "whisper",
-                    )
-                )
+        /** The family of a model folder that isn't from the catalog, or null if it is unknown. */
+        private fun detectFamily(dir: File, names: List<String>): ModelFamily? {
+            fun type(part: String) = pick(names, part)?.let { OnnxMetadata.modelType(File(dir, it)) }.orEmpty()
+            val encoder = pick(names, "encoder") != null
+            val decoder = pick(names, "decoder") != null
+            val family = when {
+                pick(names, "preprocess") != null -> ModelFamily.MOONSHINE
+                encoder && decoder && pick(names, "joiner") != null ->
+                    ModelFamily.NEMO_TRANSDUCER.takeIf { type("encoder").startsWith("EncDec") }
+                encoder && decoder -> ModelFamily.WHISPER.takeIf { type("encoder").startsWith("whisper") }
+                pick(names, "model") != null ->
+                    type("model").let { t -> ModelFamily.NEMO_CTC.takeIf { t.startsWith("EncDec") && "CTC" in t } }
+                else -> null
             }
-
-            // NeMo transducer / Parakeet TDT (has encoder + decoder + joiner)
-            if (encoder != null && decoder != null && joiner != null) {
-                return OfflineRecognizerConfig(
-                    modelConfig = OfflineModelConfig(
-                        transducer = OfflineTransducerModelConfig(
-                            encoder = encoder,
-                            decoder = decoder,
-                            joiner = joiner,
-                        ),
-                        tokens = tokens,
-                        numThreads = numThreads,
-                        modelType = "nemo_transducer",
-                    )
-                )
-            }
-
-            // NeMo CTC (single model.onnx / model.int8.onnx)
-            val ctcModel = findFile(p, "model")
-            if (ctcModel != null) {
-                return OfflineRecognizerConfig(
-                    modelConfig = OfflineModelConfig(
-                        nemo = OfflineNemoEncDecCtcModelConfig(model = ctcModel),
-                        tokens = tokens,
-                        numThreads = numThreads,
-                    )
-                )
-            }
-
-            return null
+            if (family == null) Log.w(TAG, "Unknown model layout in ${dir.name}: ${names.sorted()}")
+            return family
         }
 
         /** `tokens.txt`, or `<name>-tokens.txt` as in the sherpa-onnx Whisper archives. */
-        private fun findTokens(dir: File): String? =
-            dir.listFiles()
-                ?.filter { it.name == "tokens.txt" || it.name.endsWith("-tokens.txt") }
-                ?.minByOrNull { it.name.length }
-                ?.absolutePath
+        private fun pickTokens(names: List<String>): String? =
+            names.filter { it == "tokens.txt" || TOKENS.matches(it) }.minByOrNull { it.length }
+
+        private val TOKENS = Regex("^[\\w.-]+-tokens\\.txt$")
 
         /**
-         * Find first .onnx/.ort file named `<part>...` or `<name>-<part>...` (the Whisper archives
-         * use `base.en-encoder.int8.onnx`), preferring int8 quantized files.
+         * The file `<part>.onnx` or `<part>.int8.onnx` (or `.ort`), optionally with a `<name>-`
+         * prefix as in the Whisper archives (`base.en-encoder.int8.onnx`); int8 preferred. Nothing
+         * else matches, so `encoder-epoch-99-avg-1.onnx` or `encoder_model.ort` are not taken for
+         * an `encoder`.
          */
-        private fun findFile(dir: String, part: String): String? {
-            val files = File(dir).listFiles()
-                ?.filter { (it.name.startsWith(part) || it.name.contains("-$part")) &&
-                    (it.name.endsWith(".onnx") || it.name.endsWith(".ort")) }
-                ?.sortedBy { it.name }
-                ?: return null
-            return (files.firstOrNull { it.name.contains("int8") } ?: files.firstOrNull())?.absolutePath
+        private fun pick(names: List<String>, part: String): String? {
+            val pattern = Regex("^(?:[\\w.-]+-)?${Regex.escape(part)}(?:\\.int8)?\\.(?:onnx|ort)$")
+            val matches = names.filter { pattern.matches(it) }.sorted()
+            return matches.firstOrNull { it.contains(".int8.") } ?: matches.firstOrNull()
         }
     }
 }
