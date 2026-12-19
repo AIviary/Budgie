@@ -1,6 +1,7 @@
 package com.evilknivel.phonewhisper
 
 import android.os.Bundle
+import android.os.PowerManager
 import androidx.core.content.edit
 import com.evilknivel.phonewhisper.Prefs.cancelOnScreenOff
 import com.evilknivel.phonewhisper.Prefs.edgeGlow
@@ -30,11 +31,15 @@ class ButtonSettingsActivity : SettingsScreen() {
                     "shows over password fields or on the lock screen. While recording, transcribing or " +
                     "offering a retry, it stays visible. If it never shows in an app, choose \"Always\"."
             ))
-            addView(switchRow(
-                "Vibrate",
-                "Click when recording starts and stops, double pulse for AI cleanup, long buzz when discarding",
-                Prefs.HAPTICS, { haptics() }, R.drawable.ic_sym_vibration
-            ))
+            val vibrate = switchRow(
+                "Vibrate", VIBRATE_SUBTITLE, Prefs.HAPTICS, { haptics() }, R.drawable.ic_sym_vibration
+            )
+            // Android mutes app vibrations in power saving mode; say so while it's on.
+            onRefresh {
+                val saving = getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+                vibrate.subtitle().text = if (saving) VIBRATE_POWER_SAVING else VIBRATE_SUBTITLE
+            }
+            addView(vibrate)
             addView(switchRow(
                 "Glowing screen edge",
                 "While recording, the screen edges glow red (purple with AI cleanup), so you see it even when your thumb covers the button",
@@ -59,5 +64,14 @@ class ButtonSettingsActivity : SettingsScreen() {
                     "If you switch apps while Budgie transcribes, the text is only copied."
             ))
         }
+    }
+
+    private companion object {
+        const val VIBRATE_SUBTITLE =
+            "Click when recording starts and stops, double pulse for AI cleanup, long buzz when discarding. " +
+                "Power saving mode mutes it."
+        const val VIBRATE_POWER_SAVING =
+            "Muted while power saving is on: Android silences app vibrations to save battery. Turn power " +
+                "saving off to feel the clicks again."
     }
 }

@@ -15,8 +15,8 @@ android {
         minSdk = 30
         targetSdk = 37
         // Must grow with every release, or the APK won't install over the previous one.
-        versionCode = 34
-        versionName = "1.8.1"
+        versionCode = 35
+        versionName = "1.8.2"
 
         ndk { abiFilters += "arm64-v8a" }
     }
