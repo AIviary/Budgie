@@ -62,6 +62,7 @@ import androidx.core.view.accessibility.AccessibilityViewCommand
 import androidx.core.view.isVisible
 import com.evilknivel.phonewhisper.Prefs.buttonPosition
 import com.evilknivel.phonewhisper.Prefs.cancelOnScreenOff
+import com.evilknivel.phonewhisper.Prefs.cleanAudio
 import com.evilknivel.phonewhisper.Prefs.cleanupMode
 import com.evilknivel.phonewhisper.Prefs.edgeGlow
 import com.evilknivel.phonewhisper.Prefs.haptics
@@ -94,6 +95,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 import kotlin.math.abs
+import kotlin.math.log10
 
 class WhisperAccessibilityService : AccessibilityService() {
 
@@ -1602,6 +1604,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         // Load the local model while the user speaks if it was released for inactivity.
         if (prefs().useLocal()) ensureModelLoaded()
 
+        // Filtered as it comes in, so the VAD, the live parts, uploads and retries all get the same audio.
+        val highPass = if (prefs().cleanAudio()) Audio.HighPass() else null
+
         try {
             session.thread = thread(name = "Budgie:recorder") {
                 try {
@@ -1611,6 +1616,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                     while (session.active.get()) {
                         val n = recorder.read(buf, 0, buf.size)
                         if (n > 0) {
+                            highPass?.process(buf, n)
                             session.appendAudio(buf, n)
                             val now = System.currentTimeMillis()
                             if (now - lastLevelAt >= LEVEL_UPDATE_MS) {
@@ -1673,12 +1679,17 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (!isSessionActive(sessionId)) return null
         if (LocalTranscriber.availableModels(this).isEmpty()) return null
         val vad = SilenceTrimmer.createVad(SilenceTrimmer.modelFile(this), minSilence = LiveSegmenter.PAUSE_S) ?: return null
+        val normalize = prefs().cleanAudio()
         return LiveSegmenter(vad) { part ->
             try {
                 // Queued behind a model load, like a whole recording.
                 modelExecutor.submit<String?> {
                     if (!isSessionActive(sessionId)) null
-                    else synchronized(transcriberLock) { localTranscriber?.transcribe(part, Audio.SAMPLE_RATE) }
+                    else {
+                        // Each part gets its own level, like a whole recording would.
+                        if (normalize) Audio.normalize(part)
+                        synchronized(transcriberLock) { localTranscriber?.transcribe(part, Audio.SAMPLE_RATE) }
+                    }
                 }
             } catch (_: RejectedExecutionException) {
                 CompletableFuture.completedFuture(null)
@@ -1803,8 +1814,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (!isSessionActive(sessionId)) return
         val useWhisper = whisperTranslates()
         val useLocal = prefs().useLocal()
-        if (!trim && !useWhisper && !useLocal) {
-            transcribeApi(pcm, FloatArray(0), trimmed = false, sessionId = sessionId)
+        val normalize = prefs().cleanAudio()
+        if (!trim && !normalize && !useWhisper && !useLocal) {
+            transcribeApi(pcm, upload = pcm, sessionId = sessionId)
             return
         }
         var samples = Audio.pcmToFloats(pcm)
@@ -1814,6 +1826,11 @@ class WhisperAccessibilityService : AccessibilityService() {
             Log.i(TAG, "Trimmed silence: ${samples.size / Audio.SAMPLE_RATE}s -> ${trimmed.size / Audio.SAMPLE_RATE}s")
             samples = trimmed
         }
+        // After trimming, so the level is measured on the speech that is sent.
+        if (normalize) {
+            val gain = Audio.normalize(samples)
+            Log.i(TAG, "Normalized level: gain %.1f dB".format(20 * log10(gain)))
+        }
         if (!isSessionActive(sessionId)) return
 
         if (useWhisper) {
@@ -1822,7 +1839,10 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (!useLocal) { transcribeApi(pcm, samples, trimmed = trim, sessionId = sessionId); return }
+        if (!useLocal) {
+            transcribeApi(pcm, upload = if (trim || normalize) Audio.floatsToPcm(samples) else pcm, sessionId = sessionId)
+            return
+        }
 
         if (localTranscriber == null && !modelLoading && LocalTranscriber.availableModels(this).isEmpty()) {
             fail(null, "No local model. Download one in the Budgie app.", sessionId)
@@ -1897,13 +1917,13 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun transcribeApi(pcm: ByteArray, samples: FloatArray, trimmed: Boolean, sessionId: Long) {
+    /** Sends [upload] (the recording as it will be transcribed); [pcm], the recording as captured, is kept for a retry. */
+    private fun transcribeApi(pcm: ByteArray, upload: ByteArray, sessionId: Long) {
         val target = prefs().transcriptionTarget()
         target.missingSetup?.let { missing ->
             fail(pcm, "Set the $missing in Budgie", sessionId); return
         }
 
-        val upload = if (trimmed) Audio.floatsToPcm(samples) else pcm
         val handle = startNetworkStep(sessionId, TranscriberClient.callTimeoutForPcm(upload.size))
         TranscriberClient.transcribe(upload, target, prefs().language(), handle) { result ->
             if (!isSessionActive(sessionId)) return@transcribe

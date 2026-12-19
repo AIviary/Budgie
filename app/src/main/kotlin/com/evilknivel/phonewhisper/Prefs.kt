@@ -30,6 +30,8 @@ object Prefs {
     /** Keep the screen on while recording and transcribing, so it doesn't time out mid-dictation. */
     const val KEEP_SCREEN_ON = "keep_screen_on"
     const val TRIM_SILENCE = "trim_silence"
+    /** High-pass filter while recording and level normalization before transcription ([Audio]). */
+    const val CLEAN_AUDIO = "clean_audio"
     /** Local models transcribe each part of a dictation after a pause, while the user keeps talking. */
     const val LIVE_TRANSCRIPTION = "live_transcription"
     const val NUM_THREADS = "num_threads"
@@ -138,6 +140,7 @@ object Prefs {
         return putBoolean("button_right_edge_$o", position.rightEdge).putFloat("button_y_$o", position.yFraction)
     }
     fun SharedPreferences.trimSilence() = getBoolean(TRIM_SILENCE, true)
+    fun SharedPreferences.cleanAudio() = getBoolean(CLEAN_AUDIO, true)
     fun SharedPreferences.liveTranscription() = getBoolean(LIVE_TRANSCRIPTION, false)
     fun SharedPreferences.numThreads() = getInt(NUM_THREADS, LocalTranscriber.DEFAULT_THREADS)
     fun SharedPreferences.idleReleaseMinutes() = getInt(IDLE_RELEASE_MINUTES, 5)

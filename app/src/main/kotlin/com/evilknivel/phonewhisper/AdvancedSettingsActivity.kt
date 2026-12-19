@@ -3,6 +3,7 @@ package com.evilknivel.phonewhisper
 import android.os.Bundle
 import android.view.View
 import androidx.core.content.edit
+import com.evilknivel.phonewhisper.Prefs.cleanAudio
 import com.evilknivel.phonewhisper.Prefs.idleReleaseMinutes
 import com.evilknivel.phonewhisper.Prefs.idleTimerMode
 import com.evilknivel.phonewhisper.Prefs.lazyModelLoad
@@ -74,6 +75,11 @@ class AdvancedSettingsActivity : SettingsScreen() {
                 "Trim silence",
                 "Cuts pauses before transcribing: faster, cheaper, and fewer invented words",
                 Prefs.TRIM_SILENCE, { trimSilence() }, R.drawable.ic_sym_content_cut
+            ))
+            addView(switchRow(
+                "Clean up audio",
+                "Filters out low rumble and evens out the volume before transcribing",
+                Prefs.CLEAN_AUDIO, { cleanAudio() }, R.drawable.ic_sym_tune
             ))
             addView(choiceRow(
                 "Recording limit",
