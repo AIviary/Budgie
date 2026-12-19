@@ -29,8 +29,22 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          # The open-source cache (a wrapper over actions/cache), not the proprietary default.
-          cache-provider: basic
+          # Caching is done by actions/cache below. setup-gradle's open-source provider only
+          # restores an exact match of the build files, and every release changes
+          # app/build.gradle.kts, so it never restored anything.
+          cache-disabled: true
+      # Restored from main's builds (see ci.yml); a release saves nothing.
+      - name: Restore Gradle cache
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}-${{ github.sha }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}-
+            gradle-${{ runner.os }}-
       - name: Install Android platform
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" > /dev/null
       - name: Tag matches versionName
