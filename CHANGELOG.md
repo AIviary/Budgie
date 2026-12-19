@@ -4,8 +4,11 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## Unreleased
 
+### Changed
+- The Vibrate setting says that power saving mode mutes the button's vibrations, and while power saving is on it says so: Android lets only alarms, calls and a few system vibrations through then.
+
 ### Fixed
-- The button vibrates again on phones whose system touch vibration is turned off (for example Samsung's *Touch interaction* vibration). On Android 13 and later, Budgie's vibrations count as accessibility feedback, which that setting doesn't silence. Battery saver still turns them off.
+- The button vibrates on phones whose system touch vibration is turned off (for example Samsung's *Touch interactions*). On Android 13 and later, Budgie's vibrations count as accessibility feedback, which that setting doesn't silence.
 
 ## 1.8.1 – 2026-12-19
 
