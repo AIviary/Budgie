@@ -2,7 +2,7 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-## Unreleased
+## 1.9.0 – 2026-12-19
 
 ### Added
 - **Clean up audio** (Advanced, on by default): a high-pass filter at 80 Hz removes rumble, handling thumps and wind pops while you record, and before transcribing the speech is brought to an even level (turned up at most 20 dB, peaks kept below clipping). Helps most on phones that record quietly. Turn it off to send the audio as recorded.

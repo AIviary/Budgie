@@ -345,6 +345,7 @@ Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol 
 16. **Version 1.8.0**: Google Gemini for AI cleanup and translation, with your own key from Google AI Studio
 17. **Version 1.8.1**: no "null" from an empty field in a Claude cleanup reply, and the build checks the Gradle download
 18. **Version 1.8.2**: the Vibrate setting says when power saving mode mutes the vibrations, and turning off the system touch vibration no longer mutes them
+19. **Version 1.9.0**: "Clean up audio" filters out rumble and evens out the volume before transcribing, and translating with Claude returns the translation instead of the cleaned-up original
 
 ## Support
 
