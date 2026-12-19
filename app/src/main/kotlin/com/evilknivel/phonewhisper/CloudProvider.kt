@@ -166,5 +166,5 @@ fun SharedPreferences.postProcessingTarget() = cloudTarget(CloudTask.POST_PROCES
  * (`{"type": "error", "error": {"message": ...}}`) error body, else `HTTP <code>`.
  */
 fun apiErrorMessage(code: Int, body: String): String =
-    runCatching { org.json.JSONObject(body).getJSONObject("error").getString("message") }
+    runCatching { org.json.JSONObject(body).getJSONObject("error").stringOrNull("message") }
         .getOrNull()?.takeIf { it.isNotBlank() } ?: "HTTP $code"

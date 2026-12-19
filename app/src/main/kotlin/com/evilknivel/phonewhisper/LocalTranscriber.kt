@@ -17,13 +17,28 @@ class LocalTranscriber private constructor(
     /** Only Whisper can translate, and only into English. */
     val canTranslateToEnglish get() = isMultilingualWhisper(config)
 
+    /** Whisper reads at most 30 s at a time; longer audio is decoded in [WhisperChunks]. */
+    val isWhisper get() = config.modelConfig.whisper.encoder.isNotEmpty()
+
     /**
      * Transcribe raw PCM float samples. Blocking — call from background thread. With
      * [translateToEnglish], a multilingual Whisper model translates instead of transcribing.
      */
     fun transcribe(samples: FloatArray, sampleRate: Int = 16000, translateToEnglish: Boolean = false): String {
         val translate = translateToEnglish && canTranslateToEnglish
-        if (translate) recognizer.setConfig(withTask("translate"))
+        try {
+            if (translate) recognizer.setConfig(withTask("translate"))
+            val pieces = if (isWhisper) WhisperChunks.split(samples, sampleRate) else listOf(samples.indices)
+            if (pieces.size == 1) return decode(samples, sampleRate)
+            Log.i(TAG, "Whisper: ${samples.size / sampleRate}s of audio in ${pieces.size} pieces")
+            return LiveSegmenter.joinParts(pieces.map { decode(samples.copyOfRange(it.first, it.last + 1), sampleRate) })
+        } finally {
+            // Restored even if switching or decoding failed, so the next dictation transcribes.
+            if (translate) recognizer.setConfig(config)
+        }
+    }
+
+    private fun decode(samples: FloatArray, sampleRate: Int): String {
         val stream = recognizer.createStream()
         try {
             stream.acceptWaveform(samples, sampleRate)
@@ -31,7 +46,6 @@ class LocalTranscriber private constructor(
             return recognizer.getResult(stream).text.trim()
         } finally {
             stream.release()
-            if (translate) recognizer.setConfig(config)
         }
     }
 

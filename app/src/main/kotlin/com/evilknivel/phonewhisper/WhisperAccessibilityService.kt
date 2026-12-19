@@ -101,6 +101,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         /** Moving from one field to the next ends input and starts it again; don't flicker in between. */
         private const val HIDE_GRACE_MS = 150L
         private const val LEVEL_UPDATE_MS = 50L
+        /** Past a request's own deadline, how long [startNetworkStep]'s watchdog still waits. */
+        private const val WATCHDOG_MARGIN_MS = 15_000L
 
         // Fixed, because they carry meaning; everything else comes from [OverlayColors].
         private const val COLOR_RECORDING = 0xFFE5484D.toInt()
@@ -109,7 +111,11 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val COLOR_ON_FIXED = 0xFFFFFFFF.toInt()
     }
 
-    /** RETRY: the recording (or, after a failed cleanup or translation, its transcript) is kept; tap retries, the ✕ next to it (or a long press) discards it. */
+    /**
+     * RETRY: the recording (or, after a failed cleanup or translation, its transcript) is kept;
+     * tap retries, the ✕ next to it (or a long press) discards it. TRANSCRIBING: holding the
+     * button stops waiting ([stopWaiting]).
+     */
     private enum class State { IDLE, RECORDING, TRANSCRIBING, RETRY }
 
     @Volatile private var state = State.IDLE
@@ -117,8 +123,21 @@ class WhisperAccessibilityService : AccessibilityService() {
     private val nextSessionId = AtomicLong(0L)
     @Volatile private var activeSessionId = 0L
 
-    private fun advanceSession(): Long = nextSessionId.incrementAndGet().also { activeSessionId = it }
+    private val sessionLock = Any()
+    private fun advanceSession(): Long = synchronized(sessionLock) { nextSessionId.incrementAndGet().also { activeSessionId = it } }
     private fun isSessionActive(sessionId: Long): Boolean = !destroyed && activeSessionId == sessionId
+
+    /** What the dictation in TRANSCRIBING can be retried from, with its session ID; see [stopWaiting]. */
+    @Volatile private var pending: Pair<Long, RetryPayload>? = null
+
+    /** A callback that lost the race against a newer dictation can't overwrite its [pending]. */
+    private fun setPending(sessionId: Long, payload: RetryPayload) = synchronized(sessionLock) {
+        if (isSessionActive(sessionId)) pending = sessionId to payload
+    }
+    /** The requests of the current network step, so [stopWaiting] can cancel them. */
+    @Volatile private var activeCall: Http.CallHandle? = null
+    /** Main thread only: stops waiting if a network step outlives its deadline. */
+    private var watchdog: Runnable? = null
     private var overlayView: FrameLayout? = null
     private var button: ImageView? = null
     /** The animated budgie on the button while recording and transcribing; the [button] shows it otherwise. */
@@ -417,6 +436,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         destroyed = true
         advanceSession()
+        activeCall?.cancel()
         instance = null
         onRunningChanged?.invoke()
         state = State.IDLE
@@ -814,15 +834,16 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /**
      * Grow the ring while the button is held, in the color of what the hold will do: purple for a
-     * dictation with AI cleanup (red without), orange for discarding a failed recording. Nothing
-     * while recording or transcribing. It starts after a short delay so taps don't flash it.
+     * dictation with AI cleanup (red without), orange for discarding a failed recording or for
+     * no longer waiting while it transcribes. Nothing while recording. It starts after a short
+     * delay so taps don't flash it.
      */
     private fun startHoldRing() {
         val ring = holdRing ?: return
         val params = holdRingParams ?: return
         ring.color = when (state) {
             State.IDLE -> if (prefs().cleanupMode() != Prefs.CLEANUP_NEVER) COLOR_RECORDING_CLEANUP else COLOR_RECORDING
-            State.RETRY -> COLOR_RETRY
+            State.RETRY, State.TRANSCRIBING -> COLOR_RETRY
             else -> return
         }
         val total = HOLD_MS
@@ -1097,6 +1118,12 @@ class WhisperAccessibilityService : AccessibilityService() {
             onEnter()
             state = newState
             polishing = false
+            if (newState != State.TRANSCRIBING) {
+                pending = null
+                activeCall = null
+                watchdog?.let(handler::removeCallbacks)
+                watchdog = null
+            }
             applyAppearance()
             updateOverlayVisibility()
             if (newState == State.IDLE || newState == State.RETRY) scheduleIdleRelease()
@@ -1178,6 +1205,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             }
             // Kept as a shortcut; the visible way is the ✕ next to the button.
             State.RETRY -> discardFailed()
+            // A tap is ignored here (it could be a double tap on stop), a hold is meant.
+            State.TRANSCRIBING -> { vibrate(Haptic.DISCARD); stopWaiting("Stopped waiting") }
             else -> onTap()
         }
     }
@@ -1423,6 +1452,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val segmenter = session?.takeSegmenter()
 
         if (pcm.isEmpty()) { segmenter?.cancel(); finish("No audio captured", sessionId); return }
+        setPending(sessionId, RetryPayload.Audio(pcm))
         thread {
             if (segmenter != null && !whisperTranslates()) transcribeLive(segmenter, pcm, sessionId)
             else { segmenter?.cancel(); transcribe(pcm, trim = prefs().trimSilence(), sessionId = sessionId) }
@@ -1461,6 +1491,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val payload = retryPayload ?: run { enter(State.IDLE); return }
         retryPayload = null
         val sessionId = advanceSession()
+        setPending(sessionId, payload)
         // A retry is tapped where the text should go now.
         targetPackage = currentInputPackage()
         when (payload) {
@@ -1583,8 +1614,9 @@ class WhisperAccessibilityService : AccessibilityService() {
             fail(pcm, "Set the $missing in Budgie", sessionId); return
         }
 
-        val audio = if (trimmed) floatsToPcm(samples) else pcm
-        TranscriberClient.transcribe(WavWriter.encode(audio), target, prefs().language()) { result ->
+        val wav = WavWriter.encode(if (trimmed) floatsToPcm(samples) else pcm)
+        val handle = startNetworkStep(sessionId, TranscriberClient.callTimeoutMs(wav.size))
+        TranscriberClient.transcribe(wav, target, prefs().language(), handle) { result ->
             if (!isSessionActive(sessionId)) return@transcribe
             if (result.text != null && result.text.isNotBlank()) {
                 handleTranscriptionResult(result.text, sessionId = sessionId)
@@ -1682,7 +1714,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
 
         startPolishing(sessionId)
-        PostProcessor.process(text, currentCleanupPrompt(), target) { result ->
+        setPending(sessionId, RetryPayload.Text(text))
+        val handle = startNetworkStep(sessionId, cleanupDeadline(target, text))
+        PostProcessor.process(text, currentCleanupPrompt(), target, handle) { result ->
             if (!isSessionActive(sessionId)) return@process
             if (result.text != null && result.text.isNotBlank()) {
                 // The model may still respell a term; the list wins.
@@ -1712,12 +1746,61 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         val prompt = Translation.prompt(currentCleanupPrompt(), prefs().language(), language)
         startPolishing(sessionId)
-        PostProcessor.process(text, prompt, target) { result ->
+        setPending(sessionId, RetryPayload.Text(text))
+        val handle = startNetworkStep(sessionId, cleanupDeadline(target, text))
+        PostProcessor.process(text, prompt, target, handle) { result ->
             if (!isSessionActive(sessionId)) return@process
             if (result.text != null && result.text.isNotBlank()) {
                 handler.post { if (!isSessionActive(sessionId)) return@post; injectText(result.text); finish(sessionId = sessionId) }
             } else {
                 failPostProcessing(text, "Translation failed: ${ErrorMessages.cloud(result.error, null)}", sessionId)
+            }
+        }
+    }
+
+    /** A cleanup may be sent twice (again without a parameter the model rejects), each with its own deadline. */
+    private fun cleanupDeadline(target: CloudTarget, text: String): Long? =
+        PostProcessor.callTimeoutMs(target, text)?.let { it * 2 }
+
+    /**
+     * Starts a network step of [sessionId]: returns the handle its requests go through and, with a
+     * [deadlineMs], arms a watchdog that stops waiting if no reply has come by then (plus a
+     * margin). The requests have deadlines of their own; this is the backstop if a reply is lost.
+     */
+    private fun startNetworkStep(sessionId: Long, deadlineMs: Long?): Http.CallHandle {
+        val handle = Http.CallHandle()
+        // A step of a dictation that is no longer active sends nothing.
+        synchronized(sessionLock) { if (isSessionActive(sessionId)) activeCall = handle else handle.cancel() }
+        runOnMain {
+            watchdog?.let(handler::removeCallbacks)
+            watchdog = deadlineMs?.let {
+                Runnable {
+                    if (isSessionActive(sessionId) && state == State.TRANSCRIBING) stopWaiting("No reply from the server")
+                }.also { r -> handler.postDelayed(r, it + WATCHDOG_MARGIN_MS) }
+            }
+        }
+        return handle
+    }
+
+    /**
+     * Stops waiting for the dictation in TRANSCRIBING (the button was held, or the watchdog
+     * fired): its requests are cancelled and its results dropped. The recording, or its
+     * transcript once there is one, is kept for a retry.
+     */
+    private fun stopWaiting(message: String) {
+        if (destroyed || state != State.TRANSCRIBING) return
+        val payload = pending?.takeIf { it.first == activeSessionId }?.second
+        advanceSession()
+        activeCall?.cancel()
+        if (payload != null) {
+            enter(State.RETRY) {
+                retryPayload = payload
+                showFeedback("$message\nTap to retry, ✕ to discard", 5000)
+            }
+        } else {
+            enter(State.IDLE) {
+                retryPayload = null
+                showFeedback(message, 4000)
             }
         }
     }

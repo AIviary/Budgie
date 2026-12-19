@@ -2,7 +2,6 @@ package com.evilknivel.phonewhisper
 
 import okhttp3.*
 import org.json.JSONObject
-import java.io.IOException
 
 object OpenRouter {
     const val BASE_URL = "https://openrouter.ai/api/v1"
@@ -72,16 +71,14 @@ object OpenAiModels {
 }
 
 private fun fetch(request: Request, callback: (List<String>?, String?) -> Unit, parse: (String) -> List<String>) {
-    Http.client.newCall(request).enqueue(object : Callback {
-        override fun onFailure(call: Call, e: IOException) = callback(null, e.message ?: "Network error")
-        override fun onResponse(call: Call, response: Response) {
-            val body = response.use { it.body.string() }
-            if (!response.isSuccessful) { callback(null, apiErrorMessage(response.code, body)); return }
-            try {
-                callback(parse(body), null)
-            } catch (e: Exception) {
-                callback(null, e.message ?: "Parse error")
+    Http.client.enqueueText(request,
+        failed = { e -> callback(null, e.message ?: "Network error") },
+        received = { code, body ->
+            if (code !in 200..299) callback(null, apiErrorMessage(code, body))
+            else {
+                val models = try { parse(body) } catch (e: Exception) { callback(null, e.message ?: "Parse error"); null }
+                if (models != null) callback(models, null)
             }
-        }
-    })
+        },
+    )
 }

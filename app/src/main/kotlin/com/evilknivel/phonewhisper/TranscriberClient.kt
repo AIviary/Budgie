@@ -5,17 +5,20 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.Base64
+import java.util.concurrent.TimeUnit
 
 object TranscriberClient {
     /** [statusCode] is the HTTP status of a failed request, null for network errors and successes. */
     data class Result(val text: String?, val error: String?, val statusCode: Int? = null)
 
+    /** A `text` of JSON `null` means nothing was recognized, like an empty one. */
     fun parseResponse(json: String): Result = try {
         val obj = JSONObject(json)
         when {
-            obj.has("text") -> Result(obj.getString("text"), null)
-            obj.has("error") -> Result(null, obj.getJSONObject("error").getString("message"))
+            obj.has("text") -> Result(obj.stringOrNull("text"), null)
+            obj.has("error") -> Result(null, obj.optJSONObject("error")?.stringOrNull("message") ?: "API error")
             else -> Result(null, "Unknown response")
         }
     } catch (e: Exception) {
@@ -26,8 +29,20 @@ object TranscriberClient {
     fun parseResponse(code: Int, body: String): Result =
         if (code in 200..299) parseResponse(body) else Result(null, apiErrorMessage(code, body), code)
 
-    /** [language] is an ISO 639-1 code; "" lets the provider detect it. */
-    fun transcribe(wavData: ByteArray, target: CloudTarget, language: String = "", callback: (Result) -> Unit) {
+    /**
+     * The whole request, upload included, must finish within this: a minute and a half plus
+     * the upload at about 400 kbit/s, so slow mobile data still works but nothing waits forever.
+     */
+    fun callTimeoutMs(wavBytes: Int): Long = 90_000L + wavBytes / 50L
+
+    /**
+     * [language] is an ISO 639-1 code; "" lets the provider detect it. [handle] can cancel the
+     * request. [callback] is called exactly once.
+     */
+    fun transcribe(
+        wavData: ByteArray, target: CloudTarget, language: String = "", handle: Http.CallHandle? = null,
+        callback: (Result) -> Unit,
+    ) {
         if (target.baseUrl.isBlank()) { callback(Result(null, "Set the custom API address in Budgie")); return }
         val request = try {
             when (target.provider) {
@@ -40,14 +55,16 @@ object TranscriberClient {
             callback(Result(null, "Invalid API address: ${e.message}")); return
         }
 
-        Http.client.newCall(request).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) = callback(Result(null, e.message ?: "Network error"))
-            override fun onResponse(call: Call, response: Response) {
-                val body = response.use { it.body.string() }
-                callback(parseResponse(response.code, body))
-            }
-        })
+        val client = Http.client.newBuilder().callTimeout(callTimeoutMs(wavData.size), TimeUnit.MILLISECONDS).build()
+        client.enqueueText(request, handle,
+            failed = { e -> callback(Result(null, networkError(e))) },
+            received = { code, body -> callback(parseResponse(code, body)) },
+        )
     }
+
+    /** A call timeout reads "timeout"; anything else keeps OkHttp's message. */
+    internal fun networkError(e: IOException): String =
+        if (e is InterruptedIOException) "Timed out" else e.message ?: "Network error"
 
     private fun openAiRequest(wavData: ByteArray, target: CloudTarget, language: String): Request {
         val body = MultipartBody.Builder()
