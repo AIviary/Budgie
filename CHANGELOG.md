@@ -2,6 +2,11 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## Unreleased
+
+### Fixed
+- Translating with Claude returns the translation instead of the cleaned-up text in the language you spoke. The translation request now starts with the translation and leaves out the cleanup prompt's rule against translating, which Claude Haiku followed over the instruction to translate.
+
 ## 1.8.2 – 2026-12-19
 
 ### Changed

@@ -24,11 +24,19 @@ object Translation {
     /** The selected targets in arc order, without the language you speak. */
     fun arcLanguages(selected: List<String>, spoken: String): List<String> = selected.filter { it != spoken }
 
-    /** The cleanup prompt with a final instruction to translate, which overrides its keep-the-language rule. */
+    /**
+     * The cleanup prompt as a translation prompt. It opens with the translation and leaves out a
+     * preset's rule to keep the language: with that rule and only an override at the end, Claude
+     * Haiku (low effort, no thinking) returned the text cleaned up but untranslated. A
+     * prompt of your own may have such a rule too, so the final instruction still overrides it.
+     */
     fun prompt(cleanupPrompt: String, source: String, target: String): String {
         val from = if (source.isEmpty()) "" else " from ${languageName(source)}"
-        return "$cleanupPrompt\n\nIgnore any instruction above to keep the original language: translate the " +
-            "result$from into ${languageName(target)}. Return only the translation."
+        val name = languageName(target)
+        return "Translate the transcript$from into $name. First clean it up as described below, then " +
+            "translate it.\n\n${PostProcessor.withoutKeepLanguageRule(cleanupPrompt)}\n\n" +
+            "Ignore any instruction above to keep the original language: translate the result$from into $name. " +
+            "Return only the translation."
     }
 
     /** Selected languages are stored comma-separated, in the order they were picked. */

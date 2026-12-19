@@ -72,6 +72,7 @@ Budgie is not affiliated with Wispr.
 - Speak in your language, insert the text in another one. Pick up to 6 target languages under **AI cleanup → Translation**.
 - **Hold** the button until the ring is full: the languages appear on an arc around it. **Slide your thumb** onto one (it lights up, with a tick) and let go. The button shows the language code, e.g. **ES**, while you speak. Letting go near the button is a normal dictation with cleanup.
 - Transcription always uses the model from your settings (Parakeet Ultra, say, or the cloud). The **AI cleanup model** then cleans up and translates in one step.
+- A key for the cleanup service is enough to translate, even with AI cleanup set to *Never*. The setup assistant picks your cloud transcription service for cleanup too (otherwise it is OpenAI until you pick another), so the key you use for cloud transcription usually already makes that service's cleanup model translate.
 - **Without a cleanup provider**, only English is offered: an installed **Whisper Base or Small** translates it offline, for that dictation only. Whisper Small translates noticeably better than Base.
 - The arc also has **+** (opens the language list) and **⚙** (opens the settings). Letting go on them drops the recording.
 
