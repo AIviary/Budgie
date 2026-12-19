@@ -27,7 +27,9 @@ class LiveSegmenter(
     }
 
     private val lock = Any()
+    /** The recording from sample [base] on; what went into a part before it is no longer kept. */
     private var audio = FloatArray(Audio.SAMPLE_RATE * 4)
+    private var base = 0
     private var size = 0
     private val planner = PartPlanner(Audio.samples(MIN_PART_S))
     /** The last sample a part has used; padding never reaches back before it. */
@@ -93,10 +95,16 @@ class LiveSegmenter(
     }
 
     private fun submit(speech: List<IntRange>) {
-        val ranges = startAfter(SilenceTrimmer.speechRanges(speech, size, Audio.samples(Audio.PAD_S)), submittedEnd)
+        val ranges = startAfter(SilenceTrimmer.speechRanges(speech, base + size, Audio.samples(Audio.PAD_S)), submittedEnd)
         if (ranges.isEmpty()) return
         submittedEnd = ranges.last().last
-        parts += transcribe(SilenceTrimmer.joinRanges(audio, ranges, Audio.samples(Audio.GAP_S)))
+        val held = ranges.map { (it.first - base)..(it.last - base) }
+        parts += transcribe(SilenceTrimmer.joinRanges(audio, held, Audio.samples(Audio.GAP_S)))
+        // Nothing before the end of this part is used again (see [startAfter]).
+        val drop = (submittedEnd + 1 - base).coerceIn(0, size)
+        audio.copyInto(audio, 0, drop, size)
+        size -= drop
+        base += drop
     }
 
     /**

@@ -25,13 +25,19 @@ class OpenRouterTest {
     }
 
     @Test fun `transcription body carries model and raw base64 wav`() {
-        val wav = byteArrayOf(1, 2, 3, 4, 5)
-        val body = JSONObject(TranscriberClient.openRouterBody(wav, "openai/whisper-large-v3"))
+        // Sizes that leave 0, 1 and 2 bytes for the last base64 group.
+        for (size in listOf(4, 5, 6, 10_000)) {
+            val pcm = ByteArray(size) { (it * 7).toByte() }
+            val request = TranscriberClient.openRouterBody(pcm, "openai/\"whisper\"")
+            val text = okio.Buffer().also { request.writeTo(it) }.readUtf8()
+            assertEquals("declared length, $size bytes", request.contentLength(), text.toByteArray().size.toLong())
+            val body = JSONObject(text)
 
-        assertEquals("openai/whisper-large-v3", body.getString("model"))
-        val audio = body.getJSONObject("input_audio")
-        assertEquals("wav", audio.getString("format"))
-        assertArrayEquals(wav, Base64.getDecoder().decode(audio.getString("data")))
+            assertEquals("openai/\"whisper\"", body.getString("model"))
+            val audio = body.getJSONObject("input_audio")
+            assertEquals("wav", audio.getString("format"))
+            assertArrayEquals(WavWriter.encode(pcm), Base64.getDecoder().decode(audio.getString("data")))
+        }
     }
 
     @Test fun `transcription response parses with the shared parser`() {

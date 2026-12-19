@@ -143,7 +143,7 @@ The main screen holds status, setup, transcription (mode, your language, models 
 |---|---|
 | **API keys** | OpenAI, OpenRouter and Anthropic keys; address and key of a custom server (https only). Keys are entered in a masked field that never shows the saved key and can't be screenshotted. |
 | **Button & insertion** | Show the button only while typing in a text field, or always; vibration; glowing screen edge while recording (off by default); keep the screen on while dictating (on by default); cancel on screen off |
-| **Advanced** | CPU threads for local models (default 4); free model memory when idle (never, 2–30 min, default 5); transcribe while you speak (default off); trim silence (default on); microphone source (speech recognition or standard microphone) |
+| **Advanced** | CPU threads for local models (default 4); free model memory when idle (never, 2–30 min, default 5); transcribe while you speak (default off); trim silence (default on); recording limit (off, 2–30 min, default 10; a warning 30 s before, then it stops and transcribes); microphone source (speech recognition or standard microphone) |
 
 At the very bottom, **About** shows the installed version.
 

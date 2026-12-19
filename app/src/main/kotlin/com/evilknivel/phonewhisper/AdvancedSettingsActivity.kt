@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.View
 import com.evilknivel.phonewhisper.Prefs.idleReleaseMinutes
 import com.evilknivel.phonewhisper.Prefs.idleTimerMode
+import com.evilknivel.phonewhisper.Prefs.maxRecordingMinutes
 import com.evilknivel.phonewhisper.Prefs.micSource
 import com.evilknivel.phonewhisper.Prefs.numThreads
 
@@ -68,6 +69,17 @@ class AdvancedSettingsActivity : SettingsScreen() {
                 "Trim silence",
                 "Cuts pauses before transcribing: faster, cheaper, and fewer invented words",
                 Prefs.TRIM_SILENCE, true, R.drawable.ic_sym_content_cut
+            ))
+            addView(choiceRow(
+                "Recording limit",
+                Prefs.MAX_RECORDING_CHOICES.map { it to if (it == 0) "Off" else "$it minutes" },
+                R.drawable.ic_sym_timer,
+                current = { prefs().maxRecordingMinutes() },
+                onPick = { prefs().edit().putInt(Prefs.MAX_RECORDING_MINUTES, it).apply() },
+            ))
+            addView(note(
+                "A recording stops and is transcribed after this long, with a warning 30 seconds before. " +
+                    "OpenAI accepts about 13 minutes of audio."
             ))
             addView(choiceRow(
                 "Microphone",

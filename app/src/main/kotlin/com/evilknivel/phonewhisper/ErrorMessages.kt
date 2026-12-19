@@ -13,6 +13,7 @@ object ErrorMessages {
                 "credit balance" in lower ->
                 "No credit left on the API account"
             statusCode == 429 || "rate limit" in lower -> "Rate limited, try again shortly"
+            statusCode == 413 -> "Recording too long for this provider"
             statusCode == 404 || "model" in lower && ("not found" in lower || "does not exist" in lower) ->
                 "Model not found: check the model setting"
             statusCode != null && statusCode >= 500 -> "Server error ($statusCode)"
@@ -27,4 +28,8 @@ object ErrorMessages {
 
     fun local(error: String?): String =
         "Local transcription failed: ${error.orEmpty().ifBlank { "unknown error" }.take(80)}"
+
+    fun local(error: Throwable): String =
+        if (error is OutOfMemoryError) "Not enough memory: try a shorter recording or a smaller model"
+        else local(error.message ?: error.javaClass.simpleName)
 }
