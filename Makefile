@@ -5,12 +5,6 @@ PHONE_HOST ?= pixel-5
 SSH_PORT   ?= 8022
 APK        := app/build/outputs/apk/debug/app-debug.apk
 
-NDK_VERSION    := 27.2.12479018
-ORT_VERSION    := 1.28.2
-ORT_TAG        := v$(ORT_VERSION)
-ORT_SRC        := third_party/onnxruntime
-ORT_INSTALL    := build/onnxruntime-android-install
-
 # The desktop (Linux x64) JNI build of sherpa-onnx v1.13.8, for make integration-test.
 SHERPA_VERSION      := 1.13.8
 SHERPA_LINUX_SHA256 := f18bf581b408d8c28539c1b28899b4d4811faebb74eede08db21fd6e9243e346
@@ -32,22 +26,9 @@ ADB := $(if $(ANDROID_HOME),$(ANDROID_HOME)/platform-tools/adb,adb)
 # Desktop JNI build of the same sherpa-onnx version, for the integration test.
 SHERPA_LINUX_JNI := build/sherpa-onnx-v$(SHERPA_VERSION)-linux-x64-jni/lib
 
-.PHONY: build test integration-test install adb-install push-model jni-libs clean \
-        build-ort
+.PHONY: build test integration-test install adb-install push-model jni-libs clean
 
-## Build ONNX Runtime 1.28.2 from source for Android arm64-v8a.
-## Run once before 'make build' (or when upgrading ORT).
-build-ort: $(ORT_INSTALL)/lib/libonnxruntime.so
-
-$(ORT_INSTALL)/lib/libonnxruntime.so: $(ORT_SRC)/tools/ci_build/build.py
-	bash scripts/build-onnxruntime-android.sh
-
-## Clone the ORT source (not a submodule: the git repo is 2.7 GB).
-$(ORT_SRC)/tools/ci_build/build.py:
-	git clone --depth 1 --branch $(ORT_TAG) \
-		https://github.com/microsoft/onnxruntime $(ORT_SRC)
-
-## Build the app. Run 'make build-ort' first if the ORT install is missing.
+## Build the app. Gradle extracts ONNX Runtime 1.28.0 from Maven Central.
 build:
 	./gradlew assembleDebug
 	@echo "APK: $(APK)"
@@ -78,8 +59,8 @@ install: build
 adb-install: build
 	$(ADB) install -r $(APK)
 
-## Alias kept for scripts that called the old download target.
-jni-libs: build-ort
+## Alias kept for scripts that called the old native-library target.
+jni-libs: build
 
 ## Push a model to the phone's internal storage (usage: make push-model MODEL=/path/to/model-dir)
 push-model:

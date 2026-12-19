@@ -9,7 +9,6 @@ Budgie is a single-module Android app (Kotlin package and namespace `com.evilkni
 ## Commands
 
 ```bash
-make build-ort     # build ONNX Runtime 1.28.2 from source for arm64-v8a (clones ORT if needed; run once before make build)
 make build         # ./gradlew assembleDebug → app/build/outputs/apk/debug/app-debug.apk
 make test          # ./gradlew testDebugUnitTest
 make integration-test MODELS=/dir WAV=/file.wav   # run every catalog model through the real JNI (Linux x64)
@@ -28,7 +27,7 @@ Run a single test class or method:
 
 On macOS the Makefile defaults `JAVA_HOME`/`ANDROID_HOME` to the Homebrew/Android Studio paths. Elsewhere, set them yourself or put `sdk.dir` in `local.properties`.
 
-**Native library build** (required before the first `make build` on a fresh clone): `make build-ort` clones `microsoft/onnxruntime` at tag `v1.28.2` to `third_party/onnxruntime/` (not a git submodule because the repo is 2.7 GB) and runs `scripts/build-onnxruntime-android.sh`, which builds `libonnxruntime.so` for arm64-v8a. The result is installed to `build/onnxruntime-android-install/{lib,include}/`. Then `./gradlew assembleDebug` (via `externalNativeBuild`) runs CMake on `app/src/main/cpp/CMakeLists.txt`, which calls into `third_party/sherpa-onnx` with all FetchContent deps pre-wired via `FETCHCONTENT_SOURCE_DIR_*` variables that point to the other submodules in `third_party/`. No network access is needed during the Gradle build. NDK r27c (`27.2.12479018`) is pinned in `app/build.gradle.kts`; the ORT and sherpa-onnx builds also require it. CI caches the ORT install dir with the static key `ort-android-arm64-v8a-1.28.2-r27c` so the 30–60 min ORT build runs only once per cache miss.
+**Native library build:** Gradle depends on Maven Central artifact `com.microsoft.onnxruntime:onnxruntime-android:1.28.0`. The task `extractOnnxRuntime` unpacks `headers/` and `jni/arm64-v8a/libonnxruntime.so` into `app/build/onnxruntime/` before CMake runs. Gradle passes those directories to CMake as `SHERPA_ONNXRUNTIME_INCLUDE_DIR` and `SHERPA_ONNXRUNTIME_LIB_DIR`. CMake then builds `libsherpa-onnx-jni.so` from `third_party/sherpa-onnx`. The FetchContent dependencies stay pinned as git submodules under `third_party/`. CMake sets `FETCHCONTENT_FULLY_DISCONNECTED=ON`, so the native build does not download those sources. The AAR library uses a static C++ runtime. Gradle sets `ANDROID_STL=c++_static` to match. The APK must not need `libc++_shared.so` from this runtime. NDK r27c (`27.2.12479018`) is pinned in `app/build.gradle.kts`. The Gradle native build needs CMake 3.22.1 or later and the pinned NDK. It also needs network access once, to download the Maven AAR.
 
 Clone the repo with submodules:
 ```bash
@@ -73,7 +72,7 @@ Prefs keys: `use_local`, `model_name`, `language` (ISO 639-1, "" = detect), `num
 
 ### sherpa-onnx bindings
 
-`app/src/main/kotlin/com/k2fsa/sherpa/onnx/` holds Kotlin API files vendored from upstream sherpa-onnx v1.13.8; treat them as third-party code. They call `System.loadLibrary("sherpa-onnx-jni")`. The native libraries are built from source: `libsherpa-onnx-jni.so` by Gradle's `externalNativeBuild` (CMake in `app/src/main/cpp/CMakeLists.txt`), and `libonnxruntime.so` by `scripts/build-onnxruntime-android.sh` (ORT 1.28.2, `microsoft/onnxruntime` tag `v1.28.2`). `make build-ort` builds ORT. When bumping the sherpa-onnx version, update `third_party/sherpa-onnx` to the new commit, re-vendor the Kotlin API files from the same release (`sherpa-onnx/kotlin-api/` at the release tag since the JNI signatures must match), update the FetchContent dep submodules to the versions in the new sherpa-onnx cmake files, and run `make integration-test`.
+`app/src/main/kotlin/com/k2fsa/sherpa/onnx/` holds Kotlin API files vendored from upstream sherpa-onnx v1.13.8; treat them as third-party code. They call `System.loadLibrary("sherpa-onnx-jni")`. Gradle builds `libsherpa-onnx-jni.so` from source through `externalNativeBuild` and CMake in `app/src/main/cpp/CMakeLists.txt`. `libonnxruntime.so` comes from Maven Central package `onnxruntime-android` 1.28.0. When you bump the sherpa-onnx version, update `third_party/sherpa-onnx` to the new commit. Re-vendor the Kotlin API files from the same release (`sherpa-onnx/kotlin-api/` at the release tag; the JNI signatures must match). Update the FetchContent dependency submodules to the versions in the new sherpa-onnx CMake files. Then run `make integration-test`.
 
 ## Documentation
 

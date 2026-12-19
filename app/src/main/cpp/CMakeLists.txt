@@ -1,9 +1,8 @@
 # CMakeLists.txt — builds libsherpa-onnx-jni.so from source for arm64-v8a.
 #
-# Gradle sets PROJECT_ROOT and ORT_INSTALL_DIR via cmake arguments.
-# ORT_INSTALL_DIR must contain:
-#   lib/libonnxruntime.so
-#   include/onnxruntime_cxx_api.h  (and other flat ORT public headers)
+# Gradle extracts the Maven AAR before CMake runs and passes:
+#   SHERPA_ONNXRUNTIME_INCLUDE_DIR  (headers/, with onnxruntime_cxx_api.h)
+#   SHERPA_ONNXRUNTIME_LIB_DIR      (jni/arm64-v8a/, with libonnxruntime.so)
 #
 # All FetchContent deps are pre-vendored as git submodules in third_party/.
 # FETCHCONTENT_FULLY_DISCONNECTED prevents any network access at build time.
@@ -21,22 +20,42 @@ endif()
 
 set(THIRD_PARTY "${PROJECT_ROOT}/third_party")
 
-if(NOT DEFINED ORT_INSTALL_DIR)
-    set(ORT_INSTALL_DIR "${PROJECT_ROOT}/build/onnxruntime-android-install")
+if(NOT DEFINED SHERPA_ONNXRUNTIME_INCLUDE_DIR)
+    set(SHERPA_ONNXRUNTIME_INCLUDE_DIR
+        "${PROJECT_ROOT}/app/build/onnxruntime/headers")
+endif()
+if(NOT DEFINED SHERPA_ONNXRUNTIME_LIB_DIR)
+    set(SHERPA_ONNXRUNTIME_LIB_DIR
+        "${PROJECT_ROOT}/app/build/onnxruntime/jni/arm64-v8a")
+endif()
+
+if(NOT EXISTS "${SHERPA_ONNXRUNTIME_LIB_DIR}/libonnxruntime.so")
+    message(FATAL_ERROR
+        "libonnxruntime.so is missing at ${SHERPA_ONNXRUNTIME_LIB_DIR}. "
+        "Run the Gradle task extractOnnxRuntime first.")
+endif()
+if(NOT EXISTS "${SHERPA_ONNXRUNTIME_INCLUDE_DIR}/onnxruntime_cxx_api.h" OR
+   NOT EXISTS "${SHERPA_ONNXRUNTIME_INCLUDE_DIR}/onnxruntime_float16.h")
+    message(FATAL_ERROR
+        "ONNX Runtime headers are missing at ${SHERPA_ONNXRUNTIME_INCLUDE_DIR}. "
+        "Run the Gradle task extractOnnxRuntime first.")
 endif()
 
 # ---------------------------------------------------------------------------
-# ONNX Runtime: point sherpa-onnx to the pre-built library and headers.
+# ONNX Runtime: sherpa-onnx reads these environment variables.
 # ---------------------------------------------------------------------------
 
-set(ENV{SHERPA_ONNXRUNTIME_INCLUDE_DIR} "${ORT_INSTALL_DIR}/include")
-set(ENV{SHERPA_ONNXRUNTIME_LIB_DIR} "${ORT_INSTALL_DIR}/lib")
+set(ENV{SHERPA_ONNXRUNTIME_INCLUDE_DIR} "${SHERPA_ONNXRUNTIME_INCLUDE_DIR}")
+set(ENV{SHERPA_ONNXRUNTIME_LIB_DIR} "${SHERPA_ONNXRUNTIME_LIB_DIR}")
 
 # ---------------------------------------------------------------------------
 # FetchContent overrides: use submodules, do not download anything.
 # ---------------------------------------------------------------------------
 
 set(FETCHCONTENT_FULLY_DISCONNECTED ON CACHE BOOL "" FORCE)
+# Eigen adds tests and docs by default. The Android build does not need them.
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(EIGEN_BUILD_DOC OFF CACHE BOOL "" FORCE)
 
 set(FETCHCONTENT_SOURCE_DIR_KALDI_NATIVE_FBANK
     "${THIRD_PARTY}/kaldi-native-fbank" CACHE PATH "" FORCE)
@@ -82,14 +101,15 @@ add_subdirectory("${THIRD_PARTY}/sherpa-onnx"
                  EXCLUDE_FROM_ALL)
 
 # ---------------------------------------------------------------------------
-# Ensure libonnxruntime.so is in the same output directory as
-# libsherpa-onnx-jni.so so that Gradle packages both into the APK.
+# Copy libonnxruntime.so next to libsherpa-onnx-jni.so so Gradle packages both.
 # ---------------------------------------------------------------------------
 
-add_custom_command(
-    TARGET sherpa-onnx-jni POST_BUILD
+# sherpa-onnx-jni is created in a subdirectory, so the copy cannot use
+# add_custom_command(TARGET ...). A custom target can depend on it.
+add_custom_target(copy-onnxruntime ALL
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-        "${ORT_INSTALL_DIR}/lib/libonnxruntime.so"
+        "${SHERPA_ONNXRUNTIME_LIB_DIR}/libonnxruntime.so"
         "$<TARGET_FILE_DIR:sherpa-onnx-jni>/libonnxruntime.so"
-    COMMENT "Copy libonnxruntime.so → APK jniLibs"
+    DEPENDS sherpa-onnx-jni
+    COMMENT "Copy libonnxruntime.so into the native output directory"
 )

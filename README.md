@@ -31,13 +31,12 @@ Needs JDK 17 and an Android SDK with platform 37. Set `ANDROID_HOME`, or put `sd
 
 ```bash
 git clone --recurse-submodules https://github.com/Oorgalorg/Budgie.git && cd Budgie
-make build-ort   # build ONNX Runtime 1.28.2 from source (clones ORT; run once)
 make build
 ```
 
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. With a phone on ADB, `make adb-install` builds and installs it. That path skips the restricted-settings prompt.
 
-`make build-ort` clones `microsoft/onnxruntime` at tag `v1.28.2` to `third_party/onnxruntime/` and builds `libonnxruntime.so` for arm64-v8a. CI caches this between runs. The sherpa-onnx native library is built by Gradle's `externalNativeBuild` step. NDK r27c (`27.2.12479018`) is required; the Makefile reads `ANDROID_HOME` to find it.
+Gradle builds the sherpa-onnx JNI library from the pinned submodules under `third_party/`. Gradle takes ONNX Runtime 1.28.0 from Maven Central (`com.microsoft.onnxruntime:onnxruntime-android`). The task `extractOnnxRuntime` unpacks the AAR headers and the arm64-v8a library before CMake runs. NDK r27c (`27.2.12479018`) and CMake 3.22.1 or later are required. Set `ANDROID_HOME` or `sdk.dir` in `local.properties` so the build can find them.
 
 Store listing text, the 512×512 icon, phone screenshots and the changelog for each `versionCode` live in `fastlane/metadata/android/en-US/`.
 

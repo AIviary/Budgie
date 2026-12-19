@@ -4,6 +4,17 @@ plugins {
     id("com.android.application")
 }
 
+// Maven Central has onnxruntime-android 1.28.0. There is no 1.28.2 artifact.
+val onnxRuntimeVersion = "1.28.0"
+val onnxRuntimeDir = layout.buildDirectory.dir("onnxruntime")
+
+fun cmakePath(path: String): String = path.replace('\\', '/')
+
+val onnxRuntimeAar = configurations.create("onnxRuntimeAar") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
 android {
     namespace = "com.evilknivel.phonewhisper"
     compileSdk = 37
@@ -36,11 +47,14 @@ android {
             cmake {
                 // Pass the project root so CMakeLists.txt can find third_party/.
                 arguments(
-                    "-DPROJECT_ROOT=${rootDir}",
-                    "-DORT_INSTALL_DIR=${rootDir}/build/onnxruntime-android-install",
-                    "-DANDROID_STL=c++_shared"
+                    "-DPROJECT_ROOT=${cmakePath(rootDir.absolutePath)}",
+                    "-DSHERPA_ONNXRUNTIME_INCLUDE_DIR=${cmakePath(onnxRuntimeDir.get().asFile.resolve("headers").absolutePath)}",
+                    "-DSHERPA_ONNXRUNTIME_LIB_DIR=${cmakePath(onnxRuntimeDir.get().asFile.resolve("jni/arm64-v8a").absolutePath)}",
+                    // The Maven AAR links the C++ runtime statically. Match that model.
+                    "-DANDROID_STL=c++_static"
                 )
                 abiFilters("arm64-v8a")
+                targets("sherpa-onnx-jni", "copy-onnxruntime")
             }
         }
     }
@@ -70,6 +84,10 @@ android {
     packaging {
         // Compressed in the APK: about 17 MB smaller download, unpacked by Android at install.
         jniLibs.useLegacyPackaging = true
+        // The AAR and the CMake copy both supply libonnxruntime.so. Keep one copy.
+        jniLibs.pickFirsts += "lib/arm64-v8a/libonnxruntime.so"
+        // Budgie does not use the ONNX Runtime Java API.
+        jniLibs.excludes += "**/libonnxruntime4j_jni.so"
     }
 
     // F-Droid rebuilds the APK from source. The dependency metadata block is not reproducible.
@@ -103,6 +121,11 @@ kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
+dependencies.add(
+    onnxRuntimeAar.name,
+    "com.microsoft.onnxruntime:onnxruntime-android:$onnxRuntimeVersion@aar"
+)
+
 dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("androidx.core:core-ktx:1.20.0")
@@ -113,7 +136,25 @@ dependencies {
     implementation("androidx.coordinatorlayout:coordinatorlayout:1.1.0")
     implementation("com.google.android.material:material:1.14.0")
     implementation("org.apache.commons:commons-compress:1.28.0")
+    // Headers and arm64-v8a libonnxruntime.so come from this AAR. See extractOnnxRuntime.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:$onnxRuntimeVersion")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20261213")
 }
+
+// Unpack the Maven AAR before CMake runs. sherpa-onnx links against these files.
+val extractOnnxRuntime = tasks.register<Copy>("extractOnnxRuntime") {
+    group = "build"
+    description = "Unpack ONNX Runtime headers and arm64-v8a libonnxruntime.so from the Maven AAR."
+    from(onnxRuntimeAar.elements.map { artifacts ->
+        zipTree(artifacts.single().asFile)
+    }) {
+        include("headers/**", "jni/arm64-v8a/libonnxruntime.so")
+    }
+    into(onnxRuntimeDir)
+}
+
+tasks.named("preBuild").configure { dependsOn(extractOnnxRuntime) }
+tasks.matching { it.name.startsWith("configureCMake") || it.name.startsWith("buildCMake") }
+    .configureEach { dependsOn(extractOnnxRuntime) }

@@ -49,34 +49,10 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}-
             gradle-${{ runner.os }}-
-      - name: Install Android platform and NDK r27c
+      - name: Install Android platform, CMake, and NDK r27c
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            --install "platforms;android-37.0" "ndk;27.2.12479018" > /dev/null
-      # Cache the ORT install dir; the key is static because ORT 1.28.2 is pinned.
-      # Building ORT from source takes 30-60 min; this avoids repeating it.
-      - name: Restore ORT install cache
-        id: ort-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/onnxruntime-android-install
-          key: ort-android-arm64-v8a-1.28.2-r27c
-      - name: Clone ONNX Runtime 1.28.2
-        if: steps.ort-cache.outputs.cache-hit != 'true'
-        run: |
-          git clone --depth 1 --branch v1.28.2 \
-            https://github.com/microsoft/onnxruntime third_party/onnxruntime
-      - name: Build ONNX Runtime 1.28.2
-        if: steps.ort-cache.outputs.cache-hit != 'true'
-        env:
-          ANDROID_NDK: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
-        run: bash scripts/build-onnxruntime-android.sh
-      - name: Save ORT install cache
-        if: steps.ort-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/onnxruntime-android-install
-          key: ort-android-arm64-v8a-1.28.2-r27c
+            --install "platforms;android-37.0" "cmake;3.22.1" "ndk;27.2.12479018" > /dev/null
       - name: Decode signing key (when configured)
         if: github.event_name == 'push'
         env:
@@ -93,9 +69,10 @@ jobs:
             echo "Release signing secrets are absent; Gradle signs with the debug key."
           fi
       # The release build runs R8, which only fails here, not in a debug build.
-      - run: ./gradlew testDebugUnitTest assembleDebug assembleRelease lintDebug
+      - run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          ./gradlew testDebugUnitTest assembleDebug assembleRelease lintDebug
         env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
           RELEASE_KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEYSTORE_PASSWORD || '' }}
           RELEASE_KEY_ALIAS: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_ALIAS || '' }}
           RELEASE_KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_PASSWORD || '' }}
