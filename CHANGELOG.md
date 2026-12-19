@@ -2,7 +2,7 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-## Unreleased
+## 1.5.0 – 2026-12-19
 
 ### Changed
 - Budgie refuses a model folder it doesn't recognise, instead of guessing its type and loading it wrongly. Models from the app's own list are unaffected; a folder copied over by hand must be one of the supported kinds (Parakeet, NeMo CTC, Whisper, Moonshine). SenseVoice, Paraformer, zipformer and Moonshine v2 models aren't supported.
