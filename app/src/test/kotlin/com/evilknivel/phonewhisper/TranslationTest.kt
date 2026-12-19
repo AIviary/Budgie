@@ -22,11 +22,29 @@ class TranslationTest {
         assertNull(Translation.method("es", aiConfigured = false, whisperInstalled = true))
     }
 
-    @Test fun `prompt keeps the cleanup rules and overrides the keep-the-language rule`() {
+    @Test fun `prompt opens with the translation and keeps the other cleanup rules`() {
         val prompt = Translation.prompt(PostProcessor.SIMPLE_PROMPT, "de", "es")
-        assertTrue(prompt.startsWith(PostProcessor.SIMPLE_PROMPT))
+        assertTrue(prompt.startsWith("Translate the transcript from German into Spanish."))
+        assertTrue("keep only the correction" in prompt)
         assertTrue(prompt.endsWith("translate the result from German into Spanish. Return only the translation."))
-        assertTrue("from" !in Translation.prompt("x", "", "fr").substringAfter("result"))
+        assertTrue("from" !in Translation.prompt("x", "", "fr"))
+    }
+
+    @Test fun `prompt leaves out the presets' rule to keep the language`() {
+        for (preset in listOf(PostProcessor.SIMPLE_PROMPT, PostProcessor.DEV_PROMPT)) {
+            val prompt = Translation.prompt(preset, "", "es")
+            assertFalse("never translate" in prompt.lowercase())
+            assertFalse("keep the language" in prompt.lowercase())
+            assertFalse("and the original language" in prompt)
+        }
+        assertTrue("Keep the original meaning. Return only" in Translation.prompt(PostProcessor.SIMPLE_PROMPT, "", "es"))
+        assertTrue("  1. Correct any spelling errors" in Translation.prompt(PostProcessor.DEV_PROMPT, "", "es"))
+    }
+
+    @Test fun `a prompt of your own is kept as it is, with the override after it`() {
+        val own = "Fix typos. Never translate."
+        val prompt = Translation.prompt(own, "", "fr")
+        assertTrue("\n\n$own\n\nIgnore any instruction above to keep the original language" in prompt)
     }
 
     @Test fun `stored languages parse in order and toggle up to the maximum`() {

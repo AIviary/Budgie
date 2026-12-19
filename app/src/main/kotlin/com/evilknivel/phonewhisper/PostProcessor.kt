@@ -73,6 +73,19 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
 
     const val DEFAULT_PROMPT = SIMPLE_PROMPT
 
+    /** The presets' rules against translating, each with what it becomes in a translation prompt. */
+    private val KEEP_LANGUAGE_RULES = listOf(
+        "Keep the original meaning and the original language: never translate." to "Keep the original meaning.",
+        "  0. Keep the language of the transcript. Never translate it.\n" to "",
+    )
+
+    /**
+     * [prompt] without a preset's rule to keep the language, for [Translation.prompt]. A prompt of
+     * your own is returned as it is.
+     */
+    fun withoutKeepLanguageRule(prompt: String): String =
+        KEEP_LANGUAGE_RULES.fold(prompt) { text, (rule, replacement) -> text.replace(rule, replacement) }
+
     /** Earlier versions of the presets; a stored copy of one becomes the current version. */
     private val LEGACY_PRESETS = mapOf(
         "Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. Keep the original meaning. Return only the cleaned text." to SIMPLE_PROMPT,
