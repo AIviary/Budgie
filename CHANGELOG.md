@@ -2,7 +2,7 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-## Unreleased
+## 1.6.0 – 2026-12-19
 
 ### Added
 - A recording limit under Advanced (default 10 minutes, or off): 30 seconds before it the phone buzzes and says so, then the recording stops and is transcribed. A forgotten recording no longer runs on, and OpenAI, which refuses more than about 13 minutes of audio, gets a clear message ("Recording too long for this provider") instead of an error.

@@ -329,6 +329,7 @@ Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol 
 11. **Version 1.4.7** (with JagerSprinkles): about half the size, lighter between dictations, and three memory options under Advanced
 12. **Version 1.4.8**: hold the button to stop waiting for a transcription, no more dictations stuck on "transcribing" when the connection drops, offline Whisper beyond 30 seconds, and no "null" from an empty cleanup answer
 13. **Version 1.5.0**: unknown model folders are refused instead of loaded wrongly, cleaner joins in live transcription (also for Chinese and Japanese), and fewer model reloads
+14. **Version 1.6.0**: a recording limit (default 10 minutes), text insertion that a slow app can't freeze, crash fixes, lighter cloud uploads, and model memory freed reliably after screen off and in deep sleep
 
 ## Support
 
