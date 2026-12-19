@@ -50,21 +50,6 @@ object Prefs {
     const val IDLE_RELEASE_MINUTES = "idle_release_minutes"
     val IDLE_RELEASE_CHOICES = listOf(0, 2, 5, 15, 30)
 
-    /**
-     * Whether the idle release timer counts while the phone sleeps: "awake" (no, a handler delay
-     * that pauses in deep sleep), "elapsed" (yes; an alarm that fires when the phone next wakes)
-     * or "wakeup" (yes; an alarm allowed in Doze that wakes the phone briefly, within minutes of the time).
-     */
-    const val IDLE_TIMER_MODE = "idle_timer_mode"
-    const val IDLE_TIMER_AWAKE = "awake"
-    const val IDLE_TIMER_ELAPSED = "elapsed"
-    const val IDLE_TIMER_WAKEUP = "wakeup"
-    val IDLE_TIMER_CHOICES = listOf(
-        IDLE_TIMER_AWAKE to "No",
-        IDLE_TIMER_ELAPSED to "Yes, free it when the phone wakes",
-        IDLE_TIMER_WAKEUP to "Yes, wake the phone briefly to free it, even in deep sleep",
-    )
-
     /** Release loaded native models when the screen turns off. */
     const val RELEASE_ON_SCREEN_OFF = "release_on_screen_off"
 
@@ -147,10 +132,6 @@ object Prefs {
     fun SharedPreferences.liveTranscription() = getBoolean(LIVE_TRANSCRIPTION, true)
     fun SharedPreferences.numThreads() = getInt(NUM_THREADS, LocalTranscriber.DEFAULT_THREADS)
     fun SharedPreferences.idleReleaseMinutes() = getInt(IDLE_RELEASE_MINUTES, 5)
-    fun SharedPreferences.idleTimerMode(): String = when (val mode = getString(IDLE_TIMER_MODE, IDLE_TIMER_ELAPSED)) {
-        IDLE_TIMER_AWAKE, IDLE_TIMER_WAKEUP -> mode
-        else -> IDLE_TIMER_ELAPSED
-    }
     fun SharedPreferences.releaseOnScreenOff() = getBoolean(RELEASE_ON_SCREEN_OFF, false)
     fun SharedPreferences.lazyModelLoad() = getBoolean(LAZY_MODEL_LOAD, true)
 

@@ -81,15 +81,19 @@ class SilenceTrimmer private constructor(private val vad: Vad) {
          * model, and older copies are deleted.
          */
         fun modelFile(ctx: Context): File? = synchronized(copyLock) {
+            cachedModel?.takeIf { it.isFile }?.let { return it }
             try {
                 @Suppress("DEPRECATION")
                 val installed = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime
                 copyAsset(File(ctx.filesDir, "vad"), "silero_vad-$installed.onnx") { ctx.assets.open(ASSET) }
+                    .also { cachedModel = it }
             } catch (e: Exception) {
                 Log.e(TAG, "Could not copy the VAD model: ${e.message}")
                 null
             }
         }
+
+        @Volatile private var cachedModel: File? = null
 
         /**
          * [dir]/[name], written from [open] unless it is already there. Written to a temporary

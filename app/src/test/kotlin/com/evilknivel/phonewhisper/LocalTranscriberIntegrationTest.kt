@@ -156,6 +156,7 @@ class LocalTranscriberIntegrationTest {
         } finally {
             executor.shutdown()
             transcriber.release()
+            vad.release()
         }
     }
 

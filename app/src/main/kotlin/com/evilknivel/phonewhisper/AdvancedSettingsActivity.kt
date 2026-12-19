@@ -1,11 +1,9 @@
 package com.evilknivel.phonewhisper
 
 import android.os.Bundle
-import android.view.View
 import androidx.core.content.edit
 import com.evilknivel.phonewhisper.Prefs.cleanAudio
 import com.evilknivel.phonewhisper.Prefs.idleReleaseMinutes
-import com.evilknivel.phonewhisper.Prefs.idleTimerMode
 import com.evilknivel.phonewhisper.Prefs.lazyModelLoad
 import com.evilknivel.phonewhisper.Prefs.liveTranscription
 import com.evilknivel.phonewhisper.Prefs.maxRecordingMinutes
@@ -43,17 +41,9 @@ class AdvancedSettingsActivity : SettingsScreen() {
             addView(note(
                 "Large models use several hundred MB while loaded, which makes Android more likely to stop " +
                     "the service. Once freed, the model loads again while you speak; the first dictation " +
-                    "after a pause can take a few seconds longer."
+                    "after a pause can take a few seconds longer. Sleep time counts. Budgie frees the model " +
+                    "when the phone next wakes, and it does not wake the phone for this."
             ))
-            val timerRow = choiceRow(
-                "Count idle time while the phone sleeps",
-                Prefs.IDLE_TIMER_CHOICES,
-                R.drawable.ic_sym_battery_full,
-                current = { prefs().idleTimerMode() },
-                onPick = { prefs().edit { putString(Prefs.IDLE_TIMER_MODE, it) } },
-            )
-            onRefresh { timerRow.visibility = if (prefs().idleReleaseMinutes() > 0) View.VISIBLE else View.GONE }
-            addView(timerRow)
             addView(switchRow(
                 "Free the model when the screen turns off",
                 "Saves memory while the phone is locked. The next dictation loads it again and can take a few seconds longer.",

@@ -95,7 +95,7 @@ Budgie began as a fork of [Phone Whisper](https://github.com/kafkasl/phone-whisp
 **Models and memory**
 - Downloads run in the background with a progress notification, also with the screen off. Every file is checked against a pinned SHA-256.
 - Models can be deleted. Files a model doesn't need are removed after installing.
-- The model can be unloaded after a few idle minutes (default 5) to save memory. It loads again while you speak the next time.
+- The model can be unloaded after a few idle minutes (default 5) to save memory. Sleep time counts. Budgie frees the model when the phone next wakes, and it does not wake the phone for this. The model loads again while you speak the next time.
 
 ## Install
 
@@ -149,7 +149,7 @@ The main screen holds status, setup, transcription (mode, your language, models 
 |---|---|
 | **API keys** | OpenAI, OpenRouter, Anthropic and Gemini keys; address and key of a custom server (https only). Keys are entered in a masked field that never shows the saved key and can't be screenshotted. |
 | **Button & insertion** | Show the button only while typing in a text field, or always; vibration; glowing screen edge while recording (off by default); keep the screen on while dictating (on by default); cancel on screen off |
-| **Advanced** | CPU threads for local models (a fresh install uses half the cores, at least 1 and at most 4); free model memory when idle (never, 2–30 min, default 5); count idle time while the phone sleeps (default: free the model when the phone wakes); free the model when the screen turns off (default off); load the model at the first dictation (default on); transcribe while you speak (default on); trim silence (default on); clean up audio (high-pass filter and even level, default on); recording limit (off, 2–30 min, default 10; a warning 30 s before, then it stops and transcribes); microphone source (speech recognition or standard microphone) |
+| **Advanced** | CPU threads for local models (a fresh install uses half the cores, at least 1 and at most 4); free model memory when idle (never, 2–30 min, default 5; sleep time counts, and the phone is not woken); free the model when the screen turns off (default off); load the model at the first dictation (default on); transcribe while you speak (default on); trim silence (default on); clean up audio (high-pass filter and even level, default on); recording limit (off, 2–30 min, default 10; a warning 30 s before, then it stops and transcribes); microphone source (speech recognition or standard microphone) |
 
 At the very bottom, **About** shows the installed version.
 

@@ -37,10 +37,14 @@ object Audio {
     /** [s] seconds as a number of samples. */
     fun samples(s: Float) = (s * SAMPLE_RATE).toInt()
 
-    /** The first [length] bytes of little-endian PCM16 as floats in [-1, 1). */
-    fun pcmToFloats(pcm: ByteArray, length: Int = pcm.size): FloatArray {
-        val samples = FloatArray(length / 2)
-        for (i in samples.indices) {
+    /**
+     * The first [length] bytes of little-endian PCM16 as floats in [-1, 1).
+     * [dest] is reused when it is large enough; the result may be longer than [length] / 2.
+     */
+    fun pcmToFloats(pcm: ByteArray, length: Int = pcm.size, dest: FloatArray? = null): FloatArray {
+        val count = length / 2
+        val samples = dest?.takeIf { it.size >= count } ?: FloatArray(count)
+        for (i in 0 until count) {
             val lo = pcm[i * 2].toInt() and 0xFF
             val hi = pcm[i * 2 + 1].toInt()
             samples[i] = ((hi shl 8) or lo).toShort().toFloat() / 32768f
@@ -67,25 +71,59 @@ object Audio {
      */
     fun normalize(samples: FloatArray): Float {
         if (samples.isEmpty()) return 1f
+        var peak = 0f
+        for (v in samples) peak = maxOf(peak, abs(v))
+        val gain = gainFor(frameEnergies(samples.size) { i -> samples[i].toDouble() }, peak)
+        if (gain != 1f) for (i in samples.indices) samples[i] *= gain
+        return gain
+    }
+
+    /**
+     * [normalize] for little-endian PCM16, in place. Cloud uploads with trim off skip the
+     * float round trip. Returns the gain applied.
+     */
+    fun normalizePcm(pcm: ByteArray, length: Int = pcm.size): Float {
+        val count = length / 2
+        if (count == 0) return 1f
+        fun sample(i: Int): Int {
+            val lo = pcm[i * 2].toInt() and 0xFF
+            val hi = pcm[i * 2 + 1].toInt()
+            return ((hi shl 8) or lo).toShort().toInt()
+        }
+        var peak = 0f
+        for (i in 0 until count) peak = maxOf(peak, abs(sample(i) / 32768f))
+        val gain = gainFor(frameEnergies(count) { i -> sample(i) / 32768.0 }, peak)
+        if (gain == 1f) return 1f
+        for (i in 0 until count) {
+            val v = (sample(i) * gain).toInt().coerceIn(-32768, 32767)
+            pcm[i * 2] = (v and 0xFF).toByte()
+            pcm[i * 2 + 1] = (v shr 8 and 0xFF).toByte()
+        }
+        return gain
+    }
+
+    private fun frameEnergies(count: Int, value: (Int) -> Double): DoubleArray {
         val frame = samples(LEVEL_FRAME_S)
-        val energies = DoubleArray((samples.size + frame - 1) / frame) { f ->
+        return DoubleArray((count + frame - 1) / frame) { f ->
             val start = f * frame
-            val end = minOf(start + frame, samples.size)
+            val end = minOf(start + frame, count)
             var sum = 0.0
-            for (i in start until end) sum += samples[i].toDouble() * samples[i]
+            for (i in start until end) {
+                val v = value(i)
+                sum += v * v
+            }
             sum / (end - start)
         }
+    }
+
+    private fun gainFor(energies: DoubleArray, peak: Float): Float {
         val reference = energies.sorted()[(energies.size - 1) * 9 / 10]
         if (reference < SILENT_ENERGY) return 1f
         var sum = 0.0
         var count = 0
         for (e in energies) if (e >= reference * ACTIVE_RATIO) { sum += e; count++ }
         val rms = sqrt(sum / count).toFloat()
-        var peak = 0f
-        for (v in samples) peak = maxOf(peak, abs(v))
-        val gain = minOf(TARGET_RMS / rms, MAX_GAIN, PEAK_CEILING / peak)
-        for (i in samples.indices) samples[i] *= gain
-        return gain
+        return minOf(TARGET_RMS / rms, MAX_GAIN, PEAK_CEILING / peak.coerceAtLeast(1e-12f))
     }
 
     /**

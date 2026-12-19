@@ -19,6 +19,14 @@ class AudioTest {
         assertEquals(1, Audio.pcmToFloats(byteArrayOf(1, 0, 2)).size)
     }
 
+    @Test fun `PCM16 converts into a reused buffer`() {
+        val dest = FloatArray(4)
+        val pcm = byteArrayOf(0, 0, 0xFF.toByte(), 0x7F)
+        assertSame(dest, Audio.pcmToFloats(pcm, dest = dest))
+        assertEquals(0f, dest[0], 0f)
+        assertEquals(32767 / 32768f, dest[1], 0f)
+    }
+
     @Test fun `floats outside the range are clipped`() {
         val pcm = Audio.floatsToPcm(floatArrayOf(2f, -2f))
         assertArrayEquals(floatArrayOf(32767 / 32768f, -1f), Audio.pcmToFloats(pcm), 0f)
@@ -114,5 +122,17 @@ class AudioTest {
         assertEquals(1f, Audio.normalize(silence), 0f)
         assertTrue(silence.all { it == 0f })
         assertEquals(1f, Audio.normalize(FloatArray(0)), 0f)
+        assertEquals(1f, Audio.normalizePcm(ByteArray(Audio.SAMPLE_RATE * 2)), 0f)
+        assertEquals(1f, Audio.normalizePcm(ByteArray(0)), 0f)
+    }
+
+    @Test fun `PCM normalize matches the float path`() {
+        val floats = sine(300f, 0.02f)
+        val pcm = Audio.floatsToPcm(floats)
+        val fromFloats = floats.copyOf().also { Audio.normalize(it) }
+        val gain = Audio.normalizePcm(pcm)
+        assertEquals(Audio.normalize(floats.copyOf()), gain, 0.01f)
+        val fromPcm = Audio.pcmToFloats(pcm)
+        assertEquals(rms(fromFloats), rms(fromPcm), 0.002)
     }
 }

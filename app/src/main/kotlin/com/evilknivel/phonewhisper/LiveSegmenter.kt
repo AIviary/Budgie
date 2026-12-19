@@ -12,8 +12,8 @@ import java.util.concurrent.Future
  * of the dictation. Each part is cut down to its speech, like [SilenceTrimmer] does for a whole
  * recording, and starts after the audio the part before it used, so no word is transcribed twice.
  *
- * [feed] runs on the recorder thread, [finish] or [cancel] once afterwards; the [vad] belongs to
- * this object and is released by them.
+ * [feed] runs on the recorder thread, [finish] or [cancel] once afterwards. The [vad] is reused
+ * across dictations: [finish] and [cancel] reset it and do not release it.
  */
 class LiveSegmenter(
     private val vad: Vad,
@@ -40,13 +40,14 @@ class LiveSegmenter(
     /** Number of parts handed to the model so far. */
     val partCount get() = synchronized(lock) { parts.size }
 
-    fun feed(samples: FloatArray) {
+    fun feed(samples: FloatArray, length: Int = samples.size) {
         synchronized(lock) {
-            if (closed || samples.isEmpty()) return
-            if (size + samples.size > audio.size) audio = audio.copyOf(maxOf(audio.size * 2, size + samples.size))
-            samples.copyInto(audio, size)
-            size += samples.size
-            vad.acceptWaveform(samples)
+            if (closed || length <= 0) return
+            if (size + length > audio.size) audio = audio.copyOf(maxOf(audio.size * 2, size + length))
+            samples.copyInto(audio, size, 0, length)
+            size += length
+            // Copy the chunk: [samples] may be a reused buffer that the next feed overwrites.
+            vad.acceptWaveform(audio.copyOfRange(size - length, size))
             drain()
         }
     }
@@ -83,7 +84,7 @@ class LiveSegmenter(
         closed = true
         audio = FloatArray(0)
         size = 0
-        vad.release()
+        vad.reset()
     }
 
     private fun drain() {
