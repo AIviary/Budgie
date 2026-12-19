@@ -85,7 +85,8 @@ class BudgieView(context: Context) : View(context) {
 
         if (moving && visibility == VISIBLE) {
             val delay = when (mode) {
-                Mode.SING -> 0L
+                // The voice moves the bird every frame; 30 fps is plenty and spares a 120 Hz screen.
+                Mode.SING -> SING_FRAME_MS
                 Mode.BOB -> nextFrameDelayMs(t, BOB_MS, BOB)
                 Mode.FLAP -> nextFrameDelayMs(t, FLAP_MS, FLAP)
             }
@@ -206,6 +207,7 @@ class BudgieView(context: Context) : View(context) {
     }
 
     companion object {
+        private const val SING_FRAME_MS = 33L
         private const val FEET_X = 8.4f
         private const val FEET_Y = 15.6f
         private const val NECK_X = 7.4f
