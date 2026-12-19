@@ -327,7 +327,6 @@ Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol 
 9. **Version 1.4.5** (with JagerSprinkles): a cancelled dictation can no longer insert text later, the setup assistant no longer gets lost, and a model download can't start twice
 10. **Version 1.4.6** (with JagerSprinkles): the budgie moves visibly at a normal speaking voice, and fixes for the microphone thread, the idle model release and the button's touch handling
 11. **Version 1.4.7** (with JagerSprinkles): about half the size, lighter between dictations, and three memory options under Advanced
-12. **Version 1.4.8**: hold the button to stop waiting for a transcription, no more dictations stuck on "transcribing" when the connection drops, offline Whisper beyond 30 seconds, and no "null" from an empty cleanup answer
 
 ## Support
 
