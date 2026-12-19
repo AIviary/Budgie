@@ -6,7 +6,7 @@
 
 Budgie is a free, open-source alternative to Wispr Flow for Android, built to replace the voice typing in your keyboard (such as Gboard's). A small floating button sits over any app you're typing in. Tap it and speak, and your words land in the text field as if you'd typed them, while you keep using your own keyboard. Speech is recognized on the phone by default, so it works offline and your audio never leaves the device. Hold the button instead, and an AI model tidies up what you said, much like Wispr Flow does: punctuation, the corrections you made mid-sentence, spoken lists. Slide your thumb onto a language, and the text arrives translated.
 
-**Bring your own AI.** AI cleanup uses your own API key: Claude (Anthropic), OpenAI, OpenRouter, or a server you run yourself. There is no Budgie account, subscription or backend. With Claude Haiku 5.5, a cleanup costs a small fraction of a cent in API usage.
+**Bring your own AI.** AI cleanup uses your own API key: Claude (Anthropic), Gemini (Google), OpenAI, OpenRouter, or a server you run yourself. There is no Budgie account, subscription or backend. With Claude Haiku 5.5, a cleanup costs a small fraction of a cent in API usage.
 
 Budgie is not affiliated with Wispr.
 
@@ -54,8 +54,9 @@ Budgie is not affiliated with Wispr.
 - A word whose capitals carry meaning (`iPhone`, `GPT4`) is also fixed when it is only spelled differently; a plain word such as `Will` is left alone.
 
 **AI cleanup (optional)**
-- A chat model (Claude via the Anthropic API, OpenAI, OpenRouter or your own server) fixes punctuation, grammar and obvious recognition errors. It keeps your language and never translates.
+- A chat model (Claude via the Anthropic API, Gemini via the Google Gemini API, OpenAI, OpenRouter or your own server) fixes punctuation, grammar and obvious recognition errors. It keeps your language and never translates.
 - With **Claude**, the default model is Claude Haiku 5.5 (Claude Sonnet 5.5 is offered too). Budgie sends it the transcript inside tags, with low effort and no extended thinking, to keep it fast.
+- With **Gemini**, the default model is `gemini-3.5-flash-lite` (`gemini-3.8-flash` is also a preset). Budgie sends the transcript in tags with low or minimal thinking and keeps the default temperature.
 - If the cleanup fails or takes too long (8 s plus 1 s per 100 characters), the raw text is inserted with a note, so you never lose a dictation.
 - **Hold the button** to dictate with cleanup, tap it for a plain dictation (default). Cleanup can also be set to *always* or *never*.
 - *Simple cleanup* also applies corrections you make while speaking ("at five, no wait, six" becomes "at six") and turns three or more spoken items into a numbered list when the order matters, otherwise a bulleted one.
@@ -140,7 +141,7 @@ The main screen holds status, setup, transcription (mode, your language, models 
 
 | Page | Settings |
 |---|---|
-| **API keys** | OpenAI, OpenRouter and Anthropic keys; address and key of a custom server (https only). Keys are entered in a masked field that never shows the saved key and can't be screenshotted. |
+| **API keys** | OpenAI, OpenRouter, Anthropic and Gemini keys; address and key of a custom server (https only). Keys are entered in a masked field that never shows the saved key and can't be screenshotted. |
 | **Button & insertion** | Show the button only while typing in a text field, or always; vibration; glowing screen edge while recording (off by default); keep the screen on while dictating (on by default); cancel on screen off |
 | **Advanced** | CPU threads for local models (default 4); free model memory when idle (never, 2–30 min, default 5); transcribe while you speak (default off); trim silence (default on); microphone source (speech recognition or standard microphone) |
 
@@ -168,6 +169,7 @@ Most models are downloaded as individual files from Hugging Face (the sherpa-onn
 | OpenAI | `gpt-4o-mini-transcribe` | `gpt-4o-mini` | Model list loads with your API key |
 | OpenRouter | `openai/whisper-large-v3` | `openai/gpt-4o-mini` | Public model list, filterable by typing |
 | Anthropic (Claude) | – | `claude-haiku-5-5` | Cleanup and translation only. Create a key in the [Claude Console](https://platform.claude.com). |
+| Google (Gemini) | – | `gemini-3.5-flash-lite` | Cleanup and translation only. Create a key in [Google AI Studio](https://aistudio.google.com). |
 | Custom | `whisper-1` | `gpt-4o-mini` | Any OpenAI-compatible server over https, e.g. `https://api.groq.com/openai/v1`. Key optional. |
 
 Transcription and cleanup pick their provider separately. Budgie only connects over https. Models that reject `temperature` (OpenAI's reasoning models) are retried without it.

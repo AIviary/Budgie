@@ -320,8 +320,8 @@ class SetupWizardActivity : SettingsScreen() {
         addView(note(
             "OpenAI: platform.openai.com → API keys. OpenRouter: openrouter.ai → Keys (many models, one key). " +
                 "Custom: any OpenAI-compatible server, e.g. Groq or a Whisper server on your computer.\n\n" +
-                "Claude (Anthropic) isn't listed because it can't turn speech into text. " +
-                "You can pick it for AI cleanup in the next step."
+                "Claude (Anthropic) and Gemini (Google) are for AI cleanup only. " +
+                "Select them for AI cleanup in the next step."
         ))
     }
 

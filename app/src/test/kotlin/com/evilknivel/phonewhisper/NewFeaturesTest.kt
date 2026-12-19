@@ -47,6 +47,7 @@ class CustomServerTest {
 class ErrorMessagesTest {
     @Test fun `maps common failures to short messages`() {
         assertEquals("API key rejected", ErrorMessages.cloud("Incorrect API key provided", 401))
+        assertEquals("API key rejected", ErrorMessages.cloud("API key not valid. Please pass a valid API key.", null))
         assertEquals("Rate limited, try again shortly", ErrorMessages.cloud("x", 429))
         assertEquals("Server error (503)", ErrorMessages.cloud("HTTP 503", 503))
         assertEquals("Request timed out", ErrorMessages.cloud("timeout", null))

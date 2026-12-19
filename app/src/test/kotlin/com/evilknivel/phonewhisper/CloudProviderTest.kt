@@ -66,11 +66,47 @@ class CloudProviderTest {
         assertEquals("Bearer sk-1", openAi.header("Authorization"))
     }
 
+    @Test fun `Gemini is a cleanup provider only`() {
+        assertFalse(CloudProvider.GEMINI in CloudTask.TRANSCRIPTION.providers)
+        assertTrue(CloudProvider.GEMINI in CloudTask.POST_PROCESSING.providers)
+        val prefs = FakePrefs(
+            "transcription_provider" to "gemini",
+            "post_processing_provider" to "gemini",
+            "gemini_api_key" to "AIza-test-1",
+        )
+        assertEquals(CloudProvider.OPENAI, prefs.transcriptionTarget().provider)
+        assertEquals(
+            CloudTarget(
+                CloudProvider.GEMINI,
+                "AIza-test-1",
+                "gemini-3.5-flash-lite",
+                "https://generativelanguage.googleapis.com/v1beta",
+            ),
+            prefs.postProcessingTarget()
+        )
+        assertTrue(prefs.postProcessingTarget().isConfigured)
+    }
+
+    @Test fun `Gemini sends its key as x-goog-api-key`() {
+        val target = CloudTarget(CloudProvider.GEMINI, "AIza-test-1", "gemini-3.5-flash-lite")
+        val request = okhttp3.Request.Builder()
+            .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
+            .auth(target)
+            .build()
+        assertEquals("AIza-test-1", request.header("x-goog-api-key"))
+        assertNull(request.header("Authorization"))
+        assertNull(request.header("x-api-key"))
+    }
+
     @Test fun `api error message`() {
         assertEquals("Bad key", apiErrorMessage(401, """{"error":{"message":"Bad key"}}"""))
         assertEquals(
             "invalid x-api-key",
             apiErrorMessage(401, """{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}""")
+        )
+        assertEquals(
+            "API key not valid.",
+            apiErrorMessage(400, """{"error":{"code":400,"message":"API key not valid.","status":"INVALID_ARGUMENT"}}""")
         )
         assertEquals("HTTP 502", apiErrorMessage(502, "<html>Bad gateway</html>"))
         assertEquals("HTTP 500", apiErrorMessage(500, ""))

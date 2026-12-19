@@ -205,6 +205,80 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
         return message.contains("effort", ignoreCase = true) || message.contains("thinking", ignoreCase = true)
     }
 
+    // --- Google Gemini generateContent API ---
+
+    /** Output token limit for long dictation cleanup. */
+    const val GEMINI_MAX_OUTPUT_TOKENS = 4096
+
+    /**
+     * Return low-latency thinking settings for a Gemini model, or null to keep the default.
+     * Gemini 3 non-pro models use MINIMAL; Gemini 3 pro models use LOW; Gemini 2.5 non-pro
+     * models set thinkingBudget to 0.
+     */
+    fun geminiThinkingConfig(model: String): JSONObject? {
+        val lower = model.lowercase().removePrefix("models/")
+        return when {
+            lower.startsWith("gemini-3") ->
+                JSONObject().put("thinkingLevel", if ("pro" in lower) "LOW" else "MINIMAL")
+            lower.startsWith("gemini-2.5") && "pro" !in lower ->
+                JSONObject().put("thinkingBudget", 0)
+            else -> null
+        }
+    }
+
+    /**
+     * Build a Gemini generateContent request body. Omit temperature so Gemini 3 models keep
+     * their default of 1.0. Set [tuned] to false to omit thinkingConfig after a 400 error.
+     */
+    fun geminiRequestBody(text: String, prompt: String, model: String, tuned: Boolean = true): String =
+        JSONObject().apply {
+            put("systemInstruction", JSONObject().put(
+                "parts", JSONArray().put(JSONObject().put("text", "$prompt\n\n$TRANSCRIPT_NOTE"))
+            ))
+            put("contents", JSONArray().put(JSONObject().apply {
+                put("role", "user")
+                put("parts", JSONArray().put(JSONObject().put("text", "<transcript>\n$text\n</transcript>")))
+            }))
+            put("generationConfig", JSONObject().apply {
+                put("maxOutputTokens", GEMINI_MAX_OUTPUT_TOKENS)
+                if (tuned) geminiThinkingConfig(model)?.let { put("thinkingConfig", it) }
+            })
+        }.toString()
+
+    /** Extract cleaned text from a Gemini generateContent response, or return an error. */
+    fun parseGeminiResponse(json: String): Result = try {
+        val obj = JSONObject(json)
+        val blockReason = obj.optJSONObject("promptFeedback")?.optString("blockReason").orEmpty()
+        when {
+            obj.has("error") ->
+                Result(null, obj.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() } ?: "API error")
+            blockReason.isNotBlank() && blockReason != "BLOCK_REASON_UNSPECIFIED" ->
+                Result(null, "Gemini declined to clean up this text")
+            else -> {
+                val candidate = obj.optJSONArray("candidates")?.optJSONObject(0)
+                    ?: return Result(null, "Empty response")
+                when (candidate.optString("finishReason")) {
+                    "MAX_TOKENS" -> Result(null, "The cleaned text was cut off (too long)")
+                    "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY" ->
+                        Result(null, "Gemini declined to clean up this text")
+                    else -> {
+                        val parts = candidate.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
+                        val text = buildString {
+                            for (i in 0 until parts.length()) {
+                                val part = parts.optJSONObject(i) ?: continue
+                                if (!part.optBoolean("thought", false)) append(part.optString("text"))
+                            }
+                        }
+                        val cleaned = stripTranscriptTags(text)
+                        if (cleaned.isBlank()) Result(null, "Empty response") else Result(cleaned, null)
+                    }
+                }
+            }
+        }
+    } catch (e: Exception) {
+        Result(null, e.message ?: "Parse error")
+    }
+
     // --- Sending ---
 
     /**
@@ -215,15 +289,48 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
         if (target.provider == CloudProvider.CUSTOM) null else 8_000L + text.length * 10L
 
     /**
-     * OpenAI, OpenRouter and custom servers speak the OpenAI chat-completions format; Anthropic
-     * gets a Messages API request.
+     * Send cleanup text to the selected provider format: Anthropic Messages API,
+     * Google Gemini generateContent API, or OpenAI chat completions.
      */
     fun process(text: String, prompt: String, target: CloudTarget, callback: (Result) -> Unit) {
         val client = callTimeoutMs(target, text)?.let {
             Http.client.newBuilder().callTimeout(it, java.util.concurrent.TimeUnit.MILLISECONDS).build()
         } ?: Http.client
-        if (target.provider == CloudProvider.ANTHROPIC) sendAnthropic(client, text, prompt, target, tuned = true, callback)
-        else send(client, text, prompt, target, withTemperature = true, callback)
+        when (target.provider) {
+            CloudProvider.ANTHROPIC -> sendAnthropic(client, text, prompt, target, tuned = true, callback)
+            CloudProvider.GEMINI -> sendGemini(client, text, prompt, target, tuned = true, callback)
+            else -> send(client, text, prompt, target, withTemperature = true, callback)
+        }
+    }
+
+    private fun sendGemini(
+        client: OkHttpClient, text: String, prompt: String, target: CloudTarget, tuned: Boolean, callback: (Result) -> Unit,
+    ) {
+        val model = target.model.removePrefix("models/")
+        val request = try {
+            Request.Builder()
+                .url("${target.baseUrl}/models/$model:generateContent")
+                .auth(target)
+                .post(geminiRequestBody(text, prompt, model, tuned).toRequestBody("application/json".toMediaType()))
+                .build()
+        } catch (e: IllegalArgumentException) {
+            callback(Result(null, "Invalid model or API address: ${e.message}")); return
+        }
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                callback(Result(null, if (e is java.io.InterruptedIOException) "Timed out" else e.message ?: "Network error"))
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                val responseBody = response.use { it.body.string() }
+                when {
+                    response.isSuccessful -> callback(parseGeminiResponse(responseBody))
+                    tuned && rejectsTuning(response.code, responseBody) ->
+                        sendGemini(client, text, prompt, target, tuned = false, callback)
+                    else -> callback(Result(null, apiErrorMessage(response.code, responseBody)))
+                }
+            }
+        })
     }
 
     private fun sendAnthropic(

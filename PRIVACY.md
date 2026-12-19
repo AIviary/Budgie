@@ -22,7 +22,7 @@ In cloud mode, recorded audio is sent directly from the device to the transcript
 
 When you open the model picker, the app loads the list of available models from the provider. For OpenAI and a custom server this request includes your API key; no audio or text is sent.
 
-If optional cleanup is enabled, the transcribed text is also sent directly from the device to the chat API of the provider you select (Anthropic, OpenAI, OpenRouter or a custom server) to improve punctuation, capitalization, and clarity. If you keep a vocabulary, its words are sent along as part of the cleanup instructions. When you pick a translation language, the same provider also translates it. Without a cleanup provider, translation into English runs on the device with a Whisper model.
+If optional cleanup is enabled, the transcribed text is also sent directly from the device to the chat API of the provider you select (Anthropic, Google Gemini, OpenAI, OpenRouter or a custom server) to improve punctuation, capitalization, and clarity. If you keep a vocabulary, its words are sent along as part of the cleanup instructions. When you pick a translation language, the same provider also translates it. Without a cleanup provider, translation into English runs on the device with a Whisper model.
 
 OpenRouter forwards requests to the provider of the model you choose there, which processes the data under its own terms.
 
@@ -46,7 +46,7 @@ Budgie is not designed to monitor browsing, collect screen content for analytics
 
 I do not run a backend for Budgie and do not collect user accounts, analytics, or uploaded recordings myself.
 
-Third-party services you choose to use, such as Anthropic, OpenAI or OpenRouter, may process data according to their own terms and privacy policies.
+Third-party services you choose to use, such as Anthropic, Google (Gemini), OpenAI or OpenRouter, may process data according to their own terms and privacy policies.
 
 ## Contact
 

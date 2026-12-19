@@ -35,6 +35,7 @@ object TranscriberClient {
                 CloudProvider.OPENROUTER -> openRouterRequest(wavData, target, language)
                 // cloudTarget never picks it for transcription.
                 CloudProvider.ANTHROPIC -> throw IllegalArgumentException("Anthropic doesn't transcribe audio")
+                CloudProvider.GEMINI -> throw IllegalArgumentException("Gemini does not transcribe audio")
             }
         } catch (e: IllegalArgumentException) {
             callback(Result(null, "Invalid API address: ${e.message}")); return
