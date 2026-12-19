@@ -34,6 +34,7 @@ import android.os.PersistableBundle
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -2095,13 +2096,21 @@ class WhisperAccessibilityService : AccessibilityService() {
         } else {
             @Suppress("DEPRECATION") getSystemService(VIBRATOR_SERVICE) as? Vibrator
         } ?: return
-        vibrator.vibrate(when (kind) {
+        val effect = when (kind) {
             Haptic.CLICK -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
             Haptic.CLEANUP -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
             Haptic.DISCARD -> VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE)
             Haptic.TICK -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
             Haptic.WARNING -> VibrationEffect.createWaveform(longArrayOf(0, 70, 90, 70, 90, 70), -1)
-        })
+        }
+        // Without a usage, Android files short effects like these under touch feedback, which the
+        // system's touch vibration setting (often off, e.g. Samsung's "Touch interaction") silences.
+        // Accessibility feedback isn't turned off by any haptic feedback setting; it needs 13+.
+        if (Build.VERSION.SDK_INT >= 33) {
+            vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ACCESSIBILITY))
+        } else {
+            vibrator.vibrate(effect)
+        }
     }
 
     // --- Text injection ---
