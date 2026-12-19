@@ -24,7 +24,7 @@ Budgie is not affiliated with Wispr.
 - **A smaller download**, with compressed native libraries. *Idea: SGudbrandsson*
 
 **Budgie's own**
-- **Claude for AI cleanup and translation**: Claude Haiku 5.5 by default, Claude Sonnet 5.5 offered, set up for speed.
+- **Claude and Gemini for AI cleanup and translation**, both set up for speed: Claude Haiku 5.5 by default (Claude Sonnet 5.5 offered), or Gemini 3.5 Flash-Lite (Gemini 3.8 Flash offered; Gemini support from JagerSprinkles).
 - **Wispr Flow-style cleanup**: the default *Simple cleanup* turns rambling speech into clean text. It applies corrections you make while speaking ("at five, no wait, six" becomes "at six"), turns spoken lists into real lists and drops phrases you restart.
 - **Material 3 Expressive design**:
   - Settings and the setup assistant take your wallpaper colors, with Budgie's navy and yellow on phones without them.
@@ -33,12 +33,18 @@ Budgie is not affiliated with Wispr.
 - **A budgie of its own**:
   - A new icon on the app, the floating button and the Quick Settings tile, which follows your wallpaper colors when themed icons are on.
   - On the button, the budgie sings along while you speak, bobs its head while it transcribes and flaps its wing during AI cleanup.
-- **Safer insertion**: text only goes into the app you started dictating in, never into a password field or an unfocused field. A cleanup that fails or takes too long inserts the raw text, so you never lose a dictation.
+- **Safer insertion**: text only goes into the app and the field you started dictating in, never into a password field. A cleanup that fails or takes too long inserts the raw text, so you never lose a dictation.
 - **Hardening**:
-  - Connections are https only.
-  - Settings and keys are kept out of Android's cloud backup.
-  - Every model download is checked against a pinned SHA-256.
-- **Lighter**: the app is about half the size, and it does less in the background between dictations (from JagerSprinkles).
+  - Connections are https only, a custom server's too.
+  - Settings and API keys are kept out of Android's cloud backup, and a saved key is never shown again.
+  - Every model download is checked against a pinned SHA-256, and model folders Budgie doesn't recognize are refused instead of loaded.
+  - The build pins its tools: CI actions to exact commits, the Gradle download to its checksum.
+  - Targets Android 17.
+- **Faster and lighter**:
+  - The app is about half the size.
+  - It does less in the background between dictations (from JagerSprinkles), and the model is reloaded less often.
+  - Idle model memory is freed reliably, also after the screen turns off and in deep sleep.
+  - Cloud uploads are streamed instead of copied in memory first.
 
 ## Features
 
@@ -77,6 +83,7 @@ Budgie is not affiliated with Wispr.
 - Waiting too long for the text? **Hold** the button while it transcribes to stop waiting: the recording (or its transcript) is kept, orange, for a retry. If a server doesn't answer in time, Budgie stops waiting by itself.
 - Your thumb covers the button, so the app also tells you without looking: a **ring larger than the button** grows around it while you hold it (purple for AI cleanup, orange for discarding or for no longer waiting; it triggers after 0.8 s), and **different vibrations** mark a normal start (click), a start with AI cleanup (double pulse) and discarding (long buzz). Optionally the **screen edges glow** red or purple while recording (*Button & insertion → Glowing screen edge*).
 - Messages appear above your thumb, above the ring.
+- **TalkBack** reads what the button does in each state and offers its tap and hold as actions.
 - A **Quick Settings tile** (add *Budgie* in the notification shade's edit mode) opens the settings from anywhere; so does the ⚙ on the arc.
 - The screen doesn't time out while you dictate or the text is being transcribed. Turning it off yourself while recording cancels the recording.
 
