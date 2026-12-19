@@ -142,6 +142,11 @@ class PostProcessorTest {
             PostProcessor.parseAnthropicResponse("""{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}""").error
         )
         assertEquals("Empty response", PostProcessor.parseAnthropicResponse("""{"content":[],"stop_reason":"end_turn"}""").error)
+        // JSON null must not turn into the text "null" (Android's org.json would).
+        assertEquals(
+            "Hi.",
+            PostProcessor.parseAnthropicResponse("""{"content":[{"type":"text","text":null},{"type":"text","text":"Hi."}],"stop_reason":null}""").text
+        )
     }
 
     @Test

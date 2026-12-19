@@ -208,16 +208,16 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
     fun parseAnthropicResponse(json: String): Result = try {
         val obj = JSONObject(json)
         when {
-            obj.optString("type") == "error" || obj.has("error") ->
+            obj.stringOrNull("type") == "error" || obj.has("error") ->
                 Result(null, obj.optJSONObject("error")?.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: "API error")
-            obj.optString("stop_reason") == "refusal" -> Result(null, "Claude declined to clean up this text")
-            obj.optString("stop_reason") == "max_tokens" -> Result(null, "The cleaned text was cut off (too long)")
+            obj.stringOrNull("stop_reason") == "refusal" -> Result(null, "Claude declined to clean up this text")
+            obj.stringOrNull("stop_reason") == "max_tokens" -> Result(null, "The cleaned text was cut off (too long)")
             else -> {
                 val content = obj.optJSONArray("content") ?: JSONArray()
                 val text = buildString {
                     for (i in 0 until content.length()) {
                         val block = content.optJSONObject(i) ?: continue
-                        if (block.optString("type") == "text") append(block.optString("text"))
+                        if (block.stringOrNull("type") == "text") block.stringOrNull("text")?.let(::append)
                     }
                 }
                 val cleaned = stripTranscriptTags(text)
