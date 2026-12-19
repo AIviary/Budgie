@@ -20,12 +20,12 @@ class ApiKeysActivity : SettingsScreen() {
             addView(keyRow(CloudProvider.OPENROUTER, "OpenRouter API key"))
             addView(keyRow(CloudProvider.ANTHROPIC, "Anthropic API key"))
             addView(note(
-                "The Anthropic key is for AI cleanup with Claude; it doesn't transcribe. Create one in the " +
+                "The Anthropic key is for AI cleanup and translation with Claude; it doesn't transcribe. Create one in the " +
                     "Claude Console (platform.claude.com) under API keys."
             ))
             addView(keyRow(CloudProvider.GEMINI, "Gemini API key"))
             addView(note(
-                "The Gemini key is for AI cleanup with Google Gemini; it does not transcribe. " +
+                "The Gemini key is for AI cleanup and translation with Google Gemini; it does not transcribe. " +
                     "Create a key in Google AI Studio (aistudio.google.com)."
             ))
 

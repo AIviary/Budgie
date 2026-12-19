@@ -14,7 +14,6 @@ import android.widget.*
 import androidx.core.app.ActivityCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
-import androidx.core.widget.doAfterTextChanged
 import com.evilknivel.phonewhisper.Prefs.cleanupMode
 import com.evilknivel.phonewhisper.Prefs.language
 import com.evilknivel.phonewhisper.Prefs.modelName
@@ -245,23 +244,6 @@ class MainActivity : SettingsScreen() {
         }
         edit.apply()
     }
-
-    // --- Cloud rows ---
-
-    private fun providerRow(task: CloudTask, title: String) =
-        choiceRow(
-            title,
-            task.providers.map { it to it.label },
-            R.drawable.ic_sym_dns,
-            current = { prefs().cloudTarget(task).provider },
-            onPick = { prefs().edit { putString(task.providerPref, it.prefValue) } },
-        )
-
-    private fun modelRow(task: CloudTask, title: String) =
-        settingsRow(title, "", icon = R.drawable.ic_sym_memory) { pickModel(task, title) }.also { row ->
-            val sub = row.subtitle()
-            onRefresh { sub.visibility = View.VISIBLE; sub.text = prefs().cloudTarget(task).model }
-        }
 
     // --- Model rows ---
 
@@ -494,88 +476,6 @@ class MainActivity : SettingsScreen() {
         val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             .orEmpty().split(':').any { ComponentName.unflattenFromString(it) == self }
         return if (enabled) AccessibilityState.ENABLED_NOT_RUNNING else AccessibilityState.OFF
-    }
-
-    /**
-     * Free-text model ID with a filterable list: presets first, replaced by the provider's live
-     * model list once loaded (OpenRouter's is public; OpenAI's and a custom server's use the key).
-     */
-    private fun pickModel(task: CloudTask, title: String) {
-        val target = prefs().cloudTarget(task)
-        val provider = target.provider
-        val presets = task.presets(provider)
-        val default = task.defaultModel(provider)
-        val prefKey = task.modelPref(provider)
-        var allModels = presets
-        val field = textField("Model ID", placeholder = if (provider == CloudProvider.OPENROUTER) "provider/model" else "model") {
-            isSingleLine = true
-            setText(target.model)
-        }
-        val input = field.input
-        val status = TextView(this).apply {
-            text = "Loading models from ${provider.label}..."
-            setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
-            setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
-            setPadding(0, dp(8), 0, dp(8))
-        }
-        val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, presets.toMutableList())
-        val list = ListView(this).apply {
-            this.adapter = adapter
-            layoutParams = LinearLayout.LayoutParams(LP_MATCH, dp(300))
-        }
-
-        // Only filter once the user edits the field, so the full list shows when the dialog opens.
-        var edited = false
-        fun applyFilter() {
-            val query = if (edited) input.text.toString().trim() else ""
-            val matches = allModels.filter { it.contains(query, ignoreCase = true) }
-            adapter.clear()
-            adapter.addAll(matches.ifEmpty { allModels })
-        }
-
-        list.setOnItemClickListener { _, _, pos, _ ->
-            input.setText(adapter.getItem(pos))
-            input.setSelection(input.length())
-        }
-        input.doAfterTextChanged { edited = true; applyFilter() }
-
-        val onModels: (List<String>?, String?) -> Unit = { models, error ->
-            runOnUiThread {
-                // The list can arrive after the screen (and its dialog) is gone.
-                if (isDestroyed) return@runOnUiThread
-                if (!models.isNullOrEmpty()) {
-                    allModels = models
-                    status.visibility = View.GONE
-                    applyFilter()
-                } else {
-                    status.text = "Could not load model list (${error ?: "empty"}). Enter a model ID."
-                }
-            }
-        }
-        when {
-            provider == CloudProvider.OPENROUTER -> OpenRouter.listModels(task.outputModality, onModels)
-            // Show preset models for Anthropic and Gemini; users can enter any model ID.
-            provider == CloudProvider.ANTHROPIC || provider == CloudProvider.GEMINI -> onModels(task.presets(provider), null)
-            target.baseUrl.isBlank() -> status.text = "Set the custom API address under API keys."
-            provider == CloudProvider.OPENAI && target.apiKey.isBlank() ->
-                status.text = "Set an OpenAI API key to load all models."
-            else -> OpenAiModels.listModels(target, task, onModels)
-        }
-
-        MaterialAlertDialogBuilder(this)
-            .setTitle("$title (${provider.label})")
-            .setView(dialogContent(field, status).apply { addView(list) })
-            .setPositiveButton("Save") { _, _ ->
-                val model = input.text.toString().trim().ifBlank { default }
-                prefs().edit { putString(prefKey, model) }
-                refresh()
-            }
-            .setNeutralButton("Default") { _, _ ->
-                prefs().edit { remove(prefKey) }
-                refresh()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
     }
 
     /** One entry per line, `Term = heard1, heard2`; see [Vocabulary]. */

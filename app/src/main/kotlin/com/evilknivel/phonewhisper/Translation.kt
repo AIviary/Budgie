@@ -3,9 +3,10 @@ package com.evilknivel.phonewhisper
 
 /**
  * Translating a dictation into another language. The transcription always uses the model from
- * the settings; the chat model of the cleanup provider then translates. Only when no cleanup
- * provider is set up does an installed multilingual Whisper model translate into English, the
- * one target Whisper supports, for that dictation alone.
+ * the settings; the chat model of the cleanup provider then translates. The Translation screen
+ * picks that same provider and model, including Gemini. Only when no cleanup provider is set up
+ * does an installed multilingual Whisper model translate into English, the one target Whisper
+ * supports, for that dictation alone.
  */
 object Translation {
     /** How many languages fit on the arc under the thumb. */

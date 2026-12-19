@@ -66,7 +66,7 @@ class CloudProviderTest {
         assertEquals("Bearer sk-1", openAi.header("Authorization"))
     }
 
-    @Test fun `Gemini is a cleanup provider only`() {
+    @Test fun `Gemini is a cleanup and translation provider, not a transcription provider`() {
         assertFalse(CloudProvider.GEMINI in CloudTask.TRANSCRIPTION.providers)
         assertTrue(CloudProvider.GEMINI in CloudTask.POST_PROCESSING.providers)
         val prefs = FakePrefs(

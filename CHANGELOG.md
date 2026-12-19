@@ -6,6 +6,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ### Added
 - **Clean up audio** (Advanced, on by default): a high-pass filter at 80 Hz removes rumble, handling thumps and wind pops while you record, and before transcribing the speech is brought to an even level (turned up at most 20 dB, peaks kept below clipping). Helps most on phones that record quietly. Turn it off to send the audio as recorded.
+- **Translation provider on the Translation screen**: pick the service and model that translate, including Google Gemini, even when AI cleanup is Never. Translation still uses the same service as AI cleanup.
 
 ### Fixed
 - Translating with Claude returns the translation instead of the cleaned-up text in the language you spoke. The translation request now starts with the translation and leaves out the cleanup prompt's rule against translating, which Claude Haiku followed over the instruction to translate.
