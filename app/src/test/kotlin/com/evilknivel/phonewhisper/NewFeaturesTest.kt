@@ -23,11 +23,11 @@ class CustomServerTest {
     @Test fun `custom target uses the address and needs no key`() {
         val prefs = FakePrefs(
             "transcription_provider" to "custom",
-            CUSTOM_BASE_URL_PREF to "http://pc:8000",
+            CUSTOM_BASE_URL_PREF to "pc.example.com:8000",
             "custom_transcription_model" to "Systran/faster-whisper-small",
         )
         val target = prefs.transcriptionTarget()
-        assertEquals("http://pc:8000/v1", target.baseUrl)
+        assertEquals("https://pc.example.com:8000/v1", target.baseUrl)
         assertEquals("Systran/faster-whisper-small", target.model)
         assertTrue(target.isConfigured)
         assertFalse(FakePrefs("transcription_provider" to "custom").transcriptionTarget().isConfigured)
@@ -37,6 +37,24 @@ class CustomServerTest {
                 FakePrefs("transcription_provider" to "custom").transcriptionTarget(), false,
                 FakePrefs().postProcessingTarget())
         )
+    }
+
+    @Test fun `a plain http custom address is not configured`() {
+        // Android refuses cleartext requests, so the address would only fail later with a vague error.
+        val target = FakePrefs("transcription_provider" to "custom", CUSTOM_BASE_URL_PREF to "http://pc:8000")
+            .transcriptionTarget()
+        assertTrue(target.usesCleartext)
+        assertFalse(target.isConfigured)
+        assertEquals("https address for the custom server", target.missingSetup)
+        assertEquals(
+            "Plain http is blocked: use an https address",
+            ErrorMessages.cloud("CLEARTEXT communication to pc not permitted by network security policy", null),
+        )
+    }
+
+    @Test fun `cleanup errors keep their status code`() {
+        assertEquals("API key rejected", ErrorMessages.cloud("Something odd", 401))
+        assertEquals(401, PostProcessor.Result(null, "Something odd", 401).statusCode)
     }
 
     @Test fun `custom model list is not filtered`() {

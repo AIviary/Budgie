@@ -32,8 +32,21 @@ data class CloudTarget(
 ) {
     /** A custom server may run without a key; the hosted providers need one. */
     val keyRequired get() = provider != CloudProvider.CUSTOM
-    val isConfigured get() = baseUrl.isNotBlank() && (!keyRequired || apiKey.isNotBlank())
+    /** A plain-http custom address: Android refuses it (`usesCleartextTraffic="false"`). */
+    val usesCleartext get() = baseUrl.startsWith("http://", ignoreCase = true)
+    val isConfigured get() = missingSetup == null
+
+    /** What is still missing before requests can be sent, in words for "Set the … in Budgie"; null when ready. */
+    val missingSetup: String? get() = when {
+        baseUrl.isBlank() -> "custom API address"
+        usesCleartext -> "https address for the custom server"
+        keyRequired && apiKey.isBlank() -> "${provider.label} API key"
+        else -> null
+    }
 }
+
+/** Shown when a plain-http custom address is entered; requests to it would be refused. */
+const val CLEARTEXT_ADDRESS_MESSAGE = "Use an https address: Android blocks plain http"
 
 fun defaultBaseUrl(provider: CloudProvider) = when (provider) {
     CloudProvider.OPENAI -> "https://api.openai.com/v1"
@@ -43,9 +56,10 @@ fun defaultBaseUrl(provider: CloudProvider) = when (provider) {
 }
 
 /**
- * Normalize a user-entered custom API address to a base URL. Accepts a host (`http://pc:8000`),
- * a `/v1` base, or a full `/audio/transcriptions` or `/chat/completions` endpoint.
- * Returns "" for blank input.
+ * Normalize a user-entered custom API address to a base URL. Accepts a host (`pc.example.com:8000`;
+ * https is added when no scheme is given), a `/v1` base, or a full `/audio/transcriptions` or
+ * `/chat/completions` endpoint. An http:// address is kept as entered, so [CloudTarget.usesCleartext]
+ * can report it. Returns "" for blank input.
  */
 fun normalizeBaseUrl(raw: String): String {
     var url = raw.trim().trimEnd('/')

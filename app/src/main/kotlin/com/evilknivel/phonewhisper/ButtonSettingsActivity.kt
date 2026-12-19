@@ -1,6 +1,10 @@
 package com.evilknivel.phonewhisper
 
 import android.os.Bundle
+import com.evilknivel.phonewhisper.Prefs.cancelOnScreenOff
+import com.evilknivel.phonewhisper.Prefs.edgeGlow
+import com.evilknivel.phonewhisper.Prefs.haptics
+import com.evilknivel.phonewhisper.Prefs.keepScreenOn
 import com.evilknivel.phonewhisper.Prefs.overlayKeyboardOnly
 
 /** How the floating button behaves and how dictated text gets into the field. */
@@ -28,22 +32,22 @@ class ButtonSettingsActivity : SettingsScreen() {
             addView(switchRow(
                 "Vibrate",
                 "Click when recording starts and stops, double pulse for AI cleanup, long buzz when discarding",
-                Prefs.HAPTICS, true, R.drawable.ic_sym_vibration
+                Prefs.HAPTICS, { haptics() }, R.drawable.ic_sym_vibration
             ))
             addView(switchRow(
                 "Glowing screen edge",
                 "While recording, the screen edges glow red (purple with AI cleanup), so you see it even when your thumb covers the button",
-                Prefs.EDGE_GLOW, false, R.drawable.ic_sym_crop_free
+                Prefs.EDGE_GLOW, { edgeGlow() }, R.drawable.ic_sym_crop_free
             ))
             addView(switchRow(
                 "Keep the screen on while dictating",
                 "The screen doesn't time out while you speak or the text is transcribed",
-                Prefs.KEEP_SCREEN_ON, true, R.drawable.ic_sym_brightness_high
+                Prefs.KEEP_SCREEN_ON, { keepScreenOn() }, R.drawable.ic_sym_brightness_high
             ))
             addView(switchRow(
                 "Cancel when the screen turns off",
                 "Discards the recording, so audio from a pocket isn't transcribed",
-                Prefs.CANCEL_ON_SCREEN_OFF, true, R.drawable.ic_sym_lock
+                Prefs.CANCEL_ON_SCREEN_OFF, { cancelOnScreenOff() }, R.drawable.ic_sym_lock
             ))
 
             addView(sectionHeader("Insertion"))

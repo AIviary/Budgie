@@ -18,9 +18,10 @@ object AccessibilityDisclosure {
             "• to insert your dictated text into the text field that has focus, after you tap the button\n" +
             "• to know when a text field takes input or a keyboard is open, so the button can be shown " +
             "only then and never over password fields\n\n" +
-            "It does nothing until you tap the button. It does not read, log or store what is on your " +
-            "screen, and it sends no screen content anywhere. Your audio goes only where you chose: " +
-            "nowhere in offline mode, to your chosen provider in online mode."
+            "It does nothing until you tap the button. To put your text at the cursor and check that " +
+            "it went in, it reads the current text of that one field, in memory only. It never logs, " +
+            "stores or sends what is in your text fields or on your screen. Your audio goes only where " +
+            "you chose: nowhere in offline mode, to your chosen provider in online mode."
 
     fun hasConsent(activity: Activity) = Prefs.of(activity).getBoolean(CONSENT_PREF, false)
 

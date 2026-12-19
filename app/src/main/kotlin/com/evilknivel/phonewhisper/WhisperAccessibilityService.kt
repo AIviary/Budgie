@@ -70,12 +70,14 @@ import com.evilknivel.phonewhisper.Prefs.lazyModelLoad
 import com.evilknivel.phonewhisper.Prefs.liveTranscription
 import com.evilknivel.phonewhisper.Prefs.maxRecordingMinutes
 import com.evilknivel.phonewhisper.Prefs.micSource
+import com.evilknivel.phonewhisper.Prefs.modelName
 import com.evilknivel.phonewhisper.Prefs.numThreads
 import com.evilknivel.phonewhisper.Prefs.overlayKeyboardOnly
 import com.evilknivel.phonewhisper.Prefs.putButtonPosition
 import com.evilknivel.phonewhisper.Prefs.releaseOnScreenOff
 import com.evilknivel.phonewhisper.Prefs.translationLanguages
 import com.evilknivel.phonewhisper.Prefs.trimSilence
+import com.evilknivel.phonewhisper.Prefs.useLocal
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.CompletableFuture
@@ -424,7 +426,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         prefs().registerOnSharedPreferenceChangeListener(prefsListener)
         densityDpi = resources.configuration.densityDpi
         getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, handler)
-        if (prefs().getBoolean("use_local", true) && !prefs().lazyModelLoad()) reloadModel()
+        if (prefs().useLocal() && !prefs().lazyModelLoad()) reloadModel()
     }
 
     /**
@@ -609,7 +611,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             try {
                 if (destroyed) return@submitModelTask
                 if (replace) unloadModel()
-                if (!destroyed && localTranscriber == null && prefs().getBoolean("use_local", true)) {
+                if (!destroyed && localTranscriber == null && prefs().useLocal()) {
                     val loaded = loadSelectedModel()
                     if (destroyed) { loaded?.release(); return@submitModelTask }
                     synchronized(transcriberLock) { localTranscriber = loaded }
@@ -659,7 +661,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     private fun loadSelectedModel(): LocalTranscriber? {
         val available = LocalTranscriber.availableModels(this)
-        val selected = prefs().getString("model_name", "").orEmpty()
+        val selected = prefs().modelName()
         val name = selected.takeIf { it in available } ?: available.firstOrNull() ?: return null
         val attempt = Triple(name, prefs().numThreads(), prefs().language())
         if (attempt == failedLoad) return null
@@ -1595,7 +1597,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
 
         // Load the local model while the user speaks if it was released for inactivity.
-        if (prefs().getBoolean("use_local", true)) ensureModelLoaded()
+        if (prefs().useLocal()) ensureModelLoaded()
 
         try {
             session.thread = thread(name = "Budgie:recorder") {
@@ -1658,7 +1660,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Local dictations with silence trimming are transcribed in parts while recording, unless that is switched off. */
     private fun wantsLiveSegmenter(): Boolean =
-        prefs().getBoolean("use_local", true) && prefs().trimSilence() && prefs().liveTranscription()
+        prefs().useLocal() && prefs().trimSilence() && prefs().liveTranscription()
 
     /**
      * Runs on a thread of its own. A part whose dictation was cancelled or discarded meanwhile is
@@ -1797,7 +1799,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun transcribe(pcm: ByteArray, trim: Boolean, sessionId: Long) {
         if (!isSessionActive(sessionId)) return
         val useWhisper = whisperTranslates()
-        val useLocal = prefs().getBoolean("use_local", true)
+        val useLocal = prefs().useLocal()
         if (!trim && !useWhisper && !useLocal) {
             transcribeApi(pcm, FloatArray(0), trimmed = false, sessionId = sessionId)
             return
@@ -1894,8 +1896,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private fun transcribeApi(pcm: ByteArray, samples: FloatArray, trimmed: Boolean, sessionId: Long) {
         val target = prefs().transcriptionTarget()
-        if (!target.isConfigured) {
-            val missing = if (target.baseUrl.isBlank()) "custom API address" else "${target.provider.label} API key"
+        target.missingSetup?.let { missing ->
             fail(pcm, "Set the $missing in Budgie", sessionId); return
         }
 
@@ -1987,7 +1988,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                 deliver(cleaned, sessionId)
             } else {
                 // The dictation still lands; a cleanup that fails shouldn't cost the text.
-                val reason = ErrorMessages.cloud(result.error, null)
+                val reason = ErrorMessages.cloud(result.error, result.statusCode)
                 deliver(text, sessionId, feedback = "AI cleanup failed ($reason). Raw text inserted.")
             }
         }
@@ -2012,7 +2013,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             if (result.text != null && result.text.isNotBlank()) {
                 deliver(result.text, sessionId)
             } else {
-                failPostProcessing(text, "Translation failed: ${ErrorMessages.cloud(result.error, null)}", sessionId)
+                failPostProcessing(text, "Translation failed: ${ErrorMessages.cloud(result.error, result.statusCode)}", sessionId)
             }
         }
     }

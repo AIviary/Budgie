@@ -104,7 +104,12 @@ class ApiKeysActivity : SettingsScreen() {
             .setMessage("An https host, a /v1 base URL, or a full /audio/transcriptions URL. Plain http is blocked.")
             .setView(dialogContent(field))
             .setPositiveButton("Save") { _, _ ->
-                prefs().edit().putString(CUSTOM_BASE_URL_PREF, input.text.toString().trim()).apply()
+                val address = input.text.toString().trim()
+                if (normalizeBaseUrl(address).startsWith("http://", ignoreCase = true)) {
+                    toast(CLEARTEXT_ADDRESS_MESSAGE)
+                    return@setPositiveButton
+                }
+                prefs().edit().putString(CUSTOM_BASE_URL_PREF, address).apply()
                 refresh()
             }
             .setNegativeButton("Cancel", null)

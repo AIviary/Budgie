@@ -22,6 +22,8 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.textfield.TextInputEditText
 import com.evilknivel.phonewhisper.Prefs.cleanupMode
+import com.evilknivel.phonewhisper.Prefs.modelName
+import com.evilknivel.phonewhisper.Prefs.useLocal
 import java.util.Locale
 
 internal enum class SetupStep { WELCOME, MICROPHONE, MODE, LOCAL_MODEL, CLOUD, CLEANUP, ACCESSIBILITY, BACKGROUND, DONE }
@@ -71,7 +73,7 @@ class SetupWizardActivity : SettingsScreen() {
     /** Where the progress bar stood on the previous step, so it can move from there. */
     private var shownProgress = 0
 
-    private val useLocal get() = prefs().getBoolean("use_local", true)
+    private val useLocal get() = prefs().useLocal()
 
     private val downloadListener: (Model, DownloadState) -> Unit = { _, _ -> runOnUiThread { refresh() } }
 
@@ -261,7 +263,7 @@ class SetupWizardActivity : SettingsScreen() {
     }
 
     private fun setLocal(local: Boolean) {
-        prefs().edit().putBoolean("use_local", local).apply()
+        prefs().edit().putBoolean(Prefs.USE_LOCAL, local).apply()
         WhisperAccessibilityService.instance?.reloadModel()
     }
 
@@ -282,8 +284,8 @@ class SetupWizardActivity : SettingsScreen() {
             layoutParams = LinearLayout.LayoutParams(LP_MATCH, dp(4)).apply { topMargin = dp(8) }
         }
         val title = if (recommended) "${model.name} (recommended)" else model.name
-        val row = option(title, "", selected = { prefs().getString("model_name", "") == model.archive }) {
-            prefs().edit().putString("model_name", model.archive).apply()
+        val row = option(title, "", selected = { prefs().modelName() == model.archive }) {
+            prefs().edit().putString(Prefs.MODEL_NAME, model.archive).apply()
             if (ModelDownloader.isInstalled(this, model)) {
                 WhisperAccessibilityService.instance?.reloadModel()
             } else {
@@ -454,9 +456,14 @@ class SetupWizardActivity : SettingsScreen() {
     /** Store what was typed; returns false (stay on the step) while the provider isn't usable. */
     private fun saveCloud(task: CloudTask, quiet: Boolean = false): Boolean {
         val provider = prefs().cloudTarget(task).provider
+        val address = addressInput?.text?.toString()?.trim()
+        if (address != null && normalizeBaseUrl(address).startsWith("http://", ignoreCase = true)) {
+            toast(CLEARTEXT_ADDRESS_MESSAGE) // even when quiet: what was typed is not saved
+            return false
+        }
         val edit = prefs().edit()
         keyInput?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { edit.putString(provider.keyPref, it) }
-        addressInput?.text?.toString()?.trim()?.let { edit.putString(CUSTOM_BASE_URL_PREF, it) }
+        address?.let { edit.putString(CUSTOM_BASE_URL_PREF, it) }
         edit.apply()
         val target = prefs().cloudTarget(task)
         if (!target.isConfigured) {

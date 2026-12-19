@@ -4,9 +4,13 @@ import android.os.Bundle
 import android.view.View
 import com.evilknivel.phonewhisper.Prefs.idleReleaseMinutes
 import com.evilknivel.phonewhisper.Prefs.idleTimerMode
+import com.evilknivel.phonewhisper.Prefs.lazyModelLoad
+import com.evilknivel.phonewhisper.Prefs.liveTranscription
 import com.evilknivel.phonewhisper.Prefs.maxRecordingMinutes
 import com.evilknivel.phonewhisper.Prefs.micSource
 import com.evilknivel.phonewhisper.Prefs.numThreads
+import com.evilknivel.phonewhisper.Prefs.releaseOnScreenOff
+import com.evilknivel.phonewhisper.Prefs.trimSilence
 
 class AdvancedSettingsActivity : SettingsScreen() {
 
@@ -50,25 +54,25 @@ class AdvancedSettingsActivity : SettingsScreen() {
             addView(switchRow(
                 "Free the model when the screen turns off",
                 "Saves memory while the phone is locked. The next dictation loads it again and can take a few seconds longer.",
-                Prefs.RELEASE_ON_SCREEN_OFF, false, R.drawable.ic_sym_lock
+                Prefs.RELEASE_ON_SCREEN_OFF, { releaseOnScreenOff() }, R.drawable.ic_sym_lock
             ))
             addView(switchRow(
                 "Load the model at the first dictation",
                 "Saves memory after the phone starts until you first dictate; that dictation takes a few seconds longer.",
-                Prefs.LAZY_MODEL_LOAD, false, R.drawable.ic_sym_rocket_launch
+                Prefs.LAZY_MODEL_LOAD, { lazyModelLoad() }, R.drawable.ic_sym_rocket_launch
             ))
 
             addView(switchRow(
                 "Transcribe while you speak",
                 "Each part is transcribed after a pause while you keep talking, so the text is ready sooner. Needs \"Trim silence\"",
-                Prefs.LIVE_TRANSCRIPTION, false, R.drawable.ic_sym_speed
+                Prefs.LIVE_TRANSCRIPTION, { liveTranscription() }, R.drawable.ic_sym_speed
             ))
 
             addView(sectionHeader("Audio"))
             addView(switchRow(
                 "Trim silence",
                 "Cuts pauses before transcribing: faster, cheaper, and fewer invented words",
-                Prefs.TRIM_SILENCE, true, R.drawable.ic_sym_content_cut
+                Prefs.TRIM_SILENCE, { trimSilence() }, R.drawable.ic_sym_content_cut
             ))
             addView(choiceRow(
                 "Recording limit",

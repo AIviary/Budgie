@@ -1,6 +1,7 @@
 package com.evilknivel.phonewhisper
 
 import android.content.Context
+import okhttp3.Call
 import okhttp3.Request
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
@@ -112,7 +113,11 @@ sealed class DownloadState {
     object Extracting : DownloadState()
     object Done : DownloadState()
     data class Error(val message: String) : DownloadState()
+    object Cancelled : DownloadState()
 }
+
+/** Thrown inside a download that [ModelDownloader.cancel] stopped. */
+class DownloadCancelledException : IOException("Download cancelled")
 
 /**
  * Downloads run on background threads and outlive the activity that started them. Their state is
@@ -130,6 +135,10 @@ object ModelDownloader {
     private val active = ConcurrentHashMap<String, DownloadState>()
     private val running = ConcurrentHashMap.newKeySet<String>()
     private val listeners = CopyOnWriteArrayList<(Model, DownloadState) -> Unit>()
+    /** Archives whose download was cancelled; checked between chunks and archive entries. */
+    private val cancelled = ConcurrentHashMap.newKeySet<String>()
+    /** The HTTP request each download is reading, so a cancel stops a stalled read at once. */
+    private val calls = ConcurrentHashMap<String, Call>()
 
     fun modelDir(ctx: Context, model: Model) =
         File(LocalTranscriber.modelsDir(ctx), model.archive)
@@ -149,6 +158,7 @@ object ModelDownloader {
     /** Reserve a download slot before the foreground service starts. Returns false if already active. */
     fun reserve(model: Model): Boolean = synchronized(stateLock) {
         if (active.containsKey(model.archive)) return false
+        cancelled.remove(model.archive)
         active[model.archive] = DownloadState.Downloading(0f)
         true
     }
@@ -156,7 +166,7 @@ object ModelDownloader {
     /** Release an unstarted reservation. Has no effect once [download] is running. */
     fun cancelReservation(model: Model) {
         synchronized(stateLock) {
-            if (model.archive !in running) active.remove(model.archive)
+            if (model.archive !in running) { active.remove(model.archive); cancelled.remove(model.archive) }
         }
     }
 
@@ -166,9 +176,20 @@ object ModelDownloader {
 
     /** Start downloading and installing [model]. Returns false if it is already downloading. */
     fun download(ctx: Context, model: Model): Boolean {
-        synchronized(stateLock) {
-            if (!running.add(model.archive)) return false
-            active.putIfAbsent(model.archive, DownloadState.Downloading(0f))
+        val cancelledEarly = synchronized(stateLock) {
+            if (model.archive in running) return false
+            if (cancelled.remove(model.archive)) {
+                active.remove(model.archive)
+                true
+            } else {
+                running.add(model.archive)
+                active.putIfAbsent(model.archive, DownloadState.Downloading(0f))
+                false
+            }
+        }
+        if (cancelledEarly) {
+            listeners.forEach { it(model, DownloadState.Cancelled) }
+            return false
         }
         val appCtx = ctx.applicationContext
         // Only report download progress when the whole percentage changes, not per 16 KB chunk.
@@ -190,11 +211,15 @@ object ModelDownloader {
                     else downloadFiles(appCtx, model, onState)
                     DownloadState.Done
                 } catch (e: Exception) {
-                    DownloadState.Error(e.message ?: "Unknown error")
+                    // A cancelled call fails with its own IOException ("Canceled"), not ours.
+                    if (model.archive in cancelled) DownloadState.Cancelled
+                    else DownloadState.Error(e.message ?: "Unknown error")
                 } finally {
                     synchronized(stateLock) {
                         running.remove(model.archive)
                         active.remove(model.archive)
+                        cancelled.remove(model.archive)
+                        calls.remove(model.archive)
                     }
                 }
                 onState(result)
@@ -211,6 +236,22 @@ object ModelDownloader {
 
     fun activeCount() = active.size
 
+    /** Stop a running download; it ends with [DownloadState.Cancelled] and leaves nothing on disk. */
+    fun cancel(model: Model) {
+        synchronized(stateLock) {
+            if (!active.containsKey(model.archive)) return
+            // A reservation whose thread hasn't started yet: [download] sees the mark and refuses.
+            cancelled += model.archive
+        }
+        calls[model.archive]?.cancel()
+    }
+
+    fun cancelAll() = MODEL_CATALOG.filter { active.containsKey(it.archive) }.forEach(::cancel)
+
+    private fun checkCancelled(archive: String) {
+        if (archive in cancelled) throw DownloadCancelledException()
+    }
+
     /**
      * Delete files the recognizer doesn't load: full-precision copies next to the int8 files and
      * test recordings. Whisper Base shrinks from 433 MB to 161 MB this way.
@@ -223,10 +264,20 @@ object ModelDownloader {
         }
     }
 
-    /** Prune installs made before [pruneUnusedFiles] existed. Cheap when there is nothing to do. */
+    /**
+     * Prune installs made before [pruneUnusedFiles] existed, and delete what downloads that were
+     * killed (the process ended, the phone restarted) left behind: their staging folder and
+     * archive, up to several hundred MB that nothing else removes. Cheap when there is nothing to do.
+     */
     fun pruneInstalled(ctx: Context) {
         for (model in MODEL_CATALOG) {
             if (isInstalled(ctx, model) && state(model) == null) pruneUnusedFiles(modelDir(ctx, model))
+        }
+        val leftovers = File(ctx.filesDir, STAGING_DIR).listFiles().orEmpty().map { it to it.name } +
+            ctx.cacheDir.listFiles { f -> f.name.endsWith(ARCHIVE_SUFFIX) }.orEmpty().map { it to it.name.removeSuffix(ARCHIVE_SUFFIX) }
+        for ((file, archive) in leftovers) {
+            // Under the lock a download can't be reserved meanwhile, and a reserved one is skipped.
+            synchronized(stateLock) { if (!active.containsKey(archive)) file.deleteRecursively() }
         }
     }
 
@@ -236,22 +287,26 @@ object ModelDownloader {
         return modelDir(ctx, model).deleteRecursively()
     }
 
+    private const val STAGING_DIR = "model-downloads"
+    private const val ARCHIVE_SUFFIX = ".tar.bz2"
+
     private fun stagingDir(ctx: Context, model: Model) =
-        File(ctx.filesDir, "model-downloads/${model.archive}")
+        File(ctx.filesDir, "$STAGING_DIR/${model.archive}")
 
     private fun downloadArchive(ctx: Context, model: Model, onState: (DownloadState) -> Unit) {
         val url = "$BASE_URL/${model.archive}.tar.bz2"
-        val tmpFile = File(ctx.cacheDir, "${model.archive}.tar.bz2")
+        val tmpFile = File(ctx.cacheDir, "${model.archive}$ARCHIVE_SUFFIX")
         val staging = stagingDir(ctx, model)
         try {
-            val sha = downloadFile(url, tmpFile) { done, total ->
+            val sha = downloadFile(model.archive, url, tmpFile) { done, total ->
                 if (total > 0) onState(DownloadState.Downloading(done.toFloat() / total))
             }
             val expected = requireNotNull(model.archiveSha256) { "No checksum for ${model.name}" }
             if (!sha.equals(expected, ignoreCase = true)) throw IOException("Checksum mismatch for ${model.archive}.tar.bz2")
             onState(DownloadState.Extracting)
             staging.deleteRecursively()
-            extractTarBz2(tmpFile, staging)
+            extractTarBz2(tmpFile, staging) { checkCancelled(model.archive) }
+            checkCancelled(model.archive)
             installArchive(staging, model.archive, modelDir(ctx, model))
         } finally {
             tmpFile.delete()
@@ -281,13 +336,14 @@ object ModelDownloader {
             val total = model.files.sumOf { it.size }
             var finished = 0L
             for (file in model.files) {
-                val sha = downloadFile("$baseUrl/${file.name}", File(staging, file.name)) { done, _ ->
+                val sha = downloadFile(model.archive, "$baseUrl/${file.name}", File(staging, file.name)) { done, _ ->
                     onState(DownloadState.Downloading((finished + done).toFloat() / total))
                 }
                 if (!sha.equals(file.sha256, ignoreCase = true))
                     throw IOException("Checksum mismatch for ${file.name}")
                 finished += file.size
             }
+            checkCancelled(model.archive)
             File(staging, INSTALLED_MARKER).createNewFile()
             moveIntoPlace(staging, modelDir(ctx, model))
         } finally {
@@ -302,23 +358,33 @@ object ModelDownloader {
     }
 
     /** Download [url] to [dest], reporting (bytes so far, content length). Returns the SHA-256 hex of the body. */
-    private fun downloadFile(url: String, dest: File, onProgress: (Long, Long) -> Unit): String {
-        Http.client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+    private fun downloadFile(archive: String, url: String, dest: File, onProgress: (Long, Long) -> Unit): String {
+        checkCancelled(archive)
+        val call = Http.client.newCall(Request.Builder().url(url).build())
+        calls[archive] = call
+        // A cancel between the check above and the line before would otherwise be missed.
+        checkCancelled(archive)
+        call.execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             val body = response.body
             val total = body.contentLength()
             return body.byteStream().use { src ->
-                FileOutputStream(dest).use { dst -> copyWithSha256(src, dst) { onProgress(it, total) } }
+                FileOutputStream(dest).use { dst ->
+                    copyWithSha256(src, dst, isCancelled = { archive in cancelled }) { onProgress(it, total) }
+                }
             }
         }
     }
     /** Copy [src] to [dst], reporting bytes copied so far. Returns the lowercase SHA-256 hex of the data. */
-    fun copyWithSha256(src: InputStream, dst: OutputStream, onProgress: (Long) -> Unit = {}): String {
+    fun copyWithSha256(
+        src: InputStream, dst: OutputStream, isCancelled: () -> Boolean = { false }, onProgress: (Long) -> Unit = {},
+    ): String {
         val digest = MessageDigest.getInstance("SHA-256")
         val buf = ByteArray(16384)
         var copied = 0L
         var n: Int
         while (src.read(buf).also { n = it } != -1) {
+            if (isCancelled()) throw DownloadCancelledException()
             dst.write(buf, 0, n)
             digest.update(buf, 0, n)
             copied += n
@@ -328,11 +394,12 @@ object ModelDownloader {
     }
 
     /** Extract tar.bz2 to outDir. Validates paths to prevent traversal. */
-    fun extractTarBz2(archive: File, outDir: File) {
+    fun extractTarBz2(archive: File, outDir: File, checkCancelled: () -> Unit = {}) {
         outDir.mkdirs()
         val bzIn = BZip2CompressorInputStream(BufferedInputStream(FileInputStream(archive)))
         TarArchiveInputStream(bzIn).use { tar ->
             generateSequence { tar.nextEntry }.forEach { entry ->
+                checkCancelled()
                 val dest = File(outDir, entry.name)
                 val root = outDir.canonicalPath
                 require(dest.canonicalPath == root || dest.canonicalPath.startsWith(root + File.separator)) {

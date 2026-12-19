@@ -291,9 +291,14 @@ abstract class SettingsScreen : AppCompatActivity() {
     protected fun LinearLayout.textColumn(): LinearLayout = findViewWithTag("text")
 
     /** A boolean pref as a switch row; [onChange] runs after the pref is written. */
+    /**
+     * A switch for the boolean pref [key]. [read] is its accessor in [Prefs] (`{ haptics() }`), so
+     * the default lives in one place and the switch can't show another one than the service uses.
+     */
     protected fun switchRow(
-        title: String, subtitle: String, key: String, default: Boolean, icon: Int? = null, onChange: (Boolean) -> Unit = {}
-    ): LinearLayout = toggleRow(title, subtitle, icon, get = { prefs().getBoolean(key, default) }) {
+        title: String, subtitle: String, key: String, read: SharedPreferences.() -> Boolean, icon: Int? = null,
+        onChange: (Boolean) -> Unit = {},
+    ): LinearLayout = toggleRow(title, subtitle, icon, get = { prefs().read() }) {
         prefs().edit().putBoolean(key, it).apply()
         onChange(it)
     }

@@ -19,6 +19,8 @@ object ErrorMessages {
             statusCode != null && statusCode >= 500 -> "Server error ($statusCode)"
             "overloaded" in lower -> "The provider is overloaded, try again shortly"
             "timeout" in lower || "timed out" in lower -> "Request timed out"
+            // Android's refusal of an http:// address ("CLEARTEXT communication … not permitted").
+            "cleartext" in lower -> "Plain http is blocked: use an https address"
             "unable to resolve host" in lower || "failed to connect" in lower || "network" in lower ||
                 "connection" in lower -> "No connection"
             raw.isBlank() -> "No transcript returned"

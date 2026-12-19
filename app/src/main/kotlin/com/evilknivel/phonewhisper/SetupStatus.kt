@@ -23,12 +23,6 @@ fun missingSetup(
         AccessibilityState.RUNNING -> {}
     }
     if (useLocal && !hasLocalModel) add("a local model (download one below)")
-    if (!useLocal) missingCloud(transcription)?.let { add(it) }
-    if (usePostProcessing) missingCloud(postProcessing)?.let { add("$it for cleanup") }
-}
-
-private fun missingCloud(target: CloudTarget): String? = when {
-    target.baseUrl.isBlank() -> "custom API address"
-    target.keyRequired && target.apiKey.isBlank() -> "${target.provider.label} API key"
-    else -> null
+    if (!useLocal) transcription.missingSetup?.let { add(it) }
+    if (usePostProcessing) postProcessing.missingSetup?.let { add("$it for cleanup") }
 }

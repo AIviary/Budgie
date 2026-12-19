@@ -36,7 +36,7 @@ I do not operate a relay server for these requests.
 
 Before you are sent to the system's accessibility settings, the app explains what the service accesses and asks for your agreement.
 
-Budgie uses Android Accessibility Service only to identify the currently focused text field and insert dictated text after you explicitly interact with the floating overlay button, and to know when a text field takes input or a keyboard is open so the button can be shown only then. Android tells it the app and the field type (for example, that a field is a password field, where the button stays hidden); it does not read or log the contents of text fields.
+Budgie uses Android Accessibility Service only to identify the currently focused text field and insert dictated text after you explicitly interact with the floating overlay button, and to know when a text field takes input or a keyboard is open so the button can be shown only then. Android tells it the app and the field type (for example, that a field is a password field, where the button stays hidden). To insert the text at the cursor, and to check afterwards that it arrived, it reads the current text of the focused field, in memory only and only while inserting; it never logs, stores or sends the contents of text fields. Budgie never types into a password field.
 
 On Android 13 and later the text is typed into the field like a keyboard would, without the clipboard. Only where that and writing the text into the field both fail, or when you switched apps while it was transcribed, is it copied to the clipboard. Copied transcripts are marked as sensitive: Android then hides their content in the clipboard preview, and keyboards that honor the flag don't show them as suggestions.
 
