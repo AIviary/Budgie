@@ -6,10 +6,11 @@ import java.util.concurrent.Future
 
 /**
  * Transcribes a local dictation in parts while it is still being recorded: once Silero VAD sees a
- * pause after at least [MIN_PART_S] of speech, that part is handed to [transcribe] (which queues
- * it on the model thread) while the user keeps talking. After stopping, only the last part is
- * left, so the wait no longer grows with the length of the dictation. Each part is cut down to
- * its speech, like [SilenceTrimmer] does for a whole recording.
+ * pause and the speech since the last part spans at least [MIN_PART_S] (pauses included), that
+ * part is handed to [transcribe] (which queues it on the model thread) while the user keeps
+ * talking. After stopping, only the last part is left, so the wait no longer grows with the length
+ * of the dictation. Each part is cut down to its speech, like [SilenceTrimmer] does for a whole
+ * recording, and starts after the audio the part before it used, so no word is transcribed twice.
  *
  * [feed] runs on the recorder thread, [finish] or [cancel] once afterwards; the [vad] belongs to
  * this object and is released by them.
@@ -26,9 +27,11 @@ class LiveSegmenter(
     }
 
     private val lock = Any()
-    private var audio = FloatArray(SAMPLE_RATE * 4)
+    private var audio = FloatArray(Audio.SAMPLE_RATE * 4)
     private var size = 0
-    private val planner = PartPlanner((MIN_PART_S * SAMPLE_RATE).toInt())
+    private val planner = PartPlanner(Audio.samples(MIN_PART_S))
+    /** The last sample a part has used; padding never reaches back before it. */
+    private var submittedEnd = -1
     private val parts = mutableListOf<Future<String?>>()
     private var closed = false
 
@@ -90,14 +93,16 @@ class LiveSegmenter(
     }
 
     private fun submit(speech: List<IntRange>) {
-        val ranges = SilenceTrimmer.speechRanges(speech, size, (PAD_S * SAMPLE_RATE).toInt())
+        val ranges = startAfter(SilenceTrimmer.speechRanges(speech, size, Audio.samples(Audio.PAD_S)), submittedEnd)
         if (ranges.isEmpty()) return
-        parts += transcribe(SilenceTrimmer.joinRanges(audio, ranges, (GAP_S * SAMPLE_RATE).toInt()))
+        submittedEnd = ranges.last().last
+        parts += transcribe(SilenceTrimmer.joinRanges(audio, ranges, Audio.samples(Audio.GAP_S)))
     }
 
     /**
-     * Groups the speech segments the VAD reports (each ends at a pause) into parts of at least
-     * [minSamples], so short phrases aren't transcribed alone without context.
+     * Groups the speech segments the VAD reports (each ends at a pause) into parts that span at
+     * least [minSamples] from the first segment's start to the last one's end, so short phrases
+     * aren't transcribed alone without context.
      */
     class PartPlanner(private val minSamples: Int) {
         private val pending = mutableListOf<IntRange>()
@@ -116,26 +121,62 @@ class LiveSegmenter(
     }
 
     companion object {
-        private const val SAMPLE_RATE = 16000
-        /** A part needs this much speech before a pause ends it. */
+        /** A part's speech must span this long, pauses included, before a pause ends it. */
         const val MIN_PART_S = 3f
         /** The pause that ends a part, a little longer than between words. */
         const val PAUSE_S = 0.6f
-        private const val PAD_S = 0.3f
-        private const val GAP_S = 0.2f
 
-        /** Join the parts' texts; a part that starts lowercase after a sentence end is capitalized. */
+        private const val SENTENCE_END = ".?!…。？！"
+        private val LEADING_WORD = Regex("^\\p{L}+")
+        private val WORD = Regex("\\p{L}+")
+
+        /**
+         * [ranges] (sorted, as [SilenceTrimmer.speechRanges] returns them) without the samples up to
+         * [end], which an earlier part already used: a part's padding reaches into the pause
+         * before it, and after 30 s of speech the VAD ends segments at shorter pauses.
+         */
+        fun startAfter(ranges: List<IntRange>, end: Int): List<IntRange> =
+            ranges.mapNotNull { r -> if (r.last <= end) null else maxOf(r.first, end + 1)..r.last }
+
+        /**
+         * Join the parts' texts. Each part was transcribed as if it began an utterance, so:
+         * - after a sentence end, a lower-case start is capitalized;
+         * - otherwise a capitalized first word is lower-cased, but only if the dictation also has
+         *   it in lower case somewhere (so names, "I" and German nouns keep their capital);
+         * - Chinese and Japanese text is joined without a space.
+         */
         fun joinParts(texts: List<String>): String {
+            val parts = texts.map { it.trim() }.filter { it.isNotEmpty() }
+            val lowerWords by lazy {
+                parts.flatMap { part -> WORD.findAll(part).map { it.value }.filter { it[0].isLowerCase() } }.toSet()
+            }
             val sb = StringBuilder()
-            for (text in texts.map { it.trim() }.filter { it.isNotEmpty() }) {
-                var next = text
+            for (part in parts) {
+                var next = part
                 if (sb.isNotEmpty()) {
-                    if (sb.last() in ".?!" && next[0].isLowerCase()) next = next[0].uppercase() + next.substring(1)
-                    sb.append(' ')
+                    if (sb.last() in SENTENCE_END) {
+                        if (next[0].isLowerCase()) next = next[0].uppercase() + next.substring(1)
+                    } else {
+                        val word = LEADING_WORD.find(next)?.value
+                        if (word != null && word != "I" && word[0].isUpperCase() && word.drop(1).none { it.isUpperCase() } &&
+                            word.lowercase() in lowerWords
+                        ) next = word.lowercase() + next.substring(word.length)
+                    }
+                    if (!(isCjk(sb.codePointBefore(sb.length)) && isCjk(next.codePointAt(0)))) sb.append(' ')
                 }
                 sb.append(next)
             }
             return sb.toString()
+        }
+
+        /** Scripts written without spaces between words (Korean uses spaces). */
+        private fun isCjk(codePoint: Int): Boolean {
+            val script = Character.UnicodeScript.of(codePoint)
+            if (script == Character.UnicodeScript.HAN || script == Character.UnicodeScript.HIRAGANA ||
+                script == Character.UnicodeScript.KATAKANA) return true
+            val block = Character.UnicodeBlock.of(codePoint)
+            return block == Character.UnicodeBlock.CJK_SYMBOLS_AND_PUNCTUATION ||
+                block == Character.UnicodeBlock.HALFWIDTH_AND_FULLWIDTH_FORMS
         }
     }
 }

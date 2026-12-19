@@ -2,6 +2,19 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## Unreleased
+
+### Changed
+- Budgie refuses a model folder it doesn't recognise, instead of guessing its type and loading it wrongly. Models from the app's own list are unaffected; a folder copied over by hand must be one of the supported kinds (Parakeet, NeMo CTC, Whisper, Moonshine). SenseVoice, Paraformer, zipformer and Moonshine v2 models aren't supported.
+- Changing **Your language** no longer reloads Parakeet or Moonshine, which don't use it; only a loaded Whisper is reloaded.
+- English via offline Whisper translation inserts the text as soon as it is ready; the model you selected loads again afterwards instead of first.
+
+### Fixed
+- Live transcription in Chinese or Japanese no longer puts spaces between parts, and a word that continues a sentence across a pause loses the capital the model gave it, when the same dictation also has that word in lower case.
+- Parts of a live transcription can no longer share audio, which could repeat a word where they join.
+- After an update, Budgie uses the silence detector that comes with it instead of the copy saved by an older version. A failed copy no longer stops the dictation; the recording is used untrimmed.
+- A model that fails to load is tried once per dictation instead of twice, so the error comes sooner.
+
 ## 1.4.8 – 2026-12-19
 
 ### Added
