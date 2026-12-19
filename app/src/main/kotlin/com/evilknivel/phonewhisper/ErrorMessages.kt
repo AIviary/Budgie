@@ -7,7 +7,7 @@ object ErrorMessages {
         val lower = raw.lowercase()
         return when {
             statusCode == 401 || statusCode == 403 || "incorrect api key" in lower || "unauthorized" in lower ||
-                "invalid x-api-key" in lower || "authentication" in lower ->
+                "invalid x-api-key" in lower || "authentication" in lower || "api key not valid" in lower ->
                 "API key rejected"
             statusCode == 402 || "insufficient" in lower || "quota" in lower || "credits" in lower ||
                 "credit balance" in lower ->

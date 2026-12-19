@@ -23,6 +23,11 @@ class ApiKeysActivity : SettingsScreen() {
                 "The Anthropic key is for AI cleanup with Claude; it doesn't transcribe. Create one in the " +
                     "Claude Console (platform.claude.com) under API keys."
             ))
+            addView(keyRow(CloudProvider.GEMINI, "Gemini API key"))
+            addView(note(
+                "The Gemini key is for AI cleanup with Google Gemini; it does not transcribe. " +
+                    "Create a key in Google AI Studio (aistudio.google.com)."
+            ))
 
             addView(sectionHeader("Custom server"))
             val addressRow = settingsRow("API address", "", icon = R.drawable.ic_sym_link) { promptAddress() }

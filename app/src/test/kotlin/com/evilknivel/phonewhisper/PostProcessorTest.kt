@@ -153,10 +153,87 @@ class PostProcessorTest {
     }
 
     @Test
+    fun geminiRequestBody() {
+        val body = JSONObject(PostProcessor.geminiRequestBody("um hello", "Clean it.", "gemini-3.5-flash-lite"))
+        val systemText = body.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text")
+        assertEquals("${PostProcessor.TRANSCRIPT_NOTE}\n\nClean it.", systemText)
+        assertTrue(systemText.contains("<transcript>"))
+        val content = body.getJSONArray("contents").getJSONObject(0)
+        assertEquals("user", content.getString("role"))
+        assertEquals(
+            "<transcript>\num hello\n</transcript>",
+            content.getJSONArray("parts").getJSONObject(0).getString("text")
+        )
+        val config = body.getJSONObject("generationConfig")
+        assertEquals(PostProcessor.GEMINI_MAX_OUTPUT_TOKENS, config.getInt("maxOutputTokens"))
+        assertFalse(config.has("temperature"))
+        assertEquals("MINIMAL", config.getJSONObject("thinkingConfig").getString("thinkingLevel"))
+
+        val pro = JSONObject(PostProcessor.geminiRequestBody("x", "p", "models/gemini-3.1-pro-preview"))
+        assertEquals("LOW", pro.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
+
+        val flash25 = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-2.5-flash"))
+        assertEquals(0, flash25.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getInt("thinkingBudget"))
+
+        val pro25 = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-2.5-pro"))
+        assertFalse(pro25.getJSONObject("generationConfig").has("thinkingConfig"))
+
+        val other = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-2.0-flash"))
+        assertFalse(other.getJSONObject("generationConfig").has("thinkingConfig"))
+
+        val plain = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-3.5-flash-lite", tuned = false))
+        assertFalse(plain.getJSONObject("generationConfig").has("thinkingConfig"))
+    }
+
+    @Test
+    fun parseGeminiResponse() {
+        val ok = PostProcessor.parseGeminiResponse(
+            """{"candidates":[{"content":{"parts":[{"text":"hmm","thought":true},{"text":"Hello, "},{"text":"world."}]},"finishReason":"STOP"}]}"""
+        )
+        assertEquals("Hello, world.", ok.text)
+        assertNull(ok.error)
+
+        val tagged = PostProcessor.parseGeminiResponse(
+            """{"candidates":[{"content":{"parts":[{"text":"<transcript>\nHi.\n</transcript>"}]},"finishReason":"STOP"}]}"""
+        )
+        assertEquals("Hi.", tagged.text)
+
+        assertNull(PostProcessor.parseGeminiResponse("""{"promptFeedback":{"blockReason":"SAFETY"}}""").text)
+        assertNull(PostProcessor.parseGeminiResponse("""{"candidates":[{"finishReason":"SAFETY"}]}""").text)
+        assertNull(PostProcessor.parseGeminiResponse("""{"candidates":[{"finishReason":"RECITATION"}]}""").text)
+        assertEquals(
+            "The cleaned text was cut off (too long)",
+            PostProcessor.parseGeminiResponse("""{"candidates":[{"content":{"parts":[{"text":"Hal"}]},"finishReason":"MAX_TOKENS"}]}""").error
+        )
+        assertEquals(
+            "API key not valid.",
+            PostProcessor.parseGeminiResponse("""{"error":{"code":400,"message":"API key not valid."}}""").error
+        )
+        assertEquals("Empty response", PostProcessor.parseGeminiResponse("""{"candidates":[]}""").error)
+        assertEquals(
+            "Empty response",
+            PostProcessor.parseGeminiResponse("""{"candidates":[{"content":{"parts":[{"text":"   "}]},"finishReason":"STOP"}]}""").error
+        )
+        // JSON null must not turn into the text "null" (Android's org.json would).
+        assertEquals(
+            "Hi.",
+            PostProcessor.parseGeminiResponse("""{"candidates":[{"content":{"parts":[{"text":null},{"text":"Hi."}]},"finishReason":null}]}""").text
+        )
+        assertEquals("API error", PostProcessor.parseGeminiResponse("""{"error":{"message":null}}""").error)
+        assertEquals(
+            "Gemini doesn't support this language",
+            PostProcessor.parseGeminiResponse("""{"candidates":[{"finishReason":"LANGUAGE"}]}""").error
+        )
+    }
+
+    @Test
     fun cleanupTimeoutGrowsWithTheTranscript() {
         val anthropic = CloudTarget(CloudProvider.ANTHROPIC, "k", "claude-haiku-5-5")
+        val gemini = CloudTarget(CloudProvider.GEMINI, "k", "gemini-3.5-flash-lite")
         assertEquals(8_000L, PostProcessor.callTimeoutMs(anthropic, ""))
         assertEquals(18_000L, PostProcessor.callTimeoutMs(anthropic, "x".repeat(1000)))
+        assertEquals(8_000L, PostProcessor.callTimeoutMs(gemini, ""))
+        assertEquals(18_000L, PostProcessor.callTimeoutMs(gemini, "x".repeat(1000)))
         assertNull(PostProcessor.callTimeoutMs(CloudTarget(CloudProvider.CUSTOM, "", "m", "https://pc/v1"), "x"))
     }
     private fun choice(message: String, finish: String = "stop") =

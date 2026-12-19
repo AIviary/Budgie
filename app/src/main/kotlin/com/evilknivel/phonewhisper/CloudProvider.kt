@@ -7,6 +7,8 @@ enum class CloudProvider(val label: String, val keyPref: String) {
     OPENROUTER("OpenRouter", "openrouter_api_key"),
     /** Claude through the Anthropic Messages API; AI cleanup only (it doesn't transcribe audio). */
     ANTHROPIC("Anthropic (Claude)", "anthropic_api_key"),
+    /** Gemini through the Google Gemini API; AI cleanup only. */
+    GEMINI("Google (Gemini)", "gemini_api_key"),
     /** Any OpenAI-compatible server (Groq, a self-hosted Whisper server, ...) at the `custom_base_url` pref. */
     CUSTOM("Custom (OpenAI-compatible)", "custom_api_key");
 
@@ -75,6 +77,7 @@ fun defaultBaseUrl(provider: CloudProvider) = when (provider) {
     CloudProvider.OPENAI -> "https://api.openai.com/v1"
     CloudProvider.OPENROUTER -> OpenRouter.BASE_URL
     CloudProvider.ANTHROPIC -> "https://api.anthropic.com/v1"
+    CloudProvider.GEMINI -> "https://generativelanguage.googleapis.com/v1beta"
     CloudProvider.CUSTOM -> ""
 }
 
@@ -144,12 +147,14 @@ enum class CloudTask(
             CloudProvider.OPENAI to "openai_post_processing_model",
             CloudProvider.OPENROUTER to "openrouter_post_processing_model",
             CloudProvider.ANTHROPIC to "anthropic_post_processing_model",
+            CloudProvider.GEMINI to "gemini_post_processing_model",
             CloudProvider.CUSTOM to "custom_post_processing_model",
         ),
         defaults = mapOf(
             CloudProvider.OPENAI to "gpt-4o-mini",
             CloudProvider.OPENROUTER to "openai/gpt-4o-mini",
             CloudProvider.ANTHROPIC to "claude-haiku-5-5",
+            CloudProvider.GEMINI to "gemini-3.5-flash-lite",
             CloudProvider.CUSTOM to "gpt-4o-mini",
         ),
         presets = mapOf(
@@ -160,6 +165,7 @@ enum class CloudTask(
                 "google/gemini-2.5-flash-lite",
             ),
             CloudProvider.ANTHROPIC to listOf("claude-haiku-5-5", "claude-sonnet-5-5"),
+            CloudProvider.GEMINI to listOf("gemini-3.5-flash-lite", "gemini-3.8-flash"),
             CloudProvider.CUSTOM to listOf("gpt-4o-mini"),
         ),
     );
@@ -184,11 +190,13 @@ fun SharedPreferences.cloudTarget(task: CloudTask): CloudTarget {
 
 /**
  * `Authorization: Bearer` only when there is a key; custom servers may run without one.
- * Anthropic takes the key as `x-api-key` and needs the API version.
+ * Anthropic uses `x-api-key` with the API version; Gemini uses `x-goog-api-key`.
  */
 fun okhttp3.Request.Builder.auth(target: CloudTarget): okhttp3.Request.Builder = when {
     target.provider == CloudProvider.ANTHROPIC ->
         header("x-api-key", target.apiKey).header("anthropic-version", ANTHROPIC_VERSION)
+    target.provider == CloudProvider.GEMINI ->
+        header("x-goog-api-key", target.apiKey)
     target.apiKey.isBlank() -> this
     else -> header("Authorization", "Bearer ${target.apiKey}")
 }
