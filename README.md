@@ -36,6 +36,8 @@ make build
 
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. With a phone on ADB, `make adb-install` builds and installs it. That path skips the restricted-settings prompt.
 
+Store listing text, the 512×512 icon, phone screenshots and the changelog for each `versionCode` live in `fastlane/metadata/android/en-US/`.
+
 A signed release APK needs your own keystore:
 
 ```bash

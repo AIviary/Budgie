@@ -52,6 +52,12 @@ android {
         jniLibs.useLegacyPackaging = true
     }
 
+    // F-Droid rebuilds the APK from source. The dependency metadata block is not reproducible.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

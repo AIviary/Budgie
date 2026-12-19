@@ -75,6 +75,7 @@ README.md, PRIVACY.md and CONTRIBUTING.md are in English only (Budgie dropped th
 ## Other directories
 
 - `docs/images/budgie.png` is the README logo. The launcher icon (`ic_launcher_foreground`, `ic_launcher_monochrome` for themed icons) and the button and tile glyph (`ic_budgie`) are vector drawables traced from the icon artwork; the colors are `budgie_navy`, `budgie_yellow` and `budgie_cream`.
+- `fastlane/metadata/android/en-US/` holds the store listing: `short_description.txt`, `full_description.txt`, `images/icon.png` (512×512), `images/phoneScreenshots/` and `changelogs/<versionCode>.txt`. Release builds set `dependenciesInfo.includeInApk` and `includeInBundle` to false so the APK has no dependency metadata block.
 - The theme is Material 3 Expressive (`Theme.PhoneWhisper` in `values/themes.xml`). `BudgieApp` applies dynamic (wallpaper) colors; `colors_m3.xml` (light and night) holds the fallback roles, generated from the navy (primary) and yellow (tertiary). Code reads colors through theme attributes (`attrColor(MR.attr.…)`), never fixed values, except the meaning colors of the overlay (recording red, cleanup purple, retry orange). `OverlayColors` gives the service the same theme colors; it re-reads them in `onConfigurationChanged`. `ic_sym_*` are Material Symbols Rounded (Apache 2.0) from google/material-design-icons.
 
 - `PRIVACY.md` describes the data flows (local vs. direct to OpenAI/OpenRouter/Anthropic/Gemini/custom server, model downloads, clipboard, Android 17 local-network permission). Keep it in sync if network behavior changes.
