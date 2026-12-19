@@ -5,3 +5,5 @@ local.properties
 .env
 *.apk
 *.hprof
+# ORT source checkout (cloned at build time — not committed because the git repo is 2.7 GB)
+third_party/onnxruntime/

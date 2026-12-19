@@ -23,6 +23,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -45,8 +47,10 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}-
             gradle-${{ runner.os }}-
-      - name: Install Android platform
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" > /dev/null
+      - name: Install Android platform and NDK r27c
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            --install "platforms;android-37.0" "ndk;27.2.12479018" > /dev/null
       - name: Tag matches versionName
         run: |
           version=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
@@ -54,7 +58,23 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME doesn't match versionName $version in app/build.gradle.kts."
             exit 1
           fi
-      - run: make jni-libs
+      # Cache the ORT install dir; the key is static because ORT 1.28.2 is pinned.
+      - name: Restore ORT install cache
+        id: ort-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/onnxruntime-android-install
+          key: ort-android-arm64-v8a-1.28.2-r27c
+      - name: Clone ONNX Runtime 1.28.2
+        if: steps.ort-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch v1.28.2 \
+            https://github.com/microsoft/onnxruntime third_party/onnxruntime
+      - name: Build ONNX Runtime 1.28.2
+        if: steps.ort-cache.outputs.cache-hit != 'true'
+        env:
+          ANDROID_NDK: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+        run: bash scripts/build-onnxruntime-android.sh
       - name: Decode signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -70,6 +90,7 @@ jobs:
           echo "RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
       - run: ./gradlew testDebugUnitTest assembleRelease
         env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}

@@ -7,6 +7,15 @@ plugins {
 android {
     namespace = "com.evilknivel.phonewhisper"
     compileSdk = 37
+    // Pin the NDK to r27c for byte-identical native builds (F-Droid reproducible).
+    ndkVersion = "27.2.12479018"
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1+"
+        }
+    }
 
     defaultConfig {
         // Budgie installs as its own app; the Kotlin package stays com.evilknivel.phonewhisper so
@@ -23,6 +32,17 @@ android {
         }
 
         ndk { abiFilters += "arm64-v8a" }
+        externalNativeBuild {
+            cmake {
+                // Pass the project root so CMakeLists.txt can find third_party/.
+                arguments(
+                    "-DPROJECT_ROOT=${rootDir}",
+                    "-DORT_INSTALL_DIR=${rootDir}/build/onnxruntime-android-install",
+                    "-DANDROID_STL=c++_shared"
+                )
+                abiFilters("arm64-v8a")
+            }
+        }
     }
 
     // Release builds are signed with a fixed key from the environment (see .github/workflows/release.yml),

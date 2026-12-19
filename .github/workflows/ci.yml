@@ -24,6 +24,8 @@ jobs:
     steps:
       # Actions are pinned to commits; the comment names the release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -47,9 +49,34 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}-
             gradle-${{ runner.os }}-
-      - name: Install Android platform
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" > /dev/null
-      - run: make jni-libs
+      - name: Install Android platform and NDK r27c
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            --install "platforms;android-37.0" "ndk;27.2.12479018" > /dev/null
+      # Cache the ORT install dir; the key is static because ORT 1.28.2 is pinned.
+      # Building ORT from source takes 30-60 min; this avoids repeating it.
+      - name: Restore ORT install cache
+        id: ort-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/onnxruntime-android-install
+          key: ort-android-arm64-v8a-1.28.2-r27c
+      - name: Clone ONNX Runtime 1.28.2
+        if: steps.ort-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch v1.28.2 \
+            https://github.com/microsoft/onnxruntime third_party/onnxruntime
+      - name: Build ONNX Runtime 1.28.2
+        if: steps.ort-cache.outputs.cache-hit != 'true'
+        env:
+          ANDROID_NDK: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+        run: bash scripts/build-onnxruntime-android.sh
+      - name: Save ORT install cache
+        if: steps.ort-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/onnxruntime-android-install
+          key: ort-android-arm64-v8a-1.28.2-r27c
       - name: Decode signing key (when configured)
         if: github.event_name == 'push'
         env:
@@ -68,6 +95,7 @@ jobs:
       # The release build runs R8, which only fails here, not in a debug build.
       - run: ./gradlew testDebugUnitTest assembleDebug assembleRelease lintDebug
         env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
           RELEASE_KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEYSTORE_PASSWORD || '' }}
           RELEASE_KEY_ALIAS: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_ALIAS || '' }}
           RELEASE_KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_PASSWORD || '' }}

@@ -5,12 +5,15 @@ PHONE_HOST ?= pixel-5
 SSH_PORT   ?= 8022
 APK        := app/build/outputs/apk/debug/app-debug.apk
 
-SHERPA_VERSION := 1.13.8
-SHERPA_SHA256  := 2ff63469a71cb6009aa2e3ed5f4a670f8abdcbe4bb9ffd23776afc792a6b4f44
-# The desktop (Linux x64) JNI build of the same version, for make integration-test.
+NDK_VERSION    := 27.2.12479018
+ORT_VERSION    := 1.28.2
+ORT_TAG        := v$(ORT_VERSION)
+ORT_SRC        := third_party/onnxruntime
+ORT_INSTALL    := build/onnxruntime-android-install
+
+# The desktop (Linux x64) JNI build of sherpa-onnx v1.13.8, for make integration-test.
+SHERPA_VERSION      := 1.13.8
 SHERPA_LINUX_SHA256 := f18bf581b408d8c28539c1b28899b4d4811faebb74eede08db21fd6e9243e346
-JNI_DIR        := app/src/main/jniLibs/arm64-v8a
-JNI_LIBS       := $(JNI_DIR)/libsherpa-onnx-jni.so $(JNI_DIR)/libonnxruntime.so
 
 # Defaults for macOS/Homebrew; elsewhere set JAVA_HOME/ANDROID_HOME (or local.properties) yourself.
 ifeq ($(shell uname),Darwin)
@@ -29,9 +32,23 @@ ADB := $(if $(ANDROID_HOME),$(ANDROID_HOME)/platform-tools/adb,adb)
 # Desktop JNI build of the same sherpa-onnx version, for the integration test.
 SHERPA_LINUX_JNI := build/sherpa-onnx-v$(SHERPA_VERSION)-linux-x64-jni/lib
 
-.PHONY: build test integration-test install adb-install push-model jni-libs clean
+.PHONY: build test integration-test install adb-install push-model jni-libs clean \
+        build-ort
 
-build: $(JNI_LIBS)
+## Build ONNX Runtime 1.28.2 from source for Android arm64-v8a.
+## Run once before 'make build' (or when upgrading ORT).
+build-ort: $(ORT_INSTALL)/lib/libonnxruntime.so
+
+$(ORT_INSTALL)/lib/libonnxruntime.so: $(ORT_SRC)/tools/ci_build/build.py
+	bash scripts/build-onnxruntime-android.sh
+
+## Clone the ORT source (not a submodule: the git repo is 2.7 GB).
+$(ORT_SRC)/tools/ci_build/build.py:
+	git clone --depth 1 --branch $(ORT_TAG) \
+		https://github.com/microsoft/onnxruntime $(ORT_SRC)
+
+## Build the app. Run 'make build-ort' first if the ORT install is missing.
+build:
 	./gradlew assembleDebug
 	@echo "APK: $(APK)"
 
@@ -61,17 +78,8 @@ install: build
 adb-install: build
 	$(ADB) install -r $(APK)
 
-## Re-download the committed sherpa-onnx native libs into jniLibs/ if they are missing
-jni-libs: $(JNI_LIBS)
-
-$(JNI_LIBS):
-	@tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
-	echo "Downloading sherpa-onnx v$(SHERPA_VERSION) Android libs..." && \
-	curl -fSL -o "$$tmp/sherpa.tar.bz2" https://github.com/k2-fsa/sherpa-onnx/releases/download/v$(SHERPA_VERSION)/sherpa-onnx-v$(SHERPA_VERSION)-android.tar.bz2 && \
-	echo "$(SHERPA_SHA256)  $$tmp/sherpa.tar.bz2" | shasum -a 256 -c - && \
-	tar xjf "$$tmp/sherpa.tar.bz2" -C "$$tmp" ./jniLibs/arm64-v8a && \
-	mkdir -p $(JNI_DIR) && \
-	cp "$$tmp/jniLibs/arm64-v8a/libsherpa-onnx-jni.so" "$$tmp/jniLibs/arm64-v8a/libonnxruntime.so" $(JNI_DIR)/
+## Alias kept for scripts that called the old download target.
+jni-libs: build-ort
 
 ## Push a model to the phone's internal storage (usage: make push-model MODEL=/path/to/model-dir)
 push-model:

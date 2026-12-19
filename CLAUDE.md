@@ -9,7 +9,7 @@ Budgie is a single-module Android app (Kotlin package and namespace `com.evilkni
 ## Commands
 
 ```bash
-make jni-libs      # (re-)download the committed sherpa-onnx native libs if missing (pinned version + SHA-256)
+make build-ort     # build ONNX Runtime 1.28.2 from source for arm64-v8a (clones ORT if needed; run once before make build)
 make build         # ./gradlew assembleDebug → app/build/outputs/apk/debug/app-debug.apk
 make test          # ./gradlew testDebugUnitTest
 make integration-test MODELS=/dir WAV=/file.wav   # run every catalog model through the real JNI (Linux x64)
@@ -27,6 +27,13 @@ Run a single test class or method:
 ```
 
 On macOS the Makefile defaults `JAVA_HOME`/`ANDROID_HOME` to the Homebrew/Android Studio paths. Elsewhere, set them yourself or put `sdk.dir` in `local.properties`.
+
+**Native library build** (required before the first `make build` on a fresh clone): `make build-ort` clones `microsoft/onnxruntime` at tag `v1.28.2` to `third_party/onnxruntime/` (not a git submodule because the repo is 2.7 GB) and runs `scripts/build-onnxruntime-android.sh`, which builds `libonnxruntime.so` for arm64-v8a. The result is installed to `build/onnxruntime-android-install/{lib,include}/`. Then `./gradlew assembleDebug` (via `externalNativeBuild`) runs CMake on `app/src/main/cpp/CMakeLists.txt`, which calls into `third_party/sherpa-onnx` with all FetchContent deps pre-wired via `FETCHCONTENT_SOURCE_DIR_*` variables that point to the other submodules in `third_party/`. No network access is needed during the Gradle build. NDK r27c (`27.2.12479018`) is pinned in `app/build.gradle.kts`; the ORT and sherpa-onnx builds also require it. CI caches the ORT install dir with the static key `ort-android-arm64-v8a-1.28.2-r27c` so the 30–60 min ORT build runs only once per cache miss.
+
+Clone the repo with submodules:
+```bash
+git clone --recurse-submodules https://github.com/Oorgalorg/Budgie.git
+```
 
 `gradle/wrapper/gradle-wrapper.properties` pins the distribution's SHA-256 (`distributionSha256Sum`): when bumping Gradle, take the new one from gradle.org/release-checksums (the "-bin" ZIP). The wrapper checks it only when it downloads Gradle, so a wrong value shows up on a fresh clone or a CI cache miss.
 
@@ -66,7 +73,7 @@ Prefs keys: `use_local`, `model_name`, `language` (ISO 639-1, "" = detect), `num
 
 ### sherpa-onnx bindings
 
-`app/src/main/kotlin/com/k2fsa/sherpa/onnx/` holds Kotlin API files vendored from upstream sherpa-onnx; treat them as third-party code. They call `System.loadLibrary("sherpa-onnx-jni")`. The native `.so` files (`libsherpa-onnx-jni.so`, `libonnxruntime.so`) are committed in `app/src/main/jniLibs/arm64-v8a/`. `make jni-libs` re-downloads them from the sherpa-onnx Android release pinned in the Makefile (`SHERPA_VERSION`, verified against `SHERPA_SHA256`); it only runs when the files are missing. When bumping `SHERPA_VERSION`, update `SHERPA_SHA256`, delete the old `.so` files, run `make jni-libs`, and re-vendor the Kotlin API files from the same release (`sherpa-onnx/kotlin-api/` at the release tag), since the JNI signatures must match. Then run `make integration-test`.
+`app/src/main/kotlin/com/k2fsa/sherpa/onnx/` holds Kotlin API files vendored from upstream sherpa-onnx v1.13.8; treat them as third-party code. They call `System.loadLibrary("sherpa-onnx-jni")`. The native libraries are built from source: `libsherpa-onnx-jni.so` by Gradle's `externalNativeBuild` (CMake in `app/src/main/cpp/CMakeLists.txt`), and `libonnxruntime.so` by `scripts/build-onnxruntime-android.sh` (ORT 1.28.2, `microsoft/onnxruntime` tag `v1.28.2`). `make build-ort` builds ORT. When bumping the sherpa-onnx version, update `third_party/sherpa-onnx` to the new commit, re-vendor the Kotlin API files from the same release (`sherpa-onnx/kotlin-api/` at the release tag since the JNI signatures must match), update the FetchContent dep submodules to the versions in the new sherpa-onnx cmake files, and run `make integration-test`.
 
 ## Documentation
 
