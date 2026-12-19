@@ -40,6 +40,8 @@
         <activity android:name=".ButtonSettingsActivity" android:exported="false" />
         <activity android:name=".AdvancedSettingsActivity" android:exported="false" />
         <activity android:name=".TranslationSettingsActivity" android:exported="false" />
+        <activity android:name=".CleanupPromptsActivity" android:exported="false" />
+        <activity android:name=".VocabularyActivity" android:exported="false" />
         <activity android:name=".BackgroundSettingsActivity" android:exported="false" />
 
         <service

@@ -132,7 +132,7 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 **Transcribe while you speak** (on by default, local models) transcribes each pause while you keep talking. Needs silence trim.
 
-**Vocabulary** on the main screen: one term per line, optionally `Term = heard1, heard2`. Example: `Claude Code = cloud code, clawed code`. Replacements run as whole words in one pass, before and after cleanup. Cleanup also gets the spellings. A term whose capitals carry meaning (`iPhone`, `GPT4`) is also fixed when it is only spelled differently.
+**Vocabulary** on the main screen: each row is the spelling you want. You can add several heard spellings for that one word, for example `cloud code` and `clawed code` for `Claude Code`. Replacements run as whole words in one pass, before and after cleanup. Cleanup also gets the spellings. A term whose capitals carry meaning (`iPhone`, `GPT4`) is also fixed when it is only spelled differently.
 
 ## AI cleanup and translation
 
@@ -140,7 +140,7 @@ A chat model fixes punctuation, grammar, and recognition errors. It keeps your l
 
 Hold the button for cleanup (default). You can set cleanup to always or never.
 
-Presets: **Simple cleanup** (default), **Dev cleanup**, or your own prompt. Simple cleanup applies spoken corrections (`at five, no wait, six` becomes `at six`) and turns three or more spoken items into a list. Dev cleanup turns "command mode …" into shell commands.
+**AI cleanup → Cleanup prompt** opens the prompt list. Pick **Simple cleanup** (default), **Dev cleanup**, or a prompt you saved. You can keep several custom prompts and switch between them. Simple cleanup applies spoken corrections (`at five, no wait, six` becomes `at six`) and turns three or more spoken items into a list. Dev cleanup turns "command mode …" into shell commands.
 
 If cleanup fails or exceeds 8 s plus 1 s per 100 characters, Budgie inserts the raw text. Custom servers keep their own timeouts.
 
@@ -152,10 +152,12 @@ If translation fails, nothing is inserted. Tap to retry the translation.
 
 ## Settings
 
-The main screen holds status, setup, transcription, and AI cleanup. The Translation screen also picks the cleanup and translation provider and model, including Gemini. Other pages:
+The main screen holds status, setup, transcription (including vocabulary), and AI cleanup (including the cleanup prompt). The Translation screen also picks the cleanup and translation provider and model, including Gemini. Other pages:
 
 | Page | Contents |
 |---|---|
+| **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
+| **Cleanup prompt** | *Simple cleanup*, *Dev cleanup*, or a custom prompt you saved. Add, edit, and delete custom prompts here. |
 | **API keys** | Provider keys and custom server address (https only) |
 | **Button & insertion** | When the button shows, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off |
 | **Advanced** | CPU threads (a fresh install uses half the cores, at least 1 and at most 4), idle unload (default 5 min; sleep time counts, and the phone is not woken), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |

@@ -44,7 +44,6 @@ class MainActivity : SettingsScreen() {
     private lateinit var promptContainer: LinearLayout
 
     private val modelRows = mutableMapOf<String, ModelRowViews>()
-    private val promptRows = mutableMapOf<String, PromptRowViews>()
 
     private data class ModelRowViews(
         val radio: MaterialRadioButton,
@@ -55,18 +54,13 @@ class MainActivity : SettingsScreen() {
         val row: View,
     )
 
-    private data class PromptRowViews(
-        val radio: MaterialRadioButton,
-        val subtitle: TextView
-    )
-
     private val downloadListener: (Model, DownloadState) -> Unit = { model, state ->
         runOnUiThread { onDownloadState(model, state) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        migratePrompts()
+        CleanupPrompts.migratePrefs(prefs())
 
         setScreen("Budgie") {
             addView(statusCard())
@@ -121,7 +115,7 @@ class MainActivity : SettingsScreen() {
             }
             addView(cloudContainer)
 
-            val vocabularyRow = settingsRow("Vocabulary", "", icon = R.drawable.ic_sym_spellcheck) { editVocabulary() }
+            val vocabularyRow = navRow("Vocabulary", "", VocabularyActivity::class.java, R.drawable.ic_sym_spellcheck)
             val vocabularySub = vocabularyRow.subtitle()
             onRefresh {
                 val count = Vocabulary.parse(prefs().getString(Prefs.VOCABULARY, null)).entries.size
@@ -163,15 +157,16 @@ class MainActivity : SettingsScreen() {
             promptContainer = vertical(0).apply {
                 addView(providerRow(CloudTask.POST_PROCESSING, "Cleanup and translation provider"))
                 addView(modelRow(CloudTask.POST_PROCESSING, "Cleanup and translation model"))
-                addView(sectionHeader("Cleanup prompt"))
-                for (preset in promptPresets()) addView(buildPromptRow(preset))
-                val editRow = settingsRow("Edit current prompt", "", icon = R.drawable.ic_sym_edit_note) { promptPostProcessing() }
-                val editSub = editRow.subtitle().apply {
-                    maxLines = 2
-                    ellipsize = android.text.TextUtils.TruncateAt.END
+                val promptRow = navRow(
+                    "Cleanup prompt", "", CleanupPromptsActivity::class.java, R.drawable.ic_sym_edit_note,
+                )
+                val promptSub = promptRow.subtitle()
+                onRefresh {
+                    CleanupPrompts.migratePrefs(prefs())
+                    promptSub.visibility = View.VISIBLE
+                    promptSub.text = CleanupPrompts.load(prefs()).selectedName()
                 }
-                onRefresh { editSub.visibility = View.VISIBLE; editSub.text = currentPrompt() }
-                addView(editRow)
+                addView(promptRow)
             }
             addView(promptContainer)
 
@@ -232,17 +227,6 @@ class MainActivity : SettingsScreen() {
         if (configured) prefs().edit { putBoolean(Prefs.SETUP_DONE, true) }
         else startActivity(Intent(this, SetupWizardActivity::class.java))
         return !configured
-    }
-
-    /** Stored prompts that are old versions of a preset become the current preset. */
-    private fun migratePrompts() {
-        val edit = prefs().edit()
-        for (key in listOf("post_processing_prompt", "custom_post_processing_prompt")) {
-            val stored = prefs().getString(key, null)
-            val migrated = PostProcessor.migratePrompt(stored)
-            if (migrated != stored) edit.putString(key, migrated)
-        }
-        edit.apply()
     }
 
     // --- Model rows ---
@@ -400,42 +384,6 @@ class MainActivity : SettingsScreen() {
         }
     }
 
-    // --- Prompt rows ---
-
-    private fun buildPromptRow(preset: PromptPreset): View {
-        val radio = MaterialRadioButton(this).apply {
-            isClickable = false
-        }
-
-        val row = settingsRow(preset.title, preset.subtitle, radio) {
-            selectPrompt(preset.key)
-        }
-
-        promptRows[preset.key] = PromptRowViews(radio, row.subtitle())
-        onRefresh { refreshPromptRow(preset) }
-        return row
-    }
-
-    private fun selectPrompt(key: String) {
-        val prompt = when (key) {
-            "custom" -> customPrompt()
-            else -> promptPresets().firstOrNull { it.key == key }?.prompt
-        } ?: return
-        prefs().edit { putString("post_processing_prompt", prompt) }
-        refresh()
-    }
-
-    private fun refreshPromptRow(preset: PromptPreset) {
-        val views = promptRows[preset.key] ?: return
-        val current = currentPrompt()
-        val active = when (preset.key) {
-            "custom" -> current != PostProcessor.DEV_PROMPT && current != PostProcessor.SIMPLE_PROMPT
-            else -> current == preset.prompt
-        }
-        views.radio.isChecked = active
-        views.subtitle.text = if (preset.key == "custom") customPromptSummary() else preset.subtitle
-    }
-
     // --- State updates ---
 
     override fun refresh() {
@@ -477,87 +425,6 @@ class MainActivity : SettingsScreen() {
             .orEmpty().split(':').any { ComponentName.unflattenFromString(it) == self }
         return if (enabled) AccessibilityState.ENABLED_NOT_RUNNING else AccessibilityState.OFF
     }
-
-    /** One entry per line, `Term = heard1, heard2`; see [Vocabulary]. */
-    private fun editVocabulary() {
-        val field = textField("Words and names", placeholder = "Claude Code = cloud code, clawed code\niPhone") {
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            minLines = 6
-            gravity = Gravity.TOP or Gravity.START
-            setText(prefs().getString(Prefs.VOCABULARY, "").orEmpty())
-        }
-        val input = field.input
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Vocabulary")
-            .setMessage(
-                "One word or name per line. After \"=\", list what the transcript says instead, separated by " +
-                    "commas; those are replaced with your spelling. AI cleanup is told the spellings too."
-            )
-            .setView(dialogContent(field))
-            .setPositiveButton("Save") { _, _ ->
-                prefs().edit { putString(Prefs.VOCABULARY, input.text.toString().trim()) }
-                refresh()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun promptPostProcessing() {
-        val field = textField("Prompt") {
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            minLines = 3
-            gravity = Gravity.TOP or Gravity.START
-            setText(currentPrompt())
-        }
-        val input = field.input
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Edit current prompt")
-            .setView(dialogContent(field))
-            .setPositiveButton("Save") { _, _ ->
-                val text = input.text.toString().trim()
-                val finalPrompt = if (text.isBlank()) PostProcessor.DEFAULT_PROMPT else text
-                prefs().edit()
-                    .putString("custom_post_processing_prompt", finalPrompt)
-                    .putString("post_processing_prompt", finalPrompt)
-                    .apply()
-                refresh()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun currentPrompt() = prefs().getString("post_processing_prompt", PostProcessor.DEFAULT_PROMPT) ?: PostProcessor.DEFAULT_PROMPT
-    private fun customPrompt() = prefs().getString("custom_post_processing_prompt", PostProcessor.DEFAULT_PROMPT) ?: PostProcessor.DEFAULT_PROMPT
-
-    private fun customPromptSummary(): String {
-        val prompt = customPrompt()
-        return if (prompt == PostProcessor.DEFAULT_PROMPT) "Your edited prompt"
-        else prompt.replace("\n", " ")
-    }
-
-    private data class PromptPreset(val key: String, val title: String, val subtitle: String, val prompt: String)
-
-    private fun promptPresets() = listOf(
-        PromptPreset(
-            key = "simple",
-            title = "Simple cleanup",
-            subtitle = "Punctuation and grammar, applies your corrections, formats lists",
-            prompt = PostProcessor.SIMPLE_PROMPT
-        ),
-        PromptPreset(
-            key = "dev",
-            title = "Dev cleanup",
-            subtitle = "For coding, CLI, and project names",
-            prompt = PostProcessor.DEV_PROMPT
-        ),
-        PromptPreset(
-            key = "custom",
-            title = "Custom",
-            subtitle = customPromptSummary(),
-            prompt = customPrompt()
-        )
-    )
 
     // --- Status card ---
 

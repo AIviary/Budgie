@@ -6,8 +6,7 @@ import androidx.core.content.edit
 
 /**
  * Keys and defaults of the settings that MainActivity's sub-pages edit and the service reads.
- * The cloud keys (providers, models, API keys) are in [CloudProvider]; the prompts are still
- * spelled out where they are used.
+ * The cloud keys (providers, models, API keys) are in [CloudProvider].
  */
 object Prefs {
     const val FILE = "phonewhisper"
@@ -19,6 +18,15 @@ object Prefs {
 
     /** Your words and names, one per line: `Term = heard1, heard2`. See [Vocabulary]. */
     const val VOCABULARY = "vocabulary"
+
+    /** The cleanup prompt text the service sends. Kept in sync with [SELECTED_CLEANUP_PROMPT]. */
+    const val POST_PROCESSING_PROMPT = "post_processing_prompt"
+    /** Last custom prompt from versions that stored only one custom slot. Left after migration. */
+    const val CUSTOM_POST_PROCESSING_PROMPT = "custom_post_processing_prompt"
+    /** JSON array of saved custom prompts: `{id, name, text}`. See [CleanupPrompts]. */
+    const val CUSTOM_CLEANUP_PROMPTS = "custom_cleanup_prompts"
+    /** `simple`, `dev`, or the id of a saved custom prompt. */
+    const val SELECTED_CLEANUP_PROMPT = "selected_cleanup_prompt"
 
     /** "always" or "keyboard" (only while typing in a text field; the value predates that rule). */
     const val OVERLAY_MODE = "overlay_mode"

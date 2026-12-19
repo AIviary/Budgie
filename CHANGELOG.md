@@ -4,6 +4,10 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## Unreleased
 
+### Added
+- **Saved cleanup prompts** (*AI cleanup → Cleanup prompt*): keep several custom prompts, give each a name, and pick Simple, Dev, or one of yours from a list. An old custom prompt is kept as a saved prompt.
+- **Vocabulary list** (*Transcription → Vocabulary*): add a word with its correct spelling and one or more heard spellings, without typing the old `Term = heard1, heard2` line. The list can be filtered.
+
 ### Changed
 - A fresh install stores the CPU thread count as half the cores, at least 1 and at most 4. An existing install that never stored a thread count keeps the older default of 4, or fewer on phones with fewer cores.
 - Advanced defaults change for a setting that was never stored: the model loads at the first dictation, and local models transcribe while you speak. Free the model when the screen turns off stays off. A stored choice stays as it is.

@@ -70,6 +70,50 @@ class VocabularyTest {
         assertEquals("unchanged", Vocabulary.EMPTY.apply("unchanged"))
     }
 
+    @Test fun `format writes the same lines parse reads`() {
+        val formatted = Vocabulary.format(vocab.entries)
+        assertEquals(
+            listOf(
+                "Claude Code = cloud code, clawed code",
+                "Claude = cloud",
+                "iPhone",
+                "Will",
+                "GPT4 = gpt for",
+                "Ståle = stolen",
+            ),
+            formatted.lines()
+        )
+        assertEquals(vocab.entries, Vocabulary.parse(formatted).entries)
+        assertEquals("", Vocabulary.format(emptyList()))
+    }
+
+    @Test fun `editor rejects a blank or duplicate term and a repeated heard spelling`() {
+        val existing = listOf(VocabularyEntry("Claude Code", listOf("cloud code")))
+        assertEquals("Enter the correct spelling", Vocabulary.editorError(existing, null, "  ", emptyList()))
+        assertEquals(
+            "That spelling is already in the list",
+            Vocabulary.editorError(existing, null, "claude code", emptyList())
+        )
+        assertNull(Vocabulary.editorError(existing, 0, "Claude Code", listOf("cloud code")))
+        assertEquals(
+            "Each heard spelling can appear only once",
+            Vocabulary.editorError(existing, null, "Budgie", listOf("budgy", "Budgy"))
+        )
+        assertEquals(
+            "A heard spelling cannot contain a comma",
+            Vocabulary.editorError(existing, null, "Budgie", listOf("budgy, bird"))
+        )
+        assertNull(Vocabulary.editorError(existing, null, "Budgie", listOf("budgy", "birdy")))
+    }
+
+    @Test fun `normalizeEntry drops blank and repeated heard spellings`() {
+        assertEquals(
+            VocabularyEntry("Claude Code", listOf("cloud code", "clawed code")),
+            Vocabulary.normalizeEntry("  Claude Code  ", listOf("cloud code", " ", "clawed code", "Claude Code", "Cloud Code"))
+        )
+        assertEquals(VocabularyEntry("iPhone"), Vocabulary.normalizeEntry("iPhone", listOf("iPhone")))
+    }
+
     @Test fun `parse caches the last raw vocabulary string`() {
         val raw = "Budgie = budgy\nClaude Code = cloud code"
         val first = Vocabulary.parse(raw)

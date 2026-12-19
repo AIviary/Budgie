@@ -2246,7 +2246,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** The selected cleanup prompt, plus your vocabulary's spellings if you have any. */
     private fun currentCleanupPrompt(): String {
-        val prompt = PostProcessor.migratePrompt(prefs().getString("post_processing_prompt", null)) ?: PostProcessor.DEFAULT_PROMPT
+        val prompt = PostProcessor.migratePrompt(prefs().getString(Prefs.POST_PROCESSING_PROMPT, null)) ?: PostProcessor.DEFAULT_PROMPT
         val hint = vocabulary().promptHint() ?: return prompt
         return "$prompt\n\n$hint"
     }

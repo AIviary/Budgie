@@ -71,6 +71,61 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
         private val WHITESPACE = Regex("\\s+")
         @Volatile private var cached: Pair<String, Vocabulary>? = null
 
+        /** One line per entry: `Term` or `Term = heard1, heard2`. */
+        fun format(entries: List<VocabularyEntry>): String =
+            entries.joinToString("\n") { entry ->
+                if (entry.heard.isEmpty()) entry.term
+                else entry.term + " = " + entry.heard.joinToString(", ")
+            }
+
+        /**
+         * Why this term and heard list cannot be saved, or null when they can.
+         * [editingIndex] is the entry being changed, or null when adding.
+         */
+        fun editorError(
+            existing: List<VocabularyEntry>,
+            editingIndex: Int?,
+            term: String,
+            heard: List<String>,
+        ): String? {
+            val spelling = term.trim()
+            if (spelling.isEmpty()) return "Enter the correct spelling"
+            if ('=' in spelling) return "The correct spelling cannot contain ="
+            if (',' in spelling) return "The correct spelling cannot contain a comma"
+            if (editingIndex == null && existing.size >= MAX_ENTRIES) {
+                return "At most $MAX_ENTRIES words fit in the vocabulary"
+            }
+            val duplicateTerm = existing.withIndex().any { (i, entry) ->
+                i != editingIndex && entry.term.equals(spelling, ignoreCase = true)
+            }
+            if (duplicateTerm) return "That spelling is already in the list"
+
+            val seen = mutableSetOf<String>()
+            for (raw in heard) {
+                val heardSpelling = raw.trim()
+                if (heardSpelling.isEmpty()) continue
+                if (',' in heardSpelling) return "A heard spelling cannot contain a comma"
+                val key = heardSpelling.lowercase(java.util.Locale.ROOT)
+                if (!seen.add(key)) return "Each heard spelling can appear only once"
+            }
+            return null
+        }
+
+        /** Trim the term and drop blank or repeated heard spellings. */
+        fun normalizeEntry(term: String, heard: List<String>): VocabularyEntry {
+            val spelling = term.trim()
+            val cleaned = mutableListOf<String>()
+            val seen = mutableSetOf<String>()
+            for (raw in heard) {
+                val heardSpelling = raw.trim()
+                if (heardSpelling.isEmpty()) continue
+                if (heardSpelling.equals(spelling, ignoreCase = false)) continue
+                if (!seen.add(heardSpelling.lowercase(java.util.Locale.ROOT))) continue
+                cleaned += heardSpelling
+            }
+            return VocabularyEntry(spelling, cleaned)
+        }
+
         fun parse(text: String?): Vocabulary {
             if (text.isNullOrBlank()) return EMPTY
             cached?.let { if (it.first == text) return it.second }
