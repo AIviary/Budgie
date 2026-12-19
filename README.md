@@ -73,7 +73,8 @@ Budgie is not affiliated with Wispr.
 - **Tap**: dictate (red while recording). **Hold**: dictate with AI cleanup (purple while recording).
 - The budgie on the button sings along while you speak, bobs its head while it transcribes and flaps its wing a little during AI cleanup.
 - If transcription fails (no network, wrong key, no credit …), it turns **orange**: tap to retry the same recording (it then goes to the app you are in now), or tap the **✕** next to it to discard it. If a translation fails, the transcript is kept and a tap retries just the translation. A failed AI cleanup inserts the raw text instead.
-- Your thumb covers the button, so the app also tells you without looking: a **ring larger than the button** grows around it while you hold it (purple for AI cleanup, orange for discarding; it triggers after 0.8 s), and **different vibrations** mark a normal start (click), a start with AI cleanup (double pulse) and discarding (long buzz). Optionally the **screen edges glow** red or purple while recording (*Button & insertion → Glowing screen edge*).
+- Waiting too long for the text? **Hold** the button while it transcribes to stop waiting: the recording (or its transcript) is kept, orange, for a retry. If a server doesn't answer in time, Budgie stops waiting by itself.
+- Your thumb covers the button, so the app also tells you without looking: a **ring larger than the button** grows around it while you hold it (purple for AI cleanup, orange for discarding or for no longer waiting; it triggers after 0.8 s), and **different vibrations** mark a normal start (click), a start with AI cleanup (double pulse) and discarding (long buzz). Optionally the **screen edges glow** red or purple while recording (*Button & insertion → Glowing screen edge*).
 - Messages appear above your thumb, above the ring.
 - A **Quick Settings tile** (add *Budgie* in the notification shade's edit mode) opens the settings from anywhere; so does the ⚙ on the arc.
 - The screen doesn't time out while you dictate or the text is being transcribed. Turning it off yourself while recording cancels the recording.
@@ -326,6 +327,7 @@ Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol 
 9. **Version 1.4.5** (with JagerSprinkles): a cancelled dictation can no longer insert text later, the setup assistant no longer gets lost, and a model download can't start twice
 10. **Version 1.4.6** (with JagerSprinkles): the budgie moves visibly at a normal speaking voice, and fixes for the microphone thread, the idle model release and the button's touch handling
 11. **Version 1.4.7** (with JagerSprinkles): about half the size, lighter between dictations, and three memory options under Advanced
+12. **Version 1.4.8**: hold the button to stop waiting for a transcription, no more dictations stuck on "transcribing" when the connection drops, offline Whisper beyond 30 seconds, and no "null" from an empty cleanup answer
 
 ## Support
 

@@ -85,25 +85,54 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
     /** A stored prompt that is an old version of a preset becomes the current preset; anything else is kept. */
     fun migratePrompt(stored: String?): String? = stored?.let { LEGACY_PRESETS[it] ?: it }
 
+    /**
+     * Text of a chat-completions response, or why there is none. `content` can be JSON `null`
+     * (a refusal, or a reasoning model that used all its tokens) or a list of parts; Android's
+     * org.json would turn `null` into the text "null", so it is never read with `getString`.
+     */
     fun parseResponse(json: String): Result {
         return try {
             val obj = JSONObject(json)
             if (obj.has("choices")) {
                 val choices = obj.getJSONArray("choices")
-                if (choices.length() > 0) {
-                    val message = choices.getJSONObject(0).getJSONObject("message")
-                    Result(message.getString("content").trim(), null)
-                } else {
-                    Result(null, "No choices in response")
-                }
+                if (choices.length() > 0) parseChoice(choices.getJSONObject(0))
+                else Result(null, "No choices in response")
             } else if (obj.has("error")) {
-                Result(null, obj.getJSONObject("error").getString("message"))
+                Result(null, obj.optJSONObject("error")?.stringOrNull("message") ?: "API error")
             } else {
                 Result(null, "Unknown response format")
             }
         } catch (e: Exception) {
             Result(null, e.message ?: "Parse error")
         }
+    }
+
+    private fun parseChoice(choice: JSONObject): Result {
+        val message = choice.optJSONObject("message")
+        val text = message?.let(::contentText)?.trim()
+        if (!text.isNullOrEmpty()) return Result(text, null)
+        val refusal = message?.stringOrNull("refusal")?.takeIf { it.isNotBlank() }
+        return when {
+            refusal != null -> Result(null, "The model declined: ${refusal.take(80)}")
+            choice.stringOrNull("finish_reason") == "length" -> Result(null, "The cleaned text was cut off (too long)")
+            choice.stringOrNull("finish_reason") == "content_filter" -> Result(null, "Blocked by the provider's content filter")
+            else -> Result(null, "Empty response")
+        }
+    }
+
+    /** `content` as a string, or the text parts of a list joined; null if there is none. */
+    private fun contentText(message: JSONObject): String? = when (val content = message.opt("content")) {
+        is String -> content
+        is JSONArray -> buildString {
+            for (i in 0 until content.length()) {
+                when (val part = content.opt(i)) {
+                    is String -> append(part)
+                    is JSONObject -> part.stringOrNull("text")?.let(::append)
+                    else -> {}
+                }
+            }
+        }
+        else -> null
     }
 
     /**
@@ -175,7 +204,7 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
         val obj = JSONObject(json)
         when {
             obj.optString("type") == "error" || obj.has("error") ->
-                Result(null, obj.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() } ?: "API error")
+                Result(null, obj.optJSONObject("error")?.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: "API error")
             obj.optString("stop_reason") == "refusal" -> Result(null, "Claude declined to clean up this text")
             obj.optString("stop_reason") == "max_tokens" -> Result(null, "The cleaned text was cut off (too long)")
             else -> {
@@ -218,41 +247,44 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
      * OpenAI, OpenRouter and custom servers speak the OpenAI chat-completions format; Anthropic
      * gets a Messages API request.
      */
-    fun process(text: String, prompt: String, target: CloudTarget, callback: (Result) -> Unit) {
+    fun process(
+        text: String, prompt: String, target: CloudTarget, handle: Http.CallHandle? = null, callback: (Result) -> Unit,
+    ) {
         val client = callTimeoutMs(target, text)?.let {
             Http.client.newBuilder().callTimeout(it, java.util.concurrent.TimeUnit.MILLISECONDS).build()
         } ?: Http.client
-        if (target.provider == CloudProvider.ANTHROPIC) sendAnthropic(client, text, prompt, target, tuned = true, callback)
-        else send(client, text, prompt, target, withTemperature = true, callback)
+        if (target.provider == CloudProvider.ANTHROPIC) sendAnthropic(client, text, prompt, target, tuned = true, handle, callback)
+        else send(client, text, prompt, target, withTemperature = true, handle, callback)
     }
 
+    private fun networkError(e: IOException) =
+        if (e is java.io.InterruptedIOException) "Timed out" else e.message ?: "Network error"
+
     private fun sendAnthropic(
-        client: OkHttpClient, text: String, prompt: String, target: CloudTarget, tuned: Boolean, callback: (Result) -> Unit,
+        client: OkHttpClient, text: String, prompt: String, target: CloudTarget, tuned: Boolean,
+        handle: Http.CallHandle?, callback: (Result) -> Unit,
     ) {
         val request = Request.Builder()
             .url("${target.baseUrl}/messages")
             .auth(target)
             .post(anthropicRequestBody(text, prompt, target.model, tuned).toRequestBody("application/json".toMediaType()))
             .build()
-        client.newCall(request).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                callback(Result(null, if (e is java.io.InterruptedIOException) "Timed out" else e.message ?: "Network error"))
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                val responseBody = response.use { it.body.string() }
+        client.enqueueText(request, handle,
+            failed = { e -> callback(Result(null, networkError(e))) },
+            received = { code, responseBody ->
                 when {
-                    response.isSuccessful -> callback(parseAnthropicResponse(responseBody))
-                    tuned && rejectsTuning(response.code, responseBody) ->
-                        sendAnthropic(client, text, prompt, target, tuned = false, callback)
-                    else -> callback(Result(null, apiErrorMessage(response.code, responseBody)))
+                    code in 200..299 -> callback(parseAnthropicResponse(responseBody))
+                    tuned && rejectsTuning(code, responseBody) ->
+                        sendAnthropic(client, text, prompt, target, tuned = false, handle, callback)
+                    else -> callback(Result(null, apiErrorMessage(code, responseBody)))
                 }
-            }
-        })
+            },
+        )
     }
 
     private fun send(
-        client: OkHttpClient, text: String, prompt: String, target: CloudTarget, withTemperature: Boolean, callback: (Result) -> Unit,
+        client: OkHttpClient, text: String, prompt: String, target: CloudTarget, withTemperature: Boolean,
+        handle: Http.CallHandle?, callback: (Result) -> Unit,
     ) {
         val request = try {
             Request.Builder()
@@ -264,20 +296,16 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
             callback(Result(null, "Invalid API address: ${e.message}")); return
         }
 
-        client.newCall(request).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                callback(Result(null, if (e is java.io.InterruptedIOException) "Timed out" else e.message ?: "Network error"))
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                val responseBody = response.use { it.body.string() }
+        client.enqueueText(request, handle,
+            failed = { e -> callback(Result(null, networkError(e))) },
+            received = { code, responseBody ->
                 when {
-                    response.isSuccessful -> callback(parseResponse(responseBody))
-                    withTemperature && rejectsTemperature(response.code, responseBody) ->
-                        send(client, text, prompt, target, withTemperature = false, callback)
-                    else -> callback(Result(null, apiErrorMessage(response.code, responseBody)))
+                    code in 200..299 -> callback(parseResponse(responseBody))
+                    withTemperature && rejectsTemperature(code, responseBody) ->
+                        send(client, text, prompt, target, withTemperature = false, handle, callback)
+                    else -> callback(Result(null, apiErrorMessage(code, responseBody)))
                 }
-            }
-        })
+            },
+        )
     }
 }

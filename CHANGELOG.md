@@ -2,6 +2,18 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## 1.4.8 – 2026-12-19
+
+### Added
+- Holding the button while it transcribes stops waiting: the recording, or its transcript once AI cleanup or translation has it, is kept for a retry (tap) or to discard (✕). A tap still does nothing there, so a double tap on stop can't cancel.
+
+### Fixed
+- A dictation could stay on "transcribing" for good when the connection dropped while a cloud answer was arriving: the button ignored taps and kept the screen on until Budgie restarted. Such errors now offer a retry like any other, and if a server doesn't answer in time, Budgie stops waiting by itself.
+- Offline Whisper models kept only the first 30 seconds of a recording and silently dropped the rest. Longer recordings are now transcribed in pieces cut at pauses.
+- AI cleanup could insert the word "null" when the model returned no text, for example when it declined. Budgie now inserts your raw text with a note saying why, as for any failed cleanup.
+- Error messages could read "null" when a server sent an error without a message.
+- A failed offline translation can no longer leave Whisper translating the dictations after it.
+
 ## 1.4.7 – 2026-12-18
 
 ### Added
