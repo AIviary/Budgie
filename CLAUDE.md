@@ -28,6 +28,8 @@ Run a single test class or method:
 
 On macOS the Makefile defaults `JAVA_HOME`/`ANDROID_HOME` to the Homebrew/Android Studio paths. Elsewhere, set them yourself or put `sdk.dir` in `local.properties`.
 
+`gradle/wrapper/gradle-wrapper.properties` pins the distribution's SHA-256 (`distributionSha256Sum`): when bumping Gradle, take the new one from gradle.org/release-checksums (the "-bin" ZIP). The wrapper checks it only when it downloads Gradle, so a wrong value shows up on a fresh clone or a CI cache miss.
+
 There is no lint or format configuration. Unit tests are plain JVM JUnit 4 tests (no Robolectric or instrumentation). `org.json` is added as a test dependency so the `parseResponse` functions work off-device. `isReturnDefaultValues` makes `android.util.Log` a no-op in tests. `CloudProviderTest` has a map-backed `FakePrefs` for testing pref-driven code.
 
 `LocalTranscriberIntegrationTest` is skipped unless `SHERPA_JNI_DIR`, `PHONE_WHISPER_MODELS_DIR` and `PHONE_WHISPER_TEST_WAV` are set. `make integration-test` downloads the desktop JNI build of the pinned sherpa-onnx version into `build/` (checked against `SHERPA_LINUX_SHA256`) and sets them. `MODELS` needs one sub-dir per catalog `archive` name, and `WAV` must say "Ask not what your country can do for you..." (the `test_wavs/en.wav` of the Parakeet 0.6B archive). Optional `WAV_DE` (its `test_wavs/de.wav`) checks that every multilingual model transcribes German as German. Run it after changing `LocalTranscriber`, the catalog, or the sherpa-onnx version: JVM unit tests can't catch a JNI mismatch.
