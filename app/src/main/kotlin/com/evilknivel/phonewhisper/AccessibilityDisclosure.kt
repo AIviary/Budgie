@@ -2,8 +2,9 @@ package com.evilknivel.phonewhisper
 
 import android.app.Activity
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
+import androidx.core.content.edit
+import androidx.core.net.toUri
 
 /**
  * The prominent disclosure Google Play requires before an app that isn't an accessibility tool
@@ -25,7 +26,7 @@ object AccessibilityDisclosure {
 
     fun hasConsent(activity: Activity) = Prefs.of(activity).getBoolean(CONSENT_PREF, false)
 
-    fun giveConsent(activity: Activity) = Prefs.of(activity).edit().putBoolean(CONSENT_PREF, true).apply()
+    fun giveConsent(activity: Activity) = Prefs.of(activity).edit { putBoolean(CONSENT_PREF, true) }
 
     /** Open the system's accessibility settings, after showing the disclosure if not agreed yet. */
     fun open(activity: Activity) {
@@ -52,6 +53,6 @@ object AccessibilityDisclosure {
      * permission for apps installed from a file until that is allowed.
      */
     fun openAppInfo(activity: Activity) = activity.startActivity(
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}"))
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${activity.packageName}".toUri())
     )
 }

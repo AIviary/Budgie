@@ -6,12 +6,12 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import android.util.Log
+import androidx.core.net.toUri
 
 /**
  * Many phone makers stop apps in the background on top of Android's own battery saving, and
@@ -203,7 +203,7 @@ object BackgroundSettings {
             Intent().setComponent(component).apply { step.extras.forEach { (k, v) -> putExtra(k, v) } }
         } + listOfNotNull(
             // On Android 12+ app info has the Battery entry with "Unrestricted".
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}")),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${activity.packageName}".toUri()),
             if (step.batteryOptimization) Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) else null,
         )
         for (intent in candidates) {

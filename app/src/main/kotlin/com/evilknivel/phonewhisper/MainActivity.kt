@@ -1,11 +1,10 @@
 package com.evilknivel.phonewhisper
 
 import android.Manifest
-import android.content.ComponentName
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -13,17 +12,19 @@ import android.view.Gravity
 import android.view.View
 import android.widget.*
 import androidx.core.app.ActivityCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.core.widget.doAfterTextChanged
-import com.google.android.material.R as MR
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.progressindicator.LinearProgressIndicator
-import com.google.android.material.radiobutton.MaterialRadioButton
 import com.evilknivel.phonewhisper.Prefs.cleanupMode
 import com.evilknivel.phonewhisper.Prefs.language
 import com.evilknivel.phonewhisper.Prefs.modelName
 import com.evilknivel.phonewhisper.Prefs.translationLanguages
 import com.evilknivel.phonewhisper.Prefs.useLocal
+import com.google.android.material.R as MR
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.radiobutton.MaterialRadioButton
 
 /**
  * The main settings screen: status, setup, transcription (cloud or local models) and cleanup.
@@ -97,7 +98,7 @@ class MainActivity : SettingsScreen() {
                 "Use cloud transcription", "OpenAI, OpenRouter or your own server", R.drawable.ic_sym_cloud,
                 get = { !prefs().useLocal() },
             ) { cloud ->
-                prefs().edit().putBoolean(Prefs.USE_LOCAL, !cloud).apply()
+                prefs().edit { putBoolean(Prefs.USE_LOCAL, !cloud) }
                 // Loads the local model, or frees it in cloud mode.
                 WhisperAccessibilityService.instance?.reloadModel()
             })
@@ -107,7 +108,7 @@ class MainActivity : SettingsScreen() {
                 R.drawable.ic_sym_language,
                 current = { prefs().language() },
                 // The service reloads a local Whisper model when this pref changes.
-                onPick = { prefs().edit().putString(Prefs.LANGUAGE, it).apply() },
+                onPick = { prefs().edit { putString(Prefs.LANGUAGE, it) } },
             ))
             addView(note(
                 "The language you speak. Used by Whisper and cloud transcription, and as the source when " +
@@ -145,7 +146,7 @@ class MainActivity : SettingsScreen() {
                 Prefs.CLEANUP_CHOICES,
                 R.drawable.ic_sym_auto_awesome,
                 current = { prefs().cleanupMode() },
-                onPick = { prefs().edit().putString(Prefs.CLEANUP_MODE, it).apply() },
+                onPick = { prefs().edit { putString(Prefs.CLEANUP_MODE, it) } },
             ))
             addView(note(
                 "A language model fixes punctuation, grammar and recognition errors. " +
@@ -183,7 +184,7 @@ class MainActivity : SettingsScreen() {
             addView(navRow("Advanced", "CPU threads, memory, silence trimming, microphone", AdvancedSettingsActivity::class.java, R.drawable.ic_sym_tune))
             addView(settingsRow("About", "Budgie ${appVersion()} · based on evilknivel/phone-whisper", icon = R.drawable.ic_sym_info) {
                 try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL)))
+                    startActivity(Intent(Intent.ACTION_VIEW, REPO_URL.toUri()))
                 } catch (_: ActivityNotFoundException) {
                     toast("No browser installed")
                 }
@@ -229,7 +230,7 @@ class MainActivity : SettingsScreen() {
             if (prefs().useLocal()) LocalTranscriber.availableModels(this).isNotEmpty()
             else prefs().transcriptionTarget().isConfigured
         )
-        if (configured) prefs().edit().putBoolean(Prefs.SETUP_DONE, true).apply()
+        if (configured) prefs().edit { putBoolean(Prefs.SETUP_DONE, true) }
         else startActivity(Intent(this, SetupWizardActivity::class.java))
         return !configured
     }
@@ -253,7 +254,7 @@ class MainActivity : SettingsScreen() {
             task.providers.map { it to it.label },
             R.drawable.ic_sym_dns,
             current = { prefs().cloudTarget(task).provider },
-            onPick = { prefs().edit().putString(task.providerPref, it.prefValue).apply() },
+            onPick = { prefs().edit { putString(task.providerPref, it.prefValue) } },
         )
 
     private fun modelRow(task: CloudTask, title: String) =
@@ -351,7 +352,7 @@ class MainActivity : SettingsScreen() {
                     toast("Could not delete ${model.name}")
                 }
                 if (prefs().modelName() == model.archive) {
-                    prefs().edit().remove(Prefs.MODEL_NAME).apply()
+                    prefs().edit { remove(Prefs.MODEL_NAME) }
                     ensureModelSelected(reload = false)
                 }
                 // Reload once either way: to free the deleted model, or to load the one picked instead.
@@ -370,14 +371,14 @@ class MainActivity : SettingsScreen() {
         val installed = LocalTranscriber.availableModels(this)
         if (prefs().modelName() in installed) return
         val pick = MODEL_CATALOG.map { it.archive }.firstOrNull { it in installed } ?: installed.firstOrNull() ?: return
-        prefs().edit().putString(Prefs.MODEL_NAME, pick).apply()
+        prefs().edit { putString(Prefs.MODEL_NAME, pick) }
         if (reload) WhisperAccessibilityService.instance?.reloadModel()
     }
 
     private fun selectModel(archive: String) {
         // Already selected: loaded, or (after its download) reloaded by DownloadService.
         if (prefs().modelName() != archive) {
-            prefs().edit().putString(Prefs.MODEL_NAME, archive).apply()
+            prefs().edit { putString(Prefs.MODEL_NAME, archive) }
             WhisperAccessibilityService.instance?.reloadModel()
         }
         refresh()
@@ -438,7 +439,7 @@ class MainActivity : SettingsScreen() {
             "custom" -> customPrompt()
             else -> promptPresets().firstOrNull { it.key == key }?.prompt
         } ?: return
-        prefs().edit().putString("post_processing_prompt", prompt).apply()
+        prefs().edit { putString("post_processing_prompt", prompt) }
         refresh()
     }
 
@@ -566,11 +567,11 @@ class MainActivity : SettingsScreen() {
             .setView(dialogContent(field, status).apply { addView(list) })
             .setPositiveButton("Save") { _, _ ->
                 val model = input.text.toString().trim().ifBlank { default }
-                prefs().edit().putString(prefKey, model).apply()
+                prefs().edit { putString(prefKey, model) }
                 refresh()
             }
             .setNeutralButton("Default") { _, _ ->
-                prefs().edit().remove(prefKey).apply()
+                prefs().edit { remove(prefKey) }
                 refresh()
             }
             .setNegativeButton("Cancel", null)
@@ -595,7 +596,7 @@ class MainActivity : SettingsScreen() {
             )
             .setView(dialogContent(field))
             .setPositiveButton("Save") { _, _ ->
-                prefs().edit().putString(Prefs.VOCABULARY, input.text.toString().trim()).apply()
+                prefs().edit { putString(Prefs.VOCABULARY, input.text.toString().trim()) }
                 refresh()
             }
             .setNegativeButton("Cancel", null)

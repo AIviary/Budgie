@@ -6,6 +6,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.view.View
+import androidx.core.view.isVisible
 
 /**
  * The glow along one screen edge while recording; the service shows four, one window per edge,
@@ -26,14 +27,14 @@ class EdgeGlowView(context: Context, val edge: Edge) : View(context) {
     fun setColor(value: Int) {
         if (color == value) return
         color = value
-        if (visibility == VISIBLE) invalidate()
+        if (isVisible) invalidate()
     }
 
     fun setLevel(value: Float) {
         val clamped = value.coerceIn(0f, 1f)
         if (level == clamped) return
         level = clamped
-        if (visibility == VISIBLE) invalidate()
+        if (isVisible) invalidate()
     }
 
     /** Solid at the screen edge, fading out towards the middle of the screen. */

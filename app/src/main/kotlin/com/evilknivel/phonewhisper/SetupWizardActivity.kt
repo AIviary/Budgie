@@ -1,7 +1,7 @@
 package com.evilknivel.phonewhisper
 
-import android.graphics.Typeface
 import android.Manifest
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
@@ -15,15 +15,16 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.core.app.ActivityCompat
+import androidx.core.content.edit
+import com.evilknivel.phonewhisper.Prefs.cleanupMode
+import com.evilknivel.phonewhisper.Prefs.modelName
+import com.evilknivel.phonewhisper.Prefs.useLocal
 import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.textfield.TextInputEditText
-import com.evilknivel.phonewhisper.Prefs.cleanupMode
-import com.evilknivel.phonewhisper.Prefs.modelName
-import com.evilknivel.phonewhisper.Prefs.useLocal
 import java.util.Locale
 
 internal enum class SetupStep { WELCOME, MICROPHONE, MODE, LOCAL_MODEL, CLOUD, CLEANUP, ACCESSIBILITY, BACKGROUND, DONE }
@@ -147,7 +148,7 @@ class SetupWizardActivity : SettingsScreen() {
     private var shownStep: SetupStep? = null
 
     private fun finishSetup() {
-        prefs().edit().putBoolean(Prefs.SETUP_DONE, true).apply()
+        prefs().edit { putBoolean(Prefs.SETUP_DONE, true) }
         finish()
     }
 
@@ -263,7 +264,7 @@ class SetupWizardActivity : SettingsScreen() {
     }
 
     private fun setLocal(local: Boolean) {
-        prefs().edit().putBoolean(Prefs.USE_LOCAL, local).apply()
+        prefs().edit { putBoolean(Prefs.USE_LOCAL, local) }
         WhisperAccessibilityService.instance?.reloadModel()
     }
 
@@ -285,7 +286,7 @@ class SetupWizardActivity : SettingsScreen() {
         }
         val title = if (recommended) "${model.name} (recommended)" else model.name
         val row = option(title, "", selected = { prefs().modelName() == model.archive }) {
-            prefs().edit().putString(Prefs.MODEL_NAME, model.archive).apply()
+            prefs().edit { putString(Prefs.MODEL_NAME, model.archive) }
             if (ModelDownloader.isInstalled(this, model)) {
                 WhisperAccessibilityService.instance?.reloadModel()
             } else {
@@ -348,7 +349,7 @@ class SetupWizardActivity : SettingsScreen() {
                 else -> "Dictations are inserted as recognized"
             }
             addView(option(label, subtitle, selected = { prefs().cleanupMode() == mode }) {
-                prefs().edit().putString(Prefs.CLEANUP_MODE, mode).apply()
+                prefs().edit { putString(Prefs.CLEANUP_MODE, mode) }
                 // The provider and key fields below only matter with cleanup.
                 show(SetupStep.CLEANUP)
             })
@@ -419,7 +420,7 @@ class SetupWizardActivity : SettingsScreen() {
     private fun LinearLayout.providerOptions(task: CloudTask) {
         for (provider in task.providers) {
             addView(option(provider.label, "", selected = { prefs().cloudTarget(task).provider == provider }) {
-                prefs().edit().putString(task.providerPref, provider.prefValue).apply()
+                prefs().edit { putString(task.providerPref, provider.prefValue) }
                 show(step)
             })
         }

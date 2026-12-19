@@ -6,6 +6,7 @@ import android.text.InputType
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
+import androidx.core.content.edit
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /** API keys of the hosted providers, and the address and key of a custom OpenAI-compatible server. */
@@ -76,13 +77,13 @@ class ApiKeysActivity : SettingsScreen() {
             .setView(dialogContent(field))
             .setPositiveButton("Save") { _, _ ->
                 val key = input.text.toString().trim()
-                if (key.isNotEmpty()) prefs().edit().putString(provider.keyPref, key).apply()
+                if (key.isNotEmpty()) prefs().edit { putString(provider.keyPref, key) }
                 refresh()
             }
             .setNegativeButton("Cancel", null)
         if (saved.isNotBlank()) {
             builder.setNeutralButton("Remove") { _, _ ->
-                prefs().edit().remove(provider.keyPref).apply()
+                prefs().edit { remove(provider.keyPref) }
                 refresh()
             }
         }
@@ -109,7 +110,7 @@ class ApiKeysActivity : SettingsScreen() {
                     toast(CLEARTEXT_ADDRESS_MESSAGE)
                     return@setPositiveButton
                 }
-                prefs().edit().putString(CUSTOM_BASE_URL_PREF, address).apply()
+                prefs().edit { putString(CUSTOM_BASE_URL_PREF, address) }
                 refresh()
             }
             .setNegativeButton("Cancel", null)

@@ -54,9 +54,11 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityViewCommand
+import androidx.core.view.isVisible
 import com.evilknivel.phonewhisper.Prefs.buttonPosition
 import com.evilknivel.phonewhisper.Prefs.cancelOnScreenOff
 import com.evilknivel.phonewhisper.Prefs.cleanupMode
@@ -852,7 +854,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                             rightEdge = params.x + ringSize / 2 > safe.centerX(),
                             yFraction = (params.y + ringSize / 2f - safe.top) / maxOf(1, safe.height()),
                         )
-                        prefs().edit().putButtonPosition(screen.landscape, position).apply()
+                        prefs().edit { putButtonPosition(screen.landscape, position) }
                         placeOverlay()
                     } else if (up && state == pressState) {
                         v.performClick()
@@ -1101,7 +1103,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         )
         if (show) {
             handler.removeCallbacks(hideAfterGrace)
-        } else if (view.visibility == View.VISIBLE && !graceOver) {
+        } else if (view.isVisible && !graceOver) {
             // Started once: re-posting on every event could put the hide off for as long as events come.
             if (!handler.hasCallbacks(hideAfterGrace)) handler.postDelayed(hideAfterGrace, HIDE_GRACE_MS)
             return
@@ -1345,7 +1347,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             visibility = if (target != null && state != State.IDLE) View.VISIBLE else View.GONE
             text = target?.uppercase().orEmpty()
         }
-        setDiscardVisible(state == State.RETRY && overlayView?.visibility == View.VISIBLE)
+        setDiscardVisible(state == State.RETRY && overlayView?.isVisible == true)
         val showGlow = state == State.RECORDING && prefs().edgeGlow()
         edgeGlows.forEachIndexed { i, glow ->
             if (showGlow) {
@@ -1467,7 +1469,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Highlight the chip under the thumb; ([dx], [dy]) is its offset from where the hold started. */
     private fun trackArc(dx: Float, dy: Float) {
-        val menu = radialMenu?.takeIf { it.visibility == View.VISIBLE } ?: return
+        val menu = radialMenu?.takeIf { it.isVisible } ?: return
         val index = RadialMenu.hit(dx, dy, menu.angles, deadZone = menu.radius * 0.5f)
         if (index != menu.highlighted) {
             menu.highlighted = index
@@ -1478,7 +1480,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Hide the radial menu and clear its choices. Returns the prior choices if it was visible. */
     private fun dismissArc(): List<ArcChoice>? {
         val menu = radialMenu
-        val wasVisible = menu?.visibility == View.VISIBLE
+        val wasVisible = menu?.isVisible == true
         menu?.animate()?.cancel()
         menu?.visibility = View.GONE
         detachWindow(menu)

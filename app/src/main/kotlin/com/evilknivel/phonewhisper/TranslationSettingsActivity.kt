@@ -2,6 +2,7 @@ package com.evilknivel.phonewhisper
 
 import android.os.Bundle
 import android.widget.Toast
+import androidx.core.content.edit
 import com.evilknivel.phonewhisper.Prefs.language
 import com.evilknivel.phonewhisper.Prefs.translationLanguages
 
@@ -35,7 +36,7 @@ class TranslationSettingsActivity : SettingsScreen() {
                         Toast.makeText(this@TranslationSettingsActivity,
                             "At most ${Translation.MAX_LANGUAGES} languages fit on the arc", Toast.LENGTH_SHORT).show()
                     }
-                    prefs().edit().putString(Prefs.TRANSLATION_LANGUAGES, updated.joinToString(",")).apply()
+                    prefs().edit { putString(Prefs.TRANSLATION_LANGUAGES, updated.joinToString(",")) }
                 })
             }
         }

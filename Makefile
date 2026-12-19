@@ -7,6 +7,8 @@ APK        := app/build/outputs/apk/debug/app-debug.apk
 
 SHERPA_VERSION := 1.13.8
 SHERPA_SHA256  := 2ff63469a71cb6009aa2e3ed5f4a670f8abdcbe4bb9ffd23776afc792a6b4f44
+# The desktop (Linux x64) JNI build of the same version, for make integration-test.
+SHERPA_LINUX_SHA256 := f18bf581b408d8c28539c1b28899b4d4811faebb74eede08db21fd6e9243e346
 JNI_DIR        := app/src/main/jniLibs/arm64-v8a
 JNI_LIBS       := $(JNI_DIR)/libsherpa-onnx-jni.so $(JNI_DIR)/libonnxruntime.so
 
@@ -47,11 +49,13 @@ integration-test: $(SHERPA_LINUX_JNI)
 
 $(SHERPA_LINUX_JNI):
 	mkdir -p build
-	curl -fSL https://github.com/k2-fsa/sherpa-onnx/releases/download/v$(SHERPA_VERSION)/sherpa-onnx-v$(SHERPA_VERSION)-linux-x64-jni.tar.bz2 | tar xjf - -C build
+	curl -fSL -o build/linux-jni.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v$(SHERPA_VERSION)/sherpa-onnx-v$(SHERPA_VERSION)-linux-x64-jni.tar.bz2
+	echo "$(SHERPA_LINUX_SHA256)  build/linux-jni.tar.bz2" | shasum -a 256 -c -
+	tar xjf build/linux-jni.tar.bz2 -C build
 
 install: build
-	scp -P $(SSH_PORT) $(APK) $(PHONE_HOST):~/storage/downloads/phone-whisper.apk
-	ssh -p $(SSH_PORT) $(PHONE_HOST) "termux-open ~/storage/downloads/phone-whisper.apk"
+	scp -P $(SSH_PORT) $(APK) $(PHONE_HOST):~/storage/downloads/budgie.apk
+	ssh -p $(SSH_PORT) $(PHONE_HOST) "termux-open ~/storage/downloads/budgie.apk"
 	@echo "APK sent — approve install on phone"
 
 adb-install: build
@@ -78,6 +82,8 @@ push-model:
 		echo "  copying $$(basename $$f)..."; \
 		$(ADB) shell "run-as io.github.oorgalorg.budgie cp /data/local/tmp/$(notdir $(MODEL))/$$(basename $$f) files/models/$(notdir $(MODEL))/$$(basename $$f)"; \
 	done
+	@# Marks the folder complete, as an install from the app does.
+	$(ADB) shell "run-as io.github.oorgalorg.budgie touch files/models/$(notdir $(MODEL))/.installed"
 	@echo "Model pushed: $(notdir $(MODEL))"
 
 clean:

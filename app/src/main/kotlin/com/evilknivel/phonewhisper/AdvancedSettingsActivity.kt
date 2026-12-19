@@ -2,6 +2,7 @@ package com.evilknivel.phonewhisper
 
 import android.os.Bundle
 import android.view.View
+import androidx.core.content.edit
 import com.evilknivel.phonewhisper.Prefs.idleReleaseMinutes
 import com.evilknivel.phonewhisper.Prefs.idleTimerMode
 import com.evilknivel.phonewhisper.Prefs.lazyModelLoad
@@ -25,7 +26,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
                 R.drawable.ic_sym_memory,
                 current = { prefs().numThreads().coerceIn(1, cores) },
                 onPick = {
-                    prefs().edit().putInt(Prefs.NUM_THREADS, it).apply()
+                    prefs().edit { putInt(Prefs.NUM_THREADS, it) }
                     WhisperAccessibilityService.instance?.reloadModel()
                 },
             ))
@@ -35,7 +36,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
                 Prefs.IDLE_RELEASE_CHOICES.map { it to if (it == 0) "Never" else "After $it minutes" },
                 R.drawable.ic_sym_memory_alt,
                 current = { prefs().idleReleaseMinutes() },
-                onPick = { prefs().edit().putInt(Prefs.IDLE_RELEASE_MINUTES, it).apply() },
+                onPick = { prefs().edit { putInt(Prefs.IDLE_RELEASE_MINUTES, it) } },
             ))
             addView(note(
                 "Large models use several hundred MB while loaded, which makes Android more likely to stop " +
@@ -47,7 +48,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
                 Prefs.IDLE_TIMER_CHOICES,
                 R.drawable.ic_sym_battery_full,
                 current = { prefs().idleTimerMode() },
-                onPick = { prefs().edit().putString(Prefs.IDLE_TIMER_MODE, it).apply() },
+                onPick = { prefs().edit { putString(Prefs.IDLE_TIMER_MODE, it) } },
             )
             onRefresh { timerRow.visibility = if (prefs().idleReleaseMinutes() > 0) View.VISIBLE else View.GONE }
             addView(timerRow)
@@ -79,7 +80,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
                 Prefs.MAX_RECORDING_CHOICES.map { it to if (it == 0) "Off" else "$it minutes" },
                 R.drawable.ic_sym_timer,
                 current = { prefs().maxRecordingMinutes() },
-                onPick = { prefs().edit().putInt(Prefs.MAX_RECORDING_MINUTES, it).apply() },
+                onPick = { prefs().edit { putInt(Prefs.MAX_RECORDING_MINUTES, it) } },
             ))
             addView(note(
                 "A recording stops and is transcribed after this long, with a warning 30 seconds before. " +
@@ -93,7 +94,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
                 ),
                 R.drawable.ic_sym_mic,
                 current = { prefs().micSource() },
-                onPick = { prefs().edit().putString(Prefs.MIC_SOURCE, it).apply() },
+                onPick = { prefs().edit { putString(Prefs.MIC_SOURCE, it) } },
             ))
             addView(note("Try \"Standard microphone\" if recordings are too quiet on your phone."))
         }

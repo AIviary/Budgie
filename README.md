@@ -133,7 +133,7 @@ On first launch a **setup assistant** explains the app and walks you through:
 
 You can skip it and set everything up yourself, or run it again under **More settings → Setup assistant**.
 
-The **Status** line at the top shows what is still missing, for example "Setup required: accessibility service". When it says "Ready", open any app with a text field and tap the button.
+The **status card** at the top shows what is still missing, for example "Setup needed" with "Missing: accessibility service". When it says "Ready", open any app with a text field and tap the button.
 
 ## Settings
 
@@ -158,7 +158,7 @@ At the very bottom, **About** shows the installed version.
 | Parakeet 0.6B | 671 MB | 25 European languages | Best quality |
 | Parakeet Ultra | 630 MB | 25 European languages | Most accurate |
 
-Tap a model to download it, tap it again to select it, and use ✕ to delete it. Parakeet detects the spoken language itself; Whisper uses the **Your language** setting. The English-only Whisper Base of earlier versions stays usable while installed but is no longer offered.
+Tap a model to download it (✕ cancels a download), tap it again to select it, and use the bin icon to delete it. Parakeet detects the spoken language itself; Whisper uses the **Your language** setting. The English-only Whisper Base of earlier versions stays usable while installed but is no longer offered.
 
 Most models are downloaded as individual files from Hugging Face (the sherpa-onnx mirrors and [mldecode/parakeet-ultra-onnx-int8](https://huggingface.co/mldecode/parakeet-ultra-onnx-int8)), pinned to a commit. Parakeet 110M comes from the sherpa-onnx release archive. Models live in app storage under `/data/data/io.github.oorgalorg.budgie/files/models/`.
 

@@ -1,6 +1,7 @@
 package com.evilknivel.phonewhisper
 
 import android.os.Bundle
+import androidx.core.content.edit
 import com.evilknivel.phonewhisper.Prefs.cancelOnScreenOff
 import com.evilknivel.phonewhisper.Prefs.edgeGlow
 import com.evilknivel.phonewhisper.Prefs.haptics
@@ -22,7 +23,7 @@ class ButtonSettingsActivity : SettingsScreen() {
                 ),
                 R.drawable.ic_sym_touch_app,
                 current = { if (prefs().overlayKeyboardOnly()) Prefs.OVERLAY_KEYBOARD else Prefs.OVERLAY_ALWAYS },
-                onPick = { prefs().edit().putString(Prefs.OVERLAY_MODE, it).apply() },
+                onPick = { prefs().edit { putString(Prefs.OVERLAY_MODE, it) } },
             ))
             addView(note(
                 "The button shows while a text field is focused, even if you close the keyboard. It never " +

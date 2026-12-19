@@ -25,6 +25,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
@@ -299,7 +300,7 @@ abstract class SettingsScreen : AppCompatActivity() {
         title: String, subtitle: String, key: String, read: SharedPreferences.() -> Boolean, icon: Int? = null,
         onChange: (Boolean) -> Unit = {},
     ): LinearLayout = toggleRow(title, subtitle, icon, get = { prefs().read() }) {
-        prefs().edit().putBoolean(key, it).apply()
+        prefs().edit { putBoolean(key, it) }
         onChange(it)
     }
 
@@ -391,7 +392,6 @@ abstract class SettingsScreen : AppCompatActivity() {
         isAccessibilityHeading = true
     }
 
-    /** An outlined Material text field; [field] is the editable part. */
     /**
      * An outlined text field. [label] is the floating label; an example goes in [placeholder],
      * shown once the label has moved up (an EditText hint would be drawn over the label).
