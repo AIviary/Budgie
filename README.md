@@ -10,22 +10,18 @@ Budgie is a free, open-source alternative to Wispr Flow for Android, built to re
 
 Budgie is not affiliated with Wispr.
 
-> **Budgie is a fork of a fork.** The app was created by **Pol Alvarez** ([@kafkasl](https://github.com/kafkasl)) as Phone Whisper at [kafkasl/phone-whisper](https://github.com/kafkasl/phone-whisper). **evilknivel** ([evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper)) added cloud providers, more models, languages, translation and many fixes; Budgie is based on evilknivel's version 1.3.0. Budgie builds on it substantially (see [What Budgie adds](#what-budgie-adds)), so it goes by its own name. Everyone involved is named under [Credits](#credits).
+Budgie began as a fork of [Phone Whisper](https://github.com/kafkasl/phone-whisper) by Pol Alvarez, by way of [evilknivel's fork](https://github.com/evilknivel/phone-whisper); see [Credits](#credits).
 
-## What Budgie adds
+## Highlights
 
-**Ideas from other forks of phone-whisper**, rebuilt here (the authors are named under [Credits](#credits)):
-- **Text insertion with fallbacks**, so the text gets in wherever it can:
-  1. On Android 13 and later it is **typed like a keyboard** through the field's input connection: at the cursor, keeping formatting and undo, without touching the clipboard. *Idea: SHAREN*
-  2. Where that isn't possible, it is **written at the cursor** and read back to confirm it arrived.
-  3. Only if both fail is it **pasted from the clipboard**. *Clipboard as the last resort: saltchang*
-- **A button that follows the text field**: Android reports when a field starts taking input, so the button appears without polling. *Idea: SGudbrandsson.* It stays when you close the keyboard while the field keeps focus. *Idea: isaacweber613*
-- **Vocabulary** for names and jargon, replaced in one pass. *Ideas: SGudbrandsson, saltchang*
-- **A smaller download**, with compressed native libraries. *Idea: SGudbrandsson*
-
-**Budgie's own**
 - **Claude and Gemini for AI cleanup and translation**, both set up for speed: Claude Haiku 5.5 by default (Claude Sonnet 5.5 offered), or Gemini 3.5 Flash-Lite (Gemini 3.8 Flash offered; Gemini support from JagerSprinkles).
 - **Wispr Flow-style cleanup**: the default *Simple cleanup* turns rambling speech into clean text. It applies corrections you make while speaking ("at five, no wait, six" becomes "at six"), turns spoken lists into real lists and drops phrases you restart.
+- **Text insertion with fallbacks**, so the text gets in wherever it can:
+  1. On Android 13 and later it is **typed like a keyboard** through the field's input connection: at the cursor, keeping formatting and undo, without touching the clipboard.
+  2. Where that isn't possible, it is **written at the cursor** and read back to confirm it arrived.
+  3. Only if both fail is it **pasted from the clipboard**.
+- **A button that follows the text field**: Android reports when a field starts taking input, so the button appears without polling. It stays when you close the keyboard while the field keeps focus.
+- **Vocabulary** for names and jargon, replaced in one pass.
 - **Material 3 Expressive design**:
   - Settings and the setup assistant take your wallpaper colors, with Budgie's navy and yellow on phones without them.
   - Large titles shrink as you scroll, settings rows are grouped in rounded cards with icons, and the status sits in a card at the top.
@@ -41,7 +37,7 @@ Budgie is not affiliated with Wispr.
   - The build pins its tools: CI actions to exact commits, the Gradle download to its checksum.
   - Targets Android 17.
 - **Faster and lighter**:
-  - The app is about half the size.
+  - The app is about half the size, with compressed native libraries.
   - It does less in the background between dictations (from JagerSprinkles), and the model is reloaded less often.
   - Idle model memory is freed reliably, also after the screen turns off and in deep sleep.
   - Cloud uploads are streamed instead of copied in memory first.
@@ -300,31 +296,9 @@ Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol 
 
 ## Development history
 
-**Original app (March–August 2026, Pol Alvarez, [@kafkasl](https://github.com/kafkasl))**
-- MVP: floating overlay button, recording, OpenAI Whisper transcription and insertion through the accessibility service
-- Local transcription with sherpa-onnx and a model downloader (Parakeet, Whisper, Moonshine)
-- Material 3 settings screen, cleanup with OpenAI chat models and prompt presets, improved insertion fallback, launcher icon, GitHub Pages site, license
-
-**This fork (October 2026, with Claude Code)**
-1. **Foundations**: CLAUDE.md, the sherpa-onnx native libraries pinned and committed (`make jni-libs`)
-2. **OpenRouter**: separate provider and model choice for transcription and cleanup, with the live model list
-3. **Parakeet Ultra**: support for models published as loose files with SHA-256 checks; Ultra added and verified with real recordings
-4. **Releases and CI**: release workflow on tags, CI on every push, signing via secrets
-5. **Toolchain update**: AGP 9, Gradle 9, Kotlin 2.4, targetSdk 36, sherpa-onnx 1.13.8 (native libs and Kotlin API re-vendored)
-6. **Review fixes**: local mode no longer sends audio to the cloud when the model isn't ready; old models are freed; a busy microphone no longer crashes the service; longer network timeouts; text only goes into the focused field; interrupted installs aren't treated as installed; models can be deleted; Whisper Base actually loads; OpenAI model choice; CPU threads setting; protected API key entry
-7. **Setup status** that names what is missing and notices a service that is on but not running
-8. **Features from the original repo's open pull requests**, reimplemented our own way (see [Credits](#credits)): button only with a keyboard, inserting without the clipboard, level bars, cancel on screen off, retry state with readable errors and a custom API address (ideas by Renat); background and direct Hugging Face downloads and the Whisper language finding (Maxime Borges); freeing the model when idle (ArtificialTruth). Plus silence trimming (VAD), language labels, pruning unused model files, a cleanup prompt that keeps the language, privacy fixes, vibration, microphone source, and settings split into sub-pages
-9. **Languages**: language setting for Whisper and the cloud, multilingual Whisper Base and Whisper Small (Whisper had translated German into English with sherpa-onnx's default), complete endings for Whisper Base
-10. **Documentation and credits**: complete README, website and privacy policy; credits for the original author and the pull request authors
-11. **Setup assistant and hold-to-clean-up**: a first-run assistant for permissions, mode, model or provider, cleanup and the accessibility service (with the disclosure Google Play asks for); holding the button dictates with AI cleanup
-12. **Feedback under the thumb**: a hold ring larger than the button, growing in the color of the mode; distinct vibrations; a ✕ next to the orange button to discard; an optional glowing screen edge while recording; messages shown above the thumb
-13. **Version 1.0.0**: documentation in English and German, changelog, contribution guide with a call for translators, an About row with the version, and the first release signed with this fork's release key
-14. **Translation**: hold the button and slide onto a target language on an arc; the cleanup model translates, or Whisper offline into English without a provider; + and ⚙ on the arc and a Quick Settings tile open the settings
-15. **Version 1.1.0**: translation and settings shortcuts as a stable release, and this fork's own app ID `com.evilknivel.phonewhisper`
-16. **Version 1.1.1**: the button stays clear of the navigation bar, also in landscape (thanks to feedback from Reddit)
-17. **Version 1.2.0**: the screen stays on while dictating, and the button remembers its spot separately for portrait and landscape
-18. **Version 1.2.1**: a failed AI cleanup or translation offers a retry instead of inserting the raw text
-19. **Version 1.3.0** (evilknivel): local dictations are transcribed in parts while you speak, and *Keep running* walks through the phone maker's settings (Xiaomi Autostart and the like) so "clear all" no longer leaves the accessibility service broken
+Before Budgie:
+- **Phone Whisper** (March–August 2026), by Pol Alvarez ([kafkasl/phone-whisper](https://github.com/kafkasl/phone-whisper)): the floating button, insertion through the accessibility service, local transcription with sherpa-onnx, cleanup with prompt presets.
+- **evilknivel's fork** (October 2026, versions 1.0.0 to 1.3.0, [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper)): OpenRouter and custom servers, more models and languages, the setup assistant, hold-to-clean-up, translation on the arc and live transcription. Budgie is based on its 1.3.0.
 
 **Budgie (December 2026, with Claude Code)**
 1. **Rename and hardening**: own name and app ID, https only, no cloud backup of settings or keys, SHA-256 check for every model download, compressed native libraries, pinned CI actions
@@ -349,4 +323,4 @@ Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol 
 
 ## Support
 
-Budgie is a personal fork. If it saves you typing, consider supporting the people it is built on: [Pol Alvarez](https://github.com/sponsors/kafkasl), who created Phone Whisper, and [evilknivel](https://buymeacoffee.com/fmholzo), whose fork Budgie is based on.
+If Budgie saves you typing, thank the people whose work it grew from: [Pol Alvarez](https://github.com/sponsors/kafkasl), who created Phone Whisper, and [evilknivel](https://buymeacoffee.com/fmholzo).
