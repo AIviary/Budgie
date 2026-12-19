@@ -18,6 +18,8 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # Stop a hung job after 15 minutes. Successful jobs finish in about 3 minutes.
+    timeout-minutes: 15
     # Only this job may write, to create the release.
     permissions:
       contents: write
