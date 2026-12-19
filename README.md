@@ -33,17 +33,18 @@ Budgie is not affiliated with Wispr.
 - **A budgie of its own**:
   - A new icon on the app, the floating button and the Quick Settings tile, which follows your wallpaper colors when themed icons are on.
   - On the button, the budgie sings along while you speak, bobs its head while it transcribes and flaps its wing during AI cleanup.
-- **Safer insertion**: text only goes into the app and the field you started dictating in. If you switch to another chat while it transcribes, the text is copied instead of typed into the wrong one. It never goes into a password field, and a slow or frozen app can't freeze the button. A cleanup that fails or takes too long inserts the raw text, so you never lose a dictation.
-- **Never stuck waiting**: hold the button while it transcribes to stop waiting, and Budgie gives up by itself when a server doesn't answer in time. Either way the recording is kept for a retry.
-- **Long dictations**: offline Whisper transcribes past its 30-second window, and a recording limit (default 10 minutes, with a warning 30 seconds before) stops a forgotten recording.
-- **TalkBack support**: the button tells TalkBack what it does in each state, and its tap and hold are offered as actions.
+- **Safer insertion**: text only goes into the app and the field you started dictating in, never into a password field. A cleanup that fails or takes too long inserts the raw text, so you never lose a dictation.
 - **Hardening**:
-  - Connections are https only.
-  - Settings and keys are kept out of Android's cloud backup.
-  - Every model download is checked against a pinned SHA-256, can be cancelled, and leaves nothing behind if it stops.
-  - Model folders Budgie doesn't recognize are refused instead of loaded wrongly.
-  - Targets Android 17, including its permission for a server on your own network.
-- **Lighter**: the app is about half the size, it does less in the background between dictations (from JagerSprinkles), and cloud uploads are streamed instead of copied in memory.
+  - Connections are https only, a custom server's too.
+  - Settings and API keys are kept out of Android's cloud backup, and a saved key is never shown again.
+  - Every model download is checked against a pinned SHA-256, and model folders Budgie doesn't recognize are refused instead of loaded.
+  - The build pins its tools: CI actions to exact commits, the Gradle download to its checksum.
+  - Targets Android 17.
+- **Faster and lighter**:
+  - The app is about half the size.
+  - It does less in the background between dictations (from JagerSprinkles), and the model is reloaded less often.
+  - Idle model memory is freed reliably, also after the screen turns off and in deep sleep.
+  - Cloud uploads are streamed instead of copied in memory first.
 
 ## Features
 
@@ -82,6 +83,7 @@ Budgie is not affiliated with Wispr.
 - Waiting too long for the text? **Hold** the button while it transcribes to stop waiting: the recording (or its transcript) is kept, orange, for a retry. If a server doesn't answer in time, Budgie stops waiting by itself.
 - Your thumb covers the button, so the app also tells you without looking: a **ring larger than the button** grows around it while you hold it (purple for AI cleanup, orange for discarding or for no longer waiting; it triggers after 0.8 s), and **different vibrations** mark a normal start (click), a start with AI cleanup (double pulse) and discarding (long buzz). Optionally the **screen edges glow** red or purple while recording (*Button & insertion → Glowing screen edge*).
 - Messages appear above your thumb, above the ring.
+- **TalkBack** reads what the button does in each state and offers its tap and hold as actions.
 - A **Quick Settings tile** (add *Budgie* in the notification shade's edit mode) opens the settings from anywhere; so does the ⚙ on the arc.
 - The screen doesn't time out while you dictate or the text is being transcribed. Turning it off yourself while recording cancels the recording.
 
