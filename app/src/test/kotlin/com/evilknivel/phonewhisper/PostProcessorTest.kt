@@ -156,7 +156,7 @@ class PostProcessorTest {
     fun geminiRequestBody() {
         val body = JSONObject(PostProcessor.geminiRequestBody("um hello", "Clean it.", "gemini-3.5-flash-lite"))
         val systemText = body.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text")
-        assertTrue(systemText.startsWith("Clean it.\n\n"))
+        assertEquals("${PostProcessor.TRANSCRIPT_NOTE}\n\nClean it.", systemText)
         assertTrue(systemText.contains("<transcript>"))
         val content = body.getJSONArray("contents").getJSONObject(0)
         assertEquals("user", content.getString("role"))
@@ -213,6 +213,16 @@ class PostProcessorTest {
         assertEquals(
             "Empty response",
             PostProcessor.parseGeminiResponse("""{"candidates":[{"content":{"parts":[{"text":"   "}]},"finishReason":"STOP"}]}""").error
+        )
+        // JSON null must not turn into the text "null" (Android's org.json would).
+        assertEquals(
+            "Hi.",
+            PostProcessor.parseGeminiResponse("""{"candidates":[{"content":{"parts":[{"text":null},{"text":"Hi."}]},"finishReason":null}]}""").text
+        )
+        assertEquals("API error", PostProcessor.parseGeminiResponse("""{"error":{"message":null}}""").error)
+        assertEquals(
+            "Gemini doesn't support this language",
+            PostProcessor.parseGeminiResponse("""{"candidates":[{"finishReason":"LANGUAGE"}]}""").error
         )
     }
 

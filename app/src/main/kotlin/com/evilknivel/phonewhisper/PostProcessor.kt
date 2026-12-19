@@ -267,7 +267,7 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
     fun geminiRequestBody(text: String, prompt: String, model: String, tuned: Boolean = true): String =
         JSONObject().apply {
             put("systemInstruction", JSONObject().put(
-                "parts", JSONArray().put(JSONObject().put("text", "$prompt\n\n$TRANSCRIPT_NOTE"))
+                "parts", JSONArray().put(JSONObject().put("text", "$TRANSCRIPT_NOTE\n\n$prompt"))
             ))
             put("contents", JSONArray().put(JSONObject().apply {
                 put("role", "user")
@@ -282,25 +282,26 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
     /** Extract cleaned text from a Gemini generateContent response, or return an error. */
     fun parseGeminiResponse(json: String): Result = try {
         val obj = JSONObject(json)
-        val blockReason = obj.optJSONObject("promptFeedback")?.optString("blockReason").orEmpty()
+        val blockReason = obj.optJSONObject("promptFeedback")?.stringOrNull("blockReason").orEmpty()
         when {
             obj.has("error") ->
-                Result(null, obj.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() } ?: "API error")
+                Result(null, obj.optJSONObject("error")?.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: "API error")
             blockReason.isNotBlank() && blockReason != "BLOCK_REASON_UNSPECIFIED" ->
                 Result(null, "Gemini declined to clean up this text")
             else -> {
                 val candidate = obj.optJSONArray("candidates")?.optJSONObject(0)
                     ?: return Result(null, "Empty response")
-                when (candidate.optString("finishReason")) {
+                when (candidate.stringOrNull("finishReason")) {
                     "MAX_TOKENS" -> Result(null, "The cleaned text was cut off (too long)")
                     "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY" ->
                         Result(null, "Gemini declined to clean up this text")
+                    "LANGUAGE" -> Result(null, "Gemini doesn't support this language")
                     else -> {
                         val parts = candidate.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
                         val text = buildString {
                             for (i in 0 until parts.length()) {
                                 val part = parts.optJSONObject(i) ?: continue
-                                if (!part.optBoolean("thought", false)) append(part.optString("text"))
+                                if (part.opt("thought") != true) part.stringOrNull("text")?.let(::append)
                             }
                         }
                         val cleaned = stripTranscriptTags(text)

@@ -46,7 +46,7 @@ Budgie is not designed to monitor browsing, collect screen content for analytics
 
 I do not run a backend for Budgie and do not collect user accounts, analytics, or uploaded recordings myself.
 
-Third-party services you choose to use, such as Anthropic, Google (Gemini), OpenAI or OpenRouter, may process data according to their own terms and privacy policies.
+Third-party services you choose to use, such as Anthropic, Google (Gemini), OpenAI or OpenRouter, may process data according to their own terms and privacy policies. Google's Gemini API terms treat free use differently from paid use: on the free tier, Google may use what you send to improve its products, and people may review it. Check those terms before you use a free-tier key for private dictation.
 
 ## Contact
 
