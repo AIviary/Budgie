@@ -30,6 +30,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - About no longer closes Budgie on a phone without a browser.
 - A tap on the button that started while it changed state (a recording ending by itself, say) is ignored instead of acting on the new state.
 
+### Android 17
+- Budgie now targets Android 17. When you save a custom server address on your home network (a private or Tailscale address, or a name like `pc.local`), Android 17 asks whether Budgie may use the local network; without it the server can't be reached, and the error says where to allow it.
+
 ## 1.6.0 – 2026-12-19
 
 ### Added

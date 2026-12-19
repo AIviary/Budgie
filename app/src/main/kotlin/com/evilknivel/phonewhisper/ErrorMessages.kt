@@ -21,6 +21,9 @@ object ErrorMessages {
             "timeout" in lower || "timed out" in lower -> "Request timed out"
             // Android's refusal of an http:// address ("CLEARTEXT communication … not permitted").
             "cleartext" in lower -> "Plain http is blocked: use an https address"
+            // Android 17 without ACCESS_LOCAL_NETWORK: the socket is refused with EPERM.
+            "eperm" in lower || "operation not permitted" in lower ->
+                "Local network access is off for Budgie: allow it in app info, under Permissions"
             "unable to resolve host" in lower || "failed to connect" in lower || "network" in lower ||
                 "connection" in lower -> "No connection"
             raw.isBlank() -> "No transcript returned"

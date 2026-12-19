@@ -45,6 +45,29 @@ data class CloudTarget(
     }
 }
 
+/**
+ * Whether a custom server address points into the local network, which apps targeting Android 17
+ * may only reach with `ACCESS_LOCAL_NETWORK`: a private, link-local or Tailscale (100.64/10) IP,
+ * a name without a dot, or a local or Tailscale name. A public name that resolves to a home IP
+ * isn't recognised; the network error says so then.
+ */
+fun looksLikeLocalNetwork(baseUrl: String): Boolean {
+    val host = baseUrl.substringAfter("://").substringBefore('/').let { authority ->
+        if (authority.startsWith("[")) authority.substringAfter('[').substringBefore(']')
+        else authority.substringBefore(':')
+    }.lowercase()
+    if (host.isEmpty() || host == "localhost") return false
+    if (':' in host) return host.startsWith("fe8") || host.startsWith("fe9") || host.startsWith("fea") ||
+        host.startsWith("feb") || host.startsWith("fc") || host.startsWith("fd")
+    val ip = host.split('.').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 4 && host.all { c -> c.isDigit() || c == '.' } }
+    if (ip != null) {
+        val (a, b) = ip
+        return a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168) || (a == 169 && b == 254) ||
+            (a == 100 && b in 64..127)
+    }
+    return '.' !in host || listOf(".local", ".lan", ".home", ".home.arpa", ".internal", ".ts.net").any { host.endsWith(it) }
+}
+
 /** Shown when a plain-http custom address is entered; requests to it would be refused. */
 const val CLEARTEXT_ADDRESS_MESSAGE = "Use an https address: Android blocks plain http"
 

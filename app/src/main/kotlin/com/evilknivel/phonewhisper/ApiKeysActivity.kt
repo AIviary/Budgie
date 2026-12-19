@@ -111,6 +111,7 @@ class ApiKeysActivity : SettingsScreen() {
                     return@setPositiveButton
                 }
                 prefs().edit { putString(CUSTOM_BASE_URL_PREF, address) }
+                requestLocalNetworkFor(address)
                 refresh()
             }
             .setNegativeButton("Cancel", null)

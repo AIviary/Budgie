@@ -52,6 +52,19 @@ class CustomServerTest {
         )
     }
 
+    @Test fun `local network addresses are recognised`() {
+        for (local in listOf(
+            "https://192.168.1.10:8000/v1", "https://10.0.0.2/v1", "https://172.20.1.1/v1", "https://169.254.3.4/v1",
+            "https://100.101.102.103:8443/v1", "https://pc:8000/v1", "https://pc.local/v1", "https://box.tail1234.ts.net/v1",
+            "https://[fd12::1]:8000/v1", "https://[fe80::1]/v1",
+        )) assertTrue(local, looksLikeLocalNetwork(local))
+        for (public in listOf(
+            "https://api.groq.com/openai/v1", "https://172.32.0.1/v1", "https://100.128.0.1/v1", "https://8.8.8.8/v1",
+            "https://localhost:8000/v1", "", "https://[2001:db8::1]/v1",
+        )) assertFalse(public, looksLikeLocalNetwork(public))
+        assertTrue(ErrorMessages.cloud("connect failed: EPERM (Operation not permitted)", null).startsWith("Local network access"))
+    }
+
     @Test fun `cleanup errors keep their status code`() {
         assertEquals("API key rejected", ErrorMessages.cloud("Something odd", 401))
         assertEquals(401, PostProcessor.Result(null, "Something odd", 401).statusCode)

@@ -464,7 +464,7 @@ class SetupWizardActivity : SettingsScreen() {
         }
         val edit = prefs().edit()
         keyInput?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { edit.putString(provider.keyPref, it) }
-        address?.let { edit.putString(CUSTOM_BASE_URL_PREF, it) }
+        address?.let { edit.putString(CUSTOM_BASE_URL_PREF, it); requestLocalNetworkFor(it) }
         edit.apply()
         val target = prefs().cloudTarget(task)
         if (!target.isConfigured) {

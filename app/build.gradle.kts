@@ -13,7 +13,7 @@ android {
         // later commits from evilknivel/phone-whisper still merge.
         applicationId = "io.github.oorgalorg.budgie"
         minSdk = 30
-        targetSdk = 36
+        targetSdk = 37
         // Must grow with every release, or the APK won't install over the previous one.
         versionCode = 31
         versionName = "1.6.0"
