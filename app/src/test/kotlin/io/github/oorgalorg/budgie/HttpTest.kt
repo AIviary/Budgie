@@ -1,0 +1,89 @@
+package io.github.oorgalorg.budgie
+
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.IOException
+import java.net.ServerSocket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
+
+class HttpTest {
+
+    /** A one-shot server that answers the first request with [response] and closes the connection. */
+    private fun serve(response: String): ServerSocket {
+        val server = ServerSocket(0)
+        thread(isDaemon = true) {
+            server.accept().use { socket ->
+                val input = socket.getInputStream().bufferedReader()
+                while (input.readLine().orEmpty().isNotEmpty()) { /* request headers */ }
+                socket.getOutputStream().apply { write(response.toByteArray()); flush() }
+            }
+        }
+        return server
+    }
+
+    private fun send(server: ServerSocket, handle: Http.CallHandle? = null): Pair<IOException?, String?> {
+        val done = CountDownLatch(1)
+        val calls = AtomicInteger()
+        val error = AtomicReference<IOException?>()
+        val body = AtomicReference<String?>()
+        val client = OkHttpClient.Builder().readTimeout(5, TimeUnit.SECONDS).build()
+        client.enqueueText(
+            Request.Builder().url("http://127.0.0.1:${server.localPort}/").build(), handle,
+            failed = { calls.incrementAndGet(); error.set(it); done.countDown() },
+            received = { _, text -> calls.incrementAndGet(); body.set(text); done.countDown() },
+        )
+        assertTrue("no callback", done.await(10, TimeUnit.SECONDS))
+        Thread.sleep(100)
+        assertEquals("exactly one callback", 1, calls.get())
+        return error.get() to body.get()
+    }
+
+    @Test fun `a body cut short is reported as a failure`() {
+        // Headers promise 100 bytes, the connection closes after 5: OkHttp alone would only log this.
+        val server = serve("HTTP/1.1 200 OK\r\nContent-Length: 100\r\nConnection: close\r\n\r\nhello")
+        server.use {
+            val (error, body) = send(it)
+            assertNotNull(error)
+            assertNull(body)
+        }
+    }
+
+    @Test fun `a complete body is received`() {
+        serve("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello").use {
+            val (error, body) = send(it)
+            assertNull(error)
+            assertEquals("hello", body)
+        }
+    }
+
+    @Test fun `a handle cancelled before the request starts cancels it`() {
+        serve("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello").use {
+            val handle = Http.CallHandle().apply { cancel() }
+            val (error, body) = send(it, handle)
+            assertNotNull(error)
+            assertNull(body)
+        }
+    }
+
+    @Test fun `stringOrNull reads JSON null as null`() {
+        val obj = JSONObject("""{"a": null, "b": "x", "c": 3}""")
+        assertNull(obj.stringOrNull("a"))
+        assertEquals("x", obj.stringOrNull("b"))
+        assertNull(obj.stringOrNull("c"))
+        assertNull(obj.stringOrNull("missing"))
+    }
+
+    @Test fun `an error body with a null message gives the status`() {
+        assertEquals("HTTP 400", apiErrorMessage(400, """{"error": {"message": null}}"""))
+    }
+}

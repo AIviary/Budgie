@@ -1,0 +1,70 @@
+package io.github.oorgalorg.budgie
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.sin
+
+class WhisperChunksTest {
+    private val rate = 16000
+
+    /** A tone ("speech") of [seconds], with silence over each range in [pauses] (in seconds). */
+    private fun audio(seconds: Float, pauses: List<ClosedFloatingPointRange<Float>> = emptyList()) =
+        FloatArray((seconds * rate).toInt()) { i ->
+            val t = i.toFloat() / rate
+            if (pauses.any { t in it }) 0f else 0.3f * sin(i * 0.1f)
+        }
+
+    private fun assertCovers(samples: FloatArray, chunks: List<IntRange>) {
+        assertEquals(0, chunks.first().first)
+        assertEquals(samples.size - 1, chunks.last().last)
+        chunks.zipWithNext { a, b -> assertEquals(a.last + 1, b.first) }
+        chunks.forEach { assertTrue("chunk too long: ${it.count()}", it.count() <= WhisperChunks.MAX_S * rate) }
+    }
+
+    @Test fun `short audio is one piece`() {
+        val samples = audio(5f)
+        assertEquals(listOf(samples.indices), WhisperChunks.split(samples, rate))
+    }
+
+    @Test fun `long audio is cut in its pauses`() {
+        // Speech, then a 1 s pause, repeated: the same pattern as the long Whisper integration test.
+        val pauses = (0 until 6).map { i ->
+            val start = 3.8f + i * 4.8f
+            start..(start + 1f)
+        }
+        val samples = audio(28.8f, pauses)
+        val chunks = WhisperChunks.split(samples, rate)
+        assertCovers(samples, chunks)
+        assertTrue("expected a cut in each pause, got ${chunks.size}", chunks.size >= 5)
+        chunks.dropLast(1).forEach { chunk ->
+            val cut = (chunk.last + 1) / rate.toFloat()
+            assertTrue("cut $cut is not in a pause", pauses.any { cut in it })
+        }
+    }
+
+    @Test fun `audio without pauses is still cut below the limit`() {
+        val samples = audio(30f)
+        val chunks = WhisperChunks.split(samples, rate)
+        assertCovers(samples, chunks)
+        assertTrue(chunks.size >= 4)
+    }
+
+    @Test fun `a pause too early for the search window is not used`() {
+        val samples = audio(16f, listOf(2.0f..3.0f))
+        val chunks = WhisperChunks.split(samples, rate)
+        assertCovers(samples, chunks)
+        assertTrue(chunks[0].count() >= (WhisperChunks.MAX_S - WhisperChunks.SEARCH_S) * rate)
+        val firstCut = (chunks[0].last + 1) / rate.toFloat()
+        assertTrue("early pause was used: $firstCut", firstCut > 3.5f)
+    }
+
+    @Test fun `a short dip inside a sentence is not a pause`() {
+        // A 1 s pause sits in the search window; the 0.2 s dips must not win over it.
+        val samples = audio(12f, listOf(4.0f..4.2f, 5.5f..6.5f))
+        val chunks = WhisperChunks.split(samples, rate)
+        assertCovers(samples, chunks)
+        val firstCut = (chunks[0].last + 1) / rate.toFloat()
+        assertTrue("cut $firstCut missed the pause", firstCut in 5.5f..6.5f)
+    }
+}

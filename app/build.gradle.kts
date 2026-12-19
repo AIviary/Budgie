@@ -16,7 +16,7 @@ val onnxRuntimeAar = configurations.create("onnxRuntimeAar") {
 }
 
 android {
-    namespace = "com.evilknivel.phonewhisper"
+    namespace = "io.github.oorgalorg.budgie"
     compileSdk = 37
     // Pin the NDK to r27c for byte-identical native builds (F-Droid reproducible).
     ndkVersion = "27.2.12479018"
@@ -29,8 +29,6 @@ android {
     }
 
     defaultConfig {
-        // Budgie installs as its own app; the Kotlin package stays com.evilknivel.phonewhisper so
-        // later commits from evilknivel/phone-whisper still merge.
         applicationId = "io.github.oorgalorg.budgie"
         minSdk = 30
         targetSdk = 37

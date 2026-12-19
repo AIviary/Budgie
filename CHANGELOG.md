@@ -21,6 +21,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Silence trim no longer holds the trimmer lock during the detector pass. Idle release waits until that pass finishes, then frees the trimmer.
 - If the live silence detector does not start in time, Budgie transcribes the full recording instead of waiting without a limit.
 - GitHub Actions builds for main and for pull requests download as APK files named with the version, debug or release, and the commit. About on those builds shows the same commit.
+- The code now lives in Budgie's own package, `io.github.oorgalorg.budgie`, instead of evilknivel's `com.evilknivel.phonewhisper`. The app ID and your settings stay the same, but Android identifies the accessibility service by its class name. **After updating, turn Budgie on again** in the accessibility settings (the main screen offers this). If you added the Quick Settings tile, you may need to add it again.
 
 ### Fixed
 - A new dictation no longer shares the live silence detector with a recording that is still shutting down. If the detector is still in use, Budgie opens a second one and releases it afterwards.

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Budgie is a single-module Android app (Kotlin package and namespace `com.evilknivel.phonewhisper`, app ID `io.github.oorgalorg.budgie`; minSdk 30, targetSdk 37, compileSdk 37, JDK 17, arm64-v8a only; AGP 9 with its built-in Kotlin, Gradle 9). It shows a floating push-to-talk overlay button, records audio, trims silence (Silero VAD), transcribes it locally (sherpa-onnx: Parakeet, Whisper, Moonshine) or in the cloud (OpenAI, OpenRouter, or a custom OpenAI-compatible server), optionally cleans up the text with a chat model from one of those providers, Claude (Anthropic Messages API), or Gemini (Google Gemini API), and inserts the result into the focused text field of whatever app is in the foreground. This repo (Oorgalorg/Budgie) is a fork of evilknivel/phone-whisper 1.3.0, itself a fork of kafkasl/phone-whisper. Version history lives in CHANGELOG.md.
+Budgie is a single-module Android app (Kotlin package, namespace and app ID `io.github.oorgalorg.budgie`; minSdk 30, targetSdk 37, compileSdk 37, JDK 17, arm64-v8a only; AGP 9 with its built-in Kotlin, Gradle 9). It shows a floating push-to-talk overlay button, records audio, trims silence (Silero VAD), transcribes it locally (sherpa-onnx: Parakeet, Whisper, Moonshine) or in the cloud (OpenAI, OpenRouter, or a custom OpenAI-compatible server), optionally cleans up the text with a chat model from one of those providers, Claude (Anthropic Messages API), or Gemini (Google Gemini API), and inserts the result into the focused text field of whatever app is in the foreground. This repo (Oorgalorg/Budgie) is a fork of evilknivel/phone-whisper 1.3.0, itself a fork of kafkasl/phone-whisper. Version history lives in CHANGELOG.md.
 
 ## Commands
 
@@ -21,8 +21,8 @@ make clean
 Run a single test class or method:
 
 ```bash
-./gradlew testDebugUnitTest --tests 'com.evilknivel.phonewhisper.PostProcessorTest'
-./gradlew testDebugUnitTest --tests 'com.evilknivel.phonewhisper.TranscriberClientTest.parses success response'
+./gradlew testDebugUnitTest --tests 'io.github.oorgalorg.budgie.PostProcessorTest'
+./gradlew testDebugUnitTest --tests 'io.github.oorgalorg.budgie.TranscriberClientTest.parses success response'
 ```
 
 On macOS the Makefile defaults `JAVA_HOME`/`ANDROID_HOME` to the Homebrew/Android Studio paths. Elsewhere, set them yourself or put `sdk.dir` in `local.properties`.
