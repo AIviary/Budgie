@@ -62,8 +62,18 @@ class LocalTranscriber private constructor(
     companion object {
         private const val TAG = "LocalTranscriber"
 
-        /** Default CPU threads for decoding: 4, or fewer on phones with fewer cores. */
+        /**
+         * Fallback CPU threads for an existing install that never stored `num_threads`:
+         * 4, or fewer on phones with fewer cores.
+         */
         val DEFAULT_THREADS get() = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
+
+        /**
+         * Thread count written on a fresh install: half the cores, at least 1 and at most 4.
+         * Odd core counts round half down.
+         */
+        fun defaultThreadsForInstall(cores: Int = Runtime.getRuntime().availableProcessors()): Int =
+            (cores / 2).coerceIn(1, 4)
 
         fun modelsDir(ctx: Context) = File(ctx.filesDir, "models")
 

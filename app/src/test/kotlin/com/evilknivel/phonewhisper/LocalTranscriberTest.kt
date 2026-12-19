@@ -73,4 +73,15 @@ class LocalTranscriberTest {
         assertNull(detect(dir))
         assertFalse(LocalTranscriber.hasModelFiles(dir))
     }
+
+    @Test fun `first install thread default is half the cores, at most 4`() {
+        assertEquals(1, LocalTranscriber.defaultThreadsForInstall(1))
+        assertEquals(1, LocalTranscriber.defaultThreadsForInstall(2))
+        assertEquals(1, LocalTranscriber.defaultThreadsForInstall(3))
+        assertEquals(2, LocalTranscriber.defaultThreadsForInstall(4))
+        assertEquals(3, LocalTranscriber.defaultThreadsForInstall(6))
+        assertEquals(3, LocalTranscriber.defaultThreadsForInstall(7))
+        assertEquals(4, LocalTranscriber.defaultThreadsForInstall(8))
+        assertEquals(4, LocalTranscriber.defaultThreadsForInstall(12))
+    }
 }

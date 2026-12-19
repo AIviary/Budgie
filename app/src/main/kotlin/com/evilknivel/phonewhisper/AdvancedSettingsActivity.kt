@@ -23,7 +23,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
             addView(sectionHeader("Local models"))
             addView(choiceRow(
                 "CPU threads",
-                (1..cores).map { it to if (it == LocalTranscriber.DEFAULT_THREADS) "$it of $cores (default)" else "$it of $cores" },
+                (1..cores).map { it to if (it == LocalTranscriber.defaultThreadsForInstall(cores)) "$it of $cores (default)" else "$it of $cores" },
                 R.drawable.ic_sym_memory,
                 current = { prefs().numThreads().coerceIn(1, cores) },
                 onPick = {

@@ -50,7 +50,7 @@ Budgie began as a fork of [Phone Whisper](https://github.com/kafkasl/phone-whisp
 - **Languages**: Parakeet 0.6B and Ultra understand 25 European languages including German, Whisper 99 languages. A **Your language** setting (default: detect automatically) fixes the spoken language for Whisper and the cloud.
 - **Silence trimming** with Silero VAD before transcribing: faster, cheaper, and no invented text for silent stretches. If no speech is detected, nothing is sent; tapping retry sends the untrimmed recording.
 - **Audio cleanup**: an 80 Hz high-pass filter removes rumble and handling noise while recording, and the speech is brought to an even level before transcribing (can be switched off).
-- **Transcribe while you speak** (local models, off by default): whenever you pause, the part before the pause is already transcribed while you keep talking. After you stop, only the last part is left, so long dictations are ready almost as fast as short ones.
+- **Transcribe while you speak** (local models, on by default): whenever you pause, the part before the pause is already transcribed while you keep talking. After you stop, only the last part is left, so long dictations are ready almost as fast as short ones.
 
 **Vocabulary**
 - A list of your own words and names (*Transcription → Vocabulary*), one per line, optionally with what the transcript says instead: `Claude Code = cloud code, clawed code`. Those spellings are replaced with yours, as whole words and in one pass, before and after AI cleanup. AI cleanup is also told your spellings.
@@ -149,7 +149,7 @@ The main screen holds status, setup, transcription (mode, your language, models 
 |---|---|
 | **API keys** | OpenAI, OpenRouter, Anthropic and Gemini keys; address and key of a custom server (https only). Keys are entered in a masked field that never shows the saved key and can't be screenshotted. |
 | **Button & insertion** | Show the button only while typing in a text field, or always; vibration; glowing screen edge while recording (off by default); keep the screen on while dictating (on by default); cancel on screen off |
-| **Advanced** | CPU threads for local models (default 4); free model memory when idle (never, 2–30 min, default 5); transcribe while you speak (default off); trim silence (default on); clean up audio (high-pass filter and even level, default on); recording limit (off, 2–30 min, default 10; a warning 30 s before, then it stops and transcribes); microphone source (speech recognition or standard microphone) |
+| **Advanced** | CPU threads for local models (a fresh install uses half the cores, at least 1 and at most 4); free model memory when idle (never, 2–30 min, default 5); count idle time while the phone sleeps (default: free the model when the phone wakes); free the model when the screen turns off (default off); load the model at the first dictation (default on); transcribe while you speak (default on); trim silence (default on); clean up audio (high-pass filter and even level, default on); recording limit (off, 2–30 min, default 10; a warning 30 s before, then it stops and transcribes); microphone source (speech recognition or standard microphone) |
 
 At the very bottom, **About** shows the installed version.
 

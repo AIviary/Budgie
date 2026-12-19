@@ -3,6 +3,7 @@ package com.evilknivel.phonewhisper
 import android.content.ComponentCallbacks2
 import com.evilknivel.phonewhisper.Prefs.idleTimerMode
 import com.evilknivel.phonewhisper.Prefs.lazyModelLoad
+import com.evilknivel.phonewhisper.Prefs.liveTranscription
 import com.evilknivel.phonewhisper.Prefs.maxRecordingMinutes
 import com.evilknivel.phonewhisper.Prefs.releaseOnScreenOff
 import org.junit.Assert.*
@@ -278,16 +279,19 @@ class IdleAndMemoryTest {
         assertTrue(shouldTrimModels(ComponentCallbacks2.TRIM_MEMORY_COMPLETE))
     }
 
-    @Test fun `idle timer and model release prefs keep fast defaults`() {
+    @Test fun `idle timer and model release prefs keep the new defaults`() {
         val empty = FakePrefs()
-        assertEquals(Prefs.IDLE_TIMER_AWAKE, empty.idleTimerMode())
+        assertEquals(Prefs.IDLE_TIMER_ELAPSED, empty.idleTimerMode())
         assertFalse(empty.releaseOnScreenOff())
-        assertFalse(empty.lazyModelLoad())
+        assertTrue(empty.lazyModelLoad())
+        assertTrue(empty.liveTranscription())
 
-        assertEquals(Prefs.IDLE_TIMER_AWAKE, FakePrefs(Prefs.IDLE_TIMER_MODE to "unknown").idleTimerMode())
+        assertEquals(Prefs.IDLE_TIMER_ELAPSED, FakePrefs(Prefs.IDLE_TIMER_MODE to "unknown").idleTimerMode())
+        assertEquals(Prefs.IDLE_TIMER_AWAKE, FakePrefs(Prefs.IDLE_TIMER_MODE to Prefs.IDLE_TIMER_AWAKE).idleTimerMode())
         assertEquals(Prefs.IDLE_TIMER_ELAPSED, FakePrefs(Prefs.IDLE_TIMER_MODE to Prefs.IDLE_TIMER_ELAPSED).idleTimerMode())
         assertEquals(Prefs.IDLE_TIMER_WAKEUP, FakePrefs(Prefs.IDLE_TIMER_MODE to Prefs.IDLE_TIMER_WAKEUP).idleTimerMode())
         assertTrue(FakePrefs(Prefs.RELEASE_ON_SCREEN_OFF to true).releaseOnScreenOff())
-        assertTrue(FakePrefs(Prefs.LAZY_MODEL_LOAD to true).lazyModelLoad())
+        assertFalse(FakePrefs(Prefs.LAZY_MODEL_LOAD to false).lazyModelLoad())
+        assertFalse(FakePrefs(Prefs.LIVE_TRANSCRIPTION to false).liveTranscription())
     }
 }

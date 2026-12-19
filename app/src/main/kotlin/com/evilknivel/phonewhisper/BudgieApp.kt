@@ -3,6 +3,7 @@ package com.evilknivel.phonewhisper
 import android.app.Application
 import android.content.Context
 import android.view.ContextThemeWrapper
+import com.evilknivel.phonewhisper.Prefs.seedInstallThreads
 import com.google.android.material.R as MR
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
@@ -12,6 +13,7 @@ class BudgieApp : Application() {
     override fun onCreate() {
         super.onCreate()
         DynamicColors.applyToActivitiesIfAvailable(this)
+        Prefs.of(this).seedInstallThreads()
     }
 }
 

@@ -2,6 +2,7 @@ package com.evilknivel.phonewhisper
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 /**
  * Keys and defaults of the settings that MainActivity's sub-pages edit and the service reads.
@@ -141,15 +142,24 @@ object Prefs {
     }
     fun SharedPreferences.trimSilence() = getBoolean(TRIM_SILENCE, true)
     fun SharedPreferences.cleanAudio() = getBoolean(CLEAN_AUDIO, true)
-    fun SharedPreferences.liveTranscription() = getBoolean(LIVE_TRANSCRIPTION, false)
+    fun SharedPreferences.liveTranscription() = getBoolean(LIVE_TRANSCRIPTION, true)
     fun SharedPreferences.numThreads() = getInt(NUM_THREADS, LocalTranscriber.DEFAULT_THREADS)
     fun SharedPreferences.idleReleaseMinutes() = getInt(IDLE_RELEASE_MINUTES, 5)
-    fun SharedPreferences.idleTimerMode(): String = when (val mode = getString(IDLE_TIMER_MODE, IDLE_TIMER_AWAKE)) {
-        IDLE_TIMER_ELAPSED, IDLE_TIMER_WAKEUP -> mode
-        else -> IDLE_TIMER_AWAKE
+    fun SharedPreferences.idleTimerMode(): String = when (val mode = getString(IDLE_TIMER_MODE, IDLE_TIMER_ELAPSED)) {
+        IDLE_TIMER_AWAKE, IDLE_TIMER_WAKEUP -> mode
+        else -> IDLE_TIMER_ELAPSED
     }
     fun SharedPreferences.releaseOnScreenOff() = getBoolean(RELEASE_ON_SCREEN_OFF, false)
-    fun SharedPreferences.lazyModelLoad() = getBoolean(LAZY_MODEL_LOAD, false)
+    fun SharedPreferences.lazyModelLoad() = getBoolean(LAZY_MODEL_LOAD, true)
+
+    /**
+     * On a fresh install, store the first-install thread count. An existing install keeps
+     * its stored value, or the older [LocalTranscriber.DEFAULT_THREADS] fallback.
+     */
+    fun SharedPreferences.seedInstallThreads(cores: Int = Runtime.getRuntime().availableProcessors()) {
+        if (all.isNotEmpty() || contains(NUM_THREADS)) return
+        edit { putInt(NUM_THREADS, LocalTranscriber.defaultThreadsForInstall(cores)) }
+    }
     fun SharedPreferences.maxRecordingMinutes() = getInt(MAX_RECORDING_MINUTES, 10)
     fun SharedPreferences.micSource() = getString(MIC_SOURCE, MIC_VOICE_RECOGNITION) ?: MIC_VOICE_RECOGNITION
 
