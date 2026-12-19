@@ -2,8 +2,9 @@ package com.evilknivel.phonewhisper
 
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSink
 import org.json.JSONObject
+import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.Base64
@@ -35,19 +36,22 @@ object TranscriberClient {
      */
     fun callTimeoutMs(wavBytes: Int): Long = 90_000L + wavBytes / 50L
 
+    /** [callTimeoutMs] for a recording of [pcmBytes], sent as WAV. */
+    fun callTimeoutForPcm(pcmBytes: Int): Long = callTimeoutMs(WavWriter.HEADER_SIZE + pcmBytes)
+
     /**
-     * [language] is an ISO 639-1 code; "" lets the provider detect it. [handle] can cancel the
-     * request. [callback] is called exactly once.
+     * Sends 16 kHz mono PCM16 [pcm] as a WAV file. [language] is an ISO 639-1 code; "" lets the
+     * provider detect it. [handle] can cancel the request. [callback] is called exactly once.
      */
     fun transcribe(
-        wavData: ByteArray, target: CloudTarget, language: String = "", handle: Http.CallHandle? = null,
+        pcm: ByteArray, target: CloudTarget, language: String = "", handle: Http.CallHandle? = null,
         callback: (Result) -> Unit,
     ) {
         if (target.baseUrl.isBlank()) { callback(Result(null, "Set the custom API address in Budgie")); return }
         val request = try {
             when (target.provider) {
-                CloudProvider.OPENAI, CloudProvider.CUSTOM -> openAiRequest(wavData, target, language)
-                CloudProvider.OPENROUTER -> openRouterRequest(wavData, target, language)
+                CloudProvider.OPENAI, CloudProvider.CUSTOM -> openAiRequest(pcm, target, language)
+                CloudProvider.OPENROUTER -> openRouterRequest(pcm, target, language)
                 // cloudTarget never picks it for transcription.
                 CloudProvider.ANTHROPIC -> throw IllegalArgumentException("Anthropic doesn't transcribe audio")
             }
@@ -55,7 +59,7 @@ object TranscriberClient {
             callback(Result(null, "Invalid API address: ${e.message}")); return
         }
 
-        val client = Http.client.newBuilder().callTimeout(callTimeoutMs(wavData.size), TimeUnit.MILLISECONDS).build()
+        val client = Http.client.newBuilder().callTimeout(callTimeoutForPcm(pcm.size), TimeUnit.MILLISECONDS).build()
         client.enqueueText(request, handle,
             failed = { e -> callback(Result(null, networkError(e))) },
             received = { code, body -> callback(parseResponse(code, body)) },
@@ -66,13 +70,13 @@ object TranscriberClient {
     internal fun networkError(e: IOException): String =
         if (e is InterruptedIOException) "Timed out" else e.message ?: "Network error"
 
-    private fun openAiRequest(wavData: ByteArray, target: CloudTarget, language: String): Request {
+    private fun openAiRequest(pcm: ByteArray, target: CloudTarget, language: String): Request {
         val body = MultipartBody.Builder()
             .setType(MultipartBody.FORM)
             .addFormDataPart("model", target.model)
             .addFormDataPart("response_format", "json")
             .apply { if (language.isNotEmpty()) addFormDataPart("language", language) }
-            .addFormDataPart("file", "audio.wav", wavData.toRequestBody("audio/wav".toMediaType()))
+            .addFormDataPart("file", "audio.wav", WavWriter.requestBody(pcm))
             .build()
 
         return Request.Builder()
@@ -83,19 +87,43 @@ object TranscriberClient {
     }
 
     /** OpenRouter's STT endpoint also takes multipart now, but JSON with base64 audio is its documented main format. */
-    private fun openRouterRequest(wavData: ByteArray, target: CloudTarget, language: String): Request =
+    private fun openRouterRequest(pcm: ByteArray, target: CloudTarget, language: String): Request =
         Request.Builder()
             .url("${target.baseUrl}/audio/transcriptions")
             .auth(target)
-            .post(openRouterBody(wavData, target.model, language).toRequestBody("application/json".toMediaType()))
+            .post(openRouterBody(pcm, target.model, language))
             .build()
 
-    fun openRouterBody(wavData: ByteArray, model: String, language: String = ""): String = JSONObject().apply {
-        put("model", model)
-        if (language.isNotEmpty()) put("language", language)
-        put("input_audio", JSONObject().apply {
-            put("data", Base64.getEncoder().encodeToString(wavData))
-            put("format", "wav")
-        })
-    }.toString()
+    /**
+     * `{"model", "language"?, "input_audio": {"data": <base64 WAV>, "format": "wav"}}`. The base64
+     * is written straight to the connection: building it as a string first held the recording
+     * four or five times over (the WAV, its base64, the JSON text and its bytes).
+     */
+    fun openRouterBody(pcm: ByteArray, model: String, language: String = ""): RequestBody {
+        val head = buildString {
+            append("{\"model\":").append(JSONObject.quote(model))
+            if (language.isNotEmpty()) append(",\"language\":").append(JSONObject.quote(language))
+            append(",\"input_audio\":{\"data\":\"")
+        }.toByteArray()
+        val tail = "\",\"format\":\"wav\"}}".toByteArray()
+        val wavSize = WavWriter.HEADER_SIZE + pcm.size
+        val base64Size = 4L * ((wavSize + 2) / 3)
+        return object : RequestBody() {
+            override fun contentType() = "application/json".toMediaType()
+            override fun contentLength() = head.size + base64Size + tail.size
+            override fun writeTo(sink: BufferedSink) {
+                sink.write(head)
+                // Closing the encoder writes its padding; the connection itself stays open.
+                val keepOpen = object : FilterOutputStream(sink.outputStream()) {
+                    override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+                    override fun close() = flush()
+                }
+                Base64.getEncoder().wrap(keepOpen).use { encoder ->
+                    encoder.write(WavWriter.header(pcm.size))
+                    encoder.write(pcm)
+                }
+                sink.write(tail)
+            }
+        }
+    }
 }

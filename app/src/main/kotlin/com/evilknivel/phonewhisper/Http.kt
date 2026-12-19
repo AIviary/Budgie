@@ -58,16 +58,28 @@ fun OkHttpClient.enqueueText(
     val call = newCall(request)
     handle?.track(call)
     call.enqueue(object : Callback {
-        override fun onFailure(call: Call, e: IOException) = failed(e)
+        override fun onFailure(call: Call, e: IOException) = guarded { failed(e) }
         override fun onResponse(call: Call, response: Response) {
             val body = try {
                 response.use { it.body.string() }
             } catch (e: IOException) {
-                failed(e); return
+                guarded { failed(e) }; return
             }
-            received(response.code, body)
+            guarded { received(response.code, body) }
         }
     })
+}
+
+/**
+ * OkHttp rethrows what a callback throws, which ends the process; a bug in one is logged instead.
+ * The callers' watchdogs, or a hold on the button, end a dictation whose callback broke.
+ */
+private inline fun guarded(block: () -> Unit) {
+    try {
+        block()
+    } catch (e: RuntimeException) {
+        android.util.Log.e("Http", "Callback failed", e)
+    }
 }
 
 /**

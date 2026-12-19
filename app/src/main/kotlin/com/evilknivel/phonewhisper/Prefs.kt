@@ -29,6 +29,13 @@ object Prefs {
     const val LIVE_TRANSCRIPTION = "live_transcription"
     const val NUM_THREADS = "num_threads"
 
+    /**
+     * Minutes after which a recording stops and is transcribed; 0 = no limit. A forgotten recording
+     * would otherwise run on, and OpenAI refuses uploads over 25 MB (about 13 minutes untrimmed).
+     */
+    const val MAX_RECORDING_MINUTES = "max_recording_minutes"
+    val MAX_RECORDING_CHOICES = listOf(0, 2, 5, 10, 20, 30)
+
     /** Minutes without dictation before the local model is unloaded; 0 = never. */
     const val IDLE_RELEASE_MINUTES = "idle_release_minutes"
     val IDLE_RELEASE_CHOICES = listOf(0, 2, 5, 15, 30)
@@ -36,7 +43,7 @@ object Prefs {
     /**
      * Whether the idle release timer counts while the phone sleeps: "awake" (no, a handler delay
      * that pauses in deep sleep), "elapsed" (yes; an alarm that fires when the phone next wakes)
-     * or "wakeup" (yes; an alarm that wakes the phone briefly to free the model on time).
+     * or "wakeup" (yes; an alarm allowed in Doze that wakes the phone briefly, within minutes of the time).
      */
     const val IDLE_TIMER_MODE = "idle_timer_mode"
     const val IDLE_TIMER_AWAKE = "awake"
@@ -45,7 +52,7 @@ object Prefs {
     val IDLE_TIMER_CHOICES = listOf(
         IDLE_TIMER_AWAKE to "No",
         IDLE_TIMER_ELAPSED to "Yes, free it when the phone wakes",
-        IDLE_TIMER_WAKEUP to "Yes, wake the phone briefly to free it on time",
+        IDLE_TIMER_WAKEUP to "Yes, wake the phone briefly to free it, even in deep sleep",
     )
 
     /** Release loaded native models when the screen turns off. */
@@ -133,6 +140,7 @@ object Prefs {
     }
     fun SharedPreferences.releaseOnScreenOff() = getBoolean(RELEASE_ON_SCREEN_OFF, false)
     fun SharedPreferences.lazyModelLoad() = getBoolean(LAZY_MODEL_LOAD, false)
+    fun SharedPreferences.maxRecordingMinutes() = getInt(MAX_RECORDING_MINUTES, 10)
     fun SharedPreferences.micSource() = getString(MIC_SOURCE, MIC_VOICE_RECOGNITION) ?: MIC_VOICE_RECOGNITION
 
     fun of(ctx: Context): SharedPreferences = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)

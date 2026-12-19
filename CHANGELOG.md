@@ -2,6 +2,25 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## Unreleased
+
+### Added
+- A recording limit under Advanced (default 10 minutes, or off): 30 seconds before it the phone buzzes and says so, then the recording stops and is transcribed. A forgotten recording no longer runs on, and OpenAI, which refuses more than about 13 minutes of audio, gets a clear message ("Recording too long for this provider") instead of an error.
+
+### Changed
+- Text goes into the app on a background thread, so an app that is slow to answer can no longer freeze the button. Holding the button while the text is being inserted no longer offers it for a retry, which could insert it twice.
+- Cloud uploads are written straight from the recording instead of being copied into memory first, which saves several copies of the audio for long recordings, and live transcription no longer keeps audio it has already transcribed.
+- The "wake the phone briefly" idle timer now really frees the model during deep sleep; before, Android could put it off for hours.
+- New releases on GitHub show the changes from this file.
+
+### Fixed
+- An unexpected error while transcribing ends in a retry instead of closing Budgie, and running out of memory with a large model says so.
+- The first moments of a recording are no longer at risk when live transcription is on: recording starts at once while the silence detector loads, and the recorder keeps a second of audio in reserve.
+- If the microphone is taken away mid-recording (a call, another app), Budgie transcribes what it has instead of waiting.
+- With "Free the model when the screen turns off", a screen that turns off while a dictation is still transcribing now frees the model once it is done.
+- Parts of a live transcription that were cancelled are skipped instead of transcribed for nothing.
+- Switching "Trim silence" off and on tries the silence detector again after it failed to load.
+
 ## 1.5.0 – 2026-12-19
 
 ### Changed

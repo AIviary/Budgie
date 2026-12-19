@@ -3,6 +3,7 @@ package com.evilknivel.phonewhisper
 import android.content.ComponentCallbacks2
 import com.evilknivel.phonewhisper.Prefs.idleTimerMode
 import com.evilknivel.phonewhisper.Prefs.lazyModelLoad
+import com.evilknivel.phonewhisper.Prefs.maxRecordingMinutes
 import com.evilknivel.phonewhisper.Prefs.releaseOnScreenOff
 import org.junit.Assert.*
 import org.junit.Test
@@ -53,6 +54,13 @@ class ErrorMessagesTest {
         assertEquals("No connection", ErrorMessages.cloud("Unable to resolve host \"api.openai.com\"", null))
         assertEquals("Model not found: check the model setting", ErrorMessages.cloud("The model `foo` does not exist", 404))
         assertEquals("Audio file is too short", ErrorMessages.cloud("Audio file is too short", 400))
+        assertEquals("Recording too long for this provider", ErrorMessages.cloud("Payload Too Large", 413))
+    }
+
+    @Test fun `local errors name the cause, out of memory gets advice`() {
+        assertEquals("Local transcription failed: boom", ErrorMessages.local(IllegalStateException("boom")))
+        assertEquals("Local transcription failed: IllegalStateException", ErrorMessages.local(IllegalStateException()))
+        assertEquals("Not enough memory: try a shorter recording or a smaller model", ErrorMessages.local(OutOfMemoryError()))
     }
 }
 
@@ -163,9 +171,11 @@ class LevelTest {
 
 class LanguageTest {
     @Test fun `cloud requests carry the language only when one is set`() {
-        val wav = ByteArray(4)
-        assertEquals("de", org.json.JSONObject(TranscriberClient.openRouterBody(wav, "m", "de")).getString("language"))
-        assertFalse(org.json.JSONObject(TranscriberClient.openRouterBody(wav, "m", "")).has("language"))
+        fun json(language: String) = org.json.JSONObject(
+            okio.Buffer().also { TranscriberClient.openRouterBody(ByteArray(4), "m", language).writeTo(it) }.readUtf8()
+        )
+        assertEquals("de", json("de").getString("language"))
+        assertFalse(json("").has("language"))
     }
 
     @Test fun `whisper transcribes in the chosen or detected language instead of translating`() {
@@ -199,6 +209,21 @@ class CleanupModeTest {
         val target = FakePrefs("api_key" to "k").transcriptionTarget()
         assertEquals(emptyList<String>(), missingSetup(true, AccessibilityState.RUNNING, false, false, target, false, noKey))
         assertEquals(listOf("OpenAI API key for cleanup"), missingSetup(true, AccessibilityState.RUNNING, false, false, target, true, noKey))
+    }
+}
+
+class RecordingLimitTest {
+    @Test fun `limit defaults to 10 minutes and 0 turns it off`() {
+        assertEquals(10, FakePrefs().maxRecordingMinutes())
+        assertEquals(600_000L, recordingLimitMs(10))
+        assertEquals(null, recordingLimitMs(0))
+        assertTrue(10 in Prefs.MAX_RECORDING_CHOICES && 0 in Prefs.MAX_RECORDING_CHOICES)
+    }
+
+    @Test fun `warning comes 30 seconds before the limit`() {
+        assertEquals(570_000L, recordingWarningMs(600_000L))
+        assertEquals(90_000L, recordingWarningMs(120_000L))
+        assertEquals(null, recordingWarningMs(60_000L))
     }
 }
 
