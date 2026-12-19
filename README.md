@@ -334,6 +334,7 @@ Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol 
 14. **Version 1.6.0**: a recording limit (default 10 minutes), text insertion that a slow app can't freeze, crash fixes, lighter cloud uploads, and model memory freed reliably after screen off and in deep sleep
 15. **Version 1.7.0**: targets Android 17; text no longer lands in the wrong field after you switch chats; downloads can be cancelled and leave nothing behind; TalkBack support; a steadier button on the lock screen and after rotation; https-only custom servers
 16. **Version 1.8.0**: Google Gemini for AI cleanup and translation, with your own key from Google AI Studio
+17. **Version 1.8.1**: no "null" from an empty field in a Claude cleanup reply, and the build checks the Gradle download
 
 ## Support
 
