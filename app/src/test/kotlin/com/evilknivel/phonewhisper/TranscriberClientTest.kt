@@ -39,4 +39,15 @@ class TranscriberClientTest {
         val r = TranscriberClient.parseResponse(400, """{"error":{"message":"Audio file is too short"}}""")
         assertEquals("Audio file is too short", r.error)
     }
+
+    @Test fun `a null text means nothing was recognized`() {
+        val r = TranscriberClient.parseResponse("""{"text": null}""")
+        assertNull(r.text)
+        assertNull(r.error)
+    }
+
+    @Test fun `the call deadline grows with the upload`() {
+        assertEquals(90_000L, TranscriberClient.callTimeoutMs(0))
+        assertEquals(90_000L + 20_000L, TranscriberClient.callTimeoutMs(1_000_000))
+    }
 }

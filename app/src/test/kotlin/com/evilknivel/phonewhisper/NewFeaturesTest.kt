@@ -3,6 +3,7 @@ package com.evilknivel.phonewhisper
 import android.content.ComponentCallbacks2
 import com.evilknivel.phonewhisper.Prefs.idleTimerMode
 import com.evilknivel.phonewhisper.Prefs.lazyModelLoad
+import com.evilknivel.phonewhisper.Prefs.maxRecordingMinutes
 import com.evilknivel.phonewhisper.Prefs.releaseOnScreenOff
 import org.junit.Assert.*
 import org.junit.Test
@@ -22,11 +23,11 @@ class CustomServerTest {
     @Test fun `custom target uses the address and needs no key`() {
         val prefs = FakePrefs(
             "transcription_provider" to "custom",
-            CUSTOM_BASE_URL_PREF to "http://pc:8000",
+            CUSTOM_BASE_URL_PREF to "pc.example.com:8000",
             "custom_transcription_model" to "Systran/faster-whisper-small",
         )
         val target = prefs.transcriptionTarget()
-        assertEquals("http://pc:8000/v1", target.baseUrl)
+        assertEquals("https://pc.example.com:8000/v1", target.baseUrl)
         assertEquals("Systran/faster-whisper-small", target.model)
         assertTrue(target.isConfigured)
         assertFalse(FakePrefs("transcription_provider" to "custom").transcriptionTarget().isConfigured)
@@ -36,6 +37,37 @@ class CustomServerTest {
                 FakePrefs("transcription_provider" to "custom").transcriptionTarget(), false,
                 FakePrefs().postProcessingTarget())
         )
+    }
+
+    @Test fun `a plain http custom address is not configured`() {
+        // Android refuses cleartext requests, so the address would only fail later with a vague error.
+        val target = FakePrefs("transcription_provider" to "custom", CUSTOM_BASE_URL_PREF to "http://pc:8000")
+            .transcriptionTarget()
+        assertTrue(target.usesCleartext)
+        assertFalse(target.isConfigured)
+        assertEquals("https address for the custom server", target.missingSetup)
+        assertEquals(
+            "Plain http is blocked: use an https address",
+            ErrorMessages.cloud("CLEARTEXT communication to pc not permitted by network security policy", null),
+        )
+    }
+
+    @Test fun `local network addresses are recognised`() {
+        for (local in listOf(
+            "https://192.168.1.10:8000/v1", "https://10.0.0.2/v1", "https://172.20.1.1/v1", "https://169.254.3.4/v1",
+            "https://100.101.102.103:8443/v1", "https://pc:8000/v1", "https://pc.local/v1", "https://box.tail1234.ts.net/v1",
+            "https://[fd12::1]:8000/v1", "https://[fe80::1]/v1",
+        )) assertTrue(local, looksLikeLocalNetwork(local))
+        for (public in listOf(
+            "https://api.groq.com/openai/v1", "https://172.32.0.1/v1", "https://100.128.0.1/v1", "https://8.8.8.8/v1",
+            "https://localhost:8000/v1", "", "https://[2001:db8::1]/v1",
+        )) assertFalse(public, looksLikeLocalNetwork(public))
+        assertTrue(ErrorMessages.cloud("connect failed: EPERM (Operation not permitted)", null).startsWith("Local network access"))
+    }
+
+    @Test fun `cleanup errors keep their status code`() {
+        assertEquals("API key rejected", ErrorMessages.cloud("Something odd", 401))
+        assertEquals(401, PostProcessor.Result(null, "Something odd", 401).statusCode)
     }
 
     @Test fun `custom model list is not filtered`() {
@@ -54,25 +86,32 @@ class ErrorMessagesTest {
         assertEquals("No connection", ErrorMessages.cloud("Unable to resolve host \"api.openai.com\"", null))
         assertEquals("Model not found: check the model setting", ErrorMessages.cloud("The model `foo` does not exist", 404))
         assertEquals("Audio file is too short", ErrorMessages.cloud("Audio file is too short", 400))
+        assertEquals("Recording too long for this provider", ErrorMessages.cloud("Payload Too Large", 413))
+    }
+
+    @Test fun `local errors name the cause, out of memory gets advice`() {
+        assertEquals("Local transcription failed: boom", ErrorMessages.local(IllegalStateException("boom")))
+        assertEquals("Local transcription failed: IllegalStateException", ErrorMessages.local(IllegalStateException()))
+        assertEquals("Not enough memory: try a shorter recording or a smaller model", ErrorMessages.local(OutOfMemoryError()))
     }
 }
 
 class InsertTextTest {
     @Test fun `inserts at the caret and replaces a selection`() {
-        assertEquals("Hello big world", textAfterInsert("Hello world", null, false, 6, 6, "big "))
-        assertEquals("Hello there", textAfterInsert("Hello world", null, false, 6, 11, "there"))
+        assertEquals("Hello big world", insertAtCaret("Hello world", null, false, 6, 6, "big ")?.text)
+        assertEquals("Hello there", insertAtCaret("Hello world", null, false, 6, 11, "there")?.text)
     }
 
     @Test fun `placeholder counts as empty`() {
-        assertEquals("hi", textAfterInsert("Message", "Message", false, -1, -1, "hi"))
-        assertEquals("hi", textAfterInsert("Type here", null, true, 0, 0, "hi"))
-        assertEquals("hi", textAfterInsert("", null, false, -1, -1, "hi"))
+        assertEquals("hi", insertAtCaret("Message", "Message", false, -1, -1, "hi")?.text)
+        assertEquals("hi", insertAtCaret("Type here", null, true, 0, 0, "hi")?.text)
+        assertEquals("hi", insertAtCaret("", null, false, -1, -1, "hi")?.text)
     }
 
     @Test fun `unknown caret in a non-empty field means paste instead`() {
         // Telegram reports its placeholder as text without hint info; guessing would keep it.
-        assertNull(textAfterInsert("Message", null, false, -1, -1, "hi"))
-        assertNull(textAfterInsert("abc", null, false, 5, 5, "hi"))
+        assertNull(insertAtCaret("Message", null, false, -1, -1, "hi")?.text)
+        assertNull(insertAtCaret("abc", null, false, 5, 5, "hi")?.text)
     }
 
     @Test fun `caret goes after the inserted text`() {
@@ -86,22 +125,6 @@ class InsertTextTest {
         assertFalse(sameTargetApp("com.whatsapp", "org.telegram.messenger"))
         assertTrue(sameTargetApp(null, "com.whatsapp"))
         assertTrue(sameTargetApp("com.whatsapp", null))
-    }
-}
-
-class SilenceTrimmerTest {
-    @Test fun `pads, clamps and merges speech ranges`() {
-        assertEquals(
-            listOf(0..35, 60..90),
-            SilenceTrimmer.speechRanges(listOf(70..80, 5..20, 15..25), total = 100, pad = 10)
-        )
-        assertEquals(emptyList<IntRange>(), SilenceTrimmer.speechRanges(emptyList(), 100, 10))
-    }
-
-    @Test fun `joins ranges with a gap of silence`() {
-        val samples = FloatArray(10) { it.toFloat() }
-        val joined = SilenceTrimmer.joinRanges(samples, listOf(1..2, 7..8), gap = 3)
-        assertArrayEquals(floatArrayOf(1f, 2f, 0f, 0f, 0f, 7f, 8f), joined, 0f)
     }
 }
 
@@ -144,24 +167,20 @@ class CatalogTest {
         }
     }
 
-    @Test fun `prune keeps only the files the recognizer loads`() {
-        val dir = Files.createTempDirectory("model").toFile()
-        try {
-            listOf("base.en-encoder.onnx", "base.en-encoder.int8.onnx", "base.en-decoder.onnx",
-                "base.en-decoder.int8.onnx", "base.en-tokens.txt", ModelDownloader.INSTALLED_MARKER)
-                .forEach { File(dir, it).writeText("x") }
-            File(dir, "test_wavs").mkdirs()
-            File(dir, "test_wavs/0.wav").writeText("x")
+    @Test fun `prune keeps only the files the recognizer loads`() = TestModels.withDir(
+        "sherpa-onnx-whisper-base.en",
+        listOf("base.en-encoder.onnx", "base.en-encoder.int8.onnx", "base.en-decoder.onnx",
+            "base.en-decoder.int8.onnx", "base.en-tokens.txt", ModelDownloader.INSTALLED_MARKER),
+    ) { dir ->
+        File(dir, "test_wavs").mkdirs()
+        File(dir, "test_wavs/0.wav").writeText("x")
 
-            ModelDownloader.pruneUnusedFiles(dir)
+        ModelDownloader.pruneUnusedFiles(dir)
 
-            assertEquals(
-                setOf("base.en-encoder.int8.onnx", "base.en-decoder.int8.onnx", "base.en-tokens.txt", ModelDownloader.INSTALLED_MARKER),
-                dir.list()!!.toSet()
-            )
-        } finally {
-            dir.deleteRecursively()
-        }
+        assertEquals(
+            setOf("base.en-encoder.int8.onnx", "base.en-decoder.int8.onnx", "base.en-tokens.txt", ModelDownloader.INSTALLED_MARKER),
+            dir.list()!!.toSet()
+        )
     }
 }
 
@@ -184,21 +203,19 @@ class LevelTest {
 
 class LanguageTest {
     @Test fun `cloud requests carry the language only when one is set`() {
-        val wav = ByteArray(4)
-        assertEquals("de", org.json.JSONObject(TranscriberClient.openRouterBody(wav, "m", "de")).getString("language"))
-        assertFalse(org.json.JSONObject(TranscriberClient.openRouterBody(wav, "m", "")).has("language"))
+        fun json(language: String) = org.json.JSONObject(
+            okio.Buffer().also { TranscriberClient.openRouterBody(ByteArray(4), "m", language).writeTo(it) }.readUtf8()
+        )
+        assertEquals("de", json("de").getString("language"))
+        assertFalse(json("").has("language"))
     }
 
     @Test fun `whisper transcribes in the chosen or detected language instead of translating`() {
-        val dir = Files.createTempDirectory("model").toFile()
-        try {
-            listOf("small-encoder.int8.onnx", "small-decoder.int8.onnx", "small-tokens.txt").forEach { File(dir, it).writeText("x") }
+        TestModels.withDir("sherpa-onnx-whisper-small", listOf("small-encoder.int8.onnx", "small-decoder.int8.onnx", "small-tokens.txt")) { dir ->
             val auto = LocalTranscriber.detectModelConfig(dir, 2)!!.modelConfig.whisper
             assertEquals("", auto.language)
             assertEquals("transcribe", auto.task)
             assertEquals("de", LocalTranscriber.detectModelConfig(dir, 2, "de")!!.modelConfig.whisper.language)
-        } finally {
-            dir.deleteRecursively()
         }
     }
 
@@ -224,6 +241,21 @@ class CleanupModeTest {
         val target = FakePrefs("api_key" to "k").transcriptionTarget()
         assertEquals(emptyList<String>(), missingSetup(true, AccessibilityState.RUNNING, false, false, target, false, noKey))
         assertEquals(listOf("OpenAI API key for cleanup"), missingSetup(true, AccessibilityState.RUNNING, false, false, target, true, noKey))
+    }
+}
+
+class RecordingLimitTest {
+    @Test fun `limit defaults to 10 minutes and 0 turns it off`() {
+        assertEquals(10, FakePrefs().maxRecordingMinutes())
+        assertEquals(600_000L, recordingLimitMs(10))
+        assertEquals(null, recordingLimitMs(0))
+        assertTrue(10 in Prefs.MAX_RECORDING_CHOICES && 0 in Prefs.MAX_RECORDING_CHOICES)
+    }
+
+    @Test fun `warning comes 30 seconds before the limit`() {
+        assertEquals(570_000L, recordingWarningMs(600_000L))
+        assertEquals(90_000L, recordingWarningMs(120_000L))
+        assertEquals(null, recordingWarningMs(60_000L))
     }
 }
 

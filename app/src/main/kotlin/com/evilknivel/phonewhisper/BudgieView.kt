@@ -11,6 +11,11 @@ import android.graphics.PorterDuffXfermode
 import android.os.SystemClock
 import android.view.View
 import androidx.core.graphics.PathParser
+import androidx.core.graphics.withRotation
+import androidx.core.graphics.withSave
+import androidx.core.graphics.withScale
+import androidx.core.graphics.withTranslation
+import androidx.core.view.isVisible
 import org.xmlpull.v1.XmlPullParser
 
 /**
@@ -28,7 +33,7 @@ class BudgieView(context: Context) : View(context) {
     enum class Mode { SING, BOB, FLAP }
 
     var mode = Mode.SING
-        set(value) { if (field != value) { field = value; started = SystemClock.uptimeMillis(); if (visibility == VISIBLE) invalidate() } }
+        set(value) { if (field != value) { field = value; started = SystemClock.uptimeMillis(); if (isVisible) invalidate() } }
 
     /** Padding around the 24-unit glyph, in pixels. */
     var inset = 0f
@@ -39,7 +44,7 @@ class BudgieView(context: Context) : View(context) {
             field = value
             glyphPaint.color = value
             arcPaint.color = value
-            if (visibility == VISIBLE) invalidate()
+            if (isVisible) invalidate()
         }
 
     // Drawn as paths, not the drawable: a vector drawable turns blurry while rotated.
@@ -62,10 +67,10 @@ class BudgieView(context: Context) : View(context) {
     fun setLevel(value: Float) {
         val v = MicLevel.loudness(value)
         level = if (v > level) v else level * 0.7f + v * 0.3f
-        if (visibility == VISIBLE) invalidate()
+        if (isVisible) invalidate()
     }
 
-    fun reset() { level = 0f; started = SystemClock.uptimeMillis(); if (visibility == VISIBLE) invalidate() }
+    fun reset() { level = 0f; started = SystemClock.uptimeMillis(); if (isVisible) invalidate() }
 
     override fun onDraw(canvas: Canvas) {
         val unit = (width - 2 * inset) / 24f
@@ -73,19 +78,19 @@ class BudgieView(context: Context) : View(context) {
         val moving = ValueAnimator.areAnimatorsEnabled()
         val t = if (moving) SystemClock.uptimeMillis() - started else 0L
 
-        canvas.save()
-        canvas.translate(inset, inset)
-        canvas.scale(unit, unit)
-        when (mode) {
-            Mode.SING -> drawSinging(canvas, t, moving)
-            Mode.BOB -> drawBobbing(canvas, keyframes(t, BOB_MS, BOB))
-            Mode.FLAP -> drawFlapping(canvas, keyframes(t, FLAP_MS, FLAP))
+        canvas.withTranslation(inset, inset) {
+            scale(unit, unit)
+            when (mode) {
+                Mode.SING -> drawSinging(this, t, moving)
+                Mode.BOB -> drawBobbing(this, keyframes(t, BOB_MS, BOB))
+                Mode.FLAP -> drawFlapping(this, keyframes(t, FLAP_MS, FLAP))
+            }
         }
-        canvas.restore()
 
-        if (moving && visibility == VISIBLE) {
+        if (moving && isVisible) {
             val delay = when (mode) {
-                Mode.SING -> 0L
+                // The voice moves the bird every frame; 30 fps is plenty and spares a 120 Hz screen.
+                Mode.SING -> SING_FRAME_MS
                 Mode.BOB -> nextFrameDelayMs(t, BOB_MS, BOB)
                 Mode.FLAP -> nextFrameDelayMs(t, FLAP_MS, FLAP)
             }
@@ -96,16 +101,16 @@ class BudgieView(context: Context) : View(context) {
     /** The bird turns about its feet, lifting its head with the voice; the perch stays put. */
     private fun drawSinging(canvas: Canvas, t: Long, moving: Boolean) {
         val angle = SING_ANGLE * level
-        canvas.save()
-        if (angle < 0.05f) {
-            canvas.drawPath(glyph, glyphPaint) // in one piece: no seam along the perch
-        } else {
-            canvas.drawPath(shapes.perch, glyphPaint)
-            canvas.rotate(angle, FEET_X, FEET_Y)
-            canvas.drawPath(shapes.bird, glyphPaint)
+        canvas.withSave {
+            if (angle < 0.05f) {
+                drawPath(glyph, glyphPaint) // in one piece: no seam along the perch
+            } else {
+                drawPath(shapes.perch, glyphPaint)
+                rotate(angle, FEET_X, FEET_Y)
+                drawPath(shapes.bird, glyphPaint)
+            }
+            drawSong(this, t, moving)
         }
-        drawSong(canvas, t, moving)
-        canvas.restore()
     }
 
     /**
@@ -120,13 +125,12 @@ class BudgieView(context: Context) : View(context) {
         }
         val nod = angle / BOB_ANGLE
         canvas.drawPath(shapes.perch, glyphPaint)
-        canvas.save()
-        canvas.rotate(BOB_LEAN * nod, PERCH_END_X, PERCH_END_Y)
-        canvas.drawPath(shapes.headlessBird, glyphPaint)
-        canvas.rotate(angle, NECK_X, NECK_Y)
-        canvas.translate(0.2f * nod, 0.5f * nod)
-        canvas.drawPath(shapes.head, glyphPaint)
-        canvas.restore()
+        canvas.withRotation(BOB_LEAN * nod, PERCH_END_X, PERCH_END_Y) {
+            drawPath(shapes.headlessBird, glyphPaint)
+            rotate(angle, NECK_X, NECK_Y)
+            translate(0.2f * nod, 0.5f * nod)
+            drawPath(shapes.head, glyphPaint)
+        }
     }
 
     /**
@@ -140,11 +144,10 @@ class BudgieView(context: Context) : View(context) {
         }
         val layer = canvas.saveLayer(-12f, -12f, 36f, 36f, null)
         canvas.drawPath(shapes.backing, glyphPaint)
-        canvas.save()
-        canvas.rotate(angle, SHOULDER_X, SHOULDER_Y)
-        canvas.drawPath(shapes.gap, clearPaint)
-        canvas.drawPath(shapes.wing, glyphPaint)
-        canvas.restore()
+        canvas.withRotation(angle, SHOULDER_X, SHOULDER_Y) {
+            drawPath(shapes.gap, clearPaint)
+            drawPath(shapes.wing, glyphPaint)
+        }
         canvas.restoreToCount(layer)
     }
 
@@ -157,10 +160,7 @@ class BudgieView(context: Context) : View(context) {
             val scale = 0.6f + 0.9f * phase
             val alpha = if (phase < 0.3f) phase / 0.3f else (1f - phase) / 0.7f
             arcPaint.alpha = (255 * strength * alpha).toInt().coerceIn(0, 255)
-            canvas.save()
-            canvas.scale(scale, scale, BEAK_X, BEAK_Y)
-            canvas.drawPath(arc, arcPaint)
-            canvas.restore()
+            canvas.withScale(scale, scale, BEAK_X, BEAK_Y) { drawPath(arc, arcPaint) }
         }
     }
 
@@ -206,6 +206,7 @@ class BudgieView(context: Context) : View(context) {
     }
 
     companion object {
+        private const val SING_FRAME_MS = 33L
         private const val FEET_X = 8.4f
         private const val FEET_Y = 15.6f
         private const val NECK_X = 7.4f

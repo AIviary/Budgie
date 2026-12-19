@@ -1,15 +1,16 @@
 package com.evilknivel.phonewhisper
 
+import com.evilknivel.phonewhisper.TestModels.withDir
 import org.junit.Assert.*
 import org.junit.Test
-import java.io.File
-import java.nio.file.Files
 
 class LocalTranscriberTest {
+    private val detect = { dir: java.io.File -> LocalTranscriber.detectModelConfig(dir, 1) }
 
-    @Test fun `detects whisper archives with prefixed file names`() = withModel(
-        "base.en-encoder.onnx", "base.en-encoder.int8.onnx",
-        "base.en-decoder.onnx", "base.en-decoder.int8.onnx", "base.en-tokens.txt",
+    @Test fun `detects whisper archives with prefixed file names`() = withDir(
+        "my-whisper",
+        listOf("base.en-encoder.onnx", "base.en-encoder.int8.onnx", "base.en-decoder.onnx", "base.en-decoder.int8.onnx", "base.en-tokens.txt"),
+        mapOf("base.en-encoder.int8.onnx" to "whisper-base.en"),
     ) { dir ->
         val config = LocalTranscriber.detectModelConfig(dir, 3)!!.modelConfig
         assertEquals("whisper", config.modelType)
@@ -20,31 +21,56 @@ class LocalTranscriberTest {
     }
 
     @Test fun `detects transducer, ctc and moonshine`() {
-        withModel("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt") { dir ->
-            assertEquals("nemo_transducer", LocalTranscriber.detectModelConfig(dir, 1)!!.modelConfig.modelType)
+        withDir("t", listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
+            mapOf("encoder.int8.onnx" to "EncDecRNNTBPEModel")) { dir ->
+            assertEquals("nemo_transducer", detect(dir)!!.modelConfig.modelType)
         }
-        withModel("model.int8.onnx", "tokens.txt") { dir ->
-            assertTrue(LocalTranscriber.detectModelConfig(dir, 1)!!.modelConfig.nemo.model.endsWith("model.int8.onnx"))
+        withDir("c", listOf("model.int8.onnx", "tokens.txt"), mapOf("model.int8.onnx" to "EncDecHybridRNNTCTCBPEModel")) { dir ->
+            assertTrue(detect(dir)!!.modelConfig.nemo.model.endsWith("model.int8.onnx"))
         }
-        withModel("preprocess.onnx", "encode.int8.onnx", "uncached_decode.int8.onnx", "cached_decode.int8.onnx", "tokens.txt") { dir ->
-            val moonshine = LocalTranscriber.detectModelConfig(dir, 1)!!.modelConfig.moonshine
+        withDir("m", listOf("preprocess.onnx", "encode.int8.onnx", "uncached_decode.int8.onnx", "cached_decode.int8.onnx", "tokens.txt")) { dir ->
+            val moonshine = detect(dir)!!.modelConfig.moonshine
             assertTrue(moonshine.encoder.endsWith("encode.int8.onnx"))
             assertTrue(moonshine.uncachedDecoder.endsWith("uncached_decode.int8.onnx"))
+            assertTrue(moonshine.cachedDecoder.endsWith("/cached_decode.int8.onnx"))
         }
     }
 
-    @Test fun `no tokens means no model`() = withModel("encoder.onnx", "decoder.onnx") { dir ->
-        assertNull(LocalTranscriber.detectModelConfig(dir, 1))
+    @Test fun `catalog models are configured by their family, without reading the files`() {
+        withDir("sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8", listOf("model.int8.onnx", "tokens.txt")) { dir ->
+            assertTrue(detect(dir)!!.modelConfig.nemo.model.endsWith("model.int8.onnx"))
+        }
+        withDir("sherpa-onnx-parakeet-ultra-int8", listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")) { dir ->
+            assertEquals("nemo_transducer", detect(dir)!!.modelConfig.modelType)
+        }
+        // A catalog folder that is missing a file isn't a model.
+        withDir("sherpa-onnx-whisper-small", listOf("small-encoder.int8.onnx", "small-tokens.txt")) { dir ->
+            assertNull(detect(dir))
+        }
+    }
+
+    @Test fun `models that share file names with known ones are refused`() {
+        // SenseVoice and Paraformer have the single model.int8.onnx of a NeMo CTC model.
+        for (type in listOf("sense_voice_ctc", "paraformer")) {
+            withDir("x", listOf("model.int8.onnx", "tokens.txt"), mapOf("model.int8.onnx" to type)) { dir ->
+                assertNull(type, detect(dir))
+            }
+        }
+        // Moonshine v2 has an encoder and a decoder but no preprocess.onnx; it isn't Whisper.
+        withDir("x", listOf("encoder_model.ort", "decoder_model_merged.ort", "tokens.txt")) { dir -> assertNull(detect(dir)) }
+        // Zipformer transducers name their files after the training epoch.
+        withDir("x", listOf("encoder-epoch-99-avg-1.int8.onnx", "decoder-epoch-99-avg-1.onnx", "joiner-epoch-99-avg-1.int8.onnx", "tokens.txt")) { dir ->
+            assertNull(detect(dir))
+        }
+        // The right names, but the metadata says otherwise, or there is none.
+        withDir("x", listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
+            mapOf("encoder.int8.onnx" to "zipformer2")) { dir -> assertNull(detect(dir)) }
+        withDir("x", listOf("encoder.int8.onnx", "decoder.int8.onnx", "tokens.txt")) { dir -> assertNull(detect(dir)) }
+        withDir("x", listOf("tokens.txt", "README.md")) { dir -> assertNull(detect(dir)) }
+    }
+
+    @Test fun `no tokens means no model`() = withDir("sherpa-onnx-whisper-base", listOf("base-encoder.onnx", "base-decoder.onnx")) { dir ->
+        assertNull(detect(dir))
         assertFalse(LocalTranscriber.hasModelFiles(dir))
-    }
-
-    private fun withModel(vararg files: String, block: (File) -> Unit) {
-        val dir = Files.createTempDirectory("model").toFile()
-        try {
-            files.forEach { File(dir, it).writeText("x") }
-            block(dir)
-        } finally {
-            dir.deleteRecursively()
-        }
     }
 }

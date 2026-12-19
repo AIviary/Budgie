@@ -52,4 +52,13 @@ class WavWriterTest {
         ((buf[off + 1].toInt() and 0xFF) shl 8) or
         ((buf[off + 2].toInt() and 0xFF) shl 16) or
         ((buf[off + 3].toInt() and 0xFF) shl 24)
+
+    @Test fun `the upload body is the same file without building it in one array`() {
+        val pcm = ByteArray(1000) { it.toByte() }
+        val body = WavWriter.requestBody(pcm)
+        val written = okio.Buffer().also { body.writeTo(it) }.readByteArray()
+        assertArrayEquals(WavWriter.encode(pcm), written)
+        assertEquals(written.size.toLong(), body.contentLength())
+        assertEquals("audio/wav", body.contentType().toString())
+    }
 }

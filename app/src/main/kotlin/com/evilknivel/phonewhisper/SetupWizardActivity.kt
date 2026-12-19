@@ -1,7 +1,7 @@
 package com.evilknivel.phonewhisper
 
-import android.graphics.Typeface
 import android.Manifest
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
@@ -15,13 +15,16 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.core.app.ActivityCompat
+import androidx.core.content.edit
+import com.evilknivel.phonewhisper.Prefs.cleanupMode
+import com.evilknivel.phonewhisper.Prefs.modelName
+import com.evilknivel.phonewhisper.Prefs.useLocal
 import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.textfield.TextInputEditText
-import com.evilknivel.phonewhisper.Prefs.cleanupMode
 import java.util.Locale
 
 internal enum class SetupStep { WELCOME, MICROPHONE, MODE, LOCAL_MODEL, CLOUD, CLEANUP, ACCESSIBILITY, BACKGROUND, DONE }
@@ -71,7 +74,7 @@ class SetupWizardActivity : SettingsScreen() {
     /** Where the progress bar stood on the previous step, so it can move from there. */
     private var shownProgress = 0
 
-    private val useLocal get() = prefs().getBoolean("use_local", true)
+    private val useLocal get() = prefs().useLocal()
 
     private val downloadListener: (Model, DownloadState) -> Unit = { _, _ -> runOnUiThread { refresh() } }
 
@@ -145,7 +148,7 @@ class SetupWizardActivity : SettingsScreen() {
     private var shownStep: SetupStep? = null
 
     private fun finishSetup() {
-        prefs().edit().putBoolean(Prefs.SETUP_DONE, true).apply()
+        prefs().edit { putBoolean(Prefs.SETUP_DONE, true) }
         finish()
     }
 
@@ -261,7 +264,7 @@ class SetupWizardActivity : SettingsScreen() {
     }
 
     private fun setLocal(local: Boolean) {
-        prefs().edit().putBoolean("use_local", local).apply()
+        prefs().edit { putBoolean(Prefs.USE_LOCAL, local) }
         WhisperAccessibilityService.instance?.reloadModel()
     }
 
@@ -282,8 +285,8 @@ class SetupWizardActivity : SettingsScreen() {
             layoutParams = LinearLayout.LayoutParams(LP_MATCH, dp(4)).apply { topMargin = dp(8) }
         }
         val title = if (recommended) "${model.name} (recommended)" else model.name
-        val row = option(title, "", selected = { prefs().getString("model_name", "") == model.archive }) {
-            prefs().edit().putString("model_name", model.archive).apply()
+        val row = option(title, "", selected = { prefs().modelName() == model.archive }) {
+            prefs().edit { putString(Prefs.MODEL_NAME, model.archive) }
             if (ModelDownloader.isInstalled(this, model)) {
                 WhisperAccessibilityService.instance?.reloadModel()
             } else {
@@ -346,7 +349,7 @@ class SetupWizardActivity : SettingsScreen() {
                 else -> "Dictations are inserted as recognized"
             }
             addView(option(label, subtitle, selected = { prefs().cleanupMode() == mode }) {
-                prefs().edit().putString(Prefs.CLEANUP_MODE, mode).apply()
+                prefs().edit { putString(Prefs.CLEANUP_MODE, mode) }
                 // The provider and key fields below only matter with cleanup.
                 show(SetupStep.CLEANUP)
             })
@@ -417,7 +420,7 @@ class SetupWizardActivity : SettingsScreen() {
     private fun LinearLayout.providerOptions(task: CloudTask) {
         for (provider in task.providers) {
             addView(option(provider.label, "", selected = { prefs().cloudTarget(task).provider == provider }) {
-                prefs().edit().putString(task.providerPref, provider.prefValue).apply()
+                prefs().edit { putString(task.providerPref, provider.prefValue) }
                 show(step)
             })
         }
@@ -454,9 +457,14 @@ class SetupWizardActivity : SettingsScreen() {
     /** Store what was typed; returns false (stay on the step) while the provider isn't usable. */
     private fun saveCloud(task: CloudTask, quiet: Boolean = false): Boolean {
         val provider = prefs().cloudTarget(task).provider
+        val address = addressInput?.text?.toString()?.trim()
+        if (address != null && normalizeBaseUrl(address).startsWith("http://", ignoreCase = true)) {
+            toast(CLEARTEXT_ADDRESS_MESSAGE) // even when quiet: what was typed is not saved
+            return false
+        }
         val edit = prefs().edit()
         keyInput?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { edit.putString(provider.keyPref, it) }
-        addressInput?.text?.toString()?.trim()?.let { edit.putString(CUSTOM_BASE_URL_PREF, it) }
+        address?.let { edit.putString(CUSTOM_BASE_URL_PREF, it); requestLocalNetworkFor(it) }
         edit.apply()
         val target = prefs().cloudTarget(task)
         if (!target.isConfigured) {

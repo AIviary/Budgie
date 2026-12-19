@@ -74,6 +74,30 @@ class TranslationTest {
         assertEquals(-1, RadialMenu.hit(-100f, 0f, emptyList(), deadZone = 50f))
     }
 
+    @Test fun `hit ignores a thumb between or past the chips`() {
+        // Five chips on the left of a right-edge button: 40.5° apart, from top to bottom.
+        val angles = RadialMenu.angles(5, onRightEdge = true)
+        fun at(degrees: Double) = RadialMenu.hit(
+            (100 * cos(Math.toRadians(degrees))).toFloat(), (100 * sin(Math.toRadians(degrees))).toFloat(),
+            angles, deadZone = 50f,
+        )
+        assertEquals(2, at(180.0))
+        assertEquals(2, at(180.0 + 20.0))
+        assertEquals(3, at(180.0 - 21.0))
+        // The last chip sits 81° below the horizontal; straight down is still within half a step.
+        assertEquals(4, at(90.0))
+        // Past the end of the arc, towards the edge the button sits at: nothing.
+        assertEquals(-1, at(45.0))
+        assertEquals(-1, at(0.0))
+        assertEquals(-1, at(-45.0))
+    }
+
+    @Test fun `a single chip takes a quarter turn either side`() {
+        val angles = RadialMenu.angles(1, onRightEdge = false)
+        assertEquals(0, RadialMenu.hit(100f, 90f, angles, deadZone = 50f))
+        assertEquals(-1, RadialMenu.hit(0f, 100f, angles, deadZone = 50f))
+    }
+
     @Test fun `English-only Whisper cannot translate`() {
         fun config(encoder: String) = OfflineRecognizerConfig(
             modelConfig = OfflineModelConfig(whisper = OfflineWhisperModelConfig(encoder = encoder, decoder = "d"))

@@ -22,15 +22,13 @@ class TypingSignals {
     /** Set once the system gives the service input-method callbacks (Android 13+). */
     var hooksActive = false
 
-    private var input: ActiveInput? = null
+    /** Volatile: the service also reads [activeInputPackage] on its insert thread. */
+    @Volatile private var input: ActiveInput? = null
 
     private data class ActiveInput(val packageName: String?, val inputType: Int, val password: Boolean)
 
     /** Package of the app whose field has input, if any. */
     val activeInputPackage: String? get() = input?.packageName
-
-    /** The field with input is a password field. */
-    val activeInputIsPassword: Boolean get() = input?.password == true
 
     /** [password]: from the input type, or from the field itself where the caller knows more. */
     fun onStartInput(packageName: String?, inputType: Int, password: Boolean = InputTypes.isPassword(inputType)) {

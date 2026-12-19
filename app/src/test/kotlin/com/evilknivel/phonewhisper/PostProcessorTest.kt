@@ -99,7 +99,8 @@ class PostProcessorTest {
         val body = JSONObject(PostProcessor.anthropicRequestBody("um hello", "Clean it.", "claude-haiku-5-5"))
         assertEquals("claude-haiku-5-5", body.getString("model"))
         assertEquals(PostProcessor.ANTHROPIC_MAX_TOKENS, body.getInt("max_tokens"))
-        assertTrue(body.getString("system").startsWith("Clean it.\n\n"))
+        // The note first, so the prompt (and a translate instruction at its end) is read last.
+        assertEquals("${PostProcessor.TRANSCRIPT_NOTE}\n\nClean it.", body.getString("system"))
         assertTrue(body.getString("system").contains("<transcript>"))
         val message = body.getJSONArray("messages").getJSONObject(0)
         assertEquals("user", message.getString("role"))
@@ -224,5 +225,39 @@ class PostProcessorTest {
         assertEquals(8_000L, PostProcessor.callTimeoutMs(gemini, ""))
         assertEquals(18_000L, PostProcessor.callTimeoutMs(gemini, "x".repeat(1000)))
         assertNull(PostProcessor.callTimeoutMs(CloudTarget(CloudProvider.CUSTOM, "", "m", "https://pc/v1"), "x"))
+    }
+    private fun choice(message: String, finish: String = "stop") =
+        """{"choices": [{"index": 0, "message": $message, "finish_reason": "$finish"}]}"""
+
+    @Test fun `null content with a refusal is an error, never the text null`() {
+        val r = PostProcessor.parseResponse(choice("""{"role": "assistant", "content": null, "refusal": "I can't help with that."}"""))
+        assertNull(r.text)
+        assertEquals("The model declined: I can't help with that.", r.error)
+    }
+
+    @Test fun `null content cut off by the token limit is an error`() {
+        val r = PostProcessor.parseResponse(choice("""{"role": "assistant", "content": null}""", finish = "length"))
+        assertNull(r.text)
+        assertEquals("The cleaned text was cut off (too long)", r.error)
+    }
+
+    @Test fun `null content without a reason is an empty response`() {
+        val r = PostProcessor.parseResponse(choice("""{"role": "assistant", "content": null, "refusal": null}"""))
+        assertNull(r.text)
+        assertEquals("Empty response", r.error)
+    }
+
+    @Test fun `content as a list of parts is joined`() {
+        val r = PostProcessor.parseResponse(choice(
+            """{"role": "assistant", "content": [{"type": "text", "text": "Hello "}, {"type": "text", "text": "there."}]}"""
+        ))
+        assertEquals("Hello there.", r.text)
+        assertNull(r.error)
+    }
+
+    @Test fun `an error with a null message is still an error`() {
+        val r = PostProcessor.parseResponse("""{"error": {"message": null}}""")
+        assertNull(r.text)
+        assertEquals("API error", r.error)
     }
 }

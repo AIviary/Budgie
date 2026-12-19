@@ -1,12 +1,22 @@
 name: CI
 
+# Pushes to main, and pull requests: a branch with an open PR is built once, not once per event.
+# Changes to documentation alone don't need a build.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "LICENSE", ".env.example"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**", "LICENSE", ".env.example"]
 
 permissions:
   contents: read
+
+# A new push cancels the build still running for the same PR, or for main: the newer commit
+# includes the older one (a merge followed by its release commit, say).
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -20,8 +30,23 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          # The open-source cache (a wrapper over actions/cache), not the proprietary default.
-          cache-provider: basic
+          # Caching is done by actions/cache below. setup-gradle's open-source provider only
+          # restores an exact match of the build files, and every release changes
+          # app/build.gradle.kts, so it never restored anything.
+          cache-disabled: true
+      # Dependencies, the Gradle distribution and the build cache. A new entry per commit; the
+      # newest one with the same build files is restored, else the newest one of any.
+      - name: Restore Gradle cache
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}-${{ github.sha }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}-
+            gradle-${{ runner.os }}-
       - name: Install Android platform
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" > /dev/null
       - run: make jni-libs
@@ -40,7 +65,8 @@ jobs:
           else
             echo "Release signing secrets are absent; Gradle signs with the debug key."
           fi
-      - run: ./gradlew testDebugUnitTest assembleDebug assembleRelease
+      # The release build runs R8, which only fails here, not in a debug build.
+      - run: ./gradlew testDebugUnitTest assembleDebug assembleRelease lintDebug
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEYSTORE_PASSWORD || '' }}
           RELEASE_KEY_ALIAS: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_ALIAS || '' }}
@@ -55,3 +81,15 @@ jobs:
           name: budgie-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           retention-days: 7
+      # Stop the daemon first, so it isn't writing to the cache while it is packed.
+      - name: Stop Gradle daemon
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
+        run: ./gradlew --stop
+      - name: Save Gradle cache
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}

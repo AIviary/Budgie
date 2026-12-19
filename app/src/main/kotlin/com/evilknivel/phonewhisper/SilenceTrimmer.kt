@@ -10,7 +10,7 @@ import java.io.File
 /**
  * Cuts silence out of a recording with Silero VAD before it is transcribed: local models get less
  * audio to decode, cloud requests get smaller, and models can't invent text for silent stretches.
- * Speech keeps [PAD_S] of context on both sides, and segments are joined with a short pause.
+ * Speech keeps [Audio.PAD_S] of context on both sides, and segments are joined with [Audio.GAP_S].
  * Not thread-safe.
  */
 class SilenceTrimmer private constructor(private val vad: Vad) {
@@ -35,28 +35,27 @@ class SilenceTrimmer private constructor(private val vad: Vad) {
             segments += segment.start until segment.start + segment.samples.size
             vad.pop()
         }
-        val ranges = speechRanges(segments, samples.size, (PAD_S * SAMPLE_RATE).toInt())
+        val ranges = speechRanges(segments, samples.size, Audio.samples(Audio.PAD_S))
         if (ranges.isEmpty()) return null
-        return joinRanges(samples, ranges, (GAP_S * SAMPLE_RATE).toInt())
+        return joinRanges(samples, ranges, Audio.samples(Audio.GAP_S))
     }
 
     fun release() = vad.release()
 
     companion object {
         private const val TAG = "SilenceTrimmer"
-        private const val SAMPLE_RATE = 16000
         private const val WINDOW = 512
-        private const val PAD_S = 0.3f
-        private const val GAP_S = 0.2f
         private const val ASSET = "silero_vad.onnx"
+        private val copyLock = Any()
 
-        fun create(modelFile: File): SilenceTrimmer? = createVad(modelFile)?.let(::SilenceTrimmer)
+        fun create(modelFile: File?): SilenceTrimmer? = createVad(modelFile)?.let(::SilenceTrimmer)
 
         /**
-         * A Silero VAD with the app's settings. It reports a speech segment once a pause of
-         * [minSilence] seconds follows it, or after 30 s of speech without one.
+         * A Silero VAD with the app's settings, or null without [modelFile]. It reports a speech
+         * segment once a pause of [minSilence] seconds follows it. After 30 s of speech it gets
+         * stricter, so that shorter pauses end the segment.
          */
-        fun createVad(modelFile: File, minSilence: Float = 0.5f): Vad? = try {
+        fun createVad(modelFile: File?, minSilence: Float = 0.5f): Vad? = if (modelFile == null) null else try {
             val config = VadModelConfig(
                 sileroVadModelConfig = SileroVadModelConfig(
                     model = modelFile.absolutePath,
@@ -67,7 +66,7 @@ class SilenceTrimmer private constructor(private val vad: Vad) {
                     windowSize = WINDOW,
                     maxSpeechDuration = 30f,
                 ),
-                sampleRate = SAMPLE_RATE,
+                sampleRate = Audio.SAMPLE_RATE,
                 numThreads = 1,
             )
             Vad(assetManager = null, config = config)
@@ -76,14 +75,37 @@ class SilenceTrimmer private constructor(private val vad: Vad) {
             null
         }
 
-        /** The bundled Silero model, copied out of the APK once (the recognizer loads files by path). */
-        fun modelFile(ctx: Context): File {
-            val file = File(ctx.filesDir, "vad/$ASSET")
-            if (!file.exists()) {
-                file.parentFile?.mkdirs()
-                val tmp = File(file.parentFile, "$ASSET.tmp")
-                ctx.assets.open(ASSET).use { src -> tmp.outputStream().use { src.copyTo(it) } }
-                tmp.renameTo(file)
+        /**
+         * The bundled Silero model, copied out of the APK (the VAD loads files by path), or null if
+         * that failed. The copy is named after the install time, so an app update brings its own
+         * model, and older copies are deleted.
+         */
+        fun modelFile(ctx: Context): File? = synchronized(copyLock) {
+            try {
+                @Suppress("DEPRECATION")
+                val installed = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime
+                copyAsset(File(ctx.filesDir, "vad"), "silero_vad-$installed.onnx") { ctx.assets.open(ASSET) }
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not copy the VAD model: ${e.message}")
+                null
+            }
+        }
+
+        /**
+         * [dir]/[name], written from [open] unless it is already there. Written to a temporary
+         * file first and renamed, so a half-written copy is never used; other files are deleted.
+         */
+        internal fun copyAsset(dir: File, name: String, open: () -> java.io.InputStream): File {
+            val file = File(dir, name)
+            if (file.isFile) return file
+            if (!dir.isDirectory && !dir.mkdirs()) throw java.io.IOException("Cannot create $dir")
+            dir.listFiles()?.forEach { if (it.name != name) it.delete() }
+            val tmp = File(dir, "$name.tmp")
+            try {
+                open().use { src -> tmp.outputStream().use { src.copyTo(it) } }
+                if (!tmp.renameTo(file)) throw java.io.IOException("Cannot rename $tmp")
+            } finally {
+                tmp.delete()
             }
             return file
         }

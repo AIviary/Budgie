@@ -43,7 +43,6 @@ class TypingSignalsTest {
         assertFalse(t.isTyping(own))
         t.imeVisible = true
         assertFalse(t.isTyping(own))
-        assertTrue(t.activeInputIsPassword)
     }
 
     @Test fun `a field the caller knows is a password counts as one`() {

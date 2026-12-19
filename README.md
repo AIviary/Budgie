@@ -74,7 +74,8 @@ Budgie is not affiliated with Wispr.
 - **Tap**: dictate (red while recording). **Hold**: dictate with AI cleanup (purple while recording).
 - The budgie on the button sings along while you speak, bobs its head while it transcribes and flaps its wing a little during AI cleanup.
 - If transcription fails (no network, wrong key, no credit …), it turns **orange**: tap to retry the same recording (it then goes to the app you are in now), or tap the **✕** next to it to discard it. If a translation fails, the transcript is kept and a tap retries just the translation. A failed AI cleanup inserts the raw text instead.
-- Your thumb covers the button, so the app also tells you without looking: a **ring larger than the button** grows around it while you hold it (purple for AI cleanup, orange for discarding; it triggers after 0.8 s), and **different vibrations** mark a normal start (click), a start with AI cleanup (double pulse) and discarding (long buzz). Optionally the **screen edges glow** red or purple while recording (*Button & insertion → Glowing screen edge*).
+- Waiting too long for the text? **Hold** the button while it transcribes to stop waiting: the recording (or its transcript) is kept, orange, for a retry. If a server doesn't answer in time, Budgie stops waiting by itself.
+- Your thumb covers the button, so the app also tells you without looking: a **ring larger than the button** grows around it while you hold it (purple for AI cleanup, orange for discarding or for no longer waiting; it triggers after 0.8 s), and **different vibrations** mark a normal start (click), a start with AI cleanup (double pulse) and discarding (long buzz). Optionally the **screen edges glow** red or purple while recording (*Button & insertion → Glowing screen edge*).
 - Messages appear above your thumb, above the ring.
 - A **Quick Settings tile** (add *Budgie* in the notification shade's edit mode) opens the settings from anywhere; so does the ⚙ on the arc.
 - The screen doesn't time out while you dictate or the text is being transcribed. Turning it off yourself while recording cancels the recording.
@@ -133,7 +134,7 @@ On first launch a **setup assistant** explains the app and walks you through:
 
 You can skip it and set everything up yourself, or run it again under **More settings → Setup assistant**.
 
-The **Status** line at the top shows what is still missing, for example "Setup required: accessibility service". When it says "Ready", open any app with a text field and tap the button.
+The **status card** at the top shows what is still missing, for example "Setup needed" with "Missing: accessibility service". When it says "Ready", open any app with a text field and tap the button.
 
 ## Settings
 
@@ -143,7 +144,7 @@ The main screen holds status, setup, transcription (mode, your language, models 
 |---|---|
 | **API keys** | OpenAI, OpenRouter, Anthropic and Gemini keys; address and key of a custom server (https only). Keys are entered in a masked field that never shows the saved key and can't be screenshotted. |
 | **Button & insertion** | Show the button only while typing in a text field, or always; vibration; glowing screen edge while recording (off by default); keep the screen on while dictating (on by default); cancel on screen off |
-| **Advanced** | CPU threads for local models (default 4); free model memory when idle (never, 2–30 min, default 5); transcribe while you speak (default off); trim silence (default on); microphone source (speech recognition or standard microphone) |
+| **Advanced** | CPU threads for local models (default 4); free model memory when idle (never, 2–30 min, default 5); transcribe while you speak (default off); trim silence (default on); recording limit (off, 2–30 min, default 10; a warning 30 s before, then it stops and transcribes); microphone source (speech recognition or standard microphone) |
 
 At the very bottom, **About** shows the installed version.
 
@@ -158,7 +159,7 @@ At the very bottom, **About** shows the installed version.
 | Parakeet 0.6B | 671 MB | 25 European languages | Best quality |
 | Parakeet Ultra | 630 MB | 25 European languages | Most accurate |
 
-Tap a model to download it, tap it again to select it, and use ✕ to delete it. Parakeet detects the spoken language itself; Whisper uses the **Your language** setting. The English-only Whisper Base of earlier versions stays usable while installed but is no longer offered.
+Tap a model to download it (✕ cancels a download), tap it again to select it, and use the bin icon to delete it. Parakeet detects the spoken language itself; Whisper uses the **Your language** setting. The English-only Whisper Base of earlier versions stays usable while installed but is no longer offered.
 
 Most models are downloaded as individual files from Hugging Face (the sherpa-onnx mirrors and [mldecode/parakeet-ultra-onnx-int8](https://huggingface.co/mldecode/parakeet-ultra-onnx-int8)), pinned to a commit. Parakeet 110M comes from the sherpa-onnx release archive. Models live in app storage under `/data/data/io.github.oorgalorg.budgie/files/models/`.
 
@@ -328,6 +329,10 @@ Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol 
 9. **Version 1.4.5** (with JagerSprinkles): a cancelled dictation can no longer insert text later, the setup assistant no longer gets lost, and a model download can't start twice
 10. **Version 1.4.6** (with JagerSprinkles): the budgie moves visibly at a normal speaking voice, and fixes for the microphone thread, the idle model release and the button's touch handling
 11. **Version 1.4.7** (with JagerSprinkles): about half the size, lighter between dictations, and three memory options under Advanced
+12. **Version 1.4.8**: hold the button to stop waiting for a transcription, no more dictations stuck on "transcribing" when the connection drops, offline Whisper beyond 30 seconds, and no "null" from an empty cleanup answer
+13. **Version 1.5.0**: unknown model folders are refused instead of loaded wrongly, cleaner joins in live transcription (also for Chinese and Japanese), and fewer model reloads
+14. **Version 1.6.0**: a recording limit (default 10 minutes), text insertion that a slow app can't freeze, crash fixes, lighter cloud uploads, and model memory freed reliably after screen off and in deep sleep
+15. **Version 1.7.0**: targets Android 17; text no longer lands in the wrong field after you switch chats; downloads can be cancelled and leave nothing behind; TalkBack support; a steadier button on the lock screen and after rotation; https-only custom servers
 
 ## Support
 

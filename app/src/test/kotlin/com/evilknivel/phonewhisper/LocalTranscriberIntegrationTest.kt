@@ -86,6 +86,38 @@ class LocalTranscriberIntegrationTest {
         }
     }
 
+    /**
+     * Whisper reads at most 30 s at a time and sherpa-onnx drops the rest: about 70 s of speech
+     * must come through whole, with the recording's end. Runs the Whisper models that are in
+     * PHONE_WHISPER_MODELS_DIR.
+     */
+    @Test fun `Whisper transcribes recordings longer than 30 seconds`() {
+        val modelsDir = System.getenv("PHONE_WHISPER_MODELS_DIR")?.let(::File)
+        val wav = System.getenv("PHONE_WHISPER_TEST_WAV")?.let(::File)
+        assumeTrue(System.getenv("SHERPA_JNI_DIR") != null && modelsDir != null && wav != null)
+
+        val (raw, rate) = readWav(wav!!)
+        val speech = resampleTo16k(raw, rate)
+        val pause = FloatArray(16000)
+        var audio = FloatArray(0)
+        var repeats = 0
+        while (audio.size < 70 * 16000) { audio += speech + pause; repeats++ }
+        val models = MODEL_CATALOG.filter { it.name.startsWith("Whisper") && File(modelsDir, it.archive).isDirectory }
+        assumeTrue("no Whisper model in $modelsDir", models.isNotEmpty())
+        for (model in models) {
+            val transcriber = LocalTranscriber.create(File(modelsDir, model.archive), 2, "en")!!
+            try {
+                val text = transcriber.transcribe(audio, 16000)
+                println("${model.name} [${audio.size / 16000}s]: $text")
+                val count = Regex("your country", RegexOption.IGNORE_CASE).findAll(text.replace(",", "")).count()
+                // Two per repeat; cut after 30 s it would be under half of that.
+                assertTrue("${model.name}: $count of ${2 * repeats} in '$text'", count >= 2 * repeats - 2)
+            } finally {
+                transcriber.release()
+            }
+        }
+    }
+
     /** Speech, pause, speech, pause, speech: parts go out at the pauses while audio is still fed. */
     @Test fun `live segmenter transcribes in parts at pauses`() {
         val modelsDir = System.getenv("PHONE_WHISPER_MODELS_DIR")?.let(::File)
@@ -97,8 +129,11 @@ class LocalTranscriberIntegrationTest {
         val pause = FloatArray(16000)
         val audio = pause + speech + pause + speech + pause + speech + pause
 
-        val model = MODEL_CATALOG.first { it.name == "Parakeet 0.6B" }
-        val transcriber = LocalTranscriber.create(File(modelsDir, model.archive), 2)!!
+        // Parakeet 0.6B if it is there, else another Parakeet.
+        val model = MODEL_CATALOG.filter { it.name.startsWith("Parakeet") && File(modelsDir, it.archive).isDirectory }
+            .minByOrNull { if (it.name == "Parakeet 0.6B") 0 else 1 }
+        assumeTrue("no Parakeet model in $modelsDir", model != null)
+        val transcriber = LocalTranscriber.create(File(modelsDir, model!!.archive), 2)!!
         val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
         val vad = SilenceTrimmer.createVad(File("src/main/assets/silero_vad.onnx"), LiveSegmenter.PAUSE_S)!!
         try {
@@ -112,10 +147,12 @@ class LocalTranscriberIntegrationTest {
                 if (i < audio.size - 16000) partsWhileFeeding = segmenter.partCount
             }
             val result = segmenter.finish() as LiveSegmenter.Result.Text
-            println("Live: ${result.parts} parts (${partsWhileFeeding} before the end): ${result.text}")
+            println("Live (${model.name}): ${result.parts} parts (${partsWhileFeeding} before the end): ${result.text}")
             assertTrue("parts start before the recording ends", partsWhileFeeding >= 2)
             assertTrue("one part per phrase at least", result.parts >= 3)
             assertEquals(6, Regex("your country", RegexOption.IGNORE_CASE).findAll(result.text).count())
+            // Parts don't share audio, so no word comes out twice at a join.
+            assertNull(Regex("\\b(\\w+)\\W+\\1\\b", RegexOption.IGNORE_CASE).find(result.text)?.value)
         } finally {
             executor.shutdown()
             transcriber.release()
