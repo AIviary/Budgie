@@ -26,15 +26,6 @@ fun insertAtCaret(
     return Insertion(existing.replaceRange(start, maxOf(selectionStart, selectionEnd), insert), start + insert.length)
 }
 
-fun textAfterInsert(
-    current: String,
-    hint: String?,
-    showingHint: Boolean,
-    selectionStart: Int,
-    selectionEnd: Int,
-    insert: String,
-): String? = insertAtCaret(current, hint, showingHint, selectionStart, selectionEnd, insert)?.text
-
 /**
  * The app whose field gets the text must be the one the dictation started in. Unknown on either
  * side counts as the same app: then only the focused-field checks decide.

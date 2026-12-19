@@ -69,6 +69,26 @@ class ModelDownloaderTest {
         assertEquals(3L, progress)
     }
 
+    @Test fun `copyWithSha256 stops when cancelled`() {
+        assertThrows(DownloadCancelledException::class.java) {
+            ModelDownloader.copyWithSha256("abc".byteInputStream(), java.io.ByteArrayOutputStream(), isCancelled = { true })
+        }
+    }
+
+    @Test fun `extraction stops when cancelled`() {
+        withTempDir { tmp ->
+            val archive = File(tmp, "m.tar.bz2")
+            writeTarBz2(archive, mapOf("./a.txt" to "a", "./b.txt" to "b"))
+            var entries = 0
+            assertThrows(DownloadCancelledException::class.java) {
+                ModelDownloader.extractTarBz2(archive, File(tmp, "out")) {
+                    if (++entries > 1) throw DownloadCancelledException()
+                }
+            }
+            assertFalse(File(tmp, "out/b.txt").exists())
+        }
+    }
+
     @Test fun `rejects traversal into a sibling dir with the same prefix`() {
         withTempDir { tmp ->
             val archive = File(tmp, "evil.tar.bz2")

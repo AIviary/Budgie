@@ -29,7 +29,9 @@ class RadialMenuView(context: Context) : View(context) {
     val radius = RADIUS_DP * density
     private val chipRadius = CHIP_DP * density
 
-    private val chipPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val chipPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        setShadowLayer(3 * density, 0f, density, 0x40000000)
+    }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.DEFAULT_BOLD
@@ -45,7 +47,6 @@ class RadialMenuView(context: Context) : View(context) {
             val (dx, dy) = RadialMenu.position(angle, radius)
             val selected = i == highlighted
             chipPaint.color = if (selected) highlightColor else chipColor
-            chipPaint.setShadowLayer(3 * density, 0f, density, 0x40000000)
             textPaint.color = if (selected) 0xFFFFFFFF.toInt() else onChipColor
             val r = if (selected) chipRadius * 1.2f else chipRadius
             canvas.drawCircle(cx + dx, cy + dy, r, chipPaint)

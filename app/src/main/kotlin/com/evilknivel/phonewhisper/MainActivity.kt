@@ -1,10 +1,10 @@
 package com.evilknivel.phonewhisper
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -12,15 +12,19 @@ import android.view.Gravity
 import android.view.View
 import android.widget.*
 import androidx.core.app.ActivityCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.core.widget.doAfterTextChanged
+import com.evilknivel.phonewhisper.Prefs.cleanupMode
+import com.evilknivel.phonewhisper.Prefs.language
+import com.evilknivel.phonewhisper.Prefs.modelName
+import com.evilknivel.phonewhisper.Prefs.translationLanguages
+import com.evilknivel.phonewhisper.Prefs.useLocal
 import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.radiobutton.MaterialRadioButton
-import com.evilknivel.phonewhisper.Prefs.cleanupMode
-import com.evilknivel.phonewhisper.Prefs.language
-import com.evilknivel.phonewhisper.Prefs.translationLanguages
 
 /**
  * The main settings screen: status, setup, transcription (cloud or local models) and cleanup.
@@ -92,9 +96,9 @@ class MainActivity : SettingsScreen() {
             addView(sectionHeader("Transcription"))
             addView(toggleRow(
                 "Use cloud transcription", "OpenAI, OpenRouter or your own server", R.drawable.ic_sym_cloud,
-                get = { !prefs().getBoolean("use_local", true) },
+                get = { !prefs().useLocal() },
             ) { cloud ->
-                prefs().edit().putBoolean("use_local", !cloud).apply()
+                prefs().edit { putBoolean(Prefs.USE_LOCAL, !cloud) }
                 // Loads the local model, or frees it in cloud mode.
                 WhisperAccessibilityService.instance?.reloadModel()
             })
@@ -104,7 +108,7 @@ class MainActivity : SettingsScreen() {
                 R.drawable.ic_sym_language,
                 current = { prefs().language() },
                 // The service reloads a local Whisper model when this pref changes.
-                onPick = { prefs().edit().putString(Prefs.LANGUAGE, it).apply() },
+                onPick = { prefs().edit { putString(Prefs.LANGUAGE, it) } },
             ))
             addView(note(
                 "The language you speak. Used by Whisper and cloud transcription, and as the source when " +
@@ -142,7 +146,7 @@ class MainActivity : SettingsScreen() {
                 Prefs.CLEANUP_CHOICES,
                 R.drawable.ic_sym_auto_awesome,
                 current = { prefs().cleanupMode() },
-                onPick = { prefs().edit().putString(Prefs.CLEANUP_MODE, it).apply() },
+                onPick = { prefs().edit { putString(Prefs.CLEANUP_MODE, it) } },
             ))
             addView(note(
                 "A language model fixes punctuation, grammar and recognition errors. " +
@@ -179,18 +183,25 @@ class MainActivity : SettingsScreen() {
             addView(navRow("Button & insertion", "When the button shows, vibration, clipboard", ButtonSettingsActivity::class.java, R.drawable.ic_sym_touch_app))
             addView(navRow("Advanced", "CPU threads, memory, silence trimming, microphone", AdvancedSettingsActivity::class.java, R.drawable.ic_sym_tune))
             addView(settingsRow("About", "Budgie ${appVersion()} · based on evilknivel/phone-whisper", icon = R.drawable.ic_sym_info) {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL)))
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, REPO_URL.toUri()))
+                } catch (_: ActivityNotFoundException) {
+                    toast("No browser installed")
+                }
             })
         }
 
-        if (!hasPerm(Manifest.permission.RECORD_AUDIO)) {
+        Thread { ModelDownloader.pruneInstalled(applicationContext) }.start()
+        // Not again after a rotation or when the system recreates the screen: that would ask for the
+        // microphone twice, or start a second assistant on top of the first. On first run the
+        // assistant asks for the microphone in its own step.
+        if (savedInstanceState == null && !startSetupOnFirstRun() && !hasPerm(Manifest.permission.RECORD_AUDIO)) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
         }
-        Thread { ModelDownloader.pruneInstalled(applicationContext) }.start()
-        startSetupOnFirstRun()
     }
 
     override fun onResume() {
+        ensureModelSelected()
         ModelDownloader.addListener(downloadListener)
         // The service often connects a moment after we return from the accessibility settings.
         WhisperAccessibilityService.onRunningChanged = { refresh() }
@@ -209,17 +220,19 @@ class MainActivity : SettingsScreen() {
 
     /**
      * New installs start with the setup assistant. Installs that are already set up (from versions
-     * before the assistant) are marked done instead of being walked through it again.
+     * before the assistant) are marked done instead of being walked through it again. Returns true
+     * if the assistant was started.
      */
-    private fun startSetupOnFirstRun() {
-        if (prefs().getBoolean(Prefs.SETUP_DONE, false)) return
+    private fun startSetupOnFirstRun(): Boolean {
+        if (prefs().getBoolean(Prefs.SETUP_DONE, false)) return false
         // The service may connect a moment after this screen starts, so "switched on" is enough.
         val configured = accessibilityState() != AccessibilityState.OFF && (
-            if (prefs().getBoolean("use_local", true)) LocalTranscriber.availableModels(this).isNotEmpty()
+            if (prefs().useLocal()) LocalTranscriber.availableModels(this).isNotEmpty()
             else prefs().transcriptionTarget().isConfigured
         )
-        if (configured) prefs().edit().putBoolean(Prefs.SETUP_DONE, true).apply()
+        if (configured) prefs().edit { putBoolean(Prefs.SETUP_DONE, true) }
         else startActivity(Intent(this, SetupWizardActivity::class.java))
+        return !configured
     }
 
     /** Stored prompts that are old versions of a preset become the current preset. */
@@ -241,7 +254,7 @@ class MainActivity : SettingsScreen() {
             task.providers.map { it to it.label },
             R.drawable.ic_sym_dns,
             current = { prefs().cloudTarget(task).provider },
-            onPick = { prefs().edit().putString(task.providerPref, it.prefValue).apply() },
+            onPick = { prefs().edit { putString(task.providerPref, it.prefValue) } },
         )
 
     private fun modelRow(task: CloudTask, title: String) =
@@ -258,8 +271,9 @@ class MainActivity : SettingsScreen() {
         }
         val dlBtn = MaterialButton(this, null, MR.attr.materialIconButtonFilledTonalStyle).apply {
             setIconResource(R.drawable.ic_sym_download)
-            contentDescription = "Download ${model.name}"
-            setOnClickListener { onModelAction(model) }
+            setOnClickListener {
+                if (ModelDownloader.state(model) != null) ModelDownloader.cancel(model) else onModelAction(model)
+            }
         }
         val deleteBtn = MaterialButton(this, null, MR.attr.materialIconButtonStyle).apply {
             setIconResource(R.drawable.ic_sym_delete)
@@ -320,7 +334,7 @@ class MainActivity : SettingsScreen() {
     /** Download progress, also for downloads started before this screen was (re)created. */
     private fun onDownloadState(model: Model, state: DownloadState) {
         when (state) {
-            is DownloadState.Downloading, is DownloadState.Extracting -> refreshCard(model)
+            is DownloadState.Downloading, is DownloadState.Extracting, is DownloadState.Cancelled -> refreshCard(model)
             is DownloadState.Done -> selectModel(model.archive)
             is DownloadState.Error -> {
                 refreshCard(model)
@@ -337,26 +351,42 @@ class MainActivity : SettingsScreen() {
                 if (!ModelDownloader.delete(this, model)) {
                     toast("Could not delete ${model.name}")
                 }
-                if (prefs().getString("model_name", "") == model.archive) {
-                    prefs().edit().remove("model_name").apply()
+                if (prefs().modelName() == model.archive) {
+                    prefs().edit { remove(Prefs.MODEL_NAME) }
+                    ensureModelSelected(reload = false)
                 }
-                // refresh() picks another installed model; reload either way to free the deleted one.
-                refresh()
+                // Reload once either way: to free the deleted model, or to load the one picked instead.
                 WhisperAccessibilityService.instance?.reloadModel()
+                refresh()
             }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
+    /**
+     * If the selected model is not installed (deleted, never chosen), select the first installed
+     * one. Runs on resume and after a delete, not in [refresh], which runs after every change.
+     */
+    private fun ensureModelSelected(reload: Boolean = true) {
+        val installed = LocalTranscriber.availableModels(this)
+        if (prefs().modelName() in installed) return
+        val pick = MODEL_CATALOG.map { it.archive }.firstOrNull { it in installed } ?: installed.firstOrNull() ?: return
+        prefs().edit { putString(Prefs.MODEL_NAME, pick) }
+        if (reload) WhisperAccessibilityService.instance?.reloadModel()
+    }
+
     private fun selectModel(archive: String) {
-        prefs().edit().putString("model_name", archive).apply()
-        WhisperAccessibilityService.instance?.reloadModel()
+        // Already selected: loaded, or (after its download) reloaded by DownloadService.
+        if (prefs().modelName() != archive) {
+            prefs().edit { putString(Prefs.MODEL_NAME, archive) }
+            WhisperAccessibilityService.instance?.reloadModel()
+        }
         refresh()
     }
 
     private fun refreshCard(model: Model) {
         val views = modelRows[model.archive] ?: return
-        val active = prefs().getString("model_name", "") == model.archive
+        val active = prefs().modelName() == model.archive
         val installed = ModelDownloader.isInstalled(this, model)
         val download = ModelDownloader.state(model)
 
@@ -365,7 +395,9 @@ class MainActivity : SettingsScreen() {
         views.radio.visibility = if (installed) View.VISIBLE else View.GONE
         views.deleteBtn.visibility = if (installed && download == null) View.VISIBLE else View.GONE
         views.dlBtn.visibility = if (installed) View.GONE else View.VISIBLE
-        views.dlBtn.isEnabled = download == null
+        // While downloading, the button cancels the download.
+        views.dlBtn.setIconResource(if (download == null) R.drawable.ic_sym_download else R.drawable.ic_sym_close)
+        views.dlBtn.contentDescription = if (download == null) "Download ${model.name}" else "Cancel download of ${model.name}"
 
         when (download) {
             is DownloadState.Downloading -> {
@@ -407,7 +439,7 @@ class MainActivity : SettingsScreen() {
             "custom" -> customPrompt()
             else -> promptPresets().firstOrNull { it.key == key }?.prompt
         } ?: return
-        prefs().edit().putString("post_processing_prompt", prompt).apply()
+        prefs().edit { putString("post_processing_prompt", prompt) }
         refresh()
     }
 
@@ -427,7 +459,7 @@ class MainActivity : SettingsScreen() {
     override fun refresh() {
         val audio = hasPerm(Manifest.permission.RECORD_AUDIO)
         val acc = accessibilityState()
-        val useLocal = prefs().getBoolean("use_local", true)
+        val useLocal = prefs().useLocal()
         val cleanupMode = prefs().cleanupMode()
         // Only "always" makes cleanup part of every dictation; in "hold" mode a missing key just
         // means held dictations stay raw.
@@ -448,12 +480,6 @@ class MainActivity : SettingsScreen() {
         modelContainer.visibility = if (useLocal) View.VISIBLE else View.GONE
         cloudContainer.visibility = if (useLocal) View.GONE else View.VISIBLE
         promptContainer.visibility = if (cleanupMode != Prefs.CLEANUP_NEVER) View.VISIBLE else View.GONE
-
-        val cur = prefs().getString("model_name", "") ?: ""
-        if (cur !in installedModels) {
-            (MODEL_CATALOG.map { it.archive }.firstOrNull { it in installedModels } ?: installedModels.firstOrNull())
-                ?.let { prefs().edit().putString("model_name", it).apply(); WhisperAccessibilityService.instance?.reloadModel() }
-        }
 
         val missing = missingSetup(audio, acc, useLocal, installedModels.isNotEmpty(), transTarget, usePostProcessing, ppTarget)
         val ready = missing.isEmpty()
@@ -515,6 +541,8 @@ class MainActivity : SettingsScreen() {
 
         val onModels: (List<String>?, String?) -> Unit = { models, error ->
             runOnUiThread {
+                // The list can arrive after the screen (and its dialog) is gone.
+                if (isDestroyed) return@runOnUiThread
                 if (!models.isNullOrEmpty()) {
                     allModels = models
                     status.visibility = View.GONE
@@ -539,11 +567,11 @@ class MainActivity : SettingsScreen() {
             .setView(dialogContent(field, status).apply { addView(list) })
             .setPositiveButton("Save") { _, _ ->
                 val model = input.text.toString().trim().ifBlank { default }
-                prefs().edit().putString(prefKey, model).apply()
+                prefs().edit { putString(prefKey, model) }
                 refresh()
             }
             .setNeutralButton("Default") { _, _ ->
-                prefs().edit().remove(prefKey).apply()
+                prefs().edit { remove(prefKey) }
                 refresh()
             }
             .setNegativeButton("Cancel", null)
@@ -568,7 +596,7 @@ class MainActivity : SettingsScreen() {
             )
             .setView(dialogContent(field))
             .setPositiveButton("Save") { _, _ ->
-                prefs().edit().putString(Prefs.VOCABULARY, input.text.toString().trim()).apply()
+                prefs().edit { putString(Prefs.VOCABULARY, input.text.toString().trim()) }
                 refresh()
             }
             .setNegativeButton("Cancel", null)

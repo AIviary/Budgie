@@ -30,9 +30,6 @@ class TypingSignals {
     /** Package of the app whose field has input, if any. */
     val activeInputPackage: String? get() = input?.packageName
 
-    /** The field with input is a password field. */
-    val activeInputIsPassword: Boolean get() = input?.password == true
-
     /** [password]: from the input type, or from the field itself where the caller knows more. */
     fun onStartInput(packageName: String?, inputType: Int, password: Boolean = InputTypes.isPassword(inputType)) {
         input = ActiveInput(packageName, inputType, password)

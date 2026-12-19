@@ -32,8 +32,44 @@ data class CloudTarget(
 ) {
     /** A custom server may run without a key; the hosted providers need one. */
     val keyRequired get() = provider != CloudProvider.CUSTOM
-    val isConfigured get() = baseUrl.isNotBlank() && (!keyRequired || apiKey.isNotBlank())
+    /** A plain-http custom address: Android refuses it (`usesCleartextTraffic="false"`). */
+    val usesCleartext get() = baseUrl.startsWith("http://", ignoreCase = true)
+    val isConfigured get() = missingSetup == null
+
+    /** What is still missing before requests can be sent, in words for "Set the … in Budgie"; null when ready. */
+    val missingSetup: String? get() = when {
+        baseUrl.isBlank() -> "custom API address"
+        usesCleartext -> "https address for the custom server"
+        keyRequired && apiKey.isBlank() -> "${provider.label} API key"
+        else -> null
+    }
 }
+
+/**
+ * Whether a custom server address points into the local network, which apps targeting Android 17
+ * may only reach with `ACCESS_LOCAL_NETWORK`: a private, link-local or Tailscale (100.64/10) IP,
+ * a name without a dot, or a local or Tailscale name. A public name that resolves to a home IP
+ * isn't recognised; the network error says so then.
+ */
+fun looksLikeLocalNetwork(baseUrl: String): Boolean {
+    val host = baseUrl.substringAfter("://").substringBefore('/').let { authority ->
+        if (authority.startsWith("[")) authority.substringAfter('[').substringBefore(']')
+        else authority.substringBefore(':')
+    }.lowercase()
+    if (host.isEmpty() || host == "localhost") return false
+    if (':' in host) return host.startsWith("fe8") || host.startsWith("fe9") || host.startsWith("fea") ||
+        host.startsWith("feb") || host.startsWith("fc") || host.startsWith("fd")
+    val ip = host.split('.').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 4 && host.all { c -> c.isDigit() || c == '.' } }
+    if (ip != null) {
+        val (a, b) = ip
+        return a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168) || (a == 169 && b == 254) ||
+            (a == 100 && b in 64..127)
+    }
+    return '.' !in host || listOf(".local", ".lan", ".home", ".home.arpa", ".internal", ".ts.net").any { host.endsWith(it) }
+}
+
+/** Shown when a plain-http custom address is entered; requests to it would be refused. */
+const val CLEARTEXT_ADDRESS_MESSAGE = "Use an https address: Android blocks plain http"
 
 fun defaultBaseUrl(provider: CloudProvider) = when (provider) {
     CloudProvider.OPENAI -> "https://api.openai.com/v1"
@@ -43,9 +79,10 @@ fun defaultBaseUrl(provider: CloudProvider) = when (provider) {
 }
 
 /**
- * Normalize a user-entered custom API address to a base URL. Accepts a host (`http://pc:8000`),
- * a `/v1` base, or a full `/audio/transcriptions` or `/chat/completions` endpoint.
- * Returns "" for blank input.
+ * Normalize a user-entered custom API address to a base URL. Accepts a host (`pc.example.com:8000`;
+ * https is added when no scheme is given), a `/v1` base, or a full `/audio/transcriptions` or
+ * `/chat/completions` endpoint. An http:// address is kept as entered, so [CloudTarget.usesCleartext]
+ * can report it. Returns "" for blank input.
  */
 fun normalizeBaseUrl(raw: String): String {
     var url = raw.trim().trimEnd('/')

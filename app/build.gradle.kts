@@ -13,8 +13,8 @@ android {
         // later commits from evilknivel/phone-whisper still merge.
         applicationId = "io.github.oorgalorg.budgie"
         minSdk = 30
-        targetSdk = 36
-        // 20 was 1.5.0-beta.1; the next release must be higher to install over it.
+        targetSdk = 37
+        // Must grow with every release, or the APK won't install over the previous one.
         versionCode = 31
         versionName = "1.6.0"
 
@@ -75,11 +75,15 @@ kotlin {
 
 dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
-    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
+    // Used directly (OnBackPressedCallback, the title bar's CoordinatorLayout), so declared, not
+    // left to come in through appcompat and material; same versions those bring.
+    implementation("androidx.activity:activity:1.8.0")
+    implementation("androidx.coordinatorlayout:coordinatorlayout:1.1.0")
     implementation("com.google.android.material:material:1.14.0")
     implementation("org.apache.commons:commons-compress:1.28.0")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20260814")
+    testImplementation("org.json:json:20261213")
 }

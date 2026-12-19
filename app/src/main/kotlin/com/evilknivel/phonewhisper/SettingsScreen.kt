@@ -1,5 +1,6 @@
 package com.evilknivel.phonewhisper
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -8,6 +9,7 @@ import android.content.res.ColorStateList
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.os.Bundle
 import android.text.TextUtils
 import android.util.TypedValue
@@ -23,8 +25,10 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
@@ -291,10 +295,15 @@ abstract class SettingsScreen : AppCompatActivity() {
     protected fun LinearLayout.textColumn(): LinearLayout = findViewWithTag("text")
 
     /** A boolean pref as a switch row; [onChange] runs after the pref is written. */
+    /**
+     * A switch for the boolean pref [key]. [read] is its accessor in [Prefs] (`{ haptics() }`), so
+     * the default lives in one place and the switch can't show another one than the service uses.
+     */
     protected fun switchRow(
-        title: String, subtitle: String, key: String, default: Boolean, icon: Int? = null, onChange: (Boolean) -> Unit = {}
-    ): LinearLayout = toggleRow(title, subtitle, icon, get = { prefs().getBoolean(key, default) }) {
-        prefs().edit().putBoolean(key, it).apply()
+        title: String, subtitle: String, key: String, read: SharedPreferences.() -> Boolean, icon: Int? = null,
+        onChange: (Boolean) -> Unit = {},
+    ): LinearLayout = toggleRow(title, subtitle, icon, get = { prefs().read() }) {
+        prefs().edit { putBoolean(key, it) }
         onChange(it)
     }
 
@@ -386,7 +395,6 @@ abstract class SettingsScreen : AppCompatActivity() {
         isAccessibilityHeading = true
     }
 
-    /** An outlined Material text field; [field] is the editable part. */
     /**
      * An outlined text field. [label] is the floating label; an example goes in [placeholder],
      * shown once the label has moved up (an EditText hint would be drawn over the label).
@@ -469,6 +477,16 @@ abstract class SettingsScreen : AppCompatActivity() {
 
     protected fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     protected fun hasPerm(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Android 17 blocks connections into the local network without `ACCESS_LOCAL_NETWORK`. Asked
+     * for when a custom server address that looks local is saved, not before anyone needs it.
+     */
+    protected fun requestLocalNetworkFor(rawAddress: String) {
+        if (Build.VERSION.SDK_INT < 37 || !looksLikeLocalNetwork(normalizeBaseUrl(rawAddress))) return
+        if (hasPerm(Manifest.permission.ACCESS_LOCAL_NETWORK)) return
+        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_LOCAL_NETWORK), 3)
+    }
     protected fun attrColor(attr: Int): Int = MaterialColors.getColor(this, attr, 0)
     private fun attrSize(attr: Int): Int {
         val value = TypedValue()

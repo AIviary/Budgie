@@ -99,7 +99,8 @@ class PostProcessorTest {
         val body = JSONObject(PostProcessor.anthropicRequestBody("um hello", "Clean it.", "claude-haiku-5-5"))
         assertEquals("claude-haiku-5-5", body.getString("model"))
         assertEquals(PostProcessor.ANTHROPIC_MAX_TOKENS, body.getInt("max_tokens"))
-        assertTrue(body.getString("system").startsWith("Clean it.\n\n"))
+        // The note first, so the prompt (and a translate instruction at its end) is read last.
+        assertEquals("${PostProcessor.TRANSCRIPT_NOTE}\n\nClean it.", body.getString("system"))
         assertTrue(body.getString("system").contains("<transcript>"))
         val message = body.getJSONArray("messages").getJSONObject(0)
         assertEquals("user", message.getString("role"))

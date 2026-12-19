@@ -2,8 +2,6 @@ package com.evilknivel.phonewhisper
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.InputMethod
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.AlarmManager
 import android.app.KeyguardManager
@@ -22,6 +20,8 @@ import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.hardware.display.DisplayManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -37,7 +37,9 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.text.InputType
 import android.util.Log
+import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -52,6 +54,11 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.accessibility.AccessibilityViewCommand
+import androidx.core.view.isVisible
 import com.evilknivel.phonewhisper.Prefs.buttonPosition
 import com.evilknivel.phonewhisper.Prefs.cancelOnScreenOff
 import com.evilknivel.phonewhisper.Prefs.cleanupMode
@@ -65,12 +72,14 @@ import com.evilknivel.phonewhisper.Prefs.lazyModelLoad
 import com.evilknivel.phonewhisper.Prefs.liveTranscription
 import com.evilknivel.phonewhisper.Prefs.maxRecordingMinutes
 import com.evilknivel.phonewhisper.Prefs.micSource
+import com.evilknivel.phonewhisper.Prefs.modelName
 import com.evilknivel.phonewhisper.Prefs.numThreads
 import com.evilknivel.phonewhisper.Prefs.overlayKeyboardOnly
 import com.evilknivel.phonewhisper.Prefs.putButtonPosition
 import com.evilknivel.phonewhisper.Prefs.releaseOnScreenOff
 import com.evilknivel.phonewhisper.Prefs.translationLanguages
 import com.evilknivel.phonewhisper.Prefs.trimSilence
+import com.evilknivel.phonewhisper.Prefs.useLocal
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.CompletableFuture
@@ -98,10 +107,13 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val PAD_DP = 8
         private const val MARGIN_DP = 8
         private const val TAP_THRESHOLD_DP = 10
-        private const val RING_DP = 56
+        /** The window of the button: the button plus room for its shadow. */
+        private const val BUTTON_WINDOW_DP = 56
         private const val FEEDBACK_GAP_DP = 8
         private const val HOLD_RING_DP = 128
         private const val DISCARD_DP = 36
+        /** The window of the ✕: 48 dp, the minimum touch target, around the 36 dp circle. */
+        private const val DISCARD_TOUCH_DP = 48
         /** Taps are shorter than this, so the hold ring doesn't flash on every tap. */
         private const val HOLD_RING_DELAY_MS = 150L
         /**
@@ -176,7 +188,8 @@ class WhisperAccessibilityService : AccessibilityService() {
     private var holdRingFading = false
     private var discardView: TextView? = null
     private var discardParams: WindowManager.LayoutParams? = null
-    private var edgeGlow: EdgeGlowView? = null
+    /** One per screen edge; see [EdgeGlowView]. */
+    private var edgeGlows: List<EdgeGlowView> = emptyList()
 
     /**
      * Owns one audio capture; the reader thread releases [recorder] in its finally block. The live
@@ -224,7 +237,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     private var captureSession: CaptureSession? = null
-    private var edgeGlowParams: WindowManager.LayoutParams? = null
+    private var edgeGlowParams: List<WindowManager.LayoutParams> = emptyList()
     /** Tracks satellite overlay windows currently attached to WindowManager. */
     private val attachedWindows = HashSet<View>()
     private val handler = Handler(Looper.getMainLooper())
@@ -347,6 +360,9 @@ class WhisperAccessibilityService : AccessibilityService() {
                     if (prefs().releaseOnScreenOff()) handler.post { releaseIdleResources(REASON_SCREEN_OFF) }
                     requestEvaluate()
                 }
+                // With a lock delay the keyguard engages after SCREEN_OFF; check again when the
+                // screen comes back, or "always" mode (which follows no events) shows the button on it.
+                Intent.ACTION_SCREEN_ON -> requestEvaluate()
                 // Keyboard and focus events around unlocking can arrive while still locked.
                 Intent.ACTION_USER_PRESENT -> handler.post { imeDirty = true; requestEvaluate() }
                 ACTION_IDLE_RELEASE -> idleRelease.run()
@@ -370,19 +386,22 @@ class WhisperAccessibilityService : AccessibilityService() {
      * at the side in landscape) and display cutouts. The button and its messages stay inside it,
      * so they never cover the system's back, home and recents buttons.
      */
-    private val safeArea: Rect
-        get() {
-            val metrics = (getSystemService(WINDOW_SERVICE) as WindowManager).currentWindowMetrics
-            val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
-                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
-            )
-            return Rect(metrics.bounds).apply {
-                left += insets.left; top += insets.top; right -= insets.right; bottom -= insets.bottom
-            }
-        }
+    private val safeArea: Rect get() = screenLayout().safe
 
-    private fun isLandscape(): Boolean =
-        (getSystemService(WINDOW_SERVICE) as WindowManager).currentWindowMetrics.bounds.let { it.width() > it.height() }
+    /** [safe]: see [safeArea]. One read of the window metrics (an IPC) gives both. */
+    private class ScreenLayout(val safe: Rect, val landscape: Boolean)
+
+    private fun screenLayout(): ScreenLayout {
+        val metrics = windowManager().currentWindowMetrics
+        val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
+            WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+        )
+        val bounds = metrics.bounds
+        val safe = Rect(bounds).apply {
+            left += insets.left; top += insets.top; right -= insets.right; bottom -= insets.bottom
+        }
+        return ScreenLayout(safe, bounds.width() > bounds.height())
+    }
 
     /** Overlay windows are placed in screen coordinates, the same ones [safeArea] uses. */
     private fun WindowManager.LayoutParams.inScreenCoordinates() = apply {
@@ -400,13 +419,16 @@ class WhisperAccessibilityService : AccessibilityService() {
             this, screenReceiver,
             IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_USER_PRESENT)
                 addAction(ACTION_IDLE_RELEASE)
             },
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         prefs().registerOnSharedPreferenceChangeListener(prefsListener)
-        if (prefs().getBoolean("use_local", true) && !prefs().lazyModelLoad()) reloadModel()
+        densityDpi = resources.configuration.densityDpi
+        getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, handler)
+        if (prefs().useLocal() && !prefs().lazyModelLoad()) reloadModel()
     }
 
     /**
@@ -471,6 +493,12 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        // Display size changed: every window size was computed in dp, so build the overlay anew.
+        if (newConfig.densityDpi != densityDpi) {
+            densityDpi = newConfig.densityDpi
+            handler.post { rebuildOverlay() }
+            return
+        }
         // Window metrics are updated after the configuration callback.
         handler.post {
             // Dark mode or a new wallpaper changes the colors.
@@ -495,6 +523,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         handler.removeCallbacksAndMessages(null)
         prefs().unregisterOnSharedPreferenceChangeListener(prefsListener)
         try { unregisterReceiver(screenReceiver) } catch (_: IllegalArgumentException) {}
+        getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
         dismissArc()
         releaseRecorder()?.cancelSegmenter()
         removeOverlay()
@@ -508,6 +537,34 @@ class WhisperAccessibilityService : AccessibilityService() {
         } catch (_: RejectedExecutionException) {}
         modelExecutor.shutdown()
         super.onDestroy()
+    }
+
+    private var densityDpi = 0
+
+    private fun rebuildOverlay() {
+        if (destroyed || overlayView == null) return
+        dismissArc()
+        removeOverlay()
+        colors = OverlayColors.from(this)
+        showOverlay()
+    }
+
+    /**
+     * A 180° turn (landscape to the other landscape) changes no configuration, but moves the
+     * navigation bar and the cutout to the other side.
+     */
+    private var displayRotation = -1
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) {}
+        override fun onDisplayRemoved(displayId: Int) {}
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId != Display.DEFAULT_DISPLAY) return
+            val rotation = getSystemService(DisplayManager::class.java).getDisplay(displayId)?.rotation ?: return
+            if (rotation == displayRotation) return
+            displayRotation = rotation
+            // The window metrics follow the rotation a moment later.
+            handler.post { if (!destroyed) placeOverlay() }
+        }
     }
 
     // --- Local model ---
@@ -556,7 +613,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             try {
                 if (destroyed) return@submitModelTask
                 if (replace) unloadModel()
-                if (!destroyed && localTranscriber == null && prefs().getBoolean("use_local", true)) {
+                if (!destroyed && localTranscriber == null && prefs().useLocal()) {
                     val loaded = loadSelectedModel()
                     if (destroyed) { loaded?.release(); return@submitModelTask }
                     synchronized(transcriberLock) { localTranscriber = loaded }
@@ -606,7 +663,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     private fun loadSelectedModel(): LocalTranscriber? {
         val available = LocalTranscriber.availableModels(this)
-        val selected = prefs().getString("model_name", "").orEmpty()
+        val selected = prefs().modelName()
         val name = selected.takeIf { it in available } ?: available.firstOrNull() ?: return null
         val attempt = Triple(name, prefs().numThreads(), prefs().language())
         if (attempt == failedLoad) return null
@@ -695,7 +752,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun showOverlay() {
         val wm = windowManager()
         val buttonSize = (BTN_DP * dp).toInt()
-        val ringSize = (RING_DP * dp).toInt()
+        val ringSize = (BUTTON_WINDOW_DP * dp).toInt()
         val pad = (PAD_DP * dp).toInt()
 
         val img = ImageView(this).apply {
@@ -737,15 +794,26 @@ class WhisperAccessibilityService : AccessibilityService() {
         // The long press fires while the finger is still down, so holding gives immediate feedback.
         var longPressed = false
         var dragged = false
-        val longPress = Runnable { longPressed = true; onLongPress() }
+        // What the press started on: if a transcription ends while the finger is down, the press
+        // was meant for the old state and does nothing (no new recording, no arc).
+        var pressState = State.IDLE
+        // Read once per press: the window metrics are an IPC, too slow for every move.
+        var screen = ScreenLayout(Rect(), false)
+        val longPress = Runnable {
+            if (state != pressState) { stopHoldRing(); return@Runnable }
+            longPressed = true
+            onLongPress()
+        }
 
         overlay.setOnTouchListener { v, ev ->
-            when (ev.action) {
+            when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = params.x; startY = params.y
                     touchX = ev.rawX; touchY = ev.rawY
                     longPressed = false
                     dragged = false
+                    pressState = state
+                    screen = screenLayout()
                     handler.postDelayed(longPress, HOLD_MS)
                     startHoldRing()
                     true
@@ -758,11 +826,12 @@ class WhisperAccessibilityService : AccessibilityService() {
                         stopHoldRing()
                     }
                     if (longPressed) {
-                        trackArc(ev.rawX - touchX, ev.rawY - touchY)
+                        // From the button's center, where the arc is drawn, not from where the thumb landed.
+                        trackArc(ev.rawX - (params.x + ringSize / 2f), ev.rawY - (params.y + ringSize / 2f))
                         return@setOnTouchListener true
                     }
                     if (dragged) {
-                        val safe = safeArea
+                        val safe = screen.safe
                         params.x = startX + (ev.rawX - touchX).toInt()
                         params.y = (startY + (ev.rawY - touchY).toInt()).coerceIn(safe.top, maxOf(safe.top, safe.bottom - ringSize))
                         wm.updateViewLayout(v, params)
@@ -772,28 +841,32 @@ class WhisperAccessibilityService : AccessibilityService() {
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val up = ev.actionMasked == MotionEvent.ACTION_UP
                     handler.removeCallbacks(longPress)
                     stopHoldRing()
                     if (longPressed) {
-                        releaseArc(if (ev.action == MotionEvent.ACTION_UP) radialMenu?.highlighted ?: -1 else -1)
-                    } else if (dragged && ev.action == MotionEvent.ACTION_CANCEL) {
+                        releaseArc(if (up) radialMenu?.highlighted ?: -1 else -1)
+                    } else if (dragged && !up) {
                         placeOverlay()
                     } else if (dragged) {
-                        val safe = safeArea
+                        val safe = screen.safe
                         val position = Prefs.ButtonPosition(
                             rightEdge = params.x + ringSize / 2 > safe.centerX(),
                             yFraction = (params.y + ringSize / 2f - safe.top) / maxOf(1, safe.height()),
                         )
-                        prefs().edit().putButtonPosition(isLandscape(), position).apply()
+                        prefs().edit { putButtonPosition(screen.landscape, position) }
                         placeOverlay()
-                    } else if (ev.action == MotionEvent.ACTION_UP) {
-                        onTap()
+                    } else if (up && state == pressState) {
+                        v.performClick()
                     }
                     true
                 }
                 else -> false
             }
         }
+        // performClick above, and TalkBack's double tap, both arrive here.
+        overlay.setOnClickListener { onTap() }
+        overlay.setOnLongClickListener { onAccessibilityLongClick(); true }
 
         val feedback = TextView(this).apply {
             textSize = 14f
@@ -840,7 +913,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             ringSize, ringSize, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, untouchable, PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.START }.inScreenCoordinates()
 
-        val discardSize = (DISCARD_DP * dp).toInt()
+        val discardSize = (DISCARD_TOUCH_DP * dp).toInt()
         val discard = TextView(this).apply {
             text = "✕"
             textSize = 16f
@@ -856,16 +929,25 @@ class WhisperAccessibilityService : AccessibilityService() {
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.START }.inScreenCoordinates()
 
-        val glow = EdgeGlowView(this).apply { visibility = View.GONE }
-        val glowParams = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            untouchable or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            setFitInsetsTypes(0)
+        val thickness = (EdgeGlowView.THICKNESS_DP * dp).toInt()
+        val full = WindowManager.LayoutParams.MATCH_PARENT
+        val glows = EdgeGlowView.Edge.entries.map { EdgeGlowView(this, it).apply { visibility = View.GONE } }
+        val glowParams = glows.map { glow ->
+            val horizontal = glow.edge == EdgeGlowView.Edge.TOP || glow.edge == EdgeGlowView.Edge.BOTTOM
+            WindowManager.LayoutParams(
+                if (horizontal) full else thickness, if (horizontal) thickness else full,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                untouchable or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = when (glow.edge) {
+                    EdgeGlowView.Edge.TOP, EdgeGlowView.Edge.LEFT -> Gravity.TOP or Gravity.START
+                    EdgeGlowView.Edge.BOTTOM -> Gravity.BOTTOM or Gravity.START
+                    EdgeGlowView.Edge.RIGHT -> Gravity.TOP or Gravity.END
+                }
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                setFitInsetsTypes(0)
+            }
         }
 
         val menuSize = (RadialMenuView.SIZE_DP * dp).toInt()
@@ -879,7 +961,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
         holdRing = ring; holdRingParams = ringParams
         discardView = discard; discardParams = discardLp
-        edgeGlow = glow; edgeGlowParams = glowParams
+        edgeGlows = glows; edgeGlowParams = glowParams
         radialMenu = menu; radialParams = menuParams
         positionSatellites()
     }
@@ -887,7 +969,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Center the hold ring on the button and put the discard button on its inner side. */
     private fun positionSatellites() {
         val bubble = layoutParams ?: return
-        val buttonSize = (RING_DP * dp).toInt()
+        val buttonSize = (BUTTON_WINDOW_DP * dp).toInt()
         val cx = bubble.x + buttonSize / 2
         val cy = bubble.y + buttonSize / 2
         for (p in listOfNotNull(holdRingParams, radialParams)) {
@@ -895,7 +977,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             p.y = cy - p.height / 2
         }
         discardParams?.let { p ->
-            val gap = (4 * dp).toInt()
+            // The circle sits 6 dp inside its window, so the windows can touch.
+            val gap = 0
             p.x = if (onRightEdge) bubble.x - p.width - gap else bubble.x + buttonSize + gap
             p.y = cy - p.height / 2
         }
@@ -926,25 +1009,28 @@ class WhisperAccessibilityService : AccessibilityService() {
             State.RETRY, State.TRANSCRIBING -> COLOR_RETRY
             else -> return
         }
-        val total = HOLD_MS
         holdRingAnimator?.cancel()
         ring.animate().cancel()
         holdRingFading = false
         ring.visibility = View.GONE
         ring.alpha = 1f
+        // A handler delay, not the animator's start delay: cancelling an animator during its start
+        // delay still runs onAnimationStart, which added the ring's window for every short tap.
+        handler.removeCallbacks(showHoldRing)
+        handler.postDelayed(showHoldRing, HOLD_RING_DELAY_MS)
+    }
+
+    private val showHoldRing = Runnable {
+        val ring = holdRing ?: return@Runnable
+        val params = holdRingParams ?: return@Runnable
+        positionSatellites()
+        ring.progress = 0f
+        ring.alpha = 1f
+        ring.visibility = View.VISIBLE
+        if (!attachWindow(ring, params)) updateAttachedLayout(ring, params)
         holdRingAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            startDelay = HOLD_RING_DELAY_MS
-            duration = (total - HOLD_RING_DELAY_MS).coerceAtLeast(100)
+            duration = (HOLD_MS - HOLD_RING_DELAY_MS).coerceAtLeast(100)
             addUpdateListener { ring.progress = it.animatedValue as Float }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationStart(animation: Animator) {
-                    positionSatellites()
-                    ring.progress = 0f
-                    ring.alpha = 1f
-                    ring.visibility = View.VISIBLE
-                    if (!attachWindow(ring, params)) updateAttachedLayout(ring, params)
-                }
-            })
             start()
         }
     }
@@ -956,7 +1042,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         if ((params.flags and flag != 0) == on) return
         params.flags = if (on) params.flags or flag else params.flags and flag.inv()
-        (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, params)
+        windowManager().updateViewLayout(view, params)
     }
 
     /** Attach the discard window while visible and detach it when hidden. */
@@ -977,6 +1063,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Hide the ring; after a completed hold it stays full for a moment as confirmation. */
     private fun stopHoldRing() {
+        handler.removeCallbacks(showHoldRing)
         val ring = holdRing ?: return
         holdRingAnimator?.cancel()
         holdRingAnimator = null
@@ -1016,9 +1103,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         )
         if (show) {
             handler.removeCallbacks(hideAfterGrace)
-        } else if (view.visibility == View.VISIBLE && !graceOver) {
-            handler.removeCallbacks(hideAfterGrace)
-            handler.postDelayed(hideAfterGrace, HIDE_GRACE_MS)
+        } else if (view.isVisible && !graceOver) {
+            // Started once: re-posting on every event could put the hide off for as long as events come.
+            if (!handler.hasCallbacks(hideAfterGrace)) handler.postDelayed(hideAfterGrace, HIDE_GRACE_MS)
             return
         }
         val visibility = if (show) View.VISIBLE else View.GONE
@@ -1026,7 +1113,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             view.visibility = visibility
             params.flags = if (show) params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
                 else params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, params)
+            windowManager().updateViewLayout(view, params)
         }
     }
 
@@ -1041,14 +1128,14 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Before Android 13 there are no input-method hooks: the focused field stands in for them. */
     private fun updateLegacyFocus() {
-        val focus = try { findFocus(AccessibilityNodeInfo.FOCUS_INPUT) } catch (_: Exception) { null }
+        val focus = focusedField()
         if (focus != null && focus.isEditable) {
-            val inputType = focus.inputType.takeIf { it != android.text.InputType.TYPE_NULL }
-                ?: android.text.InputType.TYPE_CLASS_TEXT
+            val inputType = focus.inputType.takeIf { it != InputType.TYPE_NULL } ?: InputType.TYPE_CLASS_TEXT
             typing.onStartInput(focus.packageName?.toString(), inputType, focus.isPassword || InputTypes.isPassword(inputType))
         } else {
             typing.onFinishInput()
         }
+        recycleNode(focus)
     }
 
     private fun isLocked() = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
@@ -1064,9 +1151,10 @@ class WhisperAccessibilityService : AccessibilityService() {
      * stored per orientation (see [Prefs.buttonPosition]).
      */
     private fun positionOverlay(params: WindowManager.LayoutParams) {
-        prefs().buttonPosition(isLandscape()).let { onRightEdge = it.rightEdge; yFraction = it.yFraction }
-        val safe = safeArea
-        val ringSize = (RING_DP * dp).toInt()
+        val screen = screenLayout()
+        prefs().buttonPosition(screen.landscape).let { onRightEdge = it.rightEdge; yFraction = it.yFraction }
+        val safe = screen.safe
+        val ringSize = (BUTTON_WINDOW_DP * dp).toInt()
         val margin = (MARGIN_DP * dp).toInt()
         params.x = if (onRightEdge) safe.right - ringSize - margin else safe.left + margin
         params.y = (safe.top + yFraction * safe.height() - ringSize / 2f).toInt()
@@ -1077,7 +1165,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val view = overlayView ?: return
         val params = layoutParams ?: return
         positionOverlay(params)
-        (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, params)
+        windowManager().updateViewLayout(view, params)
         updateFeedbackPosition()
         updateSatellitePositions()
     }
@@ -1102,14 +1190,14 @@ class WhisperAccessibilityService : AccessibilityService() {
         holdRing?.animate()?.cancel()
         radialMenu?.animate()?.cancel()
         holdRingFading = false
-        listOf(feedbackView, holdRing, radialMenu, discardView, edgeGlow).forEach(::detachWindow)
+        (listOf(feedbackView, holdRing, radialMenu, discardView) + edgeGlows).forEach(::detachWindow)
         attachedWindows.clear()
         feedbackView = null
         holdRing = null; holdRingParams = null
         radialMenu = null; radialParams = null
         languageBadge = null
         discardView = null; discardParams = null
-        edgeGlow = null; edgeGlowParams = null
+        edgeGlows = emptyList(); edgeGlowParams = emptyList()
         button = null
         budgie = null
         layoutParams = null
@@ -1120,7 +1208,10 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun applyColors() {
         feedbackView?.apply { background = pill(colors.bubble); setTextColor(colors.onBubble) }
         languageBadge?.apply { background = pill(colors.bubble); setTextColor(colors.onBubble) }
-        discardView?.apply { background = circle(colors.bubble); setTextColor(colors.onBubble) }
+        discardView?.apply {
+            background = InsetDrawable(circle(colors.bubble), ((DISCARD_TOUCH_DP - DISCARD_DP) / 2 * dp).toInt())
+            setTextColor(colors.onBubble)
+        }
         radialMenu?.apply {
             chipColor = colors.chip
             onChipColor = colors.onChip
@@ -1155,7 +1246,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             View.MeasureSpec.makeMeasureSpec(safe.width() - 2 * margin, View.MeasureSpec.AT_MOST),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         )
-        val buttonCenterY = bubbleParams.y + (RING_DP * dp).toInt() / 2
+        val buttonCenterY = bubbleParams.y + (BUTTON_WINDOW_DP * dp).toInt() / 2
         val ringRadius = (HOLD_RING_DP * dp).toInt() / 2
         val gap = (FEEDBACK_GAP_DP * dp).toInt()
         val above = buttonCenterY - ringRadius - gap - view.measuredHeight
@@ -1222,6 +1313,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private fun applyAppearance() {
         val img = button ?: return
+        overlayView?.let(::describeForAccessibility)
         val (color, icon) = when (state) {
             State.IDLE -> colors.button to R.drawable.ic_budgie
             State.RECORDING -> (if (cleanupThisDictation) COLOR_RECORDING_CLEANUP else COLOR_RECORDING) to null
@@ -1255,14 +1347,14 @@ class WhisperAccessibilityService : AccessibilityService() {
             visibility = if (target != null && state != State.IDLE) View.VISIBLE else View.GONE
             text = target?.uppercase().orEmpty()
         }
-        setDiscardVisible(state == State.RETRY && overlayView?.visibility == View.VISIBLE)
+        setDiscardVisible(state == State.RETRY && overlayView?.isVisible == true)
         val showGlow = state == State.RECORDING && prefs().edgeGlow()
-        edgeGlow?.let { glow ->
+        edgeGlows.forEachIndexed { i, glow ->
             if (showGlow) {
                 glow.setColor(if (cleanupThisDictation) COLOR_RECORDING_CLEANUP else COLOR_RECORDING)
                 glow.setLevel(0f)
                 glow.visibility = View.VISIBLE
-                edgeGlowParams?.let { attachWindow(glow, it) }
+                edgeGlowParams.getOrNull(i)?.let { attachWindow(glow, it) }
             } else {
                 glow.visibility = View.GONE
                 glow.setLevel(0f)
@@ -1300,6 +1392,46 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * TalkBack's double tap and hold. There is no thumb to pick from the arc, so from IDLE it
+     * starts a dictation like a hold would, without the arc.
+     */
+    private fun onAccessibilityLongClick() {
+        if (state == State.IDLE) startRecording(cleanup = prefs().cleanupMode() != Prefs.CLEANUP_NEVER, held = true)
+        else onLongPress()
+    }
+
+    /** What TalkBack reads for the button and offers as its tap and hold actions in each state. */
+    private fun describeForAccessibility(view: View) {
+        val cleanupOnHold = prefs().cleanupMode() != Prefs.CLEANUP_NEVER
+        view.contentDescription = when (state) {
+            State.IDLE -> "Budgie dictation"
+            State.RECORDING -> "Budgie, recording"
+            State.TRANSCRIBING -> "Budgie, transcribing"
+            State.RETRY -> "Budgie, transcription failed"
+        }
+        val click = when (state) {
+            State.IDLE -> "start dictation"
+            State.RECORDING -> "stop and transcribe"
+            State.TRANSCRIBING -> null
+            State.RETRY -> "retry"
+        }
+        val longClick = when (state) {
+            State.IDLE -> if (cleanupOnHold) "dictate with AI cleanup" else null
+            State.RECORDING -> null
+            State.TRANSCRIBING -> "stop waiting"
+            State.RETRY -> "discard the recording"
+        }
+        ViewCompat.replaceAccessibilityAction(
+            view, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK, click,
+            click?.let { AccessibilityViewCommand { _, _ -> onTap(); true } },
+        )
+        ViewCompat.replaceAccessibilityAction(
+            view, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK, longClick,
+            longClick?.let { AccessibilityViewCommand { _, _ -> onAccessibilityLongClick(); true } },
+        )
+    }
+
     // --- Arc of choices around the held button ---
 
     /**
@@ -1321,7 +1453,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         val bubble = layoutParams ?: return
         val safe = safeArea
-        val cy = bubble.y + (RING_DP * dp) / 2
+        val cy = bubble.y + (BUTTON_WINDOW_DP * dp) / 2
         val reach = menu.radius + RadialMenuView.CHIP_DP * dp
         val tilt = RadialMenu.tilt(roomAbove = cy - safe.top, roomBelow = safe.bottom - cy, reach = reach)
         menu.angles = RadialMenu.angles(arcChoices.size, onRightEdge, tilt)
@@ -1337,7 +1469,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Highlight the chip under the thumb; ([dx], [dy]) is its offset from where the hold started. */
     private fun trackArc(dx: Float, dy: Float) {
-        val menu = radialMenu?.takeIf { it.visibility == View.VISIBLE } ?: return
+        val menu = radialMenu?.takeIf { it.isVisible } ?: return
         val index = RadialMenu.hit(dx, dy, menu.angles, deadZone = menu.radius * 0.5f)
         if (index != menu.highlighted) {
             menu.highlighted = index
@@ -1348,7 +1480,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Hide the radial menu and clear its choices. Returns the prior choices if it was visible. */
     private fun dismissArc(): List<ArcChoice>? {
         val menu = radialMenu
-        val wasVisible = menu?.visibility == View.VISIBLE
+        val wasVisible = menu?.isVisible == true
         menu?.animate()?.cancel()
         menu?.visibility = View.GONE
         detachWindow(menu)
@@ -1456,6 +1588,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         cleanupThisDictation = cleanup
         translateTo = null
         targetPackage = currentInputPackage()
+        captureTargetField()
         val sessionId = advanceSession()
         enter(State.RECORDING, sessionId)
         vibrate(if (held && cleanup) Haptic.CLEANUP else Haptic.CLICK)
@@ -1466,7 +1599,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
 
         // Load the local model while the user speaks if it was released for inactivity.
-        if (prefs().getBoolean("use_local", true)) ensureModelLoaded()
+        if (prefs().useLocal()) ensureModelLoaded()
 
         try {
             session.thread = thread(name = "Budgie:recorder") {
@@ -1485,7 +1618,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                                 handler.post {
                                     if (isSessionActive(sessionId)) {
                                         budgie?.setLevel(level)
-                                        edgeGlow?.setLevel(level)
+                                        edgeGlows.forEach { it.setLevel(level) }
                                     }
                                 }
                             }
@@ -1529,7 +1662,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Local dictations with silence trimming are transcribed in parts while recording, unless that is switched off. */
     private fun wantsLiveSegmenter(): Boolean =
-        prefs().getBoolean("use_local", true) && prefs().trimSilence() && prefs().liveTranscription()
+        prefs().useLocal() && prefs().trimSilence() && prefs().liveTranscription()
 
     /**
      * Runs on a thread of its own. A part whose dictation was cancelled or discarded meanwhile is
@@ -1645,6 +1778,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         setPending(sessionId, payload)
         // A retry is tapped where the text should go now.
         targetPackage = currentInputPackage()
+        captureTargetField()
         when (payload) {
             is RetryPayload.Text -> {
                 enter(State.TRANSCRIBING, sessionId)
@@ -1667,7 +1801,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun transcribe(pcm: ByteArray, trim: Boolean, sessionId: Long) {
         if (!isSessionActive(sessionId)) return
         val useWhisper = whisperTranslates()
-        val useLocal = prefs().getBoolean("use_local", true)
+        val useLocal = prefs().useLocal()
         if (!trim && !useWhisper && !useLocal) {
             transcribeApi(pcm, FloatArray(0), trimmed = false, sessionId = sessionId)
             return
@@ -1764,8 +1898,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private fun transcribeApi(pcm: ByteArray, samples: FloatArray, trimmed: Boolean, sessionId: Long) {
         val target = prefs().transcriptionTarget()
-        if (!target.isConfigured) {
-            val missing = if (target.baseUrl.isBlank()) "custom API address" else "${target.provider.label} API key"
+        target.missingSetup?.let { missing ->
             fail(pcm, "Set the $missing in Budgie", sessionId); return
         }
 
@@ -1857,7 +1990,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                 deliver(cleaned, sessionId)
             } else {
                 // The dictation still lands; a cleanup that fails shouldn't cost the text.
-                val reason = ErrorMessages.cloud(result.error, null)
+                val reason = ErrorMessages.cloud(result.error, result.statusCode)
                 deliver(text, sessionId, feedback = "AI cleanup failed ($reason). Raw text inserted.")
             }
         }
@@ -1882,7 +2015,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             if (result.text != null && result.text.isNotBlank()) {
                 deliver(result.text, sessionId)
             } else {
-                failPostProcessing(text, "Translation failed: ${ErrorMessages.cloud(result.error, null)}", sessionId)
+                failPostProcessing(text, "Translation failed: ${ErrorMessages.cloud(result.error, result.statusCode)}", sessionId)
             }
         }
     }
@@ -1986,17 +2119,10 @@ class WhisperAccessibilityService : AccessibilityService() {
         typing.activeInputPackage ?: try { rootInActiveWindow?.packageName?.toString() } catch (_: Exception) { null }
 
     /**
-     * Any thread. Insert [text] into the focused field and end the dictation, in this order:
-     * 1. Android 13+: commit it through the input connection the system gives the service, like a
-     *    keyboard does ([commitViaInputMethod]). Formatting, cursor and undo stay intact. A one-way
-     *    call, so it runs on the main thread.
-     * 2. Write it at the caret with `ACTION_SET_TEXT`, only where the caret is known, and read the
-     *    field back to confirm ([setTextAtCaret]).
-     * 3. Copy it to the clipboard and paste.
-     * Steps 2 and 3 wait for the target app to answer, so they run on [insertHandler]: an app whose
-     * UI thread hangs can't freeze the button. Never into a password field, never into an app other
-     * than the one the dictation started in (then it is only copied), and never into an unfocused
-     * field. [feedback] replaces the default message after a successful insert.
+     * Any thread. Insert [text] into the focused field and end the dictation. [insert] runs on
+     * [insertHandler]: finding the field and writing to it wait for the target app, so an app whose
+     * UI thread hangs can't freeze the button. [feedback] replaces the default message after a
+     * successful insert.
      */
     private fun deliver(text: String, sessionId: Long, feedback: String? = null) {
         runOnMain {
@@ -2007,11 +2133,6 @@ class WhisperAccessibilityService : AccessibilityService() {
             activeCall = null
             watchdog?.let(handler::removeCallbacks)
             watchdog = null
-            if (commitViaInputMethod(text)) {
-                reportInsert(InsertResult.COMMITTED, feedback)
-                finish(sessionId = sessionId)
-                return@runOnMain
-            }
             insertHandler().post {
                 val method = try {
                     insert(text)
@@ -2038,7 +2159,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             InsertResult.PASTED -> feedback ?: "Pasted (also on the clipboard)"
             InsertResult.OTHER_APP -> "You switched apps — copied to clipboard"
             InsertResult.NO_FIELD -> "No text field focused — copied to clipboard"
-            InsertResult.PASSWORD -> "Not typed into a password field — copied to clipboard"
+            InsertResult.PASSWORD -> "Not typed into a password field"
+            InsertResult.FIELD_CHANGED -> "You switched to another field — copied to clipboard"
             InsertResult.UNCONFIRMED -> "Couldn't confirm the text went in — also copied to clipboard"
             InsertResult.FAILED -> "Could not insert — copied to clipboard"
         }
@@ -2047,21 +2169,54 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private enum class InsertResult(val inserted: Boolean) {
         COMMITTED(true), SET_TEXT(true), PASTED(true),
-        OTHER_APP(false), NO_FIELD(false), PASSWORD(false), UNCONFIRMED(false), FAILED(false),
+        OTHER_APP(false), FIELD_CHANGED(false), NO_FIELD(false), PASSWORD(false), UNCONFIRMED(false), FAILED(false),
     }
 
-    /** On [insertHandler]: steps 2 and 3 of [deliver]. */
+    /**
+     * The input-focused field when the dictation started (or a retry was tapped). Read and written
+     * on [insertHandler] only, so the capture always comes before the insert that checks it.
+     */
+    private var targetField: AccessibilityNodeInfo? = null
+
+    private fun captureTargetField() {
+        insertHandler().post { targetField = focusedField() }
+    }
+
+    private fun focusedField(): AccessibilityNodeInfo? =
+        try { findFocus(AccessibilityNodeInfo.FOCUS_INPUT) } catch (_: Exception) { null }
+
+    /**
+     * On [insertHandler]. In this order:
+     * 1. The text goes only to the app the dictation started in, and only to the same field: two
+     *    nodes are equal only when they are the same view in the same window, so moving to another
+     *    chat of the same app (a new screen, a new field) only copies the text.
+     * 2. Android 13+: commit it through the input connection the system gives the service, like a
+     *    keyboard does ([commitViaInputMethod]). Formatting, cursor and undo stay intact.
+     * 3. Write it at the caret with `ACTION_SET_TEXT`, only where the caret is known, and read the
+     *    field back to confirm ([setTextAtCaret]).
+     * 4. Copy it to the clipboard and paste.
+     * Never into a password field, and never onto the clipboard for one either.
+     */
     private fun insert(text: String): InsertResult {
         if (!sameTargetApp(targetPackage, currentInputPackage())) {
             copyToClipboard(text); return InsertResult.OTHER_APP
         }
+        val started = targetField
+        val now = focusedField()
+        // Nothing focused now (or the app didn't answer) is no proof of a change: the steps below check.
+        if (started != null && now != null && started != now) {
+            if (isPasswordNode(now)) return InsertResult.PASSWORD
+            copyToClipboard(text); return InsertResult.FIELD_CHANGED
+        }
+        if (commitViaInputMethod(text)) return InsertResult.COMMITTED
 
         val all = findInjectionCandidates()
         Log.i(TAG, "Focused text fields: ${all.size}")
-        val candidates = all.filterNot { it.isPassword }
+        val candidates = all.filterNot(::isPasswordNode)
         if (candidates.isEmpty()) {
+            if (all.isNotEmpty()) return InsertResult.PASSWORD
             copyToClipboard(text)
-            return if (all.isEmpty()) InsertResult.NO_FIELD else InsertResult.PASSWORD
+            return InsertResult.NO_FIELD
         }
         for (node in candidates) {
             when (setTextAtCaret(node, text)) {
@@ -2076,6 +2231,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /**
+     * On [insertHandler]; the connection's calls are one-way, so any thread will do.
      * Android 13+: type [text] like a keyboard through the input connection of the field that has
      * input. The system wraps the commit in a batch edit and finishes any half-typed word first.
      * The call reports nothing back, so it counts as done once the checks before it pass: the field
@@ -2118,8 +2274,17 @@ class WhisperAccessibilityService : AccessibilityService() {
             rootInActiveWindow?.let { add(it) }
             windows?.filter { it.isActive || it.isFocused }?.forEach { window -> window.root?.let { add(it) } }
         }
-        return roots.mapNotNull { root -> root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf(::isTextTarget) }
+        return roots.mapNotNull { root -> root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT).also { recycleNode(root) }?.takeIf(::isTextTarget) }
             .distinct().sortedByDescending(::candidateScore)
+    }
+
+    /** The node says so, or its input type does (some apps only set the latter). */
+    private fun isPasswordNode(node: AccessibilityNodeInfo) = node.isPassword || InputTypes.isPassword(node.inputType)
+
+    /** Before Android 13 nodes come from a pool and should go back; since 13 this does nothing. */
+    private fun recycleNode(node: AccessibilityNodeInfo?) {
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < 33) node?.recycle()
     }
 
     private fun isTextTarget(node: AccessibilityNodeInfo): Boolean {

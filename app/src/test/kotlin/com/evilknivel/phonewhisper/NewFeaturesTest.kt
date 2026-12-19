@@ -23,11 +23,11 @@ class CustomServerTest {
     @Test fun `custom target uses the address and needs no key`() {
         val prefs = FakePrefs(
             "transcription_provider" to "custom",
-            CUSTOM_BASE_URL_PREF to "http://pc:8000",
+            CUSTOM_BASE_URL_PREF to "pc.example.com:8000",
             "custom_transcription_model" to "Systran/faster-whisper-small",
         )
         val target = prefs.transcriptionTarget()
-        assertEquals("http://pc:8000/v1", target.baseUrl)
+        assertEquals("https://pc.example.com:8000/v1", target.baseUrl)
         assertEquals("Systran/faster-whisper-small", target.model)
         assertTrue(target.isConfigured)
         assertFalse(FakePrefs("transcription_provider" to "custom").transcriptionTarget().isConfigured)
@@ -37,6 +37,37 @@ class CustomServerTest {
                 FakePrefs("transcription_provider" to "custom").transcriptionTarget(), false,
                 FakePrefs().postProcessingTarget())
         )
+    }
+
+    @Test fun `a plain http custom address is not configured`() {
+        // Android refuses cleartext requests, so the address would only fail later with a vague error.
+        val target = FakePrefs("transcription_provider" to "custom", CUSTOM_BASE_URL_PREF to "http://pc:8000")
+            .transcriptionTarget()
+        assertTrue(target.usesCleartext)
+        assertFalse(target.isConfigured)
+        assertEquals("https address for the custom server", target.missingSetup)
+        assertEquals(
+            "Plain http is blocked: use an https address",
+            ErrorMessages.cloud("CLEARTEXT communication to pc not permitted by network security policy", null),
+        )
+    }
+
+    @Test fun `local network addresses are recognised`() {
+        for (local in listOf(
+            "https://192.168.1.10:8000/v1", "https://10.0.0.2/v1", "https://172.20.1.1/v1", "https://169.254.3.4/v1",
+            "https://100.101.102.103:8443/v1", "https://pc:8000/v1", "https://pc.local/v1", "https://box.tail1234.ts.net/v1",
+            "https://[fd12::1]:8000/v1", "https://[fe80::1]/v1",
+        )) assertTrue(local, looksLikeLocalNetwork(local))
+        for (public in listOf(
+            "https://api.groq.com/openai/v1", "https://172.32.0.1/v1", "https://100.128.0.1/v1", "https://8.8.8.8/v1",
+            "https://localhost:8000/v1", "", "https://[2001:db8::1]/v1",
+        )) assertFalse(public, looksLikeLocalNetwork(public))
+        assertTrue(ErrorMessages.cloud("connect failed: EPERM (Operation not permitted)", null).startsWith("Local network access"))
+    }
+
+    @Test fun `cleanup errors keep their status code`() {
+        assertEquals("API key rejected", ErrorMessages.cloud("Something odd", 401))
+        assertEquals(401, PostProcessor.Result(null, "Something odd", 401).statusCode)
     }
 
     @Test fun `custom model list is not filtered`() {
@@ -66,20 +97,20 @@ class ErrorMessagesTest {
 
 class InsertTextTest {
     @Test fun `inserts at the caret and replaces a selection`() {
-        assertEquals("Hello big world", textAfterInsert("Hello world", null, false, 6, 6, "big "))
-        assertEquals("Hello there", textAfterInsert("Hello world", null, false, 6, 11, "there"))
+        assertEquals("Hello big world", insertAtCaret("Hello world", null, false, 6, 6, "big ")?.text)
+        assertEquals("Hello there", insertAtCaret("Hello world", null, false, 6, 11, "there")?.text)
     }
 
     @Test fun `placeholder counts as empty`() {
-        assertEquals("hi", textAfterInsert("Message", "Message", false, -1, -1, "hi"))
-        assertEquals("hi", textAfterInsert("Type here", null, true, 0, 0, "hi"))
-        assertEquals("hi", textAfterInsert("", null, false, -1, -1, "hi"))
+        assertEquals("hi", insertAtCaret("Message", "Message", false, -1, -1, "hi")?.text)
+        assertEquals("hi", insertAtCaret("Type here", null, true, 0, 0, "hi")?.text)
+        assertEquals("hi", insertAtCaret("", null, false, -1, -1, "hi")?.text)
     }
 
     @Test fun `unknown caret in a non-empty field means paste instead`() {
         // Telegram reports its placeholder as text without hint info; guessing would keep it.
-        assertNull(textAfterInsert("Message", null, false, -1, -1, "hi"))
-        assertNull(textAfterInsert("abc", null, false, 5, 5, "hi"))
+        assertNull(insertAtCaret("Message", null, false, -1, -1, "hi")?.text)
+        assertNull(insertAtCaret("abc", null, false, 5, 5, "hi")?.text)
     }
 
     @Test fun `caret goes after the inserted text`() {

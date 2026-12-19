@@ -5,11 +5,16 @@ import android.content.SharedPreferences
 
 /**
  * Keys and defaults of the settings that MainActivity's sub-pages edit and the service reads.
- * The older keys (`use_local`, `model_name`, providers, models, API keys, prompts) are still
+ * The cloud keys (providers, models, API keys) are in [CloudProvider]; the prompts are still
  * spelled out where they are used.
  */
 object Prefs {
     const val FILE = "phonewhisper"
+
+    /** Transcribe on the phone (true) or with a cloud provider. */
+    const val USE_LOCAL = "use_local"
+    /** The selected local model: its catalog `archive`, or a folder pushed with `make push-model`. */
+    const val MODEL_NAME = "model_name"
 
     /** Your words and names, one per line: `Term = heard1, heard2`. See [Vocabulary]. */
     const val VOCABULARY = "vocabulary"
@@ -101,6 +106,8 @@ object Prefs {
 
     fun SharedPreferences.translationLanguages() = Translation.parse(getString(TRANSLATION_LANGUAGES, null))
 
+    fun SharedPreferences.useLocal() = getBoolean(USE_LOCAL, true)
+    fun SharedPreferences.modelName() = getString(MODEL_NAME, "").orEmpty()
     fun SharedPreferences.language() = getString(LANGUAGE, "").orEmpty()
     fun SharedPreferences.overlayKeyboardOnly() = getString(OVERLAY_MODE, OVERLAY_KEYBOARD) == OVERLAY_KEYBOARD
     fun SharedPreferences.cancelOnScreenOff() = getBoolean(CANCEL_ON_SCREEN_OFF, true)

@@ -2,6 +2,37 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## Unreleased
+
+### Added
+- Downloads can be cancelled: the download button turns into ✕ while a model downloads, and the notification has a Cancel button. A cancelled download leaves nothing behind.
+- TalkBack reads what the button does in each state, and offers its tap and hold as actions; holding it from TalkBack starts a dictation with AI cleanup.
+- Budgie's entry in the accessibility settings has a settings link that opens the app.
+
+### Changed
+- If you switch to another text field (another chat, say) while Budgie transcribes, the text is copied to the clipboard instead of typed into the wrong field. Budgie never types into a password field, and doesn't put text meant for one on the clipboard either.
+- The translation arc picks a language only when your thumb is on or near its chip; between or past the chips, nothing is picked.
+- The glowing screen edge uses four thin windows along the edges instead of one over the whole screen.
+- The ✕ next to an orange button is easier to hit.
+- The singing budgie redraws at 30 frames a second, which spares the battery on fast screens.
+- A plain http:// address for a custom server is refused when you save it: Android blocks unencrypted connections, which used to show up only as a vague error at the first dictation. Use https.
+- Errors from AI cleanup and translation get the same clear messages as transcription errors (for example "API key rejected").
+- The instruction that tells the cleanup model where the transcript is now comes before your prompt, so a translation request is the last thing the model reads.
+- The accessibility explanation and the privacy policy now say that Budgie reads the text of the field it types into, in memory only, to place the text and check it arrived.
+
+### Fixed
+- In "always" mode the button no longer shows on the lock screen for a moment after the screen turns on.
+- Turning the phone upside down (180°) or changing the display size puts the button back in the right place.
+- A model you picked in the setup assistant before its download finished is loaded as soon as it is installed.
+- A download that was stopped (the phone restarted, Android closed Budgie) no longer leaves hundreds of MB behind; they are cleaned up the next time Budgie opens.
+- Very long downloads keep the phone awake past the first hour, and Android's daily limit for background downloads ends them cleanly.
+- Rotating the phone during the first start no longer opens a second setup assistant or asks for the microphone twice, and the first start no longer asks for the microphone before the assistant does.
+- About no longer closes Budgie on a phone without a browser.
+- A tap on the button that started while it changed state (a recording ending by itself, say) is ignored instead of acting on the new state.
+
+### Android 17
+- Budgie now targets Android 17. When you save a custom server address on your home network (a private or Tailscale address, or a name like `pc.local`), Android 17 asks whether Budgie may use the local network; without it the server can't be reached, and the error says where to allow it.
+
 ## 1.6.0 – 2026-12-19
 
 ### Added

@@ -6,6 +6,7 @@ import android.text.InputType
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
+import androidx.core.content.edit
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /** API keys of the hosted providers, and the address and key of a custom OpenAI-compatible server. */
@@ -76,13 +77,13 @@ class ApiKeysActivity : SettingsScreen() {
             .setView(dialogContent(field))
             .setPositiveButton("Save") { _, _ ->
                 val key = input.text.toString().trim()
-                if (key.isNotEmpty()) prefs().edit().putString(provider.keyPref, key).apply()
+                if (key.isNotEmpty()) prefs().edit { putString(provider.keyPref, key) }
                 refresh()
             }
             .setNegativeButton("Cancel", null)
         if (saved.isNotBlank()) {
             builder.setNeutralButton("Remove") { _, _ ->
-                prefs().edit().remove(provider.keyPref).apply()
+                prefs().edit { remove(provider.keyPref) }
                 refresh()
             }
         }
@@ -104,7 +105,13 @@ class ApiKeysActivity : SettingsScreen() {
             .setMessage("An https host, a /v1 base URL, or a full /audio/transcriptions URL. Plain http is blocked.")
             .setView(dialogContent(field))
             .setPositiveButton("Save") { _, _ ->
-                prefs().edit().putString(CUSTOM_BASE_URL_PREF, input.text.toString().trim()).apply()
+                val address = input.text.toString().trim()
+                if (normalizeBaseUrl(address).startsWith("http://", ignoreCase = true)) {
+                    toast(CLEARTEXT_ADDRESS_MESSAGE)
+                    return@setPositiveButton
+                }
+                prefs().edit { putString(CUSTOM_BASE_URL_PREF, address) }
+                requestLocalNetworkFor(address)
                 refresh()
             }
             .setNegativeButton("Cancel", null)
