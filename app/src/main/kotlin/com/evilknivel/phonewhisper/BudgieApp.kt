@@ -14,6 +14,7 @@ class BudgieApp : Application() {
         super.onCreate()
         DynamicColors.applyToActivitiesIfAvailable(this)
         Prefs.of(this).seedInstallThreads()
+        CleanupPrompts.migratePrefs(Prefs.of(this))
     }
 }
 

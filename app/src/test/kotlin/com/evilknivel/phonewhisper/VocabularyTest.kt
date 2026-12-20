@@ -114,6 +114,30 @@ class VocabularyTest {
         assertEquals(VocabularyEntry("iPhone"), Vocabulary.normalizeEntry("iPhone", listOf("iPhone")))
     }
 
+    @Test fun `editing one entry keeps comments and entries past the runtime cap`() {
+        val raw = buildString {
+            append("# names\n")
+            append("Claude Code = cloud code\n")
+            append("\n")
+            repeat(Vocabulary.MAX_ENTRIES) { append("Word$it\n") }
+            append("KeptPastCap = kept past cap")
+        }
+        val edited = Vocabulary.replaceEntry(raw, 0, VocabularyEntry("Claude Code", listOf("clawed code")))
+        assertTrue(edited.startsWith("# names\n"))
+        assertTrue("Claude Code = clawed code" in edited)
+        assertTrue("\n\nWord0\n" in edited)
+        assertTrue(edited.endsWith("KeptPastCap = kept past cap"))
+        assertEquals(Vocabulary.MAX_ENTRIES, Vocabulary.parse(edited).entries.size)
+
+        val removed = Vocabulary.removeEntry(edited, 0)
+        assertTrue(removed.startsWith("# names\n"))
+        assertFalse("Claude Code" in removed)
+        assertTrue(removed.endsWith("KeptPastCap = kept past cap"))
+
+        val added = Vocabulary.appendEntry("# keep\niPhone", VocabularyEntry("Budgie", listOf("budgy")))
+        assertEquals("# keep\niPhone\nBudgie = budgy", added)
+    }
+
     @Test fun `parse caches the last raw vocabulary string`() {
         val raw = "Budgie = budgy\nClaude Code = cloud code"
         val first = Vocabulary.parse(raw)

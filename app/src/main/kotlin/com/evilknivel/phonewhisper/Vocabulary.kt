@@ -129,21 +129,68 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
         fun parse(text: String?): Vocabulary {
             if (text.isNullOrBlank()) return EMPTY
             cached?.let { if (it.first == text) return it.second }
-            val entries = text.lineSequence()
-                .map { it.trim() }
-                .filter { it.isNotEmpty() && !it.startsWith("#") }
-                .mapNotNull { line ->
-                    val term = line.substringBefore('=').trim()
-                    if (term.isEmpty()) return@mapNotNull null
-                    val heard = if ('=' in line) {
-                        line.substringAfter('=').split(',').map { it.trim() }
-                            .filter { it.isNotEmpty() && !it.equals(term, ignoreCase = false) }
-                    } else emptyList()
-                    VocabularyEntry(term, heard)
-                }
-                .take(MAX_ENTRIES)
-                .toList()
+            val entries = acceptedEntries(text).take(MAX_ENTRIES)
             return Vocabulary(entries).also { cached = text to it }
+        }
+
+        /** Every parsed entry, including those past [MAX_ENTRIES]. Comments and blank lines are skipped. */
+        fun acceptedEntries(text: String?): List<VocabularyEntry> {
+            if (text.isNullOrBlank()) return emptyList()
+            return text.lineSequence().mapNotNull { parseLine(it) }.toList()
+        }
+
+        /**
+         * Replace the [entryIndex]-th parsed entry and keep every other stored line as typed.
+         * Comment lines, blank lines, and entries past [MAX_ENTRIES] stay in the pref.
+         */
+        fun replaceEntry(text: String?, entryIndex: Int, entry: VocabularyEntry): String {
+            val lines = storedLines(text)
+            val lineIndex = lineIndexOfEntry(lines, entryIndex)
+                ?: return appendEntry(text, entry)
+            lines[lineIndex] = format(listOf(entry))
+            return lines.joinToString("\n")
+        }
+
+        /** Remove the [entryIndex]-th parsed entry and keep every other stored line. */
+        fun removeEntry(text: String?, entryIndex: Int): String {
+            val lines = storedLines(text)
+            val lineIndex = lineIndexOfEntry(lines, entryIndex) ?: return text.orEmpty()
+            lines.removeAt(lineIndex)
+            return lines.joinToString("\n")
+        }
+
+        /** Add one entry at the end and keep the lines already stored. */
+        fun appendEntry(text: String?, entry: VocabularyEntry): String {
+            val line = format(listOf(entry))
+            val raw = text.orEmpty().trimEnd()
+            return if (raw.isEmpty()) line else "$raw\n$line"
+        }
+
+        private fun parseLine(line: String): VocabularyEntry? {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) return null
+            val term = trimmed.substringBefore('=').trim()
+            if (term.isEmpty()) return null
+            val heard = if ('=' in trimmed) {
+                trimmed.substringAfter('=').split(',').map { it.trim() }
+                    .filter { it.isNotEmpty() && !it.equals(term, ignoreCase = false) }
+            } else emptyList()
+            return VocabularyEntry(term, heard)
+        }
+
+        private fun storedLines(text: String?): MutableList<String> {
+            if (text.isNullOrEmpty()) return mutableListOf()
+            return text.split('\n').toMutableList()
+        }
+
+        private fun lineIndexOfEntry(lines: List<String>, entryIndex: Int): Int? {
+            var seen = 0
+            for ((i, line) in lines.withIndex()) {
+                if (parseLine(line) == null) continue
+                if (seen == entryIndex) return i
+                seen++
+            }
+            return null
         }
 
         /**

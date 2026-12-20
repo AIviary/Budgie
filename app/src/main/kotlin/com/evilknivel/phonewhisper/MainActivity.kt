@@ -162,7 +162,6 @@ class MainActivity : SettingsScreen() {
                 )
                 val promptSub = promptRow.subtitle()
                 onRefresh {
-                    CleanupPrompts.migratePrefs(prefs())
                     promptSub.visibility = View.VISIBLE
                     promptSub.text = CleanupPrompts.load(prefs()).selectedName()
                 }

@@ -22,7 +22,9 @@ class VocabularyActivity : SettingsScreen() {
         showScreen()
     }
 
-    private fun entries() = Vocabulary.parse(prefs().getString(Prefs.VOCABULARY, null)).entries
+    private fun rawVocabulary() = prefs().getString(Prefs.VOCABULARY, null)
+
+    private fun entries() = Vocabulary.parse(rawVocabulary()).entries
 
     private fun showScreen(keepPosition: Boolean = false) {
         setScreen("Vocabulary", keepPosition = keepPosition) {
@@ -53,6 +55,9 @@ class VocabularyActivity : SettingsScreen() {
 
             addView(settingsRow("Add word", "Correct spelling, and what the transcript says instead", icon = R.drawable.ic_sym_spellcheck) {
                 editEntry(null)
+            })
+            addView(settingsRow("Edit as text", "Paste or edit the whole list", icon = R.drawable.ic_sym_edit_note) {
+                editAsText()
             })
         }
     }
@@ -119,9 +124,10 @@ class VocabularyActivity : SettingsScreen() {
                     return@setOnClickListener
                 }
                 val saved = Vocabulary.normalizeEntry(term, heard)
-                val updated = entries().toMutableList()
-                if (index == null) updated += saved else updated[index] = saved
-                prefs().edit { putString(Prefs.VOCABULARY, Vocabulary.format(updated)) }
+                val raw = rawVocabulary()
+                val updated = if (index == null) Vocabulary.appendEntry(raw, saved)
+                else Vocabulary.replaceEntry(raw, index, saved)
+                prefs().edit { putString(Prefs.VOCABULARY, updated) }
                 dialog.dismiss()
                 showScreen(keepPosition = true)
             }
@@ -129,13 +135,35 @@ class VocabularyActivity : SettingsScreen() {
         dialog.show()
     }
 
+    /** The previous multi-line editor, for pasting a whole list. */
+    private fun editAsText() {
+        val field = textField("Words and names", placeholder = "Claude Code = cloud code, clawed code\niPhone") {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            minLines = 6
+            gravity = Gravity.TOP or Gravity.START
+            setText(rawVocabulary().orEmpty())
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Edit as text")
+            .setMessage(
+                "One word or name per line. After \"=\", list what the transcript says instead, separated by commas. " +
+                    "Lines that start with # are comments."
+            )
+            .setView(dialogContent(field))
+            .setPositiveButton("Save") { _, _ ->
+                prefs().edit { putString(Prefs.VOCABULARY, field.input.text.toString().trim()) }
+                showScreen(keepPosition = true)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun confirmDelete(index: Int, entry: VocabularyEntry) {
         MaterialAlertDialogBuilder(this)
             .setTitle("Delete ${entry.term}?")
             .setPositiveButton("Delete") { _, _ ->
-                val updated = entries().toMutableList()
-                if (index in updated.indices) updated.removeAt(index)
-                prefs().edit { putString(Prefs.VOCABULARY, Vocabulary.format(updated)) }
+                prefs().edit { putString(Prefs.VOCABULARY, Vocabulary.removeEntry(rawVocabulary(), index)) }
                 showScreen(keepPosition = true)
             }
             .setNegativeButton("Cancel", null)
