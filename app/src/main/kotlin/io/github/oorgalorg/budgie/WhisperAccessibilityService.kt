@@ -1742,7 +1742,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         captureSession = session
         cleanupThisDictation = cleanup
         translateTo = null
-        targetPackage = currentInputPackage()
         captureTargetField()
         val sessionId = advanceSession()
         enter(Dictation.Recording(sessionId), sessionId)
@@ -1966,7 +1965,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         val payload = (dictation as? Dictation.Retry)?.payload ?: run { enter(Dictation.Idle); return }
         val sessionId = advanceSession()
         // A retry is tapped where the text should go now.
-        targetPackage = currentInputPackage()
         captureTargetField()
         when (payload) {
             is RetryPayload.Text -> {
@@ -2372,7 +2370,10 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     // --- Text injection ---
 
-    /** The app the dictation started in: the text goes there or only to the clipboard. Read on [insertHandler]. */
+    /**
+     * The app the dictation started in: the text goes there or only to the clipboard. Written by
+     * [captureTargetField] and read by the insert, both on [insertHandler].
+     */
     @Volatile private var targetPackage: String? = null
 
     /** Created on first use, on the main thread; quit in [onDestroy]. */
@@ -2381,8 +2382,12 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun insertHandler(): Handler =
         insertHandler ?: Handler(HandlerThread("Budgie:insert").apply { start() }.looper).also { insertHandler = it }
 
-    private fun currentInputPackage(): String? =
-        typing.activeInputPackage ?: try { rootInActiveWindow?.packageName?.toString() } catch (_: Exception) { null }
+    /** On [insertHandler]: without a field that has input, this asks the foreground app and waits for it. */
+    private fun currentInputPackage(): String? = typing.activeInputPackage ?: activeWindowPackage()
+
+    private fun activeWindowPackage(): String? = try {
+        rootInActiveWindow?.let { root -> root.packageName?.toString().also { recycleNode(root) } }
+    } catch (_: Exception) { null }
 
     /**
      * Any thread. Insert [text] into the focused field and end the dictation. [insert] runs on
@@ -2444,8 +2449,15 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     private var targetField: AccessibilityNodeInfo? = null
 
+    /**
+     * Main thread. Notes the app and the field the text should go to. The app with input is read
+     * here, at the tap; only when no field has input (always so before Android 13 in "always"
+     * mode) is the foreground app asked, on [insertHandler], since that call waits for the app.
+     */
     private fun captureTargetField() {
+        val inputPackage = typing.activeInputPackage
         insertHandler().post {
+            targetPackage = inputPackage ?: activeWindowPackage()
             recycleNode(targetField)
             targetField = focusedField()
         }
