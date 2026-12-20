@@ -170,6 +170,28 @@ object ModelDownloader {
         }
     }
 
+    /** See [selectWhenDone]. */
+    private var pendingSelection: String? = null
+
+    /**
+     * The user started [model]'s download in order to use it: make it the selected model once it is
+     * installed. [download] does that itself before it reports [DownloadState.Done], so it works
+     * with every screen closed, and [DownloadService] then loads it. Only the latest request
+     * counts; a failed or cancelled download drops its request.
+     */
+    fun selectWhenDone(model: Model) = synchronized(stateLock) { pendingSelection = model.archive }
+
+    /** The archive [selectWhenDone] was last called for, while its download is still running. */
+    fun pendingSelection(): String? = synchronized(stateLock) { pendingSelection }
+
+    /** The user picked an installed model instead: a running download no longer takes the selection. */
+    fun clearPendingSelection() = synchronized(stateLock) { pendingSelection = null }
+
+    /** A download of [archive] ended: true if it was the one to select, which is then forgotten. */
+    internal fun takePendingSelection(archive: String): Boolean = synchronized(stateLock) {
+        (pendingSelection == archive).also { if (it) pendingSelection = null }
+    }
+
     /** Listeners are called on a background thread. */
     fun addListener(listener: (Model, DownloadState) -> Unit) { listeners += listener }
     fun removeListener(listener: (Model, DownloadState) -> Unit) { listeners -= listener }
@@ -199,6 +221,7 @@ object ModelDownloader {
             }
         }
         if (cancelledEarly) {
+            takePendingSelection(model.archive)
             notifyListeners(model, DownloadState.Cancelled)
             return false
         }
@@ -232,6 +255,10 @@ object ModelDownloader {
                         cancelled.remove(model.archive)
                         calls.remove(model.archive)
                     }
+                }
+                // Before the listeners hear of it, so they all see the new selection.
+                if (takePendingSelection(model.archive) && result is DownloadState.Done) {
+                    Prefs.of(appCtx).edit().putString(Prefs.MODEL_NAME, model.archive).apply()
                 }
                 onState(result)
             }.start()

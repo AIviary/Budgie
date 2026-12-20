@@ -180,8 +180,8 @@ class DownloadService : Service() {
                 else -> null
             }
             message?.let { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
-            // The model was picked before its download (in the assistant, or the main screen while
-            // another screen was open): load it now, not only after the next restart of the service.
+            // ModelDownloader has selected the model if its download was started to use it (see
+            // selectWhenDone): load it now, not only after the next restart of the service.
             if (state is DownloadState.Done && Prefs.of(this).modelName() == model.archive) {
                 WhisperAccessibilityService.instance?.reloadModel()
             }

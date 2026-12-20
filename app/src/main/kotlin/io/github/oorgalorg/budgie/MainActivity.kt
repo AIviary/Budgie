@@ -323,6 +323,7 @@ class MainActivity : SettingsScreen() {
             toast("${model.name} is already downloading")
             return
         }
+        ModelDownloader.selectWhenDone(model)
         refreshCard(model)
     }
 
@@ -330,7 +331,8 @@ class MainActivity : SettingsScreen() {
     private fun onDownloadState(model: Model, state: DownloadState) {
         when (state) {
             is DownloadState.Downloading, is DownloadState.Extracting, is DownloadState.Cancelled -> refreshCard(model)
-            is DownloadState.Done -> selectModel(model.archive)
+            // ModelDownloader has selected it by now if it was downloaded to be used.
+            is DownloadState.Done -> refresh()
             is DownloadState.Error -> {
                 refreshCard(model)
                 modelRows[model.archive]?.subtitle?.text = "Error: ${state.message}"
@@ -364,13 +366,18 @@ class MainActivity : SettingsScreen() {
      */
     private fun ensureModelSelected(reload: Boolean = true) {
         val installed = LocalTranscriber.availableModels(this)
-        if (prefs().modelName() in installed) return
+        val selected = prefs().modelName()
+        if (selected in installed) return
+        // Still downloading: it is installed soon, and DownloadService loads it then.
+        if (MODEL_CATALOG.any { it.archive == selected && ModelDownloader.state(it) != null }) return
         val pick = MODEL_CATALOG.map { it.archive }.firstOrNull { it in installed } ?: installed.firstOrNull() ?: return
         prefs().edit { putString(Prefs.MODEL_NAME, pick) }
         if (reload) WhisperAccessibilityService.instance?.reloadModel()
     }
 
     private fun selectModel(archive: String) {
+        // Picked by hand: a download that finishes later doesn't take the selection away.
+        ModelDownloader.clearPendingSelection()
         // Already selected: loaded, or (after its download) reloaded by DownloadService.
         if (prefs().modelName() != archive) {
             prefs().edit { putString(Prefs.MODEL_NAME, archive) }

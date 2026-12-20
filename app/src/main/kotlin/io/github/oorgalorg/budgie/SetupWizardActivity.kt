@@ -312,15 +312,20 @@ class SetupWizardActivity : SettingsScreen() {
             layoutParams = LinearLayout.LayoutParams(LP_MATCH, dp(4)).apply { topMargin = dp(8) }
         }
         val title = if (recommended) "${model.name} (recommended)" else model.name
-        val row = option(title, "", selected = { prefs().modelName() == model.archive }) {
-            prefs().edit { putString(Prefs.MODEL_NAME, model.archive) }
+        // A model that is still downloading shows as picked; it is selected once it is installed
+        // (ModelDownloader.selectWhenDone), and the current model stays in use until then.
+        val row = option(title, "", selected = { (ModelDownloader.pendingSelection() ?: prefs().modelName()) == model.archive }) {
             if (ModelDownloader.isInstalled(this, model)) {
+                ModelDownloader.clearPendingSelection()
+                prefs().edit { putString(Prefs.MODEL_NAME, model.archive) }
                 WhisperAccessibilityService.instance?.reloadModel()
             } else {
                 if (Build.VERSION.SDK_INT >= 33 && !hasPerm(Manifest.permission.POST_NOTIFICATIONS)) {
                     ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
                 }
+                // False if it is already downloading: picking it again still asks for it.
                 DownloadService.start(this, model)
+                ModelDownloader.selectWhenDone(model)
             }
         }
         row.textColumn().addView(progress)
