@@ -21,8 +21,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # Stop a hung job after 15 minutes. Successful jobs finish in about 5 minutes.
-    timeout-minutes: 15
+    # Stop a hung job after 20 minutes. Successful jobs finish in about 5 minutes.
+    timeout-minutes: 20
     steps:
       # Actions are pinned to commits; the comment names the release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
