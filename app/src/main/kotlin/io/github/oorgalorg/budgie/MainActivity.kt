@@ -191,6 +191,20 @@ class MainActivity : SettingsScreen() {
         if (savedInstanceState == null && !startSetupOnFirstRun() && !hasPerm(Manifest.permission.RECORD_AUDIO)) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
         }
+        openDisclosureIfAsked(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openDisclosureIfAsked(intent)
+    }
+
+    /** The update notice opens this screen and then the accessibility disclosure. */
+    private fun openDisclosureIfAsked(intent: Intent) {
+        if (!intent.getBooleanExtra(UpdateNotice.EXTRA_OPEN_DISCLOSURE, false)) return
+        intent.removeExtra(UpdateNotice.EXTRA_OPEN_DISCLOSURE)
+        AccessibilityDisclosure.open(this)
     }
 
     override fun onResume() {

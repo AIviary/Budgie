@@ -60,6 +60,16 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- After an update, Android turns the accessibility service off. The receiver asks
+             the user to turn it back on when setup already ran. -->
+        <receiver
+            android:name=".PackageReplacedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".WhisperAccessibilityService"
             android:exported="false"
