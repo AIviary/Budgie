@@ -46,6 +46,11 @@ object Prefs {
     const val NUM_THREADS = "num_threads"
     /** Set with the first-install thread count, so Advanced can label that install's real default. */
     const val INSTALL_THREAD_DEFAULT = "install_thread_default"
+    /**
+     * Local transcription CPU cluster: [CpuClusters.AUTO] (the default) or a detected cluster index.
+     * A cluster choice pins the model threads. Automatic leaves core choice to the phone.
+     */
+    const val CPU_CLUSTER = "cpu_cluster"
 
     /**
      * Minutes after which a recording stops and is transcribed; 0 = no limit. A forgotten recording
@@ -149,6 +154,7 @@ object Prefs {
     fun SharedPreferences.cleanAudio() = getBoolean(CLEAN_AUDIO, true)
     fun SharedPreferences.liveTranscription() = getBoolean(LIVE_TRANSCRIPTION, true)
     fun SharedPreferences.numThreads() = getInt(NUM_THREADS, LocalTranscriber.DEFAULT_THREADS)
+    fun SharedPreferences.cpuCluster() = getString(CPU_CLUSTER, CpuClusters.AUTO) ?: CpuClusters.AUTO
     fun SharedPreferences.idleReleaseMinutes() = getInt(IDLE_RELEASE_MINUTES, 5)
     fun SharedPreferences.releaseOnScreenOff() = getBoolean(RELEASE_ON_SCREEN_OFF, false)
     fun SharedPreferences.lazyModelLoad() = getBoolean(LAZY_MODEL_LOAD, true)

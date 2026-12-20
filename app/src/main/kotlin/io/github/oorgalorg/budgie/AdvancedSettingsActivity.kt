@@ -1,8 +1,10 @@
 package io.github.oorgalorg.budgie
 
 import android.os.Bundle
+import android.view.View
 import androidx.core.content.edit
 import io.github.oorgalorg.budgie.Prefs.cleanAudio
+import io.github.oorgalorg.budgie.Prefs.cpuCluster
 import io.github.oorgalorg.budgie.Prefs.idleReleaseMinutes
 import io.github.oorgalorg.budgie.Prefs.lazyModelLoad
 import io.github.oorgalorg.budgie.Prefs.liveTranscription
@@ -31,6 +33,30 @@ class AdvancedSettingsActivity : SettingsScreen() {
                 },
             ))
             addView(note("More threads transcribe faster but use more battery."))
+            val clusters = CpuLayout.detect()
+            val clusterChoices = listOf(CpuClusters.AUTO to "Automatic") +
+                clusters.map { it.index.toString() to it.label }
+            val clusterRow = choiceRow(
+                "CPU cores",
+                clusterChoices,
+                R.drawable.ic_sym_memory,
+                current = {
+                    val stored = prefs().cpuCluster()
+                    if (clusterChoices.any { it.first == stored }) stored else CpuClusters.AUTO
+                },
+                onPick = {
+                    prefs().edit { putString(Prefs.CPU_CLUSTER, it) }
+                    WhisperAccessibilityService.instance?.reloadModel()
+                },
+            )
+            val clusterNote = note(
+                "A cluster choice can make transcription slower. Use this setting for testing."
+            )
+            val showClusters = clusters.size >= 2
+            clusterRow.visibility = if (showClusters) View.VISIBLE else View.GONE
+            clusterNote.visibility = if (showClusters) View.VISIBLE else View.GONE
+            addView(clusterRow)
+            addView(clusterNote)
             addView(choiceRow(
                 "Free model memory when idle",
                 Prefs.IDLE_RELEASE_CHOICES.map { it to if (it == 0) "Never" else "After $it minutes" },

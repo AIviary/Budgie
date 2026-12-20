@@ -61,6 +61,7 @@ import androidx.core.view.accessibility.AccessibilityViewCommand
 import androidx.core.view.isVisible
 import io.github.oorgalorg.budgie.Prefs.buttonPosition
 import io.github.oorgalorg.budgie.Prefs.cancelOnScreenOff
+import io.github.oorgalorg.budgie.Prefs.cpuCluster
 import io.github.oorgalorg.budgie.Prefs.cleanAudio
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
 import io.github.oorgalorg.budgie.Prefs.edgeGlow
@@ -333,7 +334,8 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     // Single worker thread with idle timeout; prevents holding a thread when idle.
     private val modelExecutor: ExecutorService = ThreadPoolExecutor(
-        1, 1, 60L, TimeUnit.SECONDS, LinkedBlockingQueue()
+        1, 1, 60L, TimeUnit.SECONDS, LinkedBlockingQueue(),
+        { runnable -> Thread(runnable, CpuPin.MODEL_THREAD) },
     ).apply { allowCoreThreadTimeOut(true) }
     private val transcriberLock = Any()
     @Volatile private var localTranscriber: LocalTranscriber? = null
@@ -696,6 +698,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             localTranscriber?.release()
             localTranscriber = null
         }
+        CpuPin.clear()
     }
 
     private fun unloadTrimmer() {
@@ -754,8 +757,14 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** What failed to load in this session (model, threads, language); see [loadSelectedModel]. */
-    @Volatile private var failedLoad: Triple<String, Int, String>? = null
+    /** What failed to load in this session (model, threads, language, cluster); see [loadSelectedModel]. */
+    @Volatile private var failedLoad: List<Any>? = null
+
+    /** Thread count for a local model. A cluster pin caps the count to that cluster size. */
+    private fun transcriptionThreads(): Int {
+        val cluster = CpuClusters.selectedCluster(prefs().cpuCluster(), CpuLayout.detect())
+        return CpuClusters.cappedThreads(prefs().numThreads(), cluster?.size)
+    }
 
     /**
      * Load the selected model, or null. A load that failed isn't tried again with the same settings
@@ -766,10 +775,16 @@ class WhisperAccessibilityService : AccessibilityService() {
         val available = LocalTranscriber.availableModels(this)
         val selected = prefs().modelName()
         val name = selected.takeIf { it in available } ?: available.firstOrNull() ?: return null
-        val attempt = Triple(name, prefs().numThreads(), prefs().language())
+        val threads = transcriptionThreads()
+        val cluster = prefs().cpuCluster()
+        val attempt = listOf(name, threads, prefs().language(), cluster)
         if (attempt == failedLoad) return null
-        return LocalTranscriber.create(File(LocalTranscriber.modelsDir(this), name), attempt.second, attempt.third)
-            .also { failedLoad = if (it == null) attempt else null }
+        CpuPin.prepareLoad(cluster)
+        return LocalTranscriber.create(File(LocalTranscriber.modelsDir(this), name), threads, prefs().language())
+            .also {
+                failedLoad = if (it == null) attempt else null
+                if (it != null) CpuPin.afterLoad(cluster) else CpuPin.clear()
+            }
     }
 
     private fun cancelIdleRelease() {
@@ -1798,6 +1813,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                     else {
                         // Each part gets its own level, like a whole recording would.
                         if (normalize) Audio.normalize(part)
+                        CpuPin.beforeDecode(prefs().cpuCluster())
                         synchronized(transcriberLock) { localTranscriber?.transcribe(part, Audio.SAMPLE_RATE) }
                     }
                 }
@@ -1987,6 +2003,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         try {
             val text = synchronized(transcriberLock) {
                 val transcriber = localTranscriber ?: return fail(pcm, "Could not load the local model", sessionId)
+                CpuPin.beforeDecode(prefs().cpuCluster())
                 val t0 = System.currentTimeMillis()
                 transcriber.transcribe(samples, Audio.SAMPLE_RATE).also {
                     val ms = System.currentTimeMillis() - t0
@@ -2021,18 +2038,30 @@ class WhisperAccessibilityService : AccessibilityService() {
         try {
             val text = synchronized(transcriberLock) {
                 localTranscriber?.takeIf { it.canTranslateToEnglish }
-                    ?.let { return@synchronized it.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true) }
+                    ?.let {
+                        CpuPin.beforeDecode(prefs().cpuCluster())
+                        return@synchronized it.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true)
+                    }
                 val name = LocalTranscriber.whisperTranslators(this).firstOrNull()
                     ?: return fail(pcm, "No Whisper model for offline translation", sessionId)
                 swapped = true
                 unloadModel()
                 if (!isSessionActive(sessionId)) return
-                val whisper = LocalTranscriber.create(File(LocalTranscriber.modelsDir(this), name), prefs().numThreads(), prefs().language())
-                    ?: return fail(pcm, "Could not load Whisper for translation", sessionId)
+                val cluster = prefs().cpuCluster()
+                CpuPin.prepareLoad(cluster)
+                val whisper = LocalTranscriber.create(
+                    File(LocalTranscriber.modelsDir(this), name), transcriptionThreads(), prefs().language()
+                ) ?: run {
+                    CpuPin.clear()
+                    return fail(pcm, "Could not load Whisper for translation", sessionId)
+                }
+                CpuPin.afterLoad(cluster)
                 try {
+                    CpuPin.beforeDecode(cluster)
                     whisper.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true)
                 } finally {
                     whisper.release()
+                    CpuPin.clear()
                 }
             }
             handleTranscriptionResult(text, translated = true, sessionId = sessionId)

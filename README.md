@@ -172,11 +172,11 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 | **Cleanup prompt** | *Simple cleanup*, *Dev cleanup*, or a custom prompt you saved. View opens a built-in prompt. Copy to custom is in that view. Add, edit, and delete custom prompts here. |
 | **API keys** | Provider keys and custom server address (https only) |
 | **Button & insertion** | When the button shows, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off |
-| **Advanced** | CPU threads (a fresh install uses half the cores, at least 1 and at most 4), idle unload (default 5 min; sleep time counts, and the phone is not woken), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |
+| **Advanced** | CPU threads (a fresh install uses half the cores, at least 1 and at most 4), CPU cores (Automatic, or one detected cluster for testing), idle unload (default 5 min; sleep time counts, and the phone is not woken), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |
 | **Keep running** | Maker battery settings |
 | **About** | Installed version. Builds from GitHub Actions also show the commit. Opens this repository. |
 
-Advanced also has screen-off unload (default off) and lazy load (default on). Idle time always counts sleep. A recording at the limit warns 30 s before, then stops and transcribes.
+Advanced also has screen-off unload (default off) and lazy load (default on). Idle time always counts sleep. A recording at the limit warns 30 s before, then stops and transcribes. **CPU cores** stays hidden when the app cannot read a core layout. A cluster choice can make transcription slower.
 
 ## Keep the service running
 

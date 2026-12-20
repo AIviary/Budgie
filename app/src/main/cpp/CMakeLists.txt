@@ -124,3 +124,7 @@ add_custom_target(copy-onnxruntime ALL
     DEPENDS sherpa-onnx-jni
     COMMENT "Copy libonnxruntime.so into the native output directory"
 )
+
+# Tiny JNI helper: sched_setaffinity for local transcription threads.
+add_library(budgie-cpu SHARED cpu_affinity.c)
+target_link_libraries(budgie-cpu android log)

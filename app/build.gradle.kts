@@ -52,7 +52,7 @@ android {
                     "-DANDROID_STL=c++_static"
                 )
                 abiFilters("arm64-v8a")
-                targets("sherpa-onnx-jni", "copy-onnxruntime")
+                targets("sherpa-onnx-jni", "copy-onnxruntime", "budgie-cpu")
             }
         }
     }
