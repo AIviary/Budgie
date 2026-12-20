@@ -226,7 +226,7 @@ make adb-install       # build + install via ADB
 make clean
 ```
 
-`make integration-test` runs every catalog model through the real sherpa-onnx JNI on Linux x64. See [CLAUDE.md](CLAUDE.md).
+`make integration-test` runs every catalog model through the desktop sherpa-onnx JNI on Linux x64. That desktop build uses sherpa-onnx's own ONNX Runtime. The APK uses Maven Central ONNX Runtime 1.28.0. See [CLAUDE.md](CLAUDE.md).
 
 CI runs unit tests, debug and release builds, and Android Lint on pull requests and on pushes to `main`. Each CI APK is named with the version, debug or release, and the commit. Documentation-only changes skip CI. A `v*` tag builds a signed GitHub release. See [`.github/workflows/release.yml`](.github/workflows/release.yml) for signing secrets.
 

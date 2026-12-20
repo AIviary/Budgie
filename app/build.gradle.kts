@@ -84,10 +84,6 @@ android {
     packaging {
         // Compressed in the APK: about 17 MB smaller download, unpacked by Android at install.
         jniLibs.useLegacyPackaging = true
-        // The AAR and the CMake copy both supply libonnxruntime.so. Keep one copy.
-        jniLibs.pickFirsts += "lib/arm64-v8a/libonnxruntime.so"
-        // Budgie does not use the ONNX Runtime Java API.
-        jniLibs.excludes += "**/libonnxruntime4j_jni.so"
     }
 
     // F-Droid rebuilds the APK from source. The dependency metadata block is not reproducible.
@@ -136,8 +132,8 @@ dependencies {
     implementation("androidx.coordinatorlayout:coordinatorlayout:1.1.0")
     implementation("com.google.android.material:material:1.14.0")
     implementation("org.apache.commons:commons-compress:1.28.0")
-    // Headers and arm64-v8a libonnxruntime.so come from this AAR. See extractOnnxRuntime.
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:$onnxRuntimeVersion")
+    // The AAR is resolved only by onnxRuntimeAar. CMake links and copies libonnxruntime.so.
+    // An implementation dependency would package the same .so a second time.
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20261213")
