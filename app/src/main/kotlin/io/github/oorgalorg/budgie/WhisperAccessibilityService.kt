@@ -974,7 +974,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                         params.x = startX + (ev.rawX - touchX).toInt()
                         params.y = (startY + (ev.rawY - touchY).toInt()).coerceIn(safe.top, maxOf(safe.top, safe.bottom - ringSize))
                         wm.updateViewLayout(v, params)
-                        updateFeedbackPosition()
+                        updateFeedbackPosition(safe)
                         updateSatellitePositions()
                     }
                     true
@@ -1309,11 +1309,12 @@ class WhisperAccessibilityService : AccessibilityService() {
         updateSatellitePositions()
     }
 
-    private fun updateFeedbackPosition() {
+    /** [safe]: the [safeArea] if the caller has it (a drag calls this for every move); read here otherwise. */
+    private fun updateFeedbackPosition(safe: Rect? = null) {
         val view = feedbackView?.takeIf { it in attachedWindows } ?: return
         val params = feedbackLayoutParams ?: return
         val bubble = layoutParams ?: return
-        positionFeedback(params, bubble)
+        positionFeedback(params, bubble, safe ?: safeArea)
         updateAttachedLayout(view, params)
     }
 
@@ -1375,10 +1376,10 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     private fun positionFeedback(
         feedbackParams: WindowManager.LayoutParams,
-        bubbleParams: WindowManager.LayoutParams
+        bubbleParams: WindowManager.LayoutParams,
+        safe: Rect = safeArea,
     ) {
         val view = feedbackView ?: return
-        val safe = safeArea
         val margin = (MARGIN_DP * dp).toInt()
         view.maxWidth = (safe.width() * 0.8f).toInt()
         view.measure(
