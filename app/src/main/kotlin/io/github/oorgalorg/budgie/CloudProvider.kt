@@ -88,7 +88,8 @@ private val API_ENDPOINTS = listOf("/audio/transcriptions", "/chat/completions",
  * https is added when no scheme is given, a query is dropped, and then:
  * - a host alone (`pc.example.com:8000`) gets `/v1`;
  * - a full `/audio/transcriptions`, `/chat/completions` or `/models` address is cut back to what
- *   comes before the endpoint, whatever that is (`https://host/chat/completions` is `https://host`);
+ *   comes before the endpoint. An empty path then gets `/v1` (`https://host/chat/completions`
+ *   is `https://host/v1`);
  * - any other path is the base as entered, `/v1` or not (`/openai/v1`, `/v2`, `/api`): some
  *   servers have no `/v1`, so none is guessed.
  *
@@ -103,7 +104,8 @@ fun normalizeBaseUrl(raw: String): String {
     var path = url.encodedPath.trimEnd('/')
     val endpoint = API_ENDPOINTS.firstOrNull { path.endsWith(it) }
     if (endpoint != null) path = path.removeSuffix(endpoint).trimEnd('/')
-    else if (path.isEmpty()) path = "/v1"
+    // After a host-only address, or after a stripped endpoint leaves no path, add /v1.
+    if (path.isEmpty()) path = "/v1"
     return url.newBuilder().encodedPath(path.ifEmpty { "/" }).query(null).fragment(null).build()
         .toString().trimEnd('/')
 }
