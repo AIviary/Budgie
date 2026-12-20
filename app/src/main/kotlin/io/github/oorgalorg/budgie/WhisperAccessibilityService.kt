@@ -228,8 +228,12 @@ class WhisperAccessibilityService : AccessibilityService() {
             }
         }
 
-        fun attachSegmenter(candidate: LiveSegmenter?) {
-            if (candidate == null) return
+        /** Hand the new segmenter the audio so far. False if there is none or the recording ended. */
+        fun attachSegmenter(candidate: LiveSegmenter?): Boolean {
+            if (candidate == null) {
+                liveFeedStarted = false
+                return false
+            }
             val accepted = synchronized(segmenterLock) {
                 if (!active.get() || segmenterClosed) false
                 else {
@@ -239,6 +243,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                 }
             }
             if (!accepted) candidate.cancel()
+            return accepted
         }
 
         fun takeSegmenter(): LiveSegmenter? {
@@ -275,6 +280,16 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
 
         fun snapshotAudio(): ByteArray = synchronized(pcmLock) { pcm.copyOf(size) }
+
+        /**
+         * Free the capture buffer once its audio was copied and the segmenter has taken what it
+         * needs, so a long recording isn't held twice while it is transcribed.
+         */
+        fun dropAudio() = synchronized(pcmLock) {
+            pcm = ByteArray(0)
+            size = 0
+            fedBytes = 0
+        }
 
         /** Feed PCM the segmenter has not seen. Call under [segmenterLock]. */
         private fun feedPending(target: LiveSegmenter) {
@@ -574,8 +589,12 @@ class WhisperAccessibilityService : AccessibilityService() {
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
         dismissArc()
         val session = releaseRecorder()
-        recycleNode(targetField)
-        targetField = null
+        // The insert thread may still be using the node: free it there, after a queued insert.
+        val dropTarget = Runnable {
+            recycleNode(targetField)
+            targetField = null
+        }
+        if (insertHandler?.post(dropTarget) != true) dropTarget.run()
         removeOverlay()
         insertHandler?.looper?.quitSafely()
         insertHandler = null
@@ -1106,7 +1125,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     /**
      * Grow the ring while the button is held, in the color of what the hold will do: purple for a
      * dictation with AI cleanup (red without), orange for discarding a failed recording or for
-     * no longer waiting while it transcribes. Nothing while recording. It starts after a short
+     * no longer waiting while it transcribes or inserts. Nothing while recording. It starts after a short
      * delay so taps don't flash it.
      */
     private fun startHoldRing() {
@@ -1114,7 +1133,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val params = holdRingParams ?: return
         ring.color = when (dictation) {
             Dictation.Idle -> if (prefs().cleanupMode() != Prefs.CLEANUP_NEVER) COLOR_RECORDING_CLEANUP else COLOR_RECORDING
-            is Dictation.Retry, is Dictation.Transcribing -> COLOR_RETRY
+            is Dictation.Retry, is Dictation.Transcribing, is Dictation.Inserting -> COLOR_RETRY
             else -> return
         }
         holdRingAnimator?.cancel()
@@ -1507,7 +1526,9 @@ class WhisperAccessibilityService : AccessibilityService() {
             is Dictation.Retry -> discardFailed()
             // A tap is ignored here (it could be a double tap on stop), a hold is meant.
             is Dictation.Transcribing -> { vibrate(Haptic.DISCARD); stopWaiting("Stopped waiting") }
-            is Dictation.Inserting -> {}
+            // A hung target app can hold the insert for a long time: a hold frees the button.
+            // There is no payload, so nothing can be inserted twice; the insert itself may still land.
+            is Dictation.Inserting -> { vibrate(Haptic.DISCARD); stopInserting() }
             else -> onTap()
         }
     }
@@ -1538,8 +1559,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         val longClick = when (dictation) {
             Dictation.Idle -> if (cleanupOnHold) "dictate with AI cleanup" else null
-            is Dictation.Recording, is Dictation.Inserting -> null
-            is Dictation.Transcribing -> "stop waiting"
+            is Dictation.Recording -> null
+            is Dictation.Transcribing, is Dictation.Inserting -> "stop waiting"
             is Dictation.Retry -> "discard the recording"
         }
         ViewCompat.replaceAccessibilityAction(
@@ -1776,8 +1797,8 @@ class WhisperAccessibilityService : AccessibilityService() {
                     Log.e(TAG, "Live transcription unavailable", t)
                     null
                 }
-                session.attachSegmenter(segmenter)
-                session.runLiveFeedLoop()
+                // Without a segmenter there is nothing to feed: end the thread instead of waking it per buffer.
+                if (session.attachSegmenter(segmenter)) session.runLiveFeedLoop()
             }
         } catch (t: Throwable) {
             // Starting a thread failed (out of memory): give up on this recording, don't crash.
@@ -1858,21 +1879,25 @@ class WhisperAccessibilityService : AccessibilityService() {
         val session = releaseRecorder()
         vibrate()
         thread(name = "Budgie:transcribe") {
+            var pcm: ByteArray? = null
             try {
                 joinReader(session)
-                val pcm = session?.snapshotAudio() ?: ByteArray(0)
+                val audio = session?.snapshotAudio() ?: ByteArray(0)
+                pcm = audio
+                // Keep the recording for a retry before waiting for the segmenter (up to
+                // SEGMENTER_JOIN_MS), so a hold meanwhile stops with the recording, not without it.
+                if (audio.isNotEmpty()) setPending(sessionId, RetryPayload.Audio(audio))
                 val segmenter = session?.takeSegmenter()
-                if (pcm.isEmpty()) {
+                session?.dropAudio()
+                if (audio.isEmpty()) {
                     segmenter?.cancel()
                     finish("No audio captured", sessionId)
                     return@thread
                 }
-                setPending(sessionId, RetryPayload.Audio(pcm))
-                if (segmenter != null && !whisperTranslates()) transcribeLive(segmenter, pcm, sessionId)
-                else { segmenter?.cancel(); transcribe(pcm, trim = prefs().trimSilence(), sessionId = sessionId) }
+                if (segmenter != null && !whisperTranslates()) transcribeLive(segmenter, audio, sessionId)
+                else { segmenter?.cancel(); transcribe(audio, trim = prefs().trimSilence(), sessionId = sessionId) }
             } catch (t: Throwable) {
                 Log.e(TAG, "Transcription failed", t)
-                val pcm = session?.snapshotAudio()
                 fail(pcm?.takeIf { it.isNotEmpty() }, "Something went wrong (${t.javaClass.simpleName})", sessionId)
             }
         }
@@ -2264,6 +2289,15 @@ class WhisperAccessibilityService : AccessibilityService() {
             enter(Dictation.Idle) {
                 showFeedback(message, 4000)
             }
+        }
+    }
+
+    /** Main thread. Stop waiting for an insert the target app doesn't answer; its result is still reported. */
+    private fun stopInserting() {
+        if (dictation !is Dictation.Inserting || destroyed) return
+        advanceSession()
+        enter(Dictation.Idle) {
+            showFeedback("Stopped waiting for the app", 3000)
         }
     }
 

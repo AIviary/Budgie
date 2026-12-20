@@ -29,7 +29,11 @@ internal class LiveFeedPump {
      */
     fun awaitDrain(): Boolean {
         while (!closed.get()) {
-            if (pending.compareAndSet(true, false)) return true
+            if (pending.compareAndSet(true, false)) {
+                // Permits from offers this drain covers would only cause empty loop turns.
+                signal.drainPermits()
+                return true
+            }
             try {
                 signal.acquire()
             } catch (e: InterruptedException) {
