@@ -17,7 +17,7 @@ class EdgeGlowView(context: Context, val edge: Edge) : View(context) {
     enum class Edge { TOP, BOTTOM, LEFT, RIGHT }
 
     private val paint = Paint()
-    private var color = 0xFFEF4444.toInt()
+    private var color = WhisperAccessibilityService.COLOR_RECORDING
     private var level = 0f
     private var shader: LinearGradient? = null
     private var shaderW = 0f

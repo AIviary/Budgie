@@ -1,10 +1,14 @@
 package io.github.oorgalorg.budgie
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
  * The prominent disclosure Google Play requires before an app that isn't an accessibility tool
@@ -28,13 +32,16 @@ object AccessibilityDisclosure {
 
     fun giveConsent(activity: Activity) = Prefs.of(activity).edit { putBoolean(CONSENT_PREF, true) }
 
-    /** Open the system's accessibility settings, after showing the disclosure if not agreed yet. */
-    fun open(activity: Activity) {
+    /**
+     * Open the system's accessibility settings, after showing the disclosure if not agreed yet.
+     * A settings screen passes its `showDialog` as [show], so the dialog goes away with the screen.
+     */
+    fun open(activity: Activity, show: (AlertDialog) -> Unit = { it.show() }) {
         if (hasConsent(activity)) {
             openSettings(activity)
             return
         }
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+        MaterialAlertDialogBuilder(activity)
             .setTitle("Accessibility permission")
             .setMessage(TEXT)
             .setPositiveButton("Agree and continue") { _, _ ->
@@ -42,17 +49,28 @@ object AccessibilityDisclosure {
                 openSettings(activity)
             }
             .setNegativeButton("Not now", null)
-            .show()
+            .create().let(show)
     }
 
     fun openSettings(activity: Activity) =
-        activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        start(activity, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "Can't open the accessibility settings on this phone")
 
     /**
      * App info, where "Allow restricted settings" lives (⋮ menu). Android blocks the accessibility
      * permission for apps installed from a file until that is allowed.
      */
-    fun openAppInfo(activity: Activity) = activity.startActivity(
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${activity.packageName}".toUri())
+    fun openAppInfo(activity: Activity) = start(
+        activity,
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${activity.packageName}".toUri()),
+        "Can't open the app info screen on this phone",
     )
+
+    /** Some phones have no activity for a settings intent; say so instead of crashing. */
+    private fun start(activity: Activity, intent: Intent, failure: String) {
+        try {
+            activity.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(activity, failure, Toast.LENGTH_LONG).show()
+        }
+    }
 }

@@ -25,7 +25,8 @@ internal class LiveFeedPump {
 
     /**
      * Consumer thread. True when the caller must drain unseen samples.
-     * False when the pump is closed and no audio remains to drain.
+     * False when the pump is closed and no audio remains to drain, or when the thread was
+     * interrupted: the consumer ends then.
      */
     fun awaitDrain(): Boolean {
         while (!closed.get()) {
@@ -37,8 +38,10 @@ internal class LiveFeedPump {
             try {
                 signal.acquire()
             } catch (e: InterruptedException) {
+                // Not true while the pump is open: with the flag set again, the caller's next
+                // call would throw here at once, and the loop would spin.
                 Thread.currentThread().interrupt()
-                return pending.get() || !closed.get()
+                return false
             }
         }
         return pending.getAndSet(false)

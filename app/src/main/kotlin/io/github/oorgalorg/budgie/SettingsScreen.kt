@@ -11,7 +11,6 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
-import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -19,18 +18,19 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.ArrayAdapter
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.os.bundleOf
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
@@ -59,7 +59,7 @@ import com.google.android.material.textfield.TextInputLayout
  * The look is Material 3 Expressive: a large title that shrinks as the page scrolls, and rows
  * drawn as rounded cards. Consecutive visible rows form one group (rounder outer corners, small
  * gaps); a header, a note or any other view between them starts a new group. Groups are worked
- * out before every draw, so rows that are shown or hidden later regroup by themselves.
+ * out after every layout pass, so rows that are added, shown or hidden later regroup by themselves.
  */
 abstract class SettingsScreen : AppCompatActivity() {
 
@@ -69,7 +69,7 @@ abstract class SettingsScreen : AppCompatActivity() {
     private var titleExpanded = true
     private var groups: List<View?> = emptyList()
     private var observedRoot: View? = null
-    private var preDrawListener: ViewTreeObserver.OnPreDrawListener? = null
+    private var layoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
     private var focusChangeListener: ViewTreeObserver.OnGlobalFocusChangeListener? = null
 
     /** The main screen is the app's root and has no back arrow. */
@@ -82,18 +82,90 @@ abstract class SettingsScreen : AppCompatActivity() {
 
     override fun onDestroy() {
         detachTreeListeners()
+        // A dialog still open when its screen goes away would leak its window.
+        openDialogs.forEach { it.dialog.dismiss() }
+        openDialogs.clear()
         super.onDestroy()
+    }
+
+    // --- Dialogs ---
+
+    /** A dialog shown by [showDialog]; with a [tag] it comes back after the screen is recreated. */
+    private class OpenDialog(val dialog: AlertDialog, val tag: String?, val args: Bundle?, val drafts: List<TextView>)
+    private val openDialogs = mutableListOf<OpenDialog>()
+
+    /**
+     * Show [dialog]; every dialog of a settings screen goes through here. Android destroys the
+     * screen and builds it again on a rotation, a dark mode switch or a resize, and a dialog does
+     * not survive that by itself: left open it leaks its window, and what was typed is lost. So:
+     *
+     * - Every dialog is dismissed in onDestroy.
+     * - A dialog with a [tag] is also written to the saved instance state while it is open: the
+     *   tag, its [args] (what it edits, e.g. a list index) and the text of its [drafts]. The new
+     *   screen passes tag and args to [reopenDialog], which shows the dialog the usual way, and
+     *   the saved texts are then put back into the new dialog's [drafts], in the same order.
+     *
+     * A dialog without a tag is only dismissed, which is enough for a choice or a confirmation.
+     * The API key dialog has to stay without one: a typed key must not end up in saved state.
+     */
+    protected fun showDialog(
+        dialog: AlertDialog, tag: String? = null, args: Bundle? = null, vararg drafts: TextView,
+    ): AlertDialog {
+        // E.g. a model list that arrives late: a finished screen can't show a dialog.
+        if (isFinishing || isDestroyed) return dialog
+        openDialogs.removeAll { !it.dialog.isShowing }
+        openDialogs += OpenDialog(dialog, tag, args, drafts.toList())
+        dialog.show()
+        return dialog
+    }
+
+    /**
+     * Show the dialog that was saved as [tag] with [args] again, through [showDialog] with the same
+     * tag. A screen with tagged dialogs overrides this and calls super for the tags it doesn't know.
+     */
+    protected open fun reopenDialog(tag: String, args: Bundle) {
+        if (tag != DIALOG_MODEL) return
+        val task = CloudTask.entries.firstOrNull { it.name == args.getString("task") } ?: return
+        pickModel(task, args.getString("title").orEmpty())
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val open = openDialogs.lastOrNull { it.tag != null && it.dialog.isShowing } ?: return
+        val texts = open.drafts.map { it.text.toString() }
+        // Saved state has a size limit (about 1 MB for the whole app); a huge draft is given up.
+        if (texts.sumOf { it.length } > MAX_DRAFT_CHARS) return
+        outState.putString(STATE_DIALOG, open.tag)
+        outState.putBundle(STATE_DIALOG_ARGS, open.args)
+        outState.putStringArrayList(STATE_DIALOG_DRAFTS, ArrayList(texts))
+    }
+
+    /** After onCreate has built the screen: bring back the dialog that was open, with its drafts. */
+    override fun onPostCreate(savedInstanceState: Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        val tag = savedInstanceState?.getString(STATE_DIALOG) ?: return
+        val shownBefore = openDialogs.size
+        reopenDialog(tag, savedInstanceState.getBundle(STATE_DIALOG_ARGS) ?: Bundle.EMPTY)
+        // Nothing was shown if what the dialog edited is gone.
+        val reopened = openDialogs.getOrNull(shownBefore)?.takeIf { it.tag == tag } ?: return
+        val texts = savedInstanceState.getStringArrayList(STATE_DIALOG_DRAFTS).orEmpty()
+        for ((field, text) in reopened.drafts.zip(texts)) {
+            // Unchanged text is left alone, so the field's text watchers don't see an edit.
+            if (field.text.toString() == text) continue
+            field.text = text
+            (field as? EditText)?.setSelection(field.length())
+        }
     }
 
     private fun detachTreeListeners() {
         val observer = observedRoot?.viewTreeObserver?.takeIf { it.isAlive }
             ?: window?.decorView?.viewTreeObserver?.takeIf { it.isAlive }
         if (observer != null) {
-            preDrawListener?.let { observer.removeOnPreDrawListener(it) }
+            layoutListener?.let { observer.removeOnGlobalLayoutListener(it) }
             focusChangeListener?.let { observer.removeOnGlobalFocusChangeListener(it) }
         }
         observedRoot = null
-        preDrawListener = null
+        layoutListener = null
         focusChangeListener = null
     }
 
@@ -115,10 +187,13 @@ abstract class SettingsScreen : AppCompatActivity() {
         root.content()
         page = root
         groups = emptyList()
-        val onPreDraw = ViewTreeObserver.OnPreDrawListener { regroup(); true }
+        // After a layout pass, not before every draw: adding, removing, showing or hiding (GONE) a
+        // row asks for a layout, while scrolling and ripples only draw. The listener runs before
+        // the frame is drawn, so new shapes show at once.
+        val onLayout = ViewTreeObserver.OnGlobalLayoutListener { regroup() }
         observedRoot = root
-        preDrawListener = onPreDraw
-        root.viewTreeObserver.addOnPreDrawListener(onPreDraw)
+        layoutListener = onLayout
+        root.viewTreeObserver.addOnGlobalLayoutListener(onLayout)
 
         val scroll = NestedScrollView(this).apply {
             clipToPadding = false
@@ -298,10 +373,9 @@ abstract class SettingsScreen : AppCompatActivity() {
     /** The column with a row's title and subtitle, for adding a progress bar under them. */
     protected fun LinearLayout.textColumn(): LinearLayout = findViewWithTag("text")
 
-    /** A boolean pref as a switch row; [onChange] runs after the pref is written. */
     /**
      * A switch for the boolean pref [key]. [read] is its accessor in [Prefs] (`{ haptics() }`), so
-     * the default lives in one place and the switch can't show another one than the service uses.
+     * the default lives in one place and the switch can't show another one than the service uses. [onChange] runs after the pref is written.
      */
     protected fun switchRow(
         title: String, subtitle: String, key: String, read: SharedPreferences.() -> Boolean, icon: Int? = null,
@@ -332,8 +406,9 @@ abstract class SettingsScreen : AppCompatActivity() {
         title: String, options: List<Pair<T, String>>, icon: Int? = null, current: () -> T, onPick: (T) -> Unit
     ): LinearLayout {
         val row = settingsRow(title, "", icon = icon) {
-            val index = options.indexOfFirst { it.first == current() }
-            MaterialAlertDialogBuilder(this)
+            val value = current()
+            val index = options.indexOfFirst { it.first == value }
+            showDialog(MaterialAlertDialogBuilder(this)
                 .setTitle(title)
                 .setSingleChoiceItems(options.map { it.second }.toTypedArray(), index) { dialog, which ->
                     onPick(options[which].first)
@@ -341,11 +416,12 @@ abstract class SettingsScreen : AppCompatActivity() {
                     refresh()
                 }
                 .setNegativeButton("Cancel", null)
-                .show()
+                .create())
         }
         val sub = row.subtitle()
         onRefresh {
-            sub.text = options.firstOrNull { it.first == current() }?.second.orEmpty()
+            val value = current()
+            sub.text = options.firstOrNull { it.first == value }?.second.orEmpty()
             sub.visibility = View.VISIBLE
         }
         return row
@@ -359,7 +435,7 @@ abstract class SettingsScreen : AppCompatActivity() {
             R.drawable.ic_sym_dns,
             current = { prefs().cloudTarget(task).provider },
             onPick = { picked ->
-                keepingThinkingLevelForModel(task) { prefs().edit { putString(task.providerPref, picked.prefValue) } }
+                forgettingStaleThinkingLevel(task) { prefs().edit { putString(task.providerPref, picked.prefValue) } }
             },
         )
 
@@ -367,7 +443,7 @@ abstract class SettingsScreen : AppCompatActivity() {
      * Run [change], then forget a picked Gemini thinking level if the cleanup provider or model
      * changed: a level picked for one model would otherwise carry over to another.
      */
-    protected fun keepingThinkingLevelForModel(task: CloudTask, change: () -> Unit) {
+    protected fun forgettingStaleThinkingLevel(task: CloudTask, change: () -> Unit) {
         val before = if (task == CloudTask.POST_PROCESSING) prefs().postProcessingTarget() else null
         change()
         if (before == null) return
@@ -400,7 +476,7 @@ abstract class SettingsScreen : AppCompatActivity() {
                 target.model, prefs().geminiThinkingLevel(),
             )
             val index = options.indexOfFirst { it.first == current }
-            MaterialAlertDialogBuilder(this)
+            showDialog(MaterialAlertDialogBuilder(this)
                 .setTitle(title)
                 .setSingleChoiceItems(options.map { it.second }.toTypedArray(), index) { dialog, which ->
                     // The model's lowest level is the default: store nothing for it.
@@ -413,7 +489,7 @@ abstract class SettingsScreen : AppCompatActivity() {
                     refresh()
                 }
                 .setNegativeButton("Cancel", null)
-                .show()
+                .create())
         }
         val sub = row.subtitle()
         onRefresh {
@@ -449,7 +525,7 @@ abstract class SettingsScreen : AppCompatActivity() {
         }
         val input = field.input
         val status = TextView(this).apply {
-            text = "Loading models from ${provider.label}..."
+            text = "Loading models from ${provider.label}…"
             setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
             setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
             setPadding(0, dp(8), 0, dp(8))
@@ -484,7 +560,7 @@ abstract class SettingsScreen : AppCompatActivity() {
                     status.visibility = View.GONE
                     applyFilter()
                 } else {
-                    status.text = "Could not load model list (${error ?: "empty"}). Enter a model ID."
+                    status.text = "Couldn't load the model list (${error ?: "empty"}). Enter a model ID."
                 }
             }
         }
@@ -492,26 +568,26 @@ abstract class SettingsScreen : AppCompatActivity() {
             provider == CloudProvider.OPENROUTER -> OpenRouter.listModels(task.outputModality, onModels)
             // Show preset models for Anthropic and Gemini; users can enter any model ID.
             provider == CloudProvider.ANTHROPIC || provider == CloudProvider.GEMINI -> onModels(task.presets(provider), null)
-            target.baseUrl.isBlank() -> status.text = "Set the custom API address under API keys."
+            target.baseUrl.isBlank() -> status.text = "Set the server address under API keys."
             provider == CloudProvider.OPENAI && target.apiKey.isBlank() ->
                 status.text = "Set an OpenAI API key to load all models."
             else -> OpenAiModels.listModels(target, task, onModels)
         }
 
-        MaterialAlertDialogBuilder(this)
+        showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("$title (${provider.label})")
             .setView(dialogContent(field, status).apply { addView(list) })
             .setPositiveButton("Save") { _, _ ->
                 val model = input.text.toString().trim().ifBlank { default }
-                keepingThinkingLevelForModel(task) { prefs().edit { putString(prefKey, model) } }
+                forgettingStaleThinkingLevel(task) { prefs().edit { putString(prefKey, model) } }
                 refresh()
             }
             .setNeutralButton("Default") { _, _ ->
-                keepingThinkingLevelForModel(task) { prefs().edit { remove(prefKey) } }
+                forgettingStaleThinkingLevel(task) { prefs().edit { remove(prefKey) } }
                 refresh()
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create(), DIALOG_MODEL, bundleOf("task" to task.name, "title" to title), input)
     }
 
     /** A row that opens another settings screen. */
@@ -533,7 +609,7 @@ abstract class SettingsScreen : AppCompatActivity() {
             val sub = row.subtitle()
             onRefresh {
                 sub.visibility = View.VISIBLE
-                sub.text = if (step.status(this@SettingsScreen) == BackgroundSettings.Status.DONE) "✓ Done" else step.howTo
+                sub.text = if (step.status(this@SettingsScreen) == BackgroundSettings.Status.DONE) "Done" else step.howTo
             }
             addView(row)
         }
@@ -666,5 +742,11 @@ abstract class SettingsScreen : AppCompatActivity() {
     companion object {
         const val LP_MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         const val LP_WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
+        private const val DIALOG_MODEL = "model"
+        private const val STATE_DIALOG = "dialog"
+        private const val STATE_DIALOG_ARGS = "dialog_args"
+        private const val STATE_DIALOG_DRAFTS = "dialog_drafts"
+        /** Longest drafts (in characters, two bytes each) that are saved with an open dialog. */
+        private const val MAX_DRAFT_CHARS = 100_000
     }
 }

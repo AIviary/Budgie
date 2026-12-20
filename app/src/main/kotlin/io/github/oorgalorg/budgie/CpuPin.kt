@@ -70,16 +70,32 @@ internal object CpuPin {
      * Whether to pin thread [tid] named [name]. [current] is the calling (model) thread.
      * [beforeLoad] is non-null only during a load: then threads new since it started are the
      * recognizer's workers. [alreadyPinned] maps pinned ids to their names when pinned.
+     * [pid] is the process id, which is also the main thread's id.
+     *
+     * A native thread starts with its creator's name, so a worker that the runtime doesn't rename
+     * is called [MODEL_THREAD] too: a new thread with that name is pinned. Budgie's other threads
+     * (`Budgie:recorder`, `Budgie:segmenter`, `Budgie:transcribe`, `Budgie:insert`,
+     * `Budgie:abort`, and the VAD workers that inherit those names) are not.
+     *
+     * `/proc/self/task` doesn't say which thread started another. A thread of another part of the
+     * app that starts during a load (it overlaps the start of a recording when the model loads
+     * lazily) is therefore told apart by name only: [isRuntimeThread] lists the known ones, and
+     * one with any other name is still pinned until the next load or [clear].
      */
     fun shouldPin(
         tid: Int, name: String, current: Int, beforeLoad: Set<Int>?, alreadyPinned: Map<Int, String>,
+        pid: Int = Process.myPid(),
     ): Boolean {
         if (tid == current) return true
-        if (name.startsWith("Budgie:") || isRuntimeThread(name)) return false
+        // The main thread's name is the (cut) process name, so only its id tells.
+        if (tid == pid) return false
         if (alreadyPinned[tid] == name) return true
-        return beforeLoad != null && tid !in beforeLoad
+        if (beforeLoad == null || tid in beforeLoad) return false
+        if (name == MODEL_THREAD) return true
+        return !name.startsWith("Budgie:") && !isRuntimeThread(name)
     }
 
+    /** Android runtime, UI, network and pool threads, by their (15-character) kernel names. */
     internal fun isRuntimeThread(name: String): Boolean {
         val n = name.lowercase()
         return n.startsWith("binder:") ||
@@ -91,14 +107,22 @@ internal object CpuPin {
             n.contains("signal catcher") ||
             n.contains("perfetto") ||
             n.contains("okhttp") ||
-            n == "main"
+            n.contains("okio") ||
+            n.startsWith("hwuitask") ||
+            n == "renderthread" ||
+            n.startsWith("thread-") ||
+            n.startsWith("pool-") ||
+            n.startsWith("queued-work") ||
+            n.startsWith("asynctask") ||
+            n.startsWith("audiorecord") ||
+            n == "profile saver"
     }
 
     /** Cores the pin would use for [choice] now, or null when it would not pin (Automatic, no usable core). */
     fun maskFor(choice: String): Set<Int>? {
         if (choice == CpuClusters.AUTO || !CpuAffinity.available) return null
         val cluster = CpuClusters.selectedCluster(choice, CpuLayout.clusters()) ?: return null
-        return CpuClusters.intersect(cluster.coreIds, CpuLayout.allowedCpus()).takeIf { it.isNotEmpty() }
+        return CpuClusters.intersect(cluster.coreIds, CpuLayout.usableCpus()).takeIf { it.isNotEmpty() }
     }
 
     private fun applyLocked(choice: String) {

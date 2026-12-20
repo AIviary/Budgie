@@ -20,8 +20,8 @@ class VocabularyTest {
         assertEquals(6, vocab.entries.size)
         assertEquals(VocabularyEntry("Claude Code", listOf("cloud code", "clawed code")), vocab.entries[0])
         assertEquals(VocabularyEntry("iPhone"), vocab.entries[2])
-        assertTrue(Vocabulary.parse("  \n# only a comment\n").isEmpty)
-        assertTrue(Vocabulary.parse(" = nothing").isEmpty)
+        assertTrue(Vocabulary.parse("  \n# only a comment\n").entries.isEmpty())
+        assertTrue(Vocabulary.parse(" = nothing").entries.isEmpty())
     }
 
     @Test fun `replaces heard spellings case-insensitively with the term`() {
@@ -61,6 +61,16 @@ class VocabularyTest {
         assertEquals("nodexjs", v.apply("nodexjs"))
     }
 
+    @Test fun `prompt hint has the terms only, in order, up to the limit`() {
+        val v = Vocabulary.parse("# names\nFastHTML = fast html, fast h t m l\n\nnbdev\nHetzner = hetsner")
+        assertEquals("Spell these words and names exactly as written here: FastHTML, nbdev, Hetzner.", v.promptHint())
+        assertNull(Vocabulary.parse("# only a comment\n\n").promptHint())
+        val many = Vocabulary.parse((1..Vocabulary.MAX_ENTRIES + 5).joinToString("\n") { "Term$it" })
+        val hint = many.promptHint()!!
+        assertTrue("Term${Vocabulary.MAX_ENTRIES}." in hint)
+        assertFalse("Term${Vocabulary.MAX_ENTRIES + 1}" in hint)
+    }
+
     @Test fun `prompt hint lists the terms`() {
         assertEquals(
             "Spell these words and names exactly as written here: Claude Code, Claude, iPhone, Will, GPT4, Ståle.",
@@ -90,7 +100,7 @@ class VocabularyTest {
     @Test fun `editor rejects a blank or duplicate term and a repeated heard spelling`() {
         val existing = listOf(VocabularyEntry("Claude Code", listOf("cloud code")))
         assertEquals("Enter the correct spelling", Vocabulary.editorError(existing, null, "  ", emptyList()))
-        assertEquals("The correct spelling cannot start with #", Vocabulary.editorError(existing, null, "#general", emptyList()))
+        assertEquals("The correct spelling can't start with #", Vocabulary.editorError(existing, null, "#general", emptyList()))
         assertEquals(
             "That spelling is already in the list",
             Vocabulary.editorError(existing, null, "claude code", emptyList())
@@ -101,8 +111,12 @@ class VocabularyTest {
             Vocabulary.editorError(existing, null, "Budgie", listOf("budgy", "Budgy"))
         )
         assertEquals(
-            "A heard spelling cannot contain a comma",
+            "A heard spelling can't contain a comma",
             Vocabulary.editorError(existing, null, "Budgie", listOf("budgy, bird"))
+        )
+        assertEquals(
+            "Each heard spelling can appear only once",
+            Vocabulary.editorError(existing, null, "Budgie", listOf("bud  gy", "bud gy"))
         )
         assertNull(Vocabulary.editorError(existing, null, "Budgie", listOf("budgy", "birdy")))
     }
@@ -113,6 +127,10 @@ class VocabularyTest {
             Vocabulary.normalizeEntry("  Claude Code  ", listOf("cloud code", " ", "clawed code", "Claude Code", "Cloud Code"))
         )
         assertEquals(VocabularyEntry("iPhone"), Vocabulary.normalizeEntry("iPhone", listOf("iPhone")))
+        assertEquals(
+            VocabularyEntry("Budgie", listOf("bud  gy")),
+            Vocabulary.normalizeEntry("Budgie", listOf("bud  gy", "bud gy"))
+        )
     }
 
     @Test fun `editing one entry keeps comments and entries past the runtime cap`() {
@@ -137,6 +155,16 @@ class VocabularyTest {
 
         val added = Vocabulary.appendEntry("# keep\niPhone", VocabularyEntry("Budgie", listOf("budgy")))
         assertEquals("# keep\niPhone\nBudgie = budgy", added)
+    }
+
+    @Test fun `list edits find entries behind other line endings`() {
+        // Pasted text can hold \r\n or a lone \r: each is a line end for the list and for edits.
+        val raw = "Budgie = budgy\rClaude Code = cloud code\r\niPhone"
+        assertEquals(listOf("Budgie", "Claude Code", "iPhone"), Vocabulary.acceptedEntries(raw).map { it.term })
+        val edited = Vocabulary.replaceEntry(raw, 1, VocabularyEntry("Claude Code", listOf("clawed code")))
+        assertEquals("Budgie = budgy\nClaude Code = clawed code\niPhone", edited)
+        assertEquals("Budgie = budgy\niPhone", Vocabulary.removeEntry(raw, 1))
+        assertEquals("Budgie = budgy\nClaude Code = cloud code", Vocabulary.removeEntry(raw, 2))
     }
 
     @Test fun `parse caches the last raw vocabulary string`() {

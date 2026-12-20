@@ -8,7 +8,7 @@ Open an issue at [github.com/Oorgalorg/Budgie/issues](https://github.com/Oorgalo
 
 ## Translations
 
-**Help wanted!** The app's interface is English only so far. We would love to offer it in German, Spanish, French, and any other language people speak into it.
+**Help wanted!** The app's interface is English only so far. I would love to offer it in German, Spanish, French, and any other language people speak into it.
 
 The texts are still written directly in the Kotlin code, so there are two ways to help:
 

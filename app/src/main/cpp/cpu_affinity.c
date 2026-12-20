@@ -1,7 +1,8 @@
 #define _GNU_SOURCE
+#include <android/log.h>
+#include <errno.h>
 #include <jni.h>
 #include <sched.h>
-#include <string.h>
 
 JNIEXPORT jboolean JNICALL
 Java_io_github_oorgalorg_budgie_CpuAffinity_nativeSetAffinity(
@@ -22,5 +23,11 @@ Java_io_github_oorgalorg_budgie_CpuAffinity_nativeSetAffinity(
     }
     (*env)->ReleaseIntArrayElements(env, cpus, ids, JNI_ABORT);
     if (!any) return JNI_FALSE;
-    return sched_setaffinity((pid_t) tid, sizeof(set), &set) == 0 ? JNI_TRUE : JNI_FALSE;
+    if (sched_setaffinity((pid_t) tid, sizeof(set), &set) != 0) {
+        /* The Kotlin side only sees false; the errno says why (EINVAL: no allowed CPU, ESRCH: thread gone). */
+        __android_log_print(ANDROID_LOG_WARN, "Budgie",
+                            "sched_setaffinity(%d) failed: errno %d", (int) tid, errno);
+        return JNI_FALSE;
+    }
+    return JNI_TRUE;
 }

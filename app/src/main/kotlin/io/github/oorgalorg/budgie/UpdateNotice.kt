@@ -11,6 +11,8 @@ object UpdateNotice {
     const val EXTRA_OPEN_DISCLOSURE = "open_accessibility_disclosure"
     const val TEXT = "Budgie was updated. Tap to turn it back on."
     const val NOTIFICATION_ID = 2
+    /** Request code of the notice's `PendingIntent`; [SettingsTileService] uses 0. */
+    const val REQUEST_CODE = 1
 
     /**
      * Post the notice only once ([alreadyHandled] false), when setup already ran, the service is

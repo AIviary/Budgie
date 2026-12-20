@@ -6,3 +6,11 @@ local.properties
 *.apk
 *.hprof
 .cxx/
+.idea/
+*.iml
+.DS_Store
+# Signing keys never belong in the repository.
+*.jks
+*.keystore
+# Written by the release workflow.
+release-notes.md

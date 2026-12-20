@@ -43,12 +43,15 @@ class PackageReplacedReceiver : BroadcastReceiver() {
 
     private fun post(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
+        // Low: a one-time notice needs no sound. A channel that already exists keeps its importance.
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT)
+            NotificationChannel(CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_LOW)
         )
         val open = PendingIntent.getActivity(
             context,
-            0,
+            // Not 0: the Quick Settings tile's PendingIntent has an equal Intent (extras don't
+            // count), and with the same request code its update would drop the extra below.
+            UpdateNotice.REQUEST_CODE,
             Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra(UpdateNotice.EXTRA_OPEN_DISCLOSURE, true),

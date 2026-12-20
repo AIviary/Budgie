@@ -71,7 +71,7 @@ object Audio {
 
     /**
      * Brings the speech in [samples] to [TARGET_RMS], in place, and returns the gain applied. The
-     * level is the RMS of the 20 ms frames within 20 dB of the 90th-percentile frame, so pauses
+     * level is the RMS of the 20 ms frames within 20 dB of the 98th-percentile frame, so pauses
      * don't lower it and a click or tap doesn't raise it. The gain is at most [MAX_GAIN] and keeps
      * the highest peak at or below [PEAK_CEILING]; a loud recording is turned down.
      */
@@ -108,7 +108,8 @@ object Audio {
         return gain
     }
 
-    private fun frameEnergies(count: Int, value: (Int) -> Double): DoubleArray {
+    /** Inline: called once per sample, and a lambda object would box every index and value. */
+    private inline fun frameEnergies(count: Int, value: (Int) -> Double): DoubleArray {
         val frame = samples(LEVEL_FRAME_S)
         return DoubleArray((count + frame - 1) / frame) { f ->
             val start = f * frame
@@ -123,7 +124,12 @@ object Audio {
     }
 
     private fun gainFor(energies: DoubleArray, peak: Float): Float {
-        val reference = energies.sorted()[(energies.size - 1) * 9 / 10]
+        // The loud reference is the 98th-percentile frame (as in WhisperChunks), and at least the
+        // third loudest, so a click across two frames isn't it. With the 90th percentile, speech
+        // in under a tenth of the frames (trim off, long pauses) left a noise frame as the
+        // reference: the pauses then counted as speech and the gain came out too high.
+        val last = energies.size - 1
+        val reference = energies.sortedArray()[minOf(last * 98 / 100, last - 2).coerceAtLeast(last * 9 / 10)]
         if (reference < SILENT_ENERGY) return 1f
         var sum = 0.0
         var count = 0

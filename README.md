@@ -38,7 +38,7 @@ The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. With a phone on AD
 
 If the repository is already cloned, run `git submodule update --init --recursive` before the build. The native build needs the nine pinned submodules under `third_party/`.
 
-Gradle builds the sherpa-onnx v1.13.8 JNI library from the pinned submodules under `third_party/`. Gradle takes ONNX Runtime 1.28.0 from Maven Central (`com.microsoft.onnxruntime:onnxruntime-android`). The task `extractOnnxRuntime` unpacks the AAR headers and the arm64-v8a library before CMake runs. NDK r27c (`27.2.12479018`) and CMake 3.22.1 or later are required. Set `ANDROID_HOME` or `sdk.dir` in `local.properties` so the build can find them.
+Gradle builds the sherpa-onnx v1.13.8 JNI library from the pinned submodules under `third_party/`. Gradle takes ONNX Runtime 1.28.0 from Maven Central (`com.microsoft.onnxruntime:onnxruntime-android`). The task `extractOnnxRuntime` unpacks the AAR headers and the arm64-v8a library before CMake runs. NDK r27c (`27.2.12479018`) and CMake 3.22.1 exactly (pinned in `app/build.gradle.kts`) are required. Set `ANDROID_HOME` or `sdk.dir` in `local.properties` so the build can find them.
 
 Store listing text, the 512×512 icon, phone screenshots and the changelog for each `versionCode` live in `fastlane/metadata/android/en-US/`. For a new release, add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. Use the integer `versionCode`, not `versionName`. Keep that file at most 500 characters. [docs/fdroid-release.md](docs/fdroid-release.md) describes the clean-tree tag and the APK check against an F-Droid rebuild.
 
@@ -73,6 +73,7 @@ The status card at the top names what is still missing. When it says **Ready**, 
 |---|---|
 | Tap | Record. Tap again to stop. The button is red while you record. |
 | Hold | Record with AI cleanup. The button is purple. |
+| Hold, then slide onto the crossed-out sparkle | Skip AI cleanup for this dictation. Cleanup must be Always. The button turns red. The next dictation uses Always again. |
 | Hold, then slide onto a language | Dictate and translate. The button shows the language code, for example **ES**. |
 | Orange button | Transcription failed. Tap to retry. Tap **✕** to discard. |
 | Hold while it transcribes | Stop waiting. The recording or transcript stays for a retry. |
@@ -136,7 +137,7 @@ Claude and Gemini do cleanup and translation only. Create a Claude key in the [C
 
 On Android 17, a custom server on your home network needs the local-network permission. Budgie asks when you save that address.
 
-**Silence trim** (on by default) cuts pauses with Silero VAD. No speech means nothing is transcribed. Retry sends the untrimmed recording.
+**Trim silence** (on by default) cuts pauses with Silero VAD. No speech means nothing is transcribed. Retry sends the untrimmed recording.
 
 **Clean up audio** (on by default) filters rumble at 80 Hz and evens the volume.
 
@@ -150,13 +151,13 @@ A chat model fixes punctuation, grammar, and recognition errors. It keeps your l
 
 Hold the button for cleanup (default). You can set cleanup to always or never.
 
-**AI cleanup → Cleanup prompt** opens the prompt list. Pick **Simple cleanup** (default), **Dev cleanup**, or a prompt you saved. You can keep several custom prompts and switch between them. View on a built-in prompt opens its full text. Copy to custom in that view puts the text in a custom prompt so you can edit it. Save then uses the custom prompt. Simple cleanup applies spoken corrections (`at five, no wait, six` becomes `at six`) and turns three or more spoken items into a list. Dev cleanup turns "command mode …" into shell commands.
+**AI cleanup → Cleanup prompt** opens the prompt list. Pick **Simple cleanup** (default), **Dev cleanup**, or a prompt you saved. You can keep several custom prompts and switch between them. The info button on a built-in prompt opens its full text. **Copy to your prompts** in that view puts the text in a custom prompt so you can edit it. Save then uses the custom prompt. Simple cleanup applies spoken corrections (`at five, no wait, six` becomes `at six`) and turns three or more spoken items into a list. Dev cleanup turns "command mode …" into shell commands.
 
 **AI cleanup → Gemini thinking** sets how much a Gemini or Gemma model thinks before it answers. The row shows when Gemini is the cleanup and translation provider. The default is the lowest level that model accepts: Minimal for `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` and the Gemma 4 models, and Low for `gemini-3.8-flash`. On Gemma 4, Minimal turns thinking off. The list offers only the levels the selected model accepts. A typed model ID that is not in the list uses the lowest safe level, and is asked again with Low if it rejects Minimal. An unknown family omits thinking. Medium and High wait longer for the answer (30 s more) and leave room for the thinking. A picked level resets to the default when you change the model or the provider. The Translation screen has the same row.
 
 If cleanup fails or exceeds 8 s plus 1 s per 100 characters, Budgie inserts the raw text. Custom servers keep their own timeouts.
 
-**Translation:** pick up to 6 languages under **AI cleanup → Translation**. The main screen and the Translation screen both pick the cleanup and translation provider and model, including Gemini. A change on one screen changes the other. Hold the button until the ring is full, then slide onto a language. The cleanup and translation model translates. A cleanup and translation key is enough even if cleanup is **Never**. Letting go on **+** or **⚙** drops the recording and opens languages or settings.
+**Translation:** pick up to 6 languages under **AI cleanup → Translation**. The main screen and the Translation screen both pick the cleanup and translation provider and model, including Gemini. A change on one screen changes the other. Hold the button until the ring is full, then slide onto a language. The cleanup and translation model translates. A cleanup and translation key is enough even if cleanup is **Never**. When cleanup is **Always**, the arc also shows a crossed-out sparkle. Slide onto that chip to skip cleanup for that dictation. The next dictation uses Always again. Letting go on **+** or **⚙** drops the recording and opens languages or settings.
 
 Without a cleanup and translation provider, only English is offered. An installed Whisper Base or Small translates that dictation offline. Whisper Small is more accurate than Base.
 
@@ -169,7 +170,7 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 | Page | Contents |
 |---|---|
 | **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
-| **Cleanup prompt** | *Simple cleanup*, *Dev cleanup*, or a custom prompt you saved. View opens a built-in prompt. Copy to custom is in that view. Add, edit, and delete custom prompts here. |
+| **Cleanup prompt** | *Simple cleanup*, *Dev cleanup*, or a custom prompt you saved. The info button opens a built-in prompt. **Copy to your prompts** is in that view. Add, edit, and delete custom prompts here. |
 | **API keys** | Provider keys and custom server address (https only) |
 | **Button & insertion** | When the button shows, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off |
 | **Advanced** | CPU threads (a fresh install uses half the cores, at least 1 and at most 4), CPU cores (Automatic, or one detected cluster: little cores save battery, big cores are fastest), idle unload (default 5 min; sleep time counts, and the phone is not woken), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |
@@ -258,6 +259,9 @@ Budgie grew from [Phone Whisper](https://github.com/kafkasl/phone-whisper) by Po
 | OkHttp, AndroidX, Material Components, Apache Commons Compress | Square, Google, Apache Software Foundation | Apache 2.0 |
 | [Material Symbols](https://github.com/google/material-design-icons) | Google | Apache 2.0 |
 | Claude (optional, your API key) | Anthropic | [Commercial terms](https://www.anthropic.com/legal/commercial-terms) |
+| Gemini (optional, your API key) | Google | [Gemini API terms](https://ai.google.dev/gemini-api/terms) |
+| OpenAI API (optional, your API key) | OpenAI | [Services agreement](https://openai.com/policies/services-agreement/) |
+| OpenRouter (optional, your API key) | OpenRouter | [Terms of service](https://openrouter.ai/terms) |
 
 Models download from their publishers when you ask. They are not in this repository.
 

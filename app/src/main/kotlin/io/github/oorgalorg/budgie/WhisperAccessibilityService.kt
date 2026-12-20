@@ -1,5 +1,6 @@
 package io.github.oorgalorg.budgie
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.InputMethod
 import android.animation.ValueAnimator
@@ -8,17 +9,19 @@ import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.ClipData
-import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.ComponentCallbacks2
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.hardware.display.DisplayManager
@@ -38,6 +41,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.Settings
 import android.text.InputType
 import android.util.Log
 import android.view.Display
@@ -54,6 +58,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
@@ -83,6 +88,7 @@ import io.github.oorgalorg.budgie.Prefs.releaseOnScreenOff
 import io.github.oorgalorg.budgie.Prefs.translationLanguages
 import io.github.oorgalorg.budgie.Prefs.trimSilence
 import io.github.oorgalorg.budgie.Prefs.useLocal
+import com.k2fsa.sherpa.onnx.Vad
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutorService
@@ -105,15 +111,17 @@ class WhisperAccessibilityService : AccessibilityService() {
 
         /** True when the user turned this service on in the accessibility settings (running or not). */
         fun isEnabled(context: Context): Boolean {
-            val self = android.content.ComponentName(context, WhisperAccessibilityService::class.java)
-            return android.provider.Settings.Secure.getString(
-                context.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-            ).orEmpty().split(':').any { android.content.ComponentName.unflattenFromString(it) == self }
+            val self = ComponentName(context, WhisperAccessibilityService::class.java)
+            return Settings.Secure.getString(
+                context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            ).orEmpty().split(':').any { ComponentName.unflattenFromString(it) == self }
         }
 
         /** Called on the main thread when the service starts or stops; MainActivity uses it to refresh its status. */
         var onRunningChanged: (() -> Unit)? = null
-        private const val TAG = "PhoneWhisper"
+        private const val TAG = "Budgie"
+        /** Ends the message of a failure that left something to retry. */
+        private const val RETRY_HINT = "\nTap to retry, ✕ to discard"
         private const val BTN_DP = 44
         private const val PAD_DP = 8
         private const val MARGIN_DP = 8
@@ -143,10 +151,13 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val WATCHDOG_MARGIN_MS = 15_000L
         /** Stop waiting for the live segmenter thread after this many milliseconds. */
         private const val SEGMENTER_JOIN_MS = 2000L
+        /** Reads without audio in a row (a second of them) after which the recording counts as ended. */
+        private const val MAX_EMPTY_READS = 100
+        private const val EMPTY_READ_WAIT_MS = 10L
 
         // Fixed, because they carry meaning; everything else comes from [OverlayColors].
-        private const val COLOR_RECORDING = 0xFFE5484D.toInt()
-        private const val COLOR_RECORDING_CLEANUP = 0xFF8B5CF6.toInt()
+        internal const val COLOR_RECORDING = 0xFFE5484D.toInt()
+        internal const val COLOR_RECORDING_CLEANUP = 0xFF8B5CF6.toInt()
         private const val COLOR_RETRY = 0xFFF59E0B.toInt()
         private const val COLOR_ON_FIXED = 0xFFFFFFFF.toInt()
     }
@@ -154,7 +165,8 @@ class WhisperAccessibilityService : AccessibilityService() {
     /**
      * Retry: the recording (or, after a failed cleanup or translation, its transcript) is kept;
      * tap retries, the ✕ next to it (or a long press) discards it. Transcribing: holding the
-     * button stops waiting ([stopWaiting]). Inserting has no retry payload.
+     * button stops waiting ([stopWaiting]). Inserting has no retry payload. Written under
+     * [sessionLock]: by [enter] on the main thread, and by [setPending] on worker threads.
      */
     @Volatile private var dictation: Dictation = Dictation.Idle
     @Volatile private var destroyed = false
@@ -181,6 +193,8 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Main thread only: stops waiting if a network step outlives its deadline. */
     private var watchdog: Runnable? = null
     private var overlayView: FrameLayout? = null
+    /** The pending hold of the current button window, so [removeOverlay] can cancel it. */
+    private var overlayLongPress: Runnable? = null
     private var button: ImageView? = null
     /** The animated budgie on the button while recording and transcribing; the [button] shows it otherwise. */
     private var budgie: BudgieView? = null
@@ -255,7 +269,12 @@ class WhisperAccessibilityService : AccessibilityService() {
             return accepted
         }
 
-        fun takeSegmenter(): LiveSegmenter? {
+        /**
+         * End the live feed and hand over the segmenter. Waits for the segmenter thread (up to
+         * [SEGMENTER_JOIN_MS]) and for a feed that is running, so never call it on the main thread.
+         * [feedRest] feeds the audio the segmenter hasn't seen; a cancel has no use for it.
+         */
+        fun takeSegmenter(feedRest: Boolean = true): LiveSegmenter? {
             synchronized(segmenterLock) { segmenterClosed = true }
             liveFeed.close()
             if (!liveFeed.join(SEGMENTER_JOIN_MS)) {
@@ -269,13 +288,14 @@ class WhisperAccessibilityService : AccessibilityService() {
             return synchronized(segmenterLock) {
                 val taken = segmenter
                 segmenter = null
-                taken?.let(::feedPending)
+                if (feedRest) taken?.let(::feedPending)
                 taken
             }
         }
 
+        /** Blocks like [takeSegmenter]: not on the main thread. */
         fun cancelSegmenter() {
-            takeSegmenter()?.cancel()
+            takeSegmenter(feedRest = false)?.cancel()
         }
 
         fun appendAudio(buf: ByteArray, count: Int) {
@@ -345,13 +365,6 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Target language of the current dictation (and its retry), picked on the arc; null = no translation. */
     @Volatile private var translateTo: String? = null
 
-    /** What a chip on the arc does. */
-    private sealed class ArcChoice {
-        data class Language(val code: String) : ArcChoice()
-        object AddLanguage : ArcChoice()
-        object Settings : ArcChoice()
-    }
-
     private var radialMenu: RadialMenuView? = null
     private var radialParams: WindowManager.LayoutParams? = null
     private var arcChoices: List<ArcChoice> = emptyList()
@@ -361,6 +374,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         1, 1, 60L, TimeUnit.SECONDS, LinkedBlockingQueue(),
         { runnable -> Thread(runnable, CpuPin.MODEL_THREAD) },
     ).apply { allowCoreThreadTimeOut(true) }
+    // Only the model thread takes it today; it guards the model against a caller on another thread.
     private val transcriberLock = Any()
     @Volatile private var localTranscriber: LocalTranscriber? = null
     private val pendingLoads = AtomicInteger()
@@ -371,7 +385,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private var trimmerBusy = false
     @Volatile private var silenceTrimmer: SilenceTrimmer? = null
     private val liveVadLock = Any()
-    @Volatile private var liveVad: com.k2fsa.sherpa.onnx.Vad? = null
+    @Volatile private var liveVad: Vad? = null
     /** True while a [LiveSegmenter] holds [liveVad]. A second checkout gets its own VAD. */
     private var liveVadInUse = false
     /** Idle release asked to free [liveVad] while a segmenter still held it. */
@@ -385,7 +399,18 @@ class WhisperAccessibilityService : AccessibilityService() {
         releaseIdleResources(REASON_INACTIVITY)
     }
 
-    private val idleAlarmListener = AlarmManager.OnAlarmListener { idleRelease.run() }
+    /**
+     * True while [idleAlarmListener] is set with AlarmManager. [cancelIdleRelease] runs on every
+     * state change and every load, from several threads, and makes its binder call only then.
+     * Guarded by [idleAlarmLock], which also keeps a set and a cancel from crossing.
+     */
+    private var idleAlarmSet = false
+    private val idleAlarmLock = Any()
+
+    private val idleAlarmListener = AlarmManager.OnAlarmListener {
+        synchronized(idleAlarmLock) { idleAlarmSet = false }
+        idleRelease.run()
+    }
 
     /** Main thread only: a release asked for during a dictation, done when it ends ([enter]). */
     private var releaseAfterDictation: String? = null
@@ -396,7 +421,9 @@ class WhisperAccessibilityService : AccessibilityService() {
      * unloads. During a dictation the release waits for its end.
      */
     private fun releaseIdleResources(reason: String) {
-        if (destroyed || !hasLoadedNative()) return
+        // A load that is queued or running counts: the task below then runs after it and frees
+        // what it loaded (screen off or a memory trim during a load).
+        if (destroyed || (!hasLoadedNative() && !modelLoading)) return
         if (dictation.holdsNative) {
             // An idle timer that fires just as a dictation starts has nothing to catch up on.
             if (reason != REASON_INACTIVITY) releaseAfterDictation = reason
@@ -503,7 +530,11 @@ class WhisperAccessibilityService : AccessibilityService() {
         )
         prefs().registerOnSharedPreferenceChangeListener(prefsListener)
         densityDpi = resources.configuration.densityDpi
-        getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, handler)
+        getSystemService(DisplayManager::class.java).let {
+            // The rotation the overlay was just placed for, so the first event doesn't place it again.
+            displayRotation = it.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: -1
+            it.registerDisplayListener(displayListener, handler)
+        }
         if (prefs().useLocal() && !prefs().lazyModelLoad()) reloadModel()
     }
 
@@ -512,7 +543,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      * keyboard animates in, and the same input connection lets [commitText] type into the field.
      * Needs flagInputMethodEditor in accessibility_service_config.xml.
      */
-    @androidx.annotation.RequiresApi(33)
+    @RequiresApi(33)
     override fun onCreateInputMethod(): InputMethod {
         typing.hooksActive = true
         return object : InputMethod(this) {
@@ -562,9 +593,30 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {}
 
+    /**
+     * Since Android 14 the system sends an app only `TRIM_MEMORY_UI_HIDDEN` and
+     * `TRIM_MEMORY_BACKGROUND`, and a bound accessibility service is rarely a background
+     * process: there this may never ask for a release, and the idle timer and the screen-off
+     * release are what free the models.
+     */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (shouldTrimModels(level)) handler.post { releaseIdleResources("memory trim $level") }
+        if (shouldTrimModels(level)) releaseForMemory("memory trim $level")
+    }
+
+    /**
+     * The older signal for the same pressure, sent when no background process is left to stop.
+     * It is deprecated like the trim levels above and newer Android versions may not send it
+     * either; where it comes, it frees the models the same way.
+     */
+    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        releaseForMemory("low memory")
+    }
+
+    private fun releaseForMemory(reason: String) {
+        handler.post { releaseIdleResources(reason) }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -611,10 +663,16 @@ class WhisperAccessibilityService : AccessibilityService() {
         insertHandler = null
         try {
             modelExecutor.execute {
-                joinReader(session)
-                session?.cancelSegmenter()
-                unloadModel()
-                unloadTrimmer()
+                // Not through submitModelTask (it refuses work once destroyed), so guard here:
+                // an exception from a native release would end the process.
+                try {
+                    joinReader(session)
+                    session?.cancelSegmenter()
+                    unloadModel()
+                    unloadTrimmer()
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Cleanup after destroy failed", t)
+                }
             }
         } catch (_: RejectedExecutionException) {
             session?.cancelSegmenter()
@@ -751,7 +809,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      * recording. If a previous segmenter still holds it, this returns a fresh VAD instead of
      * touching the native object from two threads.
      */
-    private fun reuseLiveVad(): com.k2fsa.sherpa.onnx.Vad? {
+    private fun reuseLiveVad(): Vad? {
         synchronized(liveVadLock) {
             if (destroyed) return null
             val pooled = liveVad
@@ -772,7 +830,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /** Return a VAD checked out by [reuseLiveVad]. An extra VAD is released. */
-    private fun returnLiveVad(vad: com.k2fsa.sherpa.onnx.Vad) {
+    private fun returnLiveVad(vad: Vad) {
         synchronized(liveVadLock) {
             if (vad !== liveVad) {
                 vad.release()
@@ -811,16 +869,25 @@ class WhisperAccessibilityService : AccessibilityService() {
         val attempt = listOf(name, threads, prefs().language(), cluster)
         if (attempt == failedLoad) return null
         CpuPin.prepareLoad(cluster)
-        return LocalTranscriber.create(File(LocalTranscriber.modelsDir(this), name), threads, prefs().language())
-            .also {
-                failedLoad = if (it == null) attempt else null
-                if (it != null) CpuPin.afterLoad(cluster) else CpuPin.clear()
-            }
+        var loaded: LocalTranscriber? = null
+        try {
+            loaded = LocalTranscriber.create(File(LocalTranscriber.modelsDir(this), name), threads, prefs().language())
+            return loaded
+        } finally {
+            // Also when the load throws an Error (out of memory, a missing native library), which
+            // create doesn't catch: the model thread must not stay pinned.
+            failedLoad = if (loaded == null) attempt else null
+            if (loaded != null) CpuPin.afterLoad(cluster) else CpuPin.clear()
+        }
     }
 
     private fun cancelIdleRelease() {
         handler.removeCallbacks(idleRelease)
-        (getSystemService(ALARM_SERVICE) as? AlarmManager)?.cancel(idleAlarmListener)
+        synchronized(idleAlarmLock) {
+            if (!idleAlarmSet) return
+            idleAlarmSet = false
+            (getSystemService(ALARM_SERVICE) as? AlarmManager)?.cancel(idleAlarmListener)
+        }
     }
 
     /** Free native models after the configured idle time; the next dictation loads them again. */
@@ -843,7 +910,10 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
         val at = SystemClock.elapsedRealtime() + delayMs
-        am.set(AlarmManager.ELAPSED_REALTIME, at, "Budgie:idleRelease", idleAlarmListener, handler)
+        synchronized(idleAlarmLock) {
+            am.set(AlarmManager.ELAPSED_REALTIME, at, "Budgie:idleRelease", idleAlarmListener, handler)
+            idleAlarmSet = true
+        }
     }
 
     private fun isInteractive(): Boolean = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
@@ -905,7 +975,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         // The target language of a translating dictation, at the bottom of the button.
         val badge = TextView(this).apply {
             textSize = 9f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTypeface(typeface, Typeface.BOLD)
             setPadding((4 * dp).toInt(), 0, (4 * dp).toInt(), 0)
             elevation = 4 * dp
             visibility = View.GONE
@@ -943,6 +1013,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             longPressed = true
             onLongPress()
         }
+        overlayLongPress = longPress
 
         overlay.setOnTouchListener { v, ev ->
             when (ev.actionMasked) {
@@ -974,7 +1045,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                         params.x = startX + (ev.rawX - touchX).toInt()
                         params.y = (startY + (ev.rawY - touchY).toInt()).coerceIn(safe.top, maxOf(safe.top, safe.bottom - ringSize))
                         wm.updateViewLayout(v, params)
-                        updateFeedbackPosition()
+                        updateFeedbackPosition(safe)
                         updateSatellitePositions()
                     }
                     true
@@ -1024,6 +1095,15 @@ class WhisperAccessibilityService : AccessibilityService() {
             gravity = Gravity.TOP or Gravity.START
         }.inScreenCoordinates()
 
+        positionOverlay(params)
+        // The fields are set only once the window exists: an overlayView that was never added
+        // would make every later updateViewLayout and removeView throw.
+        try {
+            wm.addView(overlay, params)
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not add the button window", e)
+            return
+        }
         overlayView = overlay
         button = img
         budgie = null
@@ -1031,9 +1111,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         feedbackView = feedback
         layoutParams = params
         feedbackLayoutParams = feedbackParams
-        positionOverlay(params)
 
-        wm.addView(overlay, params)
         initSatellites()
         applyColors()
         updateOverlayVisibility()
@@ -1116,9 +1194,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             p.y = cy - p.height / 2
         }
         discardParams?.let { p ->
-            // The circle sits 6 dp inside its window, so the windows can touch.
-            val gap = 0
-            p.x = if (onRightEdge) bubble.x - p.width - gap else bubble.x + buttonSize + gap
+            // The circle is inset in its window, so the windows can touch.
+            p.x = if (onRightEdge) bubble.x - p.width else bubble.x + buttonSize
             p.y = cy - p.height / 2
         }
     }
@@ -1142,7 +1219,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     private fun startHoldRing() {
         val ring = holdRing ?: return
-        val params = holdRingParams ?: return
+        if (holdRingParams == null) return
         ring.color = when (dictation) {
             Dictation.Idle -> if (prefs().cleanupMode() != Prefs.CLEANUP_NEVER) COLOR_RECORDING_CLEANUP else COLOR_RECORDING
             is Dictation.Retry, is Dictation.Transcribing, is Dictation.Inserting -> COLOR_RETRY
@@ -1233,12 +1310,17 @@ class WhisperAccessibilityService : AccessibilityService() {
         val params = layoutParams ?: return
         val onlyWhileTyping = prefs().overlayKeyboardOnly()
         val busy = dictation.overlayBusy
-        val locked = !busy && isLocked()
+        // With the input-method hooks (Android 13+) the typing state is in memory, and the keyguard
+        // is an IPC: it is asked only when the button would show otherwise. Before 13 the typing
+        // check asks the foreground app, so there the keyguard still goes first.
+        val hooks = onlyWhileTyping && typing.hooksActive
+        val typingByHooks = hooks && !busy && isTyping()
+        val locked = !busy && (!hooks || typingByHooks) && isLocked()
         val show = shouldShowButton(
             onlyWhileTyping = onlyWhileTyping,
             busy = busy,
             locked = locked,
-            typing = !busy && !locked && onlyWhileTyping && isTyping(),
+            typing = if (hooks) typingByHooks && !locked else !busy && !locked && onlyWhileTyping && isTyping(),
         )
         if (show) {
             handler.removeCallbacks(hideAfterGrace)
@@ -1309,22 +1391,32 @@ class WhisperAccessibilityService : AccessibilityService() {
         updateSatellitePositions()
     }
 
-    private fun updateFeedbackPosition() {
+    /** [safe]: the [safeArea] if the caller has it (a drag calls this for every move); read here otherwise. */
+    private fun updateFeedbackPosition(safe: Rect? = null) {
         val view = feedbackView?.takeIf { it in attachedWindows } ?: return
         val params = feedbackLayoutParams ?: return
         val bubble = layoutParams ?: return
-        positionFeedback(params, bubble)
+        positionFeedback(params, bubble, safe ?: safeArea)
         updateAttachedLayout(view, params)
     }
 
     private fun removeOverlay() {
         val wm = windowManager()
         overlayView?.let {
-            wm.removeView(it)
-            overlayView = null
+            // A throw here (the window is already gone) must not skip the rest of the cleanup.
+            try {
+                wm.removeView(it)
+            } catch (e: Exception) {
+                Log.w(TAG, "removeView failed: ${e.javaClass.simpleName}")
+            } finally {
+                overlayView = null
+            }
         }
         holdRingAnimator?.cancel()
         holdRingAnimator = null
+        // A finger that is down while the overlay is rebuilt must not fire the old window's hold.
+        overlayLongPress?.let(handler::removeCallbacks)
+        overlayLongPress = null
         feedbackView?.animate()?.cancel()
         holdRing?.animate()?.cancel()
         radialMenu?.animate()?.cancel()
@@ -1375,10 +1467,10 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     private fun positionFeedback(
         feedbackParams: WindowManager.LayoutParams,
-        bubbleParams: WindowManager.LayoutParams
+        bubbleParams: WindowManager.LayoutParams,
+        safe: Rect = safeArea,
     ) {
         val view = feedbackView ?: return
-        val safe = safeArea
         val margin = (MARGIN_DP * dp).toInt()
         view.maxWidth = (safe.width() * 0.8f).toInt()
         view.measure(
@@ -1401,6 +1493,11 @@ class WhisperAccessibilityService : AccessibilityService() {
             val params = feedbackLayoutParams ?: return@post
             val bubble = layoutParams ?: return@post
             view.text = text
+            // The message window is untouchable, so a screen reader never reaches its text; the
+            // button's window says it instead. Deprecated since Android 16 in favour of live
+            // regions, which need a window the reader can enter.
+            @Suppress("DEPRECATION")
+            overlayView?.announceForAccessibility(text)
             positionFeedback(params, bubble)
             if (!attachWindow(view, params)) updateAttachedLayout(view, params)
 
@@ -1524,8 +1621,8 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /**
      * Holding the button starts a dictation with AI cleanup (unless cleanup is set to "never") and
-     * opens the arc: sliding the thumb onto a language translates the dictation, "+" and the gear
-     * open the settings.
+     * opens the arc: sliding the thumb onto a language translates the dictation. When cleanup is
+     * Always, the crossed-out sparkle chip skips cleanup for this dictation. "+" and the gear open the settings.
      */
     private fun onLongPress() {
         when (dictation) {
@@ -1541,7 +1638,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             // A hung target app can hold the insert for a long time: a hold frees the button.
             // There is no payload, so nothing can be inserted twice; the insert itself may still land.
             is Dictation.Inserting -> { vibrate(Haptic.DISCARD); stopInserting() }
-            else -> onTap()
+            // A hold that started on a recording stops it, as a tap does.
+            is Dictation.Recording -> onTap()
         }
     }
 
@@ -1557,11 +1655,14 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** What TalkBack reads for the button and offers as its tap and hold actions in each state. */
     private fun describeForAccessibility(view: View) {
         val cleanupOnHold = prefs().cleanupMode() != Prefs.CLEANUP_NEVER
+        // In Retry the kept payload says which step did not finish.
+        val keptText = (dictation as? Dictation.Retry)?.payload is RetryPayload.Text
         view.contentDescription = when (dictation) {
             Dictation.Idle -> "Budgie dictation"
             is Dictation.Recording -> "Budgie, recording"
-            is Dictation.Transcribing, is Dictation.Inserting -> "Budgie, transcribing"
-            is Dictation.Retry -> "Budgie, transcription failed"
+            is Dictation.Transcribing -> "Budgie, transcribing"
+            is Dictation.Inserting -> "Budgie, inserting the text"
+            is Dictation.Retry -> if (keptText) "Budgie, cleanup or translation failed" else "Budgie, transcription failed"
         }
         val click = when (dictation) {
             Dictation.Idle -> "start dictation"
@@ -1573,7 +1674,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             Dictation.Idle -> if (cleanupOnHold) "dictate with AI cleanup" else null
             is Dictation.Recording -> null
             is Dictation.Transcribing, is Dictation.Inserting -> "stop waiting"
-            is Dictation.Retry -> "discard the recording"
+            is Dictation.Retry -> if (keptText) "discard the text" else "discard the recording"
         }
         ViewCompat.replaceAccessibilityAction(
             view, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK, click,
@@ -1596,14 +1697,11 @@ class WhisperAccessibilityService : AccessibilityService() {
         val aiConfigured = prefs().postProcessingTarget().isConfigured
         val languages = Translation.arcLanguages(prefs().translationLanguages(), prefs().language())
             .filter { aiConfigured || it == "en" }
-        arcChoices = languages.map { ArcChoice.Language(it) } + ArcChoice.AddLanguage + ArcChoice.Settings
-        menu.labels = arcChoices.map {
-            when (it) {
-                is ArcChoice.Language -> it.code.uppercase()
-                ArcChoice.AddLanguage -> "+"
-                ArcChoice.Settings -> "⚙"
-            }
-        }
+        val skipCleanup = RadialMenu.skipCleanupOnArc(prefs().cleanupMode())
+        arcChoices = RadialMenu.choices(languages, skipCleanup)
+        menu.labels = arcChoices.map(RadialMenu::chipLabel)
+        menu.descriptions = arcChoices.map(RadialMenu::chipDescription)
+        menu.skipCleanupIndex = arcChoices.indexOf(ArcChoice.SkipCleanup)
         val bubble = layoutParams ?: return
         val safe = safeArea
         val cy = bubble.y + (BUTTON_WINDOW_DP * dp) / 2
@@ -1620,7 +1718,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         menu.animate().alpha(1f).setDuration(120).start()
     }
 
-    /** Highlight the chip under the thumb; ([dx], [dy]) is its offset from where the hold started. */
+    /** Highlight the chip under the thumb; ([dx], [dy]) is the thumb's offset from the button's centre. */
     private fun trackArc(dx: Float, dy: Float) {
         val menu = radialMenu?.takeIf { it.isVisible } ?: return
         val index = RadialMenu.hit(dx, dy, menu.angles, deadZone = menu.radius * 0.5f)
@@ -1636,6 +1734,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         val wasVisible = menu?.isVisible == true
         menu?.animate()?.cancel()
         menu?.visibility = View.GONE
+        menu?.highlighted = -1
+        menu?.skipCleanupIndex = -1
+        menu?.descriptions = emptyList()
         detachWindow(menu)
         val choices = arcChoices
         arcChoices = emptyList()
@@ -1649,9 +1750,21 @@ class WhisperAccessibilityService : AccessibilityService() {
         when (choice) {
             null -> if (cleanupThisDictation && dictation.recording) showFeedback("Recording with AI cleanup", 1500)
             is ArcChoice.Language -> pickTranslation(choice.code)
+            ArcChoice.SkipCleanup -> skipCleanupThisDictation()
             ArcChoice.AddLanguage -> openSettings(TranslationSettingsActivity::class.java)
             ArcChoice.Settings -> openSettings(MainActivity::class.java)
         }
+    }
+
+    /**
+     * Skip AI cleanup for this dictation only. The saved cleanup mode stays Always, so the next
+     * dictation uses cleanup again. A language chip still translates, with or without cleanup.
+     */
+    private fun skipCleanupThisDictation() {
+        if (!dictation.recording) return
+        cleanupThisDictation = false
+        applyAppearance()
+        showFeedback("Recording without AI cleanup", 1500)
     }
 
     private fun pickTranslation(code: String) {
@@ -1662,11 +1775,16 @@ class WhisperAccessibilityService : AccessibilityService() {
             whisperInstalled = LocalTranscriber.whisperTranslators(this).isNotEmpty(),
         )
         if (method == null) {
-            showFeedback("Translating needs an AI cleanup provider, or Whisper Base or Small for English", 4000)
+            showFeedback("Translation needs an AI cleanup provider, or Whisper Base or Small for English", 4000)
             return
         }
         translateTo = code
-        if (method == Translation.Method.WHISPER) captureSession?.cancelSegmenter()
+        // Whisper translates the whole recording after the stop, so the live parts are not needed.
+        // On a worker: the cancel waits for the segmenter thread. The stop path finds no segmenter
+        // then (or cancels it itself, see whisperTranslates) and takes the normal path.
+        if (method == Translation.Method.WHISPER) captureSession?.let { session ->
+            thread(name = "Budgie:cancel-live") { session.cancelSegmenter() }
+        }
         applyAppearance()
         val via = if (method == Translation.Method.WHISPER) " (Whisper, offline)" else ""
         showFeedback("Translating into ${Translation.languageName(code)}$via", 2000)
@@ -1705,9 +1823,9 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     private fun startRecording(cleanup: Boolean, held: Boolean = false) {
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
-            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            showFeedback("Grant audio permission in the Budgie app", 3000); return
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED) {
+            showFeedback("Allow the microphone in the Budgie app", 3000); return
         }
 
         val readSize = AudioRecord.getMinBufferSize(
@@ -1725,8 +1843,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         // Creating or starting the recorder fails when another app (or a call) holds the microphone.
         val recorder = try {
             AudioRecord(source, Audio.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, recorderBuffer)
-        } catch (_: SecurityException) { showFeedback("Audio permission denied", 3000); return }
-        catch (e: IllegalArgumentException) { showFeedback("Microphone not available", 3000); return }
+        } catch (_: SecurityException) { showFeedback("Microphone not allowed", 3000); return }
+        catch (_: IllegalArgumentException) { showFeedback("Microphone not available", 3000); return }
 
         val started = recorder.state == AudioRecord.STATE_INITIALIZED && try {
             recorder.startRecording()
@@ -1742,7 +1860,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         captureSession = session
         cleanupThisDictation = cleanup
         translateTo = null
-        targetPackage = currentInputPackage()
         captureTargetField()
         val sessionId = advanceSession()
         enter(Dictation.Recording(sessionId), sessionId)
@@ -1765,12 +1882,14 @@ class WhisperAccessibilityService : AccessibilityService() {
                     Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
                     val buf = ByteArray(readSize)
                     var lastLevelAt = 0L
+                    var emptyReads = 0
                     while (session.active.get()) {
                         val n = recorder.read(buf, 0, buf.size)
                         if (n > 0) {
+                            emptyReads = 0
                             highPass?.process(buf, n)
                             session.appendAudio(buf, n)
-                            val now = System.currentTimeMillis()
+                            val now = SystemClock.elapsedRealtime()
                             if (now - lastLevelAt >= LEVEL_UPDATE_MS) {
                                 lastLevelAt = now
                                 session.latestLevel = MicLevel.of(buf, n)
@@ -1788,6 +1907,12 @@ class WhisperAccessibilityService : AccessibilityService() {
                         } else if (n < 0) {
                             Log.w(TAG, "Recorder read failed: $n")
                             break
+                        } else if (++emptyReads >= MAX_EMPTY_READS) {
+                            // A recorder that keeps returning nothing would spin this loop at audio priority.
+                            Log.w(TAG, "Recorder returns no audio")
+                            break
+                        } else {
+                            Thread.sleep(EMPTY_READ_WAIT_MS)
                         }
                     }
                 } catch (t: Throwable) {
@@ -1846,11 +1971,8 @@ class WhisperAccessibilityService : AccessibilityService() {
                     else {
                         // Each part gets its own level, like a whole recording would.
                         if (normalize) Audio.normalize(part)
-                        CpuPin.beforeDecode(prefs().cpuCluster())
-                        try {
+                        pinnedDecode {
                             synchronized(transcriberLock) { localTranscriber?.transcribe(part, Audio.SAMPLE_RATE) }
-                        } finally {
-                            CpuPin.afterDecode()
                         }
                     }
                 }
@@ -1939,11 +2061,11 @@ class WhisperAccessibilityService : AccessibilityService() {
      * If a part failed, the whole recording goes through the normal path, which reports the error.
      */
     private fun transcribeLive(segmenter: LiveSegmenter, pcm: ByteArray, sessionId: Long) {
-        val t0 = System.currentTimeMillis()
+        val t0 = SystemClock.elapsedRealtime()
         val earlyParts = segmenter.partCount
         when (val result = segmenter.finish()) {
             is LiveSegmenter.Result.Text -> {
-                Log.i(TAG, "Live transcription: ${result.parts} part(s), $earlyParts while recording, ${System.currentTimeMillis() - t0}ms after stop")
+                Log.i(TAG, "Live transcription: ${result.parts} part(s), $earlyParts while recording, ${SystemClock.elapsedRealtime() - t0}ms after stop")
                 handleTranscriptionResult(result.text, sessionId = sessionId)
             }
             LiveSegmenter.Result.NoSpeech -> fail(pcm, "No speech detected", sessionId)
@@ -1966,17 +2088,17 @@ class WhisperAccessibilityService : AccessibilityService() {
         val payload = (dictation as? Dictation.Retry)?.payload ?: run { enter(Dictation.Idle); return }
         val sessionId = advanceSession()
         // A retry is tapped where the text should go now.
-        targetPackage = currentInputPackage()
         captureTargetField()
         when (payload) {
             is RetryPayload.Text -> {
                 enter(Dictation.Transcribing(sessionId, payload), sessionId)
-                showFeedback("Retrying...", 1200)
-                handleTranscriptionResult(payload.text, sessionId = sessionId)
+                showFeedback("Retrying…", 1200)
+                // The stored text already went through the vocabulary.
+                handleTranscriptionResult(payload.text, vocabularyApplied = true, sessionId = sessionId)
             }
             is RetryPayload.Audio -> {
                 enter(Dictation.Transcribing(sessionId, payload), sessionId)
-                showFeedback("Retrying...", 1200)
+                showFeedback("Retrying…", 1200)
                 // No trimming on retry: if the VAD found no speech, the user wants the raw audio tried.
                 worker(payload.pcm, sessionId) { transcribe(payload.pcm, trim = false, sessionId = sessionId) }
             }
@@ -2019,7 +2141,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (!isSessionActive(sessionId)) return
 
         if (useWhisper) {
-            showFeedback("Translating with Whisper...", 1500)
+            showFeedback("Translating with Whisper…", 1500)
             submitModelTask { translateWithWhisper(pcm, samples, sessionId) }
             return
         }
@@ -2034,25 +2156,32 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
         ensureModelLoaded()
-        if (localTranscriber == null && isSessionActive(sessionId)) showFeedback("Loading model...", 1500)
+        if (localTranscriber == null && isSessionActive(sessionId)) showFeedback("Loading model…", 1500)
         // Queued behind any load, so it runs as soon as the model is ready.
         submitModelTask { transcribeLocal(pcm, samples, sessionId) }
+    }
+
+    /** Runs [decode] on the model thread, pinned to the chosen CPU cluster for as long as it takes. */
+    private inline fun <T> pinnedDecode(decode: () -> T): T {
+        CpuPin.beforeDecode(prefs().cpuCluster())
+        try {
+            return decode()
+        } finally {
+            CpuPin.afterDecode()
+        }
     }
 
     private fun transcribeLocal(pcm: ByteArray, samples: FloatArray, sessionId: Long) {
         if (!isSessionActive(sessionId)) return
         try {
             val text = synchronized(transcriberLock) {
-                val transcriber = localTranscriber ?: return fail(pcm, "Could not load the local model", sessionId)
-                CpuPin.beforeDecode(prefs().cpuCluster())
-                val t0 = System.currentTimeMillis()
-                try {
+                val transcriber = localTranscriber ?: return fail(pcm, "Couldn't load the local model", sessionId)
+                pinnedDecode {
+                    val t0 = SystemClock.elapsedRealtime()
                     transcriber.transcribe(samples, Audio.SAMPLE_RATE).also {
-                        val ms = System.currentTimeMillis() - t0
+                        val ms = SystemClock.elapsedRealtime() - t0
                         Log.i(TAG, "Local transcription: ${ms}ms, ${samples.size / Audio.SAMPLE_RATE}s audio")
                     }
-                } finally {
-                    CpuPin.afterDecode()
                 }
             }
             handleTranscriptionResult(text, sessionId = sessionId)
@@ -2084,11 +2213,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             val text = synchronized(transcriberLock) {
                 localTranscriber?.takeIf { it.canTranslateToEnglish }
                     ?.let {
-                        CpuPin.beforeDecode(prefs().cpuCluster())
-                        try {
-                            return@synchronized it.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true)
-                        } finally {
-                            CpuPin.afterDecode()
+                        return@synchronized pinnedDecode {
+                            it.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true)
                         }
                     }
                 val name = LocalTranscriber.whisperTranslators(this).firstOrNull()
@@ -2098,11 +2224,17 @@ class WhisperAccessibilityService : AccessibilityService() {
                 if (!isSessionActive(sessionId)) return
                 val cluster = prefs().cpuCluster()
                 CpuPin.prepareLoad(cluster)
-                val whisper = LocalTranscriber.create(
-                    File(LocalTranscriber.modelsDir(this), name), transcriptionThreads(), prefs().language()
-                ) ?: run {
+                val whisper = try {
+                    LocalTranscriber.create(
+                        File(LocalTranscriber.modelsDir(this), name), transcriptionThreads(), prefs().language()
+                    )
+                } catch (t: Throwable) {
+                    // An Error from the load (create catches only exceptions) must not leave the pin.
                     CpuPin.clear()
-                    return fail(pcm, "Could not load Whisper for translation", sessionId)
+                    throw t
+                } ?: run {
+                    CpuPin.clear()
+                    return fail(pcm, "Couldn't load Whisper for translation", sessionId)
                 }
                 CpuPin.afterLoad(cluster)
                 try {
@@ -2146,6 +2278,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun trimSilence(samples: FloatArray): FloatArray? {
         // After onDestroy nothing would release a trimmer made now (unloadTrimmer has run).
         if (destroyed) return null
+        var failed = false
         val trimmer = synchronized(trimmerLock) {
             while (trimmerBusy) waitOnTrimmerLock()
             if (destroyed) return null
@@ -2153,10 +2286,12 @@ class WhisperAccessibilityService : AccessibilityService() {
                 silenceTrimmer = SilenceTrimmer.create(SilenceTrimmer.modelFile(this))
                 trimmerFailed = silenceTrimmer == null
             }
+            // Read under the lock: the pref listener may reset it right after.
+            failed = trimmerFailed
             silenceTrimmer?.also { trimmerBusy = true }
         }
         // Without a working VAD the recording is used as is. The VAD pass runs outside the lock.
-        if (trimmer == null) return if (trimmerFailed) samples else null
+        if (trimmer == null) return if (failed) samples else null
         return try {
             trimmer.trim(samples)
         } finally {
@@ -2183,7 +2318,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun fail(pcm: ByteArray?, message: String, sessionId: Long) {
         if (pcm != null) {
             enter(Dictation.Retry(RetryPayload.Audio(pcm)), sessionId) {
-                showFeedback("$message\nTap to retry, ✕ to discard", 5000)
+                showFeedback(message + RETRY_HINT, 5000)
             }
         } else {
             enter(Dictation.Idle, sessionId) {
@@ -2195,7 +2330,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Cleanup or translation of [text] failed: keep it and offer to retry that step, insert nothing. */
     private fun failPostProcessing(text: String, message: String, sessionId: Long) {
         enter(Dictation.Retry(RetryPayload.Text(text)), sessionId) {
-            showFeedback("$message\nTap to retry, ✕ to discard", 6000)
+            showFeedback(message + RETRY_HINT, 6000)
         }
     }
 
@@ -2206,13 +2341,18 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** [translated]: Whisper already translated it; there is no cleanup provider to do more. */
-    private fun handleTranscriptionResult(raw: String?, translated: Boolean = false, sessionId: Long) {
+    /**
+     * [translated]: Whisper already translated it; there is no cleanup provider to do more.
+     * [vocabularyApplied]: [raw] is the kept text of a retry, which the vocabulary already changed.
+     */
+    private fun handleTranscriptionResult(
+        raw: String?, translated: Boolean = false, vocabularyApplied: Boolean = false, sessionId: Long,
+    ) {
         if (!isSessionActive(sessionId)) return
         if (raw.isNullOrBlank()) { finish("No speech detected", sessionId); return }
         // Your vocabulary fixes the transcript in its own language, not a Whisper translation.
         val vocabulary = vocabulary()
-        val text = if (translated) raw else vocabulary.apply(raw)
+        val text = if (translated || vocabularyApplied) raw else vocabulary.apply(raw)
 
         val target = prefs().postProcessingTarget()
         val language = translateTo?.takeUnless { translated }
@@ -2223,7 +2363,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
         if (!target.isConfigured) {
-            deliver(text, sessionId, feedback = "AI cleanup is not set up (provider or API key). Raw text used.")
+            deliver(text, sessionId, feedback = "AI cleanup is not set up (provider or API key). Raw text inserted.")
             return
         }
 
@@ -2272,7 +2412,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** A cleanup may be sent twice (again without a parameter the model rejects), each with its own deadline. */
     private fun cleanupDeadline(target: CloudTarget, text: String): Long? =
-        PostProcessor.callTimeoutMs(target, text, prefs().geminiThinkingLevel())?.let { it * 2 }
+        PostProcessor.cleanupCallTimeoutMs(target, text, prefs().geminiThinkingLevel())
 
     /**
      * Starts a network step of [sessionId]: returns the handle its requests go through and, with a
@@ -2284,6 +2424,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         // A step of a dictation that is no longer active sends nothing.
         synchronized(sessionLock) { if (isSessionActive(sessionId)) activeCall = handle else handle.cancel() }
         runOnMain {
+            // A stale step must not replace the watchdog of the dictation that followed it.
+            if (!isSessionActive(sessionId)) return@runOnMain
             watchdog?.let(handler::removeCallbacks)
             watchdog = deadlineMs?.let {
                 Runnable {
@@ -2307,7 +2449,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         activeCall?.cancel()
         if (payload != null) {
             enter(Dictation.Retry(payload)) {
-                showFeedback("$message\nTap to retry, ✕ to discard", 5000)
+                showFeedback(message + RETRY_HINT, 5000)
             }
         } else {
             enter(Dictation.Idle) {
@@ -2372,7 +2514,10 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     // --- Text injection ---
 
-    /** The app the dictation started in: the text goes there or only to the clipboard. Read on [insertHandler]. */
+    /**
+     * The app the dictation started in: the text goes there or only to the clipboard. Written by
+     * [captureTargetField] and read by the insert, both on [insertHandler].
+     */
     @Volatile private var targetPackage: String? = null
 
     /** Created on first use, on the main thread; quit in [onDestroy]. */
@@ -2381,8 +2526,12 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun insertHandler(): Handler =
         insertHandler ?: Handler(HandlerThread("Budgie:insert").apply { start() }.looper).also { insertHandler = it }
 
-    private fun currentInputPackage(): String? =
-        typing.activeInputPackage ?: try { rootInActiveWindow?.packageName?.toString() } catch (_: Exception) { null }
+    /** On [insertHandler]: without a field that has input, this asks the foreground app and waits for it. */
+    private fun currentInputPackage(): String? = typing.activeInputPackage ?: activeWindowPackage()
+
+    private fun activeWindowPackage(): String? = try {
+        rootInActiveWindow?.let { root -> root.packageName?.toString().also { recycleNode(root) } }
+    } catch (_: Exception) { null }
 
     /**
      * Any thread. Insert [text] into the focused field and end the dictation. [insert] runs on
@@ -2394,11 +2543,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         runOnMain {
             if (!isSessionActive(sessionId)) return@runOnMain
             // The text is on its way: a hold now ends without a retry (that could insert it twice),
-            // and the watchdog has nothing left to wait for.
+            // and the watchdog has nothing left to wait for (enter drops it and the call).
             enter(Dictation.Inserting(sessionId), sessionId)
-            activeCall = null
-            watchdog?.let(handler::removeCallbacks)
-            watchdog = null
             insertHandler().post {
                 val method = try {
                     insert(text)
@@ -2423,12 +2569,12 @@ class WhisperAccessibilityService : AccessibilityService() {
         val message = when (method) {
             InsertResult.COMMITTED, InsertResult.SET_TEXT -> feedback
             InsertResult.PASTED -> feedback ?: "Pasted (also on the clipboard)"
-            InsertResult.OTHER_APP -> "You switched apps — copied to clipboard"
-            InsertResult.NO_FIELD -> "No text field focused — copied to clipboard"
+            InsertResult.OTHER_APP -> "You switched apps: copied to the clipboard"
+            InsertResult.NO_FIELD -> "No text field focused: copied to the clipboard"
             InsertResult.PASSWORD -> "Not typed into a password field"
-            InsertResult.FIELD_CHANGED -> "You switched to another field — copied to clipboard"
-            InsertResult.UNCONFIRMED -> "Couldn't confirm the text went in — also copied to clipboard"
-            InsertResult.FAILED -> "Could not insert — copied to clipboard"
+            InsertResult.FIELD_CHANGED -> "You switched to another field: copied to the clipboard"
+            InsertResult.UNCONFIRMED -> "Couldn't confirm the text went in: also copied to the clipboard"
+            InsertResult.FAILED -> "Couldn't insert: copied to the clipboard"
         }
         message?.let { showFeedback(it, if (method.inserted && feedback == null) 2000 else 3500) }
     }
@@ -2444,8 +2590,15 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     private var targetField: AccessibilityNodeInfo? = null
 
+    /**
+     * Main thread. Notes the app and the field the text should go to. The app with input is read
+     * here, at the tap; only when no field has input (always so before Android 13 in "always"
+     * mode) is the foreground app asked, on [insertHandler], since that call waits for the app.
+     */
     private fun captureTargetField() {
+        val inputPackage = typing.activeInputPackage
         insertHandler().post {
+            targetPackage = inputPackage ?: activeWindowPackage()
             recycleNode(targetField)
             targetField = focusedField()
         }
@@ -2479,10 +2632,13 @@ class WhisperAccessibilityService : AccessibilityService() {
                 if (isPasswordNode(now)) return InsertResult.PASSWORD
                 copyToClipboard(text); return InsertResult.FIELD_CHANGED
             }
-            if (commitViaInputMethod(text)) return InsertResult.COMMITTED
+            // Before the keyboard commit, which only knows the editor's input type: an app can
+            // flag a field as a password for accessibility and still report a plain text type.
+            if (now != null && isPasswordNode(now)) return InsertResult.PASSWORD
+            // A missing focused node cannot prove the field is not a password. Skip the commit.
+            if (mayCommitViaInputMethod(now != null) && commitViaInputMethod(text)) return InsertResult.COMMITTED
 
             // Reuse the node from this insert() call. Do not write with targetField from dictation start.
-            if (now != null && isPasswordNode(now)) return InsertResult.PASSWORD
             val walked = now == null
             val found = reuseFocusedField(now) { findInjectionCandidates() }
             if (walked) held.addAll(found)
@@ -2539,8 +2695,8 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun copyToClipboard(text: String) {
         val clip = ClipData.newPlainText("budgie", text)
         clip.description.extras = PersistableBundle().apply {
-            val key = if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE else "android.content.extra.IS_SENSITIVE"
-            putBoolean(key, true)
+            // ClipDescription.EXTRA_IS_SENSITIVE, a constant since API 33; older versions read the same key.
+            putBoolean("android.content.extra.IS_SENSITIVE", true)
         }
         (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
     }
@@ -2554,8 +2710,13 @@ class WhisperAccessibilityService : AccessibilityService() {
             rootInActiveWindow?.let { add(it) }
             windows?.filter { it.isActive || it.isFocused }?.forEach { window -> window.root?.let { add(it) } }
         }
-        return roots.mapNotNull { root -> root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT).also { recycleNode(root) }?.takeIf(::isTextTarget) }
-            .distinct().sortedByDescending(::candidateScore)
+        val candidates = mutableListOf<AccessibilityNodeInfo>()
+        for (root in roots) {
+            val node = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT).also { recycleNode(root) } ?: continue
+            // A node that isn't used (no text target, or the same field found twice) goes back too.
+            if (isTextTarget(node) && node !in candidates) candidates += node else recycleNode(node)
+        }
+        return candidates.sortedByDescending(::candidateScore)
     }
 
     /** The node says so, or its input type does (some apps only set the latter). */
@@ -2652,8 +2813,6 @@ internal fun keepPayload(current: Dictation, next: Dictation): Dictation {
     return next
 }
 
-/** Return true when Android memory pressure requires release of idle native models. */
-@Suppress("DEPRECATION")
 /** How long a recording may run, or null without a limit (0 minutes). */
 internal fun recordingLimitMs(minutes: Int): Long? = if (minutes > 0) minutes * 60_000L else null
 
@@ -2663,6 +2822,8 @@ internal fun recordingWarningMs(limitMs: Long): Long? =
 
 internal const val RECORDING_WARNING_MS = 30_000L
 
+/** Return true when Android memory pressure requires release of idle native models. */
+@Suppress("DEPRECATION")
 internal fun shouldTrimModels(level: Int): Boolean =
     level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
         level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
@@ -2671,3 +2832,9 @@ internal fun shouldTrimModels(level: Int): Boolean =
 /** Use the node already fetched in this insert. Walk windows only when that fetch found none. */
 internal fun <T> reuseFocusedField(focused: T?, find: () -> List<T>): List<T> =
     if (focused != null) listOf(focused) else find()
+
+/**
+ * The keyboard commit cannot read the accessibility password flag. Allow it only when
+ * the focused node was found, so that flag was checked.
+ */
+internal fun mayCommitViaInputMethod(focusedNodeFound: Boolean): Boolean = focusedNodeFound

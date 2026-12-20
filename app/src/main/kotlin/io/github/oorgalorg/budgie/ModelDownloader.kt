@@ -5,7 +5,13 @@ import okhttp3.Call
 import okhttp3.Request
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
-import java.io.*
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -26,7 +32,6 @@ data class Model(
     val sizeMb: Int,
     val quality: String,
     val languages: String,
-    val recommended: Boolean = false,
     /** No longer offered for download; shown only while installed, so it can be used or deleted. */
     val legacy: Boolean = false,
     val baseUrl: String? = null,
@@ -44,7 +49,7 @@ private const val HF = "https://huggingface.co"
 
 val MODEL_CATALOG = listOf(
     Model("Parakeet 110M", "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8",
-        132, "★★★ Best value", "English only", recommended = true,
+        132, "★★★ Best value", "English only",
         archiveSha256 = "17f945007b52ccd8b7200ffc7c5652e9e8e961dfdf479cefcabd06cf5703630b",
         family = ModelFamily.NEMO_CTC),
     Model("Moonshine Tiny", "sherpa-onnx-moonshine-tiny-en-int8",
@@ -77,7 +82,7 @@ val MODEL_CATALOG = listOf(
         ),
         family = ModelFamily.WHISPER),
     Model("Parakeet 0.6B", "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
-        671, "★★★★ Best quality", "25 European languages incl. German",
+        671, "★★★★ Best quality", "25 European languages",
         baseUrl = "$HF/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78",
         files = listOf(
             ModelFile("encoder.int8.onnx", 652_184_281, "acfc2b4456377e15d04f0243af540b7fe7c992f8d898d751cf134c3a55fd2247"),
@@ -87,7 +92,7 @@ val MODEL_CATALOG = listOf(
         ),
         family = ModelFamily.NEMO_TRANSDUCER),
     Model("Parakeet Ultra", "sherpa-onnx-parakeet-ultra-int8",
-        630, "★★★★★ Most accurate", "25 European languages incl. German",
+        630, "★★★★★ Most accurate", "25 European languages",
         baseUrl = "$HF/mldecode/parakeet-ultra-onnx-int8/resolve/3282a6e32885b431c1543d58c7710e6e3412eac0",
         files = listOf(
             ModelFile("encoder.int8.onnx", 611_879_344, "181382735a719c75076d13658dc4418de4b566aef39935ca0f8f55da16928f4e"),
@@ -152,6 +157,15 @@ object ModelDownloader {
     /** Current state of a running download, or null if none is running. */
     fun state(model: Model): DownloadState? = active[model.archive]
 
+    /** Why each model's last download failed; see [lastError]. */
+    private val lastErrors = ConcurrentHashMap<String, String>()
+
+    /**
+     * The message of [model]'s last failed download, until its next download starts. Kept here
+     * because a screen may be closed when the download fails, or rebuilt afterwards.
+     */
+    fun lastError(model: Model): String? = lastErrors[model.archive]
+
     /** Snapshot of all reserved or running downloads. */
     fun activeDownloads(): Map<String, DownloadState> = active.toMap()
 
@@ -159,6 +173,7 @@ object ModelDownloader {
     fun reserve(model: Model): Boolean = synchronized(stateLock) {
         if (active.containsKey(model.archive)) return false
         cancelled.remove(model.archive)
+        lastErrors.remove(model.archive)
         active[model.archive] = DownloadState.Downloading(0f)
         true
     }
@@ -170,9 +185,42 @@ object ModelDownloader {
         }
     }
 
+    /** See [selectWhenDone]. */
+    private var pendingSelection: String? = null
+
+    /**
+     * The user started [model]'s download in order to use it: make it the selected model once it is
+     * installed. [download] does that itself before it reports [DownloadState.Done], so it works
+     * with every screen closed, and [DownloadService] then loads it. Only the latest request
+     * counts; a failed or cancelled download drops its request.
+     */
+    fun selectWhenDone(model: Model) = synchronized(stateLock) { pendingSelection = model.archive }
+
+    /** The archive [selectWhenDone] was last called for, while its download is still running. */
+    fun pendingSelection(): String? = synchronized(stateLock) { pendingSelection }
+
+    /** The user picked an installed model instead: a running download no longer takes the selection. */
+    fun clearPendingSelection() = synchronized(stateLock) { pendingSelection = null }
+
+    /** A download of [archive] ended: true if it was the one to select, which is then forgotten. */
+    internal fun takePendingSelection(archive: String): Boolean = synchronized(stateLock) {
+        (pendingSelection == archive).also { if (it) pendingSelection = null }
+    }
+
     /** Listeners are called on a background thread. */
     fun addListener(listener: (Model, DownloadState) -> Unit) { listeners += listener }
     fun removeListener(listener: (Model, DownloadState) -> Unit) { listeners -= listener }
+
+    /**
+     * Tell every listener. One that throws is logged: on the download thread its exception would
+     * fail the download, or, for the final state, end the process.
+     */
+    private fun notifyListeners(model: Model, state: DownloadState) {
+        for (listener in listeners) {
+            runCatching { listener(model, state) }
+                .onFailure { android.util.Log.e("ModelDownloader", "A download listener failed", it) }
+        }
+    }
 
     /** Start downloading and installing [model]. Returns false if it is already downloading. */
     fun download(ctx: Context, model: Model): Boolean {
@@ -183,12 +231,14 @@ object ModelDownloader {
                 true
             } else {
                 running.add(model.archive)
+                lastErrors.remove(model.archive)
                 active.putIfAbsent(model.archive, DownloadState.Downloading(0f))
                 false
             }
         }
         if (cancelledEarly) {
-            listeners.forEach { it(model, DownloadState.Cancelled) }
+            takePendingSelection(model.archive)
+            notifyListeners(model, DownloadState.Cancelled)
             return false
         }
         val appCtx = ctx.applicationContext
@@ -201,7 +251,7 @@ object ModelDownloader {
                 if (state is DownloadState.Downloading || state is DownloadState.Extracting) {
                     active[model.archive] = state
                 }
-                listeners.forEach { it(model, state) }
+                notifyListeners(model, state)
             }
         }
         try {
@@ -221,6 +271,11 @@ object ModelDownloader {
                         cancelled.remove(model.archive)
                         calls.remove(model.archive)
                     }
+                }
+                if (result is DownloadState.Error) lastErrors[model.archive] = result.message
+                // Before the listeners hear of it, so they all see the new selection.
+                if (takePendingSelection(model.archive) && result is DownloadState.Done) {
+                    Prefs.of(appCtx).edit().putString(Prefs.MODEL_NAME, model.archive).apply()
                 }
                 onState(result)
             }.start()
@@ -354,7 +409,7 @@ object ModelDownloader {
     private fun moveIntoPlace(source: File, target: File) {
         target.parentFile?.mkdirs()
         target.deleteRecursively()
-        if (!source.renameTo(target)) throw IOException("Could not move model into place")
+        if (!source.renameTo(target)) throw IOException("Couldn't move the model into place")
     }
 
     /** Download [url] to [dest], reporting (bytes so far, content length). Returns the SHA-256 hex of the body. */
@@ -396,19 +451,22 @@ object ModelDownloader {
     /** Extract tar.bz2 to outDir. Validates paths to prevent traversal. */
     fun extractTarBz2(archive: File, outDir: File, checkCancelled: () -> Unit = {}) {
         outDir.mkdirs()
-        val bzIn = BZip2CompressorInputStream(BufferedInputStream(FileInputStream(archive)))
-        TarArchiveInputStream(bzIn).use { tar ->
-            generateSequence { tar.nextEntry }.forEach { entry ->
-                checkCancelled()
-                val dest = File(outDir, entry.name)
-                val root = outDir.canonicalPath
-                require(dest.canonicalPath == root || dest.canonicalPath.startsWith(root + File.separator)) {
-                    "Path traversal: ${entry.name}"
-                }
-                if (entry.isDirectory) dest.mkdirs()
-                else {
-                    dest.parentFile?.mkdirs()
-                    FileOutputStream(dest).use { tar.copyTo(it) }
+        val root = outDir.canonicalPath
+        // The file stream has a use of its own: the bz2 reader's constructor reads the header and can throw.
+        FileInputStream(archive).use { file ->
+            TarArchiveInputStream(BZip2CompressorInputStream(BufferedInputStream(file))).use { tar ->
+                generateSequence { tar.nextEntry }.forEach { entry ->
+                    checkCancelled()
+                    val dest = File(outDir, entry.name)
+                    val destPath = dest.canonicalPath
+                    require(destPath == root || destPath.startsWith(root + File.separator)) {
+                        "Path traversal: ${entry.name}"
+                    }
+                    if (entry.isDirectory) dest.mkdirs()
+                    else {
+                        dest.parentFile?.mkdirs()
+                        FileOutputStream(dest).use { tar.copyTo(it) }
+                    }
                 }
             }
         }

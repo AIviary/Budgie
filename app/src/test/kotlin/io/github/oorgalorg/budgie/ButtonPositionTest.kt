@@ -2,7 +2,6 @@ package io.github.oorgalorg.budgie
 
 import io.github.oorgalorg.budgie.Prefs.ButtonPosition
 import io.github.oorgalorg.budgie.Prefs.buttonPosition
-import io.github.oorgalorg.budgie.Prefs.keepScreenOn
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -29,10 +28,5 @@ class ButtonPositionTest {
 
     @Test fun `height is clamped to the screen`() {
         assertEquals(1f, FakePrefs("button_y_portrait" to 1.7f).buttonPosition(false).yFraction)
-    }
-
-    @Test fun `keep screen on is the default`() {
-        assertTrue(FakePrefs().keepScreenOn())
-        assertFalse(FakePrefs(Prefs.KEEP_SCREEN_ON to false).keepScreenOn())
     }
 }

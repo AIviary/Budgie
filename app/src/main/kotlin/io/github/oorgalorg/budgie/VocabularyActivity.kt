@@ -1,11 +1,14 @@
 package io.github.oorgalorg.budgie
 
+import android.content.DialogInterface
 import android.content.res.ColorStateList
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import androidx.core.content.edit
+import androidx.core.os.bundleOf
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
@@ -67,8 +70,6 @@ class VocabularyActivity : SettingsScreen() {
     private var noMatch: View? = null
 
     private fun fillList() {
-        if (!::listContainer.isInitialized) return
-        listContainer.removeAllViews()
         val all = entries()
         if (all.isEmpty()) {
             rows = emptyList()
@@ -114,8 +115,8 @@ class VocabularyActivity : SettingsScreen() {
             setText(existing?.term.orEmpty())
         }
         val heardField = textField("Heard as", placeholder = "cloud code\nclawed code") {
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             minLines = 3
             gravity = Gravity.TOP or Gravity.START
             setText(existing?.heard?.joinToString("\n").orEmpty())
@@ -128,7 +129,7 @@ class VocabularyActivity : SettingsScreen() {
             .setNegativeButton("Cancel", null)
             .create()
         dialog.setOnShowListener {
-            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val term = termField.input.text.toString()
                 val heard = heardField.input.text.toString().lineSequence().toList()
                 val error = Vocabulary.editorError(entries(), index, term, heard)
@@ -145,23 +146,30 @@ class VocabularyActivity : SettingsScreen() {
                 showScreen(keepPosition = true)
             }
         }
-        dialog.show()
+        showDialog(dialog, DIALOG_ENTRY, bundleOf("index" to (index ?: -1)), termField.input, heardField.input)
     }
 
-    /** The previous multi-line editor, for pasting a whole list. */
+    override fun reopenDialog(tag: String, args: Bundle) = when (tag) {
+        // The entry is still at its index: the list only changes through these dialogs.
+        DIALOG_ENTRY -> editEntry(args.getInt("index").takeIf { it >= 0 })
+        DIALOG_TEXT -> editAsText()
+        else -> super.reopenDialog(tag, args)
+    }
+
+    /** The whole list as text, one entry per line, for pasting or editing many at once. */
     private fun editAsText() {
         val field = textField("Words and names", placeholder = "Claude Code = cloud code, clawed code\niPhone") {
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             minLines = 6
             gravity = Gravity.TOP or Gravity.START
             setText(rawVocabulary().orEmpty())
         }
-        MaterialAlertDialogBuilder(this)
+        showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("Edit as text")
             .setMessage(
                 "One word or name per line. After \"=\", list what the transcript says instead, separated by commas. " +
-                    "Lines that start with # are comments."
+                    "Lines that start with # are comments. Only the first ${Vocabulary.MAX_ENTRIES} words are used."
             )
             .setView(dialogContent(field))
             .setPositiveButton("Save") { _, _ ->
@@ -169,17 +177,22 @@ class VocabularyActivity : SettingsScreen() {
                 showScreen(keepPosition = true)
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create(), DIALOG_TEXT, null, field.input)
     }
 
     private fun confirmDelete(index: Int, entry: VocabularyEntry) {
-        MaterialAlertDialogBuilder(this)
+        showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("Delete ${entry.term}?")
             .setPositiveButton("Delete") { _, _ ->
                 prefs().edit { putString(Prefs.VOCABULARY, Vocabulary.removeEntry(rawVocabulary(), index)) }
                 showScreen(keepPosition = true)
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create())
+    }
+
+    private companion object {
+        const val DIALOG_ENTRY = "entry"
+        const val DIALOG_TEXT = "text"
     }
 }

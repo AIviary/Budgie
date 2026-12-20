@@ -1,6 +1,9 @@
 package io.github.oorgalorg.budgie
 
 import android.content.SharedPreferences
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Request
+import org.json.JSONObject
 
 enum class CloudProvider(val label: String, val keyPref: String) {
     OPENAI("OpenAI", "api_key"),
@@ -40,7 +43,7 @@ data class CloudTarget(
 
     /** What is still missing before requests can be sent, in words for "Set the … in Budgie"; null when ready. */
     val missingSetup: String? get() = when {
-        baseUrl.isBlank() -> "custom API address"
+        baseUrl.isBlank() -> "custom server address"
         usesCleartext -> "https address for the custom server"
         keyRequired && apiKey.isBlank() -> "${provider.label} API key"
         else -> null
@@ -54,10 +57,8 @@ data class CloudTarget(
  * isn't recognised; the network error says so then.
  */
 fun looksLikeLocalNetwork(baseUrl: String): Boolean {
-    val host = baseUrl.substringAfter("://").substringBefore('/').let { authority ->
-        if (authority.startsWith("[")) authority.substringAfter('[').substringBefore(']')
-        else authority.substringBefore(':')
-    }.lowercase()
+    // Parsed, not cut out of the text: "https://user:pw@host" has its host after the "@".
+    val host = baseUrl.toHttpUrlOrNull()?.host?.removeSurrounding("[", "]")?.lowercase() ?: return false
     if (host.isEmpty() || host == "localhost") return false
     if (':' in host) return host.startsWith("fe8") || host.startsWith("fe9") || host.startsWith("fea") ||
         host.startsWith("feb") || host.startsWith("fc") || host.startsWith("fd")
@@ -81,21 +82,34 @@ fun defaultBaseUrl(provider: CloudProvider) = when (provider) {
     CloudProvider.CUSTOM -> ""
 }
 
+/** The endpoints Budgie adds to a base URL; one at the end of an entered address is cut off again. */
+private val API_ENDPOINTS = listOf("/audio/transcriptions", "/chat/completions", "/models")
+
 /**
- * Normalize a user-entered custom API address to a base URL. Accepts a host (`pc.example.com:8000`;
- * https is added when no scheme is given), a `/v1` base, or a full `/audio/transcriptions` or
- * `/chat/completions` endpoint. An http:// address is kept as entered, so [CloudTarget.usesCleartext]
- * can report it. Returns "" for blank input.
+ * Normalize a user-entered custom API address to a base URL, to which the endpoints are added.
+ * https is added when no scheme is given, a query is dropped, and then:
+ * - a host alone (`pc.example.com:8000`) gets `/v1`;
+ * - a full `/audio/transcriptions`, `/chat/completions` or `/models` address is cut back to what
+ *   comes before the endpoint. An empty path then gets `/v1` (`https://host/chat/completions`
+ *   is `https://host/v1`);
+ * - any other path is the base as entered, `/v1` or not (`/openai/v1`, `/v2`, `/api`): some
+ *   servers have no `/v1`, so none is guessed.
+ *
+ * An http:// address is kept, so [CloudTarget.usesCleartext] can report it. Returns "" for blank
+ * input and for an address that is no http(s) URL (`https://`, a space in the host), which then
+ * counts as not set ([CloudTarget.missingSetup]) rather than failing with each request.
  */
 fun normalizeBaseUrl(raw: String): String {
-    var url = raw.trim().trimEnd('/')
-    if (url.isEmpty()) return ""
-    if (!url.contains("://")) url = "https://$url"
-    for (endpoint in listOf("/audio/transcriptions", "/chat/completions", "/models")) {
-        if (url.endsWith(endpoint)) url = url.removeSuffix(endpoint)
-    }
-    val path = url.substringAfter("://").substringAfter('/', "")
-    return if (path.isEmpty()) "$url/v1" else url
+    val entered = raw.trim()
+    if (entered.isEmpty()) return ""
+    val url = (if ("://" in entered) entered else "https://$entered").toHttpUrlOrNull() ?: return ""
+    var path = url.encodedPath.trimEnd('/')
+    val endpoint = API_ENDPOINTS.firstOrNull { path.endsWith(it) }
+    if (endpoint != null) path = path.removeSuffix(endpoint).trimEnd('/')
+    // After a host-only address, or after a stripped endpoint leaves no path, add /v1.
+    if (path.isEmpty()) path = "/v1"
+    return url.newBuilder().encodedPath(path.ifEmpty { "/" }).query(null).fragment(null).build()
+        .toString().trimEnd('/')
 }
 
 /**
@@ -191,14 +205,29 @@ fun SharedPreferences.cloudTarget(task: CloudTask): CloudTarget {
         ?.takeIf { it.isNotEmpty() } ?: task.defaultModel(provider)
     val baseUrl = if (provider == CloudProvider.CUSTOM) normalizeBaseUrl(getString(CUSTOM_BASE_URL_PREF, "").orEmpty())
         else defaultBaseUrl(provider)
-    return CloudTarget(provider, getString(provider.keyPref, "") ?: "", model, baseUrl)
+    return CloudTarget(provider, cleanApiKey(getString(provider.keyPref, "") ?: ""), model, baseUrl)
 }
+
+/**
+ * A stored API key as it can go into a request header: without whitespace and without anything
+ * outside printable ASCII. A key pasted with a newline, a zero-width space or a smart quote would
+ * otherwise make OkHttp's `header()` throw (its message ends with the header value).
+ */
+fun cleanApiKey(raw: String): String = raw.filter { it in '\u0021'..'\u007e' }
+
+/**
+ * What to tell the user when building a request to [url] threw `IllegalArgumentException`: the
+ * address doesn't parse ([addressMessage]), or else a header value was refused. Never the
+ * exception's own message: for a key header it ends with the key.
+ */
+fun requestBuildError(url: String, addressMessage: String = "Invalid server address"): String =
+    if (url.toHttpUrlOrNull() == null) addressMessage else "The API key contains invalid characters"
 
 /**
  * `Authorization: Bearer` only when there is a key; custom servers may run without one.
  * Anthropic uses `x-api-key` with the API version; Gemini uses `x-goog-api-key`.
  */
-fun okhttp3.Request.Builder.auth(target: CloudTarget): okhttp3.Request.Builder = when {
+fun Request.Builder.auth(target: CloudTarget): Request.Builder = when {
     target.provider == CloudProvider.ANTHROPIC ->
         header("x-api-key", target.apiKey).header("anthropic-version", ANTHROPIC_VERSION)
     target.provider == CloudProvider.GEMINI ->
@@ -214,8 +243,12 @@ fun SharedPreferences.postProcessingTarget() = cloudTarget(CloudTask.POST_PROCES
 
 /**
  * Error message from an OpenAI-style (`{"error": {"message": ...}}`) or Anthropic-style
- * (`{"type": "error", "error": {"message": ...}}`) error body, else `HTTP <code>`.
+ * (`{"type": "error", "error": {"message": ...}}`) error body, or from the plain
+ * `{"error": "..."}` and FastAPI's `{"detail": "..."}` of custom servers, else `HTTP <code>`.
  */
-fun apiErrorMessage(code: Int, body: String): String =
-    runCatching { org.json.JSONObject(body).getJSONObject("error").stringOrNull("message") }
-        .getOrNull()?.takeIf { it.isNotBlank() } ?: "HTTP $code"
+fun apiErrorMessage(code: Int, body: String): String {
+    val obj = runCatching { JSONObject(body) }.getOrNull()
+    return listOfNotNull(
+        obj?.optJSONObject("error")?.stringOrNull("message"), obj?.stringOrNull("error"), obj?.stringOrNull("detail"),
+    ).firstOrNull { it.isNotBlank() } ?: "HTTP $code"
+}

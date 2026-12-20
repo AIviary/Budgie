@@ -66,6 +66,42 @@ class HttpTest {
         }
     }
 
+    @Test fun `a body at the size limit is received and a longer one is a failure`() {
+        fun response(bytes: Long) =
+            "HTTP/1.1 200 OK\r\nContent-Length: $bytes\r\nConnection: close\r\n\r\n" + "a".repeat(bytes.toInt())
+        serve(response(Http.MAX_BODY_BYTES)).use {
+            val (error, body) = send(it)
+            assertNull(error)
+            assertEquals(Http.MAX_BODY_BYTES, body?.length?.toLong())
+        }
+        serve(response(Http.MAX_BODY_BYTES + 1)).use {
+            val (error, body) = send(it)
+            assertNotNull(error)
+            assertNull(body)
+        }
+    }
+
+    @Test fun `an Error thrown by a callback does not reach OkHttp's thread`() {
+        val uncaught = AtomicReference<Throwable?>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> uncaught.set(e) }
+        try {
+            serve("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello").use { server ->
+                val called = CountDownLatch(1)
+                OkHttpClient.Builder().readTimeout(5, TimeUnit.SECONDS).build().enqueueText(
+                    Request.Builder().url("http://127.0.0.1:${server.localPort}/").build(),
+                    failed = { called.countDown() },
+                    received = { _, _ -> called.countDown(); throw OutOfMemoryError("test") },
+                )
+                assertTrue("no callback", called.await(10, TimeUnit.SECONDS))
+                Thread.sleep(200)
+                assertNull(uncaught.get())
+            }
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+    }
+
     @Test fun `a handle cancelled before the request starts cancels it`() {
         serve("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello").use {
             val handle = Http.CallHandle().apply { cancel() }

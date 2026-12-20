@@ -39,8 +39,6 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
         }
     }
 
-    val isEmpty get() = entries.isEmpty()
-
     /** Replaces every heard spelling with its term in one pass over [text]. */
     fun apply(text: String): String {
         val p = pattern ?: return text
@@ -90,10 +88,10 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
         ): String? {
             val spelling = term.trim()
             if (spelling.isEmpty()) return "Enter the correct spelling"
-            if ('=' in spelling) return "The correct spelling cannot contain ="
-            if (',' in spelling) return "The correct spelling cannot contain a comma"
+            if ('=' in spelling) return "The correct spelling can't contain ="
+            if (',' in spelling) return "The correct spelling can't contain a comma"
             // A line starting with # is a comment: the word would vanish from the list.
-            if (spelling.startsWith("#")) return "The correct spelling cannot start with #"
+            if (spelling.startsWith("#")) return "The correct spelling can't start with #"
             if (editingIndex == null && existing.size >= MAX_ENTRIES) {
                 return "At most $MAX_ENTRIES words fit in the vocabulary"
             }
@@ -106,9 +104,9 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
             for (raw in heard) {
                 val heardSpelling = raw.trim()
                 if (heardSpelling.isEmpty()) continue
-                if (',' in heardSpelling) return "A heard spelling cannot contain a comma"
-                val key = heardSpelling.lowercase(java.util.Locale.ROOT)
-                if (!seen.add(key)) return "Each heard spelling can appear only once"
+                if (',' in heardSpelling) return "A heard spelling can't contain a comma"
+                // The same key the replacement uses: "a  b" and "a b" are one heard spelling.
+                if (!seen.add(key(heardSpelling))) return "Each heard spelling can appear only once"
             }
             return null
         }
@@ -121,8 +119,8 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
             for (raw in heard) {
                 val heardSpelling = raw.trim()
                 if (heardSpelling.isEmpty()) continue
-                if (heardSpelling.equals(spelling, ignoreCase = false)) continue
-                if (!seen.add(heardSpelling.lowercase(java.util.Locale.ROOT))) continue
+                if (heardSpelling == spelling) continue
+                if (!seen.add(key(heardSpelling))) continue
                 cleaned += heardSpelling
             }
             return VocabularyEntry(spelling, cleaned)
@@ -175,14 +173,15 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
             if (term.isEmpty()) return null
             val heard = if ('=' in trimmed) {
                 trimmed.substringAfter('=').split(',').map { it.trim() }
-                    .filter { it.isNotEmpty() && !it.equals(term, ignoreCase = false) }
+                    .filter { it.isNotEmpty() && it != term }
             } else emptyList()
             return VocabularyEntry(term, heard)
         }
 
         private fun storedLines(text: String?): MutableList<String> {
             if (text.isNullOrEmpty()) return mutableListOf()
-            return text.split('\n').toMutableList()
+            // Split as [acceptedEntries] does (\n, \r\n or a lone \r), so an entry's index finds its line.
+            return text.lines().toMutableList()
         }
 
         private fun lineIndexOfEntry(lines: List<String>, entryIndex: Int): Int? {

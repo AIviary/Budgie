@@ -2,7 +2,13 @@ package io.github.oorgalorg.budgie
 
 import android.content.Context
 import android.util.Log
-import com.k2fsa.sherpa.onnx.*
+import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
+import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
+import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import java.io.File
 
 /**
@@ -15,7 +21,7 @@ class LocalTranscriber private constructor(
     private val config: OfflineRecognizerConfig,
 ) {
     /** Only Whisper can translate, and only into English. */
-    val canTranslateToEnglish get() = isMultilingualWhisper(config)
+    val canTranslateToEnglish by lazy { isMultilingualWhisper(config) }
 
     /** Whisper Base drops later sentences in a long window; audio is decoded in [WhisperChunks]. */
     val isWhisper get() = config.modelConfig.whisper.encoder.isNotEmpty()
@@ -27,7 +33,7 @@ class LocalTranscriber private constructor(
      * Transcribe raw PCM float samples. Blocking — call from background thread. With
      * [translateToEnglish], a multilingual Whisper model translates instead of transcribing.
      */
-    fun transcribe(samples: FloatArray, sampleRate: Int = 16000, translateToEnglish: Boolean = false): String {
+    fun transcribe(samples: FloatArray, sampleRate: Int = Audio.SAMPLE_RATE, translateToEnglish: Boolean = false): String {
         val translate = translateToEnglish && canTranslateToEnglish
         try {
             if (translate) recognizer.setConfig(withTask("translate"))
@@ -140,11 +146,21 @@ class LocalTranscriber private constructor(
         /** Installed multilingual Whisper models, the larger (better translating) first. */
         fun whisperTranslators(ctx: Context): List<String> = scan(ctx).translators
 
-        /** English-only Whisper models (`base.en`) cannot translate. */
+        /**
+         * English-only Whisper models (`base.en`) cannot translate. The encoder says which it is
+         * (`is_multilingual`, "1" or "0", in the metadata sherpa-onnx's Whisper export writes);
+         * the file and folder names decide only when that entry can't be read, since a model
+         * copied over by hand can have any name.
+         */
         fun isMultilingualWhisper(config: OfflineRecognizerConfig): Boolean {
             val encoder = config.modelConfig.whisper.encoder
+            if (encoder.isEmpty()) return false
             val file = File(encoder)
-            return encoder.isNotEmpty() && !file.name.contains(".en-") && file.parentFile?.name?.endsWith(".en") != true
+            when (OnnxMetadata.read(file)?.get("is_multilingual")) {
+                "1" -> return true
+                "0" -> return false
+            }
+            return !file.name.contains(".en-") && file.parentFile?.name?.endsWith(".en") != true
         }
 
         /**
@@ -227,15 +243,21 @@ class LocalTranscriber private constructor(
         private val TOKENS = Regex("^[\\w.-]+-tokens\\.txt$")
 
         /**
-         * The file `<part>.onnx` or `<part>.int8.onnx` (or `.ort`), optionally with a `<name>-`
+         * The file `<part>.onnx` or `<part>.int8.onnx`, optionally with a `<name>-`
          * prefix as in the Whisper archives (`base.en-encoder.int8.onnx`); int8 preferred. Nothing
          * else matches, so `encoder-epoch-99-avg-1.onnx` or `encoder_model.ort` are not taken for
-         * an `encoder`.
+         * an `encoder`. ORT-format files (`.ort`) are left out: [detectFamily] checks the
+         * `model_type` with [OnnxMetadata], which reads ONNX protobuf, not ORT's FlatBuffers.
          */
         private fun pick(names: List<String>, part: String): String? {
-            val pattern = Regex("^(?:[\\w.-]+-)?${Regex.escape(part)}(?:\\.int8)?\\.(?:onnx|ort)$")
+            val pattern = PART_PATTERNS.getOrPut(part) {
+                Regex("^(?:[\\w.-]+-)?${Regex.escape(part)}(?:\\.int8)?\\.onnx$")
+            }
             val matches = names.filter { pattern.matches(it) }.sorted()
             return matches.firstOrNull { it.contains(".int8.") } ?: matches.firstOrNull()
         }
+
+        /** [pick]'s pattern per part: a handful of names, asked for several times per folder and scan. */
+        private val PART_PATTERNS = java.util.concurrent.ConcurrentHashMap<String, Regex>()
     }
 }

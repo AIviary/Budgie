@@ -50,6 +50,8 @@ class TranslationTest {
     @Test fun `stored languages parse in order and toggle up to the maximum`() {
         assertEquals(listOf("es", "en"), Translation.parse(" es, en,,es "))
         assertEquals(emptyList<String>(), Translation.parse(null))
+        assertEquals(listOf("a", "b", "c", "d", "e", "f"), Translation.parse("a,b,c,d,e,f,g,h"))
+        assertEquals(Translation.MAX_LANGUAGES, Translation.parse("a,b,c,d,e,f,g,h").size)
         assertEquals(listOf("es", "fr"), Translation.toggle(listOf("es"), "fr"))
         assertEquals(listOf("fr"), Translation.toggle(listOf("es", "fr"), "es"))
         val full = listOf("a", "b", "c", "d", "e", "f")

@@ -106,6 +106,14 @@ class AudioTest {
         assertEquals(Audio.normalize(speech.copyOf()), Audio.normalize(withPauses), 0.01f)
     }
 
+    @Test fun `short speech in a long noisy recording sets the level`() {
+        // 1 s of speech in 11 s of faint noise: speech fills under 10 % of the frames.
+        val speech = sine(300f, 0.02f)
+        val recording = FloatArray(speech.size * 11) { i -> 0.0005f * sin(i * 0.9f) }
+        speech.copyInto(recording, speech.size * 5)
+        assertEquals(Audio.normalize(speech.copyOf()), Audio.normalize(recording), 0.05f)
+    }
+
     @Test fun `a loud recording is turned down`() {
         val samples = sine(300f, 0.5f)
         assertTrue(Audio.normalize(samples) < 1f)

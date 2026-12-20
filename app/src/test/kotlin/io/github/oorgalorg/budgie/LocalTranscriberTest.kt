@@ -69,6 +69,35 @@ class LocalTranscriberTest {
         withDir("x", listOf("tokens.txt", "README.md")) { dir -> assertNull(detect(dir)) }
     }
 
+    @Test fun `ORT-format files are not picked`() {
+        // Their metadata can't be read, so a pushed folder of them could never pass the model_type check.
+        withDir("x", listOf("encoder.ort", "decoder.ort", "tokens.txt")) { dir -> assertNull(detect(dir)) }
+        withDir("sherpa-onnx-whisper-base", listOf("base-encoder.int8.ort", "base-decoder.int8.ort", "base-tokens.txt")) { dir ->
+            assertNull(detect(dir))
+        }
+    }
+
+    @Test fun `the encoder metadata says whether a Whisper is multilingual`() {
+        fun multilingual(folder: String, flag: String?): Boolean {
+            var result = false
+            withDir(folder, listOf("encoder.int8.onnx", "decoder.int8.onnx", "tokens.txt")) { dir ->
+                val metadata = linkedMapOf("model_type" to "whisper-base")
+                if (flag != null) metadata["is_multilingual"] = flag
+                java.io.File(dir, "encoder.int8.onnx").writeBytes(TestModels.onnx(metadata))
+                result = LocalTranscriber.isMultilingualWhisper(detect(dir)!!)
+            }
+            return result
+        }
+        // A pushed English-only Whisper with plain names is not offered as a translator.
+        assertFalse(multilingual("my-whisper", "0"))
+        assertTrue(multilingual("my-whisper", "1"))
+        // The metadata wins over a folder name that suggests otherwise.
+        assertTrue(multilingual("my-whisper.en", "1"))
+        // Without the entry the names decide, as before.
+        assertTrue(multilingual("my-whisper", null))
+        assertFalse(multilingual("my-whisper.en", null))
+    }
+
     @Test fun `no tokens means no model`() = withDir("sherpa-onnx-whisper-base", listOf("base-encoder.onnx", "base-decoder.onnx")) { dir ->
         assertNull(detect(dir))
         assertFalse(LocalTranscriber.hasModelFiles(dir))
@@ -83,5 +112,14 @@ class LocalTranscriberTest {
         assertEquals(3, LocalTranscriber.defaultThreadsForInstall(7))
         assertEquals(4, LocalTranscriber.defaultThreadsForInstall(8))
         assertEquals(4, LocalTranscriber.defaultThreadsForInstall(12))
+    }
+
+    @Test fun `whisper transcribes in the chosen or detected language instead of translating`() {
+        TestModels.withDir("sherpa-onnx-whisper-small", listOf("small-encoder.int8.onnx", "small-decoder.int8.onnx", "small-tokens.txt")) { dir ->
+            val auto = LocalTranscriber.detectModelConfig(dir, 2)!!.modelConfig.whisper
+            assertEquals("", auto.language)
+            assertEquals("transcribe", auto.task)
+            assertEquals("de", LocalTranscriber.detectModelConfig(dir, 2, "de")!!.modelConfig.whisper.language)
+        }
     }
 }

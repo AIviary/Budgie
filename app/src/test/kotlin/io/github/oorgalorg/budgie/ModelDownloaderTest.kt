@@ -40,9 +40,29 @@ class ModelDownloaderTest {
         }
     }
 
+    @Test fun `only the latest requested download takes the selection, once`() {
+        val (first, second) = MODEL_CATALOG
+        try {
+            ModelDownloader.selectWhenDone(first)
+            ModelDownloader.selectWhenDone(second)
+            assertEquals(second.archive, ModelDownloader.pendingSelection())
+            assertFalse(ModelDownloader.takePendingSelection(first.archive))
+            assertTrue(ModelDownloader.takePendingSelection(second.archive))
+            assertFalse(ModelDownloader.takePendingSelection(second.archive))
+            assertNull(ModelDownloader.pendingSelection())
+        } finally {
+            ModelDownloader.clearPendingSelection()
+        }
+    }
+
+    @Test fun `picking an installed model drops the pending selection`() {
+        ModelDownloader.selectWhenDone(MODEL_CATALOG.first())
+        ModelDownloader.clearPendingSelection()
+        assertFalse(ModelDownloader.takePendingSelection(MODEL_CATALOG.first().archive))
+    }
+
     @Test fun `catalog has expected structure`() {
         assertTrue(MODEL_CATALOG.size >= 4)
-        assertTrue(MODEL_CATALOG.any { it.recommended })
         assertTrue(MODEL_CATALOG.all { it.archive.startsWith("sherpa-onnx-") })
         assertTrue(MODEL_CATALOG.all { it.sizeMb > 0 })
         assertEquals(MODEL_CATALOG.size, MODEL_CATALOG.map { it.archive }.distinct().size)
@@ -146,6 +166,23 @@ class ModelDownloaderTest {
         }
     }
 
+    @Test fun `a refused foreground start leaves downloads that were already running`() {
+        val running = Model("Running Model", "sherpa-onnx-test-running", 10, "★", "en", family = ModelFamily.WHISPER)
+        val refused = Model("Refused Model", "sherpa-onnx-test-refused", 10, "★", "en", family = ModelFamily.WHISPER)
+        try {
+            assertTrue(ModelDownloader.reserve(running))
+            assertTrue(ModelDownloader.reserve(refused))
+            cancelRefusedForegroundStart(refused)
+            assertEquals(DownloadState.Downloading(0f), ModelDownloader.state(running))
+            assertNull(ModelDownloader.state(refused))
+            assertTrue(running.archive in ModelDownloader.activeDownloads())
+            assertFalse(refused.archive in ModelDownloader.activeDownloads())
+        } finally {
+            ModelDownloader.cancelReservation(running)
+            ModelDownloader.cancelReservation(refused)
+        }
+    }
+
     @Test fun `summarizeDownloads handles empty, single, and concurrent states`() {
         val m1 = Model("Model A", "a", 10, "★", "en", family = ModelFamily.WHISPER)
         val m2 = Model("Model B", "b", 10, "★", "en", family = ModelFamily.WHISPER)
@@ -195,5 +232,40 @@ class ModelDownloaderTest {
     private companion object {
         /** The catalog's Parakeet 110M: one model.int8.onnx plus tokens.txt. */
         const val CTC = "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8"
+    }
+
+    @Test fun `every model says which languages it understands`() {
+        assertTrue(MODEL_CATALOG.all { it.languages.isNotBlank() })
+        assertTrue(MODEL_CATALOG.filter { "25 European" in it.languages }.map { it.name }.containsAll(listOf("Parakeet 0.6B", "Parakeet Ultra")))
+    }
+
+    @Test fun `loose-file models are pinned to a commit and sized correctly`() {
+        for (model in MODEL_CATALOG.filter { it.files.isNotEmpty() }) {
+            assertTrue(model.name, Regex("/resolve/[0-9a-f]{40}$").containsMatchIn(model.baseUrl!!))
+            val mb = model.files.sumOf { it.size } / 1_000_000.0
+            assertEquals(model.name, mb, model.sizeMb.toDouble(), 1.0)
+        }
+    }
+
+    @Test fun `prune keeps only the files the recognizer loads`() = TestModels.withDir(
+        "sherpa-onnx-whisper-base.en",
+        listOf("base.en-encoder.onnx", "base.en-encoder.int8.onnx", "base.en-decoder.onnx",
+            "base.en-decoder.int8.onnx", "base.en-tokens.txt", ModelDownloader.INSTALLED_MARKER),
+    ) { dir ->
+        File(dir, "test_wavs").mkdirs()
+        File(dir, "test_wavs/0.wav").writeText("x")
+
+        ModelDownloader.pruneUnusedFiles(dir)
+
+        assertEquals(
+            setOf("base.en-encoder.int8.onnx", "base.en-decoder.int8.onnx", "base.en-tokens.txt", ModelDownloader.INSTALLED_MARKER),
+            dir.list()!!.toSet()
+        )
+    }
+
+    @Test fun `the English-only Whisper is only kept for existing installs`() {
+        val legacy = MODEL_CATALOG.filter { it.legacy }
+        assertEquals(listOf("sherpa-onnx-whisper-base.en"), legacy.map { it.archive })
+        assertTrue(MODEL_CATALOG.filter { !it.legacy && it.name.startsWith("Whisper") }.all { it.languages == "99 languages" })
     }
 }

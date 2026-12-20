@@ -1,0 +1,5 @@
+New: with AI cleanup set to Always, hold the button and slide to the crossed-out sparkle to skip cleanup for one dictation.
+
+Fixes from a full code review: safer inserting near password fields, no crash when Android refuses a model download, CPU cores on 16 KB-page phones, steadier live transcription, clearer error messages, dialogs that survive rotation.
+
+The settings use one wording throughout, and a downloaded model is selected when it finishes.

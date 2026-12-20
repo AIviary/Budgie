@@ -1,7 +1,9 @@
 package io.github.oorgalorg.budgie
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SetupWizardStepTest {
@@ -41,5 +43,44 @@ class SetupWizardStepTest {
         assertNull(nextSetupStep(SetupStep.DONE, useLocal = true))
         assertEquals(1, setupStepNumber(SetupStep.WELCOME, useLocal = true))
         assertEquals(visibleSetupSteps(true).size, setupStepNumber(SetupStep.DONE, useLocal = true))
+    }
+
+    @Test
+    fun `the recommended model exists in the catalog for every language`() {
+        val offered = MODEL_CATALOG.filter { !it.legacy }.map { it.name }
+        assertEquals("Parakeet 110M", recommendedModelName("en"))
+        for (language in listOf("en", "de", "")) assertTrue(language, recommendedModelName(language) in offered)
+        // The English recommendation must not be the one for a language it doesn't understand.
+        assertNotEquals(recommendedModelName("en"), recommendedModelName("de"))
+    }
+
+    @Test fun `cleanup mode change keeps the typed key`() {
+        val draft = SetupWizardKeyDraft()
+        draft.capture("sk-typed", "https://example.test/v1")
+        draft.leaveStep(SetupStep.CLEANUP)
+        assertEquals("sk-typed", draft.restoredKey())
+        assertEquals("https://example.test/v1", draft.restoredAddress())
+    }
+
+    @Test fun `never keeps a typed key when the fields are gone`() {
+        val draft = SetupWizardKeyDraft()
+        draft.capture("sk-typed", null)
+        draft.capture(null, null)
+        assertEquals("sk-typed", draft.restoredKey())
+    }
+
+    @Test fun `provider change drops the typed key`() {
+        val draft = SetupWizardKeyDraft()
+        draft.capture("sk-typed", "https://example.test/v1")
+        draft.discard()
+        assertEquals("", draft.restoredKey())
+        assertEquals("", draft.restoredAddress())
+    }
+
+    @Test fun `leaving the cleanup step drops the typed key`() {
+        val draft = SetupWizardKeyDraft()
+        draft.capture("sk-typed", null)
+        draft.leaveStep(SetupStep.ACCESSIBILITY)
+        assertEquals("", draft.restoredKey())
     }
 }

@@ -1,5 +1,6 @@
 package io.github.oorgalorg.budgie
 
+import android.util.Log
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
@@ -7,6 +8,7 @@ import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONObject
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
 
 object Http {
@@ -19,6 +21,12 @@ object Http {
         .writeTimeout(60, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
         .build()
+
+    /**
+     * The most [enqueueText] reads of a response. The largest real one is a provider's model list
+     * (about a megabyte); a server that keeps sending must not fill the heap.
+     */
+    const val MAX_BODY_BYTES = 8L * 1024 * 1024
 
     /**
      * The request (or the requests, when one is repeated, e.g. without a rejected parameter) of
@@ -61,7 +69,12 @@ fun OkHttpClient.enqueueText(
         override fun onFailure(call: Call, e: IOException) = guarded { failed(e) }
         override fun onResponse(call: Call, response: Response) {
             val body = try {
-                response.use { it.body.string() }
+                response.use {
+                    // One byte more than the limit tells a body of exactly that size from a longer one.
+                    val head = it.peekBody(Http.MAX_BODY_BYTES + 1)
+                    if (head.contentLength() > Http.MAX_BODY_BYTES) throw IOException("The response is too large")
+                    head.string()
+                }
             } catch (e: IOException) {
                 guarded { failed(e) }; return
             }
@@ -70,15 +83,20 @@ fun OkHttpClient.enqueueText(
     })
 }
 
+/** What a failed request says: a call timeout reads "Timed out", anything else keeps OkHttp's message. */
+internal fun networkError(e: IOException): String =
+    if (e is InterruptedIOException) "Timed out" else e.message ?: "Network error"
+
 /**
- * OkHttp rethrows what a callback throws, which ends the process; a bug in one is logged instead.
+ * OkHttp rethrows what a callback throws, which ends the process; a bug in one is logged instead,
+ * and so is an `Error` (an `OutOfMemoryError` while parsing a response).
  * The callers' watchdogs, or a hold on the button, end a dictation whose callback broke.
  */
 private inline fun guarded(block: () -> Unit) {
     try {
         block()
-    } catch (e: RuntimeException) {
-        android.util.Log.e("Http", "Callback failed", e)
+    } catch (e: Throwable) {
+        Log.e("Http", "Callback failed", e)
     }
 }
 

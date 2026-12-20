@@ -127,4 +127,9 @@ add_custom_target(copy-onnxruntime ALL
 
 # Tiny JNI helper: sched_setaffinity for local transcription threads.
 add_library(budgie-cpu SHARED cpu_affinity.c)
-target_link_libraries(budgie-cpu android log)
+# liblog only, for the errno of a failed sched_setaffinity.
+target_link_libraries(budgie-cpu log)
+# 16 KB segment alignment, so the library loads on devices with 16 KB pages. sherpa-onnx sets
+# this flag for its own targets only, and NDK r27c still aligns to 4 KB by default. Without
+# it System.loadLibrary fails there and CpuAffinity.available is false without any notice.
+target_link_options(budgie-cpu PRIVATE -Wl,-z,max-page-size=16384)

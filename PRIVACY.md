@@ -24,13 +24,13 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 When you open the model picker, the app loads the list of available models from the provider. For OpenAI and a custom server this request includes your API key. No audio or text is sent.
 
-If cleanup runs, or if you pick a translation language, the transcribed text is sent directly from the device to the chat API of the cleanup provider you select: Anthropic, Google Gemini, OpenAI, OpenRouter, or a custom server. The selected cleanup prompt is sent with that request. Saved prompts that you do not select stay on the device. Cleanup can run when you hold the button, or on every dictation, depending on the setting. Translation still sends the transcript when cleanup is set to Never, if a cleanup provider is configured. If you keep a vocabulary, its words are sent along as part of the cleanup or translation instructions. Without a cleanup provider, translation into English runs on the device with a Whisper model.
+If cleanup runs, or if you pick a translation language, the transcribed text is sent directly from the device to the chat API of the cleanup provider you select: Anthropic, Google Gemini, OpenAI, OpenRouter, or a custom server. The selected cleanup prompt is sent with that request, and every provider receives the transcript inside `<transcript>` tags. Saved prompts that you do not select stay on the device. Cleanup can run when you hold the button, or on every dictation, depending on the setting. Translation still sends the transcript when cleanup is set to Never, if a cleanup provider is configured. If you keep a vocabulary, its words are sent along as part of the cleanup or translation instructions. Without a cleanup provider, translation into English runs on the device with a Whisper model.
 
 OpenRouter forwards requests to the provider of the model you choose there, which processes the data under its own terms.
 
 ## API keys
 
-If you use cloud features, your API keys are stored locally on your device in app storage and used to authenticate requests sent directly to those services. App storage is excluded from Android's cloud backup and device-to-device transfer, so keys, your vocabulary and other settings don't leave the phone that way.
+If you use cloud features, your API keys are stored locally on your device in app storage and used to authenticate requests sent directly to those services. App storage is excluded from Android's cloud backup and device-to-device transfer, so keys, your vocabulary and other settings don't leave the phone that way. The API keys screen cannot be captured in screenshots or shown in the recent apps. A typed API key is never written to the saved screen state; other dialog drafts (prompt, vocabulary, server address, model ID) are kept in Android's saved instance state while the dialog is open.
 
 I do not operate a relay server for these requests.
 

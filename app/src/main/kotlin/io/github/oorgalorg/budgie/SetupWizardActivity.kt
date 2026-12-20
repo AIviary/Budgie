@@ -1,7 +1,9 @@
 package io.github.oorgalorg.budgie
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
@@ -62,6 +64,55 @@ internal fun setupStepNumber(current: SetupStep, useLocal: Boolean): Int {
 }
 
 /**
+ * The model the assistant marks "(recommended)": the small English model on a phone set to
+ * English, else the multilingual Parakeet. A test checks that the catalog has both names.
+ */
+internal fun recommendedModelName(language: String): String =
+    if (language == "en") "Parakeet 110M" else "Parakeet 0.6B"
+
+/** The sizes of the smallest and the largest model the assistant offers, as "min–max" in MB. */
+internal fun downloadSizeRangeMb(): String {
+    val sizes = MODEL_CATALOG.filter { !it.legacy }.map { it.sizeMb }
+    return "${sizes.min()}–${sizes.max()}"
+}
+
+/**
+ * Holds a typed cleanup key across a setup-wizard rebuild.
+ * A cleanup-mode change calls [capture], then rebuilds, then [restoredKey].
+ * A provider change calls [discard], so the typed key does not move to the new provider.
+ * Leaving the cleanup step also discards the draft.
+ * [capture] with a null field leaves that draft as it is, so Never keeps a typed key.
+ */
+internal class SetupWizardKeyDraft {
+    var key: String? = null
+        private set
+    var address: String? = null
+        private set
+    var restore: Boolean = false
+        private set
+
+    fun capture(keyText: String?, addressText: String?) {
+        keyText?.let { key = it }
+        addressText?.let { address = it }
+        restore = true
+    }
+
+    fun discard() {
+        key = null
+        address = null
+        restore = false
+    }
+
+    fun leaveStep(step: SetupStep) {
+        if (step != SetupStep.CLEANUP) discard()
+    }
+
+    fun restoredKey(): String = if (restore) key.orEmpty() else ""
+
+    fun restoredAddress(): String = if (restore) address.orEmpty() else ""
+}
+
+/**
  * First-run setup: explains the app, then walks through the microphone permission, offline or
  * online transcription, a model or a provider with its key, AI cleanup, the accessibility
  * service (with the disclosure Google Play requires), and the phone maker's settings that keep it
@@ -76,11 +127,16 @@ class SetupWizardActivity : SettingsScreen() {
 
     private val useLocal get() = prefs().useLocal()
 
-    private val downloadListener: (Model, DownloadState) -> Unit = { _, _ -> runOnUiThread { refresh() } }
+    /** Download progress arrives once per percent; only the model step shows it. */
+    private val downloadListener: (Model, DownloadState) -> Unit = { _, _ ->
+        runOnUiThread { if (step == SetupStep.LOCAL_MODEL) refresh() }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         step = resolveSetupStep(parseSetupStep(savedInstanceState?.getString("step")), useLocal)
+        restoredAddress = savedInstanceState?.getString("address")
+        restoredAgree = savedInstanceState?.takeIf { it.containsKey("agree") }?.getBoolean("agree")
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val previous = previousStep()
@@ -88,11 +144,25 @@ class SetupWizardActivity : SettingsScreen() {
             }
         })
         show(step)
+        // Only for the step that was on screen; a later visit shows the stored values.
+        restoredAddress = null
+        restoredAgree = null
     }
+
+    /**
+     * What was typed on the step when the screen was recreated (rotation, dark mode): the server
+     * address and "I agree". Never the API key, which must not be written to saved state.
+     */
+    private var restoredAddress: String? = null
+    private var restoredAgree: Boolean? = null
+    private var agreeBox: MaterialCheckBox? = null
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("step", step.name)
+        // Null unless the step on screen has the field: show clears it for each page.
+        addressInput?.text?.toString()?.let { outState.putString("address", it) }
+        if (step == SetupStep.ACCESSIBILITY) agreeBox?.let { outState.putBoolean("agree", it.isChecked) }
     }
 
     override fun onResume() {
@@ -112,6 +182,15 @@ class SetupWizardActivity : SettingsScreen() {
 
     override fun onRequestPermissionsResult(c: Int, p: Array<String>, r: IntArray) {
         super.onRequestPermissionsResult(c, p, r); refresh()
+        // After two denials Android answers "denied" without a prompt, and the row would do nothing:
+        // app info is where the permission can still be given.
+        val mic = p.indexOf(Manifest.permission.RECORD_AUDIO)
+        if (c == 1 && mic >= 0 && r.getOrNull(mic) == PackageManager.PERMISSION_DENIED &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.RECORD_AUDIO)
+        ) {
+            toast("Allow the microphone under Permissions")
+            AccessibilityDisclosure.openAppInfo(this)
+        }
     }
 
     // --- Navigation ---
@@ -124,6 +203,10 @@ class SetupWizardActivity : SettingsScreen() {
 
     private fun show(newStep: SetupStep) {
         step = resolveSetupStep(newStep, useLocal)
+        // The page about to be built sets its own fields; the previous page's are gone.
+        keyInput = null
+        addressInput = null
+        cleanupDraft.leaveStep(step)
         // API keys are typed on the cloud and cleanup steps: keep them out of screenshots.
         if (step == SetupStep.CLOUD || step == SetupStep.CLEANUP) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -181,7 +264,8 @@ class SetupWizardActivity : SettingsScreen() {
                 max = steps.size
                 progress = shownProgress.coerceIn(0, steps.size)
                 post { setProgressCompat(number, true) }
-                contentDescription = "Step $number of ${steps.size}"
+                // The note below says the same in words; TalkBack would read it twice.
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { setMargins(dp(32), dp(4), dp(32), dp(4)) })
             addView(note("Step $number of ${steps.size}"))
             content()
@@ -201,8 +285,8 @@ class SetupWizardActivity : SettingsScreen() {
     private fun budgie() = FrameLayout(this).apply {
         addView(ImageView(this@SetupWizardActivity).apply {
             setImageResource(R.drawable.ic_launcher_foreground)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
                 setColor(getColor(R.color.budgie_navy))
             }
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -227,7 +311,7 @@ class SetupWizardActivity : SettingsScreen() {
             "Budgie lets you dictate into almost any app, without changing your keyboard.\n\n" +
                 "• A small button appears while you type in a text field.\n" +
                 "• Tap it, speak, tap again: your words appear in the text field.\n" +
-                "• Hold it instead to have an AI polish punctuation and grammar.\n\n" +
+                "• Hold it instead to have AI clean up punctuation and grammar.\n\n" +
                 "This assistant sets up the microphone, where your speech is turned into text, " +
                 "optional AI cleanup, the permission to insert text, and your phone's settings that keep " +
                 "Budgie running. It takes about two minutes."
@@ -243,7 +327,7 @@ class SetupWizardActivity : SettingsScreen() {
         val sub = status.subtitle()
         onRefresh {
             sub.visibility = View.VISIBLE
-            sub.text = if (hasPerm(Manifest.permission.RECORD_AUDIO)) "✓ Allowed" else "Tap to allow"
+            sub.text = if (hasPerm(Manifest.permission.RECORD_AUDIO)) "Allowed" else "Tap to allow"
         }
         addView(status)
     }
@@ -252,11 +336,11 @@ class SetupWizardActivity : SettingsScreen() {
         addView(text("Where should your speech be turned into text?"))
         addView(option(
             "Offline, on this phone",
-            "Private and free. Needs a one-time download of 130–670 MB. Very good for German and English.",
+            "Private and free. Needs a one-time download of ${downloadSizeRangeMb()} MB. Very good for English and other European languages.",
             selected = { useLocal },
         ) { setLocal(true) })
         addView(option(
-            "Online, with a cloud service",
+            "Online, with a cloud provider",
             "Highest accuracy for many languages and no download. Needs an API key (OpenAI, OpenRouter or your own server) and costs a little per minute.",
             selected = { !useLocal },
         ) { setLocal(false) })
@@ -264,6 +348,7 @@ class SetupWizardActivity : SettingsScreen() {
     }
 
     private fun setLocal(local: Boolean) {
+        if (local == useLocal) return // a reload frees and loads the model again
         prefs().edit { putBoolean(Prefs.USE_LOCAL, local) }
         WhisperAccessibilityService.instance?.reloadModel()
     }
@@ -274,9 +359,9 @@ class SetupWizardActivity : SettingsScreen() {
         installed
     }) {
         addView(text("Tap a model to download and use it. The download continues if you go on."))
-        val recommended = if (Locale.getDefault().language == "en") "Parakeet 110M" else "Parakeet 0.6B"
+        val recommended = recommendedModelName(Locale.getDefault().language)
         for (model in MODEL_CATALOG.filter { !it.legacy }) addView(modelOption(model, model.name == recommended))
-        addView(note("Parakeet 0.6B and Ultra understand German and 23 more European languages; Whisper 99 languages; Parakeet 110M and Moonshine English only."))
+        addView(note("Parakeet 0.6B and Ultra understand English and 24 more European languages; Whisper 99 languages; Parakeet 110M and Moonshine English only."))
     }
 
     private fun modelOption(model: Model, recommended: Boolean): LinearLayout {
@@ -285,15 +370,22 @@ class SetupWizardActivity : SettingsScreen() {
             layoutParams = LinearLayout.LayoutParams(LP_MATCH, dp(4)).apply { topMargin = dp(8) }
         }
         val title = if (recommended) "${model.name} (recommended)" else model.name
-        val row = option(title, "", selected = { prefs().modelName() == model.archive }) {
-            prefs().edit { putString(Prefs.MODEL_NAME, model.archive) }
+        // A model that is still downloading shows as picked; it is selected once it is installed
+        // (ModelDownloader.selectWhenDone), and the current model stays in use until then.
+        val row = option(title, "", selected = { (ModelDownloader.pendingSelection() ?: prefs().modelName()) == model.archive }) {
             if (ModelDownloader.isInstalled(this, model)) {
-                WhisperAccessibilityService.instance?.reloadModel()
+                ModelDownloader.clearPendingSelection()
+                if (prefs().modelName() != model.archive) {
+                    prefs().edit { putString(Prefs.MODEL_NAME, model.archive) }
+                    WhisperAccessibilityService.instance?.reloadModel()
+                }
             } else {
                 if (Build.VERSION.SDK_INT >= 33 && !hasPerm(Manifest.permission.POST_NOTIFICATIONS)) {
                     ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
                 }
+                // False if it is already downloading: picking it again still asks for it.
                 DownloadService.start(this, model)
+                ModelDownloader.selectWhenDone(model)
             }
         }
         row.textColumn().addView(progress)
@@ -308,16 +400,16 @@ class SetupWizardActivity : SettingsScreen() {
                     progress.progress = (download.progress * 100).toInt()
                     "Downloading: ${(download.progress * 100).toInt()}%"
                 }
-                download is DownloadState.Extracting -> { progress.isIndeterminate = true; "Installing..." }
-                ModelDownloader.isInstalled(this, model) -> "✓ Installed · ${model.languages}"
+                download is DownloadState.Extracting -> { progress.isIndeterminate = true; "Installing…" }
+                ModelDownloader.isInstalled(this, model) -> "Installed · ${model.languages}"
                 else -> "${model.sizeMb} MB · ${model.languages}"
             }
         }
         return row
     }
 
-    private fun cloud() = page("Cloud service", onNext = { saveCloud(CloudTask.TRANSCRIPTION) }) {
-        addView(text("Pick the service that turns your speech into text and paste its API key. Your key stays on this phone."))
+    private fun cloud() = page("Cloud provider", onNext = { saveCloud(CloudTask.TRANSCRIPTION) == CloudSave.SAVED }) {
+        addView(text("Pick the provider that turns your speech into text and paste its API key. Your key stays on this phone."))
         providerOptions(CloudTask.TRANSCRIPTION)
         keyFields(CloudTask.TRANSCRIPTION)
         addView(note(
@@ -331,24 +423,33 @@ class SetupWizardActivity : SettingsScreen() {
     private fun cleanup() = page("AI cleanup", onNext = {
         when (prefs().cleanupMode()) {
             Prefs.CLEANUP_NEVER -> true
-            Prefs.CLEANUP_ALWAYS -> saveCloud(CloudTask.POST_PROCESSING)
+            Prefs.CLEANUP_ALWAYS -> saveCloud(CloudTask.POST_PROCESSING) == CloudSave.SAVED
             // Holding without a key just inserts the raw text, so a key can be added later.
-            else -> saveCloud(CloudTask.POST_PROCESSING, quiet = true).also {
-                if (!it) toast("No key yet: held dictations stay unpolished until you add one under API keys")
-            } || true
+            else -> when (saveCloud(CloudTask.POST_PROCESSING, quiet = true)) {
+                CloudSave.SAVED -> true
+                // What was typed was not saved: stay, so it can be corrected.
+                CloudSave.REFUSED -> false
+                CloudSave.INCOMPLETE -> {
+                    val missing = prefs().postProcessingTarget().missingSetup
+                    toast("No $missing yet: held dictations are not cleaned up until you add it under API keys")
+                    true
+                }
+            }
         }
     }) {
         addView(text(
-            "A language model can polish your dictation: punctuation, capitalization, grammar and " +
-                "misheard words. It keeps your language. This sends the text (not the audio) to a cloud service."
+            "A language model can clean up your dictation: punctuation, capitalization, grammar and " +
+                "misheard words. It keeps your language. This sends the text (not the audio) to a cloud provider."
         ))
         for ((mode, label) in Prefs.CLEANUP_CHOICES) {
             val subtitle = when (mode) {
-                Prefs.CLEANUP_HOLD -> "Tap the button for plain dictation, hold it for a polished one (recommended)"
-                Prefs.CLEANUP_ALWAYS -> "Every dictation is polished"
+                Prefs.CLEANUP_HOLD -> "Tap the button for a plain dictation, hold it for one with cleanup (recommended)"
+                Prefs.CLEANUP_ALWAYS -> "Every dictation is cleaned up"
                 else -> "Dictations are inserted as recognized"
             }
             addView(option(label, subtitle, selected = { prefs().cleanupMode() == mode }) {
+                // Rebuild the page, but keep a typed key. The mode change does not change the provider.
+                cleanupDraft.capture(keyInput?.text?.toString(), addressInput?.text?.toString())
                 prefs().edit { putString(Prefs.CLEANUP_MODE, mode) }
                 // The provider and key fields below only matter with cleanup.
                 show(SetupStep.CLEANUP)
@@ -357,11 +458,13 @@ class SetupWizardActivity : SettingsScreen() {
         if (prefs().cleanupMode() != Prefs.CLEANUP_NEVER) {
             if (!useLocal && !prefs().contains(CloudTask.POST_PROCESSING.providerPref)) {
                 // Online users most likely want the same service for cleanup.
-                prefs().edit().putString(
-                    CloudTask.POST_PROCESSING.providerPref, prefs().transcriptionTarget().provider.prefValue
-                ).apply()
+                forgettingStaleThinkingLevel(CloudTask.POST_PROCESSING) {
+                    prefs().edit {
+                        putString(CloudTask.POST_PROCESSING.providerPref, prefs().transcriptionTarget().provider.prefValue)
+                    }
+                }
             }
-            addView(sectionHeader("Service for cleanup"))
+            addView(sectionHeader("Cleanup provider"))
             providerOptions(CloudTask.POST_PROCESSING)
             keyFields(CloudTask.POST_PROCESSING)
         }
@@ -371,9 +474,10 @@ class SetupWizardActivity : SettingsScreen() {
         addView(text(AccessibilityDisclosure.TEXT))
         val agree = MaterialCheckBox(this@SetupWizardActivity).apply {
             text = "I agree"
-            isChecked = AccessibilityDisclosure.hasConsent(this@SetupWizardActivity)
+            isChecked = restoredAgree ?: AccessibilityDisclosure.hasConsent(this@SetupWizardActivity)
             layoutParams = LinearLayout.LayoutParams(LP_WRAP, LP_WRAP).apply { marginStart = dp(24); bottomMargin = dp(8) }
         }
+        agreeBox = agree
         addView(agree)
         // Apps installed from a file need "Allow restricted settings" before Android lets the
         // service be switched on, so that comes first.
@@ -392,7 +496,7 @@ class SetupWizardActivity : SettingsScreen() {
         val sub = open.subtitle()
         onRefresh {
             sub.visibility = View.VISIBLE
-            sub.text = if (WhisperAccessibilityService.instance != null) "✓ Budgie is enabled"
+            sub.text = if (WhisperAccessibilityService.instance != null) "On"
                 else "Opens the accessibility settings: find \"Budgie\" under installed apps and turn it on"
         }
         addView(open)
@@ -420,7 +524,9 @@ class SetupWizardActivity : SettingsScreen() {
     private fun LinearLayout.providerOptions(task: CloudTask) {
         for (provider in task.providers) {
             addView(option(provider.label, "", selected = { prefs().cloudTarget(task).provider == provider }) {
-                prefs().edit { putString(task.providerPref, provider.prefValue) }
+                // Each provider has its own saved key. Do not keep a key typed for the previous one.
+                cleanupDraft.discard()
+                forgettingStaleThinkingLevel(task) { prefs().edit { putString(task.providerPref, provider.prefValue) } }
                 show(step)
             })
         }
@@ -428,6 +534,7 @@ class SetupWizardActivity : SettingsScreen() {
 
     private var keyInput: TextInputEditText? = null
     private var addressInput: TextInputEditText? = null
+    private val cleanupDraft = SetupWizardKeyDraft()
 
     /** Key field (masked, never prefilled) and, for a custom server, the address. */
     private fun LinearLayout.keyFields(task: CloudTask) {
@@ -435,10 +542,10 @@ class SetupWizardActivity : SettingsScreen() {
         addressInput = if (target.provider == CloudProvider.CUSTOM) textField("Server address", placeholder = "https://api.groq.com/openai/v1") {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             isSingleLine = true
-            setText(prefs().getString(CUSTOM_BASE_URL_PREF, ""))
+            setText(restoredAddress ?: prefs().getString(CUSTOM_BASE_URL_PREF, ""))
         }.also { addView(it, fieldParams()) }.input else null
         keyInput = textField(when {
-            target.apiKey.isNotBlank() -> "Key saved. Paste a new one to replace it"
+            target.apiKey.isNotBlank() -> "Key saved: paste a new one to replace it"
             target.provider == CloudProvider.CUSTOM -> "API key (optional)"
             else -> "${target.provider.label} API key"
         }) {
@@ -448,29 +555,51 @@ class SetupWizardActivity : SettingsScreen() {
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             isSingleLine = true
         }.also { addView(it, fieldParams()) }.input
+        if (task == CloudTask.POST_PROCESSING) {
+            val typed = cleanupDraft.restoredKey()
+            if (typed.isNotEmpty()) {
+                keyInput?.setText(typed)
+                keyInput?.setSelection(typed.length)
+            }
+            val address = cleanupDraft.restoredAddress()
+            if (address.isNotEmpty()) {
+                addressInput?.setText(address)
+                addressInput?.setSelection(address.length)
+            }
+        }
     }
 
     private fun fieldParams() = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply {
         marginStart = dp(16); marginEnd = dp(16); topMargin = dp(12)
     }
 
-    /** Store what was typed; returns false (stay on the step) while the provider isn't usable. */
-    private fun saveCloud(task: CloudTask, quiet: Boolean = false): Boolean {
+    /** How [saveCloud] ended. */
+    private enum class CloudSave {
+        /** Stored, and the provider is ready. */
+        SAVED,
+        /** Stored, but something is still missing (`CloudTarget.missingSetup` says what). */
+        INCOMPLETE,
+        /** An http:// address: nothing was stored, and a message said why. */
+        REFUSED,
+    }
+
+    /** Store what was typed. Anything but [CloudSave.SAVED] means the provider isn't usable yet. */
+    private fun saveCloud(task: CloudTask, quiet: Boolean = false): CloudSave {
         val provider = prefs().cloudTarget(task).provider
         val address = addressInput?.text?.toString()?.trim()
         if (address != null && normalizeBaseUrl(address).startsWith("http://", ignoreCase = true)) {
             toast(CLEARTEXT_ADDRESS_MESSAGE) // even when quiet: what was typed is not saved
-            return false
+            return CloudSave.REFUSED
         }
-        val edit = prefs().edit()
-        keyInput?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { edit.putString(provider.keyPref, it) }
-        address?.let { edit.putString(CUSTOM_BASE_URL_PREF, it); requestLocalNetworkFor(it) }
-        edit.apply()
+        prefs().edit {
+            keyInput?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { putString(provider.keyPref, it) }
+            address?.let { putString(CUSTOM_BASE_URL_PREF, it); requestLocalNetworkFor(it) }
+        }
         val target = prefs().cloudTarget(task)
         if (!target.isConfigured) {
             if (!quiet) toast(if (target.baseUrl.isBlank()) "Enter the server address" else "Paste your ${provider.label} API key")
-            return false
+            return CloudSave.INCOMPLETE
         }
-        return true
+        return CloudSave.SAVED
     }
 }

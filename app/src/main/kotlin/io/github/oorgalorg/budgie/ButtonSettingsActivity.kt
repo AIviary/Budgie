@@ -69,9 +69,9 @@ class ButtonSettingsActivity : SettingsScreen() {
     private companion object {
         const val VIBRATE_SUBTITLE =
             "Click when recording starts and stops, double pulse for AI cleanup, long buzz when discarding. " +
-                "Power saving mode mutes it."
+                "Battery Saver mutes it."
         const val VIBRATE_POWER_SAVING =
-            "Muted while power saving is on: Android silences app vibrations to save battery. Turn power " +
-                "saving off to feel the clicks again."
+            "Muted while Battery Saver is on: Android silences app vibrations to save battery. Turn " +
+                "Battery Saver off to feel the clicks again."
     }
 }
