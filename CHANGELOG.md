@@ -9,7 +9,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ### Added
 - **Saved cleanup prompts** (*AI cleanup → Cleanup prompt*): keep several custom prompts, give each a name, and pick Simple, Dev, or one of yours from a list. An old custom prompt is kept as a saved prompt.
-- **Read and copy a built-in cleanup prompt** (*AI cleanup → Cleanup prompt*): open Simple or Dev to read the full text. Copy puts that text in a custom prompt so you can edit it. Save then uses the custom prompt.
+- **Read and copy a built-in cleanup prompt** (*AI cleanup → Cleanup prompt*): View on Simple or Dev opens the full text. Copy to custom in that view puts the text in a custom prompt so you can edit it. Save then uses the custom prompt.
 - **Vocabulary list** (*Transcription → Vocabulary*): add a word with its correct spelling and one or more heard spellings, without typing the old `Term = heard1, heard2` line. The list can be filtered. **Edit as text** still opens the whole list for paste. Editing one word keeps comment lines and any entries past the 500-word runtime cap.
 - **Gemini 3.1 Flash Lite and Gemma 4**: the Gemini model list includes `gemini-3.1-flash-lite`, `gemma-4-26b-a4b-it` (Gemma 4 26B A4B) and `gemma-4-31b-it` (Gemma 4 31B). These are the Gemma chat models that the Gemini API hosts.
 

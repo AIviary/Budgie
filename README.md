@@ -150,7 +150,7 @@ A chat model fixes punctuation, grammar, and recognition errors. It keeps your l
 
 Hold the button for cleanup (default). You can set cleanup to always or never.
 
-**AI cleanup → Cleanup prompt** opens the prompt list. Pick **Simple cleanup** (default), **Dev cleanup**, or a prompt you saved. You can keep several custom prompts and switch between them. Open a built-in prompt to read its full text. Copy puts that text in a custom prompt so you can edit it. Save then uses the custom prompt. Simple cleanup applies spoken corrections (`at five, no wait, six` becomes `at six`) and turns three or more spoken items into a list. Dev cleanup turns "command mode …" into shell commands.
+**AI cleanup → Cleanup prompt** opens the prompt list. Pick **Simple cleanup** (default), **Dev cleanup**, or a prompt you saved. You can keep several custom prompts and switch between them. View on a built-in prompt opens its full text. Copy to custom in that view puts the text in a custom prompt so you can edit it. Save then uses the custom prompt. Simple cleanup applies spoken corrections (`at five, no wait, six` becomes `at six`) and turns three or more spoken items into a list. Dev cleanup turns "command mode …" into shell commands.
 
 If cleanup fails or exceeds 8 s plus 1 s per 100 characters, Budgie inserts the raw text. Custom servers keep their own timeouts.
 
@@ -167,7 +167,7 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 | Page | Contents |
 |---|---|
 | **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
-| **Cleanup prompt** | *Simple cleanup*, *Dev cleanup*, or a custom prompt you saved. Read a built-in prompt, copy it to a custom prompt, then add, edit, and delete custom prompts here. |
+| **Cleanup prompt** | *Simple cleanup*, *Dev cleanup*, or a custom prompt you saved. View opens a built-in prompt. Copy to custom is in that view. Add, edit, and delete custom prompts here. |
 | **API keys** | Provider keys and custom server address (https only) |
 | **Button & insertion** | When the button shows, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off |
 | **Advanced** | CPU threads (a fresh install uses half the cores, at least 1 and at most 4), idle unload (default 5 min; sleep time counts, and the phone is not woken), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |

@@ -25,7 +25,7 @@ class CleanupPromptsActivity : SettingsScreen() {
         setScreen("Cleanup prompts", keepPosition = keepPosition) {
             addView(note(
                 "The selected prompt is used for AI cleanup and for translation. " +
-                    "Open a built-in prompt to read its full text. Copy one into a custom prompt to edit it."
+                    "View opens a built-in prompt. Copy to custom is in that view."
             ))
 
             addView(sectionHeader("Built-in"))
@@ -35,18 +35,6 @@ class CleanupPromptsActivity : SettingsScreen() {
             addView(builtinRow(
                 CleanupPrompts.DEV, CleanupPrompts.DEV_TITLE, CleanupPrompts.DEV_SUBTITLE,
             ))
-            val selectedText = promptTextView()
-            onRefresh {
-                val store = CleanupPrompts.load(prefs())
-                if (CleanupPrompts.isBuiltin(store.selectedId)) {
-                    selectedText.visibility = View.VISIBLE
-                    selectedText.text = store.selectedText()
-                } else {
-                    selectedText.visibility = View.GONE
-                    selectedText.text = ""
-                }
-            }
-            addView(selectedText)
 
             addView(sectionHeader("Your prompts"))
             val store = CleanupPrompts.load(prefs())
@@ -80,14 +68,10 @@ class CleanupPromptsActivity : SettingsScreen() {
     private fun builtinRow(id: String, title: String, subtitle: String): View {
         val radio = MaterialRadioButton(this).apply { isClickable = false }
         val viewBtn = iconButton(R.drawable.ic_sym_info, "View $title") { showBuiltin(id) }
-        val copyBtn = iconButton(R.drawable.ic_sym_content_copy, "Copy $title to a custom prompt") {
-            copyBuiltin(id)
-        }
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(viewBtn)
-            addView(copyBtn)
             addView(radio)
         }
         val row = settingsRow(title, subtitle, actions) {
