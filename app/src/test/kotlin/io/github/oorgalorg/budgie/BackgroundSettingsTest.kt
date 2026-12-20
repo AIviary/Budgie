@@ -36,6 +36,17 @@ class BackgroundSettingsTest {
     }
 
     @Test
+    fun `the battery list opens first only where the step describes the list`() {
+        for (vendor in Vendor.entries) {
+            for (step in BackgroundSettings.steps(vendor, "com.example").filter { it.batteryOptimization }) {
+                // "Tap Battery ..." is said of app info; "All apps" is the battery optimization list.
+                assertEquals("$vendor: ${step.howTo}", step.howTo.contains("All apps"), step.batteryListFirst)
+            }
+        }
+        assertTrue(BackgroundSettings.steps(Vendor.HUAWEI, "com.example").any { it.batteryListFirst })
+    }
+
+    @Test
     fun `recents lock only where the maker offers it`() {
         assertTrue(BackgroundSettings.hasRecentsLock(Vendor.XIAOMI))
         assertFalse(BackgroundSettings.hasRecentsLock(Vendor.SAMSUNG))

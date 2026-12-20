@@ -49,8 +49,13 @@ object BackgroundSettings {
         /** The maker's screens, most recent system version first; app info if none opens. */
         val components: List<ComponentName> = emptyList(),
         val extras: Map<String, String> = emptyMap(),
-        /** Android's own battery optimization list instead of a maker's screen. */
+        /**
+         * Android's own battery setting instead of a maker's screen. [open] shows app info (its
+         * Battery entry), and the battery optimization list only if app info doesn't open.
+         */
         val batteryOptimization: Boolean = false,
+        /** [howTo] describes the battery optimization list, so [open] tries that list before app info. */
+        val batteryListFirst: Boolean = false,
         val status: (Context) -> Status = { Status.UNKNOWN },
     )
 
@@ -118,7 +123,10 @@ object BackgroundSettings {
                         ComponentName(pkg, "$pkg.optimize.process.ProtectActivity"),
                     ),
                 ))
-                add(batteryStep("Battery optimization: Don't allow", "Choose \"All apps\", find Budgie and choose \"Don't allow\""))
+                add(batteryStep(
+                    "Battery optimization: Don't allow", "Choose \"All apps\", find Budgie and choose \"Don't allow\"",
+                    listFirst = true,
+                ))
             }
             Vendor.OPPO -> {
                 add(Step(
@@ -179,7 +187,9 @@ object BackgroundSettings {
     }
 
     /** Android's own battery optimization; the maker's "unrestricted" maps to it on most phones. */
-    private fun batteryStep(title: String, howTo: String) = Step(title, howTo, batteryOptimization = true) {
+    private fun batteryStep(title: String, howTo: String, listFirst: Boolean = false) = Step(
+        title, howTo, batteryOptimization = true, batteryListFirst = listFirst,
+    ) {
         if (it.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(it.packageName)) Status.DONE
         else Status.TODO
     }
@@ -202,9 +212,11 @@ object BackgroundSettings {
         val candidates = step.components.map { component ->
             Intent().setComponent(component).apply { step.extras.forEach { (k, v) -> putExtra(k, v) } }
         } + listOfNotNull(
+            // App info always opens, so the list has to come first where the step describes the list.
+            if (step.batteryListFirst) Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) else null,
             // On Android 12+ app info has the Battery entry with "Unrestricted".
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${activity.packageName}".toUri()),
-            if (step.batteryOptimization) Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) else null,
+            if (step.batteryOptimization && !step.batteryListFirst) Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) else null,
         )
         for (intent in candidates) {
             try {
