@@ -161,8 +161,8 @@ class MainActivity : SettingsScreen() {
             }
             addView(translationRow)
             promptContainer = vertical(0).apply {
-                addView(providerRow(CloudTask.POST_PROCESSING, "Cleanup provider"))
-                addView(modelRow(CloudTask.POST_PROCESSING, "Cleanup model"))
+                addView(providerRow(CloudTask.POST_PROCESSING, "Cleanup and translation provider"))
+                addView(modelRow(CloudTask.POST_PROCESSING, "Cleanup and translation model"))
                 addView(sectionHeader("Cleanup prompt"))
                 for (preset in promptPresets()) addView(buildPromptRow(preset))
                 val editRow = settingsRow("Edit current prompt", "", icon = R.drawable.ic_sym_edit_note) { promptPostProcessing() }

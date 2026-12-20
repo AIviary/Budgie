@@ -68,9 +68,9 @@ Budgie began as a fork of [Phone Whisper](https://github.com/kafkasl/phone-whisp
 **Translation (optional)**
 - Speak in your language, insert the text in another one. Pick up to 6 target languages under **AI cleanup → Translation**.
 - **Hold** the button until the ring is full: the languages appear on an arc around it. **Slide your thumb** onto one (it lights up, with a tick) and let go. The button shows the language code, e.g. **ES**, while you speak. Letting go near the button is a normal dictation with cleanup.
-- Transcription always uses the model from your settings (Parakeet Ultra, say, or the cloud). The **translation model** then cleans up and translates in one step. Pick that provider and model on the Translation screen. Google Gemini is in that list. This is the same service as AI cleanup.
-- A key for the translation service is enough to translate, even with AI cleanup set to *Never*. The Translation screen still shows the provider when cleanup is Never. The setup assistant picks your cloud transcription service for cleanup too (otherwise it is OpenAI until you pick another), so the key you use for cloud transcription usually already makes that service's model translate.
-- **Without a translation provider**, only English is offered: an installed **Whisper Base or Small** translates it offline, for that dictation only. Whisper Small translates noticeably better than Base.
+- Transcription always uses the model from your settings (Parakeet Ultra, say, or the cloud). The **cleanup and translation model** then cleans up and translates in one step. Pick that provider and model on the main screen or the Translation screen. Google Gemini is in that list. A change on one screen changes the other.
+- A key for the cleanup and translation service is enough to translate, even with AI cleanup set to *Never*. The Translation screen still shows the provider when cleanup is Never. The setup assistant picks your cloud transcription service for cleanup too (otherwise it is OpenAI until you pick another), so the key you use for cloud transcription usually already makes that service's model translate.
+- **Without a cleanup and translation provider**, only English is offered: an installed **Whisper Base or Small** translates it offline, for that dictation only. Whisper Small translates noticeably better than Base.
 - The arc also has **+** (opens the language list) and **⚙** (opens the settings). Letting go on them drops the recording.
 
 **The button**
@@ -143,7 +143,7 @@ The **status card** at the top shows what is still missing, for example "Setup n
 
 ## Settings
 
-The main screen holds status, setup, transcription (mode, your language, models or cloud provider) and AI cleanup (mode, translation languages, service, model, prompt). The Translation screen also picks the translation provider and model, including Gemini. Everything else is under **More settings**, together with the setup assistant:
+The main screen holds status, setup, transcription (mode, your language, models or cloud provider) and AI cleanup (mode, translation languages, service, model, prompt). The Translation screen also picks the cleanup and translation provider and model, including Gemini. Everything else is under **More settings**, together with the setup assistant:
 
 | Page | Settings |
 |---|---|
