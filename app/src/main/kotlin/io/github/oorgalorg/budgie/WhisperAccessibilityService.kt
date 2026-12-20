@@ -2292,6 +2292,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         // A step of a dictation that is no longer active sends nothing.
         synchronized(sessionLock) { if (isSessionActive(sessionId)) activeCall = handle else handle.cancel() }
         runOnMain {
+            // A stale step must not replace the watchdog of the dictation that followed it.
+            if (!isSessionActive(sessionId)) return@runOnMain
             watchdog?.let(handler::removeCallbacks)
             watchdog = deadlineMs?.let {
                 Runnable {
