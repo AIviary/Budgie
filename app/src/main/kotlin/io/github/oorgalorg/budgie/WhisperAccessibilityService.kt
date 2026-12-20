@@ -255,7 +255,12 @@ class WhisperAccessibilityService : AccessibilityService() {
             return accepted
         }
 
-        fun takeSegmenter(): LiveSegmenter? {
+        /**
+         * End the live feed and hand over the segmenter. Waits for the segmenter thread (up to
+         * [SEGMENTER_JOIN_MS]) and for a feed that is running, so never call it on the main thread.
+         * [feedRest] feeds the audio the segmenter hasn't seen; a cancel has no use for it.
+         */
+        fun takeSegmenter(feedRest: Boolean = true): LiveSegmenter? {
             synchronized(segmenterLock) { segmenterClosed = true }
             liveFeed.close()
             if (!liveFeed.join(SEGMENTER_JOIN_MS)) {
@@ -269,13 +274,14 @@ class WhisperAccessibilityService : AccessibilityService() {
             return synchronized(segmenterLock) {
                 val taken = segmenter
                 segmenter = null
-                taken?.let(::feedPending)
+                if (feedRest) taken?.let(::feedPending)
                 taken
             }
         }
 
+        /** Blocks like [takeSegmenter]: not on the main thread. */
         fun cancelSegmenter() {
-            takeSegmenter()?.cancel()
+            takeSegmenter(feedRest = false)?.cancel()
         }
 
         fun appendAudio(buf: ByteArray, count: Int) {
@@ -1666,7 +1672,12 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
         translateTo = code
-        if (method == Translation.Method.WHISPER) captureSession?.cancelSegmenter()
+        // Whisper translates the whole recording after the stop, so the live parts are not needed.
+        // On a worker: the cancel waits for the segmenter thread. The stop path finds no segmenter
+        // then (or cancels it itself, see whisperTranslates) and takes the normal path.
+        if (method == Translation.Method.WHISPER) captureSession?.let { session ->
+            thread(name = "Budgie:cancel-live") { session.cancelSegmenter() }
+        }
         applyAppearance()
         val via = if (method == Translation.Method.WHISPER) " (Whisper, offline)" else ""
         showFeedback("Translating into ${Translation.languageName(code)}$via", 2000)
