@@ -44,13 +44,32 @@ class SetupWizardStepTest {
     }
 
     @Test fun `cleanup mode change keeps the typed key`() {
-        assertEquals("sk-typed", restoredSetupWizardTypedKey(keepTypedKey = true, typedKey = "sk-typed"))
-        assertEquals("", restoredSetupWizardTypedKey(keepTypedKey = true, typedKey = null))
-        assertEquals("", restoredSetupWizardTypedKey(keepTypedKey = true, typedKey = ""))
+        val draft = SetupWizardKeyDraft()
+        draft.capture("sk-typed", "https://example.test/v1")
+        draft.leaveStep(SetupStep.CLEANUP)
+        assertEquals("sk-typed", draft.restoredKey())
+        assertEquals("https://example.test/v1", draft.restoredAddress())
+    }
+
+    @Test fun `never keeps a typed key when the fields are gone`() {
+        val draft = SetupWizardKeyDraft()
+        draft.capture("sk-typed", null)
+        draft.capture(null, null)
+        assertEquals("sk-typed", draft.restoredKey())
     }
 
     @Test fun `provider change drops the typed key`() {
-        assertEquals("", restoredSetupWizardTypedKey(keepTypedKey = false, typedKey = "sk-typed"))
-        assertEquals("", restoredSetupWizardTypedKey(keepTypedKey = false, typedKey = null))
+        val draft = SetupWizardKeyDraft()
+        draft.capture("sk-typed", "https://example.test/v1")
+        draft.discard()
+        assertEquals("", draft.restoredKey())
+        assertEquals("", draft.restoredAddress())
+    }
+
+    @Test fun `leaving the cleanup step drops the typed key`() {
+        val draft = SetupWizardKeyDraft()
+        draft.capture("sk-typed", null)
+        draft.leaveStep(SetupStep.ACCESSIBILITY)
+        assertEquals("", draft.restoredKey())
     }
 }

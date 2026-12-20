@@ -62,12 +62,40 @@ internal fun setupStepNumber(current: SetupStep, useLocal: Boolean): Int {
 }
 
 /**
- * Text to put back in the setup-wizard API key field after the cleanup step rebuilds.
- * A cleanup-mode change keeps [typedKey]. A provider change drops it.
- * The field stays empty for a saved key. The label says that a key is saved.
+ * Holds a typed cleanup key across a setup-wizard rebuild.
+ * A cleanup-mode change calls [capture], then rebuilds, then [restoredKey].
+ * A provider change calls [discard], so the typed key does not move to the new provider.
+ * Leaving the cleanup step also discards the draft.
+ * [capture] with a null field leaves that draft as it is, so Never keeps a typed key.
  */
-internal fun restoredSetupWizardTypedKey(keepTypedKey: Boolean, typedKey: String?): String =
-    if (keepTypedKey) typedKey.orEmpty() else ""
+internal class SetupWizardKeyDraft {
+    var key: String? = null
+        private set
+    var address: String? = null
+        private set
+    var restore: Boolean = false
+        private set
+
+    fun capture(keyText: String?, addressText: String?) {
+        keyText?.let { key = it }
+        addressText?.let { address = it }
+        restore = true
+    }
+
+    fun discard() {
+        key = null
+        address = null
+        restore = false
+    }
+
+    fun leaveStep(step: SetupStep) {
+        if (step != SetupStep.CLEANUP) discard()
+    }
+
+    fun restoredKey(): String = if (restore) key.orEmpty() else ""
+
+    fun restoredAddress(): String = if (restore) address.orEmpty() else ""
+}
 
 /**
  * First-run setup: explains the app, then walks through the microphone permission, offline or
@@ -135,7 +163,7 @@ class SetupWizardActivity : SettingsScreen() {
         // The next page builds new key fields. Do not keep pointers to the old ones.
         keyInput = null
         addressInput = null
-        if (step != SetupStep.CLEANUP) discardCleanupDrafts()
+        cleanupDraft.leaveStep(step)
         // API keys are typed on the cloud and cleanup steps: keep them out of screenshots.
         if (step == SetupStep.CLOUD || step == SetupStep.CLEANUP) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -362,8 +390,7 @@ class SetupWizardActivity : SettingsScreen() {
             }
             addView(option(label, subtitle, selected = { prefs().cleanupMode() == mode }) {
                 // Rebuild the page, but keep a typed key. The mode change does not change the provider.
-                captureCleanupDrafts()
-                restoreCleanupDrafts = true
+                cleanupDraft.capture(keyInput?.text?.toString(), addressInput?.text?.toString())
                 prefs().edit { putString(Prefs.CLEANUP_MODE, mode) }
                 // The provider and key fields below only matter with cleanup.
                 show(SetupStep.CLEANUP)
@@ -436,7 +463,7 @@ class SetupWizardActivity : SettingsScreen() {
         for (provider in task.providers) {
             addView(option(provider.label, "", selected = { prefs().cloudTarget(task).provider == provider }) {
                 // Each provider has its own saved key. Do not keep a key typed for the previous one.
-                discardCleanupDrafts()
+                cleanupDraft.discard()
                 prefs().edit { putString(task.providerPref, provider.prefValue) }
                 show(step)
             })
@@ -445,21 +472,7 @@ class SetupWizardActivity : SettingsScreen() {
 
     private var keyInput: TextInputEditText? = null
     private var addressInput: TextInputEditText? = null
-    /** Typed key kept across a cleanup-mode rebuild. A provider change clears it. */
-    private var keyDraft: String? = null
-    private var addressDraft: String? = null
-    private var restoreCleanupDrafts = false
-
-    private fun captureCleanupDrafts() {
-        keyInput?.text?.toString()?.let { keyDraft = it }
-        addressInput?.text?.toString()?.let { addressDraft = it }
-    }
-
-    private fun discardCleanupDrafts() {
-        keyDraft = null
-        addressDraft = null
-        restoreCleanupDrafts = false
-    }
+    private val cleanupDraft = SetupWizardKeyDraft()
 
     /** Key field (masked, never prefilled) and, for a custom server, the address. */
     private fun LinearLayout.keyFields(task: CloudTask) {
@@ -480,13 +493,14 @@ class SetupWizardActivity : SettingsScreen() {
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             isSingleLine = true
         }.also { addView(it, fieldParams()) }.input
-        if (task == CloudTask.POST_PROCESSING && restoreCleanupDrafts) {
-            val typed = restoredSetupWizardTypedKey(restoreCleanupDrafts, keyDraft)
+        if (task == CloudTask.POST_PROCESSING) {
+            val typed = cleanupDraft.restoredKey()
             if (typed.isNotEmpty()) {
                 keyInput?.setText(typed)
                 keyInput?.setSelection(typed.length)
             }
-            addressDraft?.takeIf { it.isNotEmpty() }?.let { address ->
+            val address = cleanupDraft.restoredAddress()
+            if (address.isNotEmpty()) {
                 addressInput?.setText(address)
                 addressInput?.setSelection(address.length)
             }
