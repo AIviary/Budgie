@@ -2,7 +2,7 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-## Unreleased
+## 1.10.0 – 2026-12-20
 
 ### Fixed
 - Whisper Base dropped the later sentences of a recording that repeated the same speech, including clips under 30 seconds. Longer Whisper audio is now cut at pauses into short pieces, and the texts are joined. The last piece is at least a second long, and a piece with no sound in it is skipped, so Whisper doesn't make up a phrase for silence.

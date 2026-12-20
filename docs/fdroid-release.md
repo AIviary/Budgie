@@ -2,7 +2,7 @@
 
 This file describes how to tag the next Budgie release from a clean tree, and how to verify the published APK against a rebuild. It does not submit the app to F-Droid.
 
-The current tree is `versionName` 1.9.0 and `versionCode` 36. Do not bump those values in this document. Do not create a tag from this file.
+The current tree is `versionName` 1.10.0 and `versionCode` 37. Do not bump those values in this document. Do not create a tag from this file.
 
 ## Clone
 
@@ -26,7 +26,7 @@ The pins on this setup are:
 - `third_party/sherpa-onnx` at `11afbd0` (v1.13.8)
 - the other eight FetchContent libraries at the commits in `.gitmodules` and the git index
 
-ONNX Runtime comes from Maven Central as `com.microsoft.onnxruntime:onnxruntime-android:1.28.0`. F-Droid allows prebuilt FLOSS libraries from Maven Central. The build extracts that AAR and copies `libonnxruntime.so` once. It does not build ONNX Runtime from source. The native build needs NDK `27.2.12479018` (r27c), CMake 3.22.1 or later, JDK 17, and Android platform 37.
+ONNX Runtime comes from Maven Central as `com.microsoft.onnxruntime:onnxruntime-android:1.28.0`. F-Droid allows prebuilt FLOSS libraries from Maven Central. The build extracts that AAR and copies `libonnxruntime.so` once. It does not build ONNX Runtime from source. The native build needs NDK `27.2.12479018` (r27c), CMake 3.22.1 exactly (pinned in `app/build.gradle.kts`), JDK 17, and Android platform 37.
 
 ## Fastlane changelog for a new version
 
@@ -44,10 +44,10 @@ Rules:
 4. Keep `short_description.txt` at most 80 characters and `full_description.txt` at most 4000 characters.
 5. Keep `images/icon.png` at 512×512. Keep phone screenshots in `images/phoneScreenshots/`.
 
-Example for the current release (`versionCode` 36):
+Example for the current release (`versionCode` 37):
 
 ```text
-fastlane/metadata/android/en-US/changelogs/36.txt
+fastlane/metadata/android/en-US/changelogs/37.txt
 ```
 
 The next release must use the next `versionCode`. Add `changelogs/<that-code>.txt` in the same commit that bumps `versionCode`.
