@@ -256,6 +256,10 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
 
     /** Output token limit for long dictation cleanup. */
     const val GEMINI_MAX_OUTPUT_TOKENS = 4096
+    /** Gemini counts thinking against the output limit: room added above the model's lowest level. */
+    const val GEMINI_THINKING_EXTRA_TOKENS = 8192
+    /** Time added to a cleanup deadline when Gemini thinks above the model's lowest level. */
+    const val GEMINI_THINKING_EXTRA_MS = 30_000L
 
     /** Thinking levels from lowest to highest. */
     private val GEMINI_LEVELS_ALL = listOf("MINIMAL", "LOW", "MEDIUM", "HIGH")
@@ -275,8 +279,8 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
         return when {
             id == "gemini-3.1-flash-lite" || id == "gemini-3.5-flash-lite" -> GEMINI_LEVELS_ALL
             id == "gemini-3.8-flash" -> GEMINI_LEVELS_NO_MINIMAL
-            id == "gemma-4-26b-a4b-it" || id == "gemma-4-31b-it" -> GEMMA_LEVELS
-            id.startsWith("gemma-") -> GEMMA_LEVELS
+            // Gemma 4 can think; older Gemma models have no thinking settings.
+            id.startsWith("gemma-4") -> GEMMA_LEVELS
             // Gemini 3.7 and 3.8 Flash reject MINIMAL. Their lowest accepted level is LOW.
             id.startsWith("gemini-3.7") || id.startsWith("gemini-3.8") -> GEMINI_LEVELS_NO_MINIMAL
             id.startsWith("gemini-3.1-pro") -> GEMINI_LEVELS_NO_MINIMAL
@@ -295,6 +299,16 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
         if (levels.isEmpty()) return null
         val wanted = requested?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
         return if (wanted != null && wanted in levels) wanted else levels.first()
+    }
+
+    /**
+     * True when [target] is Gemini and [requested] makes it think above the model's lowest
+     * level, which needs more time and output room.
+     */
+    fun thinksAboveLowest(target: CloudTarget, requested: String?): Boolean {
+        if (target.provider != CloudProvider.GEMINI) return false
+        val level = resolveGeminiThinkingLevel(target.model, requested) ?: return false
+        return level != geminiThinkingLevels(target.model).first()
     }
 
     /** Label for a thinking level. Gemma MINIMAL turns thinking off. */
@@ -331,12 +345,22 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
 
     /**
      * Build a Gemini generateContent request body. Omit temperature so Gemini 3 models keep
-     * their default of 1.0. Set [tuned] to false to omit thinkingConfig after a 400 error.
+     * their default of 1.0. Set [tuned] to false to omit thinkingConfig after a 400 error, or
+     * to send [fallbackLevel] instead when one is given (a model that rejected MINIMAL).
      */
     fun geminiRequestBody(
         text: String, prompt: String, model: String, tuned: Boolean = true, thinkingLevel: String? = null,
+        fallbackLevel: String? = null,
     ): String =
         JSONObject().apply {
+            val thinking = when {
+                tuned -> geminiThinkingConfig(model, thinkingLevel)
+                fallbackLevel != null -> JSONObject().put("thinkingLevel", fallbackLevel)
+                else -> null
+            }
+            val deepThinking = tuned && thinking?.optString("thinkingLevel")?.let { level ->
+                level.isNotEmpty() && level != geminiThinkingLevels(model).firstOrNull()
+            } == true
             put("systemInstruction", JSONObject().put(
                 "parts", JSONArray().put(JSONObject().put("text", "$TRANSCRIPT_NOTE\n\n$prompt"))
             ))
@@ -345,8 +369,8 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
                 put("parts", JSONArray().put(JSONObject().put("text", "<transcript>\n$text\n</transcript>")))
             }))
             put("generationConfig", JSONObject().apply {
-                put("maxOutputTokens", GEMINI_MAX_OUTPUT_TOKENS)
-                if (tuned) geminiThinkingConfig(model, thinkingLevel)?.let { put("thinkingConfig", it) }
+                put("maxOutputTokens", GEMINI_MAX_OUTPUT_TOKENS + if (deepThinking) GEMINI_THINKING_EXTRA_TOKENS else 0)
+                thinking?.let { put("thinkingConfig", it) }
             })
         }.toString()
 
@@ -389,10 +413,13 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
 
     /**
      * A cleanup is waited for with the text unsent, so it gets a deadline that grows with the
-     * transcript. A custom server may be a slow model on your own computer and keeps the defaults.
+     * transcript, plus [GEMINI_THINKING_EXTRA_MS] when Gemini thinks above its lowest level.
+     * A custom server may be a slow model on your own computer and keeps the defaults.
      */
-    fun callTimeoutMs(target: CloudTarget, text: String): Long? =
-        if (target.provider == CloudProvider.CUSTOM) null else 8_000L + text.length * 10L
+    fun callTimeoutMs(target: CloudTarget, text: String, geminiThinkingLevel: String? = null): Long? =
+        if (target.provider == CloudProvider.CUSTOM) null
+        else 8_000L + text.length * 10L +
+            if (thinksAboveLowest(target, geminiThinkingLevel)) GEMINI_THINKING_EXTRA_MS else 0L
 
     /**
      * Send cleanup text to the selected provider format: Anthropic Messages API,
@@ -402,7 +429,7 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
         text: String, prompt: String, target: CloudTarget, handle: Http.CallHandle? = null,
         geminiThinkingLevel: String? = null, callback: (Result) -> Unit,
     ) {
-        val client = callTimeoutMs(target, text)?.let {
+        val client = callTimeoutMs(target, text, geminiThinkingLevel)?.let {
             Http.client.newBuilder().callTimeout(it, java.util.concurrent.TimeUnit.MILLISECONDS).build()
         } ?: Http.client
         when (target.provider) {
@@ -417,13 +444,14 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
     private fun sendGemini(
         client: OkHttpClient, text: String, prompt: String, target: CloudTarget, tuned: Boolean,
         handle: Http.CallHandle?, thinkingLevel: String?, callback: (Result) -> Unit,
+        fallbackLevel: String? = null,
     ) {
         val model = target.model.removePrefix("models/")
         val request = try {
             Request.Builder()
                 .url("${target.baseUrl}/models/$model:generateContent")
                 .auth(target)
-                .post(geminiRequestBody(text, prompt, model, tuned, thinkingLevel)
+                .post(geminiRequestBody(text, prompt, model, tuned, thinkingLevel, fallbackLevel)
                     .toRequestBody("application/json".toMediaType()))
                 .build()
         } catch (e: IllegalArgumentException) {
@@ -434,8 +462,12 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
             received = { code, responseBody ->
                 when {
                     code in 200..299 -> callback(parseGeminiResponse(responseBody))
-                    tuned && rejectsTuning(code, responseBody) ->
-                        sendGemini(client, text, prompt, target, tuned = false, handle, thinkingLevel, callback)
+                    // One retry: a model that rejected MINIMAL gets LOW, the next level up, rather
+                    // than no setting at all (its own default may think for much longer).
+                    tuned && rejectsTuning(code, responseBody) -> sendGemini(
+                        client, text, prompt, target, tuned = false, handle, thinkingLevel, callback,
+                        fallbackLevel = "LOW".takeIf { resolveGeminiThinkingLevel(model, thinkingLevel) == "MINIMAL" },
+                    )
                     else -> callback(Result(null, apiErrorMessage(code, responseBody), code))
                 }
             },

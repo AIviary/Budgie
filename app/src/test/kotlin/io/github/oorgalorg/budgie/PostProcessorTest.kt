@@ -327,4 +327,33 @@ class PostProcessorTest {
         assertNull(r.text)
         assertEquals("API error", r.error)
     }
+
+    @Test fun `thinking above the lowest level gets more time and output room`() {
+        val flash = CloudTarget(CloudProvider.GEMINI, "k", "gemini-3.8-flash")
+        val base = PostProcessor.callTimeoutMs(flash, "hello")!!
+        assertEquals(base, PostProcessor.callTimeoutMs(flash, "hello", "LOW"))
+        assertEquals(base + PostProcessor.GEMINI_THINKING_EXTRA_MS, PostProcessor.callTimeoutMs(flash, "hello", "HIGH"))
+        // Another provider ignores the Gemini level.
+        val openai = CloudTarget(CloudProvider.OPENAI, "k", "gpt-4o-mini")
+        assertEquals(PostProcessor.callTimeoutMs(openai, "hello"), PostProcessor.callTimeoutMs(openai, "hello", "HIGH"))
+
+        fun tokens(level: String?) = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-3.8-flash", thinkingLevel = level))
+            .getJSONObject("generationConfig").getInt("maxOutputTokens")
+        assertEquals(PostProcessor.GEMINI_MAX_OUTPUT_TOKENS, tokens(null))
+        assertEquals(PostProcessor.GEMINI_MAX_OUTPUT_TOKENS + PostProcessor.GEMINI_THINKING_EXTRA_TOKENS, tokens("HIGH"))
+    }
+
+    @Test fun `a retry after a rejected level sends the fallback or nothing`() {
+        val low = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-3.9-flash", tuned = false, fallbackLevel = "LOW"))
+        assertEquals("LOW", low.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
+        val none = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-3.9-flash", tuned = false))
+        assertFalse(none.getJSONObject("generationConfig").has("thinkingConfig"))
+    }
+
+    @Test fun `only Gemma 4 has thinking levels`() {
+        assertTrue(PostProcessor.geminiThinkingLevels("gemma-3-27b-it").isEmpty())
+        val gemma3 = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemma-3-27b-it"))
+        assertFalse(gemma3.getJSONObject("generationConfig").has("thinkingConfig"))
+        assertEquals(listOf("MINIMAL", "HIGH"), PostProcessor.geminiThinkingLevels("models/gemma-4-31b-it"))
+    }
 }

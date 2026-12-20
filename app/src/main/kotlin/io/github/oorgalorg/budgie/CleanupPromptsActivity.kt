@@ -17,7 +17,6 @@ class CleanupPromptsActivity : SettingsScreen() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        CleanupPrompts.migratePrefs(prefs())
         showScreen()
     }
 

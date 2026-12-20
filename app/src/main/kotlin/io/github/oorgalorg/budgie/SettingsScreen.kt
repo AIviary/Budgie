@@ -358,8 +358,24 @@ abstract class SettingsScreen : AppCompatActivity() {
             task.providers.map { it to it.label },
             R.drawable.ic_sym_dns,
             current = { prefs().cloudTarget(task).provider },
-            onPick = { prefs().edit { putString(task.providerPref, it.prefValue) } },
+            onPick = { picked ->
+                keepingThinkingLevelForModel(task) { prefs().edit { putString(task.providerPref, picked.prefValue) } }
+            },
         )
+
+    /**
+     * Run [change], then forget a picked Gemini thinking level if the cleanup provider or model
+     * changed: a level picked for one model would otherwise carry over to another.
+     */
+    protected fun keepingThinkingLevelForModel(task: CloudTask, change: () -> Unit) {
+        val before = if (task == CloudTask.POST_PROCESSING) prefs().postProcessingTarget() else null
+        change()
+        if (before == null) return
+        val after = prefs().postProcessingTarget()
+        if (after.provider != before.provider || after.model != before.model) {
+            prefs().edit { remove(Prefs.GEMINI_THINKING_LEVEL) }
+        }
+    }
 
     /** A row whose subtitle is the current model of [task]; a tap opens [pickModel]. */
     protected fun modelRow(task: CloudTask, title: String) =
@@ -387,7 +403,12 @@ abstract class SettingsScreen : AppCompatActivity() {
             MaterialAlertDialogBuilder(this)
                 .setTitle(title)
                 .setSingleChoiceItems(options.map { it.second }.toTypedArray(), index) { dialog, which ->
-                    prefs().edit { putString(Prefs.GEMINI_THINKING_LEVEL, options[which].first) }
+                    // The model's lowest level is the default: store nothing for it.
+                    val picked = options[which].first
+                    prefs().edit {
+                        if (picked == levels.first()) remove(Prefs.GEMINI_THINKING_LEVEL)
+                        else putString(Prefs.GEMINI_THINKING_LEVEL, picked)
+                    }
                     dialog.dismiss()
                     refresh()
                 }
@@ -482,11 +503,11 @@ abstract class SettingsScreen : AppCompatActivity() {
             .setView(dialogContent(field, status).apply { addView(list) })
             .setPositiveButton("Save") { _, _ ->
                 val model = input.text.toString().trim().ifBlank { default }
-                prefs().edit { putString(prefKey, model) }
+                keepingThinkingLevelForModel(task) { prefs().edit { putString(prefKey, model) } }
                 refresh()
             }
             .setNeutralButton("Default") { _, _ ->
-                prefs().edit { remove(prefKey) }
+                keepingThinkingLevelForModel(task) { prefs().edit { remove(prefKey) } }
                 refresh()
             }
             .setNegativeButton("Cancel", null)

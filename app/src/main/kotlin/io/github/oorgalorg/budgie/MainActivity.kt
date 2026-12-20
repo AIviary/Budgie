@@ -60,7 +60,6 @@ class MainActivity : SettingsScreen() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        CleanupPrompts.migratePrefs(prefs())
 
         setScreen("Budgie") {
             addView(statusCard())

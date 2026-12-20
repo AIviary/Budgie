@@ -42,9 +42,9 @@ object CleanupPrompts {
     const val SIMPLE_SUBTITLE = "Punctuation and grammar, applies your corrections, formats lists"
     const val DEV_SUBTITLE = "For coding, CLI, and project names"
 
-    @Volatile private var cacheSelected: String? = null
-    @Volatile private var cacheCustom: String? = null
-    @Volatile private var cacheText: String? = null
+    /** The selected prompt's text and the raw pref strings it was read from. */
+    private class Cached(val selected: String?, val custom: String?, val text: String)
+    @Volatile private var cache: Cached? = null
 
     fun isBuiltin(id: String) = id == SIMPLE || id == DEV
 
@@ -109,19 +109,15 @@ object CleanupPrompts {
     }
 
     /**
-     * Text of the prompt the screens stored. Cached by the raw pref strings.
-     * Runs [migratePrefs] first so an older install still resolves.
+     * Text of the prompt the screens stored. Cached by the raw pref strings. [BudgieApp] runs
+     * [migratePrefs] at process start, before the service or a screen can read this.
      */
     fun selectedText(prefs: SharedPreferences): String {
-        migratePrefs(prefs)
         val selected = prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null)
         val custom = prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null)
-        val cached = cacheText
-        if (cached != null && selected == cacheSelected && custom == cacheCustom) return cached
+        cache?.let { if (it.selected == selected && it.custom == custom) return it.text }
         val text = load(prefs).selectedText()
-        cacheSelected = selected
-        cacheCustom = custom
-        cacheText = text
+        cache = Cached(selected, custom, text)
         return text
     }
 
@@ -176,9 +172,7 @@ object CleanupPrompts {
             putString(Prefs.CUSTOM_CLEANUP_PROMPTS, formatCustom(resolved.custom))
             putString(Prefs.SELECTED_CLEANUP_PROMPT, resolved.selectedId)
         }
-        cacheSelected = null
-        cacheCustom = null
-        cacheText = null
+        cache = null
     }
 
     fun select(prefs: SharedPreferences, id: String) {
@@ -202,18 +196,10 @@ object CleanupPrompts {
     }
 
     /**
-     * Upgrade stored preset copies, then fill the new keys once.
-     * Reads `post_processing_prompt` only for that one-time upgrade.
+     * Fill the new keys once from the old ones (old preset versions are upgraded on the way, in
+     * [migrate]). Reads `post_processing_prompt` only for that one-time upgrade.
      */
     fun migratePrefs(prefs: SharedPreferences) {
-        val edit = prefs.edit()
-        for (key in listOf(Prefs.POST_PROCESSING_PROMPT, Prefs.CUSTOM_POST_PROCESSING_PROMPT)) {
-            val stored = prefs.getString(key, null)
-            val migrated = PostProcessor.migratePrompt(stored)
-            if (migrated != stored) edit.putString(key, migrated)
-        }
-        edit.apply()
-
         val selected = prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null)
         if (!selected.isNullOrBlank()) {
             val store = load(prefs)
