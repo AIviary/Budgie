@@ -455,4 +455,121 @@ class PostProcessorTest {
         // "Translation failed: Claude declined to clean up this text" read wrong.
         for (error in errors) assertFalse(error, "clean" in error!!.lowercase())
     }
+
+    // --- Sending, against canned replies instead of a server ---
+
+    /** What one request looked like when it was sent. */
+    private class Sent(val url: okhttp3.HttpUrl, val headers: okhttp3.Headers, val body: JSONObject, val timeoutMs: Long)
+
+    /**
+     * Runs [PostProcessor.process] with a client whose interceptor answers each request with the
+     * next of [replies] (status code and body) without touching the network.
+     */
+    private fun process(
+        target: CloudTarget, vararg replies: Pair<Int, String>, text: String = "um hello",
+    ): Pair<PostProcessor.Result, List<Sent>> {
+        val sent = java.util.Collections.synchronizedList(mutableListOf<Sent>())
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val body = okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+            val timeoutMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(chain.call().timeout().timeoutNanos())
+            val (code, reply) = synchronized(sent) {
+                sent += Sent(request.url, request.headers, JSONObject(body), timeoutMs)
+                replies.getOrElse(sent.size - 1) { 500 to "unexpected request" }
+            }
+            okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1).code(code).message("x")
+                .body(okhttp3.ResponseBody.create(null, reply)).build()
+        }.build()
+        val done = java.util.concurrent.CountDownLatch(1)
+        val results = java.util.Collections.synchronizedList(mutableListOf<PostProcessor.Result>())
+        PostProcessor.process(text, "Clean it.", target, baseClient = client) { results += it; done.countDown() }
+        assertTrue("no callback", done.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        Thread.sleep(50)
+        assertEquals("exactly one callback", 1, results.size)
+        return results[0] to sent.toList()
+    }
+
+    private val chatOk = """{"choices": [{"message": {"role": "assistant", "content": "Um, hello."}, "finish_reason": "stop"}]}"""
+
+    @Test fun `chat completions are repeated once without a rejected temperature`() {
+        val openai = CloudTarget(CloudProvider.OPENAI, "sk-1", "o4-mini")
+        val rejected = 400 to """{"error":{"message":"Unsupported value: 'temperature' does not support 0 with this model."}}"""
+        val (result, sent) = process(openai, rejected, 200 to chatOk)
+        assertEquals("Um, hello.", result.text)
+        assertEquals(2, sent.size)
+        assertEquals("https://api.openai.com/v1/chat/completions", sent[0].url.toString())
+        assertEquals("Bearer sk-1", sent[0].headers["Authorization"])
+        assertTrue(sent[0].body.has("temperature"))
+        assertFalse(sent[1].body.has("temperature"))
+        assertEquals(sent[0].body.getJSONArray("messages").toString(), sent[1].body.getJSONArray("messages").toString())
+
+        // A second rejection is the answer: no third request.
+        val (failed, twice) = process(openai, rejected, rejected)
+        assertNull(failed.text)
+        assertEquals(400, failed.statusCode)
+        assertEquals(2, twice.size)
+
+        // Another 400 is not repeated at all.
+        val (other, once) = process(openai, 400 to """{"error":{"message":"Invalid model"}}""")
+        assertEquals("Invalid model", other.error)
+        assertEquals(1, once.size)
+    }
+
+    @Test fun `a custom server gets the same request without a deadline`() {
+        val custom = CloudTarget(CloudProvider.CUSTOM, "", "llama", "https://pc.example/v1")
+        val (result, sent) = process(custom, 200 to chatOk)
+        assertEquals("Um, hello.", result.text)
+        assertEquals("https://pc.example/v1/chat/completions", sent.single().url.toString())
+        assertNull(sent.single().headers["Authorization"])
+        assertEquals(0L, sent.single().timeoutMs)
+    }
+
+    @Test fun `Anthropic is repeated once without rejected tuning, with room and time to think`() {
+        val anthropic = CloudTarget(CloudProvider.ANTHROPIC, "sk-ant-1", "claude-haiku-5-5")
+        val rejected = 400 to """{"type":"error","error":{"type":"invalid_request_error","message":"thinking.type: disabled is not supported"}}"""
+        val ok = 200 to """{"type":"message","content":[{"type":"text","text":"Um, hello."}],"stop_reason":"end_turn"}"""
+        val (result, sent) = process(anthropic, rejected, ok)
+        assertEquals("Um, hello.", result.text)
+        assertEquals(2, sent.size)
+        assertEquals("https://api.anthropic.com/v1/messages", sent[0].url.toString())
+        assertEquals("sk-ant-1", sent[0].headers["x-api-key"])
+        assertEquals(ANTHROPIC_VERSION, sent[0].headers["anthropic-version"])
+        assertTrue(sent[0].body.has("thinking") && sent[0].body.has("output_config"))
+        assertFalse(sent[1].body.has("thinking") || sent[1].body.has("output_config"))
+        assertEquals(PostProcessor.ANTHROPIC_MAX_TOKENS, sent[0].body.getInt("max_tokens"))
+        assertEquals(
+            PostProcessor.ANTHROPIC_MAX_TOKENS + PostProcessor.ANTHROPIC_THINKING_EXTRA_TOKENS,
+            sent[1].body.getInt("max_tokens"),
+        )
+        // The repeat gets twice the deadline, which is what the service's watchdog allows for both.
+        val deadline = PostProcessor.callTimeoutMs(anthropic, "um hello")!!
+        assertEquals(deadline, sent[0].timeoutMs)
+        assertEquals(deadline * 2, sent[1].timeoutMs)
+
+        val (failed, twice) = process(anthropic, rejected, rejected)
+        assertNull(failed.text)
+        assertEquals(400, failed.statusCode)
+        assertEquals(2, twice.size)
+
+        val (other, once) = process(anthropic, 529 to """{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}""")
+        assertEquals("Overloaded", other.error)
+        assertEquals(529, other.statusCode)
+        assertEquals(1, once.size)
+    }
+
+    @Test fun `the Gemini request address has the model once, with or without a models prefix`() {
+        val ok = 200 to """{"candidates":[{"content":{"parts":[{"text":"Um, hello."}]},"finishReason":"STOP"}]}"""
+        for (model in listOf("gemini-3.1-flash-lite", "models/gemini-3.1-flash-lite")) {
+            val (result, sent) = process(CloudTarget(CloudProvider.GEMINI, "AIza-1", model), ok)
+            assertEquals("Um, hello.", result.text)
+            assertEquals(
+                "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
+                sent.single().url.toString(),
+            )
+            assertEquals("AIza-1", sent.single().headers["x-goog-api-key"])
+            assertNull(sent.single().headers["Authorization"])
+            val config = sent.single().body.getJSONObject("generationConfig")
+            assertEquals(model, "MINIMAL", config.getJSONObject("thinkingConfig").getString("thinkingLevel"))
+        }
+    }
 }
