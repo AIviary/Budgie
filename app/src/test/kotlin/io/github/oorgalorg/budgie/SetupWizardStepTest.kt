@@ -53,4 +53,34 @@ class SetupWizardStepTest {
         // The English recommendation must not be the one for a language it doesn't understand.
         assertNotEquals(recommendedModelName("en"), recommendedModelName("de"))
     }
+
+    @Test fun `cleanup mode change keeps the typed key`() {
+        val draft = SetupWizardKeyDraft()
+        draft.capture("sk-typed", "https://example.test/v1")
+        draft.leaveStep(SetupStep.CLEANUP)
+        assertEquals("sk-typed", draft.restoredKey())
+        assertEquals("https://example.test/v1", draft.restoredAddress())
+    }
+
+    @Test fun `never keeps a typed key when the fields are gone`() {
+        val draft = SetupWizardKeyDraft()
+        draft.capture("sk-typed", null)
+        draft.capture(null, null)
+        assertEquals("sk-typed", draft.restoredKey())
+    }
+
+    @Test fun `provider change drops the typed key`() {
+        val draft = SetupWizardKeyDraft()
+        draft.capture("sk-typed", "https://example.test/v1")
+        draft.discard()
+        assertEquals("", draft.restoredKey())
+        assertEquals("", draft.restoredAddress())
+    }
+
+    @Test fun `leaving the cleanup step drops the typed key`() {
+        val draft = SetupWizardKeyDraft()
+        draft.capture("sk-typed", null)
+        draft.leaveStep(SetupStep.ACCESSIBILITY)
+        assertEquals("", draft.restoredKey())
+    }
 }

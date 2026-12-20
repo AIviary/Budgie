@@ -51,6 +51,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Several rare crashes are closed: an oversized or broken server response, an error while the service shuts down, and a failed model load that left transcription pinned to one CPU cluster.
 - GitHub Actions builds of a pull request show the pull request's own commit under About.
 - Gemma 4 cleanup that rejects thinking level Minimal is asked again with High. Gemma 4 accepts Minimal and High only. A Gemini model that accepts Low is still asked again with Low. A retry that thinks above the model's lowest level gets more time and output room.
+- In the setup assistant, a change of AI cleanup from Hold to Always keeps the typed API key. The saved-key hint also stays. A change of the cleanup provider shows that provider's saved-key hint. It does not keep a key typed for the previous provider.
 
 ## 1.10.0 – 2026-12-20
 

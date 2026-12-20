@@ -77,6 +77,42 @@ internal fun downloadSizeRangeMb(): String {
 }
 
 /**
+ * Holds a typed cleanup key across a setup-wizard rebuild.
+ * A cleanup-mode change calls [capture], then rebuilds, then [restoredKey].
+ * A provider change calls [discard], so the typed key does not move to the new provider.
+ * Leaving the cleanup step also discards the draft.
+ * [capture] with a null field leaves that draft as it is, so Never keeps a typed key.
+ */
+internal class SetupWizardKeyDraft {
+    var key: String? = null
+        private set
+    var address: String? = null
+        private set
+    var restore: Boolean = false
+        private set
+
+    fun capture(keyText: String?, addressText: String?) {
+        keyText?.let { key = it }
+        addressText?.let { address = it }
+        restore = true
+    }
+
+    fun discard() {
+        key = null
+        address = null
+        restore = false
+    }
+
+    fun leaveStep(step: SetupStep) {
+        if (step != SetupStep.CLEANUP) discard()
+    }
+
+    fun restoredKey(): String = if (restore) key.orEmpty() else ""
+
+    fun restoredAddress(): String = if (restore) address.orEmpty() else ""
+}
+
+/**
  * First-run setup: explains the app, then walks through the microphone permission, offline or
  * online transcription, a model or a provider with its key, AI cleanup, the accessibility
  * service (with the disclosure Google Play requires), and the phone maker's settings that keep it
@@ -170,6 +206,7 @@ class SetupWizardActivity : SettingsScreen() {
         // The page about to be built sets its own fields; the previous page's are gone.
         keyInput = null
         addressInput = null
+        cleanupDraft.leaveStep(step)
         // API keys are typed on the cloud and cleanup steps: keep them out of screenshots.
         if (step == SetupStep.CLOUD || step == SetupStep.CLEANUP) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -411,6 +448,8 @@ class SetupWizardActivity : SettingsScreen() {
                 else -> "Dictations are inserted as recognized"
             }
             addView(option(label, subtitle, selected = { prefs().cleanupMode() == mode }) {
+                // Rebuild the page, but keep a typed key. The mode change does not change the provider.
+                cleanupDraft.capture(keyInput?.text?.toString(), addressInput?.text?.toString())
                 prefs().edit { putString(Prefs.CLEANUP_MODE, mode) }
                 // The provider and key fields below only matter with cleanup.
                 show(SetupStep.CLEANUP)
@@ -485,6 +524,8 @@ class SetupWizardActivity : SettingsScreen() {
     private fun LinearLayout.providerOptions(task: CloudTask) {
         for (provider in task.providers) {
             addView(option(provider.label, "", selected = { prefs().cloudTarget(task).provider == provider }) {
+                // Each provider has its own saved key. Do not keep a key typed for the previous one.
+                cleanupDraft.discard()
                 forgettingStaleThinkingLevel(task) { prefs().edit { putString(task.providerPref, provider.prefValue) } }
                 show(step)
             })
@@ -493,6 +534,7 @@ class SetupWizardActivity : SettingsScreen() {
 
     private var keyInput: TextInputEditText? = null
     private var addressInput: TextInputEditText? = null
+    private val cleanupDraft = SetupWizardKeyDraft()
 
     /** Key field (masked, never prefilled) and, for a custom server, the address. */
     private fun LinearLayout.keyFields(task: CloudTask) {
@@ -513,6 +555,18 @@ class SetupWizardActivity : SettingsScreen() {
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             isSingleLine = true
         }.also { addView(it, fieldParams()) }.input
+        if (task == CloudTask.POST_PROCESSING) {
+            val typed = cleanupDraft.restoredKey()
+            if (typed.isNotEmpty()) {
+                keyInput?.setText(typed)
+                keyInput?.setSelection(typed.length)
+            }
+            val address = cleanupDraft.restoredAddress()
+            if (address.isNotEmpty()) {
+                addressInput?.setText(address)
+                addressInput?.setSelection(address.length)
+            }
+        }
     }
 
     private fun fieldParams() = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply {
