@@ -1,10 +1,42 @@
 package io.github.oorgalorg.budgie
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The order of the checks in [ErrorMessages.cloud]: which message wins when several apply. */
-class ErrorMessagesOrderTest {
+class ErrorMessagesTest {
+    @Test fun `maps common failures to short messages`() {
+        assertEquals("API key rejected", ErrorMessages.cloud("Incorrect API key provided", 401))
+        assertEquals("API key rejected", ErrorMessages.cloud("API key not valid. Please pass a valid API key.", null))
+        assertEquals("Rate limited, try again shortly", ErrorMessages.cloud("x", 429))
+        assertEquals("Server error (502)", ErrorMessages.cloud("HTTP 502", 502))
+        assertEquals("Request timed out", ErrorMessages.cloud("timeout", null))
+        assertEquals("No connection", ErrorMessages.cloud("Unable to resolve host \"api.openai.com\"", null))
+        assertEquals("Model not found: check the model setting", ErrorMessages.cloud("The model `foo` does not exist", 404))
+        assertEquals("Audio file is too short", ErrorMessages.cloud("Audio file is too short", 400))
+        assertEquals("Recording too long for this provider", ErrorMessages.cloud("Payload Too Large", 413))
+    }
+
+    @Test fun `local errors name the cause, out of memory gets advice`() {
+        assertEquals("Local transcription failed: boom", ErrorMessages.local(IllegalStateException("boom")))
+        assertEquals("Local transcription failed: IllegalStateException", ErrorMessages.local(IllegalStateException()))
+        assertEquals("Not enough memory: try a shorter recording or a smaller model", ErrorMessages.local(OutOfMemoryError()))
+    }
+
+    @Test fun `blocked plain http and local network access are explained`() {
+        assertEquals(
+            "Plain http is blocked: use an https address",
+            ErrorMessages.cloud("CLEARTEXT communication to pc not permitted by network security policy", null),
+        )
+        assertTrue(ErrorMessages.cloud("connect failed: EPERM (Operation not permitted)", null).startsWith("Local network access"))
+    }
+
+    @Test fun `a 401 is the key even when the text says nothing about it`() {
+        assertEquals("API key rejected", ErrorMessages.cloud("Something odd", 401))
+    }
+
+    // The order of the checks in ErrorMessages.cloud: which message wins when several apply.
+
     private val overloaded = "The provider is overloaded, try again shortly"
     private val rateLimited = "Rate limited, try again shortly"
     private val noCredit = "No credit left on the API account"

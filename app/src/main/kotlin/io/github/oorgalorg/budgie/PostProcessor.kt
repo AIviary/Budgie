@@ -71,8 +71,6 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
 </example>
 </examples>"""
 
-    const val DEFAULT_PROMPT = SIMPLE_PROMPT
-
     /** The presets' rules against translating, each with what it becomes in a translation prompt. */
     private val KEEP_LANGUAGE_RULES = listOf(
         "Keep the original meaning and the original language: never translate." to "Keep the original meaning.",

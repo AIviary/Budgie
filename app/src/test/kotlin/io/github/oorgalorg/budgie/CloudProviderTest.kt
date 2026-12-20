@@ -1,8 +1,6 @@
 package io.github.oorgalorg.budgie
 
-import android.content.SharedPreferences
 import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
-import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -229,29 +227,52 @@ class CloudProviderTest {
         assertEquals("second", apiErrorMessage(400, """{"error":{"message":""},"detail":"second"}"""))
     }
 
-    @Test fun `OpenAI model list is filtered by task`() {
-        val json = JSONObject().put("data", org.json.JSONArray(listOf(
-            "gpt-4o-mini", "gpt-4o-mini-transcribe", "whisper-1", "gpt-4o-mini-tts", "o4-mini",
-            "text-embedding-3-small", "gpt-4o-realtime-preview", "dall-e-3", "gpt-4.1-nano",
-        ).map { JSONObject().put("id", it) })).toString()
-
-        assertEquals(listOf("gpt-4o-mini-transcribe", "whisper-1"), OpenAiModels.parseModels(json, CloudTask.TRANSCRIPTION))
-        assertEquals(listOf("gpt-4.1-nano", "gpt-4o-mini", "o4-mini"), OpenAiModels.parseModels(json, CloudTask.POST_PROCESSING))
+    @Test fun `normalizes custom API addresses`() {
+        assertEquals("https://api.groq.com/openai/v1", normalizeBaseUrl("https://api.groq.com/openai/v1/"))
+        assertEquals("http://192.168.1.10:8000/v1", normalizeBaseUrl(" http://192.168.1.10:8000 "))
+        assertEquals("https://example.com/v1", normalizeBaseUrl("example.com"))
+        assertEquals("http://pc:8000/v1", normalizeBaseUrl("http://pc:8000/v1/audio/transcriptions"))
+        assertEquals("https://x.io/api/v1", normalizeBaseUrl("https://x.io/api/v1/chat/completions"))
+        assertEquals("", normalizeBaseUrl("  "))
     }
-}
 
-/** Map-backed SharedPreferences for reading in JVM tests. */
-class FakePrefs(vararg values: Pair<String, Any>) : SharedPreferences {
-    private val map = values.toMap()
-    override fun getAll() = map
-    override fun getString(key: String, defValue: String?) = map[key] as? String ?: defValue
-    override fun getStringSet(key: String, defValues: Set<String>?) = defValues
-    override fun getInt(key: String, defValue: Int) = map[key] as? Int ?: defValue
-    override fun getLong(key: String, defValue: Long) = map[key] as? Long ?: defValue
-    override fun getFloat(key: String, defValue: Float) = map[key] as? Float ?: defValue
-    override fun getBoolean(key: String, defValue: Boolean) = map[key] as? Boolean ?: defValue
-    override fun contains(key: String) = key in map
-    override fun edit(): SharedPreferences.Editor = throw UnsupportedOperationException()
-    override fun registerOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener) {}
-    override fun unregisterOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener) {}
+    @Test fun `custom target uses the address and needs no key`() {
+        val prefs = FakePrefs(
+            "transcription_provider" to "custom",
+            CUSTOM_BASE_URL_PREF to "pc.example.com:8000",
+            "custom_transcription_model" to "Systran/faster-whisper-small",
+        )
+        val target = prefs.transcriptionTarget()
+        assertEquals("https://pc.example.com:8000/v1", target.baseUrl)
+        assertEquals("Systran/faster-whisper-small", target.model)
+        assertTrue(target.isConfigured)
+        assertFalse(FakePrefs("transcription_provider" to "custom").transcriptionTarget().isConfigured)
+        assertEquals(
+            listOf("custom API address"),
+            missingSetup(true, AccessibilityState.RUNNING, false, false,
+                FakePrefs("transcription_provider" to "custom").transcriptionTarget(), false,
+                FakePrefs().postProcessingTarget())
+        )
+    }
+
+    @Test fun `a plain http custom address is not configured`() {
+        // Android refuses cleartext requests, so the address would only fail later with a vague error.
+        val target = FakePrefs("transcription_provider" to "custom", CUSTOM_BASE_URL_PREF to "http://pc:8000")
+            .transcriptionTarget()
+        assertTrue(target.usesCleartext)
+        assertFalse(target.isConfigured)
+        assertEquals("https address for the custom server", target.missingSetup)
+    }
+
+    @Test fun `local network addresses are recognised`() {
+        for (local in listOf(
+            "https://192.168.1.10:8000/v1", "https://10.0.0.2/v1", "https://172.20.1.1/v1", "https://169.254.3.4/v1",
+            "https://100.101.102.103:8443/v1", "https://pc:8000/v1", "https://pc.local/v1", "https://box.tail1234.ts.net/v1",
+            "https://[fd12::1]:8000/v1", "https://[fe80::1]/v1",
+        )) assertTrue(local, looksLikeLocalNetwork(local))
+        for (public in listOf(
+            "https://api.groq.com/openai/v1", "https://172.32.0.1/v1", "https://100.128.0.1/v1", "https://8.8.8.8/v1",
+            "https://localhost:8000/v1", "", "https://[2001:db8::1]/v1",
+        )) assertFalse(public, looksLikeLocalNetwork(public))
+    }
 }

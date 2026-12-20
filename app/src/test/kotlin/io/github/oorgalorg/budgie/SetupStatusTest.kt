@@ -48,4 +48,11 @@ class SetupStatusTest {
             missingSetup(true, AccessibilityState.RUNNING, true, true, openAi, true, openAi)
         )
     }
+
+    @Test fun `hold mode without a key does not block setup, always mode does`() {
+        val noKey = FakePrefs().postProcessingTarget()
+        val target = FakePrefs("api_key" to "k").transcriptionTarget()
+        assertEquals(emptyList<String>(), missingSetup(true, AccessibilityState.RUNNING, false, false, target, false, noKey))
+        assertEquals(listOf("OpenAI API key for cleanup"), missingSetup(true, AccessibilityState.RUNNING, false, false, target, true, noKey))
+    }
 }

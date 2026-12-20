@@ -1,6 +1,5 @@
 package io.github.oorgalorg.budgie
 
-import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody
 import okio.BufferedSink
@@ -8,9 +7,13 @@ import okio.BufferedSink
 /** Wraps raw PCM bytes in a WAV container. */
 object WavWriter {
     const val HEADER_SIZE = 44
+    private val MEDIA_TYPE = "audio/wav".toMediaType()
 
-    /** The 44-byte header of a WAV file holding [pcmSize] bytes of PCM. */
-    fun header(pcmSize: Int, sampleRate: Int = Audio.SAMPLE_RATE, channels: Int = 1, bitsPerSample: Int = 16): ByteArray {
+    /** The 44-byte header of a WAV file holding [pcmSize] bytes of PCM in the recording format (mono PCM16). */
+    fun header(pcmSize: Int): ByteArray {
+        val sampleRate = Audio.SAMPLE_RATE
+        val channels = 1
+        val bitsPerSample = 16
         val byteRate = sampleRate * channels * bitsPerSample / 8
         val blockAlign = channels * bitsPerSample / 8
         val header = ByteArray(HEADER_SIZE)
@@ -35,16 +38,12 @@ object WavWriter {
         return header
     }
 
-    /** The whole WAV file in one array. */
-    fun encode(pcm: ByteArray, sampleRate: Int = Audio.SAMPLE_RATE, channels: Int = 1, bitsPerSample: Int = 16): ByteArray =
-        header(pcm.size, sampleRate, channels, bitsPerSample) + pcm
-
     /**
      * The WAV file as an upload: the header and then [pcm] are written straight to the connection,
      * so a long recording isn't copied into one more array first.
      */
-    fun requestBody(pcm: ByteArray, type: MediaType = "audio/wav".toMediaType()): RequestBody = object : RequestBody() {
-        override fun contentType() = type
+    fun requestBody(pcm: ByteArray): RequestBody = object : RequestBody() {
+        override fun contentType() = MEDIA_TYPE
         override fun contentLength() = (HEADER_SIZE + pcm.size).toLong()
         override fun writeTo(sink: BufferedSink) {
             sink.write(header(pcm.size))

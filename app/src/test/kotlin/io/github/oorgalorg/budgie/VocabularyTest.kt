@@ -20,8 +20,8 @@ class VocabularyTest {
         assertEquals(6, vocab.entries.size)
         assertEquals(VocabularyEntry("Claude Code", listOf("cloud code", "clawed code")), vocab.entries[0])
         assertEquals(VocabularyEntry("iPhone"), vocab.entries[2])
-        assertTrue(Vocabulary.parse("  \n# only a comment\n").isEmpty)
-        assertTrue(Vocabulary.parse(" = nothing").isEmpty)
+        assertTrue(Vocabulary.parse("  \n# only a comment\n").entries.isEmpty())
+        assertTrue(Vocabulary.parse(" = nothing").entries.isEmpty())
     }
 
     @Test fun `replaces heard spellings case-insensitively with the term`() {

@@ -113,4 +113,13 @@ class LocalTranscriberTest {
         assertEquals(4, LocalTranscriber.defaultThreadsForInstall(8))
         assertEquals(4, LocalTranscriber.defaultThreadsForInstall(12))
     }
+
+    @Test fun `whisper transcribes in the chosen or detected language instead of translating`() {
+        TestModels.withDir("sherpa-onnx-whisper-small", listOf("small-encoder.int8.onnx", "small-decoder.int8.onnx", "small-tokens.txt")) { dir ->
+            val auto = LocalTranscriber.detectModelConfig(dir, 2)!!.modelConfig.whisper
+            assertEquals("", auto.language)
+            assertEquals("transcribe", auto.task)
+            assertEquals("de", LocalTranscriber.detectModelConfig(dir, 2, "de")!!.modelConfig.whisper.language)
+        }
+    }
 }

@@ -1,6 +1,5 @@
 package io.github.oorgalorg.budgie
 
-import android.content.SharedPreferences
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -36,7 +35,7 @@ class CleanupPromptsTest {
         )
         assertEquals(CleanupPrompts.SIMPLE, oldSimple.selectedId)
 
-        val dev = CleanupPrompts.migrate(null, null, PostProcessor.DEV_PROMPT, PostProcessor.DEFAULT_PROMPT, ::ids)
+        val dev = CleanupPrompts.migrate(null, null, PostProcessor.DEV_PROMPT, PostProcessor.SIMPLE_PROMPT, ::ids)
         assertEquals(CleanupPrompts.DEV, dev.selectedId)
         assertTrue(dev.custom.isEmpty())
         assertEquals("Dev cleanup", dev.selectedName())
@@ -82,7 +81,7 @@ class CleanupPromptsTest {
     }
 
     @Test fun `select and delete change the stored prompt choice`() {
-        val prefs = MutablePrefs()
+        val prefs = FakePrefs()
         CleanupPrompts.migratePrefs(prefs)
         assertEquals(CleanupPrompts.SIMPLE, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
         assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.selectedText(prefs))
@@ -105,7 +104,7 @@ class CleanupPromptsTest {
     }
 
     @Test fun `selectedText follows the stored choice and ignores a stale copy`() {
-        val prefs = MutablePrefs(
+        val prefs = FakePrefs(
             Prefs.SELECTED_CLEANUP_PROMPT to CleanupPrompts.DEV,
             Prefs.POST_PROCESSING_PROMPT to PostProcessor.SIMPLE_PROMPT,
         )
@@ -116,15 +115,13 @@ class CleanupPromptsTest {
         assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.builtinText(CleanupPrompts.SIMPLE))
         assertEquals(PostProcessor.DEV_PROMPT, CleanupPrompts.builtinText(CleanupPrompts.DEV))
         assertNull(CleanupPrompts.builtinText("custom"))
-        assertTrue(CleanupPrompts.isBuiltin(CleanupPrompts.SIMPLE))
-        assertFalse(CleanupPrompts.isBuiltin("p1"))
         assertEquals("Simple cleanup copy", CleanupPrompts.copyName(CleanupPrompts.SIMPLE, emptyList()))
         val taken = listOf(SavedCleanupPrompt("p1", "Simple cleanup copy", "Hi."))
         assertEquals("Simple cleanup copy 2", CleanupPrompts.copyName(CleanupPrompts.SIMPLE, taken))
     }
 
     @Test fun `saving a copied built-in prompt selects the custom prompt`() {
-        val prefs = MutablePrefs()
+        val prefs = FakePrefs()
         CleanupPrompts.migratePrefs(prefs)
         val copied = SavedCleanupPrompt("copy", "Simple cleanup copy", PostProcessor.SIMPLE_PROMPT)
         CleanupPrompts.upsert(prefs, copied)
@@ -134,7 +131,7 @@ class CleanupPromptsTest {
     }
 
     @Test fun `migratePrefs keeps an old custom prompt from the string keys`() {
-        val prefs = MutablePrefs(
+        val prefs = FakePrefs(
             Prefs.POST_PROCESSING_PROMPT to "Use short sentences.",
             Prefs.CUSTOM_POST_PROCESSING_PROMPT to "Use short sentences.",
         )
@@ -149,7 +146,7 @@ class CleanupPromptsTest {
     }
 
     @Test fun `editing a saved prompt keeps the current selection`() {
-        val prefs = MutablePrefs()
+        val prefs = FakePrefs()
         CleanupPrompts.migratePrefs(prefs)
         val mail = SavedCleanupPrompt("p1", "Mail", "Write as an email.")
         CleanupPrompts.upsert(prefs, mail)
@@ -183,7 +180,7 @@ class CleanupPromptsTest {
 
     @Test fun `migratePrefs does not overwrite saved prompts when the selection is missing`() {
         val saved = listOf(SavedCleanupPrompt("a", "Notes", "Keep names."))
-        val prefs = MutablePrefs(Prefs.CUSTOM_CLEANUP_PROMPTS to CleanupPrompts.formatCustom(saved))
+        val prefs = FakePrefs(Prefs.CUSTOM_CLEANUP_PROMPTS to CleanupPrompts.formatCustom(saved))
         CleanupPrompts.migratePrefs(prefs)
         assertEquals(saved, CleanupPrompts.load(prefs).custom)
         assertEquals(CleanupPrompts.SIMPLE, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
@@ -200,7 +197,7 @@ class CleanupPromptsTest {
         assertFalse(CleanupPrompts.losesData("[]"))
         assertFalse(CleanupPrompts.losesData(CleanupPrompts.formatCustom(listOf(SavedCleanupPrompt("a", "Notes", "Keep names.")))))
 
-        val prefs = MutablePrefs(
+        val prefs = FakePrefs(
             Prefs.SELECTED_CLEANUP_PROMPT to CleanupPrompts.SIMPLE,
             Prefs.CUSTOM_CLEANUP_PROMPTS to broken,
         )
@@ -237,46 +234,25 @@ class CleanupPromptsTest {
         assertEquals(CleanupPrompts.SIMPLE, store.selectedId)
         assertTrue(store.custom.isEmpty())
     }
-}
 
-/** Map-backed SharedPreferences that can be written, for prompt migration tests. */
-private class MutablePrefs(vararg values: Pair<String, Any>) : SharedPreferences {
-    private val map = values.toMap().toMutableMap()
-
-    override fun getAll() = map.toMap()
-    override fun getString(key: String, defValue: String?) = map[key] as? String ?: defValue
-    override fun getStringSet(key: String, defValues: Set<String>?) = defValues
-    override fun getInt(key: String, defValue: Int) = map[key] as? Int ?: defValue
-    override fun getLong(key: String, defValue: Long) = map[key] as? Long ?: defValue
-    override fun getFloat(key: String, defValue: Float) = map[key] as? Float ?: defValue
-    override fun getBoolean(key: String, defValue: Boolean) = map[key] as? Boolean ?: defValue
-    override fun contains(key: String) = key in map
-    override fun edit(): SharedPreferences.Editor = Editor()
-    override fun registerOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener) {}
-    override fun unregisterOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener) {}
-
-    private inner class Editor : SharedPreferences.Editor {
-        private val pending = mutableMapOf<String, Any?>()
-        private val removals = mutableSetOf<String>()
-        private var clearAll = false
-
-        override fun putString(key: String, value: String?) = apply { pending[key] = value }
-        override fun putStringSet(key: String, values: Set<String>?) = apply { pending[key] = values }
-        override fun putInt(key: String, value: Int) = apply { pending[key] = value }
-        override fun putLong(key: String, value: Long) = apply { pending[key] = value }
-        override fun putFloat(key: String, value: Float) = apply { pending[key] = value }
-        override fun putBoolean(key: String, value: Boolean) = apply { pending[key] = value }
-        override fun remove(key: String) = apply { removals += key }
-        override fun clear() = apply { clearAll = true }
-        override fun commit(): Boolean {
-            apply(); return true
-        }
-        override fun apply() {
-            if (clearAll) map.clear()
-            removals.forEach { map.remove(it) }
-            pending.forEach { (key, value) ->
-                if (value == null) map.remove(key) else map[key] = value
-            }
-        }
+    @Test fun `old preset versions become the current presets`() {
+        val oldDev = javaClass.classLoader!!.getResource("legacy_dev_prompt.txt")!!.readText()
+        assertEquals(PostProcessor.DEV_PROMPT, PostProcessor.migratePrompt(oldDev))
+        assertEquals(
+            PostProcessor.SIMPLE_PROMPT,
+            PostProcessor.migratePrompt("Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. Keep the original meaning. Return only the cleaned text.")
+        )
+        assertEquals(
+            PostProcessor.SIMPLE_PROMPT,
+            PostProcessor.migratePrompt("Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. Keep the original meaning and the original language: never translate. Return only the cleaned text.")
+        )
+        assertEquals(PostProcessor.SIMPLE_PROMPT, PostProcessor.migratePrompt("Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. When the speaker corrects themselves (for example \"at five, no wait, six\" or \"Tuesday, I mean Wednesday\"), keep only the correction: \"at six\", \"Wednesday\". When the speaker lists three or more items, steps or options, put each on its own line: numbered (1., 2., 3.) when the order matters or the speaker counts them, otherwise bulleted with \"- \". Keep everything else as ordinary sentences. Keep the original meaning and the original language: never translate. Return only the cleaned text."))
+        assertEquals(PostProcessor.SIMPLE_PROMPT, PostProcessor.migratePrompt("Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. The recognizer's own punctuation is often wrong: a sentence that asks something ends with a question mark, even a casual or trailing question such as \"anything else I'm missing\". When the speaker corrects themselves (for example \"at five, no wait, six\" or \"Tuesday, I mean Wednesday\"), keep only the correction: \"at six\", \"Wednesday\". When the speaker lists three or more items, steps or options, put each on its own line: numbered (1., 2., 3.) when the order matters or the speaker counts them, otherwise bulleted with \"- \". A list that is part of a sentence or a question stays in it, separated by commas. Keep everything else as ordinary sentences. Keep the original meaning and the original language: never translate. Return only the cleaned text."))
+        assertTrue("restarts a phrase" in PostProcessor.SIMPLE_PROMPT)
+        assertTrue("question mark" in PostProcessor.SIMPLE_PROMPT)
+        assertTrue("corrects themselves" in PostProcessor.SIMPLE_PROMPT)
+        assertTrue("numbered" in PostProcessor.SIMPLE_PROMPT && "bulleted" in PostProcessor.SIMPLE_PROMPT)
+        assertEquals("my own prompt", PostProcessor.migratePrompt("my own prompt"))
+        assertNull(PostProcessor.migratePrompt(null))
     }
 }

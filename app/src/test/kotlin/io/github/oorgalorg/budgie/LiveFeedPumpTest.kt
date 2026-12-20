@@ -3,6 +3,7 @@ package io.github.oorgalorg.budgie
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -13,10 +14,12 @@ class LiveFeedPumpTest {
         val pump = LiveFeedPump()
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)
+        val released = AtomicBoolean(false)
         val drains = AtomicInteger()
         pump.start("test-feed") {
             started.countDown()
-            assertTrue(release.await(2, TimeUnit.SECONDS))
+            // Checked on the test thread: a failed assert here would only end this thread.
+            released.set(release.await(2, TimeUnit.SECONDS))
             while (pump.awaitDrain()) drains.incrementAndGet()
         }
         assertTrue(started.await(2, TimeUnit.SECONDS))
@@ -29,22 +32,28 @@ class LiveFeedPumpTest {
         release.countDown()
         pump.close()
         assertTrue(pump.join(2000))
-        assertTrue(drains.get() >= 1)
+        assertTrue(released.get())
+        // The 20 offers collapse into one drain; close adds one more unless it came before that one.
+        assertTrue("${drains.get()} drains", drains.get() in 1..2)
     }
 
     @Test fun `a drain sees every wakeup in order`() {
         val pump = LiveFeedPump()
-        val seen = AtomicInteger()
-        val done = CountDownLatch(1)
+        val written = AtomicInteger()
+        val seen = LinkedBlockingQueue<Int>()
         pump.start("test-feed") {
-            while (pump.awaitDrain()) seen.incrementAndGet()
-            done.countDown()
+            while (pump.awaitDrain()) seen.put(written.get())
         }
-        repeat(3) { pump.offerAudio() }
+        // One offer at a time, each after the drain for the one before: nothing collapses.
+        for (sample in 1..3) {
+            written.set(sample)
+            pump.offerAudio()
+            assertEquals(sample, seen.poll(2, TimeUnit.SECONDS))
+        }
         pump.close()
-        assertTrue(done.await(2, TimeUnit.SECONDS))
-        assertTrue(pump.join(1000))
-        assertTrue(seen.get() >= 1)
+        assertTrue(pump.join(2000))
+        // Close drains once more, and then no wakeup is left over.
+        assertEquals(listOf(3), seen.toList())
     }
 
     @Test fun `close drains remaining audio then stops`() {
@@ -80,14 +89,16 @@ class LiveFeedPumpTest {
         val pump = LiveFeedPump()
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)
+        val released = AtomicBoolean(false)
         pump.start("test-feed") {
             started.countDown()
-            assertTrue(release.await(2, TimeUnit.SECONDS))
+            released.set(release.await(2, TimeUnit.SECONDS))
         }
         assertTrue(started.await(2, TimeUnit.SECONDS))
         assertFalse(pump.join(50))
         assertTrue(pump.thread?.isAlive == true)
         release.countDown()
         assertTrue(pump.join(2000))
+        assertTrue(released.get())
     }
 }
