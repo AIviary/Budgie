@@ -12,7 +12,7 @@ import java.util.concurrent.Future
  * of the dictation. Each part is cut down to its speech, like [SilenceTrimmer] does for a whole
  * recording, and starts after the audio the part before it used, so no word is transcribed twice.
  *
- * [feed] runs on the recorder thread, [finish] or [cancel] once afterwards. The [vad] is reused
+ * [feed] runs on the live segmenter thread, [finish] or [cancel] once afterwards. The [vad] is reused
  * across dictations: [finish] and [cancel] reset it and do not release it. [onClosed] runs once
  * after that reset, so the owner can hand the VAD to the next dictation.
  */

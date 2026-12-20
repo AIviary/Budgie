@@ -188,9 +188,10 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /**
      * Owns one audio capture; the reader thread releases [recorder] in its finally block. The live
-     * segmenter is created while the reader already records. PCM is stored under [pcmLock]; convert
-     * and VAD feed run under [segmenterLock] so they do not hold the recorder lock. Each sample is
-     * fed once: [fedBytes] is the next byte the segmenter still needs.
+     * segmenter is created while the reader already records. PCM is stored under [pcmLock]. The
+     * reader only offers a wakeup to [liveFeed]. One segmenter thread converts unseen bytes
+     * (`pcmToFloats` with an offset) and feeds the VAD under [segmenterLock]. Each sample is fed
+     * once: [fedBytes] is the next byte the segmenter still needs.
      */
     private class CaptureSession(val recorder: AudioRecord) {
         /** A typical dictation, so the PCM buffer does not grow from a few bytes. */
@@ -203,9 +204,25 @@ class WhisperAccessibilityService : AccessibilityService() {
         private var segmenterClosed = false
         private var segmenter: LiveSegmenter? = null
         private var floatBuf = FloatArray(0)
+        private val liveFeed = LiveFeedPump()
+        @Volatile private var liveFeedStarted = false
         @Volatile var thread: Thread? = null
         @Volatile var latestLevel = 0f
         val levelPosted = AtomicBoolean(false)
+
+        fun startLiveFeed(body: () -> Unit) {
+            liveFeedStarted = true
+            liveFeed.start("Budgie:segmenter", body)
+        }
+
+        /** Drain unseen PCM on the segmenter thread until [takeSegmenter] closes the pump. */
+        fun runLiveFeedLoop() {
+            while (liveFeed.awaitDrain()) {
+                synchronized(segmenterLock) {
+                    if (!segmenterClosed) segmenter?.let(::feedPending)
+                }
+            }
+        }
 
         fun attachSegmenter(candidate: LiveSegmenter?) {
             if (candidate == null) return
@@ -220,10 +237,16 @@ class WhisperAccessibilityService : AccessibilityService() {
             if (!accepted) candidate.cancel()
         }
 
-        fun takeSegmenter(): LiveSegmenter? = synchronized(segmenterLock) {
-            segmenterClosed = true
-            segmenter?.let(::feedPending)
-            segmenter.also { segmenter = null }
+        fun takeSegmenter(): LiveSegmenter? {
+            synchronized(segmenterLock) { segmenterClosed = true }
+            liveFeed.close()
+            liveFeed.join()
+            return synchronized(segmenterLock) {
+                val taken = segmenter
+                segmenter = null
+                taken?.let(::feedPending)
+                taken
+            }
         }
 
         fun cancelSegmenter() {
@@ -237,7 +260,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                 buf.copyInto(pcm, size, 0, count)
                 size += count
             }
-            synchronized(segmenterLock) { segmenter?.let(::feedPending) }
+            if (liveFeedStarted) liveFeed.offerAudio()
         }
 
         fun snapshotAudio(): ByteArray = synchronized(pcmLock) { pcm.copyOf(size) }
@@ -308,6 +331,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private val modelLoading get() = pendingLoads.get() > 0
 
     private val trimmerLock = Any()
+    private val trimmerGate = TrimmerGate()
     @Volatile private var silenceTrimmer: SilenceTrimmer? = null
     private val liveVadLock = Any()
     @Volatile private var liveVad: com.k2fsa.sherpa.onnx.Vad? = null
@@ -664,9 +688,11 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     private fun unloadTrimmer() {
-        synchronized(trimmerLock) {
-            silenceTrimmer?.release()
-            silenceTrimmer = null
+        trimmerGate.awaitIdleThen {
+            synchronized(trimmerLock) {
+                silenceTrimmer?.release()
+                silenceTrimmer = null
+            }
         }
         synchronized(liveVadLock) {
             if (liveVadInUse) releaseLiveVadWhenFree = true
@@ -1717,7 +1743,8 @@ class WhisperAccessibilityService : AccessibilityService() {
                 }
             }
             // Loading the VAD takes a moment; the reader records meanwhile and the segmenter catches up.
-            if (wantsLiveSegmenter()) thread(name = "Budgie:segmenter") {
+            // One segmenter thread loads the VAD, then feeds it. The reader does not wait on that work.
+            if (wantsLiveSegmenter()) session.startLiveFeed {
                 val segmenter = try {
                     createLiveSegmenter(sessionId)
                 } catch (t: Throwable) {
@@ -1725,6 +1752,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                     null
                 }
                 session.attachSegmenter(segmenter)
+                session.runLiveFeedLoop()
             }
         } catch (t: Throwable) {
             // Starting a thread failed (out of memory): give up on this recording, don't crash.
@@ -2027,15 +2055,21 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun trimSilence(samples: FloatArray): FloatArray? = synchronized(trimmerLock) {
+    private fun trimSilence(samples: FloatArray): FloatArray? {
         // After onDestroy nothing would release a trimmer made now (unloadTrimmer has run).
         if (destroyed) return null
-        if (silenceTrimmer == null && !trimmerFailed) {
-            silenceTrimmer = SilenceTrimmer.create(SilenceTrimmer.modelFile(this))
-            trimmerFailed = silenceTrimmer == null
+        return trimmerGate.run {
+            val trimmer = synchronized(trimmerLock) {
+                if (destroyed) return@run null
+                if (silenceTrimmer == null && !trimmerFailed) {
+                    silenceTrimmer = SilenceTrimmer.create(SilenceTrimmer.modelFile(this))
+                    trimmerFailed = silenceTrimmer == null
+                }
+                silenceTrimmer
+            }
+            // Without a working VAD the recording is used as is. The VAD pass runs outside the lock.
+            trimmer?.trim(samples) ?: if (trimmerFailed) samples else null
         }
-        // Without a working VAD the recording is used as is.
-        silenceTrimmer?.trim(samples) ?: if (trimmerFailed) samples else null
     }
 
     /** Show [message]. With [pcm], the recording is kept and the button offers a retry. */
@@ -2329,7 +2363,12 @@ class WhisperAccessibilityService : AccessibilityService() {
             }
             if (commitViaInputMethod(text)) return InsertResult.COMMITTED
 
-            val all = findInjectionCandidates().also { held.addAll(it) }
+            // Reuse the node from this insert() call. Do not write with targetField from dictation start.
+            if (now != null && isPasswordNode(now)) return InsertResult.PASSWORD
+            val walked = now == null
+            val found = reuseFocusedField(now) { findInjectionCandidates() }
+            if (walked) held.addAll(found)
+            val all = if (walked) found else found.filter(::isTextTarget)
             Log.i(TAG, "Focused text fields: ${all.size}")
             val candidates = all.filterNot(::isPasswordNode)
             if (candidates.isEmpty()) {
@@ -2510,3 +2549,7 @@ internal fun shouldTrimModels(level: Int): Boolean =
     level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
         level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
         level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+
+/** Use the node already fetched in this insert. Walk windows only when that fetch found none. */
+internal fun <T> reuseFocusedField(focused: T?, find: () -> List<T>): List<T> =
+    if (focused != null) listOf(focused) else find()
