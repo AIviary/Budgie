@@ -36,9 +36,11 @@ make build
 
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. With a phone on ADB, `make adb-install` builds and installs it. That path skips the restricted-settings prompt.
 
-Gradle builds the sherpa-onnx JNI library from the pinned submodules under `third_party/`. Gradle takes ONNX Runtime 1.28.0 from Maven Central (`com.microsoft.onnxruntime:onnxruntime-android`). The task `extractOnnxRuntime` unpacks the AAR headers and the arm64-v8a library before CMake runs. NDK r27c (`27.2.12479018`) and CMake 3.22.1 or later are required. Set `ANDROID_HOME` or `sdk.dir` in `local.properties` so the build can find them.
+If the repository is already cloned, run `git submodule update --init --recursive` before the build. The native build needs the nine pinned submodules under `third_party/`.
 
-Store listing text, the 512×512 icon, phone screenshots and the changelog for each `versionCode` live in `fastlane/metadata/android/en-US/`.
+Gradle builds the sherpa-onnx v1.13.8 JNI library from the pinned submodules under `third_party/`. Gradle takes ONNX Runtime 1.28.0 from Maven Central (`com.microsoft.onnxruntime:onnxruntime-android`). The task `extractOnnxRuntime` unpacks the AAR headers and the arm64-v8a library before CMake runs. NDK r27c (`27.2.12479018`) and CMake 3.22.1 or later are required. Set `ANDROID_HOME` or `sdk.dir` in `local.properties` so the build can find them.
+
+Store listing text, the 512×512 icon, phone screenshots and the changelog for each `versionCode` live in `fastlane/metadata/android/en-US/`. For a new release, add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. Use the integer `versionCode`, not `versionName`. Keep that file at most 500 characters. [docs/fdroid-release.md](docs/fdroid-release.md) describes the clean-tree tag and the APK check against an F-Droid rebuild.
 
 Release builds are reproducible: two clean builds from the same commit produce a byte-identical APK, so F-Droid can verify the published binary.
 
@@ -228,7 +230,7 @@ make clean
 
 CI runs unit tests, debug and release builds, and Android Lint on pull requests and on pushes to `main`. Each CI APK is named with the version, debug or release, and the commit. Documentation-only changes skip CI. A `v*` tag builds a signed GitHub release. See [`.github/workflows/release.yml`](.github/workflows/release.yml) for signing secrets.
 
-Architecture: [CLAUDE.md](CLAUDE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md).
+Architecture: [CLAUDE.md](CLAUDE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md). F-Droid checks: [docs/fdroid-release.md](docs/fdroid-release.md).
 
 ## Credits
 

@@ -19,6 +19,7 @@ Please keep model names, provider names and technical terms like "API key" recog
 
 ## Code
 
+- Clone with submodules: `git clone --recurse-submodules https://github.com/Oorgalorg/Budgie.git`. An existing clone needs `git submodule update --init --recursive`.
 - Build and test: `make build`, `make test`. [CLAUDE.md](CLAUDE.md) explains the architecture and the conventions.
 - After changes to local transcription, the model catalog or the sherpa-onnx version, run `make integration-test` (see CLAUDE.md).
 - Keep pull requests focused, add unit tests for logic that can run on the JVM, and update README.md, PRIVACY.md and CHANGELOG.md when behavior changes. Keep README.md short: install, setup, use, then tables for models and settings. Put architecture in CLAUDE.md and version notes in CHANGELOG.md.

@@ -35,6 +35,7 @@ Clone the repo with submodules:
 ```bash
 git clone --recurse-submodules https://github.com/Oorgalorg/Budgie.git
 ```
+An existing clone needs `git submodule update --init --recursive`. CI checks out the same submodules (`submodules: true`). The native pins are sherpa-onnx v1.13.8 (`11afbd0`) and the other eight `third_party/` commits in the git index.
 
 `gradle/wrapper/gradle-wrapper.properties` pins the distribution's SHA-256 (`distributionSha256Sum`): when bumping Gradle, take the new one from gradle.org/release-checksums (the "-bin" ZIP). The wrapper checks it only when it downloads Gradle, so a wrong value shows up on a fresh clone or a CI cache miss.
 
@@ -78,12 +79,13 @@ Prefs keys: `use_local`, `model_name`, `language` (ISO 639-1, "" = detect), `num
 
 ## Documentation
 
-README.md, PRIVACY.md and CONTRIBUTING.md are in English only (Budgie dropped the upstream German translations). Update them when behavior changes, and add user-visible changes to CHANGELOG.md. The app's UI strings are still hard-coded in Kotlin; CONTRIBUTING.md asks for help moving them to `strings.xml` for translations.
+README.md, PRIVACY.md and CONTRIBUTING.md are in English only (Budgie dropped the upstream German translations). Update them when behavior changes, and add user-visible changes to CHANGELOG.md. [docs/fdroid-release.md](docs/fdroid-release.md) describes the clean-tree tag steps, the Fastlane changelog file for each `versionCode`, and the APK verification against an F-Droid rebuild. The app's UI strings are still hard-coded in Kotlin; CONTRIBUTING.md asks for help moving them to `strings.xml` for translations.
 
 ## Other directories
 
 - `docs/images/budgie.png` is the README logo. The launcher icon (`ic_launcher_foreground`, `ic_launcher_monochrome` for themed icons) and the button and tile glyph (`ic_budgie`) are vector drawables traced from the icon artwork; the colors are `budgie_navy`, `budgie_yellow` and `budgie_cream`.
-- `fastlane/metadata/android/en-US/` holds the store listing: `short_description.txt`, `full_description.txt`, `images/icon.png` (512×512), `images/phoneScreenshots/` and `changelogs/<versionCode>.txt`. Release builds set `dependenciesInfo.includeInApk` and `includeInBundle` to false so the APK has no dependency metadata block.
+- `fastlane/metadata/android/en-US/` holds the store listing: `short_description.txt`, `full_description.txt`, `images/icon.png` (512×512), `images/phoneScreenshots/` and `changelogs/<versionCode>.txt`. Add `changelogs/<versionCode>.txt` for every new `versionCode`. The file name is the integer `versionCode`, not `versionName`. Keep the text at most 500 characters. Release builds set `dependenciesInfo.includeInApk` and `includeInBundle` to false so the APK has no dependency metadata block.
+- `docs/fdroid-release.md` is the F-Droid release checklist. It covers the clone with submodules, the clean-tree tag, and the APK compare against the F-Droid rebuild.
 - The theme is Material 3 Expressive (`Theme.PhoneWhisper` in `values/themes.xml`). `BudgieApp` applies dynamic (wallpaper) colors; `colors_m3.xml` (light and night) holds the fallback roles, generated from the navy (primary) and yellow (tertiary). Code reads colors through theme attributes (`attrColor(MR.attr.…)`), never fixed values, except the meaning colors of the overlay (recording red, cleanup purple, retry orange). `OverlayColors` gives the service the same theme colors; it re-reads them in `onConfigurationChanged`. `ic_sym_*` are Material Symbols Rounded (Apache 2.0) from google/material-design-icons.
 
 - `PRIVACY.md` describes the data flows (local vs. direct to OpenAI/OpenRouter/Anthropic/Gemini/custom server, model downloads, clipboard, Android 17 local-network permission). Keep it in sync if network behavior changes.
