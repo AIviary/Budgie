@@ -385,7 +385,18 @@ class WhisperAccessibilityService : AccessibilityService() {
         releaseIdleResources(REASON_INACTIVITY)
     }
 
-    private val idleAlarmListener = AlarmManager.OnAlarmListener { idleRelease.run() }
+    /**
+     * True while [idleAlarmListener] is set with AlarmManager. [cancelIdleRelease] runs on every
+     * state change and every load, from several threads, and makes its binder call only then.
+     * Guarded by [idleAlarmLock], which also keeps a set and a cancel from crossing.
+     */
+    private var idleAlarmSet = false
+    private val idleAlarmLock = Any()
+
+    private val idleAlarmListener = AlarmManager.OnAlarmListener {
+        synchronized(idleAlarmLock) { idleAlarmSet = false }
+        idleRelease.run()
+    }
 
     /** Main thread only: a release asked for during a dictation, done when it ends ([enter]). */
     private var releaseAfterDictation: String? = null
@@ -824,7 +835,11 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private fun cancelIdleRelease() {
         handler.removeCallbacks(idleRelease)
-        (getSystemService(ALARM_SERVICE) as? AlarmManager)?.cancel(idleAlarmListener)
+        synchronized(idleAlarmLock) {
+            if (!idleAlarmSet) return
+            idleAlarmSet = false
+            (getSystemService(ALARM_SERVICE) as? AlarmManager)?.cancel(idleAlarmListener)
+        }
     }
 
     /** Free native models after the configured idle time; the next dictation loads them again. */
@@ -847,7 +862,10 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
         val at = SystemClock.elapsedRealtime() + delayMs
-        am.set(AlarmManager.ELAPSED_REALTIME, at, "Budgie:idleRelease", idleAlarmListener, handler)
+        synchronized(idleAlarmLock) {
+            am.set(AlarmManager.ELAPSED_REALTIME, at, "Budgie:idleRelease", idleAlarmListener, handler)
+            idleAlarmSet = true
+        }
     }
 
     private fun isInteractive(): Boolean = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
