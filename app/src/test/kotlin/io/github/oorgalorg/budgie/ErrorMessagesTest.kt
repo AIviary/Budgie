@@ -97,7 +97,7 @@ class ErrorMessagesTest {
 
     @Test fun `a 404 names the model only when the text does`() {
         val model = "Model not found: check the model setting"
-        val either = "Not found (404): check the model and the API address"
+        val either = "Not found (404): check the model and the server address"
         assertEquals(model, ErrorMessages.cloud("The model `foo` does not exist", 404))
         assertEquals(model, ErrorMessages.cloud("model: claude-foo", 404))
         assertEquals(model, ErrorMessages.cloud("models/foo is not found for API version v1beta", 404))

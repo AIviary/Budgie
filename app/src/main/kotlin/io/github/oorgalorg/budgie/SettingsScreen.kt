@@ -525,7 +525,7 @@ abstract class SettingsScreen : AppCompatActivity() {
         }
         val input = field.input
         val status = TextView(this).apply {
-            text = "Loading models from ${provider.label}..."
+            text = "Loading models from ${provider.label}…"
             setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
             setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
             setPadding(0, dp(8), 0, dp(8))
@@ -568,7 +568,7 @@ abstract class SettingsScreen : AppCompatActivity() {
             provider == CloudProvider.OPENROUTER -> OpenRouter.listModels(task.outputModality, onModels)
             // Show preset models for Anthropic and Gemini; users can enter any model ID.
             provider == CloudProvider.ANTHROPIC || provider == CloudProvider.GEMINI -> onModels(task.presets(provider), null)
-            target.baseUrl.isBlank() -> status.text = "Set the custom API address under API keys."
+            target.baseUrl.isBlank() -> status.text = "Set the server address under API keys."
             provider == CloudProvider.OPENAI && target.apiKey.isBlank() ->
                 status.text = "Set an OpenAI API key to load all models."
             else -> OpenAiModels.listModels(target, task, onModels)

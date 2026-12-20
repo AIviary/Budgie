@@ -69,7 +69,7 @@ class MainActivity : SettingsScreen() {
 
             // --- Setup ---
             addView(sectionHeader("Setup"))
-            val audioRow = settingsRow("Audio permission", "Checking...", icon = R.drawable.ic_sym_mic) {
+            val audioRow = settingsRow("Microphone", "Checking…", icon = R.drawable.ic_sym_mic) {
                 if (!hasPerm(Manifest.permission.RECORD_AUDIO)) {
                     ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.RECORD_AUDIO), MIC_ROW_REQUEST)
                 }
@@ -463,7 +463,7 @@ class MainActivity : SettingsScreen() {
         val installedModels = resumeModels ?: LocalTranscriber.availableModels(this)
         resumeModels = null
 
-        audioRowSub.text = if (audio) "Granted" else "Tap to grant permission"
+        audioRowSub.text = if (audio) "Allowed" else "Tap to allow"
         accRowSub.text = when (acc) {
             AccessibilityState.RUNNING -> "Enabled"
             // The system killed the service (battery saver, "clear all", app update) and didn't let it

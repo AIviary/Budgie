@@ -34,7 +34,7 @@ class ApiKeysActivity : SettingsScreen() {
             ))
 
             addView(sectionHeader("Custom server"))
-            val addressRow = settingsRow("API address", "", icon = R.drawable.ic_sym_link) { promptAddress() }
+            val addressRow = settingsRow("Server address", "", icon = R.drawable.ic_sym_link) { promptAddress() }
             val addressSub = addressRow.subtitle()
             onRefresh {
                 val url = normalizeBaseUrl(prefs().getString(CUSTOM_BASE_URL_PREF, "").orEmpty())
@@ -121,7 +121,7 @@ class ApiKeysActivity : SettingsScreen() {
     }
 
     private fun promptAddress() {
-        val field = textField("API address", placeholder = "https://api.groq.com/openai/v1") {
+        val field = textField("Server address", placeholder = "https://api.groq.com/openai/v1") {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             isSingleLine = true
             setText(prefs().getString(CUSTOM_BASE_URL_PREF, ""))
@@ -129,8 +129,8 @@ class ApiKeysActivity : SettingsScreen() {
         val input = field.input
         input.doAfterTextChanged { field.error = null }
         val dialog = showDialog(MaterialAlertDialogBuilder(this)
-            .setTitle("Custom API address")
-            .setMessage("An https host, a /v1 base URL, or a full /audio/transcriptions URL. Plain http is blocked.")
+            .setTitle("Server address")
+            .setMessage("An https host, an address that ends in /v1, or a full /audio/transcriptions URL. Plain http is blocked.")
             .setView(dialogContent(field))
             .setPositiveButton("Save", null)
             .setNegativeButton("Cancel", null)

@@ -43,7 +43,7 @@ data class CloudTarget(
 
     /** What is still missing before requests can be sent, in words for "Set the … in Budgie"; null when ready. */
     val missingSetup: String? get() = when {
-        baseUrl.isBlank() -> "custom API address"
+        baseUrl.isBlank() -> "custom server address"
         usesCleartext -> "https address for the custom server"
         keyRequired && apiKey.isBlank() -> "${provider.label} API key"
         else -> null
@@ -218,7 +218,7 @@ fun cleanApiKey(raw: String): String = raw.filter { it in '\u0021'..'\u007e' }
  * address doesn't parse ([addressMessage]), or else a header value was refused. Never the
  * exception's own message: for a key header it ends with the key.
  */
-fun requestBuildError(url: String, addressMessage: String = "Invalid API address"): String =
+fun requestBuildError(url: String, addressMessage: String = "Invalid server address"): String =
     if (url.toHttpUrlOrNull() == null) addressMessage else "The API key contains invalid characters"
 
 /**

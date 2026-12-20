@@ -142,9 +142,9 @@ class CloudProviderTest {
     }
 
     @Test fun `a request that can't be built names the address or the key, never the key itself`() {
-        assertEquals("Invalid API address", requestBuildError("ftp://example.com/v1/messages"))
-        assertEquals("Invalid API address", requestBuildError("/chat/completions"))
-        assertEquals("Invalid model or API address", requestBuildError("https://exa mple.com/v1", "Invalid model or API address"))
+        assertEquals("Invalid server address", requestBuildError("ftp://example.com/v1/messages"))
+        assertEquals("Invalid server address", requestBuildError("/chat/completions"))
+        assertEquals("Invalid model or server address", requestBuildError("https://exa mple.com/v1", "Invalid model or server address"))
         assertEquals("The API key contains invalid characters", requestBuildError("https://api.anthropic.com/v1/messages"))
     }
 
@@ -179,7 +179,7 @@ class CloudProviderTest {
             assertEquals(bad, "", normalizeBaseUrl(bad))
             val target = FakePrefs("transcription_provider" to "custom", CUSTOM_BASE_URL_PREF to bad).transcriptionTarget()
             assertFalse(bad, target.isConfigured)
-            assertEquals(bad, "custom API address", target.missingSetup)
+            assertEquals(bad, "custom server address", target.missingSetup)
         }
     }
 
@@ -248,7 +248,7 @@ class CloudProviderTest {
         assertTrue(target.isConfigured)
         assertFalse(FakePrefs("transcription_provider" to "custom").transcriptionTarget().isConfigured)
         assertEquals(
-            listOf("custom API address"),
+            listOf("custom server address"),
             missingSetup(true, AccessibilityState.RUNNING, false, false,
                 FakePrefs("transcription_provider" to "custom").transcriptionTarget(), false,
                 FakePrefs().postProcessingTarget())

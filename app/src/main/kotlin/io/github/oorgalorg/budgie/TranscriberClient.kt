@@ -60,7 +60,7 @@ object TranscriberClient {
         pcm: ByteArray, target: CloudTarget, language: String = "", handle: Http.CallHandle? = null,
         callback: (Result) -> Unit,
     ) {
-        if (target.baseUrl.isBlank()) { callback(Result(null, "Set the custom API address in Budgie")); return }
+        if (target.baseUrl.isBlank()) { callback(Result(null, "Set the custom server address in Budgie")); return }
         val request = try {
             when (target.provider) {
                 CloudProvider.OPENAI, CloudProvider.CUSTOM -> openAiRequest(pcm, target, language)

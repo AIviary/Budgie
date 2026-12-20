@@ -297,7 +297,7 @@ class SetupWizardActivity : SettingsScreen() {
             selected = { useLocal },
         ) { setLocal(true) })
         addView(option(
-            "Online, with a cloud service",
+            "Online, with a cloud provider",
             "Highest accuracy for many languages and no download. Needs an API key (OpenAI, OpenRouter or your own server) and costs a little per minute.",
             selected = { !useLocal },
         ) { setLocal(false) })
@@ -365,8 +365,8 @@ class SetupWizardActivity : SettingsScreen() {
         return row
     }
 
-    private fun cloud() = page("Cloud service", onNext = { saveCloud(CloudTask.TRANSCRIPTION) == CloudSave.SAVED }) {
-        addView(text("Pick the service that turns your speech into text and paste its API key. Your key stays on this phone."))
+    private fun cloud() = page("Cloud provider", onNext = { saveCloud(CloudTask.TRANSCRIPTION) == CloudSave.SAVED }) {
+        addView(text("Pick the provider that turns your speech into text and paste its API key. Your key stays on this phone."))
         providerOptions(CloudTask.TRANSCRIPTION)
         keyFields(CloudTask.TRANSCRIPTION)
         addView(note(
@@ -396,7 +396,7 @@ class SetupWizardActivity : SettingsScreen() {
     }) {
         addView(text(
             "A language model can polish your dictation: punctuation, capitalization, grammar and " +
-                "misheard words. It keeps your language. This sends the text (not the audio) to a cloud service."
+                "misheard words. It keeps your language. This sends the text (not the audio) to a cloud provider."
         ))
         for ((mode, label) in Prefs.CLEANUP_CHOICES) {
             val subtitle = when (mode) {
@@ -419,7 +419,7 @@ class SetupWizardActivity : SettingsScreen() {
                     }
                 }
             }
-            addView(sectionHeader("Service for cleanup"))
+            addView(sectionHeader("Cleanup provider"))
             providerOptions(CloudTask.POST_PROCESSING)
             keyFields(CloudTask.POST_PROCESSING)
         }

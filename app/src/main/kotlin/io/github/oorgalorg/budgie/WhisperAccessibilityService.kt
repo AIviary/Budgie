@@ -1770,7 +1770,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             whisperInstalled = LocalTranscriber.whisperTranslators(this).isNotEmpty(),
         )
         if (method == null) {
-            showFeedback("Translating needs an AI cleanup provider, or Whisper Base or Small for English", 4000)
+            showFeedback("Translation needs an AI cleanup provider, or Whisper Base or Small for English", 4000)
             return
         }
         translateTo = code
@@ -1820,7 +1820,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun startRecording(cleanup: Boolean, held: Boolean = false) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED) {
-            showFeedback("Grant audio permission in the Budgie app", 3000); return
+            showFeedback("Allow the microphone in the Budgie app", 3000); return
         }
 
         val readSize = AudioRecord.getMinBufferSize(
@@ -1838,7 +1838,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         // Creating or starting the recorder fails when another app (or a call) holds the microphone.
         val recorder = try {
             AudioRecord(source, Audio.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, recorderBuffer)
-        } catch (_: SecurityException) { showFeedback("Audio permission denied", 3000); return }
+        } catch (_: SecurityException) { showFeedback("Microphone not allowed", 3000); return }
         catch (_: IllegalArgumentException) { showFeedback("Microphone not available", 3000); return }
 
         val started = recorder.state == AudioRecord.STATE_INITIALIZED && try {

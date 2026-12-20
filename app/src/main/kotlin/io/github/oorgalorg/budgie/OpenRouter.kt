@@ -58,7 +58,7 @@ object OpenAiModels {
         val request = try {
             Request.Builder().url("${target.baseUrl}/models").auth(target).build()
         } catch (e: IllegalArgumentException) {
-            callback(null, "Invalid API address"); return
+            callback(null, "Invalid server address"); return
         }
         fetch(request, callback) {
             if (target.provider == CloudProvider.CUSTOM) parseIds(it) else parseModels(it, task)

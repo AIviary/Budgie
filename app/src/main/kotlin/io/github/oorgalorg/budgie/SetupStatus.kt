@@ -18,7 +18,7 @@ fun missingSetup(
     usePostProcessing: Boolean,
     postProcessing: CloudTarget,
 ): List<String> = buildList {
-    if (!audioGranted) add("audio permission")
+    if (!audioGranted) add("microphone permission")
     if (accessibility == AccessibilityState.OFF) add("accessibility service")
     if (useLocal && !hasLocalModel) add("a local model (download one below)")
     if (!useLocal) transcription.missingSetup?.let { add(it) }

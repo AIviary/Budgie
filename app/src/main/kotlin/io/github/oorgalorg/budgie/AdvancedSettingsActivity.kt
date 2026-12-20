@@ -135,7 +135,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
                     "OpenAI accepts about 13 minutes of audio."
             ))
             addView(choiceRow(
-                "Microphone",
+                "Microphone source",
                 listOf(
                     Prefs.MIC_VOICE_RECOGNITION to "Speech recognition (recommended)",
                     Prefs.MIC_RAW to "Standard microphone",

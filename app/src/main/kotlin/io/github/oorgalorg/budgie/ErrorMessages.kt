@@ -27,7 +27,7 @@ object ErrorMessages {
             "model" in lower && (statusCode == 404 || "not found" in lower || "does not exist" in lower) ->
                 "Model not found: check the model setting"
             // A custom server with a wrong base path answers 404 too.
-            statusCode == 404 -> "Not found (404): check the model and the API address"
+            statusCode == 404 -> "Not found (404): check the model and the server address"
             // Before the general 5xx: Anthropic's overload is 529, Gemini's and OpenAI's 503.
             "overloaded" in lower || statusCode == 529 || statusCode == 503 ->
                 "The provider is overloaded, try again shortly"

@@ -13,7 +13,7 @@ class SetupStatusTest {
 
     @Test fun `names each missing step`() {
         assertEquals(
-            listOf("audio permission", "accessibility service", "a local model (download one below)"),
+            listOf("microphone permission", "accessibility service", "a local model (download one below)"),
             missingSetup(false, AccessibilityState.OFF, true, false, openAi, false, openAi)
         )
     }
@@ -27,15 +27,15 @@ class SetupStatusTest {
 
     @Test fun `the status line is null only when ready`() {
         assertNull(setupStatusLine(emptyList(), AccessibilityState.RUNNING))
-        assertEquals("Missing: audio permission, accessibility service",
-            setupStatusLine(listOf("audio permission", "accessibility service"), AccessibilityState.OFF))
+        assertEquals("Missing: microphone permission, accessibility service",
+            setupStatusLine(listOf("microphone permission", "accessibility service"), AccessibilityState.OFF))
     }
 
     @Test fun `a service that is on but not running gets its own sentence`() {
         assertEquals("The accessibility service is on but not running",
             setupStatusLine(emptyList(), AccessibilityState.ENABLED_NOT_RUNNING))
-        assertEquals("Missing: audio permission. The accessibility service is on but not running.",
-            setupStatusLine(listOf("audio permission"), AccessibilityState.ENABLED_NOT_RUNNING))
+        assertEquals("Missing: microphone permission. The accessibility service is on but not running.",
+            setupStatusLine(listOf("microphone permission"), AccessibilityState.ENABLED_NOT_RUNNING))
     }
 
     @Test fun `cloud and cleanup need the key of their provider`() {

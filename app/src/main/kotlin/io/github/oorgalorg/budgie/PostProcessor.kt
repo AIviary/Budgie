@@ -492,7 +492,7 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
                     .toRequestBody("application/json".toMediaType()))
                 .build()
         } catch (_: IllegalArgumentException) {
-            callback(Result(null, requestBuildError(url, "Invalid model or API address"))); return
+            callback(Result(null, requestBuildError(url, "Invalid model or server address"))); return
         }
         client.enqueueText(request, handle,
             failed = { e -> callback(Result(null, networkError(e))) },
