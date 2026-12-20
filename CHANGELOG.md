@@ -2,12 +2,49 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-## 1.10.0 – 2026-12-20
+## Unreleased
+
+### Changed
+- OpenAI, OpenRouter and custom servers now get the transcript wrapped the same way as Claude and Gemini, with the note that it is text to work on, so a dictated instruction is not carried out. The Dev prompt's shell-command rule works the same on every provider.
+- A model you download is selected and loaded when its download finishes, also when you have left the app. The setup assistant keeps your current model in use until the new one is installed.
+- Dialogs stay open with what you typed when the screen rotates, dark mode switches or the window is resized (cleanup prompts, vocabulary, custom server address, model ID). The API key dialog closes instead, so a typed key is never stored.
+- The API keys screen is kept out of screenshots and the recent apps. On Android 17 it asks for the local network permission when a local server address is already saved.
+- The cleanup provider, model and prompt stay on the main screen while translation languages are picked, also with cleanup set to "Never".
+- "Transcribe while you speak" is greyed out while "Trim silence" is off.
+- TalkBack reads Budgie's messages aloud, and the button says whether it is inserting or what a retry will repeat.
+- Changing a setting to the value it already has, or deleting a model that isn't selected, no longer reloads the model.
+- A long recording without speech no longer holds all of its audio a second time for live transcription (about 65 MB after ten minutes). When a part of a live transcription fails, the remaining parts are skipped instead of being transcribed before the whole recording is.
+- Settings scroll more smoothly, and deleting a model no longer blocks the screen. OpenRouter uploads on Android 12 and older use far less CPU.
 
 ### Fixed
-- Whisper Base dropped the later sentences of a recording that repeated the same speech, including clips under 30 seconds. Longer Whisper audio is now cut at pauses into short pieces, and the texts are joined. The last piece is at least a second long, and a piece with no sound in it is skipped, so Whisper doesn't make up a phrase for silence.
-- A new dictation no longer shares the live silence detector with a recording that is still shutting down. If the detector is still in use, Budgie opens a second one and releases it afterwards.
-- Gemini 3.8 Flash cleanup no longer sends thinking level Minimal. That model rejects Minimal. Budgie now sends Low, the lowest level the model accepts. A newer model that rejects Minimal is asked again with Low.
+- Dictated text is no longer typed into a field that an app marks as a password only for accessibility (Android 13+).
+- An API key pasted with a line break, a space or an invisible character works now. When a request can't be built, the message no longer shows part of the key.
+- Budgie no longer closes when Android refuses to start a model download (Android 15+ daily background limit); it says that downloads can't start right now.
+- After the microphone permission was denied twice, tapping the microphone row opens the app's system settings instead of doing nothing.
+- Picking "translate with Whisper" on the arc no longer freezes the button for up to two seconds.
+- Whisper: a passage spoken much more quietly than the rest of a long dictation is no longer left out.
+- Clean up audio: a short sentence in a long, mostly silent recording is no longer turned up too far.
+- CPU cores: on phones with 16 KB memory pages the setting had no effect, because its helper library could not load. The chosen core group is now applied to all of the recognizer's threads and no longer points at another group when some cores were asleep at start.
+- The singing budgie on the button is drawn 30 times a second again; the rate used to climb to the screen's refresh rate while recording.
+- Starting a recording or a retry no longer waits for the app in the foreground (Android 11 and 12), so an app that hangs can't freeze the button.
+- Models are also freed when the screen turns off or memory runs low while a model is still loading.
+- Error messages name the real cause more often: an overloaded provider no longer reads "Server error", a Gemini rate limit no longer reads "No credit left", a 403 that isn't about the key shows the provider's own message, and a 404 from a custom server points at the address as well as the model. Error text from custom servers that answer `{"error": "..."}` or `{"detail": "..."}` is shown instead of "HTTP 4xx".
+- Cleanup with a reasoning model (OpenAI o-series and GPT-5, Claude models that always think) no longer times out after 8 seconds, and a long dictation is no longer cut off by Claude's thinking.
+- A custom API address that is no valid URL counts as not set instead of failing with every request, and a full endpoint address such as `https://host/chat/completions` is cut back to `https://host` instead of becoming `https://host/v1`. An `http://` address no longer closes the address dialog, and the setup assistant no longer skips it on the cleanup step.
+- Saved cleanup prompts survive a restore that lacks the selected prompt, and a saved list that can't be read is kept aside instead of being overwritten.
+- The OpenAI model picker no longer offers `gpt-4o-transcribe-diarize`, which Budgie can't use, and the picker gives up after 15 seconds instead of waiting two minutes.
+- A failed model download keeps its error on the model's row until you download it again.
+- Huawei and Honor: the "Battery optimization" step opens the battery optimization list it describes.
+- A fresh install no longer shows "Budgie was updated. Tap to turn it back on." after its first update. Tapping that notice opens the accessibility step again even after the Quick Settings tile was used.
+- Vocabulary: editing or deleting a word works for pasted lists with other line endings, and a retried translation no longer applies the vocabulary twice.
+- An English-only Whisper copied in by hand is no longer offered for translation.
+- A Gemini thinking level no longer survives a provider change made in the setup assistant.
+- Changing the display size while holding the button no longer starts a recording.
+- Settings rows that open a system screen show a message on phones that don't have that screen.
+- Several rare crashes are closed: an oversized or broken server response, an error while the service shuts down, and a failed model load that left transcription pinned to one CPU cluster.
+- GitHub Actions builds of a pull request show the pull request's own commit under About.
+
+## 1.10.0 – 2026-12-20
 
 ### Added
 - **CPU cores** (*Advanced*, default Automatic): pin local transcription to one detected core cluster. Advanced lists Automatic and one choice per cluster that the phone reports. Little cores use less battery but transcribe slower; big cores are fastest. While a cluster is selected, CPU threads shows the capped count (the cluster's cores that Android lets Budgie use) and the choices stop there. The saved thread count stays as it is, and Automatic shows that saved count again. Only transcription is pinned; the rest of Budgie, the settings screens included, keeps every core.
@@ -29,6 +66,11 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - If the live silence detector does not start in time, Budgie transcribes the full recording instead of waiting without a limit.
 - GitHub Actions builds for main and for pull requests download as APK files named with the version, debug or release, and the commit. About on those builds shows the same commit.
 - The code now lives in Budgie's own package, `io.github.oorgalorg.budgie`, instead of evilknivel's `com.evilknivel.phonewhisper`. The app ID and your settings stay the same, but Android identifies the accessibility service by its class name. **After updating, turn Budgie on again** in the accessibility settings (the main screen offers this). If notifications are allowed, Budgie also posts "Budgie was updated. Tap to turn it back on." once, after this update only. That tap opens the accessibility explanation. If you added the Quick Settings tile, you may need to add it again.
+
+### Fixed
+- Whisper Base dropped the later sentences of a recording that repeated the same speech, including clips under 30 seconds. Longer Whisper audio is now cut at pauses into short pieces, and the texts are joined. The last piece is at least a second long, and a piece with no sound in it is skipped, so Whisper doesn't make up a phrase for silence.
+- A new dictation no longer shares the live silence detector with a recording that is still shutting down. If the detector is still in use, Budgie opens a second one and releases it afterwards.
+- Gemini 3.8 Flash cleanup no longer sends thinking level Minimal. That model rejects Minimal. Budgie now sends Low, the lowest level the model accepts. A newer model that rejects Minimal is asked again with Low.
 
 ## 1.9.0 – 2026-12-19
 
