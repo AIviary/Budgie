@@ -564,9 +564,30 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {}
 
+    /**
+     * Since Android 14 the system sends an app only `TRIM_MEMORY_UI_HIDDEN` and
+     * `TRIM_MEMORY_BACKGROUND`, and a bound accessibility service is rarely a background
+     * process: there this may never ask for a release, and the idle timer and the screen-off
+     * release are what free the models.
+     */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (shouldTrimModels(level)) handler.post { releaseIdleResources("memory trim $level") }
+        if (shouldTrimModels(level)) releaseForMemory("memory trim $level")
+    }
+
+    /**
+     * The older signal for the same pressure, sent when no background process is left to stop.
+     * It is deprecated like the trim levels above and newer Android versions may not send it
+     * either; where it comes, it frees the models the same way.
+     */
+    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        releaseForMemory("low memory")
+    }
+
+    private fun releaseForMemory(reason: String) {
+        handler.post { releaseIdleResources(reason) }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -2662,8 +2683,6 @@ internal fun keepPayload(current: Dictation, next: Dictation): Dictation {
     return next
 }
 
-/** Return true when Android memory pressure requires release of idle native models. */
-@Suppress("DEPRECATION")
 /** How long a recording may run, or null without a limit (0 minutes). */
 internal fun recordingLimitMs(minutes: Int): Long? = if (minutes > 0) minutes * 60_000L else null
 
@@ -2673,6 +2692,8 @@ internal fun recordingWarningMs(limitMs: Long): Long? =
 
 internal const val RECORDING_WARNING_MS = 30_000L
 
+/** Return true when Android memory pressure requires release of idle native models. */
+@Suppress("DEPRECATION")
 internal fun shouldTrimModels(level: Int): Boolean =
     level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
         level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
