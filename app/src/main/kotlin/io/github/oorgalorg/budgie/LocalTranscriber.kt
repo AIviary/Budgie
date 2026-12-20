@@ -31,8 +31,8 @@ class LocalTranscriber private constructor(
         val translate = translateToEnglish && canTranslateToEnglish
         try {
             if (translate) recognizer.setConfig(withTask("translate"))
-            val pieces = if (isWhisper) WhisperChunks.split(samples, sampleRate) else listOf(samples.indices)
-            if (pieces.size == 1) return decode(samples, sampleRate)
+            val pieces = if (isWhisper) WhisperChunks.pieces(samples, sampleRate) else listOf(samples.indices)
+            if (pieces.size == 1 && pieces[0] == samples.indices) return decode(samples, sampleRate)
             Log.i(TAG, "Whisper: ${samples.size / sampleRate}s of audio in ${pieces.size} pieces")
             return LiveSegmenter.joinParts(pieces.map { decode(samples.copyOfRange(it.first, it.last + 1), sampleRate) })
         } finally {

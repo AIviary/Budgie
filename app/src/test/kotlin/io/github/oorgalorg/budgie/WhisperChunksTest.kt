@@ -67,4 +67,37 @@ class WhisperChunksTest {
         val firstCut = (chunks[0].last + 1) / rate.toFloat()
         assertTrue("cut $firstCut missed the pause", firstCut in 5.5f..6.5f)
     }
+
+    @Test fun `the last piece is not a sliver`() {
+        // 7.4 s of speech without a pause: the cut must leave at least MIN_TAIL_S for the last piece.
+        val samples = audio(7.4f)
+        val chunks = WhisperChunks.split(samples, rate)
+        assertCovers(samples, chunks)
+        assertTrue("last piece ${chunks.last().count()}", chunks.last().count() >= WhisperChunks.MIN_TAIL_S * rate)
+    }
+
+    @Test fun `a silent last piece is skipped`() {
+        // Speech until 6.8 s, then silence: the silent tail is not decoded.
+        val samples = audio(8.5f, listOf(6.8f..9f))
+        val pieces = WhisperChunks.pieces(samples, rate)
+        assertTrue(pieces.isNotEmpty())
+        pieces.forEach { piece ->
+            assertTrue("silent piece $piece", (piece.first..piece.last).any { samples[it] != 0f })
+        }
+    }
+
+    @Test fun `all pieces are kept when every one holds sound`() {
+        val samples = audio(30f)
+        assertEquals(WhisperChunks.split(samples, rate), WhisperChunks.pieces(samples, rate))
+    }
+
+    @Test fun `a click does not hide a pause`() {
+        // One frame-long click far above the speech must not turn soft speech into a pause.
+        val samples = audio(12f, listOf(5.5f..6.5f))
+        for (i in 0 until 800) samples[rate + i] = 1f
+        val chunks = WhisperChunks.split(samples, rate)
+        assertCovers(samples, chunks)
+        val firstCut = (chunks[0].last + 1) / rate.toFloat()
+        assertTrue("cut $firstCut missed the pause", firstCut in 5.5f..6.5f)
+    }
 }
