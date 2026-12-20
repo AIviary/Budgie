@@ -244,9 +244,14 @@ class LocalTranscriber private constructor(
          * `model_type` with [OnnxMetadata], which reads ONNX protobuf, not ORT's FlatBuffers.
          */
         private fun pick(names: List<String>, part: String): String? {
-            val pattern = Regex("^(?:[\\w.-]+-)?${Regex.escape(part)}(?:\\.int8)?\\.onnx$")
+            val pattern = PART_PATTERNS.getOrPut(part) {
+                Regex("^(?:[\\w.-]+-)?${Regex.escape(part)}(?:\\.int8)?\\.onnx$")
+            }
             val matches = names.filter { pattern.matches(it) }.sorted()
             return matches.firstOrNull { it.contains(".int8.") } ?: matches.firstOrNull()
         }
+
+        /** [pick]'s pattern per part: a handful of names, asked for several times per folder and scan. */
+        private val PART_PATTERNS = java.util.concurrent.ConcurrentHashMap<String, Regex>()
     }
 }
