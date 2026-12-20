@@ -823,11 +823,16 @@ class WhisperAccessibilityService : AccessibilityService() {
         val attempt = listOf(name, threads, prefs().language(), cluster)
         if (attempt == failedLoad) return null
         CpuPin.prepareLoad(cluster)
-        return LocalTranscriber.create(File(LocalTranscriber.modelsDir(this), name), threads, prefs().language())
-            .also {
-                failedLoad = if (it == null) attempt else null
-                if (it != null) CpuPin.afterLoad(cluster) else CpuPin.clear()
-            }
+        var loaded: LocalTranscriber? = null
+        try {
+            loaded = LocalTranscriber.create(File(LocalTranscriber.modelsDir(this), name), threads, prefs().language())
+            return loaded
+        } finally {
+            // Also when the load throws an Error (out of memory, a missing native library), which
+            // create doesn't catch: the model thread must not stay pinned.
+            failedLoad = if (loaded == null) attempt else null
+            if (loaded != null) CpuPin.afterLoad(cluster) else CpuPin.clear()
+        }
     }
 
     private fun cancelIdleRelease() {
@@ -2128,9 +2133,15 @@ class WhisperAccessibilityService : AccessibilityService() {
                 if (!isSessionActive(sessionId)) return
                 val cluster = prefs().cpuCluster()
                 CpuPin.prepareLoad(cluster)
-                val whisper = LocalTranscriber.create(
-                    File(LocalTranscriber.modelsDir(this), name), transcriptionThreads(), prefs().language()
-                ) ?: run {
+                val whisper = try {
+                    LocalTranscriber.create(
+                        File(LocalTranscriber.modelsDir(this), name), transcriptionThreads(), prefs().language()
+                    )
+                } catch (t: Throwable) {
+                    // An Error from the load (create catches only exceptions) must not leave the pin.
+                    CpuPin.clear()
+                    throw t
+                } ?: run {
                     CpuPin.clear()
                     return fail(pcm, "Could not load Whisper for translation", sessionId)
                 }
