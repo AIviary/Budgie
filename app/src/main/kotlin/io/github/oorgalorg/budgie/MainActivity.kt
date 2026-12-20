@@ -351,9 +351,9 @@ class MainActivity : SettingsScreen() {
                 if (prefs().modelName() == model.archive) {
                     prefs().edit { remove(Prefs.MODEL_NAME) }
                     ensureModelSelected(reload = false)
+                    // Reload once: frees the deleted model and loads the one picked instead, if any.
+                    WhisperAccessibilityService.instance?.reloadModel()
                 }
-                // Reload once either way: to free the deleted model, or to load the one picked instead.
-                WhisperAccessibilityService.instance?.reloadModel()
                 refresh()
             }
             .setNegativeButton("Cancel", null)
@@ -372,7 +372,8 @@ class MainActivity : SettingsScreen() {
         if (MODEL_CATALOG.any { it.archive == selected && ModelDownloader.state(it) != null }) return
         val pick = MODEL_CATALOG.map { it.archive }.firstOrNull { it in installed } ?: installed.firstOrNull() ?: return
         prefs().edit { putString(Prefs.MODEL_NAME, pick) }
-        if (reload) WhisperAccessibilityService.instance?.reloadModel()
+        // Cloud mode keeps no model in memory.
+        if (reload && prefs().useLocal()) WhisperAccessibilityService.instance?.reloadModel()
     }
 
     private fun selectModel(archive: String) {

@@ -291,6 +291,7 @@ class SetupWizardActivity : SettingsScreen() {
     }
 
     private fun setLocal(local: Boolean) {
+        if (local == useLocal) return // a reload frees and loads the model again
         prefs().edit { putBoolean(Prefs.USE_LOCAL, local) }
         WhisperAccessibilityService.instance?.reloadModel()
     }
@@ -317,8 +318,10 @@ class SetupWizardActivity : SettingsScreen() {
         val row = option(title, "", selected = { (ModelDownloader.pendingSelection() ?: prefs().modelName()) == model.archive }) {
             if (ModelDownloader.isInstalled(this, model)) {
                 ModelDownloader.clearPendingSelection()
-                prefs().edit { putString(Prefs.MODEL_NAME, model.archive) }
-                WhisperAccessibilityService.instance?.reloadModel()
+                if (prefs().modelName() != model.archive) {
+                    prefs().edit { putString(Prefs.MODEL_NAME, model.archive) }
+                    WhisperAccessibilityService.instance?.reloadModel()
+                }
             } else {
                 if (Build.VERSION.SDK_INT >= 33 && !hasPerm(Manifest.permission.POST_NOTIFICATIONS)) {
                     ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)

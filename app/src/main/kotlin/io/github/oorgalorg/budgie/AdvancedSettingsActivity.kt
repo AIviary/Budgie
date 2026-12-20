@@ -51,8 +51,11 @@ class AdvancedSettingsActivity : SettingsScreen() {
                     if (clusterChoices.any { it.first == stored }) stored else CpuClusters.AUTO
                 },
                 onPick = {
-                    prefs().edit { putString(Prefs.CPU_CLUSTER, it) }
-                    WhisperAccessibilityService.instance?.reloadModel()
+                    // The choice already in use needs no reload (it frees and loads the model again).
+                    if (it != prefs().cpuCluster()) {
+                        prefs().edit { putString(Prefs.CPU_CLUSTER, it) }
+                        WhisperAccessibilityService.instance?.reloadModel()
+                    }
                 },
             )
             val clusterNote = note(
@@ -167,7 +170,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
                     val saved = prefs().numThreads().coerceIn(1, cores)
                     val clusterSize = selectedClusterSize(clusters)
                     val keepSaved = clusterSize != null && picked == shown() && saved > picked
-                    if (!keepSaved) {
+                    if (!keepSaved && picked != saved) {
                         prefs().edit { putInt(Prefs.NUM_THREADS, picked) }
                         WhisperAccessibilityService.instance?.reloadModel()
                     }
