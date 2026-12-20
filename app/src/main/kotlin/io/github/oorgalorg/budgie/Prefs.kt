@@ -79,7 +79,7 @@ object Prefs {
     const val LANGUAGE = "language"
     val LANGUAGES = listOf(
         "" to "Detect automatically",
-        "de" to "German", "en" to "English", "fr" to "French", "es" to "Spanish", "it" to "Italian",
+        "en" to "English", "de" to "German", "fr" to "French", "es" to "Spanish", "it" to "Italian",
         "nl" to "Dutch", "pl" to "Polish", "pt" to "Portuguese", "cs" to "Czech", "sv" to "Swedish",
         "da" to "Danish", "fi" to "Finnish", "hu" to "Hungarian", "ro" to "Romanian", "el" to "Greek",
         "uk" to "Ukrainian", "ru" to "Russian", "tr" to "Turkish", "ar" to "Arabic", "hi" to "Hindi",

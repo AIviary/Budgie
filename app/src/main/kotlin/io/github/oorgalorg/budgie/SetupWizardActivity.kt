@@ -70,6 +70,12 @@ internal fun setupStepNumber(current: SetupStep, useLocal: Boolean): Int {
 internal fun recommendedModelName(language: String): String =
     if (language == "en") "Parakeet 110M" else "Parakeet 0.6B"
 
+/** The sizes of the smallest and the largest model the assistant offers, as "min–max" in MB. */
+internal fun downloadSizeRangeMb(): String {
+    val sizes = MODEL_CATALOG.filter { !it.legacy }.map { it.sizeMb }
+    return "${sizes.min()}–${sizes.max()}"
+}
+
 /**
  * First-run setup: explains the app, then walks through the microphone permission, offline or
  * online transcription, a model or a provider with its key, AI cleanup, the accessibility
@@ -268,7 +274,7 @@ class SetupWizardActivity : SettingsScreen() {
             "Budgie lets you dictate into almost any app, without changing your keyboard.\n\n" +
                 "• A small button appears while you type in a text field.\n" +
                 "• Tap it, speak, tap again: your words appear in the text field.\n" +
-                "• Hold it instead to have an AI polish punctuation and grammar.\n\n" +
+                "• Hold it instead to have AI clean up punctuation and grammar.\n\n" +
                 "This assistant sets up the microphone, where your speech is turned into text, " +
                 "optional AI cleanup, the permission to insert text, and your phone's settings that keep " +
                 "Budgie running. It takes about two minutes."
@@ -293,7 +299,7 @@ class SetupWizardActivity : SettingsScreen() {
         addView(text("Where should your speech be turned into text?"))
         addView(option(
             "Offline, on this phone",
-            "Private and free. Needs a one-time download of 130–670 MB. Very good for German and English.",
+            "Private and free. Needs a one-time download of ${downloadSizeRangeMb()} MB. Very good for English and other European languages.",
             selected = { useLocal },
         ) { setLocal(true) })
         addView(option(
@@ -318,7 +324,7 @@ class SetupWizardActivity : SettingsScreen() {
         addView(text("Tap a model to download and use it. The download continues if you go on."))
         val recommended = recommendedModelName(Locale.getDefault().language)
         for (model in MODEL_CATALOG.filter { !it.legacy }) addView(modelOption(model, model.name == recommended))
-        addView(note("Parakeet 0.6B and Ultra understand German and 23 more European languages; Whisper 99 languages; Parakeet 110M and Moonshine English only."))
+        addView(note("Parakeet 0.6B and Ultra understand English and 24 more European languages; Whisper 99 languages; Parakeet 110M and Moonshine English only."))
     }
 
     private fun modelOption(model: Model, recommended: Boolean): LinearLayout {
@@ -388,20 +394,20 @@ class SetupWizardActivity : SettingsScreen() {
                 CloudSave.REFUSED -> false
                 CloudSave.INCOMPLETE -> {
                     val missing = prefs().postProcessingTarget().missingSetup
-                    toast("No $missing yet: held dictations stay unpolished until you add it under API keys")
+                    toast("No $missing yet: held dictations are not cleaned up until you add it under API keys")
                     true
                 }
             }
         }
     }) {
         addView(text(
-            "A language model can polish your dictation: punctuation, capitalization, grammar and " +
+            "A language model can clean up your dictation: punctuation, capitalization, grammar and " +
                 "misheard words. It keeps your language. This sends the text (not the audio) to a cloud provider."
         ))
         for ((mode, label) in Prefs.CLEANUP_CHOICES) {
             val subtitle = when (mode) {
-                Prefs.CLEANUP_HOLD -> "Tap the button for plain dictation, hold it for a polished one (recommended)"
-                Prefs.CLEANUP_ALWAYS -> "Every dictation is polished"
+                Prefs.CLEANUP_HOLD -> "Tap the button for a plain dictation, hold it for one with cleanup (recommended)"
+                Prefs.CLEANUP_ALWAYS -> "Every dictation is cleaned up"
                 else -> "Dictations are inserted as recognized"
             }
             addView(option(label, subtitle, selected = { prefs().cleanupMode() == mode }) {

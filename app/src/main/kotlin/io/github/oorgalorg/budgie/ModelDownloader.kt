@@ -82,7 +82,7 @@ val MODEL_CATALOG = listOf(
         ),
         family = ModelFamily.WHISPER),
     Model("Parakeet 0.6B", "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
-        671, "★★★★ Best quality", "25 European languages incl. German",
+        671, "★★★★ Best quality", "25 European languages",
         baseUrl = "$HF/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78",
         files = listOf(
             ModelFile("encoder.int8.onnx", 652_184_281, "acfc2b4456377e15d04f0243af540b7fe7c992f8d898d751cf134c3a55fd2247"),
@@ -92,7 +92,7 @@ val MODEL_CATALOG = listOf(
         ),
         family = ModelFamily.NEMO_TRANSDUCER),
     Model("Parakeet Ultra", "sherpa-onnx-parakeet-ultra-int8",
-        630, "★★★★★ Most accurate", "25 European languages incl. German",
+        630, "★★★★★ Most accurate", "25 European languages",
         baseUrl = "$HF/mldecode/parakeet-ultra-onnx-int8/resolve/3282a6e32885b431c1543d58c7710e6e3412eac0",
         files = listOf(
             ModelFile("encoder.int8.onnx", 611_879_344, "181382735a719c75076d13658dc4418de4b566aef39935ca0f8f55da16928f4e"),

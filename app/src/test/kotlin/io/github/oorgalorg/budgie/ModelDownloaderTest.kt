@@ -219,7 +219,7 @@ class ModelDownloaderTest {
 
     @Test fun `every model says which languages it understands`() {
         assertTrue(MODEL_CATALOG.all { it.languages.isNotBlank() })
-        assertTrue(MODEL_CATALOG.filter { "German" in it.languages }.map { it.name }.containsAll(listOf("Parakeet 0.6B", "Parakeet Ultra")))
+        assertTrue(MODEL_CATALOG.filter { "25 European" in it.languages }.map { it.name }.containsAll(listOf("Parakeet 0.6B", "Parakeet Ultra")))
     }
 
     @Test fun `loose-file models are pinned to a commit and sized correctly`() {
