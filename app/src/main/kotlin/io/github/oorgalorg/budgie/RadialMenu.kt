@@ -7,12 +7,39 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 
+/** What a chip on the arc does. */
+sealed class ArcChoice {
+    data class Language(val code: String) : ArcChoice()
+    object SkipCleanup : ArcChoice()
+    object AddLanguage : ArcChoice()
+    object Settings : ArcChoice()
+}
+
 /**
  * Geometry of the arc of choices that appears around the held button. The arc opens towards the
  * middle of the screen, since the button sits at an edge: angles are in radians, 0 pointing
  * right, positive clockwise (screen coordinates, y down).
  */
 object RadialMenu {
+    /**
+     * Languages, then the skip-cleanup chip when [skipCleanup] is true, then "+" and the gear.
+     * The skip chip is only for Always: Hold and Never already skip cleanup unless you hold.
+     */
+    fun choices(languageCodes: List<String>, skipCleanup: Boolean): List<ArcChoice> =
+        languageCodes.map { ArcChoice.Language(it) } +
+            (if (skipCleanup) listOf(ArcChoice.SkipCleanup) else emptyList()) +
+            listOf(ArcChoice.AddLanguage, ArcChoice.Settings)
+
+    fun chipLabel(choice: ArcChoice): String = when (choice) {
+        is ArcChoice.Language -> choice.code.uppercase()
+        ArcChoice.SkipCleanup -> "off"
+        ArcChoice.AddLanguage -> "+"
+        ArcChoice.Settings -> "⚙"
+    }
+
+    /** The skip chip shows only when the saved cleanup mode is Always. */
+    fun skipCleanupOnArc(cleanupMode: String): Boolean = cleanupMode == Prefs.CLEANUP_ALWAYS
+
     /**
      * Half-circle facing away from the edge, from top to bottom. [tilt] turns it towards the
      * bottom (positive) or the top (negative), so it stays on screen near the top or bottom edge.

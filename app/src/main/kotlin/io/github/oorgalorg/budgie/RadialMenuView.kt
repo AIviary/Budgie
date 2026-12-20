@@ -7,9 +7,9 @@ import android.graphics.Typeface
 import android.view.View
 
 /**
- * The choices that appear around the held button (target languages, "+" and the settings
- * gear), drawn as chips on an arc. It only draws; the button's touch handler picks the chip
- * under the thumb with [RadialMenu.hit] and sets [highlighted].
+ * The choices that appear around the held button (target languages, a skip-cleanup chip when
+ * cleanup is Always, "+" and the settings gear), drawn as chips on an arc. It only draws; the
+ * button's touch handler picks the chip under the thumb with [RadialMenu.hit] and sets [highlighted].
  */
 class RadialMenuView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density

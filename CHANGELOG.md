@@ -2,6 +2,11 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## [Unreleased]
+
+### Added
+- **Skip AI cleanup on the arc**: when cleanup is Always, hold the button and slide onto **off** to transcribe that dictation without cleanup. The button turns red and a short note says cleanup is off. The saved mode stays Always. The next dictation uses cleanup again. Hold and Never do not show the chip. A language, **+**, and **⚙** stay on the arc. A language still translates.
+
 ## 1.10.0 – 2026-12-20
 
 ### Fixed
