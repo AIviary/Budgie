@@ -112,6 +112,15 @@ class SetupWizardActivity : SettingsScreen() {
 
     override fun onRequestPermissionsResult(c: Int, p: Array<String>, r: IntArray) {
         super.onRequestPermissionsResult(c, p, r); refresh()
+        // After two denials Android answers "denied" without a prompt, and the row would do nothing:
+        // app info is where the permission can still be given.
+        val mic = p.indexOf(Manifest.permission.RECORD_AUDIO)
+        if (c == 1 && mic >= 0 && r.getOrNull(mic) == android.content.pm.PackageManager.PERMISSION_DENIED &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.RECORD_AUDIO)
+        ) {
+            toast("Allow the microphone under Permissions")
+            AccessibilityDisclosure.openAppInfo(this)
+        }
     }
 
     // --- Navigation ---

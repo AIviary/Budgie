@@ -66,7 +66,7 @@ class MainActivity : SettingsScreen() {
             addView(sectionHeader("Setup"))
             val audioRow = settingsRow("Audio permission", "Checking...", icon = R.drawable.ic_sym_mic) {
                 if (!hasPerm(Manifest.permission.RECORD_AUDIO)) {
-                    ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+                    ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.RECORD_AUDIO), MIC_ROW_REQUEST)
                 }
             }
             audioRowSub = audioRow.subtitle()
@@ -224,6 +224,16 @@ class MainActivity : SettingsScreen() {
 
     override fun onRequestPermissionsResult(c: Int, p: Array<String>, r: IntArray) {
         super.onRequestPermissionsResult(c, p, r); refresh()
+        // After two denials Android answers "denied" without a prompt, and the row would do nothing:
+        // app info is where the permission can still be given. Only for a tap on the row, not for
+        // the request this screen makes when it opens.
+        val mic = p.indexOf(Manifest.permission.RECORD_AUDIO)
+        if (c == MIC_ROW_REQUEST && mic >= 0 && r.getOrNull(mic) == android.content.pm.PackageManager.PERMISSION_DENIED &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.RECORD_AUDIO)
+        ) {
+            toast("Allow the microphone under Permissions")
+            AccessibilityDisclosure.openAppInfo(this)
+        }
     }
 
     /**
@@ -493,6 +503,8 @@ class MainActivity : SettingsScreen() {
         packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
 
     companion object {
+        /** The request code of a tap on the Audio permission row (1 is the request on launch). */
+        private const val MIC_ROW_REQUEST = 4
         private const val REPO_URL = "https://github.com/Oorgalorg/Budgie"
     }
 }
