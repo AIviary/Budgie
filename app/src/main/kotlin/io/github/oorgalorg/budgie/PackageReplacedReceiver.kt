@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 
 /** Posts the one-time [UpdateNotice] after the update that renamed the service class. */
 class PackageReplacedReceiver : BroadcastReceiver() {
@@ -20,7 +21,7 @@ class PackageReplacedReceiver : BroadcastReceiver() {
         val alreadyHandled = prefs.getBoolean(Prefs.RENAME_NOTICE_DONE, false)
         // Handled once, whether or not a notice is posted: later updates don't nag a user who
         // turned the service off on purpose.
-        if (!alreadyHandled) prefs.edit().putBoolean(Prefs.RENAME_NOTICE_DONE, true).apply()
+        if (!alreadyHandled) prefs.edit { putBoolean(Prefs.RENAME_NOTICE_DONE, true) }
         if (!UpdateNotice.shouldNotify(
                 setupDone = prefs.getBoolean(Prefs.SETUP_DONE, false),
                 accessibilityConsent = prefs.getBoolean(AccessibilityDisclosure.CONSENT_PREF, false),
