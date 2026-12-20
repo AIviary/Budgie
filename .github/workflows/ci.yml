@@ -1,13 +1,13 @@
 name: CI
 
 # Pushes to main, and pull requests: a branch with an open PR is built once, not once per event.
-# Changes to documentation alone don't need a build.
+# Changes to documentation or store metadata alone don't need a build.
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**", "LICENSE", ".env.example"]
+    paths-ignore: ["**.md", "docs/**", "fastlane/**", "LICENSE", ".env.example"]
   pull_request:
-    paths-ignore: ["**.md", "docs/**", "LICENSE", ".env.example"]
+    paths-ignore: ["**.md", "docs/**", "fastlane/**", "LICENSE", ".env.example"]
 
 permissions:
   contents: read
@@ -21,7 +21,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # Stop a hung job after 20 minutes. Successful jobs finish in about 5 minutes.
+    # Stop a hung job after 20 minutes. Successful jobs finish in about 8 minutes (the native
+    # build is most of it; app/.cxx isn't cached, since checkout makes every source look newer).
     timeout-minutes: 20
     steps:
       # Actions are pinned to commits; the comment names the release.
@@ -51,18 +52,6 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}-
             gradle-${{ runner.os }}-
-      - name: Hash submodule pins
-        id: submodules
-        run: echo "sha=$(git submodule status | sha256sum | awk '{print $1}')" >> "$GITHUB_OUTPUT"
-      # CMake output is outside the Gradle build cache. Key it by the submodule pins and the NDK.
-      - name: Restore native build cache
-        id: cxx-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: app/.cxx
-          key: cxx-${{ runner.os }}-ndk-27.2.12479018-${{ steps.submodules.outputs.sha }}-${{ hashFiles('app/src/main/cpp/CMakeLists.txt', 'app/build.gradle.kts') }}
-          restore-keys: |
-            cxx-${{ runner.os }}-ndk-27.2.12479018-${{ steps.submodules.outputs.sha }}-
       - name: Install Android platform, CMake, and NDK r27c
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
@@ -131,9 +120,3 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
-      - name: Save native build cache
-        if: steps.cxx-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: app/.cxx
-          key: ${{ steps.cxx-cache.outputs.cache-primary-key }}

@@ -24,7 +24,8 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1+"
+            // Exactly the version CI installs and F-Droid builds with, for identical native output.
+            version = "3.22.1"
         }
     }
 
@@ -71,6 +72,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Optimized native code like a release build, so local transcription in a debug APK
+            // runs at real speed (CMake's Debug type would build sherpa-onnx at -O0).
+            externalNativeBuild { cmake { arguments("-DCMAKE_BUILD_TYPE=RelWithDebInfo") } }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
