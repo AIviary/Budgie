@@ -130,6 +130,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val RECORDER_BUFFER_BYTES = 32_000
         /** Past a request's own deadline, how long [startNetworkStep]'s watchdog still waits. */
         private const val WATCHDOG_MARGIN_MS = 15_000L
+        /** Stop waiting for the live segmenter thread after this many milliseconds. */
+        private const val SEGMENTER_JOIN_MS = 2000L
 
         // Fixed, because they carry meaning; everything else comes from [OverlayColors].
         private const val COLOR_RECORDING = 0xFFE5484D.toInt()
@@ -240,7 +242,14 @@ class WhisperAccessibilityService : AccessibilityService() {
         fun takeSegmenter(): LiveSegmenter? {
             synchronized(segmenterLock) { segmenterClosed = true }
             liveFeed.close()
-            liveFeed.join()
+            if (!liveFeed.join(SEGMENTER_JOIN_MS)) {
+                Log.w(TAG, "Live segmenter thread did not stop in time")
+                synchronized(segmenterLock) {
+                    segmenter?.cancel()
+                    segmenter = null
+                }
+                return null
+            }
             return synchronized(segmenterLock) {
                 val taken = segmenter
                 segmenter = null
@@ -331,7 +340,8 @@ class WhisperAccessibilityService : AccessibilityService() {
     private val modelLoading get() = pendingLoads.get() > 0
 
     private val trimmerLock = Any()
-    private val trimmerGate = TrimmerGate()
+    /** True while a silence trim holds the trimmer. The VAD pass runs outside [trimmerLock]. */
+    private var trimmerBusy = false
     @Volatile private var silenceTrimmer: SilenceTrimmer? = null
     private val liveVadLock = Any()
     @Volatile private var liveVad: com.k2fsa.sherpa.onnx.Vad? = null
@@ -688,11 +698,10 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     private fun unloadTrimmer() {
-        trimmerGate.awaitIdleThen {
-            synchronized(trimmerLock) {
-                silenceTrimmer?.release()
-                silenceTrimmer = null
-            }
+        synchronized(trimmerLock) {
+            while (trimmerBusy) waitOnTrimmerLock()
+            silenceTrimmer?.release()
+            silenceTrimmer = null
         }
         synchronized(liveVadLock) {
             if (liveVadInUse) releaseLiveVadWhenFree = true
@@ -2058,17 +2067,36 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun trimSilence(samples: FloatArray): FloatArray? {
         // After onDestroy nothing would release a trimmer made now (unloadTrimmer has run).
         if (destroyed) return null
-        return trimmerGate.run {
-            val trimmer = synchronized(trimmerLock) {
-                if (destroyed) return@run null
-                if (silenceTrimmer == null && !trimmerFailed) {
-                    silenceTrimmer = SilenceTrimmer.create(SilenceTrimmer.modelFile(this))
-                    trimmerFailed = silenceTrimmer == null
-                }
-                silenceTrimmer
+        val trimmer = synchronized(trimmerLock) {
+            while (trimmerBusy) waitOnTrimmerLock()
+            if (destroyed) return null
+            if (silenceTrimmer == null && !trimmerFailed) {
+                silenceTrimmer = SilenceTrimmer.create(SilenceTrimmer.modelFile(this))
+                trimmerFailed = silenceTrimmer == null
             }
-            // Without a working VAD the recording is used as is. The VAD pass runs outside the lock.
-            trimmer?.trim(samples) ?: if (trimmerFailed) samples else null
+            silenceTrimmer?.also { trimmerBusy = true }
+        }
+        // Without a working VAD the recording is used as is. The VAD pass runs outside the lock.
+        if (trimmer == null) return if (trimmerFailed) samples else null
+        return try {
+            trimmer.trim(samples)
+        } finally {
+            synchronized(trimmerLock) {
+                trimmerBusy = false
+                @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
+                (trimmerLock as java.lang.Object).notifyAll()
+            }
+        }
+    }
+
+    /** Call under [trimmerLock]. */
+    private fun waitOnTrimmerLock() {
+        try {
+            @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
+            (trimmerLock as java.lang.Object).wait()
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw e
         }
     }
 

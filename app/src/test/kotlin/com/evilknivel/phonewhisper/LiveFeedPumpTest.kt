@@ -9,8 +9,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 class LiveFeedPumpTest {
-    @Test fun `the recorder does not wait when the queue is full`() {
-        val pump = LiveFeedPump(capacity = 2)
+    @Test fun `the recorder does not wait when the consumer is busy`() {
+        val pump = LiveFeedPump()
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)
         val drains = AtomicInteger()
@@ -28,12 +28,12 @@ class LiveFeedPumpTest {
         assertTrue("offerAudio must not wait for the consumer", offered.await(1, TimeUnit.SECONDS))
         release.countDown()
         pump.close()
-        pump.join(2000)
+        assertTrue(pump.join(2000))
         assertTrue(drains.get() >= 1)
     }
 
     @Test fun `a drain sees every wakeup in order`() {
-        val pump = LiveFeedPump(capacity = 4)
+        val pump = LiveFeedPump()
         val seen = AtomicInteger()
         val done = CountDownLatch(1)
         pump.start("test-feed") {
@@ -43,7 +43,7 @@ class LiveFeedPumpTest {
         repeat(3) { pump.offerAudio() }
         pump.close()
         assertTrue(done.await(2, TimeUnit.SECONDS))
-        pump.join(1000)
+        assertTrue(pump.join(1000))
         assertTrue(seen.get() >= 1)
     }
 
@@ -57,7 +57,22 @@ class LiveFeedPumpTest {
         }
         pump.close()
         assertTrue(finished.await(2, TimeUnit.SECONDS))
-        pump.join(1000)
+        assertTrue(pump.join(1000))
         assertTrue(drainedAfterClose.get())
+    }
+
+    @Test fun `join with a timeout returns while the thread still runs`() {
+        val pump = LiveFeedPump()
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        pump.start("test-feed") {
+            started.countDown()
+            assertTrue(release.await(2, TimeUnit.SECONDS))
+        }
+        assertTrue(started.await(2, TimeUnit.SECONDS))
+        assertFalse(pump.join(50))
+        assertTrue(pump.thread?.isAlive == true)
+        release.countDown()
+        assertTrue(pump.join(2000))
     }
 }
