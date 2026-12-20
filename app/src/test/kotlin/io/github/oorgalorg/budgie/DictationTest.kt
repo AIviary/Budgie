@@ -1,5 +1,6 @@
 package io.github.oorgalorg.budgie
 
+import android.content.ComponentCallbacks2
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -59,5 +60,21 @@ class DictationTest {
         assertFalse(Dictation.Retry(audio).holdsNative)
         assertTrue(Dictation.Retry(audio).overlayBusy)
         assertFalse(Dictation.Idle.overlayBusy)
+    }
+
+    @Test fun `warning comes 30 seconds before the limit`() {
+        assertEquals(570_000L, recordingWarningMs(600_000L))
+        assertEquals(90_000L, recordingWarningMs(120_000L))
+        assertEquals(null, recordingWarningMs(60_000L))
+    }
+
+    @Suppress("DEPRECATION")
+    @Test fun `shouldTrimModels ignores UI hidden and trims on real pressure`() {
+        assertFalse(shouldTrimModels(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN))
+        assertFalse(shouldTrimModels(ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE))
+        assertTrue(shouldTrimModels(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW))
+        assertTrue(shouldTrimModels(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL))
+        assertTrue(shouldTrimModels(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND))
+        assertTrue(shouldTrimModels(ComponentCallbacks2.TRIM_MEMORY_COMPLETE))
     }
 }

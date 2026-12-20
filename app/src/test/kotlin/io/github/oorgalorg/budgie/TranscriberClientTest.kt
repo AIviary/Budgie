@@ -83,4 +83,12 @@ class TranscriberClientTest {
             assertEquals("de", json.getString("language"))
         }
     }
+
+    @Test fun `cloud requests carry the language only when one is set`() {
+        fun json(language: String) = org.json.JSONObject(
+            okio.Buffer().also { TranscriberClient.openRouterBody(ByteArray(4), "m", language).writeTo(it) }.readUtf8()
+        )
+        assertEquals("de", json("de").getString("language"))
+        assertFalse(json("").has("language"))
+    }
 }

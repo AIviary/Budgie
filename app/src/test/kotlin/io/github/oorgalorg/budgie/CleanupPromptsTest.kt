@@ -237,6 +237,29 @@ class CleanupPromptsTest {
         assertEquals(CleanupPrompts.SIMPLE, store.selectedId)
         assertTrue(store.custom.isEmpty())
     }
+
+    @Test fun `old preset versions become the current presets`() {
+        val oldDev = javaClass.classLoader!!.getResource("legacy_dev_prompt.txt")!!.readText()
+        assertEquals(PostProcessor.DEV_PROMPT, PostProcessor.migratePrompt(oldDev))
+        assertEquals(
+            PostProcessor.SIMPLE_PROMPT,
+            PostProcessor.migratePrompt("Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. Keep the original meaning. Return only the cleaned text.")
+        )
+        assertEquals(
+            PostProcessor.SIMPLE_PROMPT,
+            PostProcessor.migratePrompt("Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. Keep the original meaning and the original language: never translate. Return only the cleaned text.")
+        )
+        assertEquals(PostProcessor.SIMPLE_PROMPT, PostProcessor.migratePrompt("Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. When the speaker corrects themselves (for example \"at five, no wait, six\" or \"Tuesday, I mean Wednesday\"), keep only the correction: \"at six\", \"Wednesday\". When the speaker lists three or more items, steps or options, put each on its own line: numbered (1., 2., 3.) when the order matters or the speaker counts them, otherwise bulleted with \"- \". Keep everything else as ordinary sentences. Keep the original meaning and the original language: never translate. Return only the cleaned text."))
+        assertEquals(PostProcessor.SIMPLE_PROMPT, PostProcessor.migratePrompt("Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. The recognizer's own punctuation is often wrong: a sentence that asks something ends with a question mark, even a casual or trailing question such as \"anything else I'm missing\". When the speaker corrects themselves (for example \"at five, no wait, six\" or \"Tuesday, I mean Wednesday\"), keep only the correction: \"at six\", \"Wednesday\". When the speaker lists three or more items, steps or options, put each on its own line: numbered (1., 2., 3.) when the order matters or the speaker counts them, otherwise bulleted with \"- \". A list that is part of a sentence or a question stays in it, separated by commas. Keep everything else as ordinary sentences. Keep the original meaning and the original language: never translate. Return only the cleaned text."))
+        assertTrue("restarts a phrase" in PostProcessor.SIMPLE_PROMPT)
+        assertTrue("question mark" in PostProcessor.SIMPLE_PROMPT)
+        assertTrue("corrects themselves" in PostProcessor.SIMPLE_PROMPT)
+        assertTrue("numbered" in PostProcessor.SIMPLE_PROMPT && "bulleted" in PostProcessor.SIMPLE_PROMPT)
+        assertEquals("my own prompt", PostProcessor.migratePrompt("my own prompt"))
+        assertNull(PostProcessor.migratePrompt(null))
+        assertTrue("never translate" in PostProcessor.SIMPLE_PROMPT)
+        assertEquals(PostProcessor.SIMPLE_PROMPT, PostProcessor.DEFAULT_PROMPT)
+    }
 }
 
 /** Map-backed SharedPreferences that can be written, for prompt migration tests. */
