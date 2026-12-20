@@ -447,15 +447,16 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
         fallbackLevel: String? = null,
     ) {
         val model = target.model.removePrefix("models/")
+        val url = "${target.baseUrl}/models/$model:generateContent"
         val request = try {
             Request.Builder()
-                .url("${target.baseUrl}/models/$model:generateContent")
+                .url(url)
                 .auth(target)
                 .post(geminiRequestBody(text, prompt, model, tuned, thinkingLevel, fallbackLevel)
                     .toRequestBody("application/json".toMediaType()))
                 .build()
-        } catch (e: IllegalArgumentException) {
-            callback(Result(null, "Invalid model or API address: ${e.message}")); return
+        } catch (_: IllegalArgumentException) {
+            callback(Result(null, requestBuildError(url, "Invalid model or API address"))); return
         }
         client.enqueueText(request, handle,
             failed = { e -> callback(Result(null, networkError(e))) },
@@ -481,11 +482,16 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
         client: OkHttpClient, text: String, prompt: String, target: CloudTarget, tuned: Boolean,
         handle: Http.CallHandle?, callback: (Result) -> Unit,
     ) {
-        val request = Request.Builder()
-            .url("${target.baseUrl}/messages")
-            .auth(target)
-            .post(anthropicRequestBody(text, prompt, target.model, tuned).toRequestBody("application/json".toMediaType()))
-            .build()
+        val url = "${target.baseUrl}/messages"
+        val request = try {
+            Request.Builder()
+                .url(url)
+                .auth(target)
+                .post(anthropicRequestBody(text, prompt, target.model, tuned).toRequestBody("application/json".toMediaType()))
+                .build()
+        } catch (_: IllegalArgumentException) {
+            callback(Result(null, requestBuildError(url))); return
+        }
         client.enqueueText(request, handle,
             failed = { e -> callback(Result(null, networkError(e))) },
             received = { code, responseBody ->
@@ -503,14 +509,15 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
         client: OkHttpClient, text: String, prompt: String, target: CloudTarget, withTemperature: Boolean,
         handle: Http.CallHandle?, callback: (Result) -> Unit,
     ) {
+        val url = "${target.baseUrl}/chat/completions"
         val request = try {
             Request.Builder()
-                .url("${target.baseUrl}/chat/completions")
+                .url(url)
                 .auth(target)
                 .post(requestBody(text, prompt, target.model, withTemperature).toRequestBody("application/json".toMediaType()))
                 .build()
-        } catch (e: IllegalArgumentException) {
-            callback(Result(null, "Invalid API address: ${e.message}")); return
+        } catch (_: IllegalArgumentException) {
+            callback(Result(null, requestBuildError(url))); return
         }
 
         client.enqueueText(request, handle,

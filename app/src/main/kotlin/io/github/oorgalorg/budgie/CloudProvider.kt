@@ -1,6 +1,7 @@
 package io.github.oorgalorg.budgie
 
 import android.content.SharedPreferences
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 enum class CloudProvider(val label: String, val keyPref: String) {
     OPENAI("OpenAI", "api_key"),
@@ -191,8 +192,23 @@ fun SharedPreferences.cloudTarget(task: CloudTask): CloudTarget {
         ?.takeIf { it.isNotEmpty() } ?: task.defaultModel(provider)
     val baseUrl = if (provider == CloudProvider.CUSTOM) normalizeBaseUrl(getString(CUSTOM_BASE_URL_PREF, "").orEmpty())
         else defaultBaseUrl(provider)
-    return CloudTarget(provider, getString(provider.keyPref, "") ?: "", model, baseUrl)
+    return CloudTarget(provider, cleanApiKey(getString(provider.keyPref, "") ?: ""), model, baseUrl)
 }
+
+/**
+ * A stored API key as it can go into a request header: without whitespace and without anything
+ * outside printable ASCII. A key pasted with a newline, a zero-width space or a smart quote would
+ * otherwise make OkHttp's `header()` throw (its message ends with the header value).
+ */
+fun cleanApiKey(raw: String): String = raw.filter { it in '\u0021'..'\u007e' }
+
+/**
+ * What to tell the user when building a request to [url] threw `IllegalArgumentException`: the
+ * address doesn't parse ([addressMessage]), or else a header value was refused. Never the
+ * exception's own message: for a key header it ends with the key.
+ */
+fun requestBuildError(url: String, addressMessage: String = "Invalid API address"): String =
+    if (url.toHttpUrlOrNull() == null) addressMessage else "The API key contains invalid characters"
 
 /**
  * `Authorization: Bearer` only when there is a key; custom servers may run without one.

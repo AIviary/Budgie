@@ -56,8 +56,9 @@ object TranscriberClient {
                 CloudProvider.ANTHROPIC -> throw IllegalArgumentException("Anthropic doesn't transcribe audio")
                 CloudProvider.GEMINI -> throw IllegalArgumentException("Gemini does not transcribe audio")
             }
-        } catch (e: IllegalArgumentException) {
-            callback(Result(null, "Invalid API address: ${e.message}")); return
+        } catch (_: IllegalArgumentException) {
+            // Not the exception's message: for a refused key header it ends with the key.
+            callback(Result(null, requestBuildError(target.baseUrl))); return
         }
 
         val client = Http.client.newBuilder().callTimeout(callTimeoutForPcm(pcm.size), TimeUnit.MILLISECONDS).build()

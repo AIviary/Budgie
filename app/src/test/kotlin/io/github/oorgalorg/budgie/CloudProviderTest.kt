@@ -126,6 +126,30 @@ class CloudProviderTest {
         assertNull(request.header("x-api-key"))
     }
 
+    @Test fun `a stored key loses whitespace and characters a header can't carry`() {
+        assertEquals("sk-abc_123", cleanApiKey("sk-abc_123"))
+        assertEquals("sk-abc123", cleanApiKey("  sk-abc\n123\t\r\n"))
+        // Zero-width space, non-breaking space, smart quotes, a BOM and DEL.
+        assertEquals("sk-abc123", cleanApiKey("\uFEFF\u201Csk-abc\u200B123\u201D\u00A0\u007F"))
+        assertEquals("", cleanApiKey(" \n"))
+        assertEquals("!~", cleanApiKey("!~"))
+
+        val prefs = FakePrefs("post_processing_provider" to "anthropic", "anthropic_api_key" to "sk-ant-\u200Bkey\n")
+        val target = prefs.postProcessingTarget()
+        assertEquals("sk-ant-key", target.apiKey)
+        // OkHttp accepts the cleaned key; the stored one would throw here.
+        val request = okhttp3.Request.Builder().url("https://api.anthropic.com/v1/messages").auth(target).build()
+        assertEquals("sk-ant-key", request.header("x-api-key"))
+        assertNotNull(FakePrefs("api_key" to " \u200B").transcriptionTarget().missingSetup)
+    }
+
+    @Test fun `a request that can't be built names the address or the key, never the key itself`() {
+        assertEquals("Invalid API address", requestBuildError("ftp://example.com/v1/messages"))
+        assertEquals("Invalid API address", requestBuildError("/chat/completions"))
+        assertEquals("Invalid model or API address", requestBuildError("https://exa mple.com/v1", "Invalid model or API address"))
+        assertEquals("The API key contains invalid characters", requestBuildError("https://api.anthropic.com/v1/messages"))
+    }
+
     @Test fun `api error message`() {
         assertEquals("Bad key", apiErrorMessage(401, """{"error":{"message":"Bad key"}}"""))
         assertEquals(
