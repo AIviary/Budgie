@@ -157,6 +157,7 @@ class MainActivity : SettingsScreen() {
             promptContainer = vertical(0).apply {
                 addView(providerRow(CloudTask.POST_PROCESSING, "Cleanup and translation provider"))
                 addView(modelRow(CloudTask.POST_PROCESSING, "Cleanup and translation model"))
+                addView(geminiThinkingRow())
                 val promptRow = navRow(
                     "Cleanup prompt", "", CleanupPromptsActivity::class.java, R.drawable.ic_sym_edit_note,
                 )

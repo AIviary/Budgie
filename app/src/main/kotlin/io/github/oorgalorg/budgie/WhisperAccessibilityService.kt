@@ -64,6 +64,7 @@ import io.github.oorgalorg.budgie.Prefs.cancelOnScreenOff
 import io.github.oorgalorg.budgie.Prefs.cleanAudio
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
 import io.github.oorgalorg.budgie.Prefs.edgeGlow
+import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
 import io.github.oorgalorg.budgie.Prefs.haptics
 import io.github.oorgalorg.budgie.Prefs.idleReleaseMinutes
 import io.github.oorgalorg.budgie.Prefs.keepScreenOn
@@ -2151,7 +2152,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         startPolishing(sessionId)
         setPending(sessionId, RetryPayload.Text(text))
         val handle = startNetworkStep(sessionId, cleanupDeadline(target, text))
-        PostProcessor.process(text, currentCleanupPrompt(), target, handle) { result ->
+        PostProcessor.process(
+            text, currentCleanupPrompt(), target, handle, prefs().geminiThinkingLevel(),
+        ) { result ->
             if (!isSessionActive(sessionId)) return@process
             if (result.text != null && result.text.isNotBlank()) {
                 // The model may still respell a term; the list wins.
@@ -2179,7 +2182,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         startPolishing(sessionId)
         setPending(sessionId, RetryPayload.Text(text))
         val handle = startNetworkStep(sessionId, cleanupDeadline(target, text))
-        PostProcessor.process(text, prompt, target, handle) { result ->
+        PostProcessor.process(text, prompt, target, handle, prefs().geminiThinkingLevel()) { result ->
             if (!isSessionActive(sessionId)) return@process
             if (result.text != null && result.text.isNotBlank()) {
                 deliver(result.text, sessionId)

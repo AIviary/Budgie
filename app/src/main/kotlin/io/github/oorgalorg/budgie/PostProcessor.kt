@@ -257,29 +257,85 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
     /** Output token limit for long dictation cleanup. */
     const val GEMINI_MAX_OUTPUT_TOKENS = 4096
 
+    /** Thinking levels from lowest to highest. */
+    private val GEMINI_LEVELS_ALL = listOf("MINIMAL", "LOW", "MEDIUM", "HIGH")
+    private val GEMINI_LEVELS_NO_MINIMAL = listOf("LOW", "MEDIUM", "HIGH")
+    private val GEMMA_LEVELS = listOf("MINIMAL", "HIGH")
+
+    /** Drop a `models/` prefix and extra suffixes so model IDs compare as plain names. */
+    fun geminiModelId(model: String): String =
+        model.lowercase().removePrefix("models/").substringBefore(':').trim()
+
     /**
-     * Return low-latency thinking settings for a Gemini model, or null to keep the default.
-     * Gemini 3 non-pro models use MINIMAL; Gemini 3 pro models use LOW; Gemini 2.5 non-pro
-     * models set thinkingBudget to 0. Gemma 4 uses MINIMAL, which turns thinking off.
+     * Levels this model accepts, lowest first. An empty list means Budgie omits
+     * thinkingLevel (unknown family, or Gemini 2.5 which uses thinkingBudget).
      */
-    fun geminiThinkingConfig(model: String): JSONObject? {
-        val lower = model.lowercase().removePrefix("models/")
+    fun geminiThinkingLevels(model: String): List<String> {
+        val id = geminiModelId(model)
         return when {
-            lower.startsWith("gemini-3") ->
-                JSONObject().put("thinkingLevel", if ("pro" in lower) "LOW" else "MINIMAL")
-            lower.startsWith("gemma-") ->
-                JSONObject().put("thinkingLevel", "MINIMAL")
-            lower.startsWith("gemini-2.5") && "pro" !in lower ->
-                JSONObject().put("thinkingBudget", 0)
-            else -> null
+            id == "gemini-3.1-flash-lite" || id == "gemini-3.5-flash-lite" -> GEMINI_LEVELS_ALL
+            id == "gemini-3.8-flash" -> GEMINI_LEVELS_NO_MINIMAL
+            id == "gemma-4-26b-a4b-it" || id == "gemma-4-31b-it" -> GEMMA_LEVELS
+            id.startsWith("gemma-") -> GEMMA_LEVELS
+            // Gemini 3.7 and 3.8 Flash reject MINIMAL. Their lowest accepted level is LOW.
+            id.startsWith("gemini-3.7") || id.startsWith("gemini-3.8") -> GEMINI_LEVELS_NO_MINIMAL
+            id.startsWith("gemini-3.1-pro") -> GEMINI_LEVELS_NO_MINIMAL
+            id.startsWith("gemini-3") && "pro" in id -> listOf("LOW", "HIGH")
+            id.startsWith("gemini-3") -> GEMINI_LEVELS_ALL
+            else -> emptyList()
         }
+    }
+
+    /**
+     * Use [requested] when the model accepts it. Otherwise use the lowest accepted level.
+     * Return null when the model has no thinkingLevel list.
+     */
+    fun resolveGeminiThinkingLevel(model: String, requested: String?): String? {
+        val levels = geminiThinkingLevels(model)
+        if (levels.isEmpty()) return null
+        val wanted = requested?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+        return if (wanted != null && wanted in levels) wanted else levels.first()
+    }
+
+    /** Label for a thinking level. Gemma MINIMAL turns thinking off. */
+    fun geminiThinkingLabel(level: String, model: String): String {
+        val name = level.trim().uppercase()
+        val word = when (name) {
+            "MINIMAL" -> "Minimal"
+            "LOW" -> "Low"
+            "MEDIUM" -> "Medium"
+            "HIGH" -> "High"
+            else -> name.lowercase().replaceFirstChar { it.titlecase() }
+        }
+        return if (name == "MINIMAL" && geminiModelId(model).startsWith("gemma-"))
+            "$word (thinking off)"
+        else word
+    }
+
+    /**
+     * Return thinking settings for a Gemini model, or null to keep the default.
+     * [requested] is the user setting. An empty setting uses the lowest level the
+     * model accepts. Gemini 3.8 Flash does not accept MINIMAL, so its lowest is LOW.
+     * Gemini 2.5 non-pro models set thinkingBudget to 0. An unknown family omits
+     * thinkingConfig.
+     */
+    fun geminiThinkingConfig(model: String, requested: String? = null): JSONObject? {
+        resolveGeminiThinkingLevel(model, requested)?.let {
+            return JSONObject().put("thinkingLevel", it)
+        }
+        val id = geminiModelId(model)
+        return if (id.startsWith("gemini-2.5") && "pro" !in id)
+            JSONObject().put("thinkingBudget", 0)
+        else null
     }
 
     /**
      * Build a Gemini generateContent request body. Omit temperature so Gemini 3 models keep
      * their default of 1.0. Set [tuned] to false to omit thinkingConfig after a 400 error.
      */
-    fun geminiRequestBody(text: String, prompt: String, model: String, tuned: Boolean = true): String =
+    fun geminiRequestBody(
+        text: String, prompt: String, model: String, tuned: Boolean = true, thinkingLevel: String? = null,
+    ): String =
         JSONObject().apply {
             put("systemInstruction", JSONObject().put(
                 "parts", JSONArray().put(JSONObject().put("text", "$TRANSCRIPT_NOTE\n\n$prompt"))
@@ -290,7 +346,7 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
             }))
             put("generationConfig", JSONObject().apply {
                 put("maxOutputTokens", GEMINI_MAX_OUTPUT_TOKENS)
-                if (tuned) geminiThinkingConfig(model)?.let { put("thinkingConfig", it) }
+                if (tuned) geminiThinkingConfig(model, thinkingLevel)?.let { put("thinkingConfig", it) }
             })
         }.toString()
 
@@ -343,28 +399,32 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
      * Google Gemini generateContent API, or OpenAI chat completions.
      */
     fun process(
-        text: String, prompt: String, target: CloudTarget, handle: Http.CallHandle? = null, callback: (Result) -> Unit,
+        text: String, prompt: String, target: CloudTarget, handle: Http.CallHandle? = null,
+        geminiThinkingLevel: String? = null, callback: (Result) -> Unit,
     ) {
         val client = callTimeoutMs(target, text)?.let {
             Http.client.newBuilder().callTimeout(it, java.util.concurrent.TimeUnit.MILLISECONDS).build()
         } ?: Http.client
         when (target.provider) {
             CloudProvider.ANTHROPIC -> sendAnthropic(client, text, prompt, target, tuned = true, handle, callback)
-            CloudProvider.GEMINI -> sendGemini(client, text, prompt, target, tuned = true, handle, callback)
+            CloudProvider.GEMINI -> sendGemini(
+                client, text, prompt, target, tuned = true, handle, geminiThinkingLevel, callback,
+            )
             else -> send(client, text, prompt, target, withTemperature = true, handle, callback)
         }
     }
 
     private fun sendGemini(
         client: OkHttpClient, text: String, prompt: String, target: CloudTarget, tuned: Boolean,
-        handle: Http.CallHandle?, callback: (Result) -> Unit,
+        handle: Http.CallHandle?, thinkingLevel: String?, callback: (Result) -> Unit,
     ) {
         val model = target.model.removePrefix("models/")
         val request = try {
             Request.Builder()
                 .url("${target.baseUrl}/models/$model:generateContent")
                 .auth(target)
-                .post(geminiRequestBody(text, prompt, model, tuned).toRequestBody("application/json".toMediaType()))
+                .post(geminiRequestBody(text, prompt, model, tuned, thinkingLevel)
+                    .toRequestBody("application/json".toMediaType()))
                 .build()
         } catch (e: IllegalArgumentException) {
             callback(Result(null, "Invalid model or API address: ${e.message}")); return
@@ -375,7 +435,7 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
                 when {
                     code in 200..299 -> callback(parseGeminiResponse(responseBody))
                     tuned && rejectsTuning(code, responseBody) ->
-                        sendGemini(client, text, prompt, target, tuned = false, handle, callback)
+                        sendGemini(client, text, prompt, target, tuned = false, handle, thinkingLevel, callback)
                     else -> callback(Result(null, apiErrorMessage(code, responseBody), code))
                 }
             },

@@ -23,6 +23,7 @@ class TranslationSettingsActivity : SettingsScreen() {
             addView(sectionHeader("Translation service"))
             addView(providerRow(CloudTask.POST_PROCESSING, "Cleanup and translation provider"))
             addView(modelRow(CloudTask.POST_PROCESSING, "Cleanup and translation model"))
+            addView(geminiThinkingRow())
             addView(note(
                 "These rows change the same service as AI cleanup. Google Gemini, Claude and the other " +
                     "providers clean up and translate with the model you pick here. Add the API key " +

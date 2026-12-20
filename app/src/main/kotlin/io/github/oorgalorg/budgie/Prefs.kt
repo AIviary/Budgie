@@ -80,6 +80,12 @@ object Prefs {
         "zh" to "Chinese", "ja" to "Japanese", "ko" to "Korean",
     )
 
+    /**
+     * Gemini thinking level: MINIMAL, LOW, MEDIUM or HIGH. Empty or unset uses the
+     * lowest level the selected model accepts.
+     */
+    const val GEMINI_THINKING_LEVEL = "gemini_thinking_level"
+
     /** When dictations are cleaned up by a chat model: "never", "always", or "hold" (only when the button is held). */
     const val CLEANUP_MODE = "cleanup_mode"
     const val CLEANUP_NEVER = "never"
@@ -89,6 +95,10 @@ object Prefs {
     /** Older versions stored an on/off switch in `use_post_processing`: on becomes "always", off "hold". */
     fun SharedPreferences.cleanupMode(): String = getString(CLEANUP_MODE, null)
         ?: if (getBoolean("use_post_processing", false)) CLEANUP_ALWAYS else CLEANUP_HOLD
+
+    /** Stored Gemini thinking level, or null to use the lowest level the model accepts. */
+    fun SharedPreferences.geminiThinkingLevel(): String? =
+        getString(GEMINI_THINKING_LEVEL, null)?.trim()?.takeIf { it.isNotEmpty() }?.uppercase()
 
     val CLEANUP_CHOICES = listOf(
         CLEANUP_HOLD to "Only when I hold the button",

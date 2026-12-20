@@ -177,6 +177,12 @@ class PostProcessorTest {
         val pro = JSONObject(PostProcessor.geminiRequestBody("x", "p", "models/gemini-3.1-pro-preview"))
         assertEquals("LOW", pro.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
 
+        val lite31 = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-3.1-flash-lite"))
+        assertEquals("MINIMAL", lite31.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
+
+        val flash38 = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-3.8-flash"))
+        assertEquals("LOW", flash38.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
+
         val flash25 = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-2.5-flash"))
         assertEquals(0, flash25.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getInt("thinkingBudget"))
 
@@ -191,6 +197,49 @@ class PostProcessorTest {
 
         val plain = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-3.5-flash-lite", tuned = false))
         assertFalse(plain.getJSONObject("generationConfig").has("thinkingConfig"))
+    }
+
+    @Test
+    fun geminiThinkingLevels() {
+        assertEquals(
+            listOf("MINIMAL", "LOW", "MEDIUM", "HIGH"),
+            PostProcessor.geminiThinkingLevels("gemini-3.1-flash-lite"),
+        )
+        assertEquals(
+            listOf("MINIMAL", "LOW", "MEDIUM", "HIGH"),
+            PostProcessor.geminiThinkingLevels("gemini-3.5-flash-lite"),
+        )
+        assertEquals(listOf("LOW", "MEDIUM", "HIGH"), PostProcessor.geminiThinkingLevels("gemini-3.8-flash"))
+        assertEquals(listOf("MINIMAL", "HIGH"), PostProcessor.geminiThinkingLevels("gemma-4-26b-a4b-it"))
+        assertEquals(listOf("MINIMAL", "HIGH"), PostProcessor.geminiThinkingLevels("gemma-4-31b-it"))
+        assertEquals(emptyList<String>(), PostProcessor.geminiThinkingLevels("gemini-2.0-flash"))
+        assertEquals("MINIMAL", PostProcessor.resolveGeminiThinkingLevel("gemini-3.1-flash-lite", null))
+        assertEquals("LOW", PostProcessor.resolveGeminiThinkingLevel("gemini-3.8-flash", null))
+        assertEquals("LOW", PostProcessor.resolveGeminiThinkingLevel("gemini-3.8-flash", "MINIMAL"))
+        assertEquals("HIGH", PostProcessor.resolveGeminiThinkingLevel("gemini-3.1-flash-lite", "high"))
+        assertEquals("MINIMAL", PostProcessor.resolveGeminiThinkingLevel("gemma-4-31b-it", "MEDIUM"))
+        assertNull(PostProcessor.resolveGeminiThinkingLevel("custom-chat", "LOW"))
+    }
+
+    @Test
+    fun geminiThinkingRequestUsesTheSetting() {
+        val high = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-3.1-flash-lite", thinkingLevel = "HIGH"))
+        assertEquals("HIGH", high.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
+
+        val rejected = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-3.8-flash", thinkingLevel = "MINIMAL"))
+        assertEquals("LOW", rejected.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
+
+        val gemmaHigh = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemma-4-26b-a4b-it", thinkingLevel = "HIGH"))
+        assertEquals("HIGH", gemmaHigh.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
+
+        val unknown = JSONObject(PostProcessor.geminiRequestBody("x", "p", "custom-chat", thinkingLevel = "LOW"))
+        assertFalse(unknown.getJSONObject("generationConfig").has("thinkingConfig"))
+
+        val typed = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-3.4-flash"))
+        assertEquals("MINIMAL", typed.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
+
+        val typed38 = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-3.8-flash-preview"))
+        assertEquals("LOW", typed38.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
     }
 
     @Test

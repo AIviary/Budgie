@@ -37,6 +37,7 @@ import androidx.core.view.doOnLayout
 import androidx.core.view.doOnNextLayout
 import androidx.core.widget.NestedScrollView
 import androidx.core.widget.doAfterTextChanged
+import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
 import com.google.android.material.R as MR
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.CollapsingToolbarLayout
@@ -366,6 +367,49 @@ abstract class SettingsScreen : AppCompatActivity() {
             val sub = row.subtitle()
             onRefresh { sub.visibility = View.VISIBLE; sub.text = prefs().cloudTarget(task).model }
         }
+
+    /**
+     * Gemini thinking level. The row shows only when Gemini is the cleanup and
+     * translation provider and the selected model lists thinking levels. The dialog
+     * offers only the levels that model accepts.
+     */
+    protected fun geminiThinkingRow(): LinearLayout {
+        val title = "Gemini thinking"
+        val row = settingsRow(title, "", icon = R.drawable.ic_sym_auto_awesome) {
+            val target = prefs().postProcessingTarget()
+            val levels = PostProcessor.geminiThinkingLevels(target.model)
+            if (target.provider != CloudProvider.GEMINI || levels.isEmpty()) return@settingsRow
+            val options = levels.map { it to PostProcessor.geminiThinkingLabel(it, target.model) }
+            val current = PostProcessor.resolveGeminiThinkingLevel(
+                target.model, prefs().geminiThinkingLevel(),
+            )
+            val index = options.indexOfFirst { it.first == current }
+            MaterialAlertDialogBuilder(this)
+                .setTitle(title)
+                .setSingleChoiceItems(options.map { it.second }.toTypedArray(), index) { dialog, which ->
+                    prefs().edit { putString(Prefs.GEMINI_THINKING_LEVEL, options[which].first) }
+                    dialog.dismiss()
+                    refresh()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+        val sub = row.subtitle()
+        onRefresh {
+            val target = prefs().postProcessingTarget()
+            val levels = PostProcessor.geminiThinkingLevels(target.model)
+            val show = target.provider == CloudProvider.GEMINI && levels.isNotEmpty()
+            row.visibility = if (show) View.VISIBLE else View.GONE
+            if (show) {
+                val level = PostProcessor.resolveGeminiThinkingLevel(
+                    target.model, prefs().geminiThinkingLevel(),
+                ).orEmpty()
+                sub.text = PostProcessor.geminiThinkingLabel(level, target.model)
+                sub.visibility = View.VISIBLE
+            }
+        }
+        return row
+    }
 
     /**
      * Free-text model ID with a filterable list: presets first, replaced by the provider's live

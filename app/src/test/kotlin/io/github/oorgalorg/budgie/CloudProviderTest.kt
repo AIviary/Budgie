@@ -1,6 +1,7 @@
 package io.github.oorgalorg.budgie
 
 import android.content.SharedPreferences
+import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -11,6 +12,7 @@ class CloudProviderTest {
         val prefs = FakePrefs()
         assertEquals(CloudTarget(CloudProvider.OPENAI, "", "gpt-4o-mini-transcribe"), prefs.transcriptionTarget())
         assertEquals(CloudTarget(CloudProvider.OPENAI, "", "gpt-4o-mini"), prefs.postProcessingTarget())
+        assertNull(prefs.geminiThinkingLevel())
     }
 
     @Test fun `each task has its own provider, key and model`() {
@@ -31,6 +33,12 @@ class CloudProviderTest {
     @Test fun `blank model falls back to default`() {
         val prefs = FakePrefs("openai_transcription_model" to "  ")
         assertEquals("gpt-4o-mini-transcribe", prefs.transcriptionTarget().model)
+    }
+
+    @Test fun `gemini thinking level pref is uppercase or unset`() {
+        assertNull(FakePrefs().geminiThinkingLevel())
+        assertNull(FakePrefs(Prefs.GEMINI_THINKING_LEVEL to "  ").geminiThinkingLevel())
+        assertEquals("LOW", FakePrefs(Prefs.GEMINI_THINKING_LEVEL to "low").geminiThinkingLevel())
     }
 
     @Test fun `every provider has a default among its presets`() {
