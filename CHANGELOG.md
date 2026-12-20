@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## Unreleased
 
+### Added
+- **Skip AI cleanup on the arc**: when cleanup is Always, hold the button and slide onto **off** to transcribe that dictation without cleanup. The button turns red and a short note says cleanup is off. The saved mode stays Always. The next dictation uses cleanup again. Hold and Never do not show the chip. A language, **+**, and **⚙** stay on the arc. A language still translates.
+
 ### Changed
 - OpenAI, OpenRouter and custom servers now get the transcript wrapped the same way as Claude and Gemini, with the note that it is text to work on, so a dictated instruction is not carried out. The Dev prompt's shell-command rule works the same on every provider.
 - A model you download is selected and loaded when its download finishes, also when you have left the app. The setup assistant keeps your current model in use until the new one is installed.

@@ -73,6 +73,7 @@ The status card at the top names what is still missing. When it says **Ready**, 
 |---|---|
 | Tap | Record. Tap again to stop. The button is red while you record. |
 | Hold | Record with AI cleanup. The button is purple. |
+| Hold, then slide onto **off** | Skip AI cleanup for this dictation. Cleanup must be Always. The button turns red. The next dictation uses Always again. |
 | Hold, then slide onto a language | Dictate and translate. The button shows the language code, for example **ES**. |
 | Orange button | Transcription failed. Tap to retry. Tap **✕** to discard. |
 | Hold while it transcribes | Stop waiting. The recording or transcript stays for a retry. |
@@ -156,7 +157,7 @@ Hold the button for cleanup (default). You can set cleanup to always or never.
 
 If cleanup fails or exceeds 8 s plus 1 s per 100 characters, Budgie inserts the raw text. Custom servers keep their own timeouts.
 
-**Translation:** pick up to 6 languages under **AI cleanup → Translation**. The main screen and the Translation screen both pick the cleanup and translation provider and model, including Gemini. A change on one screen changes the other. Hold the button until the ring is full, then slide onto a language. The cleanup and translation model translates. A cleanup and translation key is enough even if cleanup is **Never**. Letting go on **+** or **⚙** drops the recording and opens languages or settings.
+**Translation:** pick up to 6 languages under **AI cleanup → Translation**. The main screen and the Translation screen both pick the cleanup and translation provider and model, including Gemini. A change on one screen changes the other. Hold the button until the ring is full, then slide onto a language. The cleanup and translation model translates. A cleanup and translation key is enough even if cleanup is **Never**. When cleanup is **Always**, the arc also shows **off**. Slide onto **off** to skip cleanup for that dictation. The next dictation uses Always again. Letting go on **+** or **⚙** drops the recording and opens languages or settings.
 
 Without a cleanup and translation provider, only English is offered. An installed Whisper Base or Small translates that dictation offline. Whisper Small is more accurate than Base.
 

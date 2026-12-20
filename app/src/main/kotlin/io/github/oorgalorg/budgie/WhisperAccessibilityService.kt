@@ -365,13 +365,6 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Target language of the current dictation (and its retry), picked on the arc; null = no translation. */
     @Volatile private var translateTo: String? = null
 
-    /** What a chip on the arc does. */
-    private sealed class ArcChoice {
-        data class Language(val code: String) : ArcChoice()
-        object AddLanguage : ArcChoice()
-        object Settings : ArcChoice()
-    }
-
     private var radialMenu: RadialMenuView? = null
     private var radialParams: WindowManager.LayoutParams? = null
     private var arcChoices: List<ArcChoice> = emptyList()
@@ -1628,8 +1621,8 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /**
      * Holding the button starts a dictation with AI cleanup (unless cleanup is set to "never") and
-     * opens the arc: sliding the thumb onto a language translates the dictation, "+" and the gear
-     * open the settings.
+     * opens the arc: sliding the thumb onto a language translates the dictation. When cleanup is
+     * Always, "off" skips cleanup for this dictation. "+" and the gear open the settings.
      */
     private fun onLongPress() {
         when (dictation) {
@@ -1704,14 +1697,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         val aiConfigured = prefs().postProcessingTarget().isConfigured
         val languages = Translation.arcLanguages(prefs().translationLanguages(), prefs().language())
             .filter { aiConfigured || it == "en" }
-        arcChoices = languages.map { ArcChoice.Language(it) } + ArcChoice.AddLanguage + ArcChoice.Settings
-        menu.labels = arcChoices.map {
-            when (it) {
-                is ArcChoice.Language -> it.code.uppercase()
-                ArcChoice.AddLanguage -> "+"
-                ArcChoice.Settings -> "⚙"
-            }
-        }
+        val skipCleanup = RadialMenu.skipCleanupOnArc(prefs().cleanupMode())
+        arcChoices = RadialMenu.choices(languages, skipCleanup)
+        menu.labels = arcChoices.map(RadialMenu::chipLabel)
         val bubble = layoutParams ?: return
         val safe = safeArea
         val cy = bubble.y + (BUTTON_WINDOW_DP * dp) / 2
@@ -1757,9 +1745,21 @@ class WhisperAccessibilityService : AccessibilityService() {
         when (choice) {
             null -> if (cleanupThisDictation && dictation.recording) showFeedback("Recording with AI cleanup", 1500)
             is ArcChoice.Language -> pickTranslation(choice.code)
+            ArcChoice.SkipCleanup -> skipCleanupThisDictation()
             ArcChoice.AddLanguage -> openSettings(TranslationSettingsActivity::class.java)
             ArcChoice.Settings -> openSettings(MainActivity::class.java)
         }
+    }
+
+    /**
+     * Skip AI cleanup for this dictation only. The saved cleanup mode stays Always, so the next
+     * dictation uses cleanup again. A language chip still translates, with or without cleanup.
+     */
+    private fun skipCleanupThisDictation() {
+        if (!dictation.recording) return
+        cleanupThisDictation = false
+        applyAppearance()
+        showFeedback("Recording without AI cleanup", 1500)
     }
 
     private fun pickTranslation(code: String) {
