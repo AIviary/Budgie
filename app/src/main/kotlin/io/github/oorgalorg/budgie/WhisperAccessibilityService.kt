@@ -2534,7 +2534,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             // Before the keyboard commit, which only knows the editor's input type: an app can
             // flag a field as a password for accessibility and still report a plain text type.
             if (now != null && isPasswordNode(now)) return InsertResult.PASSWORD
-            if (commitViaInputMethod(text)) return InsertResult.COMMITTED
+            // A missing focused node cannot prove the field is not a password. Skip the commit.
+            if (mayCommitViaInputMethod(now != null) && commitViaInputMethod(text)) return InsertResult.COMMITTED
 
             // Reuse the node from this insert() call. Do not write with targetField from dictation start.
             val walked = now == null
@@ -2725,3 +2726,9 @@ internal fun shouldTrimModels(level: Int): Boolean =
 /** Use the node already fetched in this insert. Walk windows only when that fetch found none. */
 internal fun <T> reuseFocusedField(focused: T?, find: () -> List<T>): List<T> =
     if (focused != null) listOf(focused) else find()
+
+/**
+ * The keyboard commit cannot read the accessibility password flag. Allow it only when
+ * the focused node was found, so that flag was checked.
+ */
+internal fun mayCommitViaInputMethod(focusedNodeFound: Boolean): Boolean = focusedNodeFound

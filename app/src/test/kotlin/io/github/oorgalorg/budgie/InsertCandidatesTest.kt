@@ -24,4 +24,9 @@ class InsertCandidatesTest {
         assertEquals(listOf("found"), targets)
         assertTrue(walked)
     }
+
+    @Test fun `a missing focused node does not allow the keyboard commit`() {
+        assertTrue(mayCommitViaInputMethod(true))
+        assertFalse(mayCommitViaInputMethod(false))
+    }
 }
