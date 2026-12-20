@@ -1233,12 +1233,17 @@ class WhisperAccessibilityService : AccessibilityService() {
         val params = layoutParams ?: return
         val onlyWhileTyping = prefs().overlayKeyboardOnly()
         val busy = dictation.overlayBusy
-        val locked = !busy && isLocked()
+        // With the input-method hooks (Android 13+) the typing state is in memory, and the keyguard
+        // is an IPC: it is asked only when the button would show otherwise. Before 13 the typing
+        // check asks the foreground app, so there the keyguard still goes first.
+        val hooks = onlyWhileTyping && typing.hooksActive
+        val typingByHooks = hooks && !busy && isTyping()
+        val locked = !busy && (!hooks || typingByHooks) && isLocked()
         val show = shouldShowButton(
             onlyWhileTyping = onlyWhileTyping,
             busy = busy,
             locked = locked,
-            typing = !busy && !locked && onlyWhileTyping && isTyping(),
+            typing = if (hooks) typingByHooks && !locked else !busy && !locked && onlyWhileTyping && isTyping(),
         )
         if (show) {
             handler.removeCallbacks(hideAfterGrace)
