@@ -154,7 +154,7 @@ enum class CloudTask(
             CloudProvider.OPENAI to "gpt-4o-mini",
             CloudProvider.OPENROUTER to "openai/gpt-4o-mini",
             CloudProvider.ANTHROPIC to "claude-haiku-5-5",
-            CloudProvider.GEMINI to "gemini-3.5-flash-lite",
+            CloudProvider.GEMINI to "gemini-3.1-flash-lite",
             CloudProvider.CUSTOM to "gpt-4o-mini",
         ),
         presets = mapOf(
@@ -165,7 +165,13 @@ enum class CloudTask(
                 "google/gemini-2.5-flash-lite",
             ),
             CloudProvider.ANTHROPIC to listOf("claude-haiku-5-5", "claude-sonnet-5-5"),
-            CloudProvider.GEMINI to listOf("gemini-3.5-flash-lite", "gemini-3.8-flash"),
+            CloudProvider.GEMINI to listOf(
+                "gemini-3.1-flash-lite",
+                "gemini-3.5-flash-lite",
+                "gemini-3.8-flash",
+                "gemma-4-26b-a4b-it",
+                "gemma-4-31b-it",
+            ),
             CloudProvider.CUSTOM to listOf("gpt-4o-mini"),
         ),
     );

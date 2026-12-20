@@ -112,6 +112,27 @@ class CleanupPromptsTest {
         assertEquals(PostProcessor.DEV_PROMPT, CleanupPrompts.selectedText(prefs))
     }
 
+    @Test fun `built-in prompt text and copy names`() {
+        assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.builtinText(CleanupPrompts.SIMPLE))
+        assertEquals(PostProcessor.DEV_PROMPT, CleanupPrompts.builtinText(CleanupPrompts.DEV))
+        assertNull(CleanupPrompts.builtinText("custom"))
+        assertTrue(CleanupPrompts.isBuiltin(CleanupPrompts.SIMPLE))
+        assertFalse(CleanupPrompts.isBuiltin("p1"))
+        assertEquals("Simple cleanup copy", CleanupPrompts.copyName(CleanupPrompts.SIMPLE, emptyList()))
+        val taken = listOf(SavedCleanupPrompt("p1", "Simple cleanup copy", "Hi."))
+        assertEquals("Simple cleanup copy 2", CleanupPrompts.copyName(CleanupPrompts.SIMPLE, taken))
+    }
+
+    @Test fun `saving a copied built-in prompt selects the custom prompt`() {
+        val prefs = MutablePrefs()
+        CleanupPrompts.migratePrefs(prefs)
+        val copied = SavedCleanupPrompt("copy", "Simple cleanup copy", PostProcessor.SIMPLE_PROMPT)
+        CleanupPrompts.upsert(prefs, copied)
+        assertEquals("copy", prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
+        assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.selectedText(prefs))
+        assertEquals("Simple cleanup copy", CleanupPrompts.load(prefs).selectedName())
+    }
+
     @Test fun `migratePrefs keeps an old custom prompt from the string keys`() {
         val prefs = MutablePrefs(
             Prefs.POST_PROCESSING_PROMPT to "Use short sentences.",

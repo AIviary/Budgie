@@ -9,9 +9,12 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ### Added
 - **Saved cleanup prompts** (*AI cleanup → Cleanup prompt*): keep several custom prompts, give each a name, and pick Simple, Dev, or one of yours from a list. An old custom prompt is kept as a saved prompt.
+- **Read and copy a built-in cleanup prompt** (*AI cleanup → Cleanup prompt*): open Simple or Dev to read the full text. Copy puts that text in a custom prompt so you can edit it. Save then uses the custom prompt.
 - **Vocabulary list** (*Transcription → Vocabulary*): add a word with its correct spelling and one or more heard spellings, without typing the old `Term = heard1, heard2` line. The list can be filtered. **Edit as text** still opens the whole list for paste. Editing one word keeps comment lines and any entries past the 500-word runtime cap.
+- **Gemini 3.1 Flash Lite and Gemma 4**: the Gemini model list includes `gemini-3.1-flash-lite`, `gemma-4-26b-a4b-it` (Gemma 4 26B A4B) and `gemma-4-31b-it` (Gemma 4 31B). These are the Gemma chat models that the Gemini API hosts.
 
 ### Changed
+- The default Gemini model for cleanup and translation is `gemini-3.1-flash-lite`. A saved model stays as it is. The picker still offers `gemini-3.5-flash-lite` and `gemini-3.8-flash`.
 - A fresh install stores the CPU thread count as half the cores, at least 1 and at most 4. An existing install that never stored a thread count keeps the older default of 4, or fewer on phones with fewer cores.
 - Advanced defaults change for a setting that was never stored: the model loads at the first dictation, and local models transcribe while you speak. Free the model when the screen turns off stays off. A stored choice stays as it is.
 - The idle timer always counts sleep time. Budgie frees the model when the phone next wakes, and it does not wake the phone for this. The setting for how idle time is counted is gone. A stored choice for that setting is ignored.

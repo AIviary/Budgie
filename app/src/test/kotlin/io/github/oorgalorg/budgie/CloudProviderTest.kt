@@ -79,12 +79,32 @@ class CloudProviderTest {
             CloudTarget(
                 CloudProvider.GEMINI,
                 "AIza-test-1",
-                "gemini-3.5-flash-lite",
+                "gemini-3.1-flash-lite",
                 "https://generativelanguage.googleapis.com/v1beta",
             ),
             prefs.postProcessingTarget()
         )
         assertTrue(prefs.postProcessingTarget().isConfigured)
+    }
+
+    @Test fun `Gemini presets include Flash Lite and both Gemma chat models`() {
+        assertEquals("gemini-3.1-flash-lite", CloudTask.POST_PROCESSING.defaultModel(CloudProvider.GEMINI))
+        assertEquals(
+            listOf(
+                "gemini-3.1-flash-lite",
+                "gemini-3.5-flash-lite",
+                "gemini-3.8-flash",
+                "gemma-4-26b-a4b-it",
+                "gemma-4-31b-it",
+            ),
+            CloudTask.POST_PROCESSING.presets(CloudProvider.GEMINI),
+        )
+        val saved = FakePrefs(
+            "post_processing_provider" to "gemini",
+            "gemini_api_key" to "AIza-test-1",
+            "gemini_post_processing_model" to "gemini-3.5-flash-lite",
+        )
+        assertEquals("gemini-3.5-flash-lite", saved.postProcessingTarget().model)
     }
 
     @Test fun `Gemini sends its key as x-goog-api-key`() {

@@ -260,13 +260,15 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
     /**
      * Return low-latency thinking settings for a Gemini model, or null to keep the default.
      * Gemini 3 non-pro models use MINIMAL; Gemini 3 pro models use LOW; Gemini 2.5 non-pro
-     * models set thinkingBudget to 0.
+     * models set thinkingBudget to 0. Gemma 4 uses MINIMAL, which turns thinking off.
      */
     fun geminiThinkingConfig(model: String): JSONObject? {
         val lower = model.lowercase().removePrefix("models/")
         return when {
             lower.startsWith("gemini-3") ->
                 JSONObject().put("thinkingLevel", if ("pro" in lower) "LOW" else "MINIMAL")
+            lower.startsWith("gemma-") ->
+                JSONObject().put("thinkingLevel", "MINIMAL")
             lower.startsWith("gemini-2.5") && "pro" !in lower ->
                 JSONObject().put("thinkingBudget", 0)
             else -> null

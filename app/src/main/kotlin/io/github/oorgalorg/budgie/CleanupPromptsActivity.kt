@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.widget.NestedScrollView
 import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -23,7 +25,7 @@ class CleanupPromptsActivity : SettingsScreen() {
         setScreen("Cleanup prompts", keepPosition = keepPosition) {
             addView(note(
                 "The selected prompt is used for AI cleanup and for translation. " +
-                    "Simple and Dev stay as they are. Save your own prompts below."
+                    "Open a built-in prompt to read its full text. Copy one into a custom prompt to edit it."
             ))
 
             addView(sectionHeader("Built-in"))
@@ -33,6 +35,18 @@ class CleanupPromptsActivity : SettingsScreen() {
             addView(builtinRow(
                 CleanupPrompts.DEV, CleanupPrompts.DEV_TITLE, CleanupPrompts.DEV_SUBTITLE,
             ))
+            val selectedText = promptTextView()
+            onRefresh {
+                val store = CleanupPrompts.load(prefs())
+                if (CleanupPrompts.isBuiltin(store.selectedId)) {
+                    selectedText.visibility = View.VISIBLE
+                    selectedText.text = store.selectedText()
+                } else {
+                    selectedText.visibility = View.GONE
+                    selectedText.text = ""
+                }
+            }
+            addView(selectedText)
 
             addView(sectionHeader("Your prompts"))
             val store = CleanupPrompts.load(prefs())
@@ -45,11 +59,38 @@ class CleanupPromptsActivity : SettingsScreen() {
                 editPrompt(null)
             })
         }
+        refresh()
     }
+
+    private fun promptTextView() = TextView(this).apply {
+        setTextAppearance(MR.style.TextAppearance_Material3_BodySmall)
+        setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
+        setPadding(dp(32), dp(8), dp(32), dp(8))
+        setTextIsSelectable(true)
+    }
+
+    private fun iconButton(icon: Int, description: String, onClick: () -> Unit) =
+        MaterialButton(this, null, MR.attr.materialIconButtonStyle).apply {
+            setIconResource(icon)
+            iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
+            contentDescription = description
+            setOnClickListener { onClick() }
+        }
 
     private fun builtinRow(id: String, title: String, subtitle: String): View {
         val radio = MaterialRadioButton(this).apply { isClickable = false }
-        val row = settingsRow(title, subtitle, radio) {
+        val viewBtn = iconButton(R.drawable.ic_sym_info, "View $title") { showBuiltin(id) }
+        val copyBtn = iconButton(R.drawable.ic_sym_content_copy, "Copy $title to a custom prompt") {
+            copyBuiltin(id)
+        }
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(viewBtn)
+            addView(copyBtn)
+            addView(radio)
+        }
+        val row = settingsRow(title, subtitle, actions) {
             CleanupPrompts.select(prefs(), id)
             refresh()
         }
@@ -59,18 +100,8 @@ class CleanupPromptsActivity : SettingsScreen() {
 
     private fun customRow(prompt: SavedCleanupPrompt): View {
         val radio = MaterialRadioButton(this).apply { isClickable = false }
-        val editBtn = MaterialButton(this, null, MR.attr.materialIconButtonStyle).apply {
-            setIconResource(R.drawable.ic_sym_edit_note)
-            iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
-            contentDescription = "Edit ${prompt.name}"
-            setOnClickListener { editPrompt(prompt) }
-        }
-        val deleteBtn = MaterialButton(this, null, MR.attr.materialIconButtonStyle).apply {
-            setIconResource(R.drawable.ic_sym_delete)
-            iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
-            contentDescription = "Delete ${prompt.name}"
-            setOnClickListener { confirmDelete(prompt) }
-        }
+        val editBtn = iconButton(R.drawable.ic_sym_edit_note, "Edit ${prompt.name}") { editPrompt(prompt) }
+        val deleteBtn = iconButton(R.drawable.ic_sym_delete, "Delete ${prompt.name}") { confirmDelete(prompt) }
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -87,33 +118,61 @@ class CleanupPromptsActivity : SettingsScreen() {
         return row
     }
 
-    private fun editPrompt(existing: SavedCleanupPrompt?) {
+    private fun showBuiltin(id: String) {
+        val title = CleanupPrompts.builtinTitle(id) ?: return
+        val text = CleanupPrompts.builtinText(id) ?: return
+        val body = promptTextView().apply {
+            setPadding(0, 0, 0, 0)
+            this.text = text
+        }
+        val scroll = NestedScrollView(this).apply {
+            addView(body)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(360))
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setView(dialogContent(scroll))
+            .setPositiveButton("Copy to custom") { _, _ -> copyBuiltin(id) }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun copyBuiltin(id: String) {
+        val text = CleanupPrompts.builtinText(id) ?: return
+        val name = CleanupPrompts.copyName(id, CleanupPrompts.load(prefs()).custom)
+        editPrompt(existing = null, name = name, text = text)
+    }
+
+    private fun editPrompt(existing: SavedCleanupPrompt?, name: String = "", text: String = "") {
+        val startName = existing?.name ?: name
+        val startText = existing?.text ?: text
         val nameField = textField("Name", placeholder = "Meeting notes") {
             isSingleLine = true
-            setText(existing?.name.orEmpty())
+            setText(startName)
         }
         val promptField = textField("Prompt") {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 4
             gravity = Gravity.TOP or Gravity.START
-            setText(existing?.text.orEmpty())
+            setText(startText)
         }
+        val adding = existing == null
         val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(if (existing == null) "Add prompt" else "Edit prompt")
+            .setTitle(if (adding) "Add prompt" else "Edit prompt")
             .setView(dialogContent(nameField, promptField))
             .setPositiveButton("Save", null)
             .setNegativeButton("Cancel", null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-                val name = nameField.input.text.toString().trim()
-                val text = promptField.input.text.toString().trim()
+                val savedName = nameField.input.text.toString().trim()
+                val savedText = promptField.input.text.toString().trim()
                 when {
-                    name.isEmpty() -> toast("Enter a name")
-                    text.isEmpty() -> toast("Enter a prompt")
+                    savedName.isEmpty() -> toast("Enter a name")
+                    savedText.isEmpty() -> toast("Enter a prompt")
                     else -> {
-                        val saved = if (existing == null) CleanupPrompts.newPrompt(name, text)
-                        else existing.copy(name = name, text = text)
+                        val saved = if (existing == null) CleanupPrompts.newPrompt(savedName, savedText)
+                        else existing.copy(name = savedName, text = savedText)
                         CleanupPrompts.upsert(prefs(), saved)
                         dialog.dismiss()
                         showScreen(keepPosition = true)

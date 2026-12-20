@@ -183,6 +183,9 @@ class PostProcessorTest {
         val pro25 = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-2.5-pro"))
         assertFalse(pro25.getJSONObject("generationConfig").has("thinkingConfig"))
 
+        val gemma = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemma-4-31b-it"))
+        assertEquals("MINIMAL", gemma.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
+
         val other = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-2.0-flash"))
         assertFalse(other.getJSONObject("generationConfig").has("thinkingConfig"))
 

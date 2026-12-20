@@ -23,11 +23,9 @@ data class CleanupPromptStore(
         else -> custom.firstOrNull { it.id == selectedId }?.name ?: CleanupPrompts.SIMPLE_TITLE
     }
 
-    fun selectedText(): String = when (selectedId) {
-        CleanupPrompts.SIMPLE -> PostProcessor.SIMPLE_PROMPT
-        CleanupPrompts.DEV -> PostProcessor.DEV_PROMPT
-        else -> custom.firstOrNull { it.id == selectedId }?.text ?: PostProcessor.SIMPLE_PROMPT
-    }
+    fun selectedText(): String = CleanupPrompts.builtinText(selectedId)
+        ?: custom.firstOrNull { it.id == selectedId }?.text
+        ?: PostProcessor.SIMPLE_PROMPT
 
     fun preview(text: String): String = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
 }
@@ -47,6 +45,30 @@ object CleanupPrompts {
     @Volatile private var cacheSelected: String? = null
     @Volatile private var cacheCustom: String? = null
     @Volatile private var cacheText: String? = null
+
+    fun isBuiltin(id: String) = id == SIMPLE || id == DEV
+
+    fun builtinText(id: String): String? = when (id) {
+        SIMPLE -> PostProcessor.SIMPLE_PROMPT
+        DEV -> PostProcessor.DEV_PROMPT
+        else -> null
+    }
+
+    fun builtinTitle(id: String): String? = when (id) {
+        SIMPLE -> SIMPLE_TITLE
+        DEV -> DEV_TITLE
+        else -> null
+    }
+
+    /** A name for a custom prompt copied from a built-in prompt. */
+    fun copyName(builtinId: String, existing: List<SavedCleanupPrompt>): String {
+        val title = builtinTitle(builtinId) ?: "Custom"
+        val base = "$title copy"
+        if (existing.none { it.name == base }) return base
+        var n = 2
+        while (existing.any { it.name == "$base $n" }) n++
+        return "$base $n"
+    }
 
     fun parseCustom(json: String?): List<SavedCleanupPrompt> {
         if (json.isNullOrBlank()) return emptyList()
@@ -130,7 +152,7 @@ object CleanupPrompts {
         val custom = mutableListOf<SavedCleanupPrompt>()
 
         fun addCustom(text: String) {
-            if (isBuiltin(text)) return
+            if (isBuiltinText(text)) return
             if (custom.any { it.text == text }) return
             custom += SavedCleanupPrompt(newId(), nextName(custom), text)
         }
@@ -215,7 +237,7 @@ object CleanupPrompts {
     private fun normalized(stored: String?): String? =
         PostProcessor.migratePrompt(stored)?.trim()?.takeIf { it.isNotEmpty() }
 
-    private fun isBuiltin(text: String) =
+    private fun isBuiltinText(text: String) =
         text == PostProcessor.SIMPLE_PROMPT || text == PostProcessor.DEV_PROMPT
 
     private fun nextName(existing: List<SavedCleanupPrompt>): String {
