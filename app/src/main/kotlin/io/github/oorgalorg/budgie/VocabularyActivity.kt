@@ -41,7 +41,7 @@ class VocabularyActivity : SettingsScreen() {
                     setText(filter)
                     doAfterTextChanged {
                         filter = it?.toString().orEmpty()
-                        fillList()
+                        applyFilter()
                     }
                 }
                 addView(field, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply {
@@ -62,24 +62,37 @@ class VocabularyActivity : SettingsScreen() {
         }
     }
 
+    /** One row per entry, built once per screen; the filter only hides and shows them. */
+    private var rows: List<Pair<VocabularyEntry, View>> = emptyList()
+    private var noMatch: View? = null
+
     private fun fillList() {
         if (!::listContainer.isInitialized) return
         listContainer.removeAllViews()
-        val query = filter.trim()
-        val shown = entries().withIndex().filter { (_, entry) ->
-            query.isEmpty() ||
-                entry.term.contains(query, ignoreCase = true) ||
-                entry.heard.any { it.contains(query, ignoreCase = true) }
-        }
-        if (entries().isEmpty()) {
+        val all = entries()
+        if (all.isEmpty()) {
+            rows = emptyList()
+            noMatch = null
             listContainer.addView(note("No words yet. Add a name or a word you want spelled your way."))
             return
         }
-        if (shown.isEmpty()) {
-            listContainer.addView(note("No words match this filter."))
-            return
+        rows = all.mapIndexed { index, entry -> entry to entryRow(index, entry) }
+        rows.forEach { listContainer.addView(it.second) }
+        noMatch = note("No words match this filter.").also { listContainer.addView(it) }
+        applyFilter()
+    }
+
+    private fun applyFilter() {
+        val query = filter.trim()
+        var any = false
+        for ((entry, row) in rows) {
+            val match = query.isEmpty() ||
+                entry.term.contains(query, ignoreCase = true) ||
+                entry.heard.any { it.contains(query, ignoreCase = true) }
+            row.visibility = if (match) View.VISIBLE else View.GONE
+            any = any || match
         }
-        for ((index, entry) in shown) listContainer.addView(entryRow(index, entry))
+        noMatch?.visibility = if (any) View.GONE else View.VISIBLE
     }
 
     private fun entryRow(index: Int, entry: VocabularyEntry): View {

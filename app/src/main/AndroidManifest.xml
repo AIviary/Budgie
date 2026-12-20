@@ -60,8 +60,8 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- After an update, Android turns the accessibility service off. The receiver asks
-             the user to turn it back on when setup already ran. -->
+        <!-- The update that renamed the service class turned the accessibility service off.
+             The receiver asks the user once to turn it back on, when setup already ran. -->
         <receiver
             android:name=".PackageReplacedReceiver"
             android:exported="false">

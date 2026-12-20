@@ -147,6 +147,17 @@ class CleanupPromptsTest {
         CleanupPrompts.migratePrefs(prefs)
         assertEquals(1, CleanupPrompts.load(prefs).custom.size)
     }
+
+    @Test fun `editing a saved prompt keeps the current selection`() {
+        val prefs = MutablePrefs()
+        CleanupPrompts.migratePrefs(prefs)
+        val mail = SavedCleanupPrompt("p1", "Mail", "Write as an email.")
+        CleanupPrompts.upsert(prefs, mail)
+        CleanupPrompts.select(prefs, CleanupPrompts.DEV)
+        CleanupPrompts.upsert(prefs, mail.copy(text = "Write as a short email."))
+        assertEquals(CleanupPrompts.DEV, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
+        assertEquals("Write as a short email.", CleanupPrompts.load(prefs).custom.single().text)
+    }
 }
 
 /** Map-backed SharedPreferences that can be written, for prompt migration tests. */

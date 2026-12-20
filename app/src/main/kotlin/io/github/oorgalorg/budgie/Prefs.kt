@@ -116,6 +116,8 @@ object Prefs {
 
     /** Set once the setup assistant was finished or skipped. */
     const val SETUP_DONE = "setup_done"
+    /** Set once the update that renamed the service class was handled; the notice is not posted again. */
+    const val RENAME_NOTICE_DONE = "rename_notice_done"
 
     fun SharedPreferences.translationLanguages() = Translation.parse(getString(TRANSLATION_LANGUAGES, null))
 

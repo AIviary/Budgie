@@ -11,4 +11,8 @@ class UpdateNoticeTest {
         assertFalse(UpdateNotice.shouldNotify(true, true, true, true))
         assertFalse(UpdateNotice.shouldNotify(true, true, false, false))
     }
+
+    @Test fun `posts at most once`() {
+        assertFalse(UpdateNotice.shouldNotify(true, true, false, true, alreadyHandled = true))
+    }
 }

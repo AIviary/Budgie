@@ -2,12 +2,10 @@ package io.github.oorgalorg.budgie
 
 import android.Manifest
 import android.content.ActivityNotFoundException
-import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.*
@@ -191,7 +189,10 @@ class MainActivity : SettingsScreen() {
         if (savedInstanceState == null && !startSetupOnFirstRun() && !hasPerm(Manifest.permission.RECORD_AUDIO)) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
         }
-        openDisclosureIfAsked(intent)
+        // Only on a fresh launch: a restore after process death, or a relaunch from recents,
+        // still carries the extra (removeExtra changes only this process's copy).
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromHistory) openDisclosureIfAsked(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -433,10 +434,7 @@ class MainActivity : SettingsScreen() {
 
     private fun accessibilityState(): AccessibilityState {
         if (WhisperAccessibilityService.instance != null) return AccessibilityState.RUNNING
-        val self = ComponentName(this, WhisperAccessibilityService::class.java)
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            .orEmpty().split(':').any { ComponentName.unflattenFromString(it) == self }
-        return if (enabled) AccessibilityState.ENABLED_NOT_RUNNING else AccessibilityState.OFF
+        return if (WhisperAccessibilityService.isEnabled(this)) AccessibilityState.ENABLED_NOT_RUNNING else AccessibilityState.OFF
     }
 
     // --- Status card ---

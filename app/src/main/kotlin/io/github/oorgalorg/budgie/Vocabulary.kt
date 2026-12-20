@@ -92,6 +92,8 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
             if (spelling.isEmpty()) return "Enter the correct spelling"
             if ('=' in spelling) return "The correct spelling cannot contain ="
             if (',' in spelling) return "The correct spelling cannot contain a comma"
+            // A line starting with # is a comment: the word would vanish from the list.
+            if (spelling.startsWith("#")) return "The correct spelling cannot start with #"
             if (editingIndex == null && existing.size >= MAX_ENTRIES) {
                 return "At most $MAX_ENTRIES words fit in the vocabulary"
             }

@@ -5,6 +5,7 @@ import android.accessibilityservice.InputMethod
 import android.animation.ValueAnimator
 import android.app.AlarmManager
 import android.app.KeyguardManager
+import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipDescription
@@ -101,6 +102,14 @@ class WhisperAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile var instance: WhisperAccessibilityService? = null
             private set
+
+        /** True when the user turned this service on in the accessibility settings (running or not). */
+        fun isEnabled(context: Context): Boolean {
+            val self = android.content.ComponentName(context, WhisperAccessibilityService::class.java)
+            return android.provider.Settings.Secure.getString(
+                context.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            ).orEmpty().split(':').any { android.content.ComponentName.unflattenFromString(it) == self }
+        }
 
         /** Called on the main thread when the service starts or stops; MainActivity uses it to refresh its status. */
         var onRunningChanged: (() -> Unit)? = null
@@ -477,6 +486,8 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
+        // The service is on again: the update notice asking for that is done.
+        getSystemService(NotificationManager::class.java)?.cancel(UpdateNotice.NOTIFICATION_ID)
         onRunningChanged?.invoke()
         configureEvents()
         colors = OverlayColors.from(this)

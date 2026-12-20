@@ -6,35 +6,30 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.provider.Settings
 import androidx.core.content.ContextCompat
 
-/** Posts a notice after an update when the accessibility service is off. */
+/** Posts the one-time [UpdateNotice] after the update that renamed the service class. */
 class PackageReplacedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val prefs = Prefs.of(context)
+        val alreadyHandled = prefs.getBoolean(Prefs.RENAME_NOTICE_DONE, false)
+        // Handled once, whether or not a notice is posted: later updates don't nag a user who
+        // turned the service off on purpose.
+        if (!alreadyHandled) prefs.edit().putBoolean(Prefs.RENAME_NOTICE_DONE, true).apply()
         if (!UpdateNotice.shouldNotify(
                 setupDone = prefs.getBoolean(Prefs.SETUP_DONE, false),
                 accessibilityConsent = prefs.getBoolean(AccessibilityDisclosure.CONSENT_PREF, false),
-                serviceEnabled = serviceEnabled(context),
+                serviceEnabled = WhisperAccessibilityService.isEnabled(context),
                 notificationPermissionGranted = notificationsAllowed(context),
+                alreadyHandled = alreadyHandled,
             )
         ) return
         post(context)
-    }
-
-    private fun serviceEnabled(context: Context): Boolean {
-        val self = ComponentName(context, WhisperAccessibilityService::class.java)
-        val enabled = Settings.Secure.getString(
-            context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        ).orEmpty().split(':').any { ComponentName.unflattenFromString(it) == self }
-        return enabled
     }
 
     private fun notificationsAllowed(context: Context): Boolean {
@@ -59,9 +54,9 @@ class PackageReplacedReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         nm.notify(
-            NOTIFICATION_ID,
+            UpdateNotice.NOTIFICATION_ID,
             Notification.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_launcher_monochrome)
+                .setSmallIcon(R.drawable.ic_budgie)
                 .setContentTitle("Budgie")
                 .setContentText(UpdateNotice.TEXT)
                 .setAutoCancel(true)
@@ -72,6 +67,5 @@ class PackageReplacedReceiver : BroadcastReceiver() {
 
     companion object {
         private const val CHANNEL_ID = "updates"
-        private const val NOTIFICATION_ID = 2
     }
 }

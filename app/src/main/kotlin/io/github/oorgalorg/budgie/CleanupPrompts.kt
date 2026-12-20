@@ -179,12 +179,13 @@ object CleanupPrompts {
         save(prefs, load(prefs).copy(selectedId = id))
     }
 
+    /** Add [prompt] and select it, or update a saved one and keep the current selection. */
     fun upsert(prefs: SharedPreferences, prompt: SavedCleanupPrompt) {
         val store = load(prefs)
         val custom = store.custom.toMutableList()
         val index = custom.indexOfFirst { it.id == prompt.id }
         if (index >= 0) custom[index] = prompt else custom += prompt
-        save(prefs, CleanupPromptStore(prompt.id, custom))
+        save(prefs, CleanupPromptStore(if (index >= 0) store.selectedId else prompt.id, custom))
     }
 
     /** Remove a saved prompt. If it was selected, Simple becomes the active prompt. */
