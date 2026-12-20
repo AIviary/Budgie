@@ -40,9 +40,17 @@ internal object RadialMenu {
 
     fun chipLabel(choice: ArcChoice): String = when (choice) {
         is ArcChoice.Language -> choice.code.uppercase()
-        ArcChoice.SkipCleanup -> "off"
+        ArcChoice.SkipCleanup -> ""
         ArcChoice.AddLanguage -> "+"
         ArcChoice.Settings -> "⚙"
+    }
+
+    /** TalkBack name of a chip. The skip chip is an icon, so this text is what it says. */
+    fun chipDescription(choice: ArcChoice): String = when (choice) {
+        is ArcChoice.Language -> choice.code.uppercase()
+        ArcChoice.SkipCleanup -> "Skip AI cleanup"
+        ArcChoice.AddLanguage -> "Add language"
+        ArcChoice.Settings -> "Settings"
     }
 
     /** The skip chip shows only when the saved cleanup mode is Always. */

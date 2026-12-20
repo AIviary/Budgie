@@ -5,7 +5,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ## Unreleased
 
 ### Added
-- **Skip AI cleanup on the arc**: when cleanup is Always, hold the button and slide onto **off** to transcribe that dictation without cleanup. The button turns red and a short note says cleanup is off. The saved mode stays Always. The next dictation uses cleanup again. Hold and Never do not show the chip. A language, **+**, and **⚙** stay on the arc. A language still translates.
+- **Skip AI cleanup on the arc**: when cleanup is Always, hold the button and slide onto the crossed-out sparkle chip to transcribe that dictation without cleanup. TalkBack names the chip "Skip AI cleanup". The button turns red and a short note says cleanup is off. The saved mode stays Always. The next dictation uses cleanup again. Hold and Never do not show the chip. A language, **+**, and **⚙** stay on the arc. A language still translates.
 
 ## 1.10.0 – 2026-12-20
 
