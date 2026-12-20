@@ -3,7 +3,7 @@ package io.github.oorgalorg.budgie
 import java.io.File
 import java.util.Locale
 
-/** One online CPU core as the kernel reports it. A null field means the file was missing. */
+/** One CPU core as the kernel reports it. A null field means the file was missing or unreadable. */
 data class CoreReading(
     val id: Int,
     val capacity: Long? = null,
@@ -48,6 +48,19 @@ object CpuClusters {
                 label = clusterLabel(index, grouped.size, members.size, freq, named),
             )
         }
+    }
+
+    /**
+     * [group] for every present core, online or not, so a cluster keeps its index (the stored
+     * `cpu_cluster` value) when some cores are offline at the first read. `cpu_capacity` is
+     * there for offline cores too. The maximum frequency of a core group that is offline as a
+     * whole is not readable: if the grouping needs it, the layout isn't known yet and the
+     * result is null.
+     */
+    fun groupPresent(cores: List<CoreReading>, online: Set<Int>): List<CpuCluster>? {
+        val needsFrequency = groupByCapacity(cores) == null
+        if (needsFrequency && cores.any { it.id !in online && it.maxFreqKHz == null }) return null
+        return group(cores)
     }
 
     /** Keep cores that are in both lists. */
@@ -152,13 +165,16 @@ object CpuLayout {
     private val cpuDir = File("/sys/devices/system/cpu")
     @Volatile private var cachedClusters: List<CpuCluster>? = null
 
-    fun detect(): List<CpuCluster> = CpuClusters.group(readOnlineCores())
+    /** The clusters of all present cores, or null while offline cores hide the layout. */
+    fun detect(): List<CpuCluster>? = CpuClusters.groupPresent(readPresentCores(), onlineCpus())
 
     /**
      * [detect] once per process: the core layout doesn't change while the app runs, and reading
-     * it takes a few files per core.
+     * it takes a few files per core. It covers cores that are offline now, so a cluster's index
+     * doesn't depend on when it was read; a layout that can't be told yet (see
+     * [CpuClusters.groupPresent]) gives no clusters and is read again next time.
      */
-    fun clusters(): List<CpuCluster> = cachedClusters ?: detect().also { cachedClusters = it }
+    fun clusters(): List<CpuCluster> = cachedClusters ?: detect()?.also { cachedClusters = it }.orEmpty()
 
     /** Every CPU the kernel could ever bring online (`possible`), or empty if unreadable. */
     fun possibleCpus(): Set<Int> =
@@ -166,22 +182,33 @@ object CpuLayout {
             ?.let { CpuClusters.parseCpuList(it) }.orEmpty()
 
     /**
-     * Cores the pin can use in [cluster] right now: the cluster's cores that Android allows this
-     * process. Zero when pinning is unavailable.
+     * Cores the pin can use in [cluster] right now: the cluster's cores that are online and that
+     * Android allows this process. Zero when pinning is unavailable.
      */
     fun usableCores(cluster: CpuCluster): Int =
         if (!CpuAffinity.available) 0
-        else CpuClusters.intersect(cluster.coreIds, allowedCpus()).size
+        else CpuClusters.intersect(cluster.coreIds, usableCpus()).size
 
-    fun readOnlineCores(): List<CoreReading> =
-        cpuIds().mapNotNull { id ->
-            if (!isOnline(id)) null
-            else CoreReading(
+    /** The allowed CPUs that are online now: what a pin can use. */
+    fun usableCpus(): Set<Int> {
+        val allowed = allowedCpus()
+        val online = onlineCpus()
+        return if (online.isEmpty()) allowed else CpuClusters.intersect(allowed, online)
+    }
+
+    fun readOnlineCores(): List<CoreReading> = readPresentCores().filter { isOnline(it.id) }
+
+    /** Every present core, online or not. */
+    fun readPresentCores(): List<CoreReading> =
+        cpuIds().map { id ->
+            CoreReading(
                 id = id,
                 capacity = readLong(File(cpuDir, "cpu$id/cpu_capacity")),
                 maxFreqKHz = readLong(File(cpuDir, "cpu$id/cpufreq/cpuinfo_max_freq")),
             )
         }
+
+    fun onlineCpus(): Set<Int> = cpuIds().filter { isOnline(it) }.toSet()
 
     fun allowedCpus(): Set<Int> {
         val status = runCatching { File("/proc/self/status").readLines() }.getOrNull().orEmpty()
