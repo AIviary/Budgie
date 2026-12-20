@@ -107,8 +107,8 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
                 val heardSpelling = raw.trim()
                 if (heardSpelling.isEmpty()) continue
                 if (',' in heardSpelling) return "A heard spelling cannot contain a comma"
-                val key = heardSpelling.lowercase(Locale.ROOT)
-                if (!seen.add(key)) return "Each heard spelling can appear only once"
+                // The same key the replacement uses: "a  b" and "a b" are one heard spelling.
+                if (!seen.add(key(heardSpelling))) return "Each heard spelling can appear only once"
             }
             return null
         }
@@ -122,7 +122,7 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
                 val heardSpelling = raw.trim()
                 if (heardSpelling.isEmpty()) continue
                 if (heardSpelling == spelling) continue
-                if (!seen.add(heardSpelling.lowercase(Locale.ROOT))) continue
+                if (!seen.add(key(heardSpelling))) continue
                 cleaned += heardSpelling
             }
             return VocabularyEntry(spelling, cleaned)
