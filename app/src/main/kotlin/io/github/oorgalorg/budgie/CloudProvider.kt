@@ -2,6 +2,8 @@ package io.github.oorgalorg.budgie
 
 import android.content.SharedPreferences
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Request
+import org.json.JSONObject
 
 enum class CloudProvider(val label: String, val keyPref: String) {
     OPENAI("OpenAI", "api_key"),
@@ -223,7 +225,7 @@ fun requestBuildError(url: String, addressMessage: String = "Invalid API address
  * `Authorization: Bearer` only when there is a key; custom servers may run without one.
  * Anthropic uses `x-api-key` with the API version; Gemini uses `x-goog-api-key`.
  */
-fun okhttp3.Request.Builder.auth(target: CloudTarget): okhttp3.Request.Builder = when {
+fun Request.Builder.auth(target: CloudTarget): Request.Builder = when {
     target.provider == CloudProvider.ANTHROPIC ->
         header("x-api-key", target.apiKey).header("anthropic-version", ANTHROPIC_VERSION)
     target.provider == CloudProvider.GEMINI ->
@@ -243,7 +245,7 @@ fun SharedPreferences.postProcessingTarget() = cloudTarget(CloudTask.POST_PROCES
  * `{"error": "..."}` and FastAPI's `{"detail": "..."}` of custom servers, else `HTTP <code>`.
  */
 fun apiErrorMessage(code: Int, body: String): String {
-    val obj = runCatching { org.json.JSONObject(body) }.getOrNull()
+    val obj = runCatching { JSONObject(body) }.getOrNull()
     return listOfNotNull(
         obj?.optJSONObject("error")?.stringOrNull("message"), obj?.stringOrNull("error"), obj?.stringOrNull("detail"),
     ).firstOrNull { it.isNotBlank() } ?: "HTTP $code"

@@ -1,6 +1,7 @@
 package io.github.oorgalorg.budgie
 
 import android.os.Bundle
+import android.view.View
 import android.widget.Toast
 import androidx.core.content.edit
 import io.github.oorgalorg.budgie.Prefs.language
@@ -15,7 +16,7 @@ class TranslationSettingsActivity : SettingsScreen() {
             val status = settingsRow("How it works", "")
             val statusSub = status.subtitle()
             onRefresh {
-                statusSub.visibility = android.view.View.VISIBLE
+                statusSub.visibility = View.VISIBLE
                 statusSub.text = statusText()
             }
             addView(status)

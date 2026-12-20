@@ -1,7 +1,9 @@
 package io.github.oorgalorg.budgie
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
@@ -143,7 +145,7 @@ class SetupWizardActivity : SettingsScreen() {
         // After two denials Android answers "denied" without a prompt, and the row would do nothing:
         // app info is where the permission can still be given.
         val mic = p.indexOf(Manifest.permission.RECORD_AUDIO)
-        if (c == 1 && mic >= 0 && r.getOrNull(mic) == android.content.pm.PackageManager.PERMISSION_DENIED &&
+        if (c == 1 && mic >= 0 && r.getOrNull(mic) == PackageManager.PERMISSION_DENIED &&
             !ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.RECORD_AUDIO)
         ) {
             toast("Allow the microphone under Permissions")
@@ -239,8 +241,8 @@ class SetupWizardActivity : SettingsScreen() {
     private fun budgie() = FrameLayout(this).apply {
         addView(ImageView(this@SetupWizardActivity).apply {
             setImageResource(R.drawable.ic_launcher_foreground)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
                 setColor(getColor(R.color.budgie_navy))
             }
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO

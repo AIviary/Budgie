@@ -1,5 +1,6 @@
 package io.github.oorgalorg.budgie
 
+import android.util.Log
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
@@ -90,7 +91,7 @@ private inline fun guarded(block: () -> Unit) {
     try {
         block()
     } catch (e: Throwable) {
-        android.util.Log.e("Http", "Callback failed", e)
+        Log.e("Http", "Callback failed", e)
     }
 }
 

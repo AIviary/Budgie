@@ -6,6 +6,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.util.concurrent.TimeUnit
 
 object PostProcessor {
     /** [statusCode] is the HTTP status of a failed request, for [ErrorMessages.cloud]; null otherwise. */
@@ -469,7 +471,7 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
         geminiThinkingLevel: String? = null, baseClient: OkHttpClient = Http.client, callback: (Result) -> Unit,
     ) {
         val client = callTimeoutMs(target, text, geminiThinkingLevel)?.let {
-            baseClient.newBuilder().callTimeout(it, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+            baseClient.newBuilder().callTimeout(it, TimeUnit.MILLISECONDS).build()
         } ?: baseClient
         when (target.provider) {
             CloudProvider.ANTHROPIC -> sendAnthropic(client, text, prompt, target, tuned = true, handle, callback)
@@ -521,11 +523,11 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
     private fun withTwiceTheDeadline(client: OkHttpClient): OkHttpClient {
         val ms = client.callTimeoutMillis
         return if (ms == 0) client
-        else client.newBuilder().callTimeout(ms * 2L, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+        else client.newBuilder().callTimeout(ms * 2L, TimeUnit.MILLISECONDS).build()
     }
 
     private fun networkError(e: IOException) =
-        if (e is java.io.InterruptedIOException) "Timed out" else e.message ?: "Network error"
+        if (e is InterruptedIOException) "Timed out" else e.message ?: "Network error"
 
     private fun sendAnthropic(
         client: OkHttpClient, text: String, prompt: String, target: CloudTarget, tuned: Boolean,

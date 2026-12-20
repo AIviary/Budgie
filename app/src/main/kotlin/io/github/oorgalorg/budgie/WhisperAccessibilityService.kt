@@ -1,5 +1,6 @@
 package io.github.oorgalorg.budgie
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.InputMethod
 import android.animation.ValueAnimator
@@ -11,14 +12,17 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.ComponentCallbacks2
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.hardware.display.DisplayManager
@@ -38,6 +42,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.Settings
 import android.text.InputType
 import android.util.Log
 import android.view.Display
@@ -54,6 +59,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
@@ -83,6 +89,7 @@ import io.github.oorgalorg.budgie.Prefs.releaseOnScreenOff
 import io.github.oorgalorg.budgie.Prefs.translationLanguages
 import io.github.oorgalorg.budgie.Prefs.trimSilence
 import io.github.oorgalorg.budgie.Prefs.useLocal
+import com.k2fsa.sherpa.onnx.Vad
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutorService
@@ -105,10 +112,10 @@ class WhisperAccessibilityService : AccessibilityService() {
 
         /** True when the user turned this service on in the accessibility settings (running or not). */
         fun isEnabled(context: Context): Boolean {
-            val self = android.content.ComponentName(context, WhisperAccessibilityService::class.java)
-            return android.provider.Settings.Secure.getString(
-                context.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-            ).orEmpty().split(':').any { android.content.ComponentName.unflattenFromString(it) == self }
+            val self = ComponentName(context, WhisperAccessibilityService::class.java)
+            return Settings.Secure.getString(
+                context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            ).orEmpty().split(':').any { ComponentName.unflattenFromString(it) == self }
         }
 
         /** Called on the main thread when the service starts or stops; MainActivity uses it to refresh its status. */
@@ -382,7 +389,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private var trimmerBusy = false
     @Volatile private var silenceTrimmer: SilenceTrimmer? = null
     private val liveVadLock = Any()
-    @Volatile private var liveVad: com.k2fsa.sherpa.onnx.Vad? = null
+    @Volatile private var liveVad: Vad? = null
     /** True while a [LiveSegmenter] holds [liveVad]. A second checkout gets its own VAD. */
     private var liveVadInUse = false
     /** Idle release asked to free [liveVad] while a segmenter still held it. */
@@ -540,7 +547,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      * keyboard animates in, and the same input connection lets [commitText] type into the field.
      * Needs flagInputMethodEditor in accessibility_service_config.xml.
      */
-    @androidx.annotation.RequiresApi(33)
+    @RequiresApi(33)
     override fun onCreateInputMethod(): InputMethod {
         typing.hooksActive = true
         return object : InputMethod(this) {
@@ -806,7 +813,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      * recording. If a previous segmenter still holds it, this returns a fresh VAD instead of
      * touching the native object from two threads.
      */
-    private fun reuseLiveVad(): com.k2fsa.sherpa.onnx.Vad? {
+    private fun reuseLiveVad(): Vad? {
         synchronized(liveVadLock) {
             if (destroyed) return null
             val pooled = liveVad
@@ -827,7 +834,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /** Return a VAD checked out by [reuseLiveVad]. An extra VAD is released. */
-    private fun returnLiveVad(vad: com.k2fsa.sherpa.onnx.Vad) {
+    private fun returnLiveVad(vad: Vad) {
         synchronized(liveVadLock) {
             if (vad !== liveVad) {
                 vad.release()
@@ -972,7 +979,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         // The target language of a translating dictation, at the bottom of the button.
         val badge = TextView(this).apply {
             textSize = 9f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTypeface(typeface, Typeface.BOLD)
             setPadding((4 * dp).toInt(), 0, (4 * dp).toInt(), 0)
             elevation = 4 * dp
             visibility = View.GONE
@@ -1809,8 +1816,8 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     private fun startRecording(cleanup: Boolean, held: Boolean = false) {
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
-            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED) {
             showFeedback("Grant audio permission in the Budgie app", 3000); return
         }
 

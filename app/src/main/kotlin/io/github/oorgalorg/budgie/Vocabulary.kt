@@ -107,7 +107,7 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
                 val heardSpelling = raw.trim()
                 if (heardSpelling.isEmpty()) continue
                 if (',' in heardSpelling) return "A heard spelling cannot contain a comma"
-                val key = heardSpelling.lowercase(java.util.Locale.ROOT)
+                val key = heardSpelling.lowercase(Locale.ROOT)
                 if (!seen.add(key)) return "Each heard spelling can appear only once"
             }
             return null
@@ -122,7 +122,7 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
                 val heardSpelling = raw.trim()
                 if (heardSpelling.isEmpty()) continue
                 if (heardSpelling.equals(spelling, ignoreCase = false)) continue
-                if (!seen.add(heardSpelling.lowercase(java.util.Locale.ROOT))) continue
+                if (!seen.add(heardSpelling.lowercase(Locale.ROOT))) continue
                 cleaned += heardSpelling
             }
             return VocabularyEntry(spelling, cleaned)
