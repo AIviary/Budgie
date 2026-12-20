@@ -1966,11 +1966,8 @@ class WhisperAccessibilityService : AccessibilityService() {
                     else {
                         // Each part gets its own level, like a whole recording would.
                         if (normalize) Audio.normalize(part)
-                        CpuPin.beforeDecode(prefs().cpuCluster())
-                        try {
+                        pinnedDecode {
                             synchronized(transcriberLock) { localTranscriber?.transcribe(part, Audio.SAMPLE_RATE) }
-                        } finally {
-                            CpuPin.afterDecode()
                         }
                     }
                 }
@@ -2159,20 +2156,27 @@ class WhisperAccessibilityService : AccessibilityService() {
         submitModelTask { transcribeLocal(pcm, samples, sessionId) }
     }
 
+    /** Runs [decode] on the model thread, pinned to the chosen CPU cluster for as long as it takes. */
+    private inline fun <T> pinnedDecode(decode: () -> T): T {
+        CpuPin.beforeDecode(prefs().cpuCluster())
+        try {
+            return decode()
+        } finally {
+            CpuPin.afterDecode()
+        }
+    }
+
     private fun transcribeLocal(pcm: ByteArray, samples: FloatArray, sessionId: Long) {
         if (!isSessionActive(sessionId)) return
         try {
             val text = synchronized(transcriberLock) {
                 val transcriber = localTranscriber ?: return fail(pcm, "Could not load the local model", sessionId)
-                CpuPin.beforeDecode(prefs().cpuCluster())
-                val t0 = System.currentTimeMillis()
-                try {
+                pinnedDecode {
+                    val t0 = System.currentTimeMillis()
                     transcriber.transcribe(samples, Audio.SAMPLE_RATE).also {
                         val ms = System.currentTimeMillis() - t0
                         Log.i(TAG, "Local transcription: ${ms}ms, ${samples.size / Audio.SAMPLE_RATE}s audio")
                     }
-                } finally {
-                    CpuPin.afterDecode()
                 }
             }
             handleTranscriptionResult(text, sessionId = sessionId)
@@ -2204,11 +2208,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             val text = synchronized(transcriberLock) {
                 localTranscriber?.takeIf { it.canTranslateToEnglish }
                     ?.let {
-                        CpuPin.beforeDecode(prefs().cpuCluster())
-                        try {
-                            return@synchronized it.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true)
-                        } finally {
-                            CpuPin.afterDecode()
+                        return@synchronized pinnedDecode {
+                            it.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true)
                         }
                     }
                 val name = LocalTranscriber.whisperTranslators(this).firstOrNull()

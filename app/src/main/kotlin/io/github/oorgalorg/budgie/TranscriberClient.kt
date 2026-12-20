@@ -7,7 +7,6 @@ import org.json.JSONObject
 import java.io.BufferedOutputStream
 import java.io.FilterOutputStream
 import java.io.IOException
-import java.io.InterruptedIOException
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 
@@ -83,10 +82,6 @@ object TranscriberClient {
             received = { code, body -> callback(parseResponse(code, body)) },
         )
     }
-
-    /** A call timeout reads "Timed out"; anything else keeps OkHttp's message. */
-    internal fun networkError(e: IOException): String =
-        if (e is InterruptedIOException) "Timed out" else e.message ?: "Network error"
 
     private fun openAiRequest(pcm: ByteArray, target: CloudTarget, language: String): Request {
         val body = MultipartBody.Builder()

@@ -8,6 +8,7 @@ import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONObject
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
 
 object Http {
@@ -81,6 +82,10 @@ fun OkHttpClient.enqueueText(
         }
     })
 }
+
+/** What a failed request says: a call timeout reads "Timed out", anything else keeps OkHttp's message. */
+internal fun networkError(e: IOException): String =
+    if (e is InterruptedIOException) "Timed out" else e.message ?: "Network error"
 
 /**
  * OkHttp rethrows what a callback throws, which ends the process; a bug in one is logged instead,

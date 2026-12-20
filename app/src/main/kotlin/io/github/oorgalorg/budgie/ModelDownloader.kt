@@ -452,19 +452,21 @@ object ModelDownloader {
     fun extractTarBz2(archive: File, outDir: File, checkCancelled: () -> Unit = {}) {
         outDir.mkdirs()
         val root = outDir.canonicalPath
-        val bzIn = BZip2CompressorInputStream(BufferedInputStream(FileInputStream(archive)))
-        TarArchiveInputStream(bzIn).use { tar ->
-            generateSequence { tar.nextEntry }.forEach { entry ->
-                checkCancelled()
-                val dest = File(outDir, entry.name)
-                val destPath = dest.canonicalPath
-                require(destPath == root || destPath.startsWith(root + File.separator)) {
-                    "Path traversal: ${entry.name}"
-                }
-                if (entry.isDirectory) dest.mkdirs()
-                else {
-                    dest.parentFile?.mkdirs()
-                    FileOutputStream(dest).use { tar.copyTo(it) }
+        // The file stream has a use of its own: the bz2 reader's constructor reads the header and can throw.
+        FileInputStream(archive).use { file ->
+            TarArchiveInputStream(BZip2CompressorInputStream(BufferedInputStream(file))).use { tar ->
+                generateSequence { tar.nextEntry }.forEach { entry ->
+                    checkCancelled()
+                    val dest = File(outDir, entry.name)
+                    val destPath = dest.canonicalPath
+                    require(destPath == root || destPath.startsWith(root + File.separator)) {
+                        "Path traversal: ${entry.name}"
+                    }
+                    if (entry.isDirectory) dest.mkdirs()
+                    else {
+                        dest.parentFile?.mkdirs()
+                        FileOutputStream(dest).use { tar.copyTo(it) }
+                    }
                 }
             }
         }

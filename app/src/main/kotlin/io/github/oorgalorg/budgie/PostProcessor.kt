@@ -5,8 +5,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.IOException
-import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
 
 object PostProcessor {
@@ -524,9 +522,6 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
         return if (ms == 0) client
         else client.newBuilder().callTimeout(ms * 2L, TimeUnit.MILLISECONDS).build()
     }
-
-    private fun networkError(e: IOException) =
-        if (e is InterruptedIOException) "Timed out" else e.message ?: "Network error"
 
     private fun sendAnthropic(
         client: OkHttpClient, text: String, prompt: String, target: CloudTarget, tuned: Boolean,
