@@ -181,6 +181,8 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Main thread only: stops waiting if a network step outlives its deadline. */
     private var watchdog: Runnable? = null
     private var overlayView: FrameLayout? = null
+    /** The pending hold of the current button window, so [removeOverlay] can cancel it. */
+    private var overlayLongPress: Runnable? = null
     private var button: ImageView? = null
     /** The animated budgie on the button while recording and transcribing; the [button] shows it otherwise. */
     private var budgie: BudgieView? = null
@@ -966,6 +968,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             longPressed = true
             onLongPress()
         }
+        overlayLongPress = longPress
 
         overlay.setOnTouchListener { v, ev ->
             when (ev.actionMasked) {
@@ -1348,6 +1351,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         holdRingAnimator?.cancel()
         holdRingAnimator = null
+        // A finger that is down while the overlay is rebuilt must not fire the old window's hold.
+        overlayLongPress?.let(handler::removeCallbacks)
+        overlayLongPress = null
         feedbackView?.animate()?.cancel()
         holdRing?.animate()?.cancel()
         radialMenu?.animate()?.cancel()
@@ -1424,6 +1430,11 @@ class WhisperAccessibilityService : AccessibilityService() {
             val params = feedbackLayoutParams ?: return@post
             val bubble = layoutParams ?: return@post
             view.text = text
+            // The message window is untouchable, so a screen reader never reaches its text; the
+            // button's window says it instead. Deprecated since Android 16 in favour of live
+            // regions, which need a window the reader can enter.
+            @Suppress("DEPRECATION")
+            overlayView?.announceForAccessibility(text)
             positionFeedback(params, bubble)
             if (!attachWindow(view, params)) updateAttachedLayout(view, params)
 
@@ -1564,7 +1575,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             // A hung target app can hold the insert for a long time: a hold frees the button.
             // There is no payload, so nothing can be inserted twice; the insert itself may still land.
             is Dictation.Inserting -> { vibrate(Haptic.DISCARD); stopInserting() }
-            else -> onTap()
+            // A hold that started on a recording stops it, as a tap does.
+            is Dictation.Recording -> onTap()
         }
     }
 
@@ -1580,11 +1592,14 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** What TalkBack reads for the button and offers as its tap and hold actions in each state. */
     private fun describeForAccessibility(view: View) {
         val cleanupOnHold = prefs().cleanupMode() != Prefs.CLEANUP_NEVER
+        // In Retry the kept payload says which step did not finish.
+        val keptText = (dictation as? Dictation.Retry)?.payload is RetryPayload.Text
         view.contentDescription = when (dictation) {
             Dictation.Idle -> "Budgie dictation"
             is Dictation.Recording -> "Budgie, recording"
-            is Dictation.Transcribing, is Dictation.Inserting -> "Budgie, transcribing"
-            is Dictation.Retry -> "Budgie, transcription failed"
+            is Dictation.Transcribing -> "Budgie, transcribing"
+            is Dictation.Inserting -> "Budgie, inserting the text"
+            is Dictation.Retry -> if (keptText) "Budgie, cleanup or translation did not finish" else "Budgie, transcription failed"
         }
         val click = when (dictation) {
             Dictation.Idle -> "start dictation"
@@ -1596,7 +1611,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             Dictation.Idle -> if (cleanupOnHold) "dictate with AI cleanup" else null
             is Dictation.Recording -> null
             is Dictation.Transcribing, is Dictation.Inserting -> "stop waiting"
-            is Dictation.Retry -> "discard the recording"
+            is Dictation.Retry -> if (keptText) "discard the text" else "discard the recording"
         }
         ViewCompat.replaceAccessibilityAction(
             view, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK, click,
@@ -2170,6 +2185,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun trimSilence(samples: FloatArray): FloatArray? {
         // After onDestroy nothing would release a trimmer made now (unloadTrimmer has run).
         if (destroyed) return null
+        var failed = false
         val trimmer = synchronized(trimmerLock) {
             while (trimmerBusy) waitOnTrimmerLock()
             if (destroyed) return null
@@ -2177,10 +2193,12 @@ class WhisperAccessibilityService : AccessibilityService() {
                 silenceTrimmer = SilenceTrimmer.create(SilenceTrimmer.modelFile(this))
                 trimmerFailed = silenceTrimmer == null
             }
+            // Read under the lock: the pref listener may reset it right after.
+            failed = trimmerFailed
             silenceTrimmer?.also { trimmerBusy = true }
         }
         // Without a working VAD the recording is used as is. The VAD pass runs outside the lock.
-        if (trimmer == null) return if (trimmerFailed) samples else null
+        if (trimmer == null) return if (failed) samples else null
         return try {
             trimmer.trim(samples)
         } finally {
@@ -2585,8 +2603,13 @@ class WhisperAccessibilityService : AccessibilityService() {
             rootInActiveWindow?.let { add(it) }
             windows?.filter { it.isActive || it.isFocused }?.forEach { window -> window.root?.let { add(it) } }
         }
-        return roots.mapNotNull { root -> root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT).also { recycleNode(root) }?.takeIf(::isTextTarget) }
-            .distinct().sortedByDescending(::candidateScore)
+        val candidates = mutableListOf<AccessibilityNodeInfo>()
+        for (root in roots) {
+            val node = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT).also { recycleNode(root) } ?: continue
+            // A node that isn't used (no text target, or the same field found twice) goes back too.
+            if (isTextTarget(node) && node !in candidates) candidates += node else recycleNode(node)
+        }
+        return candidates.sortedByDescending(::candidateScore)
     }
 
     /** The node says so, or its input type does (some apps only set the latter). */
