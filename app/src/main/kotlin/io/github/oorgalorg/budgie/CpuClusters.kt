@@ -80,6 +80,20 @@ object CpuClusters {
         return if (clusterSize == null || clusterSize <= 0) threads else minOf(threads, clusterSize)
     }
 
+    /**
+     * Highest thread choice on Advanced. Automatic uses [processorCount].
+     * A selected cluster stops at that cluster size.
+     */
+    fun threadChoiceMax(processorCount: Int, clusterSize: Int?): Int {
+        val cores = processorCount.coerceAtLeast(1)
+        return if (clusterSize == null || clusterSize <= 0) cores else minOf(cores, clusterSize)
+    }
+
+    /** Thread count that Advanced shows. A cluster pin can show less than the saved count. */
+    fun shownThreads(saved: Int, processorCount: Int, clusterSize: Int?): Int =
+        cappedThreads(saved.coerceIn(1, processorCount.coerceAtLeast(1)), clusterSize)
+            .coerceAtMost(threadChoiceMax(processorCount, clusterSize))
+
     /** The cluster for a stored choice, or null for Automatic or an unknown value. */
     fun selectedCluster(choice: String, clusters: List<CpuCluster>): CpuCluster? {
         if (choice.isEmpty() || choice == AUTO) return null

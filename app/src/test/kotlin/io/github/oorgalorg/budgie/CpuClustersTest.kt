@@ -99,6 +99,17 @@ class CpuClustersTest {
         assertEquals(4, CpuClusters.cappedThreads(4, null))
     }
 
+    @Test fun `Advanced shows a capped thread count while a cluster is selected`() {
+        assertEquals(3, CpuClusters.shownThreads(saved = 4, processorCount = 8, clusterSize = 3))
+        assertEquals(3, CpuClusters.threadChoiceMax(processorCount = 8, clusterSize = 3))
+        assertEquals(2, CpuClusters.shownThreads(saved = 2, processorCount = 8, clusterSize = 3))
+    }
+
+    @Test fun `Automatic shows the saved thread count and does not cap choices to a cluster`() {
+        assertEquals(4, CpuClusters.shownThreads(saved = 4, processorCount = 8, clusterSize = null))
+        assertEquals(8, CpuClusters.threadChoiceMax(processorCount = 8, clusterSize = null))
+    }
+
     @Test fun `automatic and unknown choices select no cluster`() {
         val clusters = CpuClusters.group(
             listOf(

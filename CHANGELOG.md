@@ -9,7 +9,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Gemini 3.8 Flash cleanup no longer sends thinking level Minimal. That model rejects Minimal. Budgie now sends Low, the lowest level the model accepts.
 
 ### Added
-- **CPU cores** (*Advanced*, default Automatic): pin local transcription to one detected core cluster. Advanced lists Automatic and one choice per cluster that the phone reports. A cluster choice can make transcription slower. Use this setting for testing.
+- **CPU cores** (*Advanced*, default Automatic): pin local transcription to one detected core cluster. Advanced lists Automatic and one choice per cluster that the phone reports. While a cluster is selected, CPU threads shows the capped count and the choices stop at that cluster size. The saved thread count stays as it is, and Automatic shows that saved count again. A cluster choice can make transcription slower. Use this setting for testing.
 - **Saved cleanup prompts** (*AI cleanup → Cleanup prompt*): keep several custom prompts, give each a name, and pick Simple, Dev, or one of yours from a list. An old custom prompt is kept as a saved prompt.
 - **Read and copy a built-in cleanup prompt** (*AI cleanup → Cleanup prompt*): View on Simple or Dev opens the full text. Copy to custom in that view puts the text in a custom prompt so you can edit it. Save then uses the custom prompt.
 - **Vocabulary list** (*Transcription → Vocabulary*): add a word with its correct spelling and one or more heard spellings, without typing the old `Term = heard1, heard2` line. The list can be filtered. **Edit as text** still opens the whole list for paste. Editing one word keeps comment lines and any entries past the 500-word runtime cap.

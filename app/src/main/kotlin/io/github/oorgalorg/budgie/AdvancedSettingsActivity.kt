@@ -2,7 +2,9 @@ package io.github.oorgalorg.budgie
 
 import android.os.Bundle
 import android.view.View
+import android.widget.LinearLayout
 import androidx.core.content.edit
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.oorgalorg.budgie.Prefs.cleanAudio
 import io.github.oorgalorg.budgie.Prefs.cpuCluster
 import io.github.oorgalorg.budgie.Prefs.idleReleaseMinutes
@@ -20,20 +22,24 @@ class AdvancedSettingsActivity : SettingsScreen() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val cores = Runtime.getRuntime().availableProcessors()
+        val clusters = CpuLayout.detect()
         setScreen("Advanced") {
             addView(sectionHeader("Local models"))
-            addView(choiceRow(
-                "CPU threads",
-                (1..cores).map { it to if (it == prefs().threadChoiceDefault(cores)) "$it of $cores (default)" else "$it of $cores" },
-                R.drawable.ic_sym_memory,
-                current = { prefs().numThreads().coerceIn(1, cores) },
-                onPick = {
-                    prefs().edit { putInt(Prefs.NUM_THREADS, it) }
-                    WhisperAccessibilityService.instance?.reloadModel()
-                },
-            ))
+            addView(threadChoiceRow(cores, clusters))
             addView(note("More threads transcribe faster but use more battery."))
-            val clusters = CpuLayout.detect()
+            val capNote = note("").apply { visibility = View.GONE }
+            onRefresh {
+                val clusterSize = selectedClusterSize(clusters)
+                val saved = prefs().numThreads().coerceIn(1, cores)
+                val shown = CpuClusters.shownThreads(saved, cores, clusterSize)
+                if (clusterSize != null && shown < saved) {
+                    capNote.text = "This cluster has $clusterSize cores, so transcription uses $shown threads. The saved count stays $saved."
+                    capNote.visibility = View.VISIBLE
+                } else {
+                    capNote.visibility = View.GONE
+                }
+            }
+            addView(capNote)
             val clusterChoices = listOf(CpuClusters.AUTO to "Automatic") +
                 clusters.map { it.index.toString() to it.label }
             val clusterRow = choiceRow(
@@ -121,5 +127,59 @@ class AdvancedSettingsActivity : SettingsScreen() {
             ))
             addView(note("Try \"Standard microphone\" if recordings are too quiet on your phone."))
         }
+    }
+
+    private fun selectedClusterSize(clusters: List<CpuCluster>): Int? =
+        CpuClusters.selectedCluster(prefs().cpuCluster(), clusters)?.size
+
+    private fun threadOptions(cores: Int, clusters: List<CpuCluster>): List<Pair<Int, String>> {
+        val max = CpuClusters.threadChoiceMax(cores, selectedClusterSize(clusters))
+        val default = prefs().threadChoiceDefault(cores)
+        return (1..max).map { count ->
+            val label = if (count == default && selectedClusterSize(clusters) == null) {
+                "$count of $cores (default)"
+            } else {
+                "$count of $max"
+            }
+            count to label
+        }
+    }
+
+    /**
+     * CPU threads row. Choices follow the selected cluster, but a pick writes [Prefs.NUM_THREADS]
+     * only when the user chooses a count other than the capped value of a higher saved count.
+     */
+    private fun threadChoiceRow(cores: Int, clusters: List<CpuCluster>): LinearLayout {
+        fun shown(): Int = CpuClusters.shownThreads(
+            prefs().numThreads(), cores, selectedClusterSize(clusters)
+        )
+        val row = settingsRow("CPU threads", "", icon = R.drawable.ic_sym_memory) {
+            val options = threadOptions(cores, clusters)
+            val current = shown()
+            val index = options.indexOfFirst { it.first == current }
+            MaterialAlertDialogBuilder(this)
+                .setTitle("CPU threads")
+                .setSingleChoiceItems(options.map { it.second }.toTypedArray(), index) { dialog, which ->
+                    val picked = options[which].first
+                    val saved = prefs().numThreads().coerceIn(1, cores)
+                    val clusterSize = selectedClusterSize(clusters)
+                    val keepSaved = clusterSize != null && picked == shown() && saved > picked
+                    if (!keepSaved) {
+                        prefs().edit { putInt(Prefs.NUM_THREADS, picked) }
+                        WhisperAccessibilityService.instance?.reloadModel()
+                    }
+                    dialog.dismiss()
+                    refresh()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+        val sub = row.subtitle()
+        onRefresh {
+            val options = threadOptions(cores, clusters)
+            sub.text = options.firstOrNull { it.first == shown() }?.second.orEmpty()
+            sub.visibility = View.VISIBLE
+        }
+        return row
     }
 }
