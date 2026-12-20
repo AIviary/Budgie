@@ -7,6 +7,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import androidx.core.content.edit
+import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /** API keys of the hosted providers, and the address and key of a custom OpenAI-compatible server. */
@@ -14,6 +15,9 @@ class ApiKeysActivity : SettingsScreen() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The rows show the last characters of each key: keep them out of screenshots and recents.
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        askedLocalNetwork = savedInstanceState?.getBoolean(STATE_ASKED_LOCAL_NETWORK) ?: false
         setScreen("API keys") {
             addView(sectionHeader("Hosted providers"))
             addView(keyRow(CloudProvider.OPENAI, "OpenAI API key"))
@@ -48,6 +52,26 @@ class ApiKeysActivity : SettingsScreen() {
                     "server on your computer. Pick \"Custom\" as transcription or cleanup provider to use it."
             ))
         }
+    }
+
+    /**
+     * Whether this visit to the screen has asked for the local network permission. The system's
+     * question pauses and resumes the screen, so asking on every resume would ask again after "no".
+     */
+    private var askedLocalNetwork = false
+
+    override fun onResume() {
+        super.onResume()
+        // A local address saved before the phone was updated to Android 17 was never asked about.
+        if (!askedLocalNetwork) {
+            askedLocalNetwork = true
+            requestLocalNetworkFor(prefs().getString(CUSTOM_BASE_URL_PREF, "").orEmpty())
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_ASKED_LOCAL_NETWORK, askedLocalNetwork)
     }
 
     private fun keyRow(provider: CloudProvider, title: String) =
@@ -103,22 +127,27 @@ class ApiKeysActivity : SettingsScreen() {
             setText(prefs().getString(CUSTOM_BASE_URL_PREF, ""))
         }
         val input = field.input
-        showDialog(MaterialAlertDialogBuilder(this)
+        input.doAfterTextChanged { field.error = null }
+        val dialog = showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("Custom API address")
             .setMessage("An https host, a /v1 base URL, or a full /audio/transcriptions URL. Plain http is blocked.")
             .setView(dialogContent(field))
-            .setPositiveButton("Save") { _, _ ->
-                val address = input.text.toString().trim()
-                if (normalizeBaseUrl(address).startsWith("http://", ignoreCase = true)) {
-                    toast(CLEARTEXT_ADDRESS_MESSAGE)
-                    return@setPositiveButton
-                }
-                prefs().edit { putString(CUSTOM_BASE_URL_PREF, address) }
-                requestLocalNetworkFor(address)
-                refresh()
-            }
+            .setPositiveButton("Save", null)
             .setNegativeButton("Cancel", null)
             .create(), DIALOG_ADDRESS, null, input)
+        // Set on the shown button: a listener given to the builder would close the dialog, and
+        // with it the typed address, when the address is refused.
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.setOnClickListener {
+            val address = input.text.toString().trim()
+            if (normalizeBaseUrl(address).startsWith("http://", ignoreCase = true)) {
+                field.error = CLEARTEXT_ADDRESS_MESSAGE
+                return@setOnClickListener
+            }
+            prefs().edit { putString(CUSTOM_BASE_URL_PREF, address) }
+            dialog.dismiss()
+            requestLocalNetworkFor(address)
+            refresh()
+        }
     }
 
     override fun reopenDialog(tag: String, args: Bundle) =
@@ -126,5 +155,6 @@ class ApiKeysActivity : SettingsScreen() {
 
     private companion object {
         const val DIALOG_ADDRESS = "address"
+        const val STATE_ASKED_LOCAL_NETWORK = "asked_local_network"
     }
 }
