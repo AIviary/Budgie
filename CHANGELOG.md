@@ -5,16 +5,17 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ## Unreleased
 
 ### Fixed
-- Whisper Base dropped the later sentences of a recording that repeated the same speech, including clips under 30 seconds. Longer Whisper audio is now cut at pauses into short pieces, and the texts are joined.
-- Gemini 3.8 Flash cleanup no longer sends thinking level Minimal. That model rejects Minimal. Budgie now sends Low, the lowest level the model accepts.
+- Whisper Base dropped the later sentences of a recording that repeated the same speech, including clips under 30 seconds. Longer Whisper audio is now cut at pauses into short pieces, and the texts are joined. The last piece is at least a second long, and a piece with no sound in it is skipped, so Whisper doesn't make up a phrase for silence.
+- A new dictation no longer shares the live silence detector with a recording that is still shutting down. If the detector is still in use, Budgie opens a second one and releases it afterwards.
+- Gemini 3.8 Flash cleanup no longer sends thinking level Minimal. That model rejects Minimal. Budgie now sends Low, the lowest level the model accepts. A newer model that rejects Minimal is asked again with Low.
 
 ### Added
-- **CPU cores** (*Advanced*, default Automatic): pin local transcription to one detected core cluster. Advanced lists Automatic and one choice per cluster that the phone reports. While a cluster is selected, CPU threads shows the capped count and the choices stop at that cluster size. The saved thread count stays as it is, and Automatic shows that saved count again. A cluster choice can make transcription slower. Use this setting for testing.
+- **CPU cores** (*Advanced*, default Automatic): pin local transcription to one detected core cluster. Advanced lists Automatic and one choice per cluster that the phone reports. Little cores use less battery but transcribe slower; big cores are fastest. While a cluster is selected, CPU threads shows the capped count (the cluster's cores that Android lets Budgie use) and the choices stop there. The saved thread count stays as it is, and Automatic shows that saved count again. Only transcription is pinned; the rest of Budgie, the settings screens included, keeps every core.
 - **Saved cleanup prompts** (*AI cleanup → Cleanup prompt*): keep several custom prompts, give each a name, and pick Simple, Dev, or one of yours from a list. An old custom prompt is kept as a saved prompt.
 - **Read and copy a built-in cleanup prompt** (*AI cleanup → Cleanup prompt*): View on Simple or Dev opens the full text. Copy to custom in that view puts the text in a custom prompt so you can edit it. Save then uses the custom prompt.
 - **Vocabulary list** (*Transcription → Vocabulary*): add a word with its correct spelling and one or more heard spellings, without typing the old `Term = heard1, heard2` line. The list can be filtered. **Edit as text** still opens the whole list for paste. Editing one word keeps comment lines and any entries past the 500-word runtime cap.
 - **Gemini 3.1 Flash Lite and Gemma 4**: the Gemini model list includes `gemini-3.1-flash-lite`, `gemma-4-26b-a4b-it` (Gemma 4 26B A4B) and `gemma-4-31b-it` (Gemma 4 31B). These are the Gemma chat models that the Gemini API hosts.
-- **Gemini thinking** (*AI cleanup*): pick the thinking level of the Gemini or Gemma cleanup and translation model. The default is the lowest level that model accepts. The list shows only those levels.
+- **Gemini thinking** (*AI cleanup*): pick the thinking level of the Gemini or Gemma cleanup and translation model. The default is the lowest level that model accepts. The list shows only those levels. Medium and High get more time and room to answer. A picked level resets to the default when you change the model or the provider.
 
 ### Changed
 - The default Gemini model for cleanup and translation is `gemini-3.1-flash-lite`. A saved model stays as it is. The picker still offers `gemini-3.5-flash-lite` and `gemini-3.8-flash`.
@@ -27,10 +28,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Silence trim no longer holds the trimmer lock during the detector pass. Idle release waits until that pass finishes, then frees the trimmer.
 - If the live silence detector does not start in time, Budgie transcribes the full recording instead of waiting without a limit.
 - GitHub Actions builds for main and for pull requests download as APK files named with the version, debug or release, and the commit. About on those builds shows the same commit.
-- The code now lives in Budgie's own package, `io.github.oorgalorg.budgie`, instead of evilknivel's `com.evilknivel.phonewhisper`. The app ID and your settings stay the same, but Android identifies the accessibility service by its class name. **After updating, turn Budgie on again** in the accessibility settings (the main screen offers this). If notifications are allowed, Budgie also posts "Budgie was updated. Tap to turn it back on." That tap opens the accessibility explanation. If you added the Quick Settings tile, you may need to add it again.
-
-### Fixed
-- A new dictation no longer shares the live silence detector with a recording that is still shutting down. If the detector is still in use, Budgie opens a second one and releases it afterwards.
+- The code now lives in Budgie's own package, `io.github.oorgalorg.budgie`, instead of evilknivel's `com.evilknivel.phonewhisper`. The app ID and your settings stay the same, but Android identifies the accessibility service by its class name. **After updating, turn Budgie on again** in the accessibility settings (the main screen offers this). If notifications are allowed, Budgie also posts "Budgie was updated. Tap to turn it back on." once, after this update only. That tap opens the accessibility explanation. If you added the Quick Settings tile, you may need to add it again.
 
 ## 1.9.0 – 2026-12-19
 
