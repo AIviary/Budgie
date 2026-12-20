@@ -1,8 +1,10 @@
 package io.github.oorgalorg.budgie
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
+import android.widget.Toast
 import androidx.core.content.edit
 import androidx.core.net.toUri
 
@@ -46,13 +48,24 @@ object AccessibilityDisclosure {
     }
 
     fun openSettings(activity: Activity) =
-        activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        start(activity, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "Can't open the accessibility settings on this phone")
 
     /**
      * App info, where "Allow restricted settings" lives (⋮ menu). Android blocks the accessibility
      * permission for apps installed from a file until that is allowed.
      */
-    fun openAppInfo(activity: Activity) = activity.startActivity(
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${activity.packageName}".toUri())
+    fun openAppInfo(activity: Activity) = start(
+        activity,
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${activity.packageName}".toUri()),
+        "Can't open the app info screen on this phone",
     )
+
+    /** Some phones have no activity for a settings intent; say so instead of crashing. */
+    private fun start(activity: Activity, intent: Intent, failure: String) {
+        try {
+            activity.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(activity, failure, Toast.LENGTH_LONG).show()
+        }
+    }
 }

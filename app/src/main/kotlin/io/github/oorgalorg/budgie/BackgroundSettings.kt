@@ -215,5 +215,6 @@ object BackgroundSettings {
                 // Some makers' screens exist but aren't exported.
             }
         }
+        android.widget.Toast.makeText(activity, "Can't open this setting on this phone", android.widget.Toast.LENGTH_LONG).show()
     }
 }
