@@ -24,6 +24,33 @@ class OpenRouterTest {
         assertEquals(listOf("a/model", "b/model"), OpenRouter.parseModels(json, "text"))
     }
 
+    @Test fun `a JSON null id or modality is never the text null`() {
+        val json = """
+        {"data": [
+            {"id": null, "architecture": {"output_modalities": ["text"]}},
+            {"id": "a/model", "architecture": {"output_modalities": [null]}},
+            {"id": "b/model", "architecture": {"output_modalities": [null, "text"]}},
+            {"id": 7}
+        ]}
+        """
+        assertEquals(listOf("b/model"), OpenRouter.parseModels(json, "text"))
+        assertEquals(emptyList<String>(), OpenRouter.parseModels(json, "null"))
+        val ids = """{"data": [{"id": null}, {"id": "whisper-1"}, {}, {"id": "gpt-4o-mini"}]}"""
+        assertEquals(listOf("gpt-4o-mini", "whisper-1"), OpenAiModels.parseIds(ids))
+        assertEquals(listOf("whisper-1"), OpenAiModels.parseModels(ids, CloudTask.TRANSCRIPTION))
+        assertEquals(listOf("gpt-4o-mini"), OpenAiModels.parseModels(ids, CloudTask.POST_PROCESSING))
+    }
+
+    @Test fun `diarize models are not offered for transcription`() {
+        val json = """{"data": [{"id": "gpt-4o-transcribe"}, {"id": "gpt-4o-transcribe-diarize"},
+            {"id": "gpt-4o-mini-transcribe"}, {"id": "whisper-1"}, {"id": "o4-mini"}, {"id": "omni-moderation-latest"}]}"""
+        assertEquals(
+            listOf("gpt-4o-mini-transcribe", "gpt-4o-transcribe", "whisper-1"),
+            OpenAiModels.parseModels(json, CloudTask.TRANSCRIPTION),
+        )
+        assertEquals(listOf("o4-mini"), OpenAiModels.parseModels(json, CloudTask.POST_PROCESSING))
+    }
+
     @Test fun `transcription body carries model and raw base64 wav`() {
         // Sizes that leave 0, 1 and 2 bytes for the last base64 group.
         for (size in listOf(4, 5, 6, 10_000)) {
