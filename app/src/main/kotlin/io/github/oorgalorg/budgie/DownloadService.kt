@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.util.Log
 import android.widget.Toast
 import io.github.oorgalorg.budgie.Prefs.modelName
 
@@ -52,6 +53,7 @@ internal fun summarizeDownloads(
 class DownloadService : Service() {
 
     companion object {
+        private const val TAG = "DownloadService"
         private const val CHANNEL_ID = "downloads"
         private const val NOTIFICATION_ID = 1
         private const val EXTRA_ARCHIVE = "archive"
@@ -60,16 +62,23 @@ class DownloadService : Service() {
         /** Renew the wake lock at most this often while progress comes in. */
         private const val WAKE_LOCK_RENEW_MS = 60 * 1000L
 
-        /** Start downloading [model]. Returns false if it is already downloading. */
+        private const val CANT_START = "Downloads can't start right now. Try again later"
+
+        /**
+         * Start downloading [model]. Returns false only if it is already downloading. When Android
+         * refuses to start the service, this shows a message itself and returns true: the callers
+         * have nothing more to say.
+         */
         fun start(ctx: Context, model: Model): Boolean {
             if (!ModelDownloader.reserve(model)) return false
-            return try {
+            try {
                 ctx.startForegroundService(Intent(ctx, DownloadService::class.java).putExtra(EXTRA_ARCHIVE, model.archive))
-                true
             } catch (e: Exception) {
+                Log.w(TAG, "Can't start the download service: $e")
                 ModelDownloader.cancelReservation(model)
-                throw e
+                Toast.makeText(ctx, CANT_START, Toast.LENGTH_LONG).show()
             }
+            return true
         }
     }
 
@@ -117,11 +126,23 @@ class DownloadService : Service() {
         val model = MODEL_CATALOG.firstOrNull { it.archive == intent?.getStringExtra(EXTRA_ARCHIVE) }
         val initial = summarizeDownloads(ModelDownloader.activeDownloads())
             ?: DownloadNotification(model?.let { "Downloading ${it.name}" } ?: "Downloading model", 0, indeterminate = true)
-        startForeground(
-            NOTIFICATION_ID,
-            notification(initial.title, initial.percent, initial.indeterminate),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-        )
+        try {
+            startForeground(
+                NOTIFICATION_ID,
+                notification(initial.title, initial.percent, initial.indeterminate),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } catch (e: RuntimeException) {
+            // Android 15+: ForegroundServiceStartNotAllowedException once the day's dataSync time
+            // is used up. Uncaught it would end the process, and the accessibility service with it.
+            Log.w(TAG, "Can't run in the foreground: $e")
+            model?.let { ModelDownloader.cancelReservation(it) }
+            // Downloads already running end with Cancelled, and the last one stops the service.
+            ModelDownloader.cancelAll()
+            Toast.makeText(this, CANT_START, Toast.LENGTH_LONG).show()
+            if (ModelDownloader.activeCount() == 0) stopSelf()
+            return START_NOT_STICKY
+        }
         if (model != null) {
             ModelDownloader.download(this, model)
         } else if (ModelDownloader.activeCount() == 0 && stopSelfResult(startId)) {

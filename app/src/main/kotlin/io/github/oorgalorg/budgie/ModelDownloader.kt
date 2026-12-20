@@ -174,6 +174,17 @@ object ModelDownloader {
     fun addListener(listener: (Model, DownloadState) -> Unit) { listeners += listener }
     fun removeListener(listener: (Model, DownloadState) -> Unit) { listeners -= listener }
 
+    /**
+     * Tell every listener. One that throws is logged: on the download thread its exception would
+     * fail the download, or, for the final state, end the process.
+     */
+    private fun notifyListeners(model: Model, state: DownloadState) {
+        for (listener in listeners) {
+            runCatching { listener(model, state) }
+                .onFailure { android.util.Log.e("ModelDownloader", "A download listener failed", it) }
+        }
+    }
+
     /** Start downloading and installing [model]. Returns false if it is already downloading. */
     fun download(ctx: Context, model: Model): Boolean {
         val cancelledEarly = synchronized(stateLock) {
@@ -188,7 +199,7 @@ object ModelDownloader {
             }
         }
         if (cancelledEarly) {
-            listeners.forEach { it(model, DownloadState.Cancelled) }
+            notifyListeners(model, DownloadState.Cancelled)
             return false
         }
         val appCtx = ctx.applicationContext
@@ -201,7 +212,7 @@ object ModelDownloader {
                 if (state is DownloadState.Downloading || state is DownloadState.Extracting) {
                     active[model.archive] = state
                 }
-                listeners.forEach { it(model, state) }
+                notifyListeners(model, state)
             }
         }
         try {
