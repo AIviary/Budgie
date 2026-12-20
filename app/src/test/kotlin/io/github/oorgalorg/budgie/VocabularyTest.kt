@@ -114,6 +114,10 @@ class VocabularyTest {
             "A heard spelling cannot contain a comma",
             Vocabulary.editorError(existing, null, "Budgie", listOf("budgy, bird"))
         )
+        assertEquals(
+            "Each heard spelling can appear only once",
+            Vocabulary.editorError(existing, null, "Budgie", listOf("bud  gy", "bud gy"))
+        )
         assertNull(Vocabulary.editorError(existing, null, "Budgie", listOf("budgy", "birdy")))
     }
 
@@ -123,6 +127,10 @@ class VocabularyTest {
             Vocabulary.normalizeEntry("  Claude Code  ", listOf("cloud code", " ", "clawed code", "Claude Code", "Cloud Code"))
         )
         assertEquals(VocabularyEntry("iPhone"), Vocabulary.normalizeEntry("iPhone", listOf("iPhone")))
+        assertEquals(
+            VocabularyEntry("Budgie", listOf("bud  gy")),
+            Vocabulary.normalizeEntry("Budgie", listOf("bud  gy", "bud gy"))
+        )
     }
 
     @Test fun `editing one entry keeps comments and entries past the runtime cap`() {

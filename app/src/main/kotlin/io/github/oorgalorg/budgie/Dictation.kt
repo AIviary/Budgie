@@ -7,7 +7,8 @@ internal sealed class RetryPayload {
 }
 
 /**
- * The live dictation. [enter] writes this on the main thread. Session IDs drop late callbacks.
+ * The live dictation. `enter` (main thread) and `setPending` (worker threads) write it, both under the
+ * service's session lock. Session IDs drop late callbacks.
  * [Inserting] has no retry payload, so a hold during insert cannot insert the text twice.
  */
 internal sealed class Dictation {

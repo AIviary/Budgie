@@ -15,6 +15,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Changing a setting to the value it already has, or deleting a model that isn't selected, no longer reloads the model.
 - A long recording without speech no longer holds all of its audio a second time for live transcription (about 65 MB after ten minutes). When a part of a live transcription fails, the remaining parts are skipped instead of being transcribed before the whole recording is.
 - Settings scroll more smoothly, and deleting a model no longer blocks the screen. OpenRouter uploads on Android 12 and older use far less CPU.
+- The Vocabulary editor treats heard spellings that differ only in spaces as the same one.
+- The one-time "Budgie was updated" notice no longer plays a sound (new installs; an existing "App updates" channel keeps its setting).
 
 ### Fixed
 - Dictated text is no longer typed into a field that an app marks as a password only for accessibility (Android 13+).
