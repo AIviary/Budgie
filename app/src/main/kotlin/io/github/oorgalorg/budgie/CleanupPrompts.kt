@@ -115,8 +115,19 @@ object CleanupPrompts {
 
     fun load(prefs: SharedPreferences): CleanupPromptStore {
         val selected = prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null)
-        val custom = parseCustom(prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null))
+        val custom = parseCustom(customJson(prefs))
         return resolve(selected, custom)
+    }
+
+    /**
+     * The saved list to parse. When the live value cannot be read in full, read the copy
+     * under [UNREADABLE_BACKUP] and keep that copy. A read does not write either key.
+     */
+    fun customJson(prefs: SharedPreferences): String? {
+        val live = prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null)
+        if (!losesData(live)) return live
+        val backup = prefs.getString(UNREADABLE_BACKUP, null)
+        return if (!backup.isNullOrBlank()) backup else live
     }
 
     /**
@@ -125,7 +136,7 @@ object CleanupPrompts {
      */
     fun selectedText(prefs: SharedPreferences): String {
         val selected = prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null)
-        val custom = prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null)
+        val custom = customJson(prefs)
         cache?.let { if (it.selected == selected && it.custom == custom) return it.text }
         val text = load(prefs).selectedText()
         cache = Cached(selected, custom, text)
@@ -188,6 +199,7 @@ object CleanupPrompts {
         val stored = prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null)
         prefs.edit {
             if (losesData(stored) && !prefs.contains(UNREADABLE_BACKUP)) putString(UNREADABLE_BACKUP, stored)
+            // Keep the unreadable copy. A later load reads it while the live list still loses data.
             putString(Prefs.CUSTOM_CLEANUP_PROMPTS, formatCustom(resolved.custom))
             putString(Prefs.SELECTED_CLEANUP_PROMPT, resolved.selectedId)
         }
@@ -230,7 +242,7 @@ object CleanupPrompts {
             prefs,
             migrate(
                 selectedId = null,
-                customJson = prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null),
+                customJson = customJson(prefs),
                 activePrompt = prefs.getString(Prefs.POST_PROCESSING_PROMPT, null),
                 legacyCustom = prefs.getString(Prefs.CUSTOM_POST_PROCESSING_PROMPT, null),
             )

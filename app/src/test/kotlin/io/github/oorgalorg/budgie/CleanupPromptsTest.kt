@@ -217,6 +217,21 @@ class CleanupPromptsTest {
         assertEquals(1, CleanupPrompts.load(prefs).custom.size)
     }
 
+    @Test fun `load reads the unreadable backup and keeps that copy`() {
+        val saved = listOf(SavedCleanupPrompt("a", "Notes", "Keep names."))
+        val broken = """[{"id":"a","name":"Notes","text":"Keep names."}"""
+        val backup = CleanupPrompts.formatCustom(saved)
+        val prefs = MutablePrefs(
+            Prefs.SELECTED_CLEANUP_PROMPT to "a",
+            Prefs.CUSTOM_CLEANUP_PROMPTS to broken,
+            CleanupPrompts.UNREADABLE_BACKUP to backup,
+        )
+        assertEquals(saved, CleanupPrompts.load(prefs).custom)
+        assertEquals("Keep names.", CleanupPrompts.selectedText(prefs))
+        assertEquals(broken, prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null))
+        assertEquals(backup, prefs.getString(CleanupPrompts.UNREADABLE_BACKUP, null))
+    }
+
     @Test fun `an old preset with stray whitespace is still that preset`() {
         val oldSimple = "Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious " +
             "speech-to-text errors. Keep the original meaning. Return only the cleaned text."

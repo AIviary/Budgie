@@ -160,12 +160,12 @@ class CloudProviderTest {
         assertEquals("https://api.groq.com/openai/v1", normalizeBaseUrl("api.groq.com/openai/v1"))
         assertEquals("https://example.com/v2", normalizeBaseUrl("https://example.com/v2"))
         assertEquals("https://api.groq.com/openai", normalizeBaseUrl("https://api.groq.com/openai"))
-        // A full endpoint is cut back to what comes before it.
+        // A full endpoint is cut back to what comes before it. An empty path then gets /v1.
         assertEquals("https://x.io/api/v1", normalizeBaseUrl("https://x.io/api/v1/chat/completions"))
         assertEquals("https://x.io/api/v1", normalizeBaseUrl("https://x.io/api/v1/audio/transcriptions/"))
         assertEquals("https://x.io/v1", normalizeBaseUrl("https://x.io/v1/models"))
-        assertEquals("https://host", normalizeBaseUrl("https://host/chat/completions"))
-        assertEquals("https://host:8443", normalizeBaseUrl("host:8443/audio/transcriptions"))
+        assertEquals("https://host/v1", normalizeBaseUrl("https://host/chat/completions"))
+        assertEquals("https://host:8443/v1", normalizeBaseUrl("host:8443/audio/transcriptions"))
         // A query or fragment would end up in the middle of the request address.
         assertEquals("https://example.com/v1", normalizeBaseUrl("https://example.com/v1?key=1#top"))
         // IPv6 literal and userinfo.
