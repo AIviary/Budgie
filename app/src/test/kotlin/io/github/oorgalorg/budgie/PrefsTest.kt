@@ -5,6 +5,7 @@ import io.github.oorgalorg.budgie.Prefs.lazyModelLoad
 import io.github.oorgalorg.budgie.Prefs.liveTranscription
 import io.github.oorgalorg.budgie.Prefs.maxRecordingMinutes
 import io.github.oorgalorg.budgie.Prefs.releaseOnScreenOff
+import io.github.oorgalorg.budgie.Prefs.seedInstallThreads
 import io.github.oorgalorg.budgie.Prefs.threadChoiceDefault
 import org.junit.Assert.*
 import org.junit.Test
@@ -46,5 +47,25 @@ class PrefsTest {
             FakePrefs(Prefs.INSTALL_THREAD_DEFAULT to true).threadChoiceDefault(6),
         )
         assertEquals(3, LocalTranscriber.defaultThreadsForInstall(6))
+    }
+
+    @Test fun `a fresh install stores its thread default and counts the rename notice as handled`() {
+        val prefs = FakePrefs()
+        prefs.seedInstallThreads(cores = 6)
+        assertEquals(
+            mapOf(Prefs.NUM_THREADS to 3, Prefs.INSTALL_THREAD_DEFAULT to true, Prefs.RENAME_NOTICE_DONE to true),
+            prefs.all,
+        )
+        assertEquals(3, prefs.threadChoiceDefault(6))
+    }
+
+    @Test fun `an install that already has prefs is not seeded`() {
+        val prefs = FakePrefs(Prefs.SETUP_DONE to true)
+        prefs.seedInstallThreads(cores = 6)
+        assertEquals(mapOf<String, Any>(Prefs.SETUP_DONE to true), prefs.all)
+        // Seeding is not repeated at the next start either, when the prefs hold only what it wrote.
+        val seeded = FakePrefs().apply { seedInstallThreads(cores = 6) }
+        seeded.seedInstallThreads(cores = 16)
+        assertEquals(3, seeded.getInt(Prefs.NUM_THREADS, 0))
     }
 }

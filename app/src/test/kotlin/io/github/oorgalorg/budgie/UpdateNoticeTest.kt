@@ -1,5 +1,6 @@
 package io.github.oorgalorg.budgie
 
+import io.github.oorgalorg.budgie.Prefs.seedInstallThreads
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -14,5 +15,15 @@ class UpdateNoticeTest {
 
     @Test fun `posts at most once`() {
         assertFalse(UpdateNotice.shouldNotify(true, true, false, true, alreadyHandled = true))
+    }
+
+    @Test fun `a fresh install of this version never posts, an older install does`() {
+        // What PackageReplacedReceiver reads at the first update after setup, with the service off.
+        fun notifies(prefs: FakePrefs) = UpdateNotice.shouldNotify(
+            setupDone = true, accessibilityConsent = true, serviceEnabled = false, notificationPermissionGranted = true,
+            alreadyHandled = prefs.getBoolean(Prefs.RENAME_NOTICE_DONE, false),
+        )
+        assertFalse(notifies(FakePrefs().apply { seedInstallThreads(cores = 8) }))
+        assertTrue(notifies(FakePrefs(Prefs.SETUP_DONE to true).apply { seedInstallThreads(cores = 8) }))
     }
 }

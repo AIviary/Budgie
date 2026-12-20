@@ -1,6 +1,5 @@
 package io.github.oorgalorg.budgie
 
-import android.content.SharedPreferences
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -82,7 +81,7 @@ class CleanupPromptsTest {
     }
 
     @Test fun `select and delete change the stored prompt choice`() {
-        val prefs = MutablePrefs()
+        val prefs = FakePrefs()
         CleanupPrompts.migratePrefs(prefs)
         assertEquals(CleanupPrompts.SIMPLE, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
         assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.selectedText(prefs))
@@ -105,7 +104,7 @@ class CleanupPromptsTest {
     }
 
     @Test fun `selectedText follows the stored choice and ignores a stale copy`() {
-        val prefs = MutablePrefs(
+        val prefs = FakePrefs(
             Prefs.SELECTED_CLEANUP_PROMPT to CleanupPrompts.DEV,
             Prefs.POST_PROCESSING_PROMPT to PostProcessor.SIMPLE_PROMPT,
         )
@@ -124,7 +123,7 @@ class CleanupPromptsTest {
     }
 
     @Test fun `saving a copied built-in prompt selects the custom prompt`() {
-        val prefs = MutablePrefs()
+        val prefs = FakePrefs()
         CleanupPrompts.migratePrefs(prefs)
         val copied = SavedCleanupPrompt("copy", "Simple cleanup copy", PostProcessor.SIMPLE_PROMPT)
         CleanupPrompts.upsert(prefs, copied)
@@ -134,7 +133,7 @@ class CleanupPromptsTest {
     }
 
     @Test fun `migratePrefs keeps an old custom prompt from the string keys`() {
-        val prefs = MutablePrefs(
+        val prefs = FakePrefs(
             Prefs.POST_PROCESSING_PROMPT to "Use short sentences.",
             Prefs.CUSTOM_POST_PROCESSING_PROMPT to "Use short sentences.",
         )
@@ -149,7 +148,7 @@ class CleanupPromptsTest {
     }
 
     @Test fun `editing a saved prompt keeps the current selection`() {
-        val prefs = MutablePrefs()
+        val prefs = FakePrefs()
         CleanupPrompts.migratePrefs(prefs)
         val mail = SavedCleanupPrompt("p1", "Mail", "Write as an email.")
         CleanupPrompts.upsert(prefs, mail)
@@ -183,7 +182,7 @@ class CleanupPromptsTest {
 
     @Test fun `migratePrefs does not overwrite saved prompts when the selection is missing`() {
         val saved = listOf(SavedCleanupPrompt("a", "Notes", "Keep names."))
-        val prefs = MutablePrefs(Prefs.CUSTOM_CLEANUP_PROMPTS to CleanupPrompts.formatCustom(saved))
+        val prefs = FakePrefs(Prefs.CUSTOM_CLEANUP_PROMPTS to CleanupPrompts.formatCustom(saved))
         CleanupPrompts.migratePrefs(prefs)
         assertEquals(saved, CleanupPrompts.load(prefs).custom)
         assertEquals(CleanupPrompts.SIMPLE, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
@@ -200,7 +199,7 @@ class CleanupPromptsTest {
         assertFalse(CleanupPrompts.losesData("[]"))
         assertFalse(CleanupPrompts.losesData(CleanupPrompts.formatCustom(listOf(SavedCleanupPrompt("a", "Notes", "Keep names.")))))
 
-        val prefs = MutablePrefs(
+        val prefs = FakePrefs(
             Prefs.SELECTED_CLEANUP_PROMPT to CleanupPrompts.SIMPLE,
             Prefs.CUSTOM_CLEANUP_PROMPTS to broken,
         )
@@ -259,47 +258,5 @@ class CleanupPromptsTest {
         assertNull(PostProcessor.migratePrompt(null))
         assertTrue("never translate" in PostProcessor.SIMPLE_PROMPT)
         assertEquals(PostProcessor.SIMPLE_PROMPT, PostProcessor.DEFAULT_PROMPT)
-    }
-}
-
-/** Map-backed SharedPreferences that can be written, for prompt migration tests. */
-private class MutablePrefs(vararg values: Pair<String, Any>) : SharedPreferences {
-    private val map = values.toMap().toMutableMap()
-
-    override fun getAll() = map.toMap()
-    override fun getString(key: String, defValue: String?) = map[key] as? String ?: defValue
-    override fun getStringSet(key: String, defValues: Set<String>?) = defValues
-    override fun getInt(key: String, defValue: Int) = map[key] as? Int ?: defValue
-    override fun getLong(key: String, defValue: Long) = map[key] as? Long ?: defValue
-    override fun getFloat(key: String, defValue: Float) = map[key] as? Float ?: defValue
-    override fun getBoolean(key: String, defValue: Boolean) = map[key] as? Boolean ?: defValue
-    override fun contains(key: String) = key in map
-    override fun edit(): SharedPreferences.Editor = Editor()
-    override fun registerOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener) {}
-    override fun unregisterOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener) {}
-
-    private inner class Editor : SharedPreferences.Editor {
-        private val pending = mutableMapOf<String, Any?>()
-        private val removals = mutableSetOf<String>()
-        private var clearAll = false
-
-        override fun putString(key: String, value: String?) = apply { pending[key] = value }
-        override fun putStringSet(key: String, values: Set<String>?) = apply { pending[key] = values }
-        override fun putInt(key: String, value: Int) = apply { pending[key] = value }
-        override fun putLong(key: String, value: Long) = apply { pending[key] = value }
-        override fun putFloat(key: String, value: Float) = apply { pending[key] = value }
-        override fun putBoolean(key: String, value: Boolean) = apply { pending[key] = value }
-        override fun remove(key: String) = apply { removals += key }
-        override fun clear() = apply { clearAll = true }
-        override fun commit(): Boolean {
-            apply(); return true
-        }
-        override fun apply() {
-            if (clearAll) map.clear()
-            removals.forEach { map.remove(it) }
-            pending.forEach { (key, value) ->
-                if (value == null) map.remove(key) else map[key] = value
-            }
-        }
     }
 }

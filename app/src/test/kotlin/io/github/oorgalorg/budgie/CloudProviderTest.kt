@@ -1,6 +1,5 @@
 package io.github.oorgalorg.budgie
 
-import android.content.SharedPreferences
 import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -277,20 +276,4 @@ class CloudProviderTest {
             "https://localhost:8000/v1", "", "https://[2001:db8::1]/v1",
         )) assertFalse(public, looksLikeLocalNetwork(public))
     }
-}
-
-/** Map-backed SharedPreferences for reading in JVM tests. */
-class FakePrefs(vararg values: Pair<String, Any>) : SharedPreferences {
-    private val map = values.toMap()
-    override fun getAll() = map
-    override fun getString(key: String, defValue: String?) = map[key] as? String ?: defValue
-    override fun getStringSet(key: String, defValues: Set<String>?) = defValues
-    override fun getInt(key: String, defValue: Int) = map[key] as? Int ?: defValue
-    override fun getLong(key: String, defValue: Long) = map[key] as? Long ?: defValue
-    override fun getFloat(key: String, defValue: Float) = map[key] as? Float ?: defValue
-    override fun getBoolean(key: String, defValue: Boolean) = map[key] as? Boolean ?: defValue
-    override fun contains(key: String) = key in map
-    override fun edit(): SharedPreferences.Editor = throw UnsupportedOperationException()
-    override fun registerOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener) {}
-    override fun unregisterOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener) {}
 }
