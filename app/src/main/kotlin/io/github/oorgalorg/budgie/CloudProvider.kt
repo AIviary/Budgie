@@ -55,10 +55,8 @@ data class CloudTarget(
  * isn't recognised; the network error says so then.
  */
 fun looksLikeLocalNetwork(baseUrl: String): Boolean {
-    val host = baseUrl.substringAfter("://").substringBefore('/').let { authority ->
-        if (authority.startsWith("[")) authority.substringAfter('[').substringBefore(']')
-        else authority.substringBefore(':')
-    }.lowercase()
+    // Parsed, not cut out of the text: "https://user:pw@host" has its host after the "@".
+    val host = baseUrl.toHttpUrlOrNull()?.host?.removeSurrounding("[", "]")?.lowercase() ?: return false
     if (host.isEmpty() || host == "localhost") return false
     if (':' in host) return host.startsWith("fe8") || host.startsWith("fe9") || host.startsWith("fea") ||
         host.startsWith("feb") || host.startsWith("fc") || host.startsWith("fd")
@@ -82,21 +80,32 @@ fun defaultBaseUrl(provider: CloudProvider) = when (provider) {
     CloudProvider.CUSTOM -> ""
 }
 
+/** The endpoints Budgie adds to a base URL; one at the end of an entered address is cut off again. */
+private val API_ENDPOINTS = listOf("/audio/transcriptions", "/chat/completions", "/models")
+
 /**
- * Normalize a user-entered custom API address to a base URL. Accepts a host (`pc.example.com:8000`;
- * https is added when no scheme is given), a `/v1` base, or a full `/audio/transcriptions` or
- * `/chat/completions` endpoint. An http:// address is kept as entered, so [CloudTarget.usesCleartext]
- * can report it. Returns "" for blank input.
+ * Normalize a user-entered custom API address to a base URL, to which the endpoints are added.
+ * https is added when no scheme is given, a query is dropped, and then:
+ * - a host alone (`pc.example.com:8000`) gets `/v1`;
+ * - a full `/audio/transcriptions`, `/chat/completions` or `/models` address is cut back to what
+ *   comes before the endpoint, whatever that is (`https://host/chat/completions` is `https://host`);
+ * - any other path is the base as entered, `/v1` or not (`/openai/v1`, `/v2`, `/api`): some
+ *   servers have no `/v1`, so none is guessed.
+ *
+ * An http:// address is kept, so [CloudTarget.usesCleartext] can report it. Returns "" for blank
+ * input and for an address that is no http(s) URL (`https://`, a space in the host), which then
+ * counts as not set ([CloudTarget.missingSetup]) rather than failing with each request.
  */
 fun normalizeBaseUrl(raw: String): String {
-    var url = raw.trim().trimEnd('/')
-    if (url.isEmpty()) return ""
-    if (!url.contains("://")) url = "https://$url"
-    for (endpoint in listOf("/audio/transcriptions", "/chat/completions", "/models")) {
-        if (url.endsWith(endpoint)) url = url.removeSuffix(endpoint)
-    }
-    val path = url.substringAfter("://").substringAfter('/', "")
-    return if (path.isEmpty()) "$url/v1" else url
+    val entered = raw.trim()
+    if (entered.isEmpty()) return ""
+    val url = (if ("://" in entered) entered else "https://$entered").toHttpUrlOrNull() ?: return ""
+    var path = url.encodedPath.trimEnd('/')
+    val endpoint = API_ENDPOINTS.firstOrNull { path.endsWith(it) }
+    if (endpoint != null) path = path.removeSuffix(endpoint).trimEnd('/')
+    else if (path.isEmpty()) path = "/v1"
+    return url.newBuilder().encodedPath(path.ifEmpty { "/" }).query(null).fragment(null).build()
+        .toString().trimEnd('/')
 }
 
 /**
