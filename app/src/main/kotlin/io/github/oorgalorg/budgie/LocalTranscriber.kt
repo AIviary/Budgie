@@ -15,7 +15,7 @@ class LocalTranscriber private constructor(
     private val config: OfflineRecognizerConfig,
 ) {
     /** Only Whisper can translate, and only into English. */
-    val canTranslateToEnglish get() = isMultilingualWhisper(config)
+    val canTranslateToEnglish by lazy { isMultilingualWhisper(config) }
 
     /** Whisper Base drops later sentences in a long window; audio is decoded in [WhisperChunks]. */
     val isWhisper get() = config.modelConfig.whisper.encoder.isNotEmpty()
@@ -140,11 +140,21 @@ class LocalTranscriber private constructor(
         /** Installed multilingual Whisper models, the larger (better translating) first. */
         fun whisperTranslators(ctx: Context): List<String> = scan(ctx).translators
 
-        /** English-only Whisper models (`base.en`) cannot translate. */
+        /**
+         * English-only Whisper models (`base.en`) cannot translate. The encoder says which it is
+         * (`is_multilingual`, "1" or "0", in the metadata sherpa-onnx's Whisper export writes);
+         * the file and folder names decide only when that entry can't be read, since a model
+         * copied over by hand can have any name.
+         */
         fun isMultilingualWhisper(config: OfflineRecognizerConfig): Boolean {
             val encoder = config.modelConfig.whisper.encoder
+            if (encoder.isEmpty()) return false
             val file = File(encoder)
-            return encoder.isNotEmpty() && !file.name.contains(".en-") && file.parentFile?.name?.endsWith(".en") != true
+            when (OnnxMetadata.read(file)?.get("is_multilingual")) {
+                "1" -> return true
+                "0" -> return false
+            }
+            return !file.name.contains(".en-") && file.parentFile?.name?.endsWith(".en") != true
         }
 
         /**
@@ -227,13 +237,14 @@ class LocalTranscriber private constructor(
         private val TOKENS = Regex("^[\\w.-]+-tokens\\.txt$")
 
         /**
-         * The file `<part>.onnx` or `<part>.int8.onnx` (or `.ort`), optionally with a `<name>-`
+         * The file `<part>.onnx` or `<part>.int8.onnx`, optionally with a `<name>-`
          * prefix as in the Whisper archives (`base.en-encoder.int8.onnx`); int8 preferred. Nothing
          * else matches, so `encoder-epoch-99-avg-1.onnx` or `encoder_model.ort` are not taken for
-         * an `encoder`.
+         * an `encoder`. ORT-format files (`.ort`) are left out: [detectFamily] checks the
+         * `model_type` with [OnnxMetadata], which reads ONNX protobuf, not ORT's FlatBuffers.
          */
         private fun pick(names: List<String>, part: String): String? {
-            val pattern = Regex("^(?:[\\w.-]+-)?${Regex.escape(part)}(?:\\.int8)?\\.(?:onnx|ort)$")
+            val pattern = Regex("^(?:[\\w.-]+-)?${Regex.escape(part)}(?:\\.int8)?\\.onnx$")
             val matches = names.filter { pattern.matches(it) }.sorted()
             return matches.firstOrNull { it.contains(".int8.") } ?: matches.firstOrNull()
         }
