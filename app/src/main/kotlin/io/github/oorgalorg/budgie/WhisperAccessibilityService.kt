@@ -1972,7 +1972,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             is RetryPayload.Text -> {
                 enter(Dictation.Transcribing(sessionId, payload), sessionId)
                 showFeedback("Retrying...", 1200)
-                handleTranscriptionResult(payload.text, sessionId = sessionId)
+                // The stored text already went through the vocabulary.
+                handleTranscriptionResult(payload.text, vocabularyApplied = true, sessionId = sessionId)
             }
             is RetryPayload.Audio -> {
                 enter(Dictation.Transcribing(sessionId, payload), sessionId)
@@ -2206,13 +2207,18 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** [translated]: Whisper already translated it; there is no cleanup provider to do more. */
-    private fun handleTranscriptionResult(raw: String?, translated: Boolean = false, sessionId: Long) {
+    /**
+     * [translated]: Whisper already translated it; there is no cleanup provider to do more.
+     * [vocabularyApplied]: [raw] is the kept text of a retry, which the vocabulary already changed.
+     */
+    private fun handleTranscriptionResult(
+        raw: String?, translated: Boolean = false, vocabularyApplied: Boolean = false, sessionId: Long,
+    ) {
         if (!isSessionActive(sessionId)) return
         if (raw.isNullOrBlank()) { finish("No speech detected", sessionId); return }
         // Your vocabulary fixes the transcript in its own language, not a Whisper translation.
         val vocabulary = vocabulary()
-        val text = if (translated) raw else vocabulary.apply(raw)
+        val text = if (translated || vocabularyApplied) raw else vocabulary.apply(raw)
 
         val target = prefs().postProcessingTarget()
         val language = translateTo?.takeUnless { translated }

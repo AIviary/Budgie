@@ -182,7 +182,8 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
 
         private fun storedLines(text: String?): MutableList<String> {
             if (text.isNullOrEmpty()) return mutableListOf()
-            return text.split('\n').toMutableList()
+            // Split as [acceptedEntries] does (\n, \r\n or a lone \r), so an entry's index finds its line.
+            return text.lines().toMutableList()
         }
 
         private fun lineIndexOfEntry(lines: List<String>, entryIndex: Int): Int? {
