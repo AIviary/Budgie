@@ -218,7 +218,8 @@ class SetupWizardActivity : SettingsScreen() {
                 max = steps.size
                 progress = shownProgress.coerceIn(0, steps.size)
                 post { setProgressCompat(number, true) }
-                contentDescription = "Step $number of ${steps.size}"
+                // The note below says the same in words; TalkBack would read it twice.
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { setMargins(dp(32), dp(4), dp(32), dp(4)) })
             addView(note("Step $number of ${steps.size}"))
             content()

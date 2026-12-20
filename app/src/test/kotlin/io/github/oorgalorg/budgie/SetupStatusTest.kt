@@ -18,11 +18,24 @@ class SetupStatusTest {
         )
     }
 
-    @Test fun `distinguishes a service that is on but not running`() {
+    @Test fun `a service that is on but not running is not listed as missing`() {
         assertEquals(
-            listOf("accessibility service is on but not running"),
+            emptyList<String>(),
             missingSetup(true, AccessibilityState.ENABLED_NOT_RUNNING, true, true, openAi, false, openAi)
         )
+    }
+
+    @Test fun `the status line is null only when ready`() {
+        assertNull(setupStatusLine(emptyList(), AccessibilityState.RUNNING))
+        assertEquals("Missing: audio permission, accessibility service",
+            setupStatusLine(listOf("audio permission", "accessibility service"), AccessibilityState.OFF))
+    }
+
+    @Test fun `a service that is on but not running gets its own sentence`() {
+        assertEquals("The accessibility service is on but not running",
+            setupStatusLine(emptyList(), AccessibilityState.ENABLED_NOT_RUNNING))
+        assertEquals("Missing: audio permission. The accessibility service is on but not running.",
+            setupStatusLine(listOf("audio permission"), AccessibilityState.ENABLED_NOT_RUNNING))
     }
 
     @Test fun `cloud and cleanup need the key of their provider`() {

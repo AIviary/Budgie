@@ -469,11 +469,12 @@ class MainActivity : SettingsScreen() {
 
         modelContainer.visibility = if (useLocal) View.VISIBLE else View.GONE
         cloudContainer.visibility = if (useLocal) View.GONE else View.VISIBLE
-        promptContainer.visibility = if (cleanupMode != Prefs.CLEANUP_NEVER) View.VISIBLE else View.GONE
+        // Translation uses the cleanup provider, model and prompt too, also with cleanup set to "Never".
+        val usesCleanupModel = cleanupMode != Prefs.CLEANUP_NEVER || prefs().translationLanguages().isNotEmpty()
+        promptContainer.visibility = if (usesCleanupModel) View.VISIBLE else View.GONE
 
         val missing = missingSetup(audio, acc, useLocal, installedModels.isNotEmpty(), transTarget, usePostProcessing, ppTarget)
-        val ready = missing.isEmpty()
-        showStatus(ready, missing)
+        showStatus(setupStatusLine(missing, acc))
 
         super.refresh()
     }
@@ -517,7 +518,9 @@ class MainActivity : SettingsScreen() {
         return statusCard
     }
 
-    private fun showStatus(ready: Boolean, missing: List<String>) {
+    /** [problem] is what [setupStatusLine] says; null shows "Ready". */
+    private fun showStatus(problem: String?) {
+        val ready = problem == null
         val container = attrColor(if (ready) MR.attr.colorPrimaryContainer else MR.attr.colorErrorContainer)
         val onContainer = attrColor(if (ready) MR.attr.colorOnPrimaryContainer else MR.attr.colorOnErrorContainer)
         val accent = attrColor(if (ready) androidx.appcompat.R.attr.colorPrimary else androidx.appcompat.R.attr.colorError)
@@ -531,8 +534,7 @@ class MainActivity : SettingsScreen() {
         statusTitle.setTextColor(onContainer)
         statusSubtitle.setTextColor(onContainer)
         statusTitle.text = if (ready) "Ready" else "Setup needed"
-        statusSubtitle.text = if (ready) "Tap the Budgie button in any text field to dictate"
-            else "Missing: ${missing.joinToString()}"
+        statusSubtitle.text = problem ?: "Tap the Budgie button in any text field to dictate"
     }
 
     private fun appVersion(): String =

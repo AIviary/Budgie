@@ -41,7 +41,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
                 val saved = prefs().numThreads().coerceIn(1, cores)
                 val shown = CpuClusters.shownThreads(saved, cores, clusterSize)
                 if (clusterSize != null && shown < saved) {
-                    capNote.text = "Budgie can use $clusterSize cores of this cluster, so transcription uses $shown threads. The saved count stays $saved."
+                    capNote.text = "Budgie can use ${counted(clusterSize ?: 0, "core")} of this cluster, so transcription uses ${counted(shown, "thread")}. The saved count stays $saved."
                     capNote.visibility = View.VISIBLE
                 } else {
                     capNote.visibility = View.GONE
@@ -99,11 +99,18 @@ class AdvancedSettingsActivity : SettingsScreen() {
                 Prefs.LAZY_MODEL_LOAD, { lazyModelLoad() }, R.drawable.ic_sym_rocket_launch
             ))
 
-            addView(switchRow(
+            val liveRow = switchRow(
                 "Transcribe while you speak",
                 "Each part is transcribed after a pause while you keep talking, so the text is ready sooner. Needs \"Trim silence\"",
                 Prefs.LIVE_TRANSCRIPTION, { liveTranscription() }, R.drawable.ic_sym_speed
-            ))
+            )
+            // Without "Trim silence" it does nothing: greyed out, and it can't be switched.
+            onRefresh {
+                val trims = prefs().trimSilence()
+                liveRow.isEnabled = trims
+                liveRow.alpha = if (trims) 1f else 0.38f
+            }
+            addView(liveRow)
 
             addView(sectionHeader("Audio"))
             addView(switchRow(
@@ -140,6 +147,9 @@ class AdvancedSettingsActivity : SettingsScreen() {
             addView(note("Try \"Standard microphone\" if recordings are too quiet on your phone."))
         }
     }
+
+    /** "1 core", "2 cores". */
+    private fun counted(n: Int, noun: String) = if (n == 1) "1 $noun" else "$n ${noun}s"
 
     /** Cores the selected cluster pin can use now, as the service counts them; null if none would pin. */
     private fun selectedClusterSize(clusters: List<CpuCluster>): Int? =
