@@ -182,7 +182,8 @@ class MainActivity : SettingsScreen() {
             })
         }
 
-        Thread { ModelDownloader.pruneInstalled(applicationContext) }.start()
+        // Once per opening of the screen, not again for every rotation.
+        if (savedInstanceState == null) Thread { ModelDownloader.pruneInstalled(applicationContext) }.start()
         // Not again after a rotation or when the system recreates the screen: that would ask for the
         // microphone twice, or start a second assistant on top of the first. On first run the
         // assistant asks for the microphone in its own step.
@@ -213,8 +214,12 @@ class MainActivity : SettingsScreen() {
     override fun reopenDialog(tag: String, args: Bundle) =
         if (tag == DIALOG_DISCLOSURE) openDisclosure() else super.reopenDialog(tag, args)
 
+    /** The installed models [onResume] has just listed, for the [refresh] that follows it. */
+    private var resumeModels: List<String>? = null
+
     override fun onResume() {
-        ensureModelSelected()
+        resumeModels = LocalTranscriber.availableModels(this)
+        ensureModelSelected(installed = resumeModels!!)
         ModelDownloader.addListener(downloadListener)
         // The service often connects a moment after we return from the accessibility settings.
         WhisperAccessibilityService.onRunningChanged = { refresh() }
@@ -310,6 +315,7 @@ class MainActivity : SettingsScreen() {
     private fun modelSummary(model: Model) = "${model.quality} · ${model.sizeMb} MB\n${model.languages}"
 
     private fun onModelAction(model: Model) {
+        if (model.archive in deleting) return
         if (ModelDownloader.isInstalled(this, model)) {
             selectModel(model.archive)
             return
@@ -342,28 +348,44 @@ class MainActivity : SettingsScreen() {
         showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("Delete ${model.name}?")
             .setMessage("Frees about ${model.sizeMb} MB. You can download it again later.")
-            .setPositiveButton("Delete") { _, _ ->
-                if (!ModelDownloader.delete(this, model)) {
-                    toast("Could not delete ${model.name}")
-                }
+            .setPositiveButton("Delete") { _, _ -> deleteModel(model) }
+            .setNegativeButton("Cancel", null)
+            .create())
+    }
+
+    /** Models whose files are being deleted; their rows ignore taps until that is done. */
+    private val deleting = mutableSetOf<String>()
+
+    /** Deleting several hundred MB takes a moment, so it runs off the main thread. */
+    private fun deleteModel(model: Model) {
+        if (!deleting.add(model.archive)) return
+        val context = applicationContext
+        Thread {
+            val deleted = ModelDownloader.delete(context, model)
+            runOnUiThread {
+                deleting -= model.archive
+                // The selection is put right even if the screen was closed meanwhile: the service
+                // must not keep a deleted model selected. Only the screen's own views need it alive.
                 if (prefs().modelName() == model.archive) {
                     prefs().edit { remove(Prefs.MODEL_NAME) }
                     ensureModelSelected(reload = false)
                     // Reload once: frees the deleted model and loads the one picked instead, if any.
                     WhisperAccessibilityService.instance?.reloadModel()
                 }
+                if (isDestroyed) return@runOnUiThread
+                if (!deleted) toast("Could not delete ${model.name}")
                 refresh()
             }
-            .setNegativeButton("Cancel", null)
-            .create())
+        }.start()
     }
 
     /**
      * If the selected model is not installed (deleted, never chosen), select the first installed
      * one. Runs on resume and after a delete, not in [refresh], which runs after every change.
      */
-    private fun ensureModelSelected(reload: Boolean = true) {
-        val installed = LocalTranscriber.availableModels(this)
+    private fun ensureModelSelected(
+        reload: Boolean = true, installed: List<String> = LocalTranscriber.availableModels(this),
+    ) {
         val selected = prefs().modelName()
         if (selected in installed) return
         // Still downloading: it is installed soon, and DownloadService loads it then.
@@ -433,7 +455,8 @@ class MainActivity : SettingsScreen() {
         val usePostProcessing = cleanupMode == Prefs.CLEANUP_ALWAYS
         val transTarget = prefs().transcriptionTarget()
         val ppTarget = prefs().postProcessingTarget()
-        val installedModels = LocalTranscriber.availableModels(this)
+        val installedModels = resumeModels ?: LocalTranscriber.availableModels(this)
+        resumeModels = null
 
         audioRowSub.text = if (audio) "Granted" else "Tap to grant permission"
         accRowSub.text = when (acc) {

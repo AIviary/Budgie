@@ -21,6 +21,14 @@ class CleanupPromptsActivity : SettingsScreen() {
         showScreen()
     }
 
+    /** The selected prompt as of the last [refresh], read once for all rows (a JSON parse). */
+    private var selectedId = ""
+
+    override fun refresh() {
+        selectedId = CleanupPrompts.load(prefs()).selectedId
+        super.refresh()
+    }
+
     private fun showScreen(keepPosition: Boolean = false) {
         setScreen("Cleanup prompts", keepPosition = keepPosition) {
             addView(note(
@@ -78,7 +86,7 @@ class CleanupPromptsActivity : SettingsScreen() {
             CleanupPrompts.select(prefs(), id)
             refresh()
         }
-        onRefresh { radio.isChecked = CleanupPrompts.load(prefs()).selectedId == id }
+        onRefresh { radio.isChecked = selectedId == id }
         return row
     }
 
@@ -98,7 +106,7 @@ class CleanupPromptsActivity : SettingsScreen() {
             CleanupPrompts.select(prefs(), prompt.id)
             refresh()
         }
-        onRefresh { radio.isChecked = CleanupPrompts.load(prefs()).selectedId == prompt.id }
+        onRefresh { radio.isChecked = selectedId == prompt.id }
         return row
     }
 

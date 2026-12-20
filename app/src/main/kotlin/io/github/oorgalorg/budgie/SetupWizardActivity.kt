@@ -83,7 +83,10 @@ class SetupWizardActivity : SettingsScreen() {
 
     private val useLocal get() = prefs().useLocal()
 
-    private val downloadListener: (Model, DownloadState) -> Unit = { _, _ -> runOnUiThread { refresh() } }
+    /** Download progress arrives once per percent; only the model step shows it. */
+    private val downloadListener: (Model, DownloadState) -> Unit = { _, _ ->
+        runOnUiThread { if (step == SetupStep.LOCAL_MODEL) refresh() }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

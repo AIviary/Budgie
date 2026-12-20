@@ -61,7 +61,7 @@ import com.google.android.material.textfield.TextInputLayout
  * The look is Material 3 Expressive: a large title that shrinks as the page scrolls, and rows
  * drawn as rounded cards. Consecutive visible rows form one group (rounder outer corners, small
  * gaps); a header, a note or any other view between them starts a new group. Groups are worked
- * out before every draw, so rows that are shown or hidden later regroup by themselves.
+ * out after every layout pass, so rows that are added, shown or hidden later regroup by themselves.
  */
 abstract class SettingsScreen : AppCompatActivity() {
 
@@ -71,7 +71,7 @@ abstract class SettingsScreen : AppCompatActivity() {
     private var titleExpanded = true
     private var groups: List<View?> = emptyList()
     private var observedRoot: View? = null
-    private var preDrawListener: ViewTreeObserver.OnPreDrawListener? = null
+    private var layoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
     private var focusChangeListener: ViewTreeObserver.OnGlobalFocusChangeListener? = null
 
     /** The main screen is the app's root and has no back arrow. */
@@ -163,11 +163,11 @@ abstract class SettingsScreen : AppCompatActivity() {
         val observer = observedRoot?.viewTreeObserver?.takeIf { it.isAlive }
             ?: window?.decorView?.viewTreeObserver?.takeIf { it.isAlive }
         if (observer != null) {
-            preDrawListener?.let { observer.removeOnPreDrawListener(it) }
+            layoutListener?.let { observer.removeOnGlobalLayoutListener(it) }
             focusChangeListener?.let { observer.removeOnGlobalFocusChangeListener(it) }
         }
         observedRoot = null
-        preDrawListener = null
+        layoutListener = null
         focusChangeListener = null
     }
 
@@ -189,10 +189,13 @@ abstract class SettingsScreen : AppCompatActivity() {
         root.content()
         page = root
         groups = emptyList()
-        val onPreDraw = ViewTreeObserver.OnPreDrawListener { regroup(); true }
+        // After a layout pass, not before every draw: adding, removing, showing or hiding (GONE) a
+        // row asks for a layout, while scrolling and ripples only draw. The listener runs before
+        // the frame is drawn, so new shapes show at once.
+        val onLayout = ViewTreeObserver.OnGlobalLayoutListener { regroup() }
         observedRoot = root
-        preDrawListener = onPreDraw
-        root.viewTreeObserver.addOnPreDrawListener(onPreDraw)
+        layoutListener = onLayout
+        root.viewTreeObserver.addOnGlobalLayoutListener(onLayout)
 
         val scroll = NestedScrollView(this).apply {
             clipToPadding = false
@@ -406,7 +409,8 @@ abstract class SettingsScreen : AppCompatActivity() {
         title: String, options: List<Pair<T, String>>, icon: Int? = null, current: () -> T, onPick: (T) -> Unit
     ): LinearLayout {
         val row = settingsRow(title, "", icon = icon) {
-            val index = options.indexOfFirst { it.first == current() }
+            val value = current()
+            val index = options.indexOfFirst { it.first == value }
             showDialog(MaterialAlertDialogBuilder(this)
                 .setTitle(title)
                 .setSingleChoiceItems(options.map { it.second }.toTypedArray(), index) { dialog, which ->
@@ -419,7 +423,8 @@ abstract class SettingsScreen : AppCompatActivity() {
         }
         val sub = row.subtitle()
         onRefresh {
-            sub.text = options.firstOrNull { it.first == current() }?.second.orEmpty()
+            val value = current()
+            sub.text = options.firstOrNull { it.first == value }?.second.orEmpty()
             sub.visibility = View.VISIBLE
         }
         return row
