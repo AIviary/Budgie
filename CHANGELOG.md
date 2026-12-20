@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## Unreleased
 
+### Fixed
+- Whisper Base dropped the later sentences of a recording that repeated the same speech, including clips under 30 seconds. Longer Whisper audio is now cut at pauses into short pieces, and the texts are joined.
+
 ### Added
 - **Saved cleanup prompts** (*AI cleanup → Cleanup prompt*): keep several custom prompts, give each a name, and pick Simple, Dev, or one of yours from a list. An old custom prompt is kept as a saved prompt.
 - **Vocabulary list** (*Transcription → Vocabulary*): add a word with its correct spelling and one or more heard spellings, without typing the old `Term = heard1, heard2` line. The list can be filtered. **Edit as text** still opens the whole list for paste. Editing one word keeps comment lines and any entries past the 500-word runtime cap.

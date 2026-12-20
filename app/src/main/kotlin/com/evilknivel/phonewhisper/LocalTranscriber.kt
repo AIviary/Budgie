@@ -17,7 +17,7 @@ class LocalTranscriber private constructor(
     /** Only Whisper can translate, and only into English. */
     val canTranslateToEnglish get() = isMultilingualWhisper(config)
 
-    /** Whisper reads at most 30 s at a time; longer audio is decoded in [WhisperChunks]. */
+    /** Whisper Base drops later sentences in a long window; audio is decoded in [WhisperChunks]. */
     val isWhisper get() = config.modelConfig.whisper.encoder.isNotEmpty()
 
     /** The language Whisper was loaded with ("" = detect); the other models ignore it. */
