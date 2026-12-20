@@ -44,6 +44,13 @@ class DictationTest {
         assertFalse(retry.canEnter(Dictation.Recording(2)))
     }
 
+    @Test fun `a later payload stays when polishing is applied`() {
+        val started = Dictation.Transcribing(1, text)
+        val polishing = Dictation.Transcribing(1, isPolishing = true)
+        assertEquals(started.copy(isPolishing = true), keepPayload(started, polishing))
+        assertEquals(polishing, keepPayload(Dictation.Recording(1), polishing))
+    }
+
     @Test fun `destroy can force idle from any state`() {
         assertTrue(Dictation.Inserting(1).canEnter(Dictation.Idle, force = true))
         assertTrue(Dictation.Recording(1).holdsNative)

@@ -244,25 +244,25 @@ class WhisperAccessibilityService : AccessibilityService() {
 
         /** Feed PCM the segmenter has not seen. Call under [segmenterLock]. */
         private fun feedPending(target: LiveSegmenter) {
-            var from = 0
-            var len = 0
+            val buf: ByteArray
+            val from: Int
+            val len: Int
             synchronized(pcmLock) {
                 if (size <= fedBytes) return
+                // Growth copies into a new array. Bytes already stored are not rewritten.
+                buf = pcm
                 from = fedBytes
                 len = size - fedBytes
                 fedBytes = size
             }
             val count = len / 2
             if (floatBuf.size < count) floatBuf = FloatArray(count)
-            // The recorder may grow [pcm] after the first lock. Read the bytes under the lock.
-            synchronized(pcmLock) { Audio.pcmToFloats(pcm, len, floatBuf, offset = from) }
+            Audio.pcmToFloats(buf, len, floatBuf, offset = from)
             target.feed(floatBuf, count)
         }
     }
 
     private var captureSession: CaptureSession? = null
-    /** Joins the last reader and closes its live segmenter off the main thread. */
-    @Volatile private var captureTeardown: Thread? = null
     private var edgeGlowParams: List<WindowManager.LayoutParams> = emptyList()
     /** Tracks satellite overlay windows currently attached to WindowManager. */
     private val attachedWindows = HashSet<View>()
@@ -311,6 +311,10 @@ class WhisperAccessibilityService : AccessibilityService() {
     @Volatile private var silenceTrimmer: SilenceTrimmer? = null
     private val liveVadLock = Any()
     @Volatile private var liveVad: com.k2fsa.sherpa.onnx.Vad? = null
+    /** True while a [LiveSegmenter] holds [liveVad]. A second checkout gets its own VAD. */
+    private var liveVadInUse = false
+    /** Idle release asked to free [liveVad] while a segmenter still held it. */
+    private var releaseLiveVadWhenFree = false
     /** The VAD didn't load: recordings are used untrimmed. Tried again when "Trim silence" is switched. */
     @Volatile private var trimmerFailed = false
 
@@ -665,18 +669,52 @@ class WhisperAccessibilityService : AccessibilityService() {
             silenceTrimmer = null
         }
         synchronized(liveVadLock) {
-            liveVad?.release()
-            liveVad = null
+            if (liveVadInUse) releaseLiveVadWhenFree = true
+            else {
+                liveVad?.release()
+                liveVad = null
+            }
         }
     }
 
-    /** The live VAD stays loaded between dictations; [Vad.reset] clears the last recording. */
+    /**
+     * Check out the live VAD. It stays loaded between dictations; [Vad.reset] clears the last
+     * recording. If a previous segmenter still holds it, this returns a fresh VAD instead of
+     * touching the native object from two threads.
+     */
     private fun reuseLiveVad(): com.k2fsa.sherpa.onnx.Vad? {
-        captureTeardown?.join(1000)
-        return synchronized(liveVadLock) {
+        synchronized(liveVadLock) {
             if (destroyed) return null
-            liveVad?.also { it.reset() } ?: SilenceTrimmer.createVad(SilenceTrimmer.modelFile(this), minSilence = LiveSegmenter.PAUSE_S)
-                ?.also { liveVad = it }
+            val pooled = liveVad
+            if (pooled != null && !liveVadInUse) {
+                liveVadInUse = true
+                pooled.reset()
+                return pooled
+            }
+            if (pooled == null) {
+                val created = SilenceTrimmer.createVad(SilenceTrimmer.modelFile(this), minSilence = LiveSegmenter.PAUSE_S)
+                    ?: return null
+                liveVad = created
+                liveVadInUse = true
+                return created
+            }
+        }
+        return SilenceTrimmer.createVad(SilenceTrimmer.modelFile(this), minSilence = LiveSegmenter.PAUSE_S)
+    }
+
+    /** Return a VAD checked out by [reuseLiveVad]. An extra VAD is released. */
+    private fun returnLiveVad(vad: com.k2fsa.sherpa.onnx.Vad) {
+        synchronized(liveVadLock) {
+            if (vad !== liveVad) {
+                vad.release()
+                return
+            }
+            liveVadInUse = false
+            if (releaseLiveVadWhenFree || destroyed) {
+                liveVad?.release()
+                liveVad = null
+                releaseLiveVadWhenFree = false
+            }
         }
     }
 
@@ -1310,7 +1348,15 @@ class WhisperAccessibilityService : AccessibilityService() {
                 return@runOnMain
             }
             onEnter()
-            synchronized(sessionLock) { dictation = next }
+            synchronized(sessionLock) {
+                // A worker may store the retry payload after this polishing copy was built.
+                val written = keepPayload(dictation, next)
+                if (!dictation.canEnter(written)) {
+                    Log.w(TAG, "Ignored dictation $dictation -> $written")
+                    return@runOnMain
+                }
+                dictation = written
+            }
             if (next !is Dictation.Recording) {
                 handler.removeCallbacks(recordingWarning)
                 handler.removeCallbacks(recordingLimit)
@@ -1551,7 +1597,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         cleanupThisDictation = false
         enter(Dictation.Idle, sessionId)
         val session = releaseRecorder()
-        captureTeardown = thread(name = "Budgie:abort") {
+        thread(name = "Budgie:abort") {
             joinReader(session)
             session?.cancelSegmenter()
         }
@@ -1706,7 +1752,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (LocalTranscriber.availableModels(this).isEmpty()) return null
         val vad = reuseLiveVad() ?: return null
         val normalize = prefs().cleanAudio()
-        return LiveSegmenter(vad) { part ->
+        return LiveSegmenter(vad, onClosed = { returnLiveVad(vad) }) { part ->
             try {
                 // Queued behind a model load, like a whole recording.
                 modelExecutor.submit<String?> {
@@ -1830,13 +1876,11 @@ class WhisperAccessibilityService : AccessibilityService() {
         when (payload) {
             is RetryPayload.Text -> {
                 enter(Dictation.Transcribing(sessionId, payload), sessionId)
-                setPending(sessionId, payload)
                 showFeedback("Retrying...", 1200)
                 handleTranscriptionResult(payload.text, sessionId = sessionId)
             }
             is RetryPayload.Audio -> {
                 enter(Dictation.Transcribing(sessionId, payload), sessionId)
-                setPending(sessionId, payload)
                 showFeedback("Retrying...", 1200)
                 // No trimming on retry: if the VAD found no speech, the user wants the raw audio tried.
                 worker(payload.pcm, sessionId) { transcribe(payload.pcm, trim = false, sessionId = sessionId) }
@@ -2441,6 +2485,14 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     private fun prefs() = Prefs.of(this)
+}
+
+/** Keep a retry payload that [setPending] stored after [next] was built. */
+internal fun keepPayload(current: Dictation, next: Dictation): Dictation {
+    if (current is Dictation.Transcribing && next is Dictation.Transcribing && current.sessionId == next.sessionId) {
+        return next.copy(payload = current.payload ?: next.payload)
+    }
+    return next
 }
 
 /** Return true when Android memory pressure requires release of idle native models. */

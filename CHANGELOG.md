@@ -10,6 +10,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - The idle timer always counts sleep time. Budgie frees the model when the phone next wakes, and it does not wake the phone for this. The setting for how idle time is counted is gone. A stored choice for that setting is ignored.
 - While you speak, Budgie converts the new audio in place and reuses the live silence-detector buffer. The button animation uses the latest microphone level and posts at most one update at a time.
 
+### Fixed
+- A new dictation no longer shares the live silence detector with a recording that is still shutting down. If the detector is still in use, Budgie opens a second one and releases it afterwards.
+
 ## 1.9.0 – 2026-12-19
 
 ### Added

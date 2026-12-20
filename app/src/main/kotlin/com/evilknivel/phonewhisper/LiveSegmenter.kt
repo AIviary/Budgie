@@ -13,10 +13,12 @@ import java.util.concurrent.Future
  * recording, and starts after the audio the part before it used, so no word is transcribed twice.
  *
  * [feed] runs on the recorder thread, [finish] or [cancel] once afterwards. The [vad] is reused
- * across dictations: [finish] and [cancel] reset it and do not release it.
+ * across dictations: [finish] and [cancel] reset it and do not release it. [onClosed] runs once
+ * after that reset, so the owner can hand the VAD to the next dictation.
  */
 class LiveSegmenter(
     private val vad: Vad,
+    private val onClosed: () -> Unit = {},
     private val transcribe: (FloatArray) -> Future<String?>,
 ) {
     sealed class Result {
@@ -89,6 +91,7 @@ class LiveSegmenter(
         audio = FloatArray(0)
         size = 0
         vad.reset()
+        onClosed()
     }
 
     private fun drain() {
