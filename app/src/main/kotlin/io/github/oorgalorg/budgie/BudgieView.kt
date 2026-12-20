@@ -33,7 +33,13 @@ class BudgieView(context: Context) : View(context) {
     enum class Mode { SING, BOB, FLAP }
 
     var mode = Mode.SING
-        set(value) { if (field != value) { field = value; started = SystemClock.uptimeMillis(); if (isVisible) invalidate() } }
+        set(value) {
+            if (field == value) return
+            field = value
+            started = SystemClock.uptimeMillis()
+            cancelFrame() // the old mode's rest may be long; the new one starts now
+            if (isVisible) invalidate()
+        }
 
     /** Padding around the 24-unit glyph, in pixels. */
     var inset = 0f
@@ -60,6 +66,13 @@ class BudgieView(context: Context) : View(context) {
     private var started = SystemClock.uptimeMillis()
 
     /**
+     * True while [frame] is posted. Only one delayed frame waits at a time: a draw for another
+     * reason (a new level, a color) must not start a second chain of frames next to the first.
+     */
+    private var framePending = false
+    private val frame = Runnable { framePending = false; invalidate() }
+
+    /**
      * [value] is [MicLevel.of]'s 0..1, which follows the signal linearly; the bird follows its
      * [MicLevel.loudness] instead, so a normal speaking voice moves it clearly. Rises immediately,
      * falls smoothly.
@@ -67,10 +80,28 @@ class BudgieView(context: Context) : View(context) {
     fun setLevel(value: Float) {
         val v = MicLevel.loudness(value)
         level = if (v > level) v else level * 0.7f + v * 0.3f
-        if (isVisible) invalidate()
+        // While a frame is waiting it draws the new level soon enough; drawing here as well would
+        // push the rate past SING_FRAME_MS. Without one (animations off) each level is drawn.
+        if (isVisible && !framePending) invalidate()
     }
 
-    fun reset() { level = 0f; started = SystemClock.uptimeMillis(); if (isVisible) invalidate() }
+    fun reset() { level = 0f; started = SystemClock.uptimeMillis(); cancelFrame(); if (isVisible) invalidate() }
+
+    private fun cancelFrame() {
+        if (!framePending) return
+        framePending = false
+        removeCallbacks(frame)
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        if (visibility != VISIBLE) cancelFrame() // the next draw, once shown again, restarts the loop
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelFrame()
+        super.onDetachedFromWindow()
+    }
 
     override fun onDraw(canvas: Canvas) {
         val unit = (width - 2 * inset) / 24f
@@ -94,7 +125,12 @@ class BudgieView(context: Context) : View(context) {
                 Mode.BOB -> nextFrameDelayMs(t, BOB_MS, BOB)
                 Mode.FLAP -> nextFrameDelayMs(t, FLAP_MS, FLAP)
             }
-            if (delay > 0L) postInvalidateDelayed(delay) else postInvalidateOnAnimation()
+            if (delay <= 0L) {
+                postInvalidateOnAnimation()
+            } else if (!framePending) {
+                framePending = true
+                postDelayed(frame, delay)
+            }
         }
     }
 
