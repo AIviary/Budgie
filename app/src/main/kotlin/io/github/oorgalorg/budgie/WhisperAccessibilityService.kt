@@ -396,7 +396,9 @@ class WhisperAccessibilityService : AccessibilityService() {
      * unloads. During a dictation the release waits for its end.
      */
     private fun releaseIdleResources(reason: String) {
-        if (destroyed || !hasLoadedNative()) return
+        // A load that is queued or running counts: the task below then runs after it and frees
+        // what it loaded (screen off or a memory trim during a load).
+        if (destroyed || (!hasLoadedNative() && !modelLoading)) return
         if (dictation.holdsNative) {
             // An idle timer that fires just as a dictation starts has nothing to catch up on.
             if (reason != REASON_INACTIVITY) releaseAfterDictation = reason
