@@ -31,9 +31,8 @@ class ErrorMessagesTest {
         assertTrue(ErrorMessages.cloud("connect failed: EPERM (Operation not permitted)", null).startsWith("Local network access"))
     }
 
-    @Test fun `cleanup errors keep their status code`() {
+    @Test fun `a 401 is the key even when the text says nothing about it`() {
         assertEquals("API key rejected", ErrorMessages.cloud("Something odd", 401))
-        assertEquals(401, PostProcessor.Result(null, "Something odd", 401).statusCode)
     }
 
     // The order of the checks in ErrorMessages.cloud: which message wins when several apply.

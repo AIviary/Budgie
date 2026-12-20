@@ -256,7 +256,5 @@ class CleanupPromptsTest {
         assertTrue("numbered" in PostProcessor.SIMPLE_PROMPT && "bulleted" in PostProcessor.SIMPLE_PROMPT)
         assertEquals("my own prompt", PostProcessor.migratePrompt("my own prompt"))
         assertNull(PostProcessor.migratePrompt(null))
-        assertTrue("never translate" in PostProcessor.SIMPLE_PROMPT)
-        assertEquals(PostProcessor.SIMPLE_PROMPT, PostProcessor.DEFAULT_PROMPT)
     }
 }

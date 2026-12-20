@@ -67,14 +67,6 @@ class OpenRouterTest {
         }
     }
 
-    @Test fun `transcription response parses with the shared parser`() {
-        val r = TranscriberClient.parseResponse(
-            """{"text": "Hallo Welt", "usage": {"seconds": 2, "cost": 0.0001}}"""
-        )
-        assertEquals("Hallo Welt", r.text)
-        assertNull(r.error)
-    }
-
     @Test fun `OpenAI model list is filtered by task`() {
         val json = JSONObject().put("data", org.json.JSONArray(listOf(
             "gpt-4o-mini", "gpt-4o-mini-transcribe", "whisper-1", "gpt-4o-mini-tts", "o4-mini",

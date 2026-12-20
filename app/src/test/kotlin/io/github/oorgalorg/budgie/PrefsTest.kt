@@ -1,6 +1,7 @@
 package io.github.oorgalorg.budgie
 
 import io.github.oorgalorg.budgie.Prefs.idleReleaseMinutes
+import io.github.oorgalorg.budgie.Prefs.keepScreenOn
 import io.github.oorgalorg.budgie.Prefs.lazyModelLoad
 import io.github.oorgalorg.budgie.Prefs.liveTranscription
 import io.github.oorgalorg.budgie.Prefs.maxRecordingMinutes
@@ -38,6 +39,11 @@ class PrefsTest {
         assertFalse(FakePrefs(Prefs.LAZY_MODEL_LOAD to false).lazyModelLoad())
         assertFalse(FakePrefs(Prefs.LIVE_TRANSCRIPTION to false).liveTranscription())
         assertEquals(0, FakePrefs(Prefs.IDLE_RELEASE_MINUTES to 0).idleReleaseMinutes())
+    }
+
+    @Test fun `keep screen on is the default`() {
+        assertTrue(FakePrefs().keepScreenOn())
+        assertFalse(FakePrefs(Prefs.KEEP_SCREEN_ON to false).keepScreenOn())
     }
 
     @Test fun `thread default label follows the install fallback`() {

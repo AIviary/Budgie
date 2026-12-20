@@ -5,39 +5,19 @@ import org.junit.Test
 
 class WavWriterTest {
 
-    @Test fun `empty pcm produces 44-byte header`() {
+    @Test fun `the header is 44 bytes of RIFF WAVE for 16 kHz mono 16-bit`() {
         val wav = WavWriter.encode(ByteArray(0))
         assertEquals(44, wav.size)
-    }
-
-    @Test fun `starts with RIFF`() {
-        val wav = WavWriter.encode(ByteArray(0))
         assertEquals("RIFF", String(wav.copyOfRange(0, 4)))
-    }
-
-    @Test fun `contains WAVE format`() {
-        val wav = WavWriter.encode(ByteArray(0))
         assertEquals("WAVE", String(wav.copyOfRange(8, 12)))
+        assertEquals(16000, readInt(wav, 24))
+        assertEquals(32000, readInt(wav, 28)) // byte rate: 16000 * 1 * 2
     }
 
-    @Test fun `file size field correct`() {
+    @Test fun `the size fields follow the PCM length`() {
         val wav = WavWriter.encode(ByteArray(100))
         assertEquals(36 + 100, readInt(wav, 4))
-    }
-
-    @Test fun `data size field correct`() {
-        val wav = WavWriter.encode(ByteArray(100))
         assertEquals(100, readInt(wav, 40))
-    }
-
-    @Test fun `sample rate 16kHz`() {
-        val wav = WavWriter.encode(ByteArray(0), sampleRate = 16000)
-        assertEquals(16000, readInt(wav, 24))
-    }
-
-    @Test fun `byte rate correct for 16kHz mono 16-bit`() {
-        val wav = WavWriter.encode(ByteArray(0), sampleRate = 16000)
-        assertEquals(32000, readInt(wav, 28)) // 16000 * 1 * 2
     }
 
     @Test fun `pcm data appended after header`() {

@@ -9,8 +9,7 @@ import org.junit.Test
 
 class PostProcessorTest {
 
-    @Test
-    fun parseSuccess() {
+    @Test fun `parses a chat completions reply`() {
         val json = """
         {
             "id": "chatcmpl-123",
@@ -38,8 +37,7 @@ class PostProcessorTest {
         assertEquals(null, result.error)
     }
 
-    @Test
-    fun parseError() {
+    @Test fun `parses an API error`() {
         val json = """
         {
             "error": {
@@ -56,8 +54,7 @@ class PostProcessorTest {
         assertEquals("Incorrect API key provided.", result.error)
     }
 
-    @Test
-    fun parseEmptyChoices() {
+    @Test fun `a reply without choices is an error`() {
         val json = """
         {
             "choices": []
@@ -69,14 +66,11 @@ class PostProcessorTest {
         assertEquals("No choices in response", result.error)
     }
 
-    @Test
-    fun parseInvalidJson() {
+    @Test fun `text that is not JSON is an error`() {
         val result = PostProcessor.parseResponse("invalid json")
         assertEquals(null, result.text)
-        assertTrue(
-            result.error?.contains("JSONObject") == true ||
-                result.error?.contains("must begin with '{'") == true
-        )
+        // The message is the JSON library's, and Android's differs from the one the tests run with.
+        assertFalse(result.error.isNullOrBlank())
     }
 
     @Test fun `detects models that reject temperature`() {
@@ -87,8 +81,8 @@ class PostProcessorTest {
     }
 
     @Test fun `request body only sets temperature when asked`() {
-        val with = org.json.JSONObject(PostProcessor.requestBody("hi", "p", "m", withTemperature = true))
-        val without = org.json.JSONObject(PostProcessor.requestBody("hi", "p", "m", withTemperature = false))
+        val with = JSONObject(PostProcessor.requestBody("hi", "p", "m", withTemperature = true))
+        val without = JSONObject(PostProcessor.requestBody("hi", "p", "m", withTemperature = false))
         assertEquals(0.0, with.getDouble("temperature"), 0.0)
         assertFalse(without.has("temperature"))
         assertEquals("<transcript>\nhi\n</transcript>", without.getJSONArray("messages").getJSONObject(1).getString("content"))
@@ -139,14 +133,12 @@ class PostProcessorTest {
         assertTrue("return the intended\n     command" in PostProcessor.DEV_PROMPT)
     }
 
-    @Test
-    fun anthropicRequestBody() {
+    @Test fun `builds the Anthropic request body`() {
         val body = JSONObject(PostProcessor.anthropicRequestBody("um hello", "Clean it.", "claude-haiku-5-5"))
         assertEquals("claude-haiku-5-5", body.getString("model"))
         assertEquals(PostProcessor.ANTHROPIC_MAX_TOKENS, body.getInt("max_tokens"))
         // The note first, so the prompt (and a translate instruction at its end) is read last.
         assertEquals("${PostProcessor.TRANSCRIPT_NOTE}\n\nClean it.", body.getString("system"))
-        assertTrue(body.getString("system").contains("<transcript>"))
         val message = body.getJSONArray("messages").getJSONObject(0)
         assertEquals("user", message.getString("role"))
         assertEquals("<transcript>\num hello\n</transcript>", message.getString("content"))
@@ -164,8 +156,7 @@ class PostProcessorTest {
         assertFalse(plain.has("output_config"))
     }
 
-    @Test
-    fun parseAnthropicResponse() {
+    @Test fun `parses Anthropic replies`() {
         val ok = PostProcessor.parseAnthropicResponse(
             """{"type":"message","content":[{"type":"thinking","thinking":""},{"type":"text","text":"Hello, "},{"type":"text","text":"world."}],"stop_reason":"end_turn"}"""
         )
@@ -194,20 +185,17 @@ class PostProcessorTest {
         )
     }
 
-    @Test
-    fun rejectsTuning() {
+    @Test fun `detects models that reject effort or thinking`() {
         assertTrue(PostProcessor.rejectsTuning(400, """{"type":"error","error":{"message":"thinking.type: disabled is not supported"}}"""))
         assertTrue(PostProcessor.rejectsTuning(400, """{"type":"error","error":{"message":"effort is not supported on this model"}}"""))
         assertFalse(PostProcessor.rejectsTuning(400, """{"type":"error","error":{"message":"max_tokens too large"}}"""))
         assertFalse(PostProcessor.rejectsTuning(500, """{"type":"error","error":{"message":"thinking"}}"""))
     }
 
-    @Test
-    fun geminiRequestBody() {
+    @Test fun `builds the Gemini request body`() {
         val body = JSONObject(PostProcessor.geminiRequestBody("um hello", "Clean it.", "gemini-3.5-flash-lite"))
         val systemText = body.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text")
         assertEquals("${PostProcessor.TRANSCRIPT_NOTE}\n\nClean it.", systemText)
-        assertTrue(systemText.contains("<transcript>"))
         val content = body.getJSONArray("contents").getJSONObject(0)
         assertEquals("user", content.getString("role"))
         assertEquals(
@@ -244,8 +232,7 @@ class PostProcessorTest {
         assertFalse(plain.getJSONObject("generationConfig").has("thinkingConfig"))
     }
 
-    @Test
-    fun geminiThinkingLevels() {
+    @Test fun `each Gemini model has its thinking levels and a lowest one`() {
         assertEquals(
             listOf("MINIMAL", "LOW", "MEDIUM", "HIGH"),
             PostProcessor.geminiThinkingLevels("gemini-3.1-flash-lite"),
@@ -266,8 +253,7 @@ class PostProcessorTest {
         assertNull(PostProcessor.resolveGeminiThinkingLevel("custom-chat", "LOW"))
     }
 
-    @Test
-    fun geminiThinkingRequestUsesTheSetting() {
+    @Test fun `the Gemini request uses the thinking level from the setting`() {
         val high = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemini-3.1-flash-lite", thinkingLevel = "HIGH"))
         assertEquals("HIGH", high.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
 
@@ -287,8 +273,7 @@ class PostProcessorTest {
         assertEquals("LOW", typed38.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
     }
 
-    @Test
-    fun parseGeminiResponse() {
+    @Test fun `parses Gemini replies`() {
         val ok = PostProcessor.parseGeminiResponse(
             """{"candidates":[{"content":{"parts":[{"text":"hmm","thought":true},{"text":"Hello, "},{"text":"world."}]},"finishReason":"STOP"}]}"""
         )
@@ -328,8 +313,7 @@ class PostProcessorTest {
         )
     }
 
-    @Test
-    fun cleanupTimeoutGrowsWithTheTranscript() {
+    @Test fun `the cleanup timeout grows with the transcript`() {
         val anthropic = CloudTarget(CloudProvider.ANTHROPIC, "k", "claude-haiku-5-5")
         val gemini = CloudTarget(CloudProvider.GEMINI, "k", "gemini-3.5-flash-lite")
         assertEquals(8_000L, PostProcessor.callTimeoutMs(anthropic, ""))

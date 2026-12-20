@@ -1,7 +1,6 @@
 package io.github.oorgalorg.budgie
 
 import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
-import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
