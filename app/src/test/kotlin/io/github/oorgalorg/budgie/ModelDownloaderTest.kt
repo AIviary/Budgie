@@ -166,6 +166,23 @@ class ModelDownloaderTest {
         }
     }
 
+    @Test fun `a refused foreground start leaves downloads that were already running`() {
+        val running = Model("Running Model", "sherpa-onnx-test-running", 10, "★", "en", family = ModelFamily.WHISPER)
+        val refused = Model("Refused Model", "sherpa-onnx-test-refused", 10, "★", "en", family = ModelFamily.WHISPER)
+        try {
+            assertTrue(ModelDownloader.reserve(running))
+            assertTrue(ModelDownloader.reserve(refused))
+            cancelRefusedForegroundStart(refused)
+            assertEquals(DownloadState.Downloading(0f), ModelDownloader.state(running))
+            assertNull(ModelDownloader.state(refused))
+            assertTrue(running.archive in ModelDownloader.activeDownloads())
+            assertFalse(refused.archive in ModelDownloader.activeDownloads())
+        } finally {
+            ModelDownloader.cancelReservation(running)
+            ModelDownloader.cancelReservation(refused)
+        }
+    }
+
     @Test fun `summarizeDownloads handles empty, single, and concurrent states`() {
         val m1 = Model("Model A", "a", 10, "★", "en", family = ModelFamily.WHISPER)
         val m2 = Model("Model B", "b", 10, "★", "en", family = ModelFamily.WHISPER)
