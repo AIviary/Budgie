@@ -21,6 +21,12 @@ object Http {
         .build()
 
     /**
+     * The most [enqueueText] reads of a response. The largest real one is a provider's model list
+     * (about a megabyte); a server that keeps sending must not fill the heap.
+     */
+    const val MAX_BODY_BYTES = 8L * 1024 * 1024
+
+    /**
      * The request (or the requests, when one is repeated, e.g. without a rejected parameter) of
      * one step of a dictation. [cancel] stops whichever is running; one started later is
      * cancelled at once.
@@ -61,7 +67,12 @@ fun OkHttpClient.enqueueText(
         override fun onFailure(call: Call, e: IOException) = guarded { failed(e) }
         override fun onResponse(call: Call, response: Response) {
             val body = try {
-                response.use { it.body.string() }
+                response.use {
+                    // One byte more than the limit tells a body of exactly that size from a longer one.
+                    val head = it.peekBody(Http.MAX_BODY_BYTES + 1)
+                    if (head.contentLength() > Http.MAX_BODY_BYTES) throw IOException("The response is too large")
+                    head.string()
+                }
             } catch (e: IOException) {
                 guarded { failed(e) }; return
             }
@@ -71,13 +82,14 @@ fun OkHttpClient.enqueueText(
 }
 
 /**
- * OkHttp rethrows what a callback throws, which ends the process; a bug in one is logged instead.
+ * OkHttp rethrows what a callback throws, which ends the process; a bug in one is logged instead,
+ * and so is an `Error` (an `OutOfMemoryError` while parsing a response).
  * The callers' watchdogs, or a hold on the button, end a dictation whose callback broke.
  */
 private inline fun guarded(block: () -> Unit) {
     try {
         block()
-    } catch (e: RuntimeException) {
+    } catch (e: Throwable) {
         android.util.Log.e("Http", "Callback failed", e)
     }
 }
