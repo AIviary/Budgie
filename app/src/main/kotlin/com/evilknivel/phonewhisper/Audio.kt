@@ -38,15 +38,21 @@ object Audio {
     fun samples(s: Float) = (s * SAMPLE_RATE).toInt()
 
     /**
-     * The first [length] bytes of little-endian PCM16 as floats in [-1, 1).
+     * Little-endian PCM16 as floats in [-1, 1). Reads [length] bytes from [offset].
      * [dest] is reused when it is large enough; the result may be longer than [length] / 2.
      */
-    fun pcmToFloats(pcm: ByteArray, length: Int = pcm.size, dest: FloatArray? = null): FloatArray {
+    fun pcmToFloats(
+        pcm: ByteArray,
+        length: Int = pcm.size,
+        dest: FloatArray? = null,
+        offset: Int = 0,
+    ): FloatArray {
         val count = length / 2
         val samples = dest?.takeIf { it.size >= count } ?: FloatArray(count)
         for (i in 0 until count) {
-            val lo = pcm[i * 2].toInt() and 0xFF
-            val hi = pcm[i * 2 + 1].toInt()
+            val j = offset + i * 2
+            val lo = pcm[j].toInt() and 0xFF
+            val hi = pcm[j + 1].toInt()
             samples[i] = ((hi shl 8) or lo).toShort().toFloat() / 32768f
         }
         return samples

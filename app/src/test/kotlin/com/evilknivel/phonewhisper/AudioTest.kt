@@ -27,6 +27,12 @@ class AudioTest {
         assertEquals(32767 / 32768f, dest[1], 0f)
     }
 
+    @Test fun `PCM16 converts a slice that starts after byte 0`() {
+        val pcm = byteArrayOf(0, 0, 0xFF.toByte(), 0x7F, 0, 0x80.toByte())
+        val floats = Audio.pcmToFloats(pcm, length = 4, offset = 2)
+        assertArrayEquals(floatArrayOf(32767 / 32768f, -1f), floats, 0f)
+    }
+
     @Test fun `floats outside the range are clipped`() {
         val pcm = Audio.floatsToPcm(floatArrayOf(2f, -2f))
         assertArrayEquals(floatArrayOf(32767 / 32768f, -1f), Audio.pcmToFloats(pcm), 0f)

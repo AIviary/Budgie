@@ -31,6 +31,8 @@ class LiveSegmenter(
     private var audio = FloatArray(Audio.SAMPLE_RATE * 4)
     private var base = 0
     private var size = 0
+    /** Scratch for the VAD. [Vad.acceptWaveform] reads the full array, so the size must match the chunk. */
+    private var vadBuf = FloatArray(0)
     private val planner = PartPlanner(Audio.samples(MIN_PART_S))
     /** The last sample a part has used; padding never reaches back before it. */
     private var submittedEnd = -1
@@ -47,7 +49,9 @@ class LiveSegmenter(
             samples.copyInto(audio, size, 0, length)
             size += length
             // Copy the chunk: [samples] may be a reused buffer that the next feed overwrites.
-            vad.acceptWaveform(audio.copyOfRange(size - length, size))
+            if (vadBuf.size != length) vadBuf = FloatArray(length)
+            audio.copyInto(vadBuf, 0, size - length, size)
+            vad.acceptWaveform(vadBuf)
             drain()
         }
     }

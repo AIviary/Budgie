@@ -204,6 +204,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         private var segmenter: LiveSegmenter? = null
         private var floatBuf = FloatArray(0)
         @Volatile var thread: Thread? = null
+        @Volatile var latestLevel = 0f
+        val levelPosted = AtomicBoolean(false)
 
         fun attachSegmenter(candidate: LiveSegmenter?) {
             if (candidate == null) return
@@ -242,15 +244,18 @@ class WhisperAccessibilityService : AccessibilityService() {
 
         /** Feed PCM the segmenter has not seen. Call under [segmenterLock]. */
         private fun feedPending(target: LiveSegmenter) {
-            val slice = synchronized(pcmLock) {
+            var from = 0
+            var len = 0
+            synchronized(pcmLock) {
                 if (size <= fedBytes) return
-                val from = fedBytes
+                from = fedBytes
+                len = size - fedBytes
                 fedBytes = size
-                pcm.copyOfRange(from, size)
             }
-            val count = slice.size / 2
+            val count = len / 2
             if (floatBuf.size < count) floatBuf = FloatArray(count)
-            Audio.pcmToFloats(slice, slice.size, floatBuf)
+            // The recorder may grow [pcm] after the first lock. Read the bytes under the lock.
+            synchronized(pcmLock) { Audio.pcmToFloats(pcm, len, floatBuf, offset = from) }
             target.feed(floatBuf, count)
         }
     }
@@ -1638,11 +1643,15 @@ class WhisperAccessibilityService : AccessibilityService() {
                             val now = System.currentTimeMillis()
                             if (now - lastLevelAt >= LEVEL_UPDATE_MS) {
                                 lastLevelAt = now
-                                val level = MicLevel.of(buf, n)
-                                handler.post {
-                                    if (isSessionActive(sessionId)) {
-                                        budgie?.setLevel(level)
-                                        edgeGlows.forEach { it.setLevel(level) }
+                                session.latestLevel = MicLevel.of(buf, n)
+                                if (session.levelPosted.compareAndSet(false, true)) {
+                                    handler.post {
+                                        session.levelPosted.set(false)
+                                        if (isSessionActive(sessionId)) {
+                                            val level = session.latestLevel
+                                            budgie?.setLevel(level)
+                                            edgeGlows.forEach { it.setLevel(level) }
+                                        }
                                     }
                                 }
                             }
