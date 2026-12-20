@@ -379,6 +379,51 @@ class PostProcessorTest {
         assertFalse(none.getJSONObject("generationConfig").has("thinkingConfig"))
     }
 
+    @Test fun `a Gemma 4 retry after rejected MINIMAL sends HIGH, not LOW`() {
+        assertEquals("HIGH", PostProcessor.geminiThinkingFallbackLevel("gemma-4-31b-it"))
+        assertEquals("HIGH", PostProcessor.geminiThinkingFallbackLevel("models/gemma-4-26b-a4b-it"))
+        assertEquals("LOW", PostProcessor.geminiThinkingFallbackLevel("gemini-3.1-flash-lite"))
+        assertEquals("LOW", PostProcessor.geminiThinkingFallbackLevel("gemini-3.4-flash"))
+        assertNull(PostProcessor.geminiThinkingFallbackLevel("gemini-3.8-flash"))
+        assertNull(PostProcessor.geminiThinkingFallbackLevel("gemma-4-31b-it", "HIGH"))
+
+        val fallback = PostProcessor.geminiThinkingFallbackLevel("gemma-4-31b-it")
+        val retry = JSONObject(PostProcessor.geminiRequestBody(
+            "x", "p", "gemma-4-31b-it", tuned = false, fallbackLevel = fallback,
+        ))
+        assertEquals("HIGH", retry.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
+
+        val rejectedLow = JSONObject(PostProcessor.geminiRequestBody(
+            "x", "p", "gemma-4-31b-it", tuned = false, fallbackLevel = "LOW",
+        ))
+        assertFalse(rejectedLow.getJSONObject("generationConfig").has("thinkingConfig"))
+    }
+
+    @Test fun `a retry above the lowest level gets extra output tokens`() {
+        fun tokens(model: String, fallback: String?) = JSONObject(
+            PostProcessor.geminiRequestBody("x", "p", model, tuned = false, fallbackLevel = fallback),
+        ).getJSONObject("generationConfig").getInt("maxOutputTokens")
+
+        val extra = PostProcessor.GEMINI_MAX_OUTPUT_TOKENS + PostProcessor.GEMINI_THINKING_EXTRA_TOKENS
+        assertEquals(extra, tokens("gemma-4-31b-it", "HIGH"))
+        assertEquals(extra, tokens("gemini-3.1-flash-lite", "LOW"))
+        assertEquals(PostProcessor.GEMINI_MAX_OUTPUT_TOKENS, tokens("gemma-4-31b-it", null))
+        assertEquals(PostProcessor.GEMINI_MAX_OUTPUT_TOKENS, tokens("gemini-3.8-flash", "LOW"))
+
+        val gemma = CloudTarget(CloudProvider.GEMINI, "k", "gemma-4-31b-it")
+        val first = PostProcessor.callTimeoutMs(gemma, "hello")!!
+        assertEquals(first, PostProcessor.callTimeoutMs(gemma, "hello", "MINIMAL"))
+        assertEquals(
+            first + first + PostProcessor.GEMINI_THINKING_EXTRA_MS,
+            PostProcessor.cleanupCallTimeoutMs(gemma, "hello"),
+        )
+        val anthropic = CloudTarget(CloudProvider.ANTHROPIC, "k", "claude-haiku-5-5")
+        assertEquals(
+            PostProcessor.callTimeoutMs(anthropic, "hello")!! * 2,
+            PostProcessor.cleanupCallTimeoutMs(anthropic, "hello"),
+        )
+    }
+
     @Test fun `only Gemma 4 has thinking levels`() {
         assertTrue(PostProcessor.geminiThinkingLevels("gemma-3-27b-it").isEmpty())
         val gemma3 = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemma-3-27b-it"))

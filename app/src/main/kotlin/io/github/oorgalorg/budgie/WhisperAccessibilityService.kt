@@ -2407,7 +2407,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** A cleanup may be sent twice (again without a parameter the model rejects), each with its own deadline. */
     private fun cleanupDeadline(target: CloudTarget, text: String): Long? =
-        PostProcessor.callTimeoutMs(target, text, prefs().geminiThinkingLevel())?.let { it * 2 }
+        PostProcessor.cleanupCallTimeoutMs(target, text, prefs().geminiThinkingLevel())
 
     /**
      * Starts a network step of [sessionId]: returns the handle its requests go through and, with a

@@ -47,6 +47,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Settings rows that open a system screen show a message on phones that don't have that screen.
 - Several rare crashes are closed: an oversized or broken server response, an error while the service shuts down, and a failed model load that left transcription pinned to one CPU cluster.
 - GitHub Actions builds of a pull request show the pull request's own commit under About.
+- Gemma 4 cleanup that rejects thinking level Minimal is asked again with High. Gemma 4 accepts Minimal and High only. A Gemini model that accepts Low is still asked again with Low. A retry that thinks above the model's lowest level gets more time and output room.
 
 ## 1.10.0 – 2026-12-20
 
