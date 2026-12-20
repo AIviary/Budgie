@@ -40,6 +40,8 @@
         <activity android:name=".ButtonSettingsActivity" android:exported="false" />
         <activity android:name=".AdvancedSettingsActivity" android:exported="false" />
         <activity android:name=".TranslationSettingsActivity" android:exported="false" />
+        <activity android:name=".CleanupPromptsActivity" android:exported="false" />
+        <activity android:name=".VocabularyActivity" android:exported="false" />
         <activity android:name=".BackgroundSettingsActivity" android:exported="false" />
 
         <service
@@ -57,6 +59,16 @@
             android:name=".DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- The update that renamed the service class turned the accessibility service off.
+             The receiver asks the user once to turn it back on, when setup already ran. -->
+        <receiver
+            android:name=".PackageReplacedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".WhisperAccessibilityService"

@@ -4,21 +4,58 @@ plugins {
     id("com.android.application")
 }
 
+// Maven Central has onnxruntime-android 1.28.0. There is no 1.28.2 artifact.
+val onnxRuntimeVersion = "1.28.0"
+val onnxRuntimeDir = layout.buildDirectory.dir("onnxruntime")
+
+fun cmakePath(path: String): String = path.replace('\\', '/')
+
+val onnxRuntimeAar = configurations.create("onnxRuntimeAar") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
 android {
-    namespace = "com.evilknivel.phonewhisper"
+    namespace = "io.github.oorgalorg.budgie"
     compileSdk = 37
+    // Pin the NDK to r27c for byte-identical native builds (F-Droid reproducible).
+    ndkVersion = "27.2.12479018"
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            // Exactly the version CI installs and F-Droid builds with, for identical native output.
+            version = "3.22.1"
+        }
+    }
 
     defaultConfig {
-        // Budgie installs as its own app; the Kotlin package stays com.evilknivel.phonewhisper so
-        // later commits from evilknivel/phone-whisper still merge.
         applicationId = "io.github.oorgalorg.budgie"
         minSdk = 30
         targetSdk = 37
         // Must grow with every release, or the APK won't install over the previous one.
-        versionCode = 36
-        versionName = "1.9.0"
+        versionCode = 37
+        versionName = "1.10.0"
+        // CI sets BUDGIE_GIT_SHA so About shows which commit a test APK contains.
+        System.getenv("BUDGIE_GIT_SHA")?.take(7)?.takeIf { it.isNotEmpty() }?.let {
+            versionNameSuffix = "-$it"
+        }
 
         ndk { abiFilters += "arm64-v8a" }
+        externalNativeBuild {
+            cmake {
+                // Pass the project root so CMakeLists.txt can find third_party/.
+                arguments(
+                    "-DPROJECT_ROOT=${cmakePath(rootDir.absolutePath)}",
+                    "-DSHERPA_ONNXRUNTIME_INCLUDE_DIR=${cmakePath(onnxRuntimeDir.get().asFile.resolve("headers").absolutePath)}",
+                    "-DSHERPA_ONNXRUNTIME_LIB_DIR=${cmakePath(onnxRuntimeDir.get().asFile.resolve("jni/arm64-v8a").absolutePath)}",
+                    // The Maven AAR links the C++ runtime statically. Match that model.
+                    "-DANDROID_STL=c++_static"
+                )
+                abiFilters("arm64-v8a")
+                targets("sherpa-onnx-jni", "copy-onnxruntime", "budgie-cpu")
+            }
+        }
     }
 
     // Release builds are signed with a fixed key from the environment (see .github/workflows/release.yml),
@@ -35,6 +72,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Optimized native code like a release build, so local transcription in a debug APK
+            // runs at real speed (CMake's Debug type would build sherpa-onnx at -O0).
+            externalNativeBuild { cmake { arguments("-DCMAKE_BUILD_TYPE=RelWithDebInfo") } }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -46,6 +88,12 @@ android {
     packaging {
         // Compressed in the APK: about 17 MB smaller download, unpacked by Android at install.
         jniLibs.useLegacyPackaging = true
+    }
+
+    // F-Droid rebuilds the APK from source. The dependency metadata block is not reproducible.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     compileOptions {
@@ -73,6 +121,11 @@ kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
+dependencies.add(
+    onnxRuntimeAar.name,
+    "com.microsoft.onnxruntime:onnxruntime-android:$onnxRuntimeVersion@aar"
+)
+
 dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("androidx.core:core-ktx:1.20.0")
@@ -83,7 +136,32 @@ dependencies {
     implementation("androidx.coordinatorlayout:coordinatorlayout:1.1.0")
     implementation("com.google.android.material:material:1.14.0")
     implementation("org.apache.commons:commons-compress:1.28.0")
+    // The AAR is resolved only by onnxRuntimeAar. CMake links and copies libonnxruntime.so.
+    // An implementation dependency would package the same .so a second time.
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20261213")
+}
+
+// Unpack the Maven AAR before CMake runs. sherpa-onnx links against these files.
+val extractOnnxRuntime = tasks.register<Copy>("extractOnnxRuntime") {
+    group = "build"
+    description = "Unpack ONNX Runtime headers and arm64-v8a libonnxruntime.so from the Maven AAR."
+    from(onnxRuntimeAar.elements.map { artifacts ->
+        zipTree(artifacts.single().asFile)
+    }) {
+        include("headers/**", "jni/arm64-v8a/libonnxruntime.so")
+    }
+    into(onnxRuntimeDir)
+}
+
+tasks.named("preBuild").configure { dependsOn(extractOnnxRuntime) }
+tasks.matching { it.name.startsWith("configureCMake") || it.name.startsWith("buildCMake") }
+    .configureEach { dependsOn(extractOnnxRuntime) }
+
+// Baseline profiles are compiled from profiling annotations and dex content.
+// Disabling them removes assets/dexopt/baseline.prof[m] from the APK.
+// They are non-essential for correctness and can vary between build environments.
+tasks.whenTaskAdded {
+    if (name.contains("ArtProfile", ignoreCase = true)) enabled = false
 }

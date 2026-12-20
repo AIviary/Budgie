@@ -1,6 +1,6 @@
 # Privacy Policy for Budgie
 
-This policy covers Budgie at [Oorgalorg/Budgie](https://github.com/Oorgalorg/Budgie), a fork of [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) and [kafkasl/phone-whisper](https://github.com/kafkasl/phone-whisper).
+This policy covers Budgie at [Oorgalorg/Budgie](https://github.com/Oorgalorg/Budgie).
 
 Budgie is an Android dictation app that records speech, transcribes it, and inserts the result into text fields across apps.
 
@@ -18,11 +18,13 @@ Models are downloaded only when you choose to download them, from GitHub (sherpa
 
 ### Cloud mode
 
-In cloud mode, recorded audio is sent directly from the device to the transcription API of the provider you select, OpenAI, OpenRouter, or a custom OpenAI-compatible server whose address you enter, to generate text. Budgie only connects over https. If you set a fixed language, it is sent along. With silence trimming on (the default), only the parts of the recording with speech are sent, and a recording with no detected speech is not sent unless you tap the retry button.
+In cloud mode, recorded audio is sent directly from the device to the transcription API of the provider you select: OpenAI, OpenRouter, or a custom OpenAI-compatible server whose address you enter. Budgie only connects over https. If you set a fixed language, it is sent along. With silence trimming on (the default), only the parts of the recording with speech are sent. A recording with no detected speech is not sent unless you tap the retry button.
 
-When you open the model picker, the app loads the list of available models from the provider. For OpenAI and a custom server this request includes your API key; no audio or text is sent.
+On Android 17, a custom server on your home network needs the local-network permission. Budgie asks for it when you save that address. Without it, the server cannot be reached.
 
-If optional cleanup is enabled, the transcribed text is also sent directly from the device to the chat API of the provider you select (Anthropic, Google Gemini, OpenAI, OpenRouter or a custom server) to improve punctuation, capitalization, and clarity. If you keep a vocabulary, its words are sent along as part of the cleanup instructions. When you pick a translation language, the same provider also translates it. Without a cleanup provider, translation into English runs on the device with a Whisper model.
+When you open the model picker, the app loads the list of available models from the provider. For OpenAI and a custom server this request includes your API key. No audio or text is sent.
+
+If cleanup runs, or if you pick a translation language, the transcribed text is sent directly from the device to the chat API of the cleanup provider you select: Anthropic, Google Gemini, OpenAI, OpenRouter, or a custom server. The selected cleanup prompt is sent with that request. Saved prompts that you do not select stay on the device. Cleanup can run when you hold the button, or on every dictation, depending on the setting. Translation still sends the transcript when cleanup is set to Never, if a cleanup provider is configured. If you keep a vocabulary, its words are sent along as part of the cleanup or translation instructions. Without a cleanup provider, translation into English runs on the device with a Whisper model.
 
 OpenRouter forwards requests to the provider of the model you choose there, which processes the data under its own terms.
 
@@ -38,7 +40,7 @@ Before you are sent to the system's accessibility settings, the app explains wha
 
 Budgie uses Android Accessibility Service only to identify the currently focused text field and insert dictated text after you explicitly interact with the floating overlay button, and to know when a text field takes input or a keyboard is open so the button can be shown only then. Android tells it the app and the field type (for example, that a field is a password field, where the button stays hidden). To insert the text at the cursor, and to check afterwards that it arrived, it reads the current text of the focused field, in memory only and only while inserting; it never logs, stores or sends the contents of text fields. Budgie never types into a password field.
 
-On Android 13 and later the text is typed into the field like a keyboard would, without the clipboard. Only where that and writing the text into the field both fail, or when you switched apps while it was transcribed, is it copied to the clipboard. Copied transcripts are marked as sensitive: Android then hides their content in the clipboard preview, and keyboards that honor the flag don't show them as suggestions.
+On Android 13 and later the text is typed into the field like a keyboard would, without the clipboard. Only where that and writing the text into the field both fail, or when you switched apps or fields while it was transcribed, is it copied to the clipboard. A password field never receives the text, and Budgie does not copy it then. Copied transcripts are marked as sensitive: Android then hides their content in the clipboard preview, and keyboards that honor the flag don't show them as suggestions.
 
 Budgie is not designed to monitor browsing, collect screen content for analytics, or perform background automation.
 

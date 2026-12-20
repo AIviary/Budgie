@@ -5,12 +5,9 @@ PHONE_HOST ?= pixel-5
 SSH_PORT   ?= 8022
 APK        := app/build/outputs/apk/debug/app-debug.apk
 
-SHERPA_VERSION := 1.13.8
-SHERPA_SHA256  := 2ff63469a71cb6009aa2e3ed5f4a670f8abdcbe4bb9ffd23776afc792a6b4f44
-# The desktop (Linux x64) JNI build of the same version, for make integration-test.
+# The desktop (Linux x64) JNI build of sherpa-onnx v1.13.8, for make integration-test.
+SHERPA_VERSION      := 1.13.8
 SHERPA_LINUX_SHA256 := f18bf581b408d8c28539c1b28899b4d4811faebb74eede08db21fd6e9243e346
-JNI_DIR        := app/src/main/jniLibs/arm64-v8a
-JNI_LIBS       := $(JNI_DIR)/libsherpa-onnx-jni.so $(JNI_DIR)/libonnxruntime.so
 
 # Defaults for macOS/Homebrew; elsewhere set JAVA_HOME/ANDROID_HOME (or local.properties) yourself.
 ifeq ($(shell uname),Darwin)
@@ -31,7 +28,8 @@ SHERPA_LINUX_JNI := build/sherpa-onnx-v$(SHERPA_VERSION)-linux-x64-jni/lib
 
 .PHONY: build test integration-test install adb-install push-model jni-libs clean
 
-build: $(JNI_LIBS)
+## Build the app. Gradle extracts ONNX Runtime 1.28.0 from Maven Central.
+build:
 	./gradlew assembleDebug
 	@echo "APK: $(APK)"
 
@@ -61,17 +59,8 @@ install: build
 adb-install: build
 	$(ADB) install -r $(APK)
 
-## Re-download the committed sherpa-onnx native libs into jniLibs/ if they are missing
-jni-libs: $(JNI_LIBS)
-
-$(JNI_LIBS):
-	@tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
-	echo "Downloading sherpa-onnx v$(SHERPA_VERSION) Android libs..." && \
-	curl -fSL -o "$$tmp/sherpa.tar.bz2" https://github.com/k2-fsa/sherpa-onnx/releases/download/v$(SHERPA_VERSION)/sherpa-onnx-v$(SHERPA_VERSION)-android.tar.bz2 && \
-	echo "$(SHERPA_SHA256)  $$tmp/sherpa.tar.bz2" | shasum -a 256 -c - && \
-	tar xjf "$$tmp/sherpa.tar.bz2" -C "$$tmp" ./jniLibs/arm64-v8a && \
-	mkdir -p $(JNI_DIR) && \
-	cp "$$tmp/jniLibs/arm64-v8a/libsherpa-onnx-jni.so" "$$tmp/jniLibs/arm64-v8a/libonnxruntime.so" $(JNI_DIR)/
+## Alias kept for scripts that called the old native-library target.
+jni-libs: build
 
 ## Push a model to the phone's internal storage (usage: make push-model MODEL=/path/to/model-dir)
 push-model:

@@ -1,13 +1,13 @@
 name: CI
 
 # Pushes to main, and pull requests: a branch with an open PR is built once, not once per event.
-# Changes to documentation alone don't need a build.
+# Changes to documentation or store metadata alone don't need a build.
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**", "LICENSE", ".env.example"]
+    paths-ignore: ["**.md", "docs/**", "fastlane/**", "LICENSE", ".env.example"]
   pull_request:
-    paths-ignore: ["**.md", "docs/**", "LICENSE", ".env.example"]
+    paths-ignore: ["**.md", "docs/**", "fastlane/**", "LICENSE", ".env.example"]
 
 permissions:
   contents: read
@@ -21,9 +21,14 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Stop a hung job after 20 minutes. Successful jobs finish in about 8 minutes (the native
+    # build is most of it; app/.cxx isn't cached, since checkout makes every source look newer).
+    timeout-minutes: 20
     steps:
       # Actions are pinned to commits; the comment names the release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -47,9 +52,10 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}-
             gradle-${{ runner.os }}-
-      - name: Install Android platform
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" > /dev/null
-      - run: make jni-libs
+      - name: Install Android platform, CMake, and NDK r27c
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            --install "platforms;android-37.0" "cmake;3.22.1" "ndk;27.2.12479018" > /dev/null
       - name: Decode signing key (when configured)
         if: github.event_name == 'push'
         env:
@@ -66,20 +72,41 @@ jobs:
             echo "Release signing secrets are absent; Gradle signs with the debug key."
           fi
       # The release build runs R8, which only fails here, not in a debug build.
-      - run: ./gradlew testDebugUnitTest assembleDebug assembleRelease lintDebug
+      - run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          ./gradlew testDebugUnitTest assembleDebug assembleRelease lintDebug
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEYSTORE_PASSWORD || '' }}
           RELEASE_KEY_ALIAS: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_ALIAS || '' }}
           RELEASE_KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_PASSWORD || '' }}
+          # About then shows 1.9.0-abc1234, so a sideloaded CI build names its commit.
+          BUDGIE_GIT_SHA: ${{ github.sha }}
+      # Upload the APKs unzipped. A zipped artifact keeps the artifact name, which has no
+      # extension, so the download is a zip. archive: false uses the file name, so each
+      # APK must carry .apk, the version and the commit.
+      - name: Name APKs with version and commit
+        id: apk
+        run: |
+          version=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          sha="${GITHUB_SHA:0:7}"
+          mkdir -p "$RUNNER_TEMP/apk"
+          debug="$RUNNER_TEMP/apk/budgie-${version}-debug-${sha}.apk"
+          release="$RUNNER_TEMP/apk/budgie-${version}-release-${sha}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$debug"
+          cp app/build/outputs/apk/release/app-release.apk "$release"
+          echo "debug=$debug" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: budgie-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.apk.outputs.debug }}
+          archive: false
+          if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: budgie-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: ${{ steps.apk.outputs.release }}
+          archive: false
+          if-no-files-found: error
           retention-days: 7
       # Stop the daemon first, so it isn't writing to the cache while it is packed.
       - name: Stop Gradle daemon

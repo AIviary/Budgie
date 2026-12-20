@@ -1,0 +1,3 @@
+Clean up audio is on by default. An 80 Hz filter removes rumble while you record. Budgie brings speech to an even level before transcription.
+
+Claude translation now returns the translated text.

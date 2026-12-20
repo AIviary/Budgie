@@ -1,0 +1,5 @@
+After updating, turn Budgie on again in the accessibility settings: the code moved to Budgie's own package.
+
+New: save several cleanup prompts, a Vocabulary list editor, Gemini 3.1 Flash Lite (now the default) and Gemma 4, a Gemini thinking level, and a CPU cores setting.
+
+Local models now load at the first dictation and transcribe while you speak. Long Whisper recordings no longer drop sentences.

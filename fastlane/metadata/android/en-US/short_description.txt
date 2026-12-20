@@ -1,0 +1,1 @@
+Dictate into any app, offline by default, with optional AI cleanup

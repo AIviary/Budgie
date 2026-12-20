@@ -1,0 +1,180 @@
+package io.github.oorgalorg.budgie
+
+import android.content.res.ColorStateList
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.widget.NestedScrollView
+import com.google.android.material.R as MR
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.radiobutton.MaterialRadioButton
+
+/** Pick Simple, Dev, or a saved custom cleanup prompt, and edit the saved prompts. */
+class CleanupPromptsActivity : SettingsScreen() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        showScreen()
+    }
+
+    private fun showScreen(keepPosition: Boolean = false) {
+        setScreen("Cleanup prompts", keepPosition = keepPosition) {
+            addView(note(
+                "The selected prompt is used for AI cleanup and for translation. " +
+                    "View opens a built-in prompt. Copy to custom is in that view."
+            ))
+
+            addView(sectionHeader("Built-in"))
+            addView(builtinRow(
+                CleanupPrompts.SIMPLE, CleanupPrompts.SIMPLE_TITLE, CleanupPrompts.SIMPLE_SUBTITLE,
+            ))
+            addView(builtinRow(
+                CleanupPrompts.DEV, CleanupPrompts.DEV_TITLE, CleanupPrompts.DEV_SUBTITLE,
+            ))
+
+            addView(sectionHeader("Your prompts"))
+            val store = CleanupPrompts.load(prefs())
+            if (store.custom.isEmpty()) {
+                addView(note("No saved prompts yet. Add one to reuse it later."))
+            } else {
+                for (prompt in store.custom) addView(customRow(prompt))
+            }
+            addView(settingsRow("Add prompt", "Name it and write the instructions", icon = R.drawable.ic_sym_edit_note) {
+                editPrompt(null)
+            })
+        }
+        refresh()
+    }
+
+    private fun promptTextView() = TextView(this).apply {
+        setTextAppearance(MR.style.TextAppearance_Material3_BodySmall)
+        setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
+        setPadding(dp(32), dp(8), dp(32), dp(8))
+        setTextIsSelectable(true)
+    }
+
+    private fun iconButton(icon: Int, description: String, onClick: () -> Unit) =
+        MaterialButton(this, null, MR.attr.materialIconButtonStyle).apply {
+            setIconResource(icon)
+            iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
+            contentDescription = description
+            setOnClickListener { onClick() }
+        }
+
+    private fun builtinRow(id: String, title: String, subtitle: String): View {
+        val radio = MaterialRadioButton(this).apply { isClickable = false }
+        val viewBtn = iconButton(R.drawable.ic_sym_info, "View $title") { showBuiltin(id) }
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(viewBtn)
+            addView(radio)
+        }
+        val row = settingsRow(title, subtitle, actions) {
+            CleanupPrompts.select(prefs(), id)
+            refresh()
+        }
+        onRefresh { radio.isChecked = CleanupPrompts.load(prefs()).selectedId == id }
+        return row
+    }
+
+    private fun customRow(prompt: SavedCleanupPrompt): View {
+        val radio = MaterialRadioButton(this).apply { isClickable = false }
+        val editBtn = iconButton(R.drawable.ic_sym_edit_note, "Edit ${prompt.name}") { editPrompt(prompt) }
+        val deleteBtn = iconButton(R.drawable.ic_sym_delete, "Delete ${prompt.name}") { confirmDelete(prompt) }
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(editBtn)
+            addView(deleteBtn)
+            addView(radio)
+        }
+        val preview = CleanupPromptStore(prompt.id, listOf(prompt)).preview(prompt.text)
+        val row = settingsRow(prompt.name, preview, actions) {
+            CleanupPrompts.select(prefs(), prompt.id)
+            refresh()
+        }
+        onRefresh { radio.isChecked = CleanupPrompts.load(prefs()).selectedId == prompt.id }
+        return row
+    }
+
+    private fun showBuiltin(id: String) {
+        val title = CleanupPrompts.builtinTitle(id) ?: return
+        val text = CleanupPrompts.builtinText(id) ?: return
+        val body = promptTextView().apply {
+            setPadding(0, 0, 0, 0)
+            this.text = text
+        }
+        val scroll = NestedScrollView(this).apply {
+            addView(body)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(360))
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setView(dialogContent(scroll))
+            .setPositiveButton("Copy to custom") { _, _ -> copyBuiltin(id) }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun copyBuiltin(id: String) {
+        val text = CleanupPrompts.builtinText(id) ?: return
+        val name = CleanupPrompts.copyName(id, CleanupPrompts.load(prefs()).custom)
+        editPrompt(existing = null, name = name, text = text)
+    }
+
+    private fun editPrompt(existing: SavedCleanupPrompt?, name: String = "", text: String = "") {
+        val startName = existing?.name ?: name
+        val startText = existing?.text ?: text
+        val nameField = textField("Name", placeholder = "Meeting notes") {
+            isSingleLine = true
+            setText(startName)
+        }
+        val promptField = textField("Prompt") {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 4
+            gravity = Gravity.TOP or Gravity.START
+            setText(startText)
+        }
+        val adding = existing == null
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(if (adding) "Add prompt" else "Edit prompt")
+            .setView(dialogContent(nameField, promptField))
+            .setPositiveButton("Save", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                val savedName = nameField.input.text.toString().trim()
+                val savedText = promptField.input.text.toString().trim()
+                when {
+                    savedName.isEmpty() -> toast("Enter a name")
+                    savedText.isEmpty() -> toast("Enter a prompt")
+                    else -> {
+                        val saved = if (existing == null) CleanupPrompts.newPrompt(savedName, savedText)
+                        else existing.copy(name = savedName, text = savedText)
+                        CleanupPrompts.upsert(prefs(), saved)
+                        dialog.dismiss()
+                        showScreen(keepPosition = true)
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun confirmDelete(prompt: SavedCleanupPrompt) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Delete ${prompt.name}?")
+            .setMessage("This prompt is removed from the list. If it is selected, Simple cleanup is used instead.")
+            .setPositiveButton("Delete") { _, _ ->
+                CleanupPrompts.delete(prefs(), prompt.id)
+                showScreen(keepPosition = true)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+}
