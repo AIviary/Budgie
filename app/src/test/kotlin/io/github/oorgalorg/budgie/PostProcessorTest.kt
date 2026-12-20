@@ -350,6 +350,26 @@ class PostProcessorTest {
         assertFalse(none.getJSONObject("generationConfig").has("thinkingConfig"))
     }
 
+    @Test fun `a Gemma 4 retry after rejected MINIMAL sends HIGH, not LOW`() {
+        assertEquals("HIGH", PostProcessor.geminiThinkingFallbackLevel("gemma-4-31b-it"))
+        assertEquals("HIGH", PostProcessor.geminiThinkingFallbackLevel("models/gemma-4-26b-a4b-it"))
+        assertEquals("LOW", PostProcessor.geminiThinkingFallbackLevel("gemini-3.1-flash-lite"))
+        assertEquals("LOW", PostProcessor.geminiThinkingFallbackLevel("gemini-3.4-flash"))
+        assertNull(PostProcessor.geminiThinkingFallbackLevel("gemini-3.8-flash"))
+        assertNull(PostProcessor.geminiThinkingFallbackLevel("gemma-4-31b-it", "HIGH"))
+
+        val fallback = PostProcessor.geminiThinkingFallbackLevel("gemma-4-31b-it")
+        val retry = JSONObject(PostProcessor.geminiRequestBody(
+            "x", "p", "gemma-4-31b-it", tuned = false, fallbackLevel = fallback,
+        ))
+        assertEquals("HIGH", retry.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"))
+
+        val rejectedLow = JSONObject(PostProcessor.geminiRequestBody(
+            "x", "p", "gemma-4-31b-it", tuned = false, fallbackLevel = "LOW",
+        ))
+        assertFalse(rejectedLow.getJSONObject("generationConfig").has("thinkingConfig"))
+    }
+
     @Test fun `only Gemma 4 has thinking levels`() {
         assertTrue(PostProcessor.geminiThinkingLevels("gemma-3-27b-it").isEmpty())
         val gemma3 = JSONObject(PostProcessor.geminiRequestBody("x", "p", "gemma-3-27b-it"))

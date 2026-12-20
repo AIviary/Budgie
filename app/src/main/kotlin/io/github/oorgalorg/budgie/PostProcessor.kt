@@ -344,18 +344,36 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
     }
 
     /**
+     * Level for the one retry after a 400 that names thinking, when the first request sent
+     * MINIMAL. Return LOW when the model accepts LOW. Otherwise return the next accepted
+     * level. Gemma 4 accepts MINIMAL and HIGH only, so the retry uses HIGH. Return null
+     * to omit thinkingConfig.
+     */
+    fun geminiThinkingFallbackLevel(model: String, requested: String? = null): String? {
+        if (resolveGeminiThinkingLevel(model, requested) != "MINIMAL") return null
+        val levels = geminiThinkingLevels(model)
+        if ("LOW" in levels) return "LOW"
+        val index = levels.indexOf("MINIMAL")
+        if (index < 0) return null
+        return levels.getOrNull(index + 1)
+    }
+
+    /**
      * Build a Gemini generateContent request body. Omit temperature so Gemini 3 models keep
      * their default of 1.0. Set [tuned] to false to omit thinkingConfig after a 400 error, or
      * to send [fallbackLevel] instead when one is given (a model that rejected MINIMAL).
+     * A [fallbackLevel] that the model does not accept is omitted.
      */
     fun geminiRequestBody(
         text: String, prompt: String, model: String, tuned: Boolean = true, thinkingLevel: String? = null,
         fallbackLevel: String? = null,
     ): String =
         JSONObject().apply {
+            val acceptedFallback = fallbackLevel?.trim()?.uppercase()
+                ?.takeIf { it in geminiThinkingLevels(model) }
             val thinking = when {
                 tuned -> geminiThinkingConfig(model, thinkingLevel)
-                fallbackLevel != null -> JSONObject().put("thinkingLevel", fallbackLevel)
+                acceptedFallback != null -> JSONObject().put("thinkingLevel", acceptedFallback)
                 else -> null
             }
             val deepThinking = tuned && thinking?.optString("thinkingLevel")?.let { level ->
@@ -462,11 +480,12 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
             received = { code, responseBody ->
                 when {
                     code in 200..299 -> callback(parseGeminiResponse(responseBody))
-                    // One retry: a model that rejected MINIMAL gets LOW, the next level up, rather
-                    // than no setting at all (its own default may think for much longer).
+                    // One retry: a model that rejected MINIMAL gets the next level it accepts,
+                    // rather than no setting at all (its own default may think for much longer).
+                    // Models that accept LOW get LOW. Gemma 4 gets HIGH.
                     tuned && rejectsTuning(code, responseBody) -> sendGemini(
                         client, text, prompt, target, tuned = false, handle, thinkingLevel, callback,
-                        fallbackLevel = "LOW".takeIf { resolveGeminiThinkingLevel(model, thinkingLevel) == "MINIMAL" },
+                        fallbackLevel = geminiThinkingFallbackLevel(model, thinkingLevel),
                     )
                     else -> callback(Result(null, apiErrorMessage(code, responseBody), code))
                 }
