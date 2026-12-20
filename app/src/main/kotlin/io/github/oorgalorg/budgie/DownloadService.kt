@@ -18,6 +18,14 @@ import io.github.oorgalorg.budgie.Prefs.modelName
 
 internal data class DownloadNotification(val title: String, val percent: Int, val indeterminate: Boolean)
 
+/**
+ * A refused foreground start drops only [model]'s unstarted reservation.
+ * Downloads that were already running stay.
+ */
+internal fun cancelRefusedForegroundStart(model: Model?) {
+    model?.let { ModelDownloader.cancelReservation(it) }
+}
+
 internal fun summarizeDownloads(
     active: Map<String, DownloadState>,
     catalog: List<Model> = MODEL_CATALOG,
@@ -136,9 +144,8 @@ class DownloadService : Service() {
             // Android 15+: ForegroundServiceStartNotAllowedException once the day's dataSync time
             // is used up. Uncaught it would end the process, and the accessibility service with it.
             Log.w(TAG, "Can't run in the foreground: $e")
-            model?.let { ModelDownloader.cancelReservation(it) }
-            // Downloads already running end with Cancelled, and the last one stops the service.
-            ModelDownloader.cancelAll()
+            // Drop only this start's reservation. Downloads that were already running stay.
+            cancelRefusedForegroundStart(model)
             Toast.makeText(this, CANT_START, Toast.LENGTH_LONG).show()
             if (ModelDownloader.activeCount() == 0) stopSelf()
             return START_NOT_STICKY
