@@ -503,7 +503,11 @@ class WhisperAccessibilityService : AccessibilityService() {
         )
         prefs().registerOnSharedPreferenceChangeListener(prefsListener)
         densityDpi = resources.configuration.densityDpi
-        getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, handler)
+        getSystemService(DisplayManager::class.java).let {
+            // The rotation the overlay was just placed for, so the first event doesn't place it again.
+            displayRotation = it.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: -1
+            it.registerDisplayListener(displayListener, handler)
+        }
         if (prefs().useLocal() && !prefs().lazyModelLoad()) reloadModel()
     }
 
