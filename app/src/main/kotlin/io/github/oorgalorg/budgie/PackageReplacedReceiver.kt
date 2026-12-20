@@ -43,8 +43,9 @@ class PackageReplacedReceiver : BroadcastReceiver() {
 
     private fun post(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
+        // Low: a one-time notice needs no sound. A channel that already exists keeps its importance.
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT)
+            NotificationChannel(CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_LOW)
         )
         val open = PendingIntent.getActivity(
             context,
