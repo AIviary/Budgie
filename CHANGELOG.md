@@ -17,6 +17,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - When Budgie inserts text, it reuses the field it already found in that insert. It does not walk the windows again.
 - Silence trim no longer holds the trimmer lock during the detector pass. Idle release waits until that pass finishes, then frees the trimmer.
 - If the live silence detector does not start in time, Budgie transcribes the full recording instead of waiting without a limit.
+- GitHub Actions builds for main and for pull requests download as APK files named with the version, debug or release, and the commit. About on those builds shows the same commit.
 
 ### Fixed
 - A new dictation no longer shares the live silence detector with a recording that is still shutting down. If the detector is still in use, Budgie opens a second one and releases it afterwards.

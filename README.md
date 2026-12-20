@@ -21,6 +21,8 @@ Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.m
 
 Release APKs use Budgie's release key. Later versions install over earlier ones.
 
+GitHub Actions also keeps a debug APK and a release APK from each push to main and from each pull request, for 7 days. Each file is named `budgie-<version>-debug-<commit>.apk` or `budgie-<version>-release-<commit>.apk`. About on a phone shows that commit after you install one.
+
 The app ID is `io.github.oorgalorg.budgie`. Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off its accessibility service. Two buttons otherwise appear.
 
 ### Build from source
@@ -162,7 +164,7 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 | **Button & insertion** | When the button shows, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off |
 | **Advanced** | CPU threads (a fresh install uses half the cores, at least 1 and at most 4), idle unload (default 5 min; sleep time counts, and the phone is not woken), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |
 | **Keep running** | Maker battery settings |
-| **About** | Installed version; opens this repository |
+| **About** | Installed version. Builds from GitHub Actions also show the commit. Opens this repository. |
 
 Advanced also has screen-off unload (default off) and lazy load (default on). Idle time always counts sleep. A recording at the limit warns 30 s before, then stops and transcribes.
 
@@ -218,7 +220,7 @@ make clean
 
 `make integration-test` runs every catalog model through the real sherpa-onnx JNI on Linux x64. See [CLAUDE.md](CLAUDE.md).
 
-CI runs unit tests, debug and release builds, and Android Lint on pull requests and on pushes to `main`. Documentation-only changes skip CI. A `v*` tag builds a signed GitHub release. See [`.github/workflows/release.yml`](.github/workflows/release.yml) for signing secrets.
+CI runs unit tests, debug and release builds, and Android Lint on pull requests and on pushes to `main`. Each CI APK is named with the version, debug or release, and the commit. Documentation-only changes skip CI. A `v*` tag builds a signed GitHub release. See [`.github/workflows/release.yml`](.github/workflows/release.yml) for signing secrets.
 
 Architecture: [CLAUDE.md](CLAUDE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md).
 
