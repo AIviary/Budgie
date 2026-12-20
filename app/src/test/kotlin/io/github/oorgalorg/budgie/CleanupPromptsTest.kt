@@ -158,6 +158,85 @@ class CleanupPromptsTest {
         assertEquals(CleanupPrompts.DEV, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
         assertEquals("Write as a short email.", CleanupPrompts.load(prefs).custom.single().text)
     }
+
+    @Test fun `a blank selection keeps the prompts already saved`() {
+        val saved = listOf(SavedCleanupPrompt("a", "Notes", "Keep names."), SavedCleanupPrompt("b", "Custom", "Write as an email."))
+        val json = CleanupPrompts.formatCustom(saved)
+
+        // Nothing in the old keys: Simple is selected and the saved prompts stay.
+        val plain = CleanupPrompts.migrate(null, json, null, null, ::ids)
+        assertEquals(CleanupPrompts.SIMPLE, plain.selectedId)
+        assertEquals(saved, plain.custom)
+        assertEquals(saved, CleanupPrompts.migrate("  ", json, null, null, ::ids).custom)
+
+        // An old active prompt that is already saved selects that one, without a second copy.
+        val same = CleanupPrompts.migrate(null, json, "Keep names.", "Keep names.", ::ids)
+        assertEquals("a", same.selectedId)
+        assertEquals(saved, same.custom)
+
+        // A new one is added after them, with a name that is still free.
+        val added = CleanupPrompts.migrate(null, json, "Use short sentences.", null, ::ids)
+        assertEquals(saved, added.custom.take(2))
+        assertEquals("Custom 2", added.custom[2].name)
+        assertEquals("Use short sentences.", added.selectedText())
+    }
+
+    @Test fun `migratePrefs does not overwrite saved prompts when the selection is missing`() {
+        val saved = listOf(SavedCleanupPrompt("a", "Notes", "Keep names."))
+        val prefs = MutablePrefs(Prefs.CUSTOM_CLEANUP_PROMPTS to CleanupPrompts.formatCustom(saved))
+        CleanupPrompts.migratePrefs(prefs)
+        assertEquals(saved, CleanupPrompts.load(prefs).custom)
+        assertEquals(CleanupPrompts.SIMPLE, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
+        assertFalse(prefs.contains(CleanupPrompts.UNREADABLE_BACKUP))
+    }
+
+    @Test fun `an unreadable saved list is kept aside before it is overwritten`() {
+        val broken = """[{"id":"a","name":"Notes","text":"Keep names."}"""
+        assertTrue(CleanupPrompts.losesData(broken))
+        assertTrue(CleanupPrompts.losesData("not json"))
+        assertTrue(CleanupPrompts.losesData("""[{"id":"a","name":"Notes","text":"Keep names."},{"id":"b","name":"No text"}]"""))
+        assertFalse(CleanupPrompts.losesData(null))
+        assertFalse(CleanupPrompts.losesData(" "))
+        assertFalse(CleanupPrompts.losesData("[]"))
+        assertFalse(CleanupPrompts.losesData(CleanupPrompts.formatCustom(listOf(SavedCleanupPrompt("a", "Notes", "Keep names.")))))
+
+        val prefs = MutablePrefs(
+            Prefs.SELECTED_CLEANUP_PROMPT to CleanupPrompts.SIMPLE,
+            Prefs.CUSTOM_CLEANUP_PROMPTS to broken,
+        )
+        // Reading alone changes nothing.
+        CleanupPrompts.migratePrefs(prefs)
+        assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.selectedText(prefs))
+        assertEquals(broken, prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null))
+        assertFalse(prefs.contains(CleanupPrompts.UNREADABLE_BACKUP))
+
+        CleanupPrompts.select(prefs, CleanupPrompts.DEV)
+        assertEquals("[]", prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null))
+        assertEquals(broken, prefs.getString(CleanupPrompts.UNREADABLE_BACKUP, null))
+
+        // Only the first unreadable value is kept; a readable list never touches the backup.
+        CleanupPrompts.upsert(prefs, SavedCleanupPrompt("p1", "Mail", "Write as an email."))
+        assertEquals(broken, prefs.getString(CleanupPrompts.UNREADABLE_BACKUP, null))
+        assertEquals(1, CleanupPrompts.load(prefs).custom.size)
+    }
+
+    @Test fun `an old preset with stray whitespace is still that preset`() {
+        val oldSimple = "Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious " +
+            "speech-to-text errors. Keep the original meaning. Return only the cleaned text."
+        val store = CleanupPrompts.migrate(null, null, "$oldSimple\n", "  ${PostProcessor.DEV_PROMPT}\n\n", ::ids)
+        assertEquals(CleanupPrompts.SIMPLE, store.selectedId)
+        assertTrue(store.custom.isEmpty())
+    }
+
+    @Test fun `the Simple prompt before 'can be wrong' is an old preset`() {
+        // SIMPLE_PROMPT_RESTARTS: the current text with the earlier wording of one sentence.
+        val restarts = PostProcessor.SIMPLE_PROMPT.replace("own punctuation can be wrong", "own punctuation is often wrong")
+        assertNotEquals(PostProcessor.SIMPLE_PROMPT, restarts)
+        assertEquals(PostProcessor.SIMPLE_PROMPT, PostProcessor.migratePrompt(restarts))
+        val store = CleanupPrompts.migrate(null, null, restarts, null, ::ids)
+        assertEquals(CleanupPrompts.SIMPLE, store.selectedId)
+        assertTrue(store.custom.isEmpty())
+    }
 }
 
 /** Map-backed SharedPreferences that can be written, for prompt migration tests. */
