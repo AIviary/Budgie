@@ -356,4 +356,37 @@ class PostProcessorTest {
         assertFalse(gemma3.getJSONObject("generationConfig").has("thinkingConfig"))
         assertEquals(listOf("MINIMAL", "HIGH"), PostProcessor.geminiThinkingLevels("models/gemma-4-31b-it"))
     }
+
+    @Test fun `models that reason first get a longer cleanup deadline`() {
+        fun ms(provider: CloudProvider, model: String) = PostProcessor.callTimeoutMs(CloudTarget(provider, "k", model), "")
+        val plain = 8_000L
+        val longer = plain + PostProcessor.REASONING_EXTRA_MS
+        // Claude: only the models whose thinking Budgie turns off keep the short deadline.
+        assertEquals(plain, ms(CloudProvider.ANTHROPIC, "claude-haiku-5-5"))
+        assertEquals(plain, ms(CloudProvider.ANTHROPIC, "claude-sonnet-5-5"))
+        assertEquals(longer, ms(CloudProvider.ANTHROPIC, "claude-opus-5-5"))
+        // OpenAI: the o-series and GPT-5, also through OpenRouter.
+        assertEquals(plain, ms(CloudProvider.OPENAI, "gpt-4o-mini"))
+        assertEquals(plain, ms(CloudProvider.OPENAI, "gpt-4.1-mini"))
+        assertEquals(longer, ms(CloudProvider.OPENAI, "o4-mini"))
+        assertEquals(longer, ms(CloudProvider.OPENAI, "gpt-5-mini"))
+        assertEquals(longer, ms(CloudProvider.OPENROUTER, "openai/o3"))
+        assertEquals(longer, ms(CloudProvider.OPENROUTER, "openai/gpt-5.1"))
+        assertEquals(plain, ms(CloudProvider.OPENROUTER, "openai/gpt-4o-mini"))
+        assertEquals(plain, ms(CloudProvider.OPENROUTER, "google/gemini-2.5-flash-lite"))
+        // Gemini keeps its own rule, and a custom server has no deadline.
+        assertEquals(plain, ms(CloudProvider.GEMINI, "gemini-3.1-flash-lite"))
+        assertNull(PostProcessor.callTimeoutMs(CloudTarget(CloudProvider.CUSTOM, "", "o3", "https://pc/v1"), ""))
+    }
+
+    @Test fun `Claude gets room for thinking where it is not turned off`() {
+        fun maxTokens(model: String, tuned: Boolean = true) =
+            JSONObject(PostProcessor.anthropicRequestBody("x", "p", model, tuned)).getInt("max_tokens")
+        val withThinking = PostProcessor.ANTHROPIC_MAX_TOKENS + PostProcessor.ANTHROPIC_THINKING_EXTRA_TOKENS
+        assertEquals(PostProcessor.ANTHROPIC_MAX_TOKENS, maxTokens("claude-haiku-5-5"))
+        assertEquals(PostProcessor.ANTHROPIC_MAX_TOKENS, maxTokens("claude-sonnet-5-5"))
+        assertEquals(withThinking, maxTokens("claude-opus-5-5"))
+        // The repeat without the settings leaves thinking at the model's default.
+        assertEquals(withThinking, maxTokens("claude-haiku-5-5", tuned = false))
+    }
 }
