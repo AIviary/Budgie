@@ -617,10 +617,16 @@ class WhisperAccessibilityService : AccessibilityService() {
         insertHandler = null
         try {
             modelExecutor.execute {
-                joinReader(session)
-                session?.cancelSegmenter()
-                unloadModel()
-                unloadTrimmer()
+                // Not through submitModelTask (it refuses work once destroyed), so guard here:
+                // an exception from a native release would end the process.
+                try {
+                    joinReader(session)
+                    session?.cancelSegmenter()
+                    unloadModel()
+                    unloadTrimmer()
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Cleanup after destroy failed", t)
+                }
             }
         } catch (_: RejectedExecutionException) {
             session?.cancelSegmenter()
@@ -1030,6 +1036,15 @@ class WhisperAccessibilityService : AccessibilityService() {
             gravity = Gravity.TOP or Gravity.START
         }.inScreenCoordinates()
 
+        positionOverlay(params)
+        // The fields are set only once the window exists: an overlayView that was never added
+        // would make every later updateViewLayout and removeView throw.
+        try {
+            wm.addView(overlay, params)
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not add the button window", e)
+            return
+        }
         overlayView = overlay
         button = img
         budgie = null
@@ -1037,9 +1052,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         feedbackView = feedback
         layoutParams = params
         feedbackLayoutParams = feedbackParams
-        positionOverlay(params)
 
-        wm.addView(overlay, params)
         initSatellites()
         applyColors()
         updateOverlayVisibility()
@@ -1326,8 +1339,14 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun removeOverlay() {
         val wm = windowManager()
         overlayView?.let {
-            wm.removeView(it)
-            overlayView = null
+            // A throw here (the window is already gone) must not skip the rest of the cleanup.
+            try {
+                wm.removeView(it)
+            } catch (e: Exception) {
+                Log.w(TAG, "removeView failed: ${e.javaClass.simpleName}")
+            } finally {
+                overlayView = null
+            }
         }
         holdRingAnimator?.cancel()
         holdRingAnimator = null
