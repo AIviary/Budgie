@@ -2479,10 +2479,12 @@ class WhisperAccessibilityService : AccessibilityService() {
                 if (isPasswordNode(now)) return InsertResult.PASSWORD
                 copyToClipboard(text); return InsertResult.FIELD_CHANGED
             }
+            // Before the keyboard commit, which only knows the editor's input type: an app can
+            // flag a field as a password for accessibility and still report a plain text type.
+            if (now != null && isPasswordNode(now)) return InsertResult.PASSWORD
             if (commitViaInputMethod(text)) return InsertResult.COMMITTED
 
             // Reuse the node from this insert() call. Do not write with targetField from dictation start.
-            if (now != null && isPasswordNode(now)) return InsertResult.PASSWORD
             val walked = now == null
             val found = reuseFocusedField(now) { findInjectionCandidates() }
             if (walked) held.addAll(found)
