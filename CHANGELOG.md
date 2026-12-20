@@ -2,6 +2,11 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## [Unreleased]
+
+### Fixed
+- In the setup wizard, a change of AI cleanup from Hold to Always keeps the typed API key. The saved-key hint also stays. A change of the cleanup provider shows that provider's saved-key hint. It does not keep a key typed for the previous provider.
+
 ## 1.10.0 – 2026-12-20
 
 ### Fixed

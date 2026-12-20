@@ -42,4 +42,15 @@ class SetupWizardStepTest {
         assertEquals(1, setupStepNumber(SetupStep.WELCOME, useLocal = true))
         assertEquals(visibleSetupSteps(true).size, setupStepNumber(SetupStep.DONE, useLocal = true))
     }
+
+    @Test fun `cleanup mode change keeps the typed key`() {
+        assertEquals("sk-typed", restoredSetupWizardTypedKey(keepTypedKey = true, typedKey = "sk-typed"))
+        assertEquals("", restoredSetupWizardTypedKey(keepTypedKey = true, typedKey = null))
+        assertEquals("", restoredSetupWizardTypedKey(keepTypedKey = true, typedKey = ""))
+    }
+
+    @Test fun `provider change drops the typed key`() {
+        assertEquals("", restoredSetupWizardTypedKey(keepTypedKey = false, typedKey = "sk-typed"))
+        assertEquals("", restoredSetupWizardTypedKey(keepTypedKey = false, typedKey = null))
+    }
 }
