@@ -5,7 +5,8 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 
 /**
- * Keys and defaults of the settings that MainActivity's sub-pages edit and the service reads.
+ * Keys and defaults of the settings that the settings screens edit and the service reads, and
+ * the flags the setup assistant and the update receiver keep.
  * The cloud keys (providers, models, API keys) are in [CloudProvider].
  */
 object Prefs {
@@ -19,7 +20,7 @@ object Prefs {
     /** Your words and names, one per line: `Term = heard1, heard2`. See [Vocabulary]. */
     const val VOCABULARY = "vocabulary"
 
-    /** Old cleanup prompt text. [CleanupPrompts.migratePrefs] reads it once for older installs. */
+    /** Old cleanup prompt text. [CleanupPrompts.migratePrefs] reads it while no prompt is selected; it is never removed. */
     const val POST_PROCESSING_PROMPT = "post_processing_prompt"
     /** Last custom prompt from versions that stored only one custom slot. Left after migration. */
     const val CUSTOM_POST_PROCESSING_PROMPT = "custom_post_processing_prompt"

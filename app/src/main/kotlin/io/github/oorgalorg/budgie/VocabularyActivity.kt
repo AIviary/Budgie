@@ -156,7 +156,7 @@ class VocabularyActivity : SettingsScreen() {
         else -> super.reopenDialog(tag, args)
     }
 
-    /** The previous multi-line editor, for pasting a whole list. */
+    /** The whole list as text, one entry per line, for pasting or editing many at once. */
     private fun editAsText() {
         val field = textField("Words and names", placeholder = "Claude Code = cloud code, clawed code\niPhone") {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or

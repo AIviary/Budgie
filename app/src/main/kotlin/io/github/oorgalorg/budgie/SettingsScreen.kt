@@ -373,10 +373,9 @@ abstract class SettingsScreen : AppCompatActivity() {
     /** The column with a row's title and subtitle, for adding a progress bar under them. */
     protected fun LinearLayout.textColumn(): LinearLayout = findViewWithTag("text")
 
-    /** A boolean pref as a switch row; [onChange] runs after the pref is written. */
     /**
      * A switch for the boolean pref [key]. [read] is its accessor in [Prefs] (`{ haptics() }`), so
-     * the default lives in one place and the switch can't show another one than the service uses.
+     * the default lives in one place and the switch can't show another one than the service uses. [onChange] runs after the pref is written.
      */
     protected fun switchRow(
         title: String, subtitle: String, key: String, read: SharedPreferences.() -> Boolean, icon: Int? = null,

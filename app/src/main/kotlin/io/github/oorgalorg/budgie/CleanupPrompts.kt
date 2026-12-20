@@ -10,8 +10,8 @@ import java.util.UUID
 data class SavedCleanupPrompt(val id: String, val name: String, val text: String)
 
 /**
- * The selected cleanup prompt and the user's saved prompts.
- * The service reads [selectedText] from these keys.
+ * The selected cleanup prompt and the user's saved prompts, as [CleanupPrompts.load] reads them
+ * from the prefs.
  */
 data class CleanupPromptStore(
     val selectedId: String,

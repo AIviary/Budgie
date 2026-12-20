@@ -163,7 +163,8 @@ class WhisperAccessibilityService : AccessibilityService() {
     /**
      * Retry: the recording (or, after a failed cleanup or translation, its transcript) is kept;
      * tap retries, the ✕ next to it (or a long press) discards it. Transcribing: holding the
-     * button stops waiting ([stopWaiting]). Inserting has no retry payload.
+     * button stops waiting ([stopWaiting]). Inserting has no retry payload. Written under
+     * [sessionLock]: by [enter] on the main thread, and by [setPending] on worker threads.
      */
     @Volatile private var dictation: Dictation = Dictation.Idle
     @Volatile private var destroyed = false
@@ -378,6 +379,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         1, 1, 60L, TimeUnit.SECONDS, LinkedBlockingQueue(),
         { runnable -> Thread(runnable, CpuPin.MODEL_THREAD) },
     ).apply { allowCoreThreadTimeOut(true) }
+    // Only the model thread takes it today; it guards the model against a caller on another thread.
     private val transcriberLock = Any()
     @Volatile private var localTranscriber: LocalTranscriber? = null
     private val pendingLoads = AtomicInteger()
@@ -1724,7 +1726,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         menu.animate().alpha(1f).setDuration(120).start()
     }
 
-    /** Highlight the chip under the thumb; ([dx], [dy]) is its offset from where the hold started. */
+    /** Highlight the chip under the thumb; ([dx], [dy]) is the thumb's offset from the button's centre. */
     private fun trackArc(dx: Float, dy: Float) {
         val menu = radialMenu?.takeIf { it.isVisible } ?: return
         val index = RadialMenu.hit(dx, dy, menu.angles, deadZone = menu.radius * 0.5f)

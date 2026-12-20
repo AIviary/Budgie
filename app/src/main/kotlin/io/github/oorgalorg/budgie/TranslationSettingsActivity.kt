@@ -7,7 +7,10 @@ import androidx.core.content.edit
 import io.github.oorgalorg.budgie.Prefs.language
 import io.github.oorgalorg.budgie.Prefs.translationLanguages
 
-/** The target languages offered on the arc when the button is held, in the order they were picked. */
+/**
+ * The target languages offered on the arc when the button is held, in the order they were picked,
+ * and the provider and model that translate (the ones AI cleanup uses).
+ */
 class TranslationSettingsActivity : SettingsScreen() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
