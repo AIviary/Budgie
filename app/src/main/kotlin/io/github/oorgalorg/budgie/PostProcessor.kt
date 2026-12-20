@@ -376,9 +376,8 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
                 acceptedFallback != null -> JSONObject().put("thinkingLevel", acceptedFallback)
                 else -> null
             }
-            val deepThinking = tuned && thinking?.optString("thinkingLevel")?.let { level ->
-                level.isNotEmpty() && level != geminiThinkingLevels(model).firstOrNull()
-            } == true
+            val sentLevel = thinking?.optString("thinkingLevel").orEmpty()
+            val deepThinking = sentLevel.isNotEmpty() && sentLevel != geminiThinkingLevels(model).firstOrNull()
             put("systemInstruction", JSONObject().put(
                 "parts", JSONArray().put(JSONObject().put("text", "$TRANSCRIPT_NOTE\n\n$prompt"))
             ))
@@ -440,6 +439,19 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
             if (thinksAboveLowest(target, geminiThinkingLevel)) GEMINI_THINKING_EXTRA_MS else 0L
 
     /**
+     * Time for one cleanup that may retry once. The first request uses [geminiThinkingLevel].
+     * A retry after rejected MINIMAL uses the fallback level, which can need the extra thinking
+     * time. Custom servers keep no deadline.
+     */
+    fun cleanupCallTimeoutMs(target: CloudTarget, text: String, geminiThinkingLevel: String? = null): Long? {
+        val first = callTimeoutMs(target, text, geminiThinkingLevel) ?: return null
+        val fallback = if (target.provider == CloudProvider.GEMINI)
+            geminiThinkingFallbackLevel(target.model, geminiThinkingLevel) else null
+        val second = if (fallback != null) callTimeoutMs(target, text, fallback) ?: first else first
+        return first + second
+    }
+
+    /**
      * Send cleanup text to the selected provider format: Anthropic Messages API,
      * Google Gemini generateContent API, or OpenAI chat completions.
      */
@@ -458,6 +470,12 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
             else -> send(client, text, prompt, target, withTemperature = true, handle, callback)
         }
     }
+
+    /** HTTP client for one Gemini cleanup request, with the timeout for [thinkingLevel]. */
+    private fun geminiRetryClient(target: CloudTarget, text: String, thinkingLevel: String?): OkHttpClient =
+        callTimeoutMs(target, text, thinkingLevel)?.let {
+            Http.client.newBuilder().callTimeout(it, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+        } ?: Http.client
 
     private fun sendGemini(
         client: OkHttpClient, text: String, prompt: String, target: CloudTarget, tuned: Boolean,
@@ -482,11 +500,16 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
                     code in 200..299 -> callback(parseGeminiResponse(responseBody))
                     // One retry: a model that rejected MINIMAL gets the next level it accepts,
                     // rather than no setting at all (its own default may think for much longer).
-                    // Models that accept LOW get LOW. Gemma 4 gets HIGH.
-                    tuned && rejectsTuning(code, responseBody) -> sendGemini(
-                        client, text, prompt, target, tuned = false, handle, thinkingLevel, callback,
-                        fallbackLevel = geminiThinkingFallbackLevel(model, thinkingLevel),
-                    )
+                    // Models that accept LOW get LOW. Gemma 4 gets HIGH. A retry above the
+                    // model's lowest level gets a client with the extra thinking time.
+                    tuned && rejectsTuning(code, responseBody) -> {
+                        val fallback = geminiThinkingFallbackLevel(model, thinkingLevel)
+                        sendGemini(
+                            geminiRetryClient(target, text, fallback ?: thinkingLevel),
+                            text, prompt, target, tuned = false, handle, thinkingLevel, callback,
+                            fallbackLevel = fallback,
+                        )
+                    }
                     else -> callback(Result(null, apiErrorMessage(code, responseBody), code))
                 }
             },
