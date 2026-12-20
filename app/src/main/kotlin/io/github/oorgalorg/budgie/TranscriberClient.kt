@@ -67,7 +67,7 @@ object TranscriberClient {
                 CloudProvider.OPENROUTER -> openRouterRequest(pcm, target, language)
                 // Not reached: cloudTarget never picks these for transcription.
                 CloudProvider.ANTHROPIC, CloudProvider.GEMINI -> {
-                    callback(Result(null, "${target.provider.label} can't transcribe audio")); return
+                    callback(Result(null, "${target.provider.label} doesn't transcribe")); return
                 }
             }
         } catch (_: IllegalArgumentException) {

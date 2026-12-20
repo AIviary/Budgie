@@ -35,7 +35,7 @@ class CleanupPromptsActivity : SettingsScreen() {
         setScreen("Cleanup prompts", keepPosition = keepPosition) {
             addView(note(
                 "The selected prompt is used for AI cleanup and for translation. " +
-                    "View opens a built-in prompt. Copy to custom is in that view."
+                    "The info button on a built-in prompt shows its text. From there you can copy it to your prompts and edit it."
             ))
 
             addView(sectionHeader("Built-in"))
@@ -126,7 +126,7 @@ class CleanupPromptsActivity : SettingsScreen() {
         showDialog(MaterialAlertDialogBuilder(this)
             .setTitle(title)
             .setView(dialogContent(scroll))
-            .setPositiveButton("Copy to custom") { _, _ -> copyBuiltin(id) }
+            .setPositiveButton("Copy to your prompts") { _, _ -> copyBuiltin(id) }
             .setNegativeButton("Close", null)
             .create(), DIALOG_BUILTIN, bundleOf("id" to id))
     }

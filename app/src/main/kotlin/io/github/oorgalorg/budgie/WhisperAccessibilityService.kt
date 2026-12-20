@@ -1669,7 +1669,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             is Dictation.Recording -> "Budgie, recording"
             is Dictation.Transcribing -> "Budgie, transcribing"
             is Dictation.Inserting -> "Budgie, inserting the text"
-            is Dictation.Retry -> if (keptText) "Budgie, cleanup or translation did not finish" else "Budgie, transcription failed"
+            is Dictation.Retry -> if (keptText) "Budgie, cleanup or translation failed" else "Budgie, transcription failed"
         }
         val click = when (dictation) {
             Dictation.Idle -> "start dictation"

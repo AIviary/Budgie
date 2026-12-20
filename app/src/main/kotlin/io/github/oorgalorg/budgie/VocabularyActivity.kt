@@ -169,7 +169,7 @@ class VocabularyActivity : SettingsScreen() {
             .setTitle("Edit as text")
             .setMessage(
                 "One word or name per line. After \"=\", list what the transcript says instead, separated by commas. " +
-                    "Lines that start with # are comments."
+                    "Lines that start with # are comments. Only the first ${Vocabulary.MAX_ENTRIES} words are used."
             )
             .setView(dialogContent(field))
             .setPositiveButton("Save") { _, _ ->

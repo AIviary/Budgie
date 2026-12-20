@@ -128,7 +128,7 @@ class MainActivity : SettingsScreen() {
             addView(vocabularyRow)
 
             modelContainer = vertical(0).apply {
-                addView(sectionHeader("On-device models"))
+                addView(sectionHeader("Local models"))
                 for (m in MODEL_CATALOG) addView(buildModelRow(m))
                 addView(note("Parakeet 110M and Moonshine understand English only."))
             }
@@ -176,7 +176,7 @@ class MainActivity : SettingsScreen() {
             addView(sectionHeader("More settings"))
             addView(navRow("Setup assistant", "Walk through the setup again", SetupWizardActivity::class.java, R.drawable.ic_sym_rocket_launch))
             addView(navRow("API keys", "OpenAI, OpenRouter, Anthropic, Gemini and custom server", ApiKeysActivity::class.java, R.drawable.ic_sym_key))
-            addView(navRow("Button & insertion", "When the button shows, vibration, clipboard", ButtonSettingsActivity::class.java, R.drawable.ic_sym_touch_app))
+            addView(navRow("Button & insertion", "When the button shows, vibration, edge glow, how text is inserted", ButtonSettingsActivity::class.java, R.drawable.ic_sym_touch_app))
             addView(navRow("Advanced", "CPU threads, memory, silence trimming, microphone", AdvancedSettingsActivity::class.java, R.drawable.ic_sym_tune))
             addView(settingsRow("About", "Budgie ${appVersion()} · based on evilknivel/phone-whisper", icon = R.drawable.ic_sym_info) {
                 try {
