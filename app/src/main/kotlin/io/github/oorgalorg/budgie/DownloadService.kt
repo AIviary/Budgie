@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
 import io.github.oorgalorg.budgie.Prefs.modelName
@@ -110,7 +111,7 @@ class DownloadService : Service() {
      * then sleep with the screen off. Not reference counted, so acquiring again only moves the timeout.
      */
     private fun renewWakeLock() {
-        wakeLockRenewedAt = System.currentTimeMillis()
+        wakeLockRenewedAt = SystemClock.elapsedRealtime()
         wakeLock?.acquire(WAKE_LOCK_MS)
     }
 
@@ -185,7 +186,7 @@ class DownloadService : Service() {
             if (state is DownloadState.Done && Prefs.of(this).modelName() == model.archive) {
                 WhisperAccessibilityService.instance?.reloadModel()
             }
-            if (System.currentTimeMillis() - wakeLockRenewedAt > WAKE_LOCK_RENEW_MS) renewWakeLock()
+            if (SystemClock.elapsedRealtime() - wakeLockRenewedAt > WAKE_LOCK_RENEW_MS) renewWakeLock()
             val summary = summarizeDownloads(ModelDownloader.activeDownloads())
             if (summary != null) {
                 val nm = getSystemService(NotificationManager::class.java)

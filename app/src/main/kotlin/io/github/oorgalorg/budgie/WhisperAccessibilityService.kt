@@ -1884,7 +1884,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                             emptyReads = 0
                             highPass?.process(buf, n)
                             session.appendAudio(buf, n)
-                            val now = System.currentTimeMillis()
+                            val now = SystemClock.elapsedRealtime()
                             if (now - lastLevelAt >= LEVEL_UPDATE_MS) {
                                 lastLevelAt = now
                                 session.latestLevel = MicLevel.of(buf, n)
@@ -2056,11 +2056,11 @@ class WhisperAccessibilityService : AccessibilityService() {
      * If a part failed, the whole recording goes through the normal path, which reports the error.
      */
     private fun transcribeLive(segmenter: LiveSegmenter, pcm: ByteArray, sessionId: Long) {
-        val t0 = System.currentTimeMillis()
+        val t0 = SystemClock.elapsedRealtime()
         val earlyParts = segmenter.partCount
         when (val result = segmenter.finish()) {
             is LiveSegmenter.Result.Text -> {
-                Log.i(TAG, "Live transcription: ${result.parts} part(s), $earlyParts while recording, ${System.currentTimeMillis() - t0}ms after stop")
+                Log.i(TAG, "Live transcription: ${result.parts} part(s), $earlyParts while recording, ${SystemClock.elapsedRealtime() - t0}ms after stop")
                 handleTranscriptionResult(result.text, sessionId = sessionId)
             }
             LiveSegmenter.Result.NoSpeech -> fail(pcm, "No speech detected", sessionId)
@@ -2172,9 +2172,9 @@ class WhisperAccessibilityService : AccessibilityService() {
             val text = synchronized(transcriberLock) {
                 val transcriber = localTranscriber ?: return fail(pcm, "Could not load the local model", sessionId)
                 pinnedDecode {
-                    val t0 = System.currentTimeMillis()
+                    val t0 = SystemClock.elapsedRealtime()
                     transcriber.transcribe(samples, Audio.SAMPLE_RATE).also {
-                        val ms = System.currentTimeMillis() - t0
+                        val ms = SystemClock.elapsedRealtime() - t0
                         Log.i(TAG, "Local transcription: ${ms}ms, ${samples.size / Audio.SAMPLE_RATE}s audio")
                     }
                 }
