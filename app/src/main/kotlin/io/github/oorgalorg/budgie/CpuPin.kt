@@ -4,52 +4,79 @@ import android.os.Process
 import android.util.Log
 
 /**
- * Pins local transcription threads to one CPU cluster.
- * The recorder, the live VAD thread and the rest of the process stay unpinned.
+ * Pins local transcription threads to one CPU cluster: the model thread while it loads or decodes,
+ * and the native worker threads the recognizer starts while it loads. The recorder, the live VAD
+ * thread and the rest of the process stay unpinned, including threads started after the load.
+ * Automatic ([CpuClusters.AUTO]) does no work at all.
  */
 internal object CpuPin {
     private const val TAG = "CpuPin"
     const val MODEL_THREAD = "Budgie:model"
 
     private val lock = Any()
-    private val pinned = mutableSetOf<Int>()
+    /** Threads this object pinned, with the name each had then: a reused thread id has another. */
+    private val pinned = HashMap<Int, String>()
+    /** Thread ids that ran before the current load; set only between [prepareLoad] and [afterLoad]. */
     private var threadsBeforeLoad: Set<Int>? = null
 
     /** Pin the model thread before the recognizer starts, so native workers can inherit the mask. */
     fun prepareLoad(choice: String) {
         synchronized(lock) {
+            if (choice == CpuClusters.AUTO) {
+                clearLocked()
+                return
+            }
             threadsBeforeLoad = CpuAffinity.threads().map { it.first }.toSet()
             applyLocked(choice)
         }
     }
 
-    /** Pin native worker threads that appeared while the model loaded. */
+    /** Pin native worker threads that appeared while the model loaded. Later threads stay unpinned. */
     fun afterLoad(choice: String) {
-        synchronized(lock) { applyLocked(choice) }
+        synchronized(lock) {
+            applyLocked(choice)
+            threadsBeforeLoad = null
+        }
     }
 
     /**
-     * Re-read the allowed CPU list before a decode. If the cluster and that list share no core,
-     * clear the pin and use Automatic for this decode.
+     * Re-apply the pin before a decode: the allowed CPU list may have changed, and the model thread
+     * may be a new one. If the cluster and that list share no core, this decode uses Automatic.
      */
     fun beforeDecode(choice: String) {
-        synchronized(lock) { applyLocked(choice) }
+        synchronized(lock) {
+            if (choice == CpuClusters.AUTO && pinned.isEmpty()) return
+            applyLocked(choice)
+        }
     }
 
-    /** Restore the process CPU list on every thread that this object pinned. */
+    /**
+     * Unpin the model thread after a decode, so threads it starts next (a cleanup request's
+     * network threads) don't inherit the mask. The native workers stay pinned while idle.
+     */
+    fun afterDecode() {
+        synchronized(lock) {
+            val tid = Process.myTid()
+            if (pinned.remove(tid) != null) restore(intArrayOf(tid))
+        }
+    }
+
+    /** Restore every thread this object pinned to all CPUs. */
     fun clear() {
         synchronized(lock) { clearLocked() }
     }
 
     /**
-     * True for the model thread and for new threads that are not named Budgie workers.
-     * [threadsBeforeLoad] holds ids that already ran before the model load.
+     * Whether to pin thread [tid] named [name]. [current] is the calling (model) thread.
+     * [beforeLoad] is non-null only during a load: then threads new since it started are the
+     * recognizer's workers. [alreadyPinned] maps pinned ids to their names when pinned.
      */
-    fun shouldPin(tid: Int, name: String, currentTid: Int, beforeLoad: Set<Int>?, alreadyPinned: Set<Int>): Boolean {
-        if (tid == currentTid || name == MODEL_THREAD) return true
-        if (tid in alreadyPinned) return true
-        if (name.startsWith("Budgie:")) return false
-        if (isRuntimeThread(name)) return false
+    fun shouldPin(
+        tid: Int, name: String, current: Int, beforeLoad: Set<Int>?, alreadyPinned: Map<Int, String>,
+    ): Boolean {
+        if (tid == current) return true
+        if (name.startsWith("Budgie:") || isRuntimeThread(name)) return false
+        if (alreadyPinned[tid] == name) return true
         return beforeLoad != null && tid !in beforeLoad
     }
 
@@ -67,20 +94,17 @@ internal object CpuPin {
             n == "main"
     }
 
+    /** Cores the pin would use for [choice] now, or null when it would not pin (Automatic, no usable core). */
+    fun maskFor(choice: String): Set<Int>? {
+        if (choice == CpuClusters.AUTO || !CpuAffinity.available) return null
+        val cluster = CpuClusters.selectedCluster(choice, CpuLayout.clusters()) ?: return null
+        return CpuClusters.intersect(cluster.coreIds, CpuLayout.allowedCpus()).takeIf { it.isNotEmpty() }
+    }
+
     private fun applyLocked(choice: String) {
-        val cluster = CpuClusters.selectedCluster(choice, CpuLayout.detect())
-        if (cluster == null) {
-            clearLocked()
-            return
-        }
-        val mask = CpuClusters.intersect(cluster.coreIds, CpuLayout.allowedCpus())
-        if (mask.isEmpty()) {
-            Log.i(TAG, "No allowed core remains in the chosen cluster; this decode uses Automatic")
-            clearLocked()
-            return
-        }
-        if (!CpuAffinity.available) {
-            Log.w(TAG, "CPU affinity is not available; this decode uses Automatic")
+        val mask = maskFor(choice)
+        if (mask == null) {
+            if (choice != CpuClusters.AUTO) Log.i(TAG, "No usable core in the chosen cluster; this decode uses Automatic")
             clearLocked()
             return
         }
@@ -89,26 +113,36 @@ internal object CpuPin {
 
     private fun pinLocked(mask: IntArray) {
         val current = Process.myTid()
-        val before = threadsBeforeLoad
-        for ((tid, name) in CpuAffinity.threads()) {
-            if (!shouldPin(tid, name, current, before, pinned)) continue
-            if (CpuAffinity.set(tid, mask)) pinned += tid
+        val threads = CpuAffinity.threads()
+        // Forget threads that ended, or whose id now belongs to another thread.
+        val live = threads.toMap()
+        pinned.entries.removeAll { (tid, name) -> live[tid] != name }
+        for ((tid, name) in threads) {
+            if (!shouldPin(tid, name, current, threadsBeforeLoad, pinned)) continue
+            if (CpuAffinity.set(tid, mask)) pinned[tid] = name
         }
-        if (CpuAffinity.set(current, mask)) pinned += current
+        if (current !in pinned && CpuAffinity.set(current, mask)) {
+            pinned[current] = live[current].orEmpty()
+        }
     }
 
     private fun clearLocked() {
-        if (pinned.isEmpty()) {
-            threadsBeforeLoad = null
-            return
-        }
-        val allowed = CpuLayout.allowedCpus()
-        if (allowed.isNotEmpty() && CpuAffinity.available) {
-            val mask = allowed.sorted().toIntArray()
-            for (tid in pinned) CpuAffinity.set(tid, mask)
-            CpuAffinity.set(Process.myTid(), mask)
-        }
-        pinned.clear()
         threadsBeforeLoad = null
+        if (pinned.isEmpty()) return
+        restore(pinned.keys.toIntArray())
+        pinned.clear()
+    }
+
+    /**
+     * Give [tids] every possible CPU. The kernel limits the mask to the process's cpuset, now and
+     * when the cpuset changes; restoring the current allowed list instead would keep a background
+     * cpuset's limit after the app returns to the foreground (kernels 6.2+ keep the user mask).
+     */
+    private fun restore(tids: IntArray) {
+        if (!CpuAffinity.available) return
+        val all = CpuLayout.possibleCpus().ifEmpty { CpuLayout.allowedCpus() }
+        if (all.isEmpty()) return
+        val mask = all.sorted().toIntArray()
+        for (tid in tids) CpuAffinity.set(tid, mask)
     }
 }

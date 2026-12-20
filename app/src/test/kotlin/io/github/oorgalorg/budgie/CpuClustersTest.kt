@@ -124,13 +124,28 @@ class CpuClustersTest {
 
     @Test fun `pins the model thread and new native workers only`() {
         val before = setOf(1, 2, 3)
-        val pinned = setOf(10)
-        assertTrue(CpuPin.shouldPin(4, CpuPin.MODEL_THREAD, currentTid = 4, before, pinned))
-        assertTrue(CpuPin.shouldPin(11, "oorgalorg.budgi", currentTid = 4, before, pinned))
-        assertTrue(CpuPin.shouldPin(10, "anything", currentTid = 4, before, pinned))
-        assertFalse(CpuPin.shouldPin(5, "Budgie:recorder", currentTid = 4, before, pinned))
-        assertFalse(CpuPin.shouldPin(6, "Budgie:segmenter", currentTid = 4, before, pinned))
-        assertFalse(CpuPin.shouldPin(2, "binder:123", currentTid = 4, before, pinned))
-        assertFalse(CpuPin.shouldPin(3, "HeapTaskDaemon", currentTid = 4, before, pinned))
+        val pinned = mapOf(10 to "anything")
+        assertTrue(CpuPin.shouldPin(4, CpuPin.MODEL_THREAD, current = 4, before, pinned))
+        assertTrue(CpuPin.shouldPin(11, "oorgalorg.budgi", current = 4, before, pinned))
+        assertTrue(CpuPin.shouldPin(10, "anything", current = 4, before, pinned))
+        assertFalse(CpuPin.shouldPin(5, "Budgie:recorder", current = 4, before, pinned))
+        assertFalse(CpuPin.shouldPin(6, "Budgie:segmenter", current = 4, before, pinned))
+        assertFalse(CpuPin.shouldPin(2, "binder:123", current = 4, before, pinned))
+        assertFalse(CpuPin.shouldPin(3, "HeapTaskDaemon", current = 4, before, pinned))
+    }
+
+    @Test fun `threads born after the load stay unpinned`() {
+        // After the load there is no snapshot: only the caller and threads pinned during the load.
+        val pinned = mapOf(10 to "oorgalorg.budgi")
+        assertFalse(CpuPin.shouldPin(20, "RenderThread", current = 4, beforeLoad = null, pinned))
+        assertTrue(CpuPin.shouldPin(10, "oorgalorg.budgi", current = 4, beforeLoad = null, pinned))
+        assertTrue(CpuPin.shouldPin(4, CpuPin.MODEL_THREAD, current = 4, beforeLoad = null, pinned))
+    }
+
+    @Test fun `a reused thread id is not pinned again`() {
+        val pinned = mapOf(10 to "oorgalorg.budgi")
+        // The worker ended and id 10 now belongs to another thread.
+        assertFalse(CpuPin.shouldPin(10, "Budgie:recorder", current = 4, beforeLoad = null, pinned))
+        assertFalse(CpuPin.shouldPin(10, "queued-work-loo", current = 4, beforeLoad = null, pinned))
     }
 }

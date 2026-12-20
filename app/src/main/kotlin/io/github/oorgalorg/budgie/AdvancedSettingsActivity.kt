@@ -22,7 +22,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val cores = Runtime.getRuntime().availableProcessors()
-        val clusters = CpuLayout.detect()
+        val clusters = CpuLayout.clusters()
         setScreen("Advanced") {
             addView(sectionHeader("Local models"))
             addView(threadChoiceRow(cores, clusters))
@@ -33,7 +33,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
                 val saved = prefs().numThreads().coerceIn(1, cores)
                 val shown = CpuClusters.shownThreads(saved, cores, clusterSize)
                 if (clusterSize != null && shown < saved) {
-                    capNote.text = "This cluster has $clusterSize cores, so transcription uses $shown threads. The saved count stays $saved."
+                    capNote.text = "Budgie can use $clusterSize cores of this cluster, so transcription uses $shown threads. The saved count stays $saved."
                     capNote.visibility = View.VISIBLE
                 } else {
                     capNote.visibility = View.GONE
@@ -56,7 +56,8 @@ class AdvancedSettingsActivity : SettingsScreen() {
                 },
             )
             val clusterNote = note(
-                "A cluster choice can make transcription slower. Use this setting for testing."
+                "Automatic lets Android spread transcription over all cores. Little cores use less battery " +
+                    "but transcribe slower; big cores are fastest."
             )
             val showClusters = clusters.size >= 2
             clusterRow.visibility = if (showClusters) View.VISIBLE else View.GONE
@@ -129,8 +130,10 @@ class AdvancedSettingsActivity : SettingsScreen() {
         }
     }
 
+    /** Cores the selected cluster pin can use now, as the service counts them; null if none would pin. */
     private fun selectedClusterSize(clusters: List<CpuCluster>): Int? =
-        CpuClusters.selectedCluster(prefs().cpuCluster(), clusters)?.size
+        CpuClusters.selectedCluster(prefs().cpuCluster(), clusters)
+            ?.let { CpuLayout.usableCores(it) }?.takeIf { it > 0 }
 
     private fun threadOptions(cores: Int, clusters: List<CpuCluster>): List<Pair<Int, String>> {
         val max = CpuClusters.threadChoiceMax(cores, selectedClusterSize(clusters))

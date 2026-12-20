@@ -150,8 +150,28 @@ object CpuClusters {
 /** Reads the live core layout and the CPUs that Android currently allows. */
 object CpuLayout {
     private val cpuDir = File("/sys/devices/system/cpu")
+    @Volatile private var cachedClusters: List<CpuCluster>? = null
 
     fun detect(): List<CpuCluster> = CpuClusters.group(readOnlineCores())
+
+    /**
+     * [detect] once per process: the core layout doesn't change while the app runs, and reading
+     * it takes a few files per core.
+     */
+    fun clusters(): List<CpuCluster> = cachedClusters ?: detect().also { cachedClusters = it }
+
+    /** Every CPU the kernel could ever bring online (`possible`), or empty if unreadable. */
+    fun possibleCpus(): Set<Int> =
+        runCatching { File(cpuDir, "possible").readText() }.getOrNull()
+            ?.let { CpuClusters.parseCpuList(it) }.orEmpty()
+
+    /**
+     * Cores the pin can use in [cluster] right now: the cluster's cores that Android allows this
+     * process. Zero when pinning is unavailable.
+     */
+    fun usableCores(cluster: CpuCluster): Int =
+        if (!CpuAffinity.available) 0
+        else CpuClusters.intersect(cluster.coreIds, allowedCpus()).size
 
     fun readOnlineCores(): List<CoreReading> =
         cpuIds().mapNotNull { id ->

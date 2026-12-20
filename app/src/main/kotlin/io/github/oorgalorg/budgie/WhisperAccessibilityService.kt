@@ -790,11 +790,12 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** What failed to load in this session (model, threads, language, cluster); see [loadSelectedModel]. */
     @Volatile private var failedLoad: List<Any>? = null
 
-    /** Thread count for a local model. A cluster pin caps the count to that cluster size. */
-    private fun transcriptionThreads(): Int {
-        val cluster = CpuClusters.selectedCluster(prefs().cpuCluster(), CpuLayout.detect())
-        return CpuClusters.cappedThreads(prefs().numThreads(), cluster?.size)
-    }
+    /**
+     * Thread count for a local model. An active cluster pin caps the count to the cores it can
+     * use; without one (Automatic, or no usable core) the saved count applies.
+     */
+    private fun transcriptionThreads(): Int =
+        CpuClusters.cappedThreads(prefs().numThreads(), CpuPin.maskFor(prefs().cpuCluster())?.size)
 
     /**
      * Load the selected model, or null. A load that failed isn't tried again with the same settings
@@ -1846,7 +1847,11 @@ class WhisperAccessibilityService : AccessibilityService() {
                         // Each part gets its own level, like a whole recording would.
                         if (normalize) Audio.normalize(part)
                         CpuPin.beforeDecode(prefs().cpuCluster())
-                        synchronized(transcriberLock) { localTranscriber?.transcribe(part, Audio.SAMPLE_RATE) }
+                        try {
+                            synchronized(transcriberLock) { localTranscriber?.transcribe(part, Audio.SAMPLE_RATE) }
+                        } finally {
+                            CpuPin.afterDecode()
+                        }
                     }
                 }
             } catch (_: RejectedExecutionException) {
@@ -2041,9 +2046,13 @@ class WhisperAccessibilityService : AccessibilityService() {
                 val transcriber = localTranscriber ?: return fail(pcm, "Could not load the local model", sessionId)
                 CpuPin.beforeDecode(prefs().cpuCluster())
                 val t0 = System.currentTimeMillis()
-                transcriber.transcribe(samples, Audio.SAMPLE_RATE).also {
-                    val ms = System.currentTimeMillis() - t0
-                    Log.i(TAG, "Local transcription: ${ms}ms, ${samples.size / Audio.SAMPLE_RATE}s audio")
+                try {
+                    transcriber.transcribe(samples, Audio.SAMPLE_RATE).also {
+                        val ms = System.currentTimeMillis() - t0
+                        Log.i(TAG, "Local transcription: ${ms}ms, ${samples.size / Audio.SAMPLE_RATE}s audio")
+                    }
+                } finally {
+                    CpuPin.afterDecode()
                 }
             }
             handleTranscriptionResult(text, sessionId = sessionId)
@@ -2076,7 +2085,11 @@ class WhisperAccessibilityService : AccessibilityService() {
                 localTranscriber?.takeIf { it.canTranslateToEnglish }
                     ?.let {
                         CpuPin.beforeDecode(prefs().cpuCluster())
-                        return@synchronized it.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true)
+                        try {
+                            return@synchronized it.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true)
+                        } finally {
+                            CpuPin.afterDecode()
+                        }
                     }
                 val name = LocalTranscriber.whisperTranslators(this).firstOrNull()
                     ?: return fail(pcm, "No Whisper model for offline translation", sessionId)
