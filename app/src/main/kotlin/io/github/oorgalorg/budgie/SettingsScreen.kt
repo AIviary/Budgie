@@ -26,11 +26,13 @@ import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.os.bundleOf
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
@@ -82,7 +84,79 @@ abstract class SettingsScreen : AppCompatActivity() {
 
     override fun onDestroy() {
         detachTreeListeners()
+        // A dialog still open when its screen goes away would leak its window.
+        openDialogs.forEach { it.dialog.dismiss() }
+        openDialogs.clear()
         super.onDestroy()
+    }
+
+    // --- Dialogs ---
+
+    /** A dialog shown by [showDialog]; with a [tag] it comes back after the screen is recreated. */
+    private class OpenDialog(val dialog: AlertDialog, val tag: String?, val args: Bundle?, val drafts: List<TextView>)
+    private val openDialogs = mutableListOf<OpenDialog>()
+
+    /**
+     * Show [dialog]; every dialog of a settings screen goes through here. Android destroys the
+     * screen and builds it again on a rotation, a dark mode switch or a resize, and a dialog does
+     * not survive that by itself: left open it leaks its window, and what was typed is lost. So:
+     *
+     * - Every dialog is dismissed in onDestroy.
+     * - A dialog with a [tag] is also written to the saved instance state while it is open: the
+     *   tag, its [args] (what it edits, e.g. a list index) and the text of its [drafts]. The new
+     *   screen passes tag and args to [reopenDialog], which shows the dialog the usual way, and
+     *   the saved texts are then put back into the new dialog's [drafts], in the same order.
+     *
+     * A dialog without a tag is only dismissed, which is enough for a choice or a confirmation.
+     * The API key dialog has to stay without one: a typed key must not end up in saved state.
+     */
+    protected fun showDialog(
+        dialog: AlertDialog, tag: String? = null, args: Bundle? = null, vararg drafts: TextView,
+    ): AlertDialog {
+        // E.g. a model list that arrives late: a finished screen can't show a dialog.
+        if (isFinishing || isDestroyed) return dialog
+        openDialogs.removeAll { !it.dialog.isShowing }
+        openDialogs += OpenDialog(dialog, tag, args, drafts.toList())
+        dialog.show()
+        return dialog
+    }
+
+    /**
+     * Show the dialog that was saved as [tag] with [args] again, through [showDialog] with the same
+     * tag. A screen with tagged dialogs overrides this and calls super for the tags it doesn't know.
+     */
+    protected open fun reopenDialog(tag: String, args: Bundle) {
+        if (tag != DIALOG_MODEL) return
+        val task = CloudTask.entries.firstOrNull { it.name == args.getString("task") } ?: return
+        pickModel(task, args.getString("title").orEmpty())
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val open = openDialogs.lastOrNull { it.tag != null && it.dialog.isShowing } ?: return
+        val texts = open.drafts.map { it.text.toString() }
+        // Saved state has a size limit (about 1 MB for the whole app); a huge draft is given up.
+        if (texts.sumOf { it.length } > MAX_DRAFT_CHARS) return
+        outState.putString(STATE_DIALOG, open.tag)
+        outState.putBundle(STATE_DIALOG_ARGS, open.args)
+        outState.putStringArrayList(STATE_DIALOG_DRAFTS, ArrayList(texts))
+    }
+
+    /** After onCreate has built the screen: bring back the dialog that was open, with its drafts. */
+    override fun onPostCreate(savedInstanceState: Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        val tag = savedInstanceState?.getString(STATE_DIALOG) ?: return
+        val shownBefore = openDialogs.size
+        reopenDialog(tag, savedInstanceState.getBundle(STATE_DIALOG_ARGS) ?: Bundle.EMPTY)
+        // Nothing was shown if what the dialog edited is gone.
+        val reopened = openDialogs.getOrNull(shownBefore)?.takeIf { it.tag == tag } ?: return
+        val texts = savedInstanceState.getStringArrayList(STATE_DIALOG_DRAFTS).orEmpty()
+        for ((field, text) in reopened.drafts.zip(texts)) {
+            // Unchanged text is left alone, so the field's text watchers don't see an edit.
+            if (field.text.toString() == text) continue
+            field.text = text
+            (field as? EditText)?.setSelection(field.length())
+        }
     }
 
     private fun detachTreeListeners() {
@@ -333,7 +407,7 @@ abstract class SettingsScreen : AppCompatActivity() {
     ): LinearLayout {
         val row = settingsRow(title, "", icon = icon) {
             val index = options.indexOfFirst { it.first == current() }
-            MaterialAlertDialogBuilder(this)
+            showDialog(MaterialAlertDialogBuilder(this)
                 .setTitle(title)
                 .setSingleChoiceItems(options.map { it.second }.toTypedArray(), index) { dialog, which ->
                     onPick(options[which].first)
@@ -341,7 +415,7 @@ abstract class SettingsScreen : AppCompatActivity() {
                     refresh()
                 }
                 .setNegativeButton("Cancel", null)
-                .show()
+                .create())
         }
         val sub = row.subtitle()
         onRefresh {
@@ -400,7 +474,7 @@ abstract class SettingsScreen : AppCompatActivity() {
                 target.model, prefs().geminiThinkingLevel(),
             )
             val index = options.indexOfFirst { it.first == current }
-            MaterialAlertDialogBuilder(this)
+            showDialog(MaterialAlertDialogBuilder(this)
                 .setTitle(title)
                 .setSingleChoiceItems(options.map { it.second }.toTypedArray(), index) { dialog, which ->
                     // The model's lowest level is the default: store nothing for it.
@@ -413,7 +487,7 @@ abstract class SettingsScreen : AppCompatActivity() {
                     refresh()
                 }
                 .setNegativeButton("Cancel", null)
-                .show()
+                .create())
         }
         val sub = row.subtitle()
         onRefresh {
@@ -498,7 +572,7 @@ abstract class SettingsScreen : AppCompatActivity() {
             else -> OpenAiModels.listModels(target, task, onModels)
         }
 
-        MaterialAlertDialogBuilder(this)
+        showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("$title (${provider.label})")
             .setView(dialogContent(field, status).apply { addView(list) })
             .setPositiveButton("Save") { _, _ ->
@@ -511,7 +585,7 @@ abstract class SettingsScreen : AppCompatActivity() {
                 refresh()
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create(), DIALOG_MODEL, bundleOf("task" to task.name, "title" to title), input)
     }
 
     /** A row that opens another settings screen. */
@@ -666,5 +740,11 @@ abstract class SettingsScreen : AppCompatActivity() {
     companion object {
         const val LP_MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         const val LP_WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
+        private const val DIALOG_MODEL = "model"
+        private const val STATE_DIALOG = "dialog"
+        private const val STATE_DIALOG_ARGS = "dialog_args"
+        private const val STATE_DIALOG_DRAFTS = "dialog_drafts"
+        /** Longest drafts (in characters, two bytes each) that are saved with an open dialog. */
+        private const val MAX_DRAFT_CHARS = 100_000
     }
 }

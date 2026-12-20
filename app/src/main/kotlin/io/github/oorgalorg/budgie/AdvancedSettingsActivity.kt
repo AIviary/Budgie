@@ -160,7 +160,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
             val options = threadOptions(cores, clusters)
             val current = shown()
             val index = options.indexOfFirst { it.first == current }
-            MaterialAlertDialogBuilder(this)
+            showDialog(MaterialAlertDialogBuilder(this)
                 .setTitle("CPU threads")
                 .setSingleChoiceItems(options.map { it.second }.toTypedArray(), index) { dialog, which ->
                     val picked = options[which].first
@@ -175,7 +175,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
                     refresh()
                 }
                 .setNegativeButton("Cancel", null)
-                .show()
+                .create())
         }
         val sub = row.subtitle()
         onRefresh {

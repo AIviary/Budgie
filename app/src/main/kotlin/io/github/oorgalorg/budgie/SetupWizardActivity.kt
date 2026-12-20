@@ -81,6 +81,8 @@ class SetupWizardActivity : SettingsScreen() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         step = resolveSetupStep(parseSetupStep(savedInstanceState?.getString("step")), useLocal)
+        restoredAddress = savedInstanceState?.getString("address")
+        restoredAgree = savedInstanceState?.takeIf { it.containsKey("agree") }?.getBoolean("agree")
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val previous = previousStep()
@@ -88,11 +90,27 @@ class SetupWizardActivity : SettingsScreen() {
             }
         })
         show(step)
+        // Only for the step that was on screen; a later visit shows the stored values.
+        restoredAddress = null
+        restoredAgree = null
     }
+
+    /**
+     * What was typed on the step when the screen was recreated (rotation, dark mode): the server
+     * address and "I agree". Never the API key, which must not be written to saved state.
+     */
+    private var restoredAddress: String? = null
+    private var restoredAgree: Boolean? = null
+    private var agreeBox: MaterialCheckBox? = null
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("step", step.name)
+        // The fields of an earlier step stay in these properties, so ask which step is shown.
+        if (step == SetupStep.CLOUD || step == SetupStep.CLEANUP) {
+            addressInput?.text?.toString()?.let { outState.putString("address", it) }
+        }
+        if (step == SetupStep.ACCESSIBILITY) agreeBox?.let { outState.putBoolean("agree", it.isChecked) }
     }
 
     override fun onResume() {
@@ -380,9 +398,10 @@ class SetupWizardActivity : SettingsScreen() {
         addView(text(AccessibilityDisclosure.TEXT))
         val agree = MaterialCheckBox(this@SetupWizardActivity).apply {
             text = "I agree"
-            isChecked = AccessibilityDisclosure.hasConsent(this@SetupWizardActivity)
+            isChecked = restoredAgree ?: AccessibilityDisclosure.hasConsent(this@SetupWizardActivity)
             layoutParams = LinearLayout.LayoutParams(LP_WRAP, LP_WRAP).apply { marginStart = dp(24); bottomMargin = dp(8) }
         }
+        agreeBox = agree
         addView(agree)
         // Apps installed from a file need "Allow restricted settings" before Android lets the
         // service be switched on, so that comes first.
@@ -444,7 +463,7 @@ class SetupWizardActivity : SettingsScreen() {
         addressInput = if (target.provider == CloudProvider.CUSTOM) textField("Server address", placeholder = "https://api.groq.com/openai/v1") {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             isSingleLine = true
-            setText(prefs().getString(CUSTOM_BASE_URL_PREF, ""))
+            setText(restoredAddress ?: prefs().getString(CUSTOM_BASE_URL_PREF, ""))
         }.also { addView(it, fieldParams()) }.input else null
         keyInput = textField(when {
             target.apiKey.isNotBlank() -> "Key saved. Paste a new one to replace it"

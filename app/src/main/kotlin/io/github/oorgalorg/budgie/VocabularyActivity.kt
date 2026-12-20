@@ -6,6 +6,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import androidx.core.content.edit
+import androidx.core.os.bundleOf
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
@@ -145,7 +146,14 @@ class VocabularyActivity : SettingsScreen() {
                 showScreen(keepPosition = true)
             }
         }
-        dialog.show()
+        showDialog(dialog, DIALOG_ENTRY, bundleOf("index" to (index ?: -1)), termField.input, heardField.input)
+    }
+
+    override fun reopenDialog(tag: String, args: Bundle) = when (tag) {
+        // The entry is still at its index: the list only changes through these dialogs.
+        DIALOG_ENTRY -> editEntry(args.getInt("index").takeIf { it >= 0 })
+        DIALOG_TEXT -> editAsText()
+        else -> super.reopenDialog(tag, args)
     }
 
     /** The previous multi-line editor, for pasting a whole list. */
@@ -157,7 +165,7 @@ class VocabularyActivity : SettingsScreen() {
             gravity = Gravity.TOP or Gravity.START
             setText(rawVocabulary().orEmpty())
         }
-        MaterialAlertDialogBuilder(this)
+        showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("Edit as text")
             .setMessage(
                 "One word or name per line. After \"=\", list what the transcript says instead, separated by commas. " +
@@ -169,17 +177,22 @@ class VocabularyActivity : SettingsScreen() {
                 showScreen(keepPosition = true)
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create(), DIALOG_TEXT, null, field.input)
     }
 
     private fun confirmDelete(index: Int, entry: VocabularyEntry) {
-        MaterialAlertDialogBuilder(this)
+        showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("Delete ${entry.term}?")
             .setPositiveButton("Delete") { _, _ ->
                 prefs().edit { putString(Prefs.VOCABULARY, Vocabulary.removeEntry(rawVocabulary(), index)) }
                 showScreen(keepPosition = true)
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create())
+    }
+
+    private companion object {
+        const val DIALOG_ENTRY = "entry"
+        const val DIALOG_TEXT = "text"
     }
 }

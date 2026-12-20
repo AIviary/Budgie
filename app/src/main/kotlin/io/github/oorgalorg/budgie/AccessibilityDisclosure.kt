@@ -30,8 +30,11 @@ object AccessibilityDisclosure {
 
     fun giveConsent(activity: Activity) = Prefs.of(activity).edit { putBoolean(CONSENT_PREF, true) }
 
-    /** Open the system's accessibility settings, after showing the disclosure if not agreed yet. */
-    fun open(activity: Activity) {
+    /**
+     * Open the system's accessibility settings, after showing the disclosure if not agreed yet.
+     * A settings screen passes its `showDialog` as [show], so the dialog goes away with the screen.
+     */
+    fun open(activity: Activity, show: (androidx.appcompat.app.AlertDialog) -> Unit = { it.show() }) {
         if (hasConsent(activity)) {
             openSettings(activity)
             return
@@ -44,7 +47,7 @@ object AccessibilityDisclosure {
                 openSettings(activity)
             }
             .setNegativeButton("Not now", null)
-            .show()
+            .create().let(show)
     }
 
     fun openSettings(activity: Activity) =

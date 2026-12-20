@@ -92,10 +92,8 @@ class ApiKeysActivity : SettingsScreen() {
                 refresh()
             }
         }
-        builder.create().apply {
-            window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            show()
-        }
+        // No tag: the dialog is closed with the screen, and the typed key is not kept anywhere.
+        showDialog(builder.create().apply { window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE) })
     }
 
     private fun promptAddress() {
@@ -105,7 +103,7 @@ class ApiKeysActivity : SettingsScreen() {
             setText(prefs().getString(CUSTOM_BASE_URL_PREF, ""))
         }
         val input = field.input
-        MaterialAlertDialogBuilder(this)
+        showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("Custom API address")
             .setMessage("An https host, a /v1 base URL, or a full /audio/transcriptions URL. Plain http is blocked.")
             .setView(dialogContent(field))
@@ -120,6 +118,13 @@ class ApiKeysActivity : SettingsScreen() {
                 refresh()
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create(), DIALOG_ADDRESS, null, input)
+    }
+
+    override fun reopenDialog(tag: String, args: Bundle) =
+        if (tag == DIALOG_ADDRESS) promptAddress() else super.reopenDialog(tag, args)
+
+    private companion object {
+        const val DIALOG_ADDRESS = "address"
     }
 }

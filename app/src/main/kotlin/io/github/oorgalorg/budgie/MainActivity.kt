@@ -73,7 +73,7 @@ class MainActivity : SettingsScreen() {
             addView(audioRow)
 
             val accRow = settingsRow("Accessibility service", "Checking...", icon = R.drawable.ic_sym_accessibility_new) {
-                AccessibilityDisclosure.open(this@MainActivity)
+                openDisclosure()
             }
             accRowSub = accRow.subtitle()
             addView(accRow)
@@ -205,8 +205,13 @@ class MainActivity : SettingsScreen() {
     private fun openDisclosureIfAsked(intent: Intent) {
         if (!intent.getBooleanExtra(UpdateNotice.EXTRA_OPEN_DISCLOSURE, false)) return
         intent.removeExtra(UpdateNotice.EXTRA_OPEN_DISCLOSURE)
-        AccessibilityDisclosure.open(this)
+        openDisclosure()
     }
+
+    private fun openDisclosure() = AccessibilityDisclosure.open(this) { showDialog(it, DIALOG_DISCLOSURE) }
+
+    override fun reopenDialog(tag: String, args: Bundle) =
+        if (tag == DIALOG_DISCLOSURE) openDisclosure() else super.reopenDialog(tag, args)
 
     override fun onResume() {
         ensureModelSelected()
@@ -334,7 +339,7 @@ class MainActivity : SettingsScreen() {
     }
 
     private fun confirmDelete(model: Model) {
-        MaterialAlertDialogBuilder(this)
+        showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("Delete ${model.name}?")
             .setMessage("Frees about ${model.sizeMb} MB. You can download it again later.")
             .setPositiveButton("Delete") { _, _ ->
@@ -350,7 +355,7 @@ class MainActivity : SettingsScreen() {
                 refresh()
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create())
     }
 
     /**
@@ -506,5 +511,6 @@ class MainActivity : SettingsScreen() {
         /** The request code of a tap on the Audio permission row (1 is the request on launch). */
         private const val MIC_ROW_REQUEST = 4
         private const val REPO_URL = "https://github.com/Oorgalorg/Budgie"
+        private const val DIALOG_DISCLOSURE = "disclosure"
     }
 }
