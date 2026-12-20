@@ -330,13 +330,11 @@ class MainActivity : SettingsScreen() {
     /** Download progress, also for downloads started before this screen was (re)created. */
     private fun onDownloadState(model: Model, state: DownloadState) {
         when (state) {
-            is DownloadState.Downloading, is DownloadState.Extracting, is DownloadState.Cancelled -> refreshCard(model)
+            // An error is shown from ModelDownloader.lastError, so a refresh doesn't wipe it.
+            is DownloadState.Downloading, is DownloadState.Extracting, is DownloadState.Cancelled,
+            is DownloadState.Error -> refreshCard(model)
             // ModelDownloader has selected it by now if it was downloaded to be used.
             is DownloadState.Done -> refresh()
-            is DownloadState.Error -> {
-                refreshCard(model)
-                modelRows[model.archive]?.subtitle?.text = "Error: ${state.message}"
-            }
         }
     }
 
@@ -416,7 +414,9 @@ class MainActivity : SettingsScreen() {
             }
             else -> {
                 views.progress.visibility = View.GONE
-                views.subtitle.text = modelSummary(model)
+                // A failed download stays on the row until the model is downloaded again.
+                views.subtitle.text = ModelDownloader.lastError(model)?.takeIf { !installed }
+                    ?.let { "Error: $it" } ?: modelSummary(model)
             }
         }
     }

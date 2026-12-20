@@ -152,6 +152,15 @@ object ModelDownloader {
     /** Current state of a running download, or null if none is running. */
     fun state(model: Model): DownloadState? = active[model.archive]
 
+    /** Why each model's last download failed; see [lastError]. */
+    private val lastErrors = ConcurrentHashMap<String, String>()
+
+    /**
+     * The message of [model]'s last failed download, until its next download starts. Kept here
+     * because a screen may be closed when the download fails, or rebuilt afterwards.
+     */
+    fun lastError(model: Model): String? = lastErrors[model.archive]
+
     /** Snapshot of all reserved or running downloads. */
     fun activeDownloads(): Map<String, DownloadState> = active.toMap()
 
@@ -159,6 +168,7 @@ object ModelDownloader {
     fun reserve(model: Model): Boolean = synchronized(stateLock) {
         if (active.containsKey(model.archive)) return false
         cancelled.remove(model.archive)
+        lastErrors.remove(model.archive)
         active[model.archive] = DownloadState.Downloading(0f)
         true
     }
@@ -216,6 +226,7 @@ object ModelDownloader {
                 true
             } else {
                 running.add(model.archive)
+                lastErrors.remove(model.archive)
                 active.putIfAbsent(model.archive, DownloadState.Downloading(0f))
                 false
             }
@@ -256,6 +267,7 @@ object ModelDownloader {
                         calls.remove(model.archive)
                     }
                 }
+                if (result is DownloadState.Error) lastErrors[model.archive] = result.message
                 // Before the listeners hear of it, so they all see the new selection.
                 if (takePendingSelection(model.archive) && result is DownloadState.Done) {
                     Prefs.of(appCtx).edit().putString(Prefs.MODEL_NAME, model.archive).apply()
