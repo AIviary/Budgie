@@ -158,3 +158,10 @@ val extractOnnxRuntime = tasks.register<Copy>("extractOnnxRuntime") {
 tasks.named("preBuild").configure { dependsOn(extractOnnxRuntime) }
 tasks.matching { it.name.startsWith("configureCMake") || it.name.startsWith("buildCMake") }
     .configureEach { dependsOn(extractOnnxRuntime) }
+
+// Baseline profiles are compiled from profiling annotations and dex content.
+// Disabling them removes assets/dexopt/baseline.prof[m] from the APK.
+// They are non-essential for correctness and can vary between build environments.
+tasks.whenTaskAdded {
+    if (name.contains("ArtProfile", ignoreCase = true)) enabled = false
+}

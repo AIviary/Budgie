@@ -40,6 +40,8 @@ Gradle builds the sherpa-onnx JNI library from the pinned submodules under `thir
 
 Store listing text, the 512×512 icon, phone screenshots and the changelog for each `versionCode` live in `fastlane/metadata/android/en-US/`.
 
+Release builds are reproducible: two clean builds from the same commit produce a byte-identical APK, so F-Droid can verify the published binary.
+
 A signed release APK needs your own keystore:
 
 ```bash

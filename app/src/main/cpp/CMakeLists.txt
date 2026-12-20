@@ -49,6 +49,17 @@ set(ENV{SHERPA_ONNXRUNTIME_INCLUDE_DIR} "${SHERPA_ONNXRUNTIME_INCLUDE_DIR}")
 set(ENV{SHERPA_ONNXRUNTIME_LIB_DIR} "${SHERPA_ONNXRUNTIME_LIB_DIR}")
 
 # ---------------------------------------------------------------------------
+# Reproducible build: strip checkout-specific paths and remove build-id.
+#
+# sherpa-onnx uses SHERPA_ONNX_LOGE which embeds __FILE__ into .rodata string
+# literals. Without -ffile-prefix-map, two builds from different checkout paths
+# produce different bytes in libsherpa-onnx-jni.so.
+# --build-id=none removes the GNU build-id ELF note (a SHA1 of the binary).
+# ---------------------------------------------------------------------------
+add_compile_options(-ffile-prefix-map=${PROJECT_ROOT}/=)
+set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--build-id=none")
+
+# ---------------------------------------------------------------------------
 # FetchContent overrides: use submodules, do not download anything.
 # ---------------------------------------------------------------------------
 
