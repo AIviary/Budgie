@@ -39,8 +39,6 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
         }
     }
 
-    val isEmpty get() = entries.isEmpty()
-
     /** Replaces every heard spelling with its term in one pass over [text]. */
     fun apply(text: String): String {
         val p = pattern ?: return text

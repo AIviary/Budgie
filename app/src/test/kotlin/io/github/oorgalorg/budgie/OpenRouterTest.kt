@@ -63,7 +63,7 @@ class OpenRouterTest {
             assertEquals("openai/\"whisper\"", body.getString("model"))
             val audio = body.getJSONObject("input_audio")
             assertEquals("wav", audio.getString("format"))
-            assertArrayEquals(WavWriter.encode(pcm), Base64.getDecoder().decode(audio.getString("data")))
+            assertArrayEquals(wavFile(pcm), Base64.getDecoder().decode(audio.getString("data")))
         }
     }
 

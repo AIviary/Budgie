@@ -35,7 +35,7 @@ class CleanupPromptsTest {
         )
         assertEquals(CleanupPrompts.SIMPLE, oldSimple.selectedId)
 
-        val dev = CleanupPrompts.migrate(null, null, PostProcessor.DEV_PROMPT, PostProcessor.DEFAULT_PROMPT, ::ids)
+        val dev = CleanupPrompts.migrate(null, null, PostProcessor.DEV_PROMPT, PostProcessor.SIMPLE_PROMPT, ::ids)
         assertEquals(CleanupPrompts.DEV, dev.selectedId)
         assertTrue(dev.custom.isEmpty())
         assertEquals("Dev cleanup", dev.selectedName())
@@ -115,8 +115,6 @@ class CleanupPromptsTest {
         assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.builtinText(CleanupPrompts.SIMPLE))
         assertEquals(PostProcessor.DEV_PROMPT, CleanupPrompts.builtinText(CleanupPrompts.DEV))
         assertNull(CleanupPrompts.builtinText("custom"))
-        assertTrue(CleanupPrompts.isBuiltin(CleanupPrompts.SIMPLE))
-        assertFalse(CleanupPrompts.isBuiltin("p1"))
         assertEquals("Simple cleanup copy", CleanupPrompts.copyName(CleanupPrompts.SIMPLE, emptyList()))
         val taken = listOf(SavedCleanupPrompt("p1", "Simple cleanup copy", "Hi."))
         assertEquals("Simple cleanup copy 2", CleanupPrompts.copyName(CleanupPrompts.SIMPLE, taken))

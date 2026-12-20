@@ -48,8 +48,6 @@ object CleanupPrompts {
     private class Cached(val selected: String?, val custom: String?, val text: String)
     @Volatile private var cache: Cached? = null
 
-    fun isBuiltin(id: String) = id == SIMPLE || id == DEV
-
     fun builtinText(id: String): String? = when (id) {
         SIMPLE -> PostProcessor.SIMPLE_PROMPT
         DEV -> PostProcessor.DEV_PROMPT
@@ -157,7 +155,7 @@ object CleanupPrompts {
     ): CleanupPromptStore {
         if (!selectedId.isNullOrBlank()) return resolve(selectedId, parseCustom(customJson))
 
-        val active = normalized(activePrompt) ?: PostProcessor.DEFAULT_PROMPT
+        val active = normalized(activePrompt) ?: PostProcessor.SIMPLE_PROMPT
         val legacy = normalized(legacyCustom)
         val custom = parseCustom(customJson).toMutableList()
 

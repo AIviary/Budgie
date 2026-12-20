@@ -52,8 +52,7 @@ class DictationTest {
         assertEquals(polishing, keepPayload(Dictation.Recording(1), polishing))
     }
 
-    @Test fun `destroy can force idle from any state`() {
-        assertTrue(Dictation.Inserting(1).canEnter(Dictation.Idle, force = true))
+    @Test fun `native work and a busy overlay follow the state`() {
         assertTrue(Dictation.Recording(1).holdsNative)
         assertTrue(Dictation.Transcribing(1).holdsNative)
         assertTrue(Dictation.Inserting(1).holdsNative)
