@@ -1,12 +1,15 @@
 package io.github.oorgalorg.budgie
 
 import android.os.Bundle
-import android.widget.Toast
+import android.view.View
 import androidx.core.content.edit
 import io.github.oorgalorg.budgie.Prefs.language
 import io.github.oorgalorg.budgie.Prefs.translationLanguages
 
-/** The target languages offered on the arc when the button is held, in the order they were picked. */
+/**
+ * The target languages offered on the arc when the button is held, in the order they were picked,
+ * and the provider and model that translate (the ones AI cleanup uses).
+ */
 class TranslationSettingsActivity : SettingsScreen() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -15,7 +18,7 @@ class TranslationSettingsActivity : SettingsScreen() {
             val status = settingsRow("How it works", "")
             val statusSub = status.subtitle()
             onRefresh {
-                statusSub.visibility = android.view.View.VISIBLE
+                statusSub.visibility = View.VISIBLE
                 statusSub.text = statusText()
             }
             addView(status)
@@ -43,8 +46,7 @@ class TranslationSettingsActivity : SettingsScreen() {
                     val current = prefs().translationLanguages()
                     val updated = Translation.toggle(current, code)
                     if (on && updated == current) {
-                        Toast.makeText(this@TranslationSettingsActivity,
-                            "At most ${Translation.MAX_LANGUAGES} languages fit on the arc", Toast.LENGTH_SHORT).show()
+                        toast("At most ${Translation.MAX_LANGUAGES} languages fit on the arc")
                     }
                     prefs().edit { putString(Prefs.TRANSLATION_LANGUAGES, updated.joinToString(",")) }
                 })

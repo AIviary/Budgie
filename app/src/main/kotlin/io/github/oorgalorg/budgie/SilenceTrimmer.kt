@@ -47,6 +47,8 @@ class SilenceTrimmer private constructor(private val vad: Vad) {
         internal const val WINDOW = 512
         private const val ASSET = "silero_vad.onnx"
         private val copyLock = Any()
+        /** The copy [modelFile] made, so later calls don't touch the file system. */
+        @Volatile private var cachedModel: File? = null
 
         fun create(modelFile: File?): SilenceTrimmer? = createVad(modelFile)?.let(::SilenceTrimmer)
 
@@ -92,8 +94,6 @@ class SilenceTrimmer private constructor(private val vad: Vad) {
                 null
             }
         }
-
-        @Volatile private var cachedModel: File? = null
 
         /**
          * [dir]/[name], written from [open] unless it is already there. Written to a temporary

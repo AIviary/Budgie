@@ -14,8 +14,9 @@ class BudgieApp : Application() {
         super.onCreate()
         DynamicColors.applyToActivitiesIfAvailable(this)
         // First: it tells a fresh install by its empty prefs, and migratePrefs below writes some.
-        Prefs.of(this).seedInstallThreads()
-        CleanupPrompts.migratePrefs(Prefs.of(this))
+        val prefs = Prefs.of(this)
+        prefs.seedInstallThreads()
+        CleanupPrompts.migratePrefs(prefs)
     }
 }
 

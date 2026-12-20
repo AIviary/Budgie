@@ -7,7 +7,6 @@ import org.json.JSONObject
 import java.io.BufferedOutputStream
 import java.io.FilterOutputStream
 import java.io.IOException
-import java.io.InterruptedIOException
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 
@@ -66,9 +65,10 @@ object TranscriberClient {
             when (target.provider) {
                 CloudProvider.OPENAI, CloudProvider.CUSTOM -> openAiRequest(pcm, target, language)
                 CloudProvider.OPENROUTER -> openRouterRequest(pcm, target, language)
-                // cloudTarget never picks it for transcription.
-                CloudProvider.ANTHROPIC -> throw IllegalArgumentException("Anthropic doesn't transcribe audio")
-                CloudProvider.GEMINI -> throw IllegalArgumentException("Gemini does not transcribe audio")
+                // Not reached: cloudTarget never picks these for transcription.
+                CloudProvider.ANTHROPIC, CloudProvider.GEMINI -> {
+                    callback(Result(null, "${target.provider.label} can't transcribe audio")); return
+                }
             }
         } catch (_: IllegalArgumentException) {
             // Not the exception's message: for a refused key header it ends with the key.
@@ -82,10 +82,6 @@ object TranscriberClient {
             received = { code, body -> callback(parseResponse(code, body)) },
         )
     }
-
-    /** A call timeout reads "Timed out"; anything else keeps OkHttp's message. */
-    internal fun networkError(e: IOException): String =
-        if (e is InterruptedIOException) "Timed out" else e.message ?: "Network error"
 
     private fun openAiRequest(pcm: ByteArray, target: CloudTarget, language: String): Request {
         val body = MultipartBody.Builder()

@@ -143,18 +143,18 @@ object CpuClusters {
         }
     }
 
-    private fun groupByCapacity(cores: List<CoreReading>): List<List<CoreReading>>? {
-        if (cores.any { it.capacity == null || it.capacity <= 0L }) return null
-        if (cores.map { it.capacity }.toSet().size < 2) return null
-        return cores.groupBy { it.capacity!! }.toSortedMap().values.map { group ->
-            group.sortedBy { it.id }
-        }
-    }
+    private fun groupByCapacity(cores: List<CoreReading>) = groupByValue(cores) { it.capacity }
 
-    private fun groupByFrequency(cores: List<CoreReading>): List<List<CoreReading>>? {
-        if (cores.any { it.maxFreqKHz == null || it.maxFreqKHz <= 0L }) return null
-        if (cores.map { it.maxFreqKHz }.toSet().size < 2) return null
-        return cores.groupBy { it.maxFreqKHz!! }.toSortedMap().values.map { group ->
+    private fun groupByFrequency(cores: List<CoreReading>) = groupByValue(cores) { it.maxFreqKHz }
+
+    /**
+     * The cores grouped by [value], lowest first. Null unless every core has a positive value
+     * and there are at least two different ones.
+     */
+    private inline fun groupByValue(cores: List<CoreReading>, value: (CoreReading) -> Long?): List<List<CoreReading>>? {
+        if (cores.any { core -> value(core).let { it == null || it <= 0L } }) return null
+        if (cores.map { value(it) }.toSet().size < 2) return null
+        return cores.groupBy { value(it)!! }.toSortedMap().values.map { group ->
             group.sortedBy { it.id }
         }
     }

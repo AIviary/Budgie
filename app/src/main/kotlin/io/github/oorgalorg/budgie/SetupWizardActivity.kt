@@ -1,7 +1,9 @@
 package io.github.oorgalorg.budgie
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
@@ -116,10 +118,8 @@ class SetupWizardActivity : SettingsScreen() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("step", step.name)
-        // The fields of an earlier step stay in these properties, so ask which step is shown.
-        if (step == SetupStep.CLOUD || step == SetupStep.CLEANUP) {
-            addressInput?.text?.toString()?.let { outState.putString("address", it) }
-        }
+        // Null unless the step on screen has the field: show clears it for each page.
+        addressInput?.text?.toString()?.let { outState.putString("address", it) }
         if (step == SetupStep.ACCESSIBILITY) agreeBox?.let { outState.putBoolean("agree", it.isChecked) }
     }
 
@@ -143,7 +143,7 @@ class SetupWizardActivity : SettingsScreen() {
         // After two denials Android answers "denied" without a prompt, and the row would do nothing:
         // app info is where the permission can still be given.
         val mic = p.indexOf(Manifest.permission.RECORD_AUDIO)
-        if (c == 1 && mic >= 0 && r.getOrNull(mic) == android.content.pm.PackageManager.PERMISSION_DENIED &&
+        if (c == 1 && mic >= 0 && r.getOrNull(mic) == PackageManager.PERMISSION_DENIED &&
             !ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.RECORD_AUDIO)
         ) {
             toast("Allow the microphone under Permissions")
@@ -161,6 +161,9 @@ class SetupWizardActivity : SettingsScreen() {
 
     private fun show(newStep: SetupStep) {
         step = resolveSetupStep(newStep, useLocal)
+        // The page about to be built sets its own fields; the previous page's are gone.
+        keyInput = null
+        addressInput = null
         // API keys are typed on the cloud and cleanup steps: keep them out of screenshots.
         if (step == SetupStep.CLOUD || step == SetupStep.CLEANUP) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -239,8 +242,8 @@ class SetupWizardActivity : SettingsScreen() {
     private fun budgie() = FrameLayout(this).apply {
         addView(ImageView(this@SetupWizardActivity).apply {
             setImageResource(R.drawable.ic_launcher_foreground)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
                 setColor(getColor(R.color.budgie_navy))
             }
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -411,9 +414,9 @@ class SetupWizardActivity : SettingsScreen() {
             if (!useLocal && !prefs().contains(CloudTask.POST_PROCESSING.providerPref)) {
                 // Online users most likely want the same service for cleanup.
                 forgettingStaleThinkingLevel(CloudTask.POST_PROCESSING) {
-                    prefs().edit().putString(
-                        CloudTask.POST_PROCESSING.providerPref, prefs().transcriptionTarget().provider.prefValue
-                    ).apply()
+                    prefs().edit {
+                        putString(CloudTask.POST_PROCESSING.providerPref, prefs().transcriptionTarget().provider.prefValue)
+                    }
                 }
             }
             addView(sectionHeader("Service for cleanup"))
@@ -528,10 +531,10 @@ class SetupWizardActivity : SettingsScreen() {
             toast(CLEARTEXT_ADDRESS_MESSAGE) // even when quiet: what was typed is not saved
             return CloudSave.REFUSED
         }
-        val edit = prefs().edit()
-        keyInput?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { edit.putString(provider.keyPref, it) }
-        address?.let { edit.putString(CUSTOM_BASE_URL_PREF, it); requestLocalNetworkFor(it) }
-        edit.apply()
+        prefs().edit {
+            keyInput?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { putString(provider.keyPref, it) }
+            address?.let { putString(CUSTOM_BASE_URL_PREF, it); requestLocalNetworkFor(it) }
+        }
         val target = prefs().cloudTarget(task)
         if (!target.isConfigured) {
             if (!quiet) toast(if (target.baseUrl.isBlank()) "Enter the server address" else "Paste your ${provider.label} API key")

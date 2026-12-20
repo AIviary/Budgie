@@ -2,7 +2,13 @@ package io.github.oorgalorg.budgie
 
 import android.content.Context
 import android.util.Log
-import com.k2fsa.sherpa.onnx.*
+import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
+import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
+import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import java.io.File
 
 /**
@@ -27,7 +33,7 @@ class LocalTranscriber private constructor(
      * Transcribe raw PCM float samples. Blocking — call from background thread. With
      * [translateToEnglish], a multilingual Whisper model translates instead of transcribing.
      */
-    fun transcribe(samples: FloatArray, sampleRate: Int = 16000, translateToEnglish: Boolean = false): String {
+    fun transcribe(samples: FloatArray, sampleRate: Int = Audio.SAMPLE_RATE, translateToEnglish: Boolean = false): String {
         val translate = translateToEnglish && canTranslateToEnglish
         try {
             if (translate) recognizer.setConfig(withTask("translate"))

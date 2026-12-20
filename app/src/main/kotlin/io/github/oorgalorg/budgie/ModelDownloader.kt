@@ -5,7 +5,13 @@ import okhttp3.Call
 import okhttp3.Request
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
-import java.io.*
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -446,19 +452,21 @@ object ModelDownloader {
     fun extractTarBz2(archive: File, outDir: File, checkCancelled: () -> Unit = {}) {
         outDir.mkdirs()
         val root = outDir.canonicalPath
-        val bzIn = BZip2CompressorInputStream(BufferedInputStream(FileInputStream(archive)))
-        TarArchiveInputStream(bzIn).use { tar ->
-            generateSequence { tar.nextEntry }.forEach { entry ->
-                checkCancelled()
-                val dest = File(outDir, entry.name)
-                val destPath = dest.canonicalPath
-                require(destPath == root || destPath.startsWith(root + File.separator)) {
-                    "Path traversal: ${entry.name}"
-                }
-                if (entry.isDirectory) dest.mkdirs()
-                else {
-                    dest.parentFile?.mkdirs()
-                    FileOutputStream(dest).use { tar.copyTo(it) }
+        // The file stream has a use of its own: the bz2 reader's constructor reads the header and can throw.
+        FileInputStream(archive).use { file ->
+            TarArchiveInputStream(BZip2CompressorInputStream(BufferedInputStream(file))).use { tar ->
+                generateSequence { tar.nextEntry }.forEach { entry ->
+                    checkCancelled()
+                    val dest = File(outDir, entry.name)
+                    val destPath = dest.canonicalPath
+                    require(destPath == root || destPath.startsWith(root + File.separator)) {
+                        "Path traversal: ${entry.name}"
+                    }
+                    if (entry.isDirectory) dest.mkdirs()
+                    else {
+                        dest.parentFile?.mkdirs()
+                        FileOutputStream(dest).use { tar.copyTo(it) }
+                    }
                 }
             }
         }

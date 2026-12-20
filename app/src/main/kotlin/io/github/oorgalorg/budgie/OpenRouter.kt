@@ -80,7 +80,7 @@ private val modelListClient by lazy {
 
 private fun fetch(request: Request, callback: (List<String>?, String?) -> Unit, parse: (String) -> List<String>) {
     modelListClient.enqueueText(request,
-        failed = { e -> callback(null, if (e is java.io.InterruptedIOException) "Timed out" else e.message ?: "Network error") },
+        failed = { e -> callback(null, networkError(e)) },
         received = { code, body ->
             if (code !in 200..299) callback(null, apiErrorMessage(code, body))
             else {

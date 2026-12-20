@@ -10,24 +10,20 @@ import java.util.UUID
 data class SavedCleanupPrompt(val id: String, val name: String, val text: String)
 
 /**
- * The selected cleanup prompt and the user's saved prompts.
- * The service reads [selectedText] from these keys.
+ * The selected cleanup prompt and the user's saved prompts, as [CleanupPrompts.load] reads them
+ * from the prefs.
  */
 data class CleanupPromptStore(
     val selectedId: String,
     val custom: List<SavedCleanupPrompt>,
 ) {
-    fun selectedName(): String = when (selectedId) {
-        CleanupPrompts.SIMPLE -> CleanupPrompts.SIMPLE_TITLE
-        CleanupPrompts.DEV -> CleanupPrompts.DEV_TITLE
-        else -> custom.firstOrNull { it.id == selectedId }?.name ?: CleanupPrompts.SIMPLE_TITLE
-    }
+    fun selectedName(): String = CleanupPrompts.builtinTitle(selectedId)
+        ?: custom.firstOrNull { it.id == selectedId }?.name
+        ?: CleanupPrompts.SIMPLE_TITLE
 
     fun selectedText(): String = CleanupPrompts.builtinText(selectedId)
         ?: custom.firstOrNull { it.id == selectedId }?.text
         ?: PostProcessor.SIMPLE_PROMPT
-
-    fun preview(text: String): String = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
 }
 
 /**
@@ -60,10 +56,15 @@ object CleanupPrompts {
         else -> null
     }
 
+    /** The first line of [text] that says something, for a list row. */
+    fun preview(text: String): String = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+
     /** A name for a custom prompt copied from a built-in prompt. */
-    fun copyName(builtinId: String, existing: List<SavedCleanupPrompt>): String {
-        val title = builtinTitle(builtinId) ?: "Custom"
-        val base = "$title copy"
+    fun copyName(builtinId: String, existing: List<SavedCleanupPrompt>): String =
+        uniqueName("${builtinTitle(builtinId) ?: "Custom"} copy", existing)
+
+    /** [base], or [base] with the first number from 2 that no prompt in [existing] has. */
+    private fun uniqueName(base: String, existing: List<SavedCleanupPrompt>): String {
         if (existing.none { it.name == base }) return base
         var n = 2
         while (existing.any { it.name == "$base $n" }) n++
@@ -162,7 +163,7 @@ object CleanupPrompts {
         fun addCustom(text: String) {
             if (isBuiltinText(text)) return
             if (custom.any { it.text == text }) return
-            custom += SavedCleanupPrompt(newId(), nextName(custom), text)
+            custom += SavedCleanupPrompt(newId(), uniqueName("Custom", custom), text)
         }
 
         val selected = when (active) {
@@ -245,11 +246,4 @@ object CleanupPrompts {
 
     private fun isBuiltinText(text: String) =
         text == PostProcessor.SIMPLE_PROMPT || text == PostProcessor.DEV_PROMPT
-
-    private fun nextName(existing: List<SavedCleanupPrompt>): String {
-        if (existing.none { it.name == "Custom" }) return "Custom"
-        var n = 2
-        while (existing.any { it.name == "Custom $n" }) n++
-        return "Custom $n"
-    }
 }

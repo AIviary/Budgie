@@ -3,12 +3,17 @@ package io.github.oorgalorg.budgie
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
-import android.widget.*
+import android.widget.Button
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
@@ -238,7 +243,7 @@ class MainActivity : SettingsScreen() {
         // app info is where the permission can still be given. Only for a tap on the row, not for
         // the request this screen makes when it opens.
         val mic = p.indexOf(Manifest.permission.RECORD_AUDIO)
-        if (c == MIC_ROW_REQUEST && mic >= 0 && r.getOrNull(mic) == android.content.pm.PackageManager.PERMISSION_DENIED &&
+        if (c == MIC_ROW_REQUEST && mic >= 0 && r.getOrNull(mic) == PackageManager.PERMISSION_DENIED &&
             !ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.RECORD_AUDIO)
         ) {
             toast("Allow the microphone under Permissions")
@@ -526,8 +531,8 @@ class MainActivity : SettingsScreen() {
         val accent = attrColor(if (ready) androidx.appcompat.R.attr.colorPrimary else androidx.appcompat.R.attr.colorError)
         val onAccent = attrColor(if (ready) MR.attr.colorOnPrimary else MR.attr.colorOnError)
         statusCard.background = rounded(container, 28)
-        statusBadge.background = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL
+        statusBadge.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
             setColor(accent)
         }
         statusBadge.imageTintList = ColorStateList.valueOf(onAccent)

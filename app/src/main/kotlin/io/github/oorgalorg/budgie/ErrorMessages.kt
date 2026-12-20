@@ -45,7 +45,7 @@ object ErrorMessages {
         }
     }
 
-    fun local(error: String?): String =
+    private fun local(error: String?): String =
         "Local transcription failed: ${error.orEmpty().ifBlank { "unknown error" }.take(80)}"
 
     fun local(error: Throwable): String =

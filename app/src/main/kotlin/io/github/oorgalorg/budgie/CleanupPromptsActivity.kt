@@ -1,7 +1,9 @@
 package io.github.oorgalorg.budgie
 
+import android.content.DialogInterface
 import android.content.res.ColorStateList
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -101,7 +103,7 @@ class CleanupPromptsActivity : SettingsScreen() {
             addView(deleteBtn)
             addView(radio)
         }
-        val preview = CleanupPromptStore(prompt.id, listOf(prompt)).preview(prompt.text)
+        val preview = CleanupPrompts.preview(prompt.text)
         val row = settingsRow(prompt.name, preview, actions) {
             CleanupPrompts.select(prefs(), prompt.id)
             refresh()
@@ -119,7 +121,7 @@ class CleanupPromptsActivity : SettingsScreen() {
         }
         val scroll = NestedScrollView(this).apply {
             addView(body)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(360))
+            layoutParams = LinearLayout.LayoutParams(LP_MATCH, dp(360))
         }
         showDialog(MaterialAlertDialogBuilder(this)
             .setTitle(title)
@@ -143,7 +145,7 @@ class CleanupPromptsActivity : SettingsScreen() {
             setText(startName)
         }
         val promptField = textField("Prompt") {
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 4
             gravity = Gravity.TOP or Gravity.START
             setText(startText)
@@ -156,7 +158,7 @@ class CleanupPromptsActivity : SettingsScreen() {
             .setNegativeButton("Cancel", null)
             .create()
         dialog.setOnShowListener {
-            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val savedName = nameField.input.text.toString().trim()
                 val savedText = promptField.input.text.toString().trim()
                 when {

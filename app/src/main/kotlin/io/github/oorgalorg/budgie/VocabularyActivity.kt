@@ -1,7 +1,9 @@
 package io.github.oorgalorg.budgie
 
+import android.content.DialogInterface
 import android.content.res.ColorStateList
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -68,8 +70,6 @@ class VocabularyActivity : SettingsScreen() {
     private var noMatch: View? = null
 
     private fun fillList() {
-        if (!::listContainer.isInitialized) return
-        listContainer.removeAllViews()
         val all = entries()
         if (all.isEmpty()) {
             rows = emptyList()
@@ -115,8 +115,8 @@ class VocabularyActivity : SettingsScreen() {
             setText(existing?.term.orEmpty())
         }
         val heardField = textField("Heard as", placeholder = "cloud code\nclawed code") {
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             minLines = 3
             gravity = Gravity.TOP or Gravity.START
             setText(existing?.heard?.joinToString("\n").orEmpty())
@@ -129,7 +129,7 @@ class VocabularyActivity : SettingsScreen() {
             .setNegativeButton("Cancel", null)
             .create()
         dialog.setOnShowListener {
-            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val term = termField.input.text.toString()
                 val heard = heardField.input.text.toString().lineSequence().toList()
                 val error = Vocabulary.editorError(entries(), index, term, heard)
@@ -156,11 +156,11 @@ class VocabularyActivity : SettingsScreen() {
         else -> super.reopenDialog(tag, args)
     }
 
-    /** The previous multi-line editor, for pasting a whole list. */
+    /** The whole list as text, one entry per line, for pasting or editing many at once. */
     private fun editAsText() {
         val field = textField("Words and names", placeholder = "Claude Code = cloud code, clawed code\niPhone") {
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             minLines = 6
             gravity = Gravity.TOP or Gravity.START
             setText(rawVocabulary().orEmpty())

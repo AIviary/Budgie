@@ -5,7 +5,8 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 
 /**
- * Keys and defaults of the settings that MainActivity's sub-pages edit and the service reads.
+ * Keys and defaults of the settings that the settings screens edit and the service reads, and
+ * the flags the setup assistant and the update receiver keep.
  * The cloud keys (providers, models, API keys) are in [CloudProvider].
  */
 object Prefs {
@@ -19,7 +20,7 @@ object Prefs {
     /** Your words and names, one per line: `Term = heard1, heard2`. See [Vocabulary]. */
     const val VOCABULARY = "vocabulary"
 
-    /** Old cleanup prompt text. [CleanupPrompts.migratePrefs] reads it once for older installs. */
+    /** Old cleanup prompt text. [CleanupPrompts.migratePrefs] reads it while no prompt is selected; it is never removed. */
     const val POST_PROCESSING_PROMPT = "post_processing_prompt"
     /** Last custom prompt from versions that stored only one custom slot. Left after migration. */
     const val CUSTOM_POST_PROCESSING_PROMPT = "custom_post_processing_prompt"
@@ -97,9 +98,12 @@ object Prefs {
     const val CLEANUP_ALWAYS = "always"
     const val CLEANUP_HOLD = "hold"
 
-    /** Older versions stored an on/off switch in `use_post_processing`: on becomes "always", off "hold". */
+    /** The on/off switch of older versions, read by [cleanupMode] while [CLEANUP_MODE] is unset. */
+    const val USE_POST_PROCESSING = "use_post_processing"
+
+    /** Older versions stored an on/off switch in [USE_POST_PROCESSING]: on becomes "always", off "hold". */
     fun SharedPreferences.cleanupMode(): String = getString(CLEANUP_MODE, null)
-        ?: if (getBoolean("use_post_processing", false)) CLEANUP_ALWAYS else CLEANUP_HOLD
+        ?: if (getBoolean(USE_POST_PROCESSING, false)) CLEANUP_ALWAYS else CLEANUP_HOLD
 
     /** Stored Gemini thinking level, or null to use the lowest level the model accepts. */
     fun SharedPreferences.geminiThinkingLevel(): String? =
@@ -133,6 +137,10 @@ object Prefs {
     /** Where the button sits: its screen edge and its height as a fraction of the usable screen height. */
     data class ButtonPosition(val rightEdge: Boolean, val yFraction: Float)
 
+    /** Which edge the button sits on and how far down, each followed by `portrait` or `landscape`. */
+    const val BUTTON_RIGHT_EDGE_PREFIX = "button_right_edge_"
+    const val BUTTON_Y_PREFIX = "button_y_"
+
     private fun orientation(landscape: Boolean) = if (landscape) "landscape" else "portrait"
 
     /**
@@ -143,14 +151,14 @@ object Prefs {
         val o = orientation(landscape)
         val fallback = if (landscape) buttonPosition(false) else ButtonPosition(rightEdge = true, yFraction = 0.5f)
         return ButtonPosition(
-            getBoolean("button_right_edge_$o", fallback.rightEdge),
-            getFloat("button_y_$o", fallback.yFraction).coerceIn(0f, 1f),
+            getBoolean(BUTTON_RIGHT_EDGE_PREFIX + o, fallback.rightEdge),
+            getFloat(BUTTON_Y_PREFIX + o, fallback.yFraction).coerceIn(0f, 1f),
         )
     }
 
     fun SharedPreferences.Editor.putButtonPosition(landscape: Boolean, position: ButtonPosition): SharedPreferences.Editor {
         val o = orientation(landscape)
-        return putBoolean("button_right_edge_$o", position.rightEdge).putFloat("button_y_$o", position.yFraction)
+        return putBoolean(BUTTON_RIGHT_EDGE_PREFIX + o, position.rightEdge).putFloat(BUTTON_Y_PREFIX + o, position.yFraction)
     }
     fun SharedPreferences.trimSilence() = getBoolean(TRIM_SILENCE, true)
     fun SharedPreferences.cleanAudio() = getBoolean(CLEAN_AUDIO, true)

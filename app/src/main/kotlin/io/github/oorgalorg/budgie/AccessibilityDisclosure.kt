@@ -5,8 +5,10 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
  * The prominent disclosure Google Play requires before an app that isn't an accessibility tool
@@ -34,12 +36,12 @@ object AccessibilityDisclosure {
      * Open the system's accessibility settings, after showing the disclosure if not agreed yet.
      * A settings screen passes its `showDialog` as [show], so the dialog goes away with the screen.
      */
-    fun open(activity: Activity, show: (androidx.appcompat.app.AlertDialog) -> Unit = { it.show() }) {
+    fun open(activity: Activity, show: (AlertDialog) -> Unit = { it.show() }) {
         if (hasConsent(activity)) {
             openSettings(activity)
             return
         }
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+        MaterialAlertDialogBuilder(activity)
             .setTitle("Accessibility permission")
             .setMessage(TEXT)
             .setPositiveButton("Agree and continue") { _, _ ->
