@@ -40,9 +40,12 @@ object Translation {
             "Return only the translation."
     }
 
-    /** Selected languages are stored comma-separated, in the order they were picked. */
+    /**
+     * Selected languages are stored comma-separated, in the order they were picked. At most
+     * [MAX_LANGUAGES], as [toggle] allows: a longer stored list would not fit on the arc.
+     */
     fun parse(stored: String?): List<String> =
-        stored.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        stored.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(MAX_LANGUAGES)
 
     fun toggle(selected: List<String>, code: String): List<String> =
         if (code in selected) selected - code

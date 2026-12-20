@@ -164,6 +164,17 @@ class CloudProviderTest {
         assertEquals("HTTP 500", apiErrorMessage(500, ""))
     }
 
+    @Test fun `api error message of a custom server`() {
+        assertEquals("model not loaded", apiErrorMessage(500, """{"error":"model not loaded"}"""))
+        assertEquals("Not Found", apiErrorMessage(404, """{"detail":"Not Found"}"""))
+        // Strings only: FastAPI's validation errors are a list.
+        assertEquals("HTTP 422", apiErrorMessage(422, """{"detail":[{"loc":["body","file"],"msg":"field required"}]}"""))
+        assertEquals("HTTP 400", apiErrorMessage(400, """{"error":null,"detail":null}"""))
+        assertEquals("HTTP 400", apiErrorMessage(400, """{"error":"  "}"""))
+        assertEquals("first", apiErrorMessage(400, """{"error":{"message":"first"},"detail":"second"}"""))
+        assertEquals("second", apiErrorMessage(400, """{"error":{"message":""},"detail":"second"}"""))
+    }
+
     @Test fun `OpenAI model list is filtered by task`() {
         val json = JSONObject().put("data", org.json.JSONArray(listOf(
             "gpt-4o-mini", "gpt-4o-mini-transcribe", "whisper-1", "gpt-4o-mini-tts", "o4-mini",

@@ -179,7 +179,7 @@ class PostProcessorTest {
 
         assertNull(PostProcessor.parseAnthropicResponse("""{"content":[],"stop_reason":"refusal"}""").text)
         assertEquals(
-            "The cleaned text was cut off (too long)",
+            "The result was cut off (too long)",
             PostProcessor.parseAnthropicResponse("""{"content":[{"type":"text","text":"Hal"}],"stop_reason":"max_tokens"}""").error
         )
         assertEquals(
@@ -304,7 +304,7 @@ class PostProcessorTest {
         assertNull(PostProcessor.parseGeminiResponse("""{"candidates":[{"finishReason":"SAFETY"}]}""").text)
         assertNull(PostProcessor.parseGeminiResponse("""{"candidates":[{"finishReason":"RECITATION"}]}""").text)
         assertEquals(
-            "The cleaned text was cut off (too long)",
+            "The result was cut off (too long)",
             PostProcessor.parseGeminiResponse("""{"candidates":[{"content":{"parts":[{"text":"Hal"}]},"finishReason":"MAX_TOKENS"}]}""").error
         )
         assertEquals(
@@ -350,7 +350,7 @@ class PostProcessorTest {
     @Test fun `null content cut off by the token limit is an error`() {
         val r = PostProcessor.parseResponse(choice("""{"role": "assistant", "content": null}""", finish = "length"))
         assertNull(r.text)
-        assertEquals("The cleaned text was cut off (too long)", r.error)
+        assertEquals("The result was cut off (too long)", r.error)
     }
 
     @Test fun `null content without a reason is an empty response`() {
@@ -433,5 +433,26 @@ class PostProcessorTest {
         assertEquals(withThinking, maxTokens("claude-opus-5-5"))
         // The repeat without the settings leaves thinking at the model's default.
         assertEquals(withThinking, maxTokens("claude-haiku-5-5", tuned = false))
+    }
+
+    @Test fun `refusals and cut-offs are worded for cleanup and translation alike`() {
+        val errors = listOf(
+            PostProcessor.parseAnthropicResponse("""{"content":[],"stop_reason":"refusal"}""").error,
+            PostProcessor.parseAnthropicResponse("""{"content":[{"type":"text","text":"Hal"}],"stop_reason":"max_tokens"}""").error,
+            PostProcessor.parseGeminiResponse("""{"promptFeedback":{"blockReason":"SAFETY"}}""").error,
+            PostProcessor.parseGeminiResponse("""{"candidates":[{"finishReason":"SAFETY"}]}""").error,
+            PostProcessor.parseGeminiResponse("""{"candidates":[{"finishReason":"MAX_TOKENS"}]}""").error,
+            PostProcessor.parseResponse(choice("""{"role": "assistant", "content": null}""", finish = "length")).error,
+        )
+        assertEquals(
+            listOf(
+                "Claude declined to process this text", "The result was cut off (too long)",
+                "Gemini declined to process this text", "Gemini declined to process this text",
+                "The result was cut off (too long)", "The result was cut off (too long)",
+            ),
+            errors,
+        )
+        // "Translation failed: Claude declined to clean up this text" read wrong.
+        for (error in errors) assertFalse(error, "clean" in error!!.lowercase())
     }
 }

@@ -230,8 +230,12 @@ fun SharedPreferences.postProcessingTarget() = cloudTarget(CloudTask.POST_PROCES
 
 /**
  * Error message from an OpenAI-style (`{"error": {"message": ...}}`) or Anthropic-style
- * (`{"type": "error", "error": {"message": ...}}`) error body, else `HTTP <code>`.
+ * (`{"type": "error", "error": {"message": ...}}`) error body, or from the plain
+ * `{"error": "..."}` and FastAPI's `{"detail": "..."}` of custom servers, else `HTTP <code>`.
  */
-fun apiErrorMessage(code: Int, body: String): String =
-    runCatching { org.json.JSONObject(body).getJSONObject("error").stringOrNull("message") }
-        .getOrNull()?.takeIf { it.isNotBlank() } ?: "HTTP $code"
+fun apiErrorMessage(code: Int, body: String): String {
+    val obj = runCatching { org.json.JSONObject(body) }.getOrNull()
+    return listOfNotNull(
+        obj?.optJSONObject("error")?.stringOrNull("message"), obj?.stringOrNull("error"), obj?.stringOrNull("detail"),
+    ).firstOrNull { it.isNotBlank() } ?: "HTTP $code"
+}

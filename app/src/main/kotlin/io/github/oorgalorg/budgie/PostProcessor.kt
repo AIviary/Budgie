@@ -128,7 +128,7 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
         val refusal = message?.stringOrNull("refusal")?.takeIf { it.isNotBlank() }
         return when {
             refusal != null -> Result(null, "The model declined: ${refusal.take(80)}")
-            choice.stringOrNull("finish_reason") == "length" -> Result(null, "The cleaned text was cut off (too long)")
+            choice.stringOrNull("finish_reason") == "length" -> Result(null, "The result was cut off (too long)")
             choice.stringOrNull("finish_reason") == "content_filter" -> Result(null, "Blocked by the provider's content filter")
             else -> Result(null, "Empty response")
         }
@@ -242,8 +242,8 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
         when {
             obj.stringOrNull("type") == "error" || obj.has("error") ->
                 Result(null, obj.optJSONObject("error")?.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: "API error")
-            obj.stringOrNull("stop_reason") == "refusal" -> Result(null, "Claude declined to clean up this text")
-            obj.stringOrNull("stop_reason") == "max_tokens" -> Result(null, "The cleaned text was cut off (too long)")
+            obj.stringOrNull("stop_reason") == "refusal" -> Result(null, "Claude declined to process this text")
+            obj.stringOrNull("stop_reason") == "max_tokens" -> Result(null, "The result was cut off (too long)")
             else -> {
                 val content = obj.optJSONArray("content") ?: JSONArray()
                 val text = buildString {
@@ -418,14 +418,14 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
             obj.has("error") ->
                 Result(null, obj.optJSONObject("error")?.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: "API error")
             blockReason.isNotBlank() && blockReason != "BLOCK_REASON_UNSPECIFIED" ->
-                Result(null, "Gemini declined to clean up this text")
+                Result(null, "Gemini declined to process this text")
             else -> {
                 val candidate = obj.optJSONArray("candidates")?.optJSONObject(0)
                     ?: return Result(null, "Empty response")
                 when (candidate.stringOrNull("finishReason")) {
-                    "MAX_TOKENS" -> Result(null, "The cleaned text was cut off (too long)")
+                    "MAX_TOKENS" -> Result(null, "The result was cut off (too long)")
                     "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY" ->
-                        Result(null, "Gemini declined to clean up this text")
+                        Result(null, "Gemini declined to process this text")
                     "LANGUAGE" -> Result(null, "Gemini doesn't support this language")
                     else -> {
                         val parts = candidate.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
