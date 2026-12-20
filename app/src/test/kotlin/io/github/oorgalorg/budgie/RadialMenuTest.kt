@@ -2,6 +2,8 @@ package io.github.oorgalorg.budgie
 
 import org.junit.Assert.*
 import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.sin
 
 class RadialMenuTest {
 
@@ -48,5 +50,19 @@ class RadialMenuTest {
         val languageIndex = choices.indexOf(ArcChoice.Language("es"))
         val languagePos = RadialMenu.position(angles[languageIndex], 100f)
         assertEquals(languageIndex, RadialMenu.hit(languagePos.first, languagePos.second, angles, deadZone = 50f))
+    }
+
+    @Test fun `neighbour chips do not overlap at the largest arc`() {
+        val languages = List(Translation.MAX_LANGUAGES) { i -> "l$i" }
+        for (skip in listOf(false, true)) {
+            val count = RadialMenu.choices(languages, skipCleanup = skip).size
+            val radius = RadialMenu.radiusDp(count)
+            val angles = RadialMenu.angles(count, onRightEdge = true)
+            val step = abs(angles[0] - angles[1])
+            val chord = (2.0 * radius * sin(step / 2)).toFloat()
+            assertTrue("count=$count chord=$chord", chord + 1e-3f >= RadialMenu.CHIP_DIAMETER_DP)
+        }
+        assertEquals(RadialMenu.MIN_RADIUS_DP, RadialMenu.radiusDp(8), 0.05f)
+        assertTrue(RadialMenu.radiusDp(9) > RadialMenu.MIN_RADIUS_DP)
     }
 }

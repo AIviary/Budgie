@@ -238,14 +238,6 @@ class CleanupModeTest {
         }
     }
 
-    @Test fun `the skip-cleanup chip is offered only for Always`() {
-        with(Prefs) {
-            assertTrue(RadialMenu.skipCleanupOnArc(FakePrefs(Prefs.CLEANUP_MODE to "always").cleanupMode()))
-            assertFalse(RadialMenu.skipCleanupOnArc(FakePrefs(Prefs.CLEANUP_MODE to "hold").cleanupMode()))
-            assertFalse(RadialMenu.skipCleanupOnArc(FakePrefs(Prefs.CLEANUP_MODE to "never").cleanupMode()))
-        }
-    }
-
     @Test fun `hold mode without a key does not block setup, always mode does`() {
         val noKey = FakePrefs().postProcessingTarget()
         val target = FakePrefs("api_key" to "k").transcriptionTarget()

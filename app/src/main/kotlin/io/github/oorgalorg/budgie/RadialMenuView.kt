@@ -26,7 +26,8 @@ class RadialMenuView(context: Context) : View(context) {
     var onChipColor = 0xFFFFFFFF.toInt()
 
     /** Distance of the chip centers from the button's center. */
-    val radius = RADIUS_DP * density
+    val radius: Float
+        get() = RadialMenu.radiusDp(maxOf(labels.size, angles.size)) * density
     private val chipRadius = CHIP_DP * density
 
     private val chipPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -55,9 +56,8 @@ class RadialMenuView(context: Context) : View(context) {
     }
 
     companion object {
-        const val RADIUS_DP = 100
         const val CHIP_DP = 20
-        /** Window size: the arc plus the enlarged highlighted chip. */
-        const val SIZE_DP = 2 * (RADIUS_DP + CHIP_DP + 8)
+        /** Window size: the largest arc plus the enlarged highlighted chip. */
+        val SIZE_DP = RadialMenu.sizeDp()
     }
 }
