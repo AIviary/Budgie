@@ -81,27 +81,35 @@ class CleanupPromptsTest {
         assertEquals(PostProcessor.SIMPLE_PROMPT, missing.selectedText())
     }
 
-    @Test fun `select and delete write the resolved prompt text`() {
+    @Test fun `select and delete change the stored prompt choice`() {
         val prefs = MutablePrefs()
         CleanupPrompts.migratePrefs(prefs)
         assertEquals(CleanupPrompts.SIMPLE, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
-        assertEquals(PostProcessor.SIMPLE_PROMPT, prefs.getString(Prefs.POST_PROCESSING_PROMPT, null))
+        assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.selectedText(prefs))
 
         val prompt = SavedCleanupPrompt("p1", "Mail", "Write as an email.")
         CleanupPrompts.upsert(prefs, prompt)
         assertEquals("p1", prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
-        assertEquals("Write as an email.", prefs.getString(Prefs.POST_PROCESSING_PROMPT, null))
+        assertEquals("Write as an email.", CleanupPrompts.selectedText(prefs))
         assertEquals(listOf(prompt), CleanupPrompts.load(prefs).custom)
 
         CleanupPrompts.select(prefs, CleanupPrompts.DEV)
         assertEquals(CleanupPrompts.DEV, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
-        assertEquals(PostProcessor.DEV_PROMPT, prefs.getString(Prefs.POST_PROCESSING_PROMPT, null))
+        assertEquals(PostProcessor.DEV_PROMPT, CleanupPrompts.selectedText(prefs))
 
         CleanupPrompts.select(prefs, "p1")
         CleanupPrompts.delete(prefs, "p1")
         assertEquals(CleanupPrompts.SIMPLE, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
-        assertEquals(PostProcessor.SIMPLE_PROMPT, prefs.getString(Prefs.POST_PROCESSING_PROMPT, null))
+        assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.selectedText(prefs))
         assertTrue(CleanupPrompts.load(prefs).custom.isEmpty())
+    }
+
+    @Test fun `selectedText follows the stored choice and ignores a stale copy`() {
+        val prefs = MutablePrefs(
+            Prefs.SELECTED_CLEANUP_PROMPT to CleanupPrompts.DEV,
+            Prefs.POST_PROCESSING_PROMPT to PostProcessor.SIMPLE_PROMPT,
+        )
+        assertEquals(PostProcessor.DEV_PROMPT, CleanupPrompts.selectedText(prefs))
     }
 
     @Test fun `migratePrefs keeps an old custom prompt from the string keys`() {

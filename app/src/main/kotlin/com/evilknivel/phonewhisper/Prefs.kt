@@ -19,7 +19,7 @@ object Prefs {
     /** Your words and names, one per line: `Term = heard1, heard2`. See [Vocabulary]. */
     const val VOCABULARY = "vocabulary"
 
-    /** The cleanup prompt text the service sends. Kept in sync with [SELECTED_CLEANUP_PROMPT]. */
+    /** Old cleanup prompt text. [CleanupPrompts.migratePrefs] reads it once for older installs. */
     const val POST_PROCESSING_PROMPT = "post_processing_prompt"
     /** Last custom prompt from versions that stored only one custom slot. Left after migration. */
     const val CUSTOM_POST_PROCESSING_PROMPT = "custom_post_processing_prompt"

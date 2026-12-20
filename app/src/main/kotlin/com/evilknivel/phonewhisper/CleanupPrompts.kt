@@ -11,7 +11,7 @@ data class SavedCleanupPrompt(val id: String, val name: String, val text: String
 
 /**
  * The selected cleanup prompt and the user's saved prompts.
- * The service still reads the full text from `post_processing_prompt`.
+ * The service reads [selectedText] from these keys.
  */
 data class CleanupPromptStore(
     val selectedId: String,
@@ -43,6 +43,10 @@ object CleanupPrompts {
     const val DEV_TITLE = "Dev cleanup"
     const val SIMPLE_SUBTITLE = "Punctuation and grammar, applies your corrections, formats lists"
     const val DEV_SUBTITLE = "For coding, CLI, and project names"
+
+    @Volatile private var cacheSelected: String? = null
+    @Volatile private var cacheCustom: String? = null
+    @Volatile private var cacheText: String? = null
 
     fun parseCustom(json: String?): List<SavedCleanupPrompt> {
         if (json.isNullOrBlank()) return emptyList()
@@ -80,6 +84,23 @@ object CleanupPrompts {
         val selected = prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null)
         val custom = parseCustom(prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null))
         return resolve(selected, custom)
+    }
+
+    /**
+     * Text of the prompt the screens stored. Cached by the raw pref strings.
+     * Runs [migratePrefs] first so an older install still resolves.
+     */
+    fun selectedText(prefs: SharedPreferences): String {
+        migratePrefs(prefs)
+        val selected = prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null)
+        val custom = prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null)
+        val cached = cacheText
+        if (cached != null && selected == cacheSelected && custom == cacheCustom) return cached
+        val text = load(prefs).selectedText()
+        cacheSelected = selected
+        cacheCustom = custom
+        cacheText = text
+        return text
     }
 
     fun resolve(selectedId: String?, custom: List<SavedCleanupPrompt>): CleanupPromptStore {
@@ -126,14 +147,16 @@ object CleanupPrompts {
         return CleanupPromptStore(selected, custom)
     }
 
-    /** Write the new keys and the active prompt text the service reads. */
+    /** Write the keys the prompt screens and the service share. */
     fun save(prefs: SharedPreferences, store: CleanupPromptStore) {
         val resolved = resolve(store.selectedId, store.custom)
         prefs.edit {
             putString(Prefs.CUSTOM_CLEANUP_PROMPTS, formatCustom(resolved.custom))
             putString(Prefs.SELECTED_CLEANUP_PROMPT, resolved.selectedId)
-            putString(Prefs.POST_PROCESSING_PROMPT, resolved.selectedText())
         }
+        cacheSelected = null
+        cacheCustom = null
+        cacheText = null
     }
 
     fun select(prefs: SharedPreferences, id: String) {
@@ -158,7 +181,7 @@ object CleanupPrompts {
 
     /**
      * Upgrade stored preset copies, then fill the new keys once.
-     * Safe to call from every settings screen that shows the selected prompt.
+     * Reads `post_processing_prompt` only for that one-time upgrade.
      */
     fun migratePrefs(prefs: SharedPreferences) {
         val edit = prefs.edit()
@@ -172,11 +195,7 @@ object CleanupPrompts {
         val selected = prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null)
         if (!selected.isNullOrBlank()) {
             val store = load(prefs)
-            if (store.selectedId != selected ||
-                store.selectedText() != prefs.getString(Prefs.POST_PROCESSING_PROMPT, null)
-            ) {
-                save(prefs, store)
-            }
+            if (store.selectedId != selected) save(prefs, store)
             return
         }
         save(
