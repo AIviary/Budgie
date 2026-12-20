@@ -433,7 +433,7 @@ abstract class SettingsScreen : AppCompatActivity() {
             R.drawable.ic_sym_dns,
             current = { prefs().cloudTarget(task).provider },
             onPick = { picked ->
-                keepingThinkingLevelForModel(task) { prefs().edit { putString(task.providerPref, picked.prefValue) } }
+                forgettingStaleThinkingLevel(task) { prefs().edit { putString(task.providerPref, picked.prefValue) } }
             },
         )
 
@@ -441,7 +441,7 @@ abstract class SettingsScreen : AppCompatActivity() {
      * Run [change], then forget a picked Gemini thinking level if the cleanup provider or model
      * changed: a level picked for one model would otherwise carry over to another.
      */
-    protected fun keepingThinkingLevelForModel(task: CloudTask, change: () -> Unit) {
+    protected fun forgettingStaleThinkingLevel(task: CloudTask, change: () -> Unit) {
         val before = if (task == CloudTask.POST_PROCESSING) prefs().postProcessingTarget() else null
         change()
         if (before == null) return
@@ -577,11 +577,11 @@ abstract class SettingsScreen : AppCompatActivity() {
             .setView(dialogContent(field, status).apply { addView(list) })
             .setPositiveButton("Save") { _, _ ->
                 val model = input.text.toString().trim().ifBlank { default }
-                keepingThinkingLevelForModel(task) { prefs().edit { putString(prefKey, model) } }
+                forgettingStaleThinkingLevel(task) { prefs().edit { putString(prefKey, model) } }
                 refresh()
             }
             .setNeutralButton("Default") { _, _ ->
-                keepingThinkingLevelForModel(task) { prefs().edit { remove(prefKey) } }
+                forgettingStaleThinkingLevel(task) { prefs().edit { remove(prefKey) } }
                 refresh()
             }
             .setNegativeButton("Cancel", null)

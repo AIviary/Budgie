@@ -26,7 +26,6 @@ data class Model(
     val sizeMb: Int,
     val quality: String,
     val languages: String,
-    val recommended: Boolean = false,
     /** No longer offered for download; shown only while installed, so it can be used or deleted. */
     val legacy: Boolean = false,
     val baseUrl: String? = null,
@@ -44,7 +43,7 @@ private const val HF = "https://huggingface.co"
 
 val MODEL_CATALOG = listOf(
     Model("Parakeet 110M", "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8",
-        132, "★★★ Best value", "English only", recommended = true,
+        132, "★★★ Best value", "English only",
         archiveSha256 = "17f945007b52ccd8b7200ffc7c5652e9e8e961dfdf479cefcabd06cf5703630b",
         family = ModelFamily.NEMO_CTC),
     Model("Moonshine Tiny", "sherpa-onnx-moonshine-tiny-en-int8",

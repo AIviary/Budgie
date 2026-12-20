@@ -62,6 +62,13 @@ internal fun setupStepNumber(current: SetupStep, useLocal: Boolean): Int {
 }
 
 /**
+ * The model the assistant marks "(recommended)": the small English model on a phone set to
+ * English, else the multilingual Parakeet. A test checks that the catalog has both names.
+ */
+internal fun recommendedModelName(language: String): String =
+    if (language == "en") "Parakeet 110M" else "Parakeet 0.6B"
+
+/**
  * First-run setup: explains the app, then walks through the microphone permission, offline or
  * online transcription, a model or a provider with its key, AI cleanup, the accessibility
  * service (with the disclosure Google Play requires), and the phone maker's settings that keep it
@@ -302,7 +309,7 @@ class SetupWizardActivity : SettingsScreen() {
         installed
     }) {
         addView(text("Tap a model to download and use it. The download continues if you go on."))
-        val recommended = if (Locale.getDefault().language == "en") "Parakeet 110M" else "Parakeet 0.6B"
+        val recommended = recommendedModelName(Locale.getDefault().language)
         for (model in MODEL_CATALOG.filter { !it.legacy }) addView(modelOption(model, model.name == recommended))
         addView(note("Parakeet 0.6B and Ultra understand German and 23 more European languages; Whisper 99 languages; Parakeet 110M and Moonshine English only."))
     }
@@ -351,7 +358,7 @@ class SetupWizardActivity : SettingsScreen() {
         return row
     }
 
-    private fun cloud() = page("Cloud service", onNext = { saveCloud(CloudTask.TRANSCRIPTION) }) {
+    private fun cloud() = page("Cloud service", onNext = { saveCloud(CloudTask.TRANSCRIPTION) == CloudSave.SAVED }) {
         addView(text("Pick the service that turns your speech into text and paste its API key. Your key stays on this phone."))
         providerOptions(CloudTask.TRANSCRIPTION)
         keyFields(CloudTask.TRANSCRIPTION)
@@ -366,11 +373,18 @@ class SetupWizardActivity : SettingsScreen() {
     private fun cleanup() = page("AI cleanup", onNext = {
         when (prefs().cleanupMode()) {
             Prefs.CLEANUP_NEVER -> true
-            Prefs.CLEANUP_ALWAYS -> saveCloud(CloudTask.POST_PROCESSING)
+            Prefs.CLEANUP_ALWAYS -> saveCloud(CloudTask.POST_PROCESSING) == CloudSave.SAVED
             // Holding without a key just inserts the raw text, so a key can be added later.
-            else -> saveCloud(CloudTask.POST_PROCESSING, quiet = true).also {
-                if (!it) toast("No key yet: held dictations stay unpolished until you add one under API keys")
-            } || true
+            else -> when (saveCloud(CloudTask.POST_PROCESSING, quiet = true)) {
+                CloudSave.SAVED -> true
+                // What was typed was not saved: stay, so it can be corrected.
+                CloudSave.REFUSED -> false
+                CloudSave.INCOMPLETE -> {
+                    val missing = prefs().postProcessingTarget().missingSetup
+                    toast("No $missing yet: held dictations stay unpolished until you add it under API keys")
+                    true
+                }
+            }
         }
     }) {
         addView(text(
@@ -392,9 +406,11 @@ class SetupWizardActivity : SettingsScreen() {
         if (prefs().cleanupMode() != Prefs.CLEANUP_NEVER) {
             if (!useLocal && !prefs().contains(CloudTask.POST_PROCESSING.providerPref)) {
                 // Online users most likely want the same service for cleanup.
-                prefs().edit().putString(
-                    CloudTask.POST_PROCESSING.providerPref, prefs().transcriptionTarget().provider.prefValue
-                ).apply()
+                forgettingStaleThinkingLevel(CloudTask.POST_PROCESSING) {
+                    prefs().edit().putString(
+                        CloudTask.POST_PROCESSING.providerPref, prefs().transcriptionTarget().provider.prefValue
+                    ).apply()
+                }
             }
             addView(sectionHeader("Service for cleanup"))
             providerOptions(CloudTask.POST_PROCESSING)
@@ -456,7 +472,7 @@ class SetupWizardActivity : SettingsScreen() {
     private fun LinearLayout.providerOptions(task: CloudTask) {
         for (provider in task.providers) {
             addView(option(provider.label, "", selected = { prefs().cloudTarget(task).provider == provider }) {
-                prefs().edit { putString(task.providerPref, provider.prefValue) }
+                forgettingStaleThinkingLevel(task) { prefs().edit { putString(task.providerPref, provider.prefValue) } }
                 show(step)
             })
         }
@@ -490,13 +506,23 @@ class SetupWizardActivity : SettingsScreen() {
         marginStart = dp(16); marginEnd = dp(16); topMargin = dp(12)
     }
 
-    /** Store what was typed; returns false (stay on the step) while the provider isn't usable. */
-    private fun saveCloud(task: CloudTask, quiet: Boolean = false): Boolean {
+    /** How [saveCloud] ended. */
+    private enum class CloudSave {
+        /** Stored, and the provider is ready. */
+        SAVED,
+        /** Stored, but something is still missing (`CloudTarget.missingSetup` says what). */
+        INCOMPLETE,
+        /** An http:// address: nothing was stored, and a message said why. */
+        REFUSED,
+    }
+
+    /** Store what was typed. Anything but [CloudSave.SAVED] means the provider isn't usable yet. */
+    private fun saveCloud(task: CloudTask, quiet: Boolean = false): CloudSave {
         val provider = prefs().cloudTarget(task).provider
         val address = addressInput?.text?.toString()?.trim()
         if (address != null && normalizeBaseUrl(address).startsWith("http://", ignoreCase = true)) {
             toast(CLEARTEXT_ADDRESS_MESSAGE) // even when quiet: what was typed is not saved
-            return false
+            return CloudSave.REFUSED
         }
         val edit = prefs().edit()
         keyInput?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { edit.putString(provider.keyPref, it) }
@@ -505,8 +531,8 @@ class SetupWizardActivity : SettingsScreen() {
         val target = prefs().cloudTarget(task)
         if (!target.isConfigured) {
             if (!quiet) toast(if (target.baseUrl.isBlank()) "Enter the server address" else "Paste your ${provider.label} API key")
-            return false
+            return CloudSave.INCOMPLETE
         }
-        return true
+        return CloudSave.SAVED
     }
 }
