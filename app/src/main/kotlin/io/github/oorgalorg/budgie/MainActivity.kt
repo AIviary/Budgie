@@ -77,7 +77,7 @@ class MainActivity : SettingsScreen() {
             audioRowSub = audioRow.subtitle()
             addView(audioRow)
 
-            val accRow = settingsRow("Accessibility service", "Checking...", icon = R.drawable.ic_sym_accessibility_new) {
+            val accRow = settingsRow("Accessibility service", "Checking…", icon = R.drawable.ic_sym_accessibility_new) {
                 openDisclosure()
             }
             accRowSub = accRow.subtitle()
@@ -378,7 +378,7 @@ class MainActivity : SettingsScreen() {
                     WhisperAccessibilityService.instance?.reloadModel()
                 }
                 if (isDestroyed) return@runOnUiThread
-                if (!deleted) toast("Could not delete ${model.name}")
+                if (!deleted) toast("Couldn't delete ${model.name}")
                 refresh()
             }
         }.start()
@@ -437,7 +437,7 @@ class MainActivity : SettingsScreen() {
             is DownloadState.Extracting -> {
                 views.progress.visibility = View.VISIBLE
                 views.progress.isIndeterminate = true
-                views.subtitle.text = "Installing..."
+                views.subtitle.text = "Installing…"
             }
             else -> {
                 views.progress.visibility = View.GONE
@@ -465,11 +465,11 @@ class MainActivity : SettingsScreen() {
 
         audioRowSub.text = if (audio) "Allowed" else "Tap to allow"
         accRowSub.text = when (acc) {
-            AccessibilityState.RUNNING -> "Enabled"
+            AccessibilityState.RUNNING -> "On"
             // The system killed the service (battery saver, "clear all", app update) and didn't let it
             // restart, or blocked it (restricted settings).
-            AccessibilityState.ENABLED_NOT_RUNNING -> "On, but not running. Turn it off and on again, then check \"Keep running\" below so it doesn't happen again"
-            AccessibilityState.OFF -> "Tap to enable in settings"
+            AccessibilityState.ENABLED_NOT_RUNNING -> "On, but not running. Turn it off and on again, then check \"Keep running\" below so it doesn't happen again."
+            AccessibilityState.OFF -> "Tap to turn on in settings"
         }
 
         modelContainer.visibility = if (useLocal) View.VISIBLE else View.GONE
@@ -500,7 +500,7 @@ class MainActivity : SettingsScreen() {
         }
         statusTitle = TextView(this).apply {
             setTextAppearance(MR.style.TextAppearance_Material3_TitleLarge)
-            text = "Checking..."
+            text = "Checking…"
         }
         statusSubtitle = TextView(this).apply {
             setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)

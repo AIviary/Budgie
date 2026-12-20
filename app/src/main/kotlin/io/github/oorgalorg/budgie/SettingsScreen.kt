@@ -560,7 +560,7 @@ abstract class SettingsScreen : AppCompatActivity() {
                     status.visibility = View.GONE
                     applyFilter()
                 } else {
-                    status.text = "Could not load model list (${error ?: "empty"}). Enter a model ID."
+                    status.text = "Couldn't load the model list (${error ?: "empty"}). Enter a model ID."
                 }
             }
         }
@@ -609,7 +609,7 @@ abstract class SettingsScreen : AppCompatActivity() {
             val sub = row.subtitle()
             onRefresh {
                 sub.visibility = View.VISIBLE
-                sub.text = if (step.status(this@SettingsScreen) == BackgroundSettings.Status.DONE) "✓ Done" else step.howTo
+                sub.text = if (step.status(this@SettingsScreen) == BackgroundSettings.Status.DONE) "Done" else step.howTo
             }
             addView(row)
         }

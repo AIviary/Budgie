@@ -86,7 +86,7 @@ object BackgroundSettings {
             Vendor.XIAOMI -> {
                 add(Step(
                     "Allow Autostart",
-                    "Turn on Autostart for Budgie. Without it the system won't restart the service after clearing recent apps",
+                    "Turn on Autostart for Budgie. Without it the system won't restart the service after clearing recent apps.",
                     listOf(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
                     status = ::xiaomiAutostart,
                 ))
@@ -105,7 +105,7 @@ object BackgroundSettings {
                 add(batteryStep("Battery: Unrestricted", "Tap Battery and choose \"Unrestricted\""))
                 add(Step(
                     "Never sleeping apps",
-                    "Background usage limits → Never sleeping apps → + → Budgie. Also make sure it isn't under Sleeping or Deep sleeping apps",
+                    "Background usage limits → Never sleeping apps → + → Budgie. Also make sure it isn't under Sleeping or Deep sleeping apps.",
                     listOf(
                         ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity"),
                         ComponentName("com.samsung.android.sm", "com.samsung.android.sm.battery.ui.BatteryActivity"),

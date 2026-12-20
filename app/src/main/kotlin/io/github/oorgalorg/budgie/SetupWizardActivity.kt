@@ -284,7 +284,7 @@ class SetupWizardActivity : SettingsScreen() {
         val sub = status.subtitle()
         onRefresh {
             sub.visibility = View.VISIBLE
-            sub.text = if (hasPerm(Manifest.permission.RECORD_AUDIO)) "✓ Allowed" else "Tap to allow"
+            sub.text = if (hasPerm(Manifest.permission.RECORD_AUDIO)) "Allowed" else "Tap to allow"
         }
         addView(status)
     }
@@ -357,8 +357,8 @@ class SetupWizardActivity : SettingsScreen() {
                     progress.progress = (download.progress * 100).toInt()
                     "Downloading: ${(download.progress * 100).toInt()}%"
                 }
-                download is DownloadState.Extracting -> { progress.isIndeterminate = true; "Installing..." }
-                ModelDownloader.isInstalled(this, model) -> "✓ Installed · ${model.languages}"
+                download is DownloadState.Extracting -> { progress.isIndeterminate = true; "Installing…" }
+                ModelDownloader.isInstalled(this, model) -> "Installed · ${model.languages}"
                 else -> "${model.sizeMb} MB · ${model.languages}"
             }
         }
@@ -451,7 +451,7 @@ class SetupWizardActivity : SettingsScreen() {
         val sub = open.subtitle()
         onRefresh {
             sub.visibility = View.VISIBLE
-            sub.text = if (WhisperAccessibilityService.instance != null) "✓ Budgie is enabled"
+            sub.text = if (WhisperAccessibilityService.instance != null) "On"
                 else "Opens the accessibility settings: find \"Budgie\" under installed apps and turn it on"
         }
         addView(open)
@@ -497,7 +497,7 @@ class SetupWizardActivity : SettingsScreen() {
             setText(restoredAddress ?: prefs().getString(CUSTOM_BASE_URL_PREF, ""))
         }.also { addView(it, fieldParams()) }.input else null
         keyInput = textField(when {
-            target.apiKey.isNotBlank() -> "Key saved. Paste a new one to replace it"
+            target.apiKey.isNotBlank() -> "Key saved: paste a new one to replace it"
             target.provider == CloudProvider.CUSTOM -> "API key (optional)"
             else -> "${target.provider.label} API key"
         }) {

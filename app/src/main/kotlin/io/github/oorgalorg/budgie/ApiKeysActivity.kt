@@ -29,8 +29,8 @@ class ApiKeysActivity : SettingsScreen() {
             ))
             addView(keyRow(CloudProvider.GEMINI, "Gemini API key"))
             addView(note(
-                "The Gemini key is for AI cleanup and translation with Google Gemini; it does not transcribe. " +
-                    "Create a key in Google AI Studio (aistudio.google.com)."
+                "The Gemini key is for AI cleanup and translation with Google Gemini; it doesn't transcribe. " +
+                    "Create one in Google AI Studio (aistudio.google.com)."
             ))
 
             addView(sectionHeader("Custom server"))
@@ -82,9 +82,9 @@ class ApiKeysActivity : SettingsScreen() {
 
     private fun maskedKey(provider: CloudProvider): String {
         val key = prefs().getString(provider.keyPref, "") ?: ""
-        return if (key.isBlank()) "Tap to set"
-               else if (key.length > 7) "...${key.takeLast(4)}"
-               else "...***"
+        return if (key.isBlank()) "Not set"
+               else if (key.length > 7) "…${key.takeLast(4)}"
+               else "…***"
     }
 
     /**
@@ -93,7 +93,7 @@ class ApiKeysActivity : SettingsScreen() {
      */
     private fun promptApiKey(provider: CloudProvider) {
         val saved = prefs().getString(provider.keyPref, "").orEmpty()
-        val field = textField(if (saved.isBlank()) "Paste your API key" else "Saved key ${maskedKey(provider)} — leave empty to keep") {
+        val field = textField(if (saved.isBlank()) "Paste your API key" else "Saved key ${maskedKey(provider)}: leave empty to keep it") {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             typeface = Typeface.DEFAULT // a password field would otherwise switch to monospace
             imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING

@@ -2087,13 +2087,13 @@ class WhisperAccessibilityService : AccessibilityService() {
         when (payload) {
             is RetryPayload.Text -> {
                 enter(Dictation.Transcribing(sessionId, payload), sessionId)
-                showFeedback("Retrying...", 1200)
+                showFeedback("Retrying…", 1200)
                 // The stored text already went through the vocabulary.
                 handleTranscriptionResult(payload.text, vocabularyApplied = true, sessionId = sessionId)
             }
             is RetryPayload.Audio -> {
                 enter(Dictation.Transcribing(sessionId, payload), sessionId)
-                showFeedback("Retrying...", 1200)
+                showFeedback("Retrying…", 1200)
                 // No trimming on retry: if the VAD found no speech, the user wants the raw audio tried.
                 worker(payload.pcm, sessionId) { transcribe(payload.pcm, trim = false, sessionId = sessionId) }
             }
@@ -2136,7 +2136,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (!isSessionActive(sessionId)) return
 
         if (useWhisper) {
-            showFeedback("Translating with Whisper...", 1500)
+            showFeedback("Translating with Whisper…", 1500)
             submitModelTask { translateWithWhisper(pcm, samples, sessionId) }
             return
         }
@@ -2151,7 +2151,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
         ensureModelLoaded()
-        if (localTranscriber == null && isSessionActive(sessionId)) showFeedback("Loading model...", 1500)
+        if (localTranscriber == null && isSessionActive(sessionId)) showFeedback("Loading model…", 1500)
         // Queued behind any load, so it runs as soon as the model is ready.
         submitModelTask { transcribeLocal(pcm, samples, sessionId) }
     }
@@ -2170,7 +2170,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (!isSessionActive(sessionId)) return
         try {
             val text = synchronized(transcriberLock) {
-                val transcriber = localTranscriber ?: return fail(pcm, "Could not load the local model", sessionId)
+                val transcriber = localTranscriber ?: return fail(pcm, "Couldn't load the local model", sessionId)
                 pinnedDecode {
                     val t0 = SystemClock.elapsedRealtime()
                     transcriber.transcribe(samples, Audio.SAMPLE_RATE).also {
@@ -2229,7 +2229,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                     throw t
                 } ?: run {
                     CpuPin.clear()
-                    return fail(pcm, "Could not load Whisper for translation", sessionId)
+                    return fail(pcm, "Couldn't load Whisper for translation", sessionId)
                 }
                 CpuPin.afterLoad(cluster)
                 try {
@@ -2358,7 +2358,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
         if (!target.isConfigured) {
-            deliver(text, sessionId, feedback = "AI cleanup is not set up (provider or API key). Raw text used.")
+            deliver(text, sessionId, feedback = "AI cleanup is not set up (provider or API key). Raw text inserted.")
             return
         }
 
@@ -2564,12 +2564,12 @@ class WhisperAccessibilityService : AccessibilityService() {
         val message = when (method) {
             InsertResult.COMMITTED, InsertResult.SET_TEXT -> feedback
             InsertResult.PASTED -> feedback ?: "Pasted (also on the clipboard)"
-            InsertResult.OTHER_APP -> "You switched apps — copied to clipboard"
-            InsertResult.NO_FIELD -> "No text field focused — copied to clipboard"
+            InsertResult.OTHER_APP -> "You switched apps: copied to the clipboard"
+            InsertResult.NO_FIELD -> "No text field focused: copied to the clipboard"
             InsertResult.PASSWORD -> "Not typed into a password field"
-            InsertResult.FIELD_CHANGED -> "You switched to another field — copied to clipboard"
-            InsertResult.UNCONFIRMED -> "Couldn't confirm the text went in — also copied to clipboard"
-            InsertResult.FAILED -> "Could not insert — copied to clipboard"
+            InsertResult.FIELD_CHANGED -> "You switched to another field: copied to the clipboard"
+            InsertResult.UNCONFIRMED -> "Couldn't confirm the text went in: also copied to the clipboard"
+            InsertResult.FAILED -> "Couldn't insert: copied to the clipboard"
         }
         message?.let { showFeedback(it, if (method.inserted && feedback == null) 2000 else 3500) }
     }

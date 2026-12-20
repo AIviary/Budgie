@@ -63,7 +63,7 @@ class DownloadService : Service() {
         /** Renew the wake lock at most this often while progress comes in. */
         private const val WAKE_LOCK_RENEW_MS = 60 * 1000L
 
-        private const val CANT_START = "Downloads can't start right now. Try again later"
+        private const val CANT_START = "Downloads can't start right now. Try again later."
 
         /**
          * Start downloading [model]. Returns false only if it is already downloading. When Android

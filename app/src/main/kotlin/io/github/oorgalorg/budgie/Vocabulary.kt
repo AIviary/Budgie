@@ -88,10 +88,10 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
         ): String? {
             val spelling = term.trim()
             if (spelling.isEmpty()) return "Enter the correct spelling"
-            if ('=' in spelling) return "The correct spelling cannot contain ="
-            if (',' in spelling) return "The correct spelling cannot contain a comma"
+            if ('=' in spelling) return "The correct spelling can't contain ="
+            if (',' in spelling) return "The correct spelling can't contain a comma"
             // A line starting with # is a comment: the word would vanish from the list.
-            if (spelling.startsWith("#")) return "The correct spelling cannot start with #"
+            if (spelling.startsWith("#")) return "The correct spelling can't start with #"
             if (editingIndex == null && existing.size >= MAX_ENTRIES) {
                 return "At most $MAX_ENTRIES words fit in the vocabulary"
             }
@@ -104,7 +104,7 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
             for (raw in heard) {
                 val heardSpelling = raw.trim()
                 if (heardSpelling.isEmpty()) continue
-                if (',' in heardSpelling) return "A heard spelling cannot contain a comma"
+                if (',' in heardSpelling) return "A heard spelling can't contain a comma"
                 // The same key the replacement uses: "a  b" and "a b" are one heard spelling.
                 if (!seen.add(key(heardSpelling))) return "Each heard spelling can appear only once"
             }

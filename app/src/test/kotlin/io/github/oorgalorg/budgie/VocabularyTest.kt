@@ -100,7 +100,7 @@ class VocabularyTest {
     @Test fun `editor rejects a blank or duplicate term and a repeated heard spelling`() {
         val existing = listOf(VocabularyEntry("Claude Code", listOf("cloud code")))
         assertEquals("Enter the correct spelling", Vocabulary.editorError(existing, null, "  ", emptyList()))
-        assertEquals("The correct spelling cannot start with #", Vocabulary.editorError(existing, null, "#general", emptyList()))
+        assertEquals("The correct spelling can't start with #", Vocabulary.editorError(existing, null, "#general", emptyList()))
         assertEquals(
             "That spelling is already in the list",
             Vocabulary.editorError(existing, null, "claude code", emptyList())
@@ -111,7 +111,7 @@ class VocabularyTest {
             Vocabulary.editorError(existing, null, "Budgie", listOf("budgy", "Budgy"))
         )
         assertEquals(
-            "A heard spelling cannot contain a comma",
+            "A heard spelling can't contain a comma",
             Vocabulary.editorError(existing, null, "Budgie", listOf("budgy, bird"))
         )
         assertEquals(

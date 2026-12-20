@@ -409,7 +409,7 @@ object ModelDownloader {
     private fun moveIntoPlace(source: File, target: File) {
         target.parentFile?.mkdirs()
         target.deleteRecursively()
-        if (!source.renameTo(target)) throw IOException("Could not move model into place")
+        if (!source.renameTo(target)) throw IOException("Couldn't move the model into place")
     }
 
     /** Download [url] to [dest], reporting (bytes so far, content length). Returns the SHA-256 hex of the body. */

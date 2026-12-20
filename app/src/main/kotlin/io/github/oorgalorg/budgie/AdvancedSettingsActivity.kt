@@ -86,7 +86,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
                 "Large models use several hundred MB while loaded, which makes Android more likely to stop " +
                     "the service. Once freed, the model loads again while you speak; the first dictation " +
                     "after a pause can take a few seconds longer. Sleep time counts. Budgie frees the model " +
-                    "when the phone next wakes, and it does not wake the phone for this."
+                    "when the phone next wakes, and it doesn't wake the phone for this."
             ))
             addView(switchRow(
                 "Free the model when the screen turns off",
@@ -95,13 +95,13 @@ class AdvancedSettingsActivity : SettingsScreen() {
             ))
             addView(switchRow(
                 "Load the model at the first dictation",
-                "Saves memory after the phone starts until you first dictate; that dictation takes a few seconds longer.",
+                "Saves memory after the phone starts until you first dictate; that dictation takes a few seconds longer",
                 Prefs.LAZY_MODEL_LOAD, { lazyModelLoad() }, R.drawable.ic_sym_rocket_launch
             ))
 
             val liveRow = switchRow(
                 "Transcribe while you speak",
-                "Each part is transcribed after a pause while you keep talking, so the text is ready sooner. Needs \"Trim silence\"",
+                "Each part is transcribed after a pause while you keep talking, so the text is ready sooner. Needs \"Trim silence\".",
                 Prefs.LIVE_TRANSCRIPTION, { liveTranscription() }, R.drawable.ic_sym_speed
             )
             // Without "Trim silence" it does nothing: greyed out, and it can't be switched.
