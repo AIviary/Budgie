@@ -48,7 +48,9 @@ class PackageReplacedReceiver : BroadcastReceiver() {
         )
         val open = PendingIntent.getActivity(
             context,
-            0,
+            // Not 0: the Quick Settings tile's PendingIntent has an equal Intent (extras don't
+            // count), and with the same request code its update would drop the extra below.
+            UpdateNotice.REQUEST_CODE,
             Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra(UpdateNotice.EXTRA_OPEN_DISCLOSURE, true),
