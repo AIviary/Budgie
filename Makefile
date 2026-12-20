@@ -24,9 +24,10 @@ endif
 ADB := $(if $(ANDROID_HOME),$(ANDROID_HOME)/platform-tools/adb,adb)
 
 # Desktop JNI build of the same sherpa-onnx version, for the integration test.
-SHERPA_LINUX_JNI := build/sherpa-onnx-v$(SHERPA_VERSION)-linux-x64-jni/lib
+SHERPA_LINUX_NAME := sherpa-onnx-v$(SHERPA_VERSION)-linux-x64-jni
+SHERPA_LINUX_JNI  := build/$(SHERPA_LINUX_NAME)/lib
 
-.PHONY: build test integration-test install adb-install push-model jni-libs clean
+.PHONY: build test integration-test install adb-install push-model clean
 
 ## Build the app. Gradle extracts ONNX Runtime 1.28.0 from Maven Central.
 build:
@@ -38,18 +39,25 @@ test:
 
 ## Load every catalog model through the real JNI and transcribe a WAV (Linux x64).
 ## Usage: make integration-test MODELS=/dir/with/one/subdir/per/model WAV=/path/en.wav [WAV_DE=/path/de.wav]
-integration-test: $(SHERPA_LINUX_JNI)
+integration-test:
 	@test -n "$(MODELS)" -a -n "$(WAV)" || (echo "Usage: make integration-test MODELS=... WAV=..." && exit 1)
+	@# Not a prerequisite, so that the usage check above comes before the download.
+	@$(MAKE) --no-print-directory $(SHERPA_LINUX_JNI)
 	set -o pipefail; SHERPA_JNI_DIR=$(abspath $(SHERPA_LINUX_JNI)) LD_LIBRARY_PATH=$(abspath $(SHERPA_LINUX_JNI)) \
-	PHONE_WHISPER_MODELS_DIR=$(abspath $(MODELS)) PHONE_WHISPER_TEST_WAV=$(abspath $(WAV)) \
-	$(if $(WAV_DE),PHONE_WHISPER_TEST_WAV_DE=$(abspath $(WAV_DE))) \
+	BUDGIE_MODELS_DIR=$(abspath $(MODELS)) BUDGIE_TEST_WAV=$(abspath $(WAV)) \
+	$(if $(WAV_DE),BUDGIE_TEST_WAV_DE=$(abspath $(WAV_DE))) \
 	./gradlew testDebugUnitTest --tests '*LocalTranscriberIntegrationTest*' --rerun -i | grep -E '^ *(Parakeet|Whisper|Moonshine|Trimmed)|BUILD|FAIL|Assertion'
 
+# Unpacked into a temporary folder and renamed when complete, so an interrupted run is repeated.
 $(SHERPA_LINUX_JNI):
 	mkdir -p build
-	curl -fSL -o build/linux-jni.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v$(SHERPA_VERSION)/sherpa-onnx-v$(SHERPA_VERSION)-linux-x64-jni.tar.bz2
-	echo "$(SHERPA_LINUX_SHA256)  build/linux-jni.tar.bz2" | shasum -a 256 -c -
-	tar xjf build/linux-jni.tar.bz2 -C build
+	curl -fSL -o build/linux-jni.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v$(SHERPA_VERSION)/$(SHERPA_LINUX_NAME).tar.bz2
+	echo "$(SHERPA_LINUX_SHA256)  build/linux-jni.tar.bz2" | sha256sum -c -
+	rm -rf build/linux-jni.tmp build/$(SHERPA_LINUX_NAME)
+	mkdir build/linux-jni.tmp
+	tar xjf build/linux-jni.tar.bz2 -C build/linux-jni.tmp
+	mv build/linux-jni.tmp/$(SHERPA_LINUX_NAME) build/$(SHERPA_LINUX_NAME)
+	rmdir build/linux-jni.tmp
 
 install: build
 	scp -P $(SSH_PORT) $(APK) $(PHONE_HOST):~/storage/downloads/budgie.apk
@@ -59,21 +67,31 @@ install: build
 adb-install: build
 	$(ADB) install -r $(APK)
 
-## Alias kept for scripts that called the old native-library target.
-jni-libs: build
-
 ## Push a model to the phone's internal storage (usage: make push-model MODEL=/path/to/model-dir)
+# MODEL without a trailing slash, and the folder name the phone gets.
+MODEL_DIR  := $(patsubst %/,%,$(MODEL))
+MODEL_NAME := $(notdir $(MODEL_DIR))
+
 push-model:
-	@test -n "$(MODEL)" || (echo "Usage: make push-model MODEL=/path/to/model-dir" && exit 1)
-	$(ADB) push $(MODEL)/ /data/local/tmp/$(notdir $(MODEL))/
-	$(ADB) shell "run-as io.github.oorgalorg.budgie mkdir -p files/models/$(notdir $(MODEL))"
-	@for f in $$(ls $(MODEL)/*.onnx $(MODEL)/*.ort $(MODEL)/*.txt 2>/dev/null); do \
-		echo "  copying $$(basename $$f)..."; \
-		$(ADB) shell "run-as io.github.oorgalorg.budgie cp /data/local/tmp/$(notdir $(MODEL))/$$(basename $$f) files/models/$(notdir $(MODEL))/$$(basename $$f)"; \
-	done
-	@# Marks the folder complete, as an install from the app does.
-	$(ADB) shell "run-as io.github.oorgalorg.budgie touch files/models/$(notdir $(MODEL))/.installed"
-	@echo "Model pushed: $(notdir $(MODEL))"
+	@test -n "$(MODEL_NAME)" -a "$(MODEL_NAME)" != "." -a "$(MODEL_NAME)" != ".." \
+		|| (echo "Usage: make push-model MODEL=/path/to/model-dir" && exit 1)
+	@# One shell, so the copy in /data/local/tmp is deleted however the recipe ends. It is also
+	@# deleted first: adb push into a folder that exists would nest the model one level deeper.
+	@# The last step marks the folder complete, as an install from the app does.
+	@set -e; tmp='/data/local/tmp/$(MODEL_NAME)'; dest='files/models/$(MODEL_NAME)'; \
+	trap '$(ADB) shell "rm -rf \"$$tmp\""' EXIT; \
+	$(ADB) shell "rm -rf \"$$tmp\""; \
+	$(ADB) push '$(MODEL_DIR)/' "$$tmp/"; \
+	$(ADB) shell "run-as io.github.oorgalorg.budgie mkdir -p \"$$dest\""; \
+	for f in '$(MODEL_DIR)'/*.onnx '$(MODEL_DIR)'/*.ort '$(MODEL_DIR)'/*.txt; do \
+		[ -e "$$f" ] || continue; \
+		name=$$(basename "$$f"); \
+		echo "  copying $$name..."; \
+		$(ADB) shell "run-as io.github.oorgalorg.budgie cp \"$$tmp/$$name\" \"$$dest/$$name\"" < /dev/null; \
+	done; \
+	$(ADB) shell "run-as io.github.oorgalorg.budgie touch \"$$dest/.installed\""
+	@echo "Model pushed: $(MODEL_NAME)"
 
 clean:
 	./gradlew clean
+	rm -rf build app/.cxx
