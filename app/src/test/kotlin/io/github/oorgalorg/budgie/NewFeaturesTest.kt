@@ -83,7 +83,7 @@ class ErrorMessagesTest {
         assertEquals("API key rejected", ErrorMessages.cloud("Incorrect API key provided", 401))
         assertEquals("API key rejected", ErrorMessages.cloud("API key not valid. Please pass a valid API key.", null))
         assertEquals("Rate limited, try again shortly", ErrorMessages.cloud("x", 429))
-        assertEquals("Server error (503)", ErrorMessages.cloud("HTTP 503", 503))
+        assertEquals("Server error (502)", ErrorMessages.cloud("HTTP 502", 502))
         assertEquals("Request timed out", ErrorMessages.cloud("timeout", null))
         assertEquals("No connection", ErrorMessages.cloud("Unable to resolve host \"api.openai.com\"", null))
         assertEquals("Model not found: check the model setting", ErrorMessages.cloud("The model `foo` does not exist", 404))
