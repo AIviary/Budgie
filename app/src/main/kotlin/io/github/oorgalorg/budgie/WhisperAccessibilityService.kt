@@ -1622,7 +1622,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     /**
      * Holding the button starts a dictation with AI cleanup (unless cleanup is set to "never") and
      * opens the arc: sliding the thumb onto a language translates the dictation. When cleanup is
-     * Always, "off" skips cleanup for this dictation. "+" and the gear open the settings.
+     * Always, the crossed-out sparkle chip skips cleanup for this dictation. "+" and the gear open the settings.
      */
     private fun onLongPress() {
         when (dictation) {
@@ -1700,6 +1700,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         val skipCleanup = RadialMenu.skipCleanupOnArc(prefs().cleanupMode())
         arcChoices = RadialMenu.choices(languages, skipCleanup)
         menu.labels = arcChoices.map(RadialMenu::chipLabel)
+        menu.descriptions = arcChoices.map(RadialMenu::chipDescription)
+        menu.skipCleanupIndex = arcChoices.indexOf(ArcChoice.SkipCleanup)
         val bubble = layoutParams ?: return
         val safe = safeArea
         val cy = bubble.y + (BUTTON_WINDOW_DP * dp) / 2
@@ -1732,6 +1734,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         val wasVisible = menu?.isVisible == true
         menu?.animate()?.cancel()
         menu?.visibility = View.GONE
+        menu?.highlighted = -1
+        menu?.skipCleanupIndex = -1
+        menu?.descriptions = emptyList()
         detachWindow(menu)
         val choices = arcChoices
         arcChoices = emptyList()

@@ -25,7 +25,11 @@ class RadialMenuTest {
             ),
             choices,
         )
-        assertEquals(listOf("ES", "DE", "off", "+", "⚙"), choices.map(RadialMenu::chipLabel))
+        assertEquals(listOf("ES", "DE", "", "+", "⚙"), choices.map(RadialMenu::chipLabel))
+        assertEquals(
+            listOf("ES", "DE", "Skip AI cleanup", "Add language", "Settings"),
+            choices.map(RadialMenu::chipDescription),
+        )
     }
 
     @Test fun `Hold and Never keep the old arc without the skip chip`() {
