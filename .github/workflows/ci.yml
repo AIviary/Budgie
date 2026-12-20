@@ -39,8 +39,9 @@ jobs:
           # restores an exact match of the build files, and every release changes
           # app/build.gradle.kts, so it never restored anything.
           cache-disabled: true
-      # Dependencies, the Gradle distribution and the build cache. A new entry per commit; the
-      # newest one with the same build files is restored, else the newest one of any.
+      # Dependencies, the Gradle distribution and the build cache. Each push to main saves a new
+      # entry; the newest one with the same build files is restored, else the newest one of any.
+      # The key names the project's own build files: a "**" pattern would also walk the submodules.
       - name: Restore Gradle cache
         id: gradle-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -48,9 +49,9 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}-${{ github.sha }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}-${{ github.sha }}
           restore-keys: |
-            gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}-
+            gradle-${{ runner.os }}-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}-
             gradle-${{ runner.os }}-
       - name: Install Android platform, CMake, and NDK r27c
         run: |
@@ -79,16 +80,21 @@ jobs:
           RELEASE_KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEYSTORE_PASSWORD || '' }}
           RELEASE_KEY_ALIAS: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_ALIAS || '' }}
           RELEASE_KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_PASSWORD || '' }}
-          # About then shows 1.9.0-abc1234, so a sideloaded CI build names its commit.
-          BUDGIE_GIT_SHA: ${{ github.sha }}
+          # About then shows <version>-abc1234, so a sideloaded CI build names its commit. For a
+          # pull request that is the PR's head: github.sha is the temporary merge commit there,
+          # which is in no branch.
+          BUDGIE_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       # Upload the APKs unzipped. A zipped artifact keeps the artifact name, which has no
       # extension, so the download is a zip. archive: false uses the file name, so each
       # APK must carry .apk, the version and the commit.
       - name: Name APKs with version and commit
         id: apk
+        env:
+          # The same commit as BUDGIE_GIT_SHA above.
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           version=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
-          sha="${GITHUB_SHA:0:7}"
+          sha="${COMMIT_SHA:0:7}"
           mkdir -p "$RUNNER_TEMP/apk"
           debug="$RUNNER_TEMP/apk/budgie-${version}-debug-${sha}.apk"
           release="$RUNNER_TEMP/apk/budgie-${version}-release-${sha}.apk"
@@ -108,12 +114,14 @@ jobs:
           archive: false
           if-no-files-found: error
           retention-days: 7
+      # Only pushes to main save: an entry saved by a pull request can be restored by that pull
+      # request alone, and each one counts against the repository's cache quota.
       # Stop the daemon first, so it isn't writing to the cache while it is packed.
       - name: Stop Gradle daemon
-        if: steps.gradle-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && steps.gradle-cache.outputs.cache-hit != 'true'
         run: ./gradlew --stop
       - name: Save Gradle cache
-        if: steps.gradle-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && steps.gradle-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |

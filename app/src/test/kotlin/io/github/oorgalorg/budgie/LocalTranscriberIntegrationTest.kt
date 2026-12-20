@@ -11,15 +11,15 @@ import java.nio.ByteOrder
  * Loads every catalog model through [LocalTranscriber] and the sherpa-onnx JNI library and
  * transcribes a test recording. Skipped unless these are set (see CLAUDE.md):
  * - SHERPA_JNI_DIR: dir with the desktop libsherpa-onnx-jni.so of the same sherpa-onnx version
- * - PHONE_WHISPER_MODELS_DIR: dir with the models, one sub-dir per catalog `archive` name
- * - PHONE_WHISPER_TEST_WAV: 16-bit mono WAV of "Ask not what your country can do for you..."
- * - PHONE_WHISPER_TEST_WAV_DE (optional): the German test WAV of the Parakeet 0.6B archive
+ * - BUDGIE_MODELS_DIR: dir with the models, one sub-dir per catalog `archive` name
+ * - BUDGIE_TEST_WAV: 16-bit mono WAV of "Ask not what your country can do for you..."
+ * - BUDGIE_TEST_WAV_DE (optional): the German test WAV of the Parakeet 0.6B archive
  */
 class LocalTranscriberIntegrationTest {
 
     @Test fun `every catalog model loads and transcribes`() {
-        val modelsDir = System.getenv("PHONE_WHISPER_MODELS_DIR")?.let(::File)
-        val wav = System.getenv("PHONE_WHISPER_TEST_WAV")?.let(::File)
+        val modelsDir = System.getenv("BUDGIE_MODELS_DIR")?.let(::File)
+        val wav = System.getenv("BUDGIE_TEST_WAV")?.let(::File)
         assumeTrue(System.getenv("SHERPA_JNI_DIR") != null && modelsDir != null && wav != null)
 
         val (samples, sampleRate) = readWav(wav!!)
@@ -40,10 +40,10 @@ class LocalTranscriberIntegrationTest {
         }
     }
 
-    /** Optional PHONE_WHISPER_TEST_WAV_DE: "Alles hat ein Ende, nur die Wurst hat zwei." */
+    /** Optional BUDGIE_TEST_WAV_DE: "Alles hat ein Ende, nur die Wurst hat zwei." */
     @Test fun `multilingual models transcribe German as German`() {
-        val modelsDir = System.getenv("PHONE_WHISPER_MODELS_DIR")?.let(::File)
-        val wav = System.getenv("PHONE_WHISPER_TEST_WAV_DE")?.let(::File)
+        val modelsDir = System.getenv("BUDGIE_MODELS_DIR")?.let(::File)
+        val wav = System.getenv("BUDGIE_TEST_WAV_DE")?.let(::File)
         assumeTrue(System.getenv("SHERPA_JNI_DIR") != null && modelsDir != null && wav != null)
 
         val (samples, sampleRate) = readWav(wav!!)
@@ -65,8 +65,8 @@ class LocalTranscriberIntegrationTest {
 
     /** Whisper switches to translating per call and back, without reloading. */
     @Test fun `multilingual Whisper translates German into English and switches back`() {
-        val modelsDir = System.getenv("PHONE_WHISPER_MODELS_DIR")?.let(::File)
-        val wav = System.getenv("PHONE_WHISPER_TEST_WAV_DE")?.let(::File)
+        val modelsDir = System.getenv("BUDGIE_MODELS_DIR")?.let(::File)
+        val wav = System.getenv("BUDGIE_TEST_WAV_DE")?.let(::File)
         assumeTrue(System.getenv("SHERPA_JNI_DIR") != null && modelsDir != null && wav != null)
 
         val (samples, sampleRate) = readWav(wav!!)
@@ -89,11 +89,11 @@ class LocalTranscriberIntegrationTest {
     /**
      * Whisper reads at most 30 s at a time and sherpa-onnx drops the rest: about 70 s of speech
      * must come through whole, with the recording's end. Runs the Whisper models that are in
-     * PHONE_WHISPER_MODELS_DIR.
+     * BUDGIE_MODELS_DIR.
      */
     @Test fun `Whisper transcribes recordings longer than 30 seconds`() {
-        val modelsDir = System.getenv("PHONE_WHISPER_MODELS_DIR")?.let(::File)
-        val wav = System.getenv("PHONE_WHISPER_TEST_WAV")?.let(::File)
+        val modelsDir = System.getenv("BUDGIE_MODELS_DIR")?.let(::File)
+        val wav = System.getenv("BUDGIE_TEST_WAV")?.let(::File)
         assumeTrue(System.getenv("SHERPA_JNI_DIR") != null && modelsDir != null && wav != null)
 
         val (raw, rate) = readWav(wav!!)
@@ -120,8 +120,8 @@ class LocalTranscriberIntegrationTest {
 
     /** Speech, pause, speech, pause, speech: parts go out at the pauses while audio is still fed. */
     @Test fun `live segmenter transcribes in parts at pauses`() {
-        val modelsDir = System.getenv("PHONE_WHISPER_MODELS_DIR")?.let(::File)
-        val wav = System.getenv("PHONE_WHISPER_TEST_WAV")?.let(::File)
+        val modelsDir = System.getenv("BUDGIE_MODELS_DIR")?.let(::File)
+        val wav = System.getenv("BUDGIE_TEST_WAV")?.let(::File)
         assumeTrue(System.getenv("SHERPA_JNI_DIR") != null && modelsDir != null && wav != null)
 
         val (raw, rate) = readWav(wav!!)
@@ -161,8 +161,8 @@ class LocalTranscriberIntegrationTest {
     }
 
     @Test fun `silence trimmer cuts pauses and keeps the speech`() {
-        val modelsDir = System.getenv("PHONE_WHISPER_MODELS_DIR")?.let(::File)
-        val wav = System.getenv("PHONE_WHISPER_TEST_WAV")?.let(::File)
+        val modelsDir = System.getenv("BUDGIE_MODELS_DIR")?.let(::File)
+        val wav = System.getenv("BUDGIE_TEST_WAV")?.let(::File)
         assumeTrue(System.getenv("SHERPA_JNI_DIR") != null && modelsDir != null && wav != null)
 
         val (raw, rate) = readWav(wav!!)

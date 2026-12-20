@@ -1,8 +1,8 @@
 # F-Droid release checks
 
-This file describes how to tag the next Budgie release from a clean tree, and how to verify the published APK against a rebuild. It does not submit the app to F-Droid.
+This file describes how to prepare and tag the next Budgie release from a clean tree, and how to verify the published APK against a rebuild. It does not submit the app to F-Droid.
 
-The current tree is `versionName` 1.10.0 and `versionCode` 37. Do not bump those values in this document. Do not create a tag from this file.
+The version of a tree is `versionName` and `versionCode` in `app/build.gradle.kts`.
 
 ## Clone
 
@@ -21,10 +21,10 @@ git submodule update --init --recursive
 
 `git submodule status` must list nine paths. Each line must start with a space. A leading `-` means the submodule is missing. A leading `+` means the checkout is not the pinned commit.
 
-The pins on this setup are:
+The pins are:
 
 - `third_party/sherpa-onnx` at `11afbd0` (v1.13.8)
-- the other eight FetchContent libraries at the commits in `.gitmodules` and the git index
+- the other eight FetchContent libraries at the commits in the git index (`git submodule status` prints them)
 
 ONNX Runtime comes from Maven Central as `com.microsoft.onnxruntime:onnxruntime-android:1.28.0`. F-Droid allows prebuilt FLOSS libraries from Maven Central. The build extracts that AAR and copies `libonnxruntime.so` once. It does not build ONNX Runtime from source. The native build needs NDK `27.2.12479018` (r27c), CMake 3.22.1 exactly (pinned in `app/build.gradle.kts`), JDK 17, and Android platform 37.
 
@@ -44,17 +44,45 @@ Rules:
 4. Keep `short_description.txt` at most 80 characters and `full_description.txt` at most 4000 characters.
 5. Keep `images/icon.png` at 512×512. Keep phone screenshots in `images/phoneScreenshots/`.
 
-Example for the current release (`versionCode` 37):
+Example for `versionCode` 37:
 
 ```text
 fastlane/metadata/android/en-US/changelogs/37.txt
 ```
 
-The next release must use the next `versionCode`. Add `changelogs/<that-code>.txt` in the same commit that bumps `versionCode`.
+Each release uses the next `versionCode`. Add `changelogs/<that-code>.txt` in the same commit that bumps `versionCode`. The release workflow fails when the file is missing or longer than 500 characters.
 
-## Tag the next release from a clean tree
+## Prepare the release commit
 
-Do these steps only after the release commit is on `main`. Do not tag a dirty tree. Do not tag a commit that lacks the submodules.
+The release commit holds the version bump, the changelog and the Fastlane file. Make it on `main`, or on a branch that is merged before the tag.
+
+1. Start from the current `main` with its submodules.
+
+```bash
+git checkout main
+git pull origin main
+git submodule update --init --recursive
+```
+
+2. Bump `versionCode` and `versionName` in `app/build.gradle.kts`. The tag name will be `v` plus the new `versionName`. `.github/workflows/release.yml` refuses a tag that does not match.
+
+3. Rename the `## Unreleased` section in `CHANGELOG.md` to `## <versionName> – <date>`. Keep user-visible changes only. The release workflow takes the release notes from that section and fails when a release tag has none.
+
+4. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` for the new `versionCode`.
+
+5. Run the unit tests and the release build.
+
+```bash
+./gradlew testDebugUnitTest assembleRelease
+```
+
+On a machine with `make`, `make test` runs the same unit tests.
+
+6. Commit the version bump, the changelog and the Fastlane file, and get that commit onto `main` (push it, or merge its pull request).
+
+## Tag from a clean tree
+
+Tag only when the release commit is on `main`. Do not tag a dirty tree or a checkout that lacks the submodules.
 
 1. Check out `main` and update the submodules.
 
@@ -64,40 +92,24 @@ git pull origin main
 git submodule update --init --recursive
 ```
 
-2. Confirm that the tree is clean.
+2. Confirm that the tree is clean and that `HEAD` is the release commit.
 
 ```bash
 git status --porcelain
 git submodule status
+git log -1 --oneline
 ```
 
 `git status --porcelain` must print nothing. Each `git submodule status` line must start with a space.
 
-3. Bump `versionCode` and `versionName` in `app/build.gradle.kts`. The tag name must be `v` plus the new `versionName`. `.github/workflows/release.yml` refuses a tag that does not match.
-
-4. Rename the `## Unreleased` section in `CHANGELOG.md` to `## <versionName> – <date>`. Add user-visible changes only.
-
-5. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` for the new `versionCode`.
-
-6. Run the unit tests and the release build from that clean tree.
-
-```bash
-./gradlew testDebugUnitTest assembleRelease
-```
-
-On a machine with `make`, `make test` runs the same unit tests.
-
-7. Commit the version bump, the changelog, and the Fastlane file.
-
-8. Create an annotated tag that matches `versionName`, then push the commit and the tag.
+3. Create an annotated tag that matches `versionName`, then push the tag.
 
 ```bash
 git tag -a v<versionName> -m "Budgie <versionName>"
-git push origin main
 git push origin v<versionName>
 ```
 
-The release workflow builds the signed APK, checks that the tag matches `versionName`, and attaches `budgie-v<versionName>.apk` to the GitHub release. Keep the existing release signing key and the `RELEASE_*` secrets. Do not change APK signing or alignment in this process.
+The release workflow checks that the tag matches `versionName`, builds the signed APK and attaches `budgie-v<versionName>.apk` to the GitHub release. Every release is signed with the same key (the `RELEASE_*` secrets), so it installs over the previous one. Changes to APK signing or alignment are not part of a release: they affect the comparison with the F-Droid rebuild, so make them as a change of their own and repeat the checks below.
 
 ## Verify two local release builds
 
@@ -154,6 +166,6 @@ apksigcopier compare budgie-v<versionName>.apk app/build/outputs/apk/release/app
 
 `apksigcopier compare` needs `apksigner` from the Android SDK build-tools. A match means the APK contents are the same. The signatures may differ.
 
-If the compare fails, run `diffoscope` on the two APKs and inspect native libraries, `vcsInfo`, and ZIP metadata. Stop and report before you change signing or alignment.
+If the compare fails, run `diffoscope` on the two APKs and inspect native libraries, `vcsInfo`, and ZIP metadata. Find the cause there before you change signing or alignment.
 
-A local rebuild on this machine does not replace the F-Droid build. F-Droid uses its own recipe, `Binaries` URL, and `AllowedAPKSigningKeys` value after the app is submitted. This repository does not submit that recipe.
+A local rebuild does not replace the F-Droid build. F-Droid uses its own recipe, `Binaries` URL, and `AllowedAPKSigningKeys` value after the app is submitted. This repository does not submit that recipe.

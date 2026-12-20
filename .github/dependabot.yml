@@ -1,0 +1,21 @@
+# Weekly update PRs for the GitHub Actions (pinned to commits in the workflows) and the Gradle
+# dependencies. Minor and patch updates come as one PR per ecosystem; a major update gets its own.
+# The sherpa-onnx submodules and the ONNX Runtime AAR version are bumped by hand (see CLAUDE.md).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      gradle-minor-patch:
+        update-types: [minor, patch]

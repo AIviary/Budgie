@@ -82,6 +82,9 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // META-INF/version-control-info.textproto (the git revision). AGP's default for
+            // release builds, set here because the reproducible build counts on it.
+            vcsInfo { include = true }
         }
     }
 
@@ -103,7 +106,6 @@ android {
 
     testOptions {
         unitTests {
-            isIncludeAndroidResources = true
             // android.util.Log etc. return defaults instead of throwing in JVM tests.
             isReturnDefaultValues = true
             // Opt-in JNI integration test, see LocalTranscriberIntegrationTest.
@@ -144,7 +146,8 @@ dependencies {
 }
 
 // Unpack the Maven AAR before CMake runs. sherpa-onnx links against these files.
-val extractOnnxRuntime = tasks.register<Copy>("extractOnnxRuntime") {
+// Sync, not Copy: headers that a new ONNX Runtime version dropped don't stay behind.
+val extractOnnxRuntime = tasks.register<Sync>("extractOnnxRuntime") {
     group = "build"
     description = "Unpack ONNX Runtime headers and arm64-v8a libonnxruntime.so from the Maven AAR."
     from(onnxRuntimeAar.elements.map { artifacts ->
@@ -162,6 +165,6 @@ tasks.matching { it.name.startsWith("configureCMake") || it.name.startsWith("bui
 // Baseline profiles are compiled from profiling annotations and dex content.
 // Disabling them removes assets/dexopt/baseline.prof[m] from the APK.
 // They are non-essential for correctness and can vary between build environments.
-tasks.whenTaskAdded {
+tasks.configureEach {
     if (name.contains("ArtProfile", ignoreCase = true)) enabled = false
 }
