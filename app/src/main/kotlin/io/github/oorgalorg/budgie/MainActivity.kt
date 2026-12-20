@@ -73,7 +73,7 @@ class MainActivity : SettingsScreen() {
             addView(audioRow)
 
             val accRow = settingsRow("Accessibility service", "Checking...", icon = R.drawable.ic_sym_accessibility_new) {
-                AccessibilityDisclosure.open(this@MainActivity)
+                openDisclosure()
             }
             accRowSub = accRow.subtitle()
             addView(accRow)
@@ -182,7 +182,8 @@ class MainActivity : SettingsScreen() {
             })
         }
 
-        Thread { ModelDownloader.pruneInstalled(applicationContext) }.start()
+        // Once per opening of the screen, not again for every rotation.
+        if (savedInstanceState == null) Thread { ModelDownloader.pruneInstalled(applicationContext) }.start()
         // Not again after a rotation or when the system recreates the screen: that would ask for the
         // microphone twice, or start a second assistant on top of the first. On first run the
         // assistant asks for the microphone in its own step.
@@ -205,11 +206,20 @@ class MainActivity : SettingsScreen() {
     private fun openDisclosureIfAsked(intent: Intent) {
         if (!intent.getBooleanExtra(UpdateNotice.EXTRA_OPEN_DISCLOSURE, false)) return
         intent.removeExtra(UpdateNotice.EXTRA_OPEN_DISCLOSURE)
-        AccessibilityDisclosure.open(this)
+        openDisclosure()
     }
 
+    private fun openDisclosure() = AccessibilityDisclosure.open(this) { showDialog(it, DIALOG_DISCLOSURE) }
+
+    override fun reopenDialog(tag: String, args: Bundle) =
+        if (tag == DIALOG_DISCLOSURE) openDisclosure() else super.reopenDialog(tag, args)
+
+    /** The installed models [onResume] has just listed, for the [refresh] that follows it. */
+    private var resumeModels: List<String>? = null
+
     override fun onResume() {
-        ensureModelSelected()
+        resumeModels = LocalTranscriber.availableModels(this)
+        ensureModelSelected(installed = resumeModels!!)
         ModelDownloader.addListener(downloadListener)
         // The service often connects a moment after we return from the accessibility settings.
         WhisperAccessibilityService.onRunningChanged = { refresh() }
@@ -305,6 +315,7 @@ class MainActivity : SettingsScreen() {
     private fun modelSummary(model: Model) = "${model.quality} · ${model.sizeMb} MB\n${model.languages}"
 
     private fun onModelAction(model: Model) {
+        if (model.archive in deleting) return
         if (ModelDownloader.isInstalled(this, model)) {
             selectModel(model.archive)
             return
@@ -318,54 +329,76 @@ class MainActivity : SettingsScreen() {
             toast("${model.name} is already downloading")
             return
         }
+        ModelDownloader.selectWhenDone(model)
         refreshCard(model)
     }
 
     /** Download progress, also for downloads started before this screen was (re)created. */
     private fun onDownloadState(model: Model, state: DownloadState) {
         when (state) {
-            is DownloadState.Downloading, is DownloadState.Extracting, is DownloadState.Cancelled -> refreshCard(model)
-            is DownloadState.Done -> selectModel(model.archive)
-            is DownloadState.Error -> {
-                refreshCard(model)
-                modelRows[model.archive]?.subtitle?.text = "Error: ${state.message}"
-            }
+            // An error is shown from ModelDownloader.lastError, so a refresh doesn't wipe it.
+            is DownloadState.Downloading, is DownloadState.Extracting, is DownloadState.Cancelled,
+            is DownloadState.Error -> refreshCard(model)
+            // ModelDownloader has selected it by now if it was downloaded to be used.
+            is DownloadState.Done -> refresh()
         }
     }
 
     private fun confirmDelete(model: Model) {
-        MaterialAlertDialogBuilder(this)
+        showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("Delete ${model.name}?")
             .setMessage("Frees about ${model.sizeMb} MB. You can download it again later.")
-            .setPositiveButton("Delete") { _, _ ->
-                if (!ModelDownloader.delete(this, model)) {
-                    toast("Could not delete ${model.name}")
-                }
+            .setPositiveButton("Delete") { _, _ -> deleteModel(model) }
+            .setNegativeButton("Cancel", null)
+            .create())
+    }
+
+    /** Models whose files are being deleted; their rows ignore taps until that is done. */
+    private val deleting = mutableSetOf<String>()
+
+    /** Deleting several hundred MB takes a moment, so it runs off the main thread. */
+    private fun deleteModel(model: Model) {
+        if (!deleting.add(model.archive)) return
+        val context = applicationContext
+        Thread {
+            val deleted = ModelDownloader.delete(context, model)
+            runOnUiThread {
+                deleting -= model.archive
+                // The selection is put right even if the screen was closed meanwhile: the service
+                // must not keep a deleted model selected. Only the screen's own views need it alive.
                 if (prefs().modelName() == model.archive) {
                     prefs().edit { remove(Prefs.MODEL_NAME) }
                     ensureModelSelected(reload = false)
+                    // Reload once: frees the deleted model and loads the one picked instead, if any.
+                    WhisperAccessibilityService.instance?.reloadModel()
                 }
-                // Reload once either way: to free the deleted model, or to load the one picked instead.
-                WhisperAccessibilityService.instance?.reloadModel()
+                if (isDestroyed) return@runOnUiThread
+                if (!deleted) toast("Could not delete ${model.name}")
                 refresh()
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+        }.start()
     }
 
     /**
      * If the selected model is not installed (deleted, never chosen), select the first installed
      * one. Runs on resume and after a delete, not in [refresh], which runs after every change.
      */
-    private fun ensureModelSelected(reload: Boolean = true) {
-        val installed = LocalTranscriber.availableModels(this)
-        if (prefs().modelName() in installed) return
+    private fun ensureModelSelected(
+        reload: Boolean = true, installed: List<String> = LocalTranscriber.availableModels(this),
+    ) {
+        val selected = prefs().modelName()
+        if (selected in installed) return
+        // Still downloading: it is installed soon, and DownloadService loads it then.
+        if (MODEL_CATALOG.any { it.archive == selected && ModelDownloader.state(it) != null }) return
         val pick = MODEL_CATALOG.map { it.archive }.firstOrNull { it in installed } ?: installed.firstOrNull() ?: return
         prefs().edit { putString(Prefs.MODEL_NAME, pick) }
-        if (reload) WhisperAccessibilityService.instance?.reloadModel()
+        // Cloud mode keeps no model in memory.
+        if (reload && prefs().useLocal()) WhisperAccessibilityService.instance?.reloadModel()
     }
 
     private fun selectModel(archive: String) {
+        // Picked by hand: a download that finishes later doesn't take the selection away.
+        ModelDownloader.clearPendingSelection()
         // Already selected: loaded, or (after its download) reloaded by DownloadService.
         if (prefs().modelName() != archive) {
             prefs().edit { putString(Prefs.MODEL_NAME, archive) }
@@ -403,7 +436,9 @@ class MainActivity : SettingsScreen() {
             }
             else -> {
                 views.progress.visibility = View.GONE
-                views.subtitle.text = modelSummary(model)
+                // A failed download stays on the row until the model is downloaded again.
+                views.subtitle.text = ModelDownloader.lastError(model)?.takeIf { !installed }
+                    ?.let { "Error: $it" } ?: modelSummary(model)
             }
         }
     }
@@ -420,7 +455,8 @@ class MainActivity : SettingsScreen() {
         val usePostProcessing = cleanupMode == Prefs.CLEANUP_ALWAYS
         val transTarget = prefs().transcriptionTarget()
         val ppTarget = prefs().postProcessingTarget()
-        val installedModels = LocalTranscriber.availableModels(this)
+        val installedModels = resumeModels ?: LocalTranscriber.availableModels(this)
+        resumeModels = null
 
         audioRowSub.text = if (audio) "Granted" else "Tap to grant permission"
         accRowSub.text = when (acc) {
@@ -433,11 +469,12 @@ class MainActivity : SettingsScreen() {
 
         modelContainer.visibility = if (useLocal) View.VISIBLE else View.GONE
         cloudContainer.visibility = if (useLocal) View.GONE else View.VISIBLE
-        promptContainer.visibility = if (cleanupMode != Prefs.CLEANUP_NEVER) View.VISIBLE else View.GONE
+        // Translation uses the cleanup provider, model and prompt too, also with cleanup set to "Never".
+        val usesCleanupModel = cleanupMode != Prefs.CLEANUP_NEVER || prefs().translationLanguages().isNotEmpty()
+        promptContainer.visibility = if (usesCleanupModel) View.VISIBLE else View.GONE
 
         val missing = missingSetup(audio, acc, useLocal, installedModels.isNotEmpty(), transTarget, usePostProcessing, ppTarget)
-        val ready = missing.isEmpty()
-        showStatus(ready, missing)
+        showStatus(setupStatusLine(missing, acc))
 
         super.refresh()
     }
@@ -481,7 +518,9 @@ class MainActivity : SettingsScreen() {
         return statusCard
     }
 
-    private fun showStatus(ready: Boolean, missing: List<String>) {
+    /** [problem] is what [setupStatusLine] says; null shows "Ready". */
+    private fun showStatus(problem: String?) {
+        val ready = problem == null
         val container = attrColor(if (ready) MR.attr.colorPrimaryContainer else MR.attr.colorErrorContainer)
         val onContainer = attrColor(if (ready) MR.attr.colorOnPrimaryContainer else MR.attr.colorOnErrorContainer)
         val accent = attrColor(if (ready) androidx.appcompat.R.attr.colorPrimary else androidx.appcompat.R.attr.colorError)
@@ -495,8 +534,7 @@ class MainActivity : SettingsScreen() {
         statusTitle.setTextColor(onContainer)
         statusSubtitle.setTextColor(onContainer)
         statusTitle.text = if (ready) "Ready" else "Setup needed"
-        statusSubtitle.text = if (ready) "Tap the Budgie button in any text field to dictate"
-            else "Missing: ${missing.joinToString()}"
+        statusSubtitle.text = problem ?: "Tap the Budgie button in any text field to dictate"
     }
 
     private fun appVersion(): String =
@@ -506,5 +544,6 @@ class MainActivity : SettingsScreen() {
         /** The request code of a tap on the Audio permission row (1 is the request on launch). */
         private const val MIC_ROW_REQUEST = 4
         private const val REPO_URL = "https://github.com/Oorgalorg/Budgie"
+        private const val DIALOG_DISCLOSURE = "disclosure"
     }
 }

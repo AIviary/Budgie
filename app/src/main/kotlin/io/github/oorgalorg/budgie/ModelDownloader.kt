@@ -26,7 +26,6 @@ data class Model(
     val sizeMb: Int,
     val quality: String,
     val languages: String,
-    val recommended: Boolean = false,
     /** No longer offered for download; shown only while installed, so it can be used or deleted. */
     val legacy: Boolean = false,
     val baseUrl: String? = null,
@@ -44,7 +43,7 @@ private const val HF = "https://huggingface.co"
 
 val MODEL_CATALOG = listOf(
     Model("Parakeet 110M", "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8",
-        132, "★★★ Best value", "English only", recommended = true,
+        132, "★★★ Best value", "English only",
         archiveSha256 = "17f945007b52ccd8b7200ffc7c5652e9e8e961dfdf479cefcabd06cf5703630b",
         family = ModelFamily.NEMO_CTC),
     Model("Moonshine Tiny", "sherpa-onnx-moonshine-tiny-en-int8",
@@ -152,6 +151,15 @@ object ModelDownloader {
     /** Current state of a running download, or null if none is running. */
     fun state(model: Model): DownloadState? = active[model.archive]
 
+    /** Why each model's last download failed; see [lastError]. */
+    private val lastErrors = ConcurrentHashMap<String, String>()
+
+    /**
+     * The message of [model]'s last failed download, until its next download starts. Kept here
+     * because a screen may be closed when the download fails, or rebuilt afterwards.
+     */
+    fun lastError(model: Model): String? = lastErrors[model.archive]
+
     /** Snapshot of all reserved or running downloads. */
     fun activeDownloads(): Map<String, DownloadState> = active.toMap()
 
@@ -159,6 +167,7 @@ object ModelDownloader {
     fun reserve(model: Model): Boolean = synchronized(stateLock) {
         if (active.containsKey(model.archive)) return false
         cancelled.remove(model.archive)
+        lastErrors.remove(model.archive)
         active[model.archive] = DownloadState.Downloading(0f)
         true
     }
@@ -168,6 +177,28 @@ object ModelDownloader {
         synchronized(stateLock) {
             if (model.archive !in running) { active.remove(model.archive); cancelled.remove(model.archive) }
         }
+    }
+
+    /** See [selectWhenDone]. */
+    private var pendingSelection: String? = null
+
+    /**
+     * The user started [model]'s download in order to use it: make it the selected model once it is
+     * installed. [download] does that itself before it reports [DownloadState.Done], so it works
+     * with every screen closed, and [DownloadService] then loads it. Only the latest request
+     * counts; a failed or cancelled download drops its request.
+     */
+    fun selectWhenDone(model: Model) = synchronized(stateLock) { pendingSelection = model.archive }
+
+    /** The archive [selectWhenDone] was last called for, while its download is still running. */
+    fun pendingSelection(): String? = synchronized(stateLock) { pendingSelection }
+
+    /** The user picked an installed model instead: a running download no longer takes the selection. */
+    fun clearPendingSelection() = synchronized(stateLock) { pendingSelection = null }
+
+    /** A download of [archive] ended: true if it was the one to select, which is then forgotten. */
+    internal fun takePendingSelection(archive: String): Boolean = synchronized(stateLock) {
+        (pendingSelection == archive).also { if (it) pendingSelection = null }
     }
 
     /** Listeners are called on a background thread. */
@@ -194,11 +225,13 @@ object ModelDownloader {
                 true
             } else {
                 running.add(model.archive)
+                lastErrors.remove(model.archive)
                 active.putIfAbsent(model.archive, DownloadState.Downloading(0f))
                 false
             }
         }
         if (cancelledEarly) {
+            takePendingSelection(model.archive)
             notifyListeners(model, DownloadState.Cancelled)
             return false
         }
@@ -232,6 +265,11 @@ object ModelDownloader {
                         cancelled.remove(model.archive)
                         calls.remove(model.archive)
                     }
+                }
+                if (result is DownloadState.Error) lastErrors[model.archive] = result.message
+                // Before the listeners hear of it, so they all see the new selection.
+                if (takePendingSelection(model.archive) && result is DownloadState.Done) {
+                    Prefs.of(appCtx).edit().putString(Prefs.MODEL_NAME, model.archive).apply()
                 }
                 onState(result)
             }.start()

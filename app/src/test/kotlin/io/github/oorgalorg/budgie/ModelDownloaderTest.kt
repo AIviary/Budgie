@@ -40,9 +40,29 @@ class ModelDownloaderTest {
         }
     }
 
+    @Test fun `only the latest requested download takes the selection, once`() {
+        val (first, second) = MODEL_CATALOG
+        try {
+            ModelDownloader.selectWhenDone(first)
+            ModelDownloader.selectWhenDone(second)
+            assertEquals(second.archive, ModelDownloader.pendingSelection())
+            assertFalse(ModelDownloader.takePendingSelection(first.archive))
+            assertTrue(ModelDownloader.takePendingSelection(second.archive))
+            assertFalse(ModelDownloader.takePendingSelection(second.archive))
+            assertNull(ModelDownloader.pendingSelection())
+        } finally {
+            ModelDownloader.clearPendingSelection()
+        }
+    }
+
+    @Test fun `picking an installed model drops the pending selection`() {
+        ModelDownloader.selectWhenDone(MODEL_CATALOG.first())
+        ModelDownloader.clearPendingSelection()
+        assertFalse(ModelDownloader.takePendingSelection(MODEL_CATALOG.first().archive))
+    }
+
     @Test fun `catalog has expected structure`() {
         assertTrue(MODEL_CATALOG.size >= 4)
-        assertTrue(MODEL_CATALOG.any { it.recommended })
         assertTrue(MODEL_CATALOG.all { it.archive.startsWith("sherpa-onnx-") })
         assertTrue(MODEL_CATALOG.all { it.sizeMb > 0 })
         assertEquals(MODEL_CATALOG.size, MODEL_CATALOG.map { it.archive }.distinct().size)
