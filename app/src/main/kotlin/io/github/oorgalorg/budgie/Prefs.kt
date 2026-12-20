@@ -163,13 +163,16 @@ object Prefs {
 
     /**
      * On a fresh install, store the first-install thread count. An existing install keeps
-     * its stored value, or the older [LocalTranscriber.DEFAULT_THREADS] fallback.
+     * its stored value, or the older [LocalTranscriber.DEFAULT_THREADS] fallback. A fresh
+     * install also never had the renamed service class, so the one-time [UpdateNotice] counts
+     * as handled: otherwise its first update would say "tap to turn it back on".
      */
     fun SharedPreferences.seedInstallThreads(cores: Int = Runtime.getRuntime().availableProcessors()) {
         if (all.isNotEmpty()) return
         edit {
             putInt(NUM_THREADS, LocalTranscriber.defaultThreadsForInstall(cores))
             putBoolean(INSTALL_THREAD_DEFAULT, true)
+            putBoolean(RENAME_NOTICE_DONE, true)
         }
     }
 

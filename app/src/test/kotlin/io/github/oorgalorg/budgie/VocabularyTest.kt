@@ -139,6 +139,16 @@ class VocabularyTest {
         assertEquals("# keep\niPhone\nBudgie = budgy", added)
     }
 
+    @Test fun `list edits find entries behind other line endings`() {
+        // Pasted text can hold \r\n or a lone \r: each is a line end for the list and for edits.
+        val raw = "Budgie = budgy\rClaude Code = cloud code\r\niPhone"
+        assertEquals(listOf("Budgie", "Claude Code", "iPhone"), Vocabulary.acceptedEntries(raw).map { it.term })
+        val edited = Vocabulary.replaceEntry(raw, 1, VocabularyEntry("Claude Code", listOf("clawed code")))
+        assertEquals("Budgie = budgy\nClaude Code = clawed code\niPhone", edited)
+        assertEquals("Budgie = budgy\niPhone", Vocabulary.removeEntry(raw, 1))
+        assertEquals("Budgie = budgy\nClaude Code = cloud code", Vocabulary.removeEntry(raw, 2))
+    }
+
     @Test fun `parse caches the last raw vocabulary string`() {
         val raw = "Budgie = budgy\nClaude Code = cloud code"
         val first = Vocabulary.parse(raw)

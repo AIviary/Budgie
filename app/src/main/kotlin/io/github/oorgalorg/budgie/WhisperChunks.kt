@@ -7,7 +7,9 @@ package io.github.oorgalorg.budgie
  * falls in the last [SEARCH_S]. If that window has no such pause, the cut is the quietest
  * moment of the window, so a piece still stays below the limit. A cut leaves at least
  * [MIN_TAIL_S] after it, and [pieces] skips pieces that hold no sound at all: Whisper tends to
- * make up a short phrase for near-silence.
+ * make up a short phrase for near-silence. "Quiet" for a cut is relative to the loud frames of
+ * the recording; "no sound" for a skip is absolute ([SILENT_PIECE]), so soft speech after loud
+ * speech is still decoded.
  */
 object WhisperChunks {
     /** Short enough that Whisper Base still returns the second sentence of this recording. */
@@ -23,6 +25,12 @@ object WhisperChunks {
     private const val QUIET_RATIO = 0.05
     private const val QUIET_FLOOR = 1e-8
     /**
+     * A piece is skipped only when none of its frames has more energy (mean square) than this,
+     * about -60 dBFS: far below even whispered speech at the microphone. A limit relative to
+     * the loudest speech would also drop a piece spoken much more softly than the one before.
+     */
+    private const val SILENT_PIECE = 1e-6
+    /**
      * The loud reference is this percentile of the frame energies, not the loudest frame, so a
      * single click or mic bump doesn't turn soft speech into a "pause".
      */
@@ -30,13 +38,17 @@ object WhisperChunks {
 
     /** Consecutive ranges covering [samples], each at most [MAX_S] long. */
     fun split(samples: FloatArray, sampleRate: Int): List<IntRange> {
+        if (samples.size <= (MAX_S * sampleRate).toInt()) return listOf(samples.indices)
+        return split(samples, sampleRate, frameEnergies(samples, frameLength(sampleRate)))
+    }
+
+    /** [split] with the frame energies of [samples] already computed. */
+    private fun split(samples: FloatArray, sampleRate: Int, energies: DoubleArray): List<IntRange> {
         val max = (MAX_S * sampleRate).toInt()
-        if (samples.size <= max) return listOf(samples.indices)
         val search = (SEARCH_S * sampleRate).toInt()
         val minTail = (MIN_TAIL_S * sampleRate).toInt()
         val frame = frameLength(sampleRate)
         val minPause = maxOf(frame, (MIN_PAUSE_S * sampleRate).toInt())
-        val energies = frameEnergies(samples, frame)
         val pauses = pauseCuts(samples.size, energies, quietLimit(energies), frame, minPause)
         val chunks = mutableListOf<IntRange>()
         var start = 0
@@ -59,15 +71,14 @@ object WhisperChunks {
      * recording is still decoded as before.
      */
     fun pieces(samples: FloatArray, sampleRate: Int): List<IntRange> {
-        val chunks = split(samples, sampleRate)
-        if (chunks.size == 1) return chunks
+        if (samples.size <= (MAX_S * sampleRate).toInt()) return listOf(samples.indices)
         val frame = frameLength(sampleRate)
         val energies = frameEnergies(samples, frame)
-        val limit = quietLimit(energies)
+        val chunks = split(samples, sampleRate, energies)
         val heard = chunks.filter { chunk ->
             val first = chunk.first / frame
             val last = chunk.last / frame
-            (first..last).any { energies[it] > limit }
+            (first..last).any { energies[it] > SILENT_PIECE }
         }
         return heard.ifEmpty { chunks }
     }

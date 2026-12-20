@@ -13,6 +13,7 @@ class BudgieApp : Application() {
     override fun onCreate() {
         super.onCreate()
         DynamicColors.applyToActivitiesIfAvailable(this)
+        // First: it tells a fresh install by its empty prefs, and migratePrefs below writes some.
         Prefs.of(this).seedInstallThreads()
         CleanupPrompts.migratePrefs(Prefs.of(this))
     }
