@@ -121,7 +121,7 @@ class CleanupPromptsActivity : SettingsScreen() {
         }
         val scroll = NestedScrollView(this).apply {
             addView(body)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(360))
+            layoutParams = LinearLayout.LayoutParams(LP_MATCH, dp(360))
         }
         showDialog(MaterialAlertDialogBuilder(this)
             .setTitle(title)

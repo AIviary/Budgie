@@ -119,7 +119,9 @@ class WhisperAccessibilityService : AccessibilityService() {
 
         /** Called on the main thread when the service starts or stops; MainActivity uses it to refresh its status. */
         var onRunningChanged: (() -> Unit)? = null
-        private const val TAG = "PhoneWhisper"
+        private const val TAG = "Budgie"
+        /** Ends the message of a failure that left something to retry. */
+        private const val RETRY_HINT = "\nTap to retry, ✕ to discard"
         private const val BTN_DP = 44
         private const val PAD_DP = 8
         private const val MARGIN_DP = 8
@@ -2310,7 +2312,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun fail(pcm: ByteArray?, message: String, sessionId: Long) {
         if (pcm != null) {
             enter(Dictation.Retry(RetryPayload.Audio(pcm)), sessionId) {
-                showFeedback("$message\nTap to retry, ✕ to discard", 5000)
+                showFeedback(message + RETRY_HINT, 5000)
             }
         } else {
             enter(Dictation.Idle, sessionId) {
@@ -2322,7 +2324,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Cleanup or translation of [text] failed: keep it and offer to retry that step, insert nothing. */
     private fun failPostProcessing(text: String, message: String, sessionId: Long) {
         enter(Dictation.Retry(RetryPayload.Text(text)), sessionId) {
-            showFeedback("$message\nTap to retry, ✕ to discard", 6000)
+            showFeedback(message + RETRY_HINT, 6000)
         }
     }
 
@@ -2441,7 +2443,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         activeCall?.cancel()
         if (payload != null) {
             enter(Dictation.Retry(payload)) {
-                showFeedback("$message\nTap to retry, ✕ to discard", 5000)
+                showFeedback(message + RETRY_HINT, 5000)
             }
         } else {
             enter(Dictation.Idle) {

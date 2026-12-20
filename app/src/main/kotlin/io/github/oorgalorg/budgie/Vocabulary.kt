@@ -121,7 +121,7 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
             for (raw in heard) {
                 val heardSpelling = raw.trim()
                 if (heardSpelling.isEmpty()) continue
-                if (heardSpelling.equals(spelling, ignoreCase = false)) continue
+                if (heardSpelling == spelling) continue
                 if (!seen.add(heardSpelling.lowercase(Locale.ROOT))) continue
                 cleaned += heardSpelling
             }
@@ -175,7 +175,7 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
             if (term.isEmpty()) return null
             val heard = if ('=' in trimmed) {
                 trimmed.substringAfter('=').split(',').map { it.trim() }
-                    .filter { it.isNotEmpty() && !it.equals(term, ignoreCase = false) }
+                    .filter { it.isNotEmpty() && it != term }
             } else emptyList()
             return VocabularyEntry(term, heard)
         }

@@ -25,7 +25,7 @@ import androidx.core.net.toUri
  * several system versions and falls back to the app's info page.
  */
 object BackgroundSettings {
-    private const val TAG = "PhoneWhisper"
+    private const val TAG = "Budgie"
 
     enum class Vendor(val label: String) {
         XIAOMI("Xiaomi, Redmi and POCO (HyperOS, MIUI)"),

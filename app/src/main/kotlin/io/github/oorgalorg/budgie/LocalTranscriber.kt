@@ -33,7 +33,7 @@ class LocalTranscriber private constructor(
      * Transcribe raw PCM float samples. Blocking — call from background thread. With
      * [translateToEnglish], a multilingual Whisper model translates instead of transcribing.
      */
-    fun transcribe(samples: FloatArray, sampleRate: Int = 16000, translateToEnglish: Boolean = false): String {
+    fun transcribe(samples: FloatArray, sampleRate: Int = Audio.SAMPLE_RATE, translateToEnglish: Boolean = false): String {
         val translate = translateToEnglish && canTranslateToEnglish
         try {
             if (translate) recognizer.setConfig(withTask("translate"))

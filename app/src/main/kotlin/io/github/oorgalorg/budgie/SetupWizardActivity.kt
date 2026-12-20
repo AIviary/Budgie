@@ -414,9 +414,9 @@ class SetupWizardActivity : SettingsScreen() {
             if (!useLocal && !prefs().contains(CloudTask.POST_PROCESSING.providerPref)) {
                 // Online users most likely want the same service for cleanup.
                 forgettingStaleThinkingLevel(CloudTask.POST_PROCESSING) {
-                    prefs().edit().putString(
-                        CloudTask.POST_PROCESSING.providerPref, prefs().transcriptionTarget().provider.prefValue
-                    ).apply()
+                    prefs().edit {
+                        putString(CloudTask.POST_PROCESSING.providerPref, prefs().transcriptionTarget().provider.prefValue)
+                    }
                 }
             }
             addView(sectionHeader("Service for cleanup"))
@@ -531,10 +531,10 @@ class SetupWizardActivity : SettingsScreen() {
             toast(CLEARTEXT_ADDRESS_MESSAGE) // even when quiet: what was typed is not saved
             return CloudSave.REFUSED
         }
-        val edit = prefs().edit()
-        keyInput?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { edit.putString(provider.keyPref, it) }
-        address?.let { edit.putString(CUSTOM_BASE_URL_PREF, it); requestLocalNetworkFor(it) }
-        edit.apply()
+        prefs().edit {
+            keyInput?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { putString(provider.keyPref, it) }
+            address?.let { putString(CUSTOM_BASE_URL_PREF, it); requestLocalNetworkFor(it) }
+        }
         val target = prefs().cloudTarget(task)
         if (!target.isConfigured) {
             if (!quiet) toast(if (target.baseUrl.isBlank()) "Enter the server address" else "Paste your ${provider.label} API key")

@@ -99,7 +99,7 @@ class DownloadService : Service() {
         )
         ModelDownloader.addListener(listener)
         wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PhoneWhisper:download")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Budgie:download")
             .apply { setReferenceCounted(false) }
         renewWakeLock()
     }

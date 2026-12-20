@@ -1,6 +1,5 @@
 package io.github.oorgalorg.budgie
 
-
 /**
  * Translating a dictation into another language. The transcription always uses the model from
  * the settings; the chat model of the cleanup provider then translates. The Translation screen

@@ -2,7 +2,6 @@ package io.github.oorgalorg.budgie
 
 import android.os.Bundle
 import android.view.View
-import android.widget.Toast
 import androidx.core.content.edit
 import io.github.oorgalorg.budgie.Prefs.language
 import io.github.oorgalorg.budgie.Prefs.translationLanguages
@@ -47,8 +46,7 @@ class TranslationSettingsActivity : SettingsScreen() {
                     val current = prefs().translationLanguages()
                     val updated = Translation.toggle(current, code)
                     if (on && updated == current) {
-                        Toast.makeText(this@TranslationSettingsActivity,
-                            "At most ${Translation.MAX_LANGUAGES} languages fit on the arc", Toast.LENGTH_SHORT).show()
+                        toast("At most ${Translation.MAX_LANGUAGES} languages fit on the arc")
                     }
                     prefs().edit { putString(Prefs.TRANSLATION_LANGUAGES, updated.joinToString(",")) }
                 })

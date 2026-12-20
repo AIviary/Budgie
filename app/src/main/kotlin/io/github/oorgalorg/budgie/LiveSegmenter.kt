@@ -16,7 +16,7 @@ import java.util.concurrent.Future
  * across dictations: [finish] and [cancel] reset it and do not release it. [onClosed] runs once
  * after that reset, so the owner can hand the VAD to the next dictation.
  */
-class LiveSegmenter(
+internal class LiveSegmenter(
     private val vad: Vad,
     private val onClosed: () -> Unit = {},
     private val transcribe: (FloatArray) -> Future<String?>,
