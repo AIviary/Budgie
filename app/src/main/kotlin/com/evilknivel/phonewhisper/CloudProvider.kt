@@ -5,9 +5,9 @@ import android.content.SharedPreferences
 enum class CloudProvider(val label: String, val keyPref: String) {
     OPENAI("OpenAI", "api_key"),
     OPENROUTER("OpenRouter", "openrouter_api_key"),
-    /** Claude through the Anthropic Messages API; AI cleanup only (it doesn't transcribe audio). */
+    /** Claude through the Anthropic Messages API; cleanup and translation (it doesn't transcribe audio). */
     ANTHROPIC("Anthropic (Claude)", "anthropic_api_key"),
-    /** Gemini through the Google Gemini API; AI cleanup only. */
+    /** Gemini through the Google Gemini API; cleanup and translation. */
     GEMINI("Google (Gemini)", "gemini_api_key"),
     /** Any OpenAI-compatible server (Groq, a self-hosted Whisper server, ...) at the `custom_base_url` pref. */
     CUSTOM("Custom (OpenAI-compatible)", "custom_api_key");

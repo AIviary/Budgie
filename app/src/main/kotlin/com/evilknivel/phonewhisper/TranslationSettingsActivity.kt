@@ -20,6 +20,15 @@ class TranslationSettingsActivity : SettingsScreen() {
             }
             addView(status)
 
+            addView(sectionHeader("Translation service"))
+            addView(providerRow(CloudTask.POST_PROCESSING, "Cleanup and translation provider"))
+            addView(modelRow(CloudTask.POST_PROCESSING, "Cleanup and translation model"))
+            addView(note(
+                "These rows change the same service as AI cleanup. Google Gemini, Claude and the other " +
+                    "providers clean up and translate with the model you pick here. Add the API key " +
+                    "under More settings, then API keys."
+            ))
+
             addView(sectionHeader("Languages on the arc"))
             addView(note(
                 "Pick up to ${Translation.MAX_LANGUAGES}. They appear in this order around the button. " +
@@ -49,12 +58,12 @@ class TranslationSettingsActivity : SettingsScreen() {
         val spoken = prefs().language().takeIf { it.isNotEmpty() }?.let { " from ${Translation.languageName(it)}" }.orEmpty()
         val method = when {
             prefs().postProcessingTarget().isConfigured ->
-                "The AI cleanup model translates$spoken into the language you pick."
+                "The cleanup and translation model translates$spoken into the language you pick."
             LocalTranscriber.whisperTranslators(this).isNotEmpty() ->
-                "No AI cleanup provider is set up, so only English is offered: an installed Whisper model " +
+                "No cleanup and translation provider is set up, so only English is offered: an installed Whisper model " +
                     "translates offline. Add an API key to translate into other languages."
             else ->
-                "Needs an AI cleanup provider (API key), or Whisper Base or Small for English only."
+                "Needs a cleanup and translation provider (API key), or Whisper Base or Small for English only."
         }
         return "Hold the button until the ring is full, slide your thumb onto a language and let go. " +
             "Your dictation is transcribed as usual, then translated.\n\n$method\n\n$order"
