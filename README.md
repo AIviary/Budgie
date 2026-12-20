@@ -136,7 +136,7 @@ Claude and Gemini do cleanup and translation only. Create a Claude key in the [C
 
 On Android 17, a custom server on your home network needs the local-network permission. Budgie asks when you save that address.
 
-**Silence trim** (on by default) cuts pauses with Silero VAD. No speech means nothing is transcribed. Retry sends the untrimmed recording.
+**Trim silence** (on by default) cuts pauses with Silero VAD. No speech means nothing is transcribed. Retry sends the untrimmed recording.
 
 **Clean up audio** (on by default) filters rumble at 80 Hz and evens the volume.
 
