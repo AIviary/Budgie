@@ -2,13 +2,17 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## [Unreleased]
+
+### Fixed
+- Gemma 4 cleanup that rejects thinking level Minimal is asked again with High. Gemma 4 accepts Minimal and High only. A Gemini model that accepts Low is still asked again with Low.
+
 ## 1.10.0 – 2026-12-20
 
 ### Fixed
 - Whisper Base dropped the later sentences of a recording that repeated the same speech, including clips under 30 seconds. Longer Whisper audio is now cut at pauses into short pieces, and the texts are joined. The last piece is at least a second long, and a piece with no sound in it is skipped, so Whisper doesn't make up a phrase for silence.
 - A new dictation no longer shares the live silence detector with a recording that is still shutting down. If the detector is still in use, Budgie opens a second one and releases it afterwards.
 - Gemini 3.8 Flash cleanup no longer sends thinking level Minimal. That model rejects Minimal. Budgie now sends Low, the lowest level the model accepts. A newer model that rejects Minimal is asked again with Low.
-- Gemma 4 cleanup that rejects thinking level Minimal is asked again with High. Gemma 4 accepts Minimal and High only. A Gemini model that accepts Low is still asked again with Low.
 
 ### Added
 - **CPU cores** (*Advanced*, default Automatic): pin local transcription to one detected core cluster. Advanced lists Automatic and one choice per cluster that the phone reports. Little cores use less battery but transcribe slower; big cores are fastest. While a cluster is selected, CPU threads shows the capped count (the cluster's cores that Android lets Budgie use) and the choices stop there. The saved thread count stays as it is, and Automatic shows that saved count again. Only transcription is pinned; the rest of Budgie, the settings screens included, keeps every core.
