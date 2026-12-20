@@ -4,6 +4,7 @@ import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okio.BufferedSink
 import org.json.JSONObject
+import java.io.BufferedOutputStream
 import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -13,6 +14,8 @@ import java.util.concurrent.TimeUnit
 object TranscriberClient {
     /** [statusCode] is the HTTP status of a failed request, null for network errors and successes. */
     data class Result(val text: String?, val error: String?, val statusCode: Int? = null)
+
+    private const val BASE64_BUFFER_BYTES = 32 * 1024
 
     /** A `text` of JSON `null` means nothing was recognized, like an empty one. */
     fun parseResponse(json: String): Result = try {
@@ -34,10 +37,21 @@ object TranscriberClient {
      * The whole request, upload included, must finish within this: a minute and a half plus
      * the upload at about 400 kbit/s, so slow mobile data still works but nothing waits forever.
      */
-    fun callTimeoutMs(wavBytes: Int): Long = 90_000L + wavBytes / 50L
+    fun callTimeoutMs(uploadBytes: Long): Long = 90_000L + uploadBytes / 50L
 
-    /** [callTimeoutMs] for a recording of [pcmBytes], sent as WAV. */
-    fun callTimeoutForPcm(pcmBytes: Int): Long = callTimeoutMs(WavWriter.HEADER_SIZE + pcmBytes)
+    /**
+     * The longest [callTimeoutMs] a recording of [pcmBytes] gets from any provider, for the
+     * service's watchdog: that of the base64 WAV OpenRouter is sent, a third more than the WAV.
+     */
+    fun callTimeoutForPcm(pcmBytes: Int): Long = callTimeoutMs(base64Size(WavWriter.HEADER_SIZE + pcmBytes))
+
+    /** The deadline of one request: by the size of what is uploaded, [body], when it is known. */
+    internal fun callTimeoutFor(body: RequestBody?, pcmBytes: Int): Long {
+        val bytes = try { body?.contentLength() ?: -1L } catch (_: IOException) { -1L }
+        return if (bytes >= 0) callTimeoutMs(bytes) else callTimeoutForPcm(pcmBytes)
+    }
+
+    private fun base64Size(bytes: Int): Long = 4L * ((bytes + 2) / 3)
 
     /**
      * Sends 16 kHz mono PCM16 [pcm] as a WAV file. [language] is an ISO 639-1 code; "" lets the
@@ -61,14 +75,15 @@ object TranscriberClient {
             callback(Result(null, requestBuildError(target.baseUrl))); return
         }
 
-        val client = Http.client.newBuilder().callTimeout(callTimeoutForPcm(pcm.size), TimeUnit.MILLISECONDS).build()
+        val client = Http.client.newBuilder()
+            .callTimeout(callTimeoutFor(request.body, pcm.size), TimeUnit.MILLISECONDS).build()
         client.enqueueText(request, handle,
             failed = { e -> callback(Result(null, networkError(e))) },
             received = { code, body -> callback(parseResponse(code, body)) },
         )
     }
 
-    /** A call timeout reads "timeout"; anything else keeps OkHttp's message. */
+    /** A call timeout reads "Timed out"; anything else keeps OkHttp's message. */
     internal fun networkError(e: IOException): String =
         if (e is InterruptedIOException) "Timed out" else e.message ?: "Network error"
 
@@ -109,7 +124,7 @@ object TranscriberClient {
         }.toByteArray()
         val tail = "\",\"format\":\"wav\"}}".toByteArray()
         val wavSize = WavWriter.HEADER_SIZE + pcm.size
-        val base64Size = 4L * ((wavSize + 2) / 3)
+        val base64Size = base64Size(wavSize)
         return object : RequestBody() {
             override fun contentType() = "application/json".toMediaType()
             override fun contentLength() = head.size + base64Size + tail.size
@@ -120,7 +135,10 @@ object TranscriberClient {
                     override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
                     override fun close() = flush()
                 }
-                Base64.getEncoder().wrap(keepOpen).use { encoder ->
+                // Buffered: before Android 13 the encoder writes its output one byte at a time,
+                // about 25 million calls into the connection for a 10-minute recording. Closing
+                // flushes the buffer, so the body still has exactly contentLength bytes.
+                Base64.getEncoder().wrap(BufferedOutputStream(keepOpen, BASE64_BUFFER_BYTES)).use { encoder ->
                     encoder.write(WavWriter.header(pcm.size))
                     encoder.write(pcm)
                 }

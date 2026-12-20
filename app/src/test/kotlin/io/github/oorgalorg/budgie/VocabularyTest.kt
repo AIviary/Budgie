@@ -61,6 +61,16 @@ class VocabularyTest {
         assertEquals("nodexjs", v.apply("nodexjs"))
     }
 
+    @Test fun `prompt hint has the terms only, in order, up to the limit`() {
+        val v = Vocabulary.parse("# names\nFastHTML = fast html, fast h t m l\n\nnbdev\nHetzner = hetsner")
+        assertEquals("Spell these words and names exactly as written here: FastHTML, nbdev, Hetzner.", v.promptHint())
+        assertNull(Vocabulary.parse("# only a comment\n\n").promptHint())
+        val many = Vocabulary.parse((1..Vocabulary.MAX_ENTRIES + 5).joinToString("\n") { "Term$it" })
+        val hint = many.promptHint()!!
+        assertTrue("Term${Vocabulary.MAX_ENTRIES}." in hint)
+        assertFalse("Term${Vocabulary.MAX_ENTRIES + 1}" in hint)
+    }
+
     @Test fun `prompt hint lists the terms`() {
         assertEquals(
             "Spell these words and names exactly as written here: Claude Code, Claude, iPhone, Will, GPT4, Ståle.",
