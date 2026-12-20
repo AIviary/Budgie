@@ -103,7 +103,7 @@ class CleanupPromptsActivity : SettingsScreen() {
             addView(deleteBtn)
             addView(radio)
         }
-        val preview = CleanupPromptStore(prompt.id, listOf(prompt)).preview(prompt.text)
+        val preview = CleanupPrompts.preview(prompt.text)
         val row = settingsRow(prompt.name, preview, actions) {
             CleanupPrompts.select(prefs(), prompt.id)
             refresh()

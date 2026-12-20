@@ -70,8 +70,6 @@ class VocabularyActivity : SettingsScreen() {
     private var noMatch: View? = null
 
     private fun fillList() {
-        if (!::listContainer.isInitialized) return
-        listContainer.removeAllViews()
         val all = entries()
         if (all.isEmpty()) {
             rows = emptyList()

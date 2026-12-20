@@ -9,7 +9,6 @@ import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.ClipData
-import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.ComponentCallbacks2
 import android.content.ComponentName
@@ -155,8 +154,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val EMPTY_READ_WAIT_MS = 10L
 
         // Fixed, because they carry meaning; everything else comes from [OverlayColors].
-        private const val COLOR_RECORDING = 0xFFE5484D.toInt()
-        private const val COLOR_RECORDING_CLEANUP = 0xFF8B5CF6.toInt()
+        internal const val COLOR_RECORDING = 0xFFE5484D.toInt()
+        internal const val COLOR_RECORDING_CLEANUP = 0xFF8B5CF6.toInt()
         private const val COLOR_RETRY = 0xFFF59E0B.toInt()
         private const val COLOR_ON_FIXED = 0xFFFFFFFF.toInt()
     }
@@ -1198,9 +1197,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             p.y = cy - p.height / 2
         }
         discardParams?.let { p ->
-            // The circle sits 6 dp inside its window, so the windows can touch.
-            val gap = 0
-            p.x = if (onRightEdge) bubble.x - p.width - gap else bubble.x + buttonSize + gap
+            // The circle is inset in its window, so the windows can touch.
+            p.x = if (onRightEdge) bubble.x - p.width else bubble.x + buttonSize
             p.y = cy - p.height / 2
         }
     }
@@ -1224,7 +1222,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     private fun startHoldRing() {
         val ring = holdRing ?: return
-        val params = holdRingParams ?: return
+        if (holdRingParams == null) return
         ring.color = when (dictation) {
             Dictation.Idle -> if (prefs().cleanupMode() != Prefs.CLEANUP_NEVER) COLOR_RECORDING_CLEANUP else COLOR_RECORDING
             is Dictation.Retry, is Dictation.Transcribing, is Dictation.Inserting -> COLOR_RETRY
@@ -1837,7 +1835,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val recorder = try {
             AudioRecord(source, Audio.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, recorderBuffer)
         } catch (_: SecurityException) { showFeedback("Audio permission denied", 3000); return }
-        catch (e: IllegalArgumentException) { showFeedback("Microphone not available", 3000); return }
+        catch (_: IllegalArgumentException) { showFeedback("Microphone not available", 3000); return }
 
         val started = recorder.state == AudioRecord.STATE_INITIALIZED && try {
             recorder.startRecording()
@@ -2535,11 +2533,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         runOnMain {
             if (!isSessionActive(sessionId)) return@runOnMain
             // The text is on its way: a hold now ends without a retry (that could insert it twice),
-            // and the watchdog has nothing left to wait for.
+            // and the watchdog has nothing left to wait for (enter drops it and the call).
             enter(Dictation.Inserting(sessionId), sessionId)
-            activeCall = null
-            watchdog?.let(handler::removeCallbacks)
-            watchdog = null
             insertHandler().post {
                 val method = try {
                     insert(text)
@@ -2689,8 +2684,8 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun copyToClipboard(text: String) {
         val clip = ClipData.newPlainText("budgie", text)
         clip.description.extras = PersistableBundle().apply {
-            val key = if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE else "android.content.extra.IS_SENSITIVE"
-            putBoolean(key, true)
+            // ClipDescription.EXTRA_IS_SENSITIVE, a constant since API 33; older versions read the same key.
+            putBoolean("android.content.extra.IS_SENSITIVE", true)
         }
         (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
     }

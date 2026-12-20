@@ -26,8 +26,6 @@ data class CleanupPromptStore(
     fun selectedText(): String = CleanupPrompts.builtinText(selectedId)
         ?: custom.firstOrNull { it.id == selectedId }?.text
         ?: PostProcessor.SIMPLE_PROMPT
-
-    fun preview(text: String): String = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
 }
 
 /**
@@ -61,6 +59,9 @@ object CleanupPrompts {
         DEV -> DEV_TITLE
         else -> null
     }
+
+    /** The first line of [text] that says something, for a list row. */
+    fun preview(text: String): String = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
 
     /** A name for a custom prompt copied from a built-in prompt. */
     fun copyName(builtinId: String, existing: List<SavedCleanupPrompt>): String {

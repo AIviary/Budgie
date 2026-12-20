@@ -66,9 +66,10 @@ object TranscriberClient {
             when (target.provider) {
                 CloudProvider.OPENAI, CloudProvider.CUSTOM -> openAiRequest(pcm, target, language)
                 CloudProvider.OPENROUTER -> openRouterRequest(pcm, target, language)
-                // cloudTarget never picks it for transcription.
-                CloudProvider.ANTHROPIC -> throw IllegalArgumentException("Anthropic doesn't transcribe audio")
-                CloudProvider.GEMINI -> throw IllegalArgumentException("Gemini does not transcribe audio")
+                // Not reached: cloudTarget never picks these for transcription.
+                CloudProvider.ANTHROPIC, CloudProvider.GEMINI -> {
+                    callback(Result(null, "${target.provider.label} can't transcribe audio")); return
+                }
             }
         } catch (_: IllegalArgumentException) {
             // Not the exception's message: for a refused key header it ends with the key.

@@ -118,10 +118,8 @@ class SetupWizardActivity : SettingsScreen() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("step", step.name)
-        // The fields of an earlier step stay in these properties, so ask which step is shown.
-        if (step == SetupStep.CLOUD || step == SetupStep.CLEANUP) {
-            addressInput?.text?.toString()?.let { outState.putString("address", it) }
-        }
+        // Null unless the step on screen has the field: show clears it for each page.
+        addressInput?.text?.toString()?.let { outState.putString("address", it) }
         if (step == SetupStep.ACCESSIBILITY) agreeBox?.let { outState.putBoolean("agree", it.isChecked) }
     }
 
@@ -163,6 +161,9 @@ class SetupWizardActivity : SettingsScreen() {
 
     private fun show(newStep: SetupStep) {
         step = resolveSetupStep(newStep, useLocal)
+        // The page about to be built sets its own fields; the previous page's are gone.
+        keyInput = null
+        addressInput = null
         // API keys are typed on the cloud and cleanup steps: keep them out of screenshots.
         if (step == SetupStep.CLOUD || step == SetupStep.CLEANUP) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)

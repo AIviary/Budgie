@@ -20,7 +20,7 @@ class RadialMenuView(context: Context) : View(context) {
         set(value) { field = value; invalidate() }
     var highlighted = -1
         set(value) { if (field != value) { field = value; invalidate() } }
-    var highlightColor = 0xFF8B5CF6.toInt()
+    var highlightColor = WhisperAccessibilityService.COLOR_RECORDING_CLEANUP
     /** The other chips: the theme's secondary container (wallpaper colors), set by the service. */
     var chipColor = 0xEE1C1C1E.toInt()
     var onChipColor = 0xFFFFFFFF.toInt()

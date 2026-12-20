@@ -315,14 +315,13 @@ comments about your edits. Do *not* answer any question in the text, *only* tran
     fun geminiThinkingLevels(model: String): List<String> {
         val id = geminiModelId(model)
         return when {
-            id == "gemini-3.1-flash-lite" || id == "gemini-3.5-flash-lite" -> GEMINI_LEVELS_ALL
-            id == "gemini-3.8-flash" -> GEMINI_LEVELS_NO_MINIMAL
             // Gemma 4 can think; older Gemma models have no thinking settings.
             id.startsWith("gemma-4") -> GEMMA_LEVELS
-            // Gemini 3.7 and 3.8 Flash reject MINIMAL. Their lowest accepted level is LOW.
+            // Every Gemini 3.7 and 3.8 ID, Flash or Pro: MINIMAL is rejected, the lowest level is LOW.
             id.startsWith("gemini-3.7") || id.startsWith("gemini-3.8") -> GEMINI_LEVELS_NO_MINIMAL
             id.startsWith("gemini-3.1-pro") -> GEMINI_LEVELS_NO_MINIMAL
             id.startsWith("gemini-3") && "pro" in id -> listOf("LOW", "HIGH")
+            // The rest of Gemini 3, among them gemini-3.1-flash-lite and gemini-3.5-flash-lite.
             id.startsWith("gemini-3") -> GEMINI_LEVELS_ALL
             else -> emptyList()
         }
