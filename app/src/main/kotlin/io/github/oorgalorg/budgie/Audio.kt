@@ -108,7 +108,8 @@ object Audio {
         return gain
     }
 
-    private fun frameEnergies(count: Int, value: (Int) -> Double): DoubleArray {
+    /** Inline: called once per sample, and a lambda object would box every index and value. */
+    private inline fun frameEnergies(count: Int, value: (Int) -> Double): DoubleArray {
         val frame = samples(LEVEL_FRAME_S)
         return DoubleArray((count + frame - 1) / frame) { f ->
             val start = f * frame

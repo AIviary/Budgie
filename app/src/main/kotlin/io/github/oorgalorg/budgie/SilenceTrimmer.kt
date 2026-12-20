@@ -44,7 +44,7 @@ class SilenceTrimmer private constructor(private val vad: Vad) {
 
     companion object {
         private const val TAG = "SilenceTrimmer"
-        private const val WINDOW = 512
+        internal const val WINDOW = 512
         private const val ASSET = "silero_vad.onnx"
         private val copyLock = Any()
 

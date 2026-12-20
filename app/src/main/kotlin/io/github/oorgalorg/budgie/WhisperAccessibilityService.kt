@@ -394,7 +394,18 @@ class WhisperAccessibilityService : AccessibilityService() {
         releaseIdleResources(REASON_INACTIVITY)
     }
 
-    private val idleAlarmListener = AlarmManager.OnAlarmListener { idleRelease.run() }
+    /**
+     * True while [idleAlarmListener] is set with AlarmManager. [cancelIdleRelease] runs on every
+     * state change and every load, from several threads, and makes its binder call only then.
+     * Guarded by [idleAlarmLock], which also keeps a set and a cancel from crossing.
+     */
+    private var idleAlarmSet = false
+    private val idleAlarmLock = Any()
+
+    private val idleAlarmListener = AlarmManager.OnAlarmListener {
+        synchronized(idleAlarmLock) { idleAlarmSet = false }
+        idleRelease.run()
+    }
 
     /** Main thread only: a release asked for during a dictation, done when it ends ([enter]). */
     private var releaseAfterDictation: String? = null
@@ -512,7 +523,11 @@ class WhisperAccessibilityService : AccessibilityService() {
         )
         prefs().registerOnSharedPreferenceChangeListener(prefsListener)
         densityDpi = resources.configuration.densityDpi
-        getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, handler)
+        getSystemService(DisplayManager::class.java).let {
+            // The rotation the overlay was just placed for, so the first event doesn't place it again.
+            displayRotation = it.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: -1
+            it.registerDisplayListener(displayListener, handler)
+        }
         if (prefs().useLocal() && !prefs().lazyModelLoad()) reloadModel()
     }
 
@@ -840,7 +855,11 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private fun cancelIdleRelease() {
         handler.removeCallbacks(idleRelease)
-        (getSystemService(ALARM_SERVICE) as? AlarmManager)?.cancel(idleAlarmListener)
+        synchronized(idleAlarmLock) {
+            if (!idleAlarmSet) return
+            idleAlarmSet = false
+            (getSystemService(ALARM_SERVICE) as? AlarmManager)?.cancel(idleAlarmListener)
+        }
     }
 
     /** Free native models after the configured idle time; the next dictation loads them again. */
@@ -863,7 +882,10 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
         val at = SystemClock.elapsedRealtime() + delayMs
-        am.set(AlarmManager.ELAPSED_REALTIME, at, "Budgie:idleRelease", idleAlarmListener, handler)
+        synchronized(idleAlarmLock) {
+            am.set(AlarmManager.ELAPSED_REALTIME, at, "Budgie:idleRelease", idleAlarmListener, handler)
+            idleAlarmSet = true
+        }
     }
 
     private fun isInteractive(): Boolean = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
@@ -994,7 +1016,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                         params.x = startX + (ev.rawX - touchX).toInt()
                         params.y = (startY + (ev.rawY - touchY).toInt()).coerceIn(safe.top, maxOf(safe.top, safe.bottom - ringSize))
                         wm.updateViewLayout(v, params)
-                        updateFeedbackPosition()
+                        updateFeedbackPosition(safe)
                         updateSatellitePositions()
                     }
                     true
@@ -1260,12 +1282,17 @@ class WhisperAccessibilityService : AccessibilityService() {
         val params = layoutParams ?: return
         val onlyWhileTyping = prefs().overlayKeyboardOnly()
         val busy = dictation.overlayBusy
-        val locked = !busy && isLocked()
+        // With the input-method hooks (Android 13+) the typing state is in memory, and the keyguard
+        // is an IPC: it is asked only when the button would show otherwise. Before 13 the typing
+        // check asks the foreground app, so there the keyguard still goes first.
+        val hooks = onlyWhileTyping && typing.hooksActive
+        val typingByHooks = hooks && !busy && isTyping()
+        val locked = !busy && (!hooks || typingByHooks) && isLocked()
         val show = shouldShowButton(
             onlyWhileTyping = onlyWhileTyping,
             busy = busy,
             locked = locked,
-            typing = !busy && !locked && onlyWhileTyping && isTyping(),
+            typing = if (hooks) typingByHooks && !locked else !busy && !locked && onlyWhileTyping && isTyping(),
         )
         if (show) {
             handler.removeCallbacks(hideAfterGrace)
@@ -1336,11 +1363,12 @@ class WhisperAccessibilityService : AccessibilityService() {
         updateSatellitePositions()
     }
 
-    private fun updateFeedbackPosition() {
+    /** [safe]: the [safeArea] if the caller has it (a drag calls this for every move); read here otherwise. */
+    private fun updateFeedbackPosition(safe: Rect? = null) {
         val view = feedbackView?.takeIf { it in attachedWindows } ?: return
         val params = feedbackLayoutParams ?: return
         val bubble = layoutParams ?: return
-        positionFeedback(params, bubble)
+        positionFeedback(params, bubble, safe ?: safeArea)
         updateAttachedLayout(view, params)
     }
 
@@ -1408,10 +1436,10 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     private fun positionFeedback(
         feedbackParams: WindowManager.LayoutParams,
-        bubbleParams: WindowManager.LayoutParams
+        bubbleParams: WindowManager.LayoutParams,
+        safe: Rect = safeArea,
     ) {
         val view = feedbackView ?: return
-        val safe = safeArea
         val margin = (MARGIN_DP * dp).toInt()
         view.maxWidth = (safe.width() * 0.8f).toInt()
         view.measure(
@@ -1780,7 +1808,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         captureSession = session
         cleanupThisDictation = cleanup
         translateTo = null
-        targetPackage = currentInputPackage()
         captureTargetField()
         val sessionId = advanceSession()
         enter(Dictation.Recording(sessionId), sessionId)
@@ -2012,7 +2039,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         val payload = (dictation as? Dictation.Retry)?.payload ?: run { enter(Dictation.Idle); return }
         val sessionId = advanceSession()
         // A retry is tapped where the text should go now.
-        targetPackage = currentInputPackage()
         captureTargetField()
         when (payload) {
             is RetryPayload.Text -> {
@@ -2424,7 +2450,10 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     // --- Text injection ---
 
-    /** The app the dictation started in: the text goes there or only to the clipboard. Read on [insertHandler]. */
+    /**
+     * The app the dictation started in: the text goes there or only to the clipboard. Written by
+     * [captureTargetField] and read by the insert, both on [insertHandler].
+     */
     @Volatile private var targetPackage: String? = null
 
     /** Created on first use, on the main thread; quit in [onDestroy]. */
@@ -2433,8 +2462,12 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun insertHandler(): Handler =
         insertHandler ?: Handler(HandlerThread("Budgie:insert").apply { start() }.looper).also { insertHandler = it }
 
-    private fun currentInputPackage(): String? =
-        typing.activeInputPackage ?: try { rootInActiveWindow?.packageName?.toString() } catch (_: Exception) { null }
+    /** On [insertHandler]: without a field that has input, this asks the foreground app and waits for it. */
+    private fun currentInputPackage(): String? = typing.activeInputPackage ?: activeWindowPackage()
+
+    private fun activeWindowPackage(): String? = try {
+        rootInActiveWindow?.let { root -> root.packageName?.toString().also { recycleNode(root) } }
+    } catch (_: Exception) { null }
 
     /**
      * Any thread. Insert [text] into the focused field and end the dictation. [insert] runs on
@@ -2496,8 +2529,15 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     private var targetField: AccessibilityNodeInfo? = null
 
+    /**
+     * Main thread. Notes the app and the field the text should go to. The app with input is read
+     * here, at the tap; only when no field has input (always so before Android 13 in "always"
+     * mode) is the foreground app asked, on [insertHandler], since that call waits for the app.
+     */
     private fun captureTargetField() {
+        val inputPackage = typing.activeInputPackage
         insertHandler().post {
+            targetPackage = inputPackage ?: activeWindowPackage()
             recycleNode(targetField)
             targetField = focusedField()
         }

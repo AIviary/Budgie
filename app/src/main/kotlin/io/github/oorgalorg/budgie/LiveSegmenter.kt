@@ -33,10 +33,18 @@ class LiveSegmenter(
     private var audio = FloatArray(Audio.SAMPLE_RATE * 4)
     private var base = 0
     private var size = 0
-    /** Scratch for the VAD. [Vad.acceptWaveform] reads the full array, so the size must match the chunk. */
-    private var vadBuf = FloatArray(0)
+    /**
+     * Scratch for the VAD: [Vad.acceptWaveform] reads the whole array it is given, so a chunk
+     * can't be passed with a length. The VAD works in windows of this size anyway.
+     */
+    private val vadBuf = FloatArray(SilenceTrimmer.WINDOW)
+    /** The next sample the VAD has not been given; less than a window behind [base] + [size]. */
+    private var vadFed = 0
     private val planner = PartPlanner(Audio.samples(MIN_PART_S))
-    /** The last sample a part has used; padding never reaches back before it. */
+    /**
+     * The last sample a part has used or [silenceToDrop] has let go; padding never reaches back
+     * before it.
+     */
     private var submittedEnd = -1
     private val parts = mutableListOf<Future<String?>>()
     private var closed = false
@@ -50,18 +58,38 @@ class LiveSegmenter(
             if (size + length > audio.size) audio = audio.copyOf(maxOf(audio.size * 2, size + length))
             samples.copyInto(audio, size, 0, length)
             size += length
-            // Copy the chunk: [samples] may be a reused buffer that the next feed overwrites.
-            if (vadBuf.size != length) vadBuf = FloatArray(length)
-            audio.copyInto(vadBuf, 0, size - length, size)
-            vad.acceptWaveform(vadBuf)
+            // Whole windows only, so one scratch array serves chunks of any length. The VAD holds
+            // back an incomplete window itself, so it reports the same either way.
+            while (vadFed + vadBuf.size <= base + size) {
+                audio.copyInto(vadBuf, 0, vadFed - base, vadFed - base + vadBuf.size)
+                vad.acceptWaveform(vadBuf)
+                vadFed += vadBuf.size
+            }
             drain()
+            if (planner.isEmpty && !vad.isSpeechDetected()) dropSilence()
         }
+    }
+
+    /**
+     * Nobody is speaking and no phrase waits for more: let go of the silence so far, so a long
+     * quiet recording doesn't hold all of it (it used to reach about 65 MB in 10 minutes).
+     */
+    private fun dropSilence() {
+        val drop = silenceToDrop(size)
+        if (drop == 0) return
+        audio.copyInto(audio, 0, drop, size)
+        size -= drop
+        base += drop
+        // What is gone counts as used, so a later part's padding stops at [base] (see [startAfter]).
+        submittedEnd = maxOf(submittedEnd, base - 1)
     }
 
     /** Transcribe the rest, wait for all parts and join them. Blocks: not on the model thread. */
     fun finish(): Result {
         val pending = synchronized(lock) {
             if (closed) return Result.Failed
+            // The last incomplete window, as before: the VAD got every sample.
+            if (vadFed < base + size) vad.acceptWaveform(audio.copyOfRange(vadFed - base, size))
             vad.flush()
             drain()
             planner.rest()?.let(::submit)
@@ -70,11 +98,17 @@ class LiveSegmenter(
         }
         if (pending.isEmpty()) return Result.NoSpeech
         val texts = try {
-            pending.map { it.get() ?: return Result.Failed }
+            pending.map { it.get() ?: return failed(pending) }
         } catch (_: ExecutionException) {
-            return Result.Failed
+            return failed(pending)
         }
         return Result.Text(joinParts(texts), pending.size)
+    }
+
+    /** The caller transcribes the whole recording next: the parts still queued would only delay that. */
+    private fun failed(pending: List<Future<String?>>): Result {
+        pending.forEach { it.cancel(false) }
+        return Result.Failed
     }
 
     /** Drop the dictation; parts that haven't started yet are skipped. */
@@ -108,8 +142,9 @@ class LiveSegmenter(
         submittedEnd = ranges.last().last
         val held = ranges.map { (it.first - base)..(it.last - base) }
         parts += transcribe(SilenceTrimmer.joinRanges(audio, held, Audio.samples(Audio.GAP_S)))
-        // Nothing before the end of this part is used again (see [startAfter]).
-        val drop = (submittedEnd + 1 - base).coerceIn(0, size)
+        // Nothing before the end of this part is used again (see [startAfter]), except by the
+        // VAD, which may not have been given the last padding yet.
+        val drop = (minOf(submittedEnd + 1, vadFed) - base).coerceIn(0, size)
         audio.copyInto(audio, 0, drop, size)
         size -= drop
         base += drop
@@ -133,6 +168,9 @@ class LiveSegmenter(
         /** Whatever is left when the recording stops. */
         fun rest(): List<IntRange>? = if (pending.isEmpty()) null else take()
 
+        /** True when no segment waits for more speech. */
+        val isEmpty get() = pending.isEmpty()
+
         private fun take() = pending.toList().also { pending.clear() }
     }
 
@@ -141,6 +179,23 @@ class LiveSegmenter(
         const val MIN_PART_S = 3f
         /** The pause that ends a part, a little longer than between words. */
         const val PAUSE_S = 0.6f
+
+        /**
+         * The newest audio kept while nobody speaks. A later part needs the start of its first
+         * speech segment less [Audio.PAD_S] (4800 samples). When the VAD first reports speech it
+         * puts the start two windows plus its minimum speech length (1024 + 1600 samples) before
+         * the end of the windows it has seen, and up to one window less one sample has not been
+         * given to it yet: 7935 samples before "now", about half a second. Two seconds leave a wide
+         * margin; a segment that started earlier still would begin at the kept audio, not fail.
+         */
+        const val SILENCE_KEEP_S = 2f
+
+        /**
+         * How many of the [held] oldest samples to let go while nobody speaks, keeping the newest
+         * [keep]. Nothing until twice [keep] is held, so the kept audio isn't moved for every chunk.
+         */
+        fun silenceToDrop(held: Int, keep: Int = Audio.samples(SILENCE_KEEP_S)): Int =
+            if (held >= 2 * keep) held - keep else 0
 
         private const val SENTENCE_END = ".?!…。？！"
         private val LEADING_WORD = Regex("^\\p{L}+")

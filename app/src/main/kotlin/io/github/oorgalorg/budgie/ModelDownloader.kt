@@ -407,13 +407,14 @@ object ModelDownloader {
     /** Extract tar.bz2 to outDir. Validates paths to prevent traversal. */
     fun extractTarBz2(archive: File, outDir: File, checkCancelled: () -> Unit = {}) {
         outDir.mkdirs()
+        val root = outDir.canonicalPath
         val bzIn = BZip2CompressorInputStream(BufferedInputStream(FileInputStream(archive)))
         TarArchiveInputStream(bzIn).use { tar ->
             generateSequence { tar.nextEntry }.forEach { entry ->
                 checkCancelled()
                 val dest = File(outDir, entry.name)
-                val root = outDir.canonicalPath
-                require(dest.canonicalPath == root || dest.canonicalPath.startsWith(root + File.separator)) {
+                val destPath = dest.canonicalPath
+                require(destPath == root || destPath.startsWith(root + File.separator)) {
                     "Path traversal: ${entry.name}"
                 }
                 if (entry.isDirectory) dest.mkdirs()
