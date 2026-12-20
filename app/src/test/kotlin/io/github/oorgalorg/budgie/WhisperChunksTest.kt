@@ -86,6 +86,27 @@ class WhisperChunksTest {
         }
     }
 
+    @Test fun `soft speech after loud speech is still decoded`() {
+        // Loud speech, a pause, then speech 30 dB softer: far below 5 % of the loud frames'
+        // energy, but not silence.
+        val samples = audio(12f, listOf(6.0f..6.8f))
+        val soft = (6.8f * rate).toInt()
+        for (i in soft until samples.size) samples[i] = 0.01f * sin(i * 0.1f)
+        val pieces = WhisperChunks.pieces(samples, rate)
+        assertEquals(2, pieces.size)
+        assertEquals(WhisperChunks.split(samples, rate), pieces)
+        assertTrue("the soft piece starts in the pause", pieces[1].first / rate.toFloat() in 6.0f..6.8f)
+    }
+
+    @Test fun `a piece of faint noise is skipped`() {
+        // The tail holds only noise below -60 dBFS: nothing to decode.
+        val samples = audio(8.5f, listOf(6.8f..9f))
+        for (i in (6.8f * rate).toInt() until samples.size) samples[i] = 0.0005f * sin(i * 0.7f)
+        val pieces = WhisperChunks.pieces(samples, rate)
+        assertEquals(1, pieces.size)
+        assertEquals(0, pieces[0].first)
+    }
+
     @Test fun `all pieces are kept when every one holds sound`() {
         val samples = audio(30f)
         assertEquals(WhisperChunks.split(samples, rate), WhisperChunks.pieces(samples, rate))
