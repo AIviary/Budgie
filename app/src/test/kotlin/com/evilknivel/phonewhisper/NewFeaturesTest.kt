@@ -3,6 +3,7 @@ package com.evilknivel.phonewhisper
 import android.content.ComponentCallbacks2
 import com.evilknivel.phonewhisper.Prefs.idleTimerMode
 import com.evilknivel.phonewhisper.Prefs.lazyModelLoad
+import com.evilknivel.phonewhisper.Prefs.threadChoiceDefault
 import com.evilknivel.phonewhisper.Prefs.liveTranscription
 import com.evilknivel.phonewhisper.Prefs.maxRecordingMinutes
 import com.evilknivel.phonewhisper.Prefs.releaseOnScreenOff
@@ -293,5 +294,14 @@ class IdleAndMemoryTest {
         assertTrue(FakePrefs(Prefs.RELEASE_ON_SCREEN_OFF to true).releaseOnScreenOff())
         assertFalse(FakePrefs(Prefs.LAZY_MODEL_LOAD to false).lazyModelLoad())
         assertFalse(FakePrefs(Prefs.LIVE_TRANSCRIPTION to false).liveTranscription())
+    }
+
+    @Test fun `thread default label follows the install fallback`() {
+        assertEquals(LocalTranscriber.DEFAULT_THREADS.coerceIn(1, 6), FakePrefs().threadChoiceDefault(6))
+        assertEquals(
+            LocalTranscriber.defaultThreadsForInstall(6),
+            FakePrefs(Prefs.INSTALL_THREAD_DEFAULT to true).threadChoiceDefault(6),
+        )
+        assertEquals(3, LocalTranscriber.defaultThreadsForInstall(6))
     }
 }

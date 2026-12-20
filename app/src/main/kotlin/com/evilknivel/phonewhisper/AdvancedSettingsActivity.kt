@@ -11,6 +11,7 @@ import com.evilknivel.phonewhisper.Prefs.liveTranscription
 import com.evilknivel.phonewhisper.Prefs.maxRecordingMinutes
 import com.evilknivel.phonewhisper.Prefs.micSource
 import com.evilknivel.phonewhisper.Prefs.numThreads
+import com.evilknivel.phonewhisper.Prefs.threadChoiceDefault
 import com.evilknivel.phonewhisper.Prefs.releaseOnScreenOff
 import com.evilknivel.phonewhisper.Prefs.trimSilence
 
@@ -23,7 +24,7 @@ class AdvancedSettingsActivity : SettingsScreen() {
             addView(sectionHeader("Local models"))
             addView(choiceRow(
                 "CPU threads",
-                (1..cores).map { it to if (it == LocalTranscriber.defaultThreadsForInstall(cores)) "$it of $cores (default)" else "$it of $cores" },
+                (1..cores).map { it to if (it == prefs().threadChoiceDefault(cores)) "$it of $cores (default)" else "$it of $cores" },
                 R.drawable.ic_sym_memory,
                 current = { prefs().numThreads().coerceIn(1, cores) },
                 onPick = {

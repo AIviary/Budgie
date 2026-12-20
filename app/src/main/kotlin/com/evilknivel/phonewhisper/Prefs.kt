@@ -36,6 +36,8 @@ object Prefs {
     /** Local models transcribe each part of a dictation after a pause, while the user keeps talking. */
     const val LIVE_TRANSCRIPTION = "live_transcription"
     const val NUM_THREADS = "num_threads"
+    /** Set with the first-install thread count, so Advanced can label that install's real default. */
+    const val INSTALL_THREAD_DEFAULT = "install_thread_default"
 
     /**
      * Minutes after which a recording stops and is transcribed; 0 = no limit. A forgotten recording
@@ -157,9 +159,17 @@ object Prefs {
      * its stored value, or the older [LocalTranscriber.DEFAULT_THREADS] fallback.
      */
     fun SharedPreferences.seedInstallThreads(cores: Int = Runtime.getRuntime().availableProcessors()) {
-        if (all.isNotEmpty() || contains(NUM_THREADS)) return
-        edit { putInt(NUM_THREADS, LocalTranscriber.defaultThreadsForInstall(cores)) }
+        if (all.isNotEmpty()) return
+        edit {
+            putInt(NUM_THREADS, LocalTranscriber.defaultThreadsForInstall(cores))
+            putBoolean(INSTALL_THREAD_DEFAULT, true)
+        }
     }
+
+    /** The thread count this install treats as the default in Advanced. */
+    fun SharedPreferences.threadChoiceDefault(cores: Int): Int =
+        if (getBoolean(INSTALL_THREAD_DEFAULT, false)) LocalTranscriber.defaultThreadsForInstall(cores)
+        else LocalTranscriber.DEFAULT_THREADS.coerceIn(1, cores)
     fun SharedPreferences.maxRecordingMinutes() = getInt(MAX_RECORDING_MINUTES, 10)
     fun SharedPreferences.micSource() = getString(MIC_SOURCE, MIC_VOICE_RECOGNITION) ?: MIC_VOICE_RECOGNITION
 
