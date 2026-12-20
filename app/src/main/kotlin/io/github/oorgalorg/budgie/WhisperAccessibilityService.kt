@@ -143,6 +143,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val WATCHDOG_MARGIN_MS = 15_000L
         /** Stop waiting for the live segmenter thread after this many milliseconds. */
         private const val SEGMENTER_JOIN_MS = 2000L
+        /** Reads without audio in a row (a second of them) after which the recording counts as ended. */
+        private const val MAX_EMPTY_READS = 100
+        private const val EMPTY_READ_WAIT_MS = 10L
 
         // Fixed, because they carry meaning; everything else comes from [OverlayColors].
         private const val COLOR_RECORDING = 0xFFE5484D.toInt()
@@ -1800,9 +1803,11 @@ class WhisperAccessibilityService : AccessibilityService() {
                     Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
                     val buf = ByteArray(readSize)
                     var lastLevelAt = 0L
+                    var emptyReads = 0
                     while (session.active.get()) {
                         val n = recorder.read(buf, 0, buf.size)
                         if (n > 0) {
+                            emptyReads = 0
                             highPass?.process(buf, n)
                             session.appendAudio(buf, n)
                             val now = System.currentTimeMillis()
@@ -1823,6 +1828,12 @@ class WhisperAccessibilityService : AccessibilityService() {
                         } else if (n < 0) {
                             Log.w(TAG, "Recorder read failed: $n")
                             break
+                        } else if (++emptyReads >= MAX_EMPTY_READS) {
+                            // A recorder that keeps returning nothing would spin this loop at audio priority.
+                            Log.w(TAG, "Recorder returns no audio")
+                            break
+                        } else {
+                            Thread.sleep(EMPTY_READ_WAIT_MS)
                         }
                     }
                 } catch (t: Throwable) {

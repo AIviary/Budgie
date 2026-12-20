@@ -61,6 +61,21 @@ class LiveFeedPumpTest {
         assertTrue(drainedAfterClose.get())
     }
 
+    @Test fun `an interrupt ends the consumer instead of spinning`() {
+        val pump = LiveFeedPump()
+        val waiting = CountDownLatch(1)
+        val turns = AtomicInteger()
+        pump.start("test-feed") {
+            waiting.countDown()
+            while (pump.awaitDrain()) turns.incrementAndGet()
+        }
+        assertTrue(waiting.await(2, TimeUnit.SECONDS))
+        pump.thread!!.interrupt()
+        // The pump is still open: the thread ends because of the interrupt alone.
+        assertTrue(pump.join(2000))
+        assertEquals(0, turns.get())
+    }
+
     @Test fun `join with a timeout returns while the thread still runs`() {
         val pump = LiveFeedPump()
         val started = CountDownLatch(1)
