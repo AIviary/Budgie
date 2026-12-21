@@ -33,7 +33,10 @@ object SettingsBackup {
     /** Never leaves the phone. */
     val NOT_BACKED_UP: Set<String> =
         CloudProvider.entries.map { it.keyPref }.toSet() +
-            setOf(Prefs.SETUP_DONE, AccessibilityDisclosure.CONSENT_PREF)
+            setOf(
+                Prefs.SETUP_DONE, AccessibilityDisclosure.CONSENT_PREF,
+                Prefs.PROMPT_VOCAB_FOLDER_URI, Prefs.PROMPT_VOCAB_FOLDER_SYNC, Prefs.PROMPT_VOCAB_FILE_SHA256,
+            )
 
     /** Backed up, restored only when [samePhone] holds. */
     val PHONE_SPECIFIC: Set<String> = setOf(Prefs.NUM_THREADS, Prefs.INSTALL_THREAD_DEFAULT, Prefs.CPU_CLUSTER)

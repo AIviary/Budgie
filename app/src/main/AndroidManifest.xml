@@ -46,6 +46,7 @@
         <activity android:name=".TranslationSettingsActivity" android:exported="false" />
         <activity android:name=".CleanupPromptsActivity" android:exported="false" />
         <activity android:name=".VocabularyActivity" android:exported="false" />
+        <activity android:name=".PromptVocabularyFolderActivity" android:exported="false" />
         <activity android:name=".BackgroundSettingsActivity" android:exported="false" />
 
         <service

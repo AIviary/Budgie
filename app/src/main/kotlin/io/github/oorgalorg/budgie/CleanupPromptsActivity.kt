@@ -18,9 +18,17 @@ import com.google.android.material.radiobutton.MaterialRadioButton
 /** Pick Simple, Dev, or a saved custom cleanup prompt, and edit the saved prompts. */
 class CleanupPromptsActivity : SettingsScreen() {
 
+    private lateinit var fileActions: PromptVocabularyActions
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        fileActions = PromptVocabularyActions(this) { showScreen(keepPosition = true) }
         showScreen()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        showScreen(keepPosition = true)
     }
 
     /** The selected prompt as of the last [refresh], read once for all rows (a JSON parse). */
@@ -56,6 +64,7 @@ class CleanupPromptsActivity : SettingsScreen() {
             addView(settingsRow("Add prompt", "Name it and write the instructions", icon = R.drawable.ic_sym_edit_note) {
                 editPrompt(null)
             })
+            fileActions.addRows(this)
         }
         refresh()
     }
@@ -86,6 +95,7 @@ class CleanupPromptsActivity : SettingsScreen() {
         }
         val row = settingsRow(title, subtitle, actions) {
             CleanupPrompts.select(prefs(), id)
+            PromptVocabularySync.afterLocalEdit(this)
             refresh()
         }
         onRefresh { radio.isChecked = selectedId == id }
@@ -106,6 +116,7 @@ class CleanupPromptsActivity : SettingsScreen() {
         val preview = CleanupPrompts.preview(prompt.text)
         val row = settingsRow(prompt.name, preview, actions) {
             CleanupPrompts.select(prefs(), prompt.id)
+            PromptVocabularySync.afterLocalEdit(this)
             refresh()
         }
         onRefresh { radio.isChecked = selectedId == prompt.id }
@@ -168,6 +179,7 @@ class CleanupPromptsActivity : SettingsScreen() {
                         val saved = if (existing == null) CleanupPrompts.newPrompt(savedName, savedText)
                         else existing.copy(name = savedName, text = savedText)
                         CleanupPrompts.upsert(prefs(), saved)
+                        PromptVocabularySync.afterLocalEdit(this@CleanupPromptsActivity)
                         dialog.dismiss()
                         showScreen(keepPosition = true)
                     }
@@ -195,6 +207,7 @@ class CleanupPromptsActivity : SettingsScreen() {
             .setMessage("This prompt is removed from the list. If it is selected, Simple cleanup is used instead.")
             .setPositiveButton("Delete") { _, _ ->
                 CleanupPrompts.delete(prefs(), prompt.id)
+                PromptVocabularySync.afterLocalEdit(this@CleanupPromptsActivity)
                 showScreen(keepPosition = true)
             }
             .setNegativeButton("Cancel", null)

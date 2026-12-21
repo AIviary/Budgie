@@ -540,6 +540,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             it.registerDisplayListener(displayListener, handler)
         }
         if (prefs().useLocal() && !prefs().lazyModelLoad()) reloadModel()
+        PromptVocabularySync.onServiceConnected(this)
     }
 
     /**
@@ -642,6 +643,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         destroyed = true
+        PromptVocabularySync.onServiceDestroyed()
         advanceSession()
         activeCall?.cancel()
         instance = null

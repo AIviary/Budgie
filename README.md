@@ -147,13 +147,17 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 **Vocabulary** on the main screen: each row is the spelling you want. You can add several heard spellings for that one word, for example `cloud code` and `clawed code` for `Claude Code`. **Edit as text** pastes a whole list. Replacements run as whole words in one pass, before and after cleanup. Cleanup also gets the spellings. A term whose capitals carry meaning (`iPhone`, `GPT4`) is also fixed when it is only spelled differently.
 
+**Export** and **Import** on the Vocabulary screen and on the Cleanup prompts screen move those two lists in one JSON file, `budgie-prompts-vocabulary.json`. The file holds vocabulary, custom prompts, and the selected prompt. It does not hold API keys or other settings. Manual Import asks Merge or Replace. Replace warns before it overwrites the lists on this phone. Merge keeps this phone's lists and selected prompt, and adds new rows from the file.
+
+You can remember a folder such as `Documents/Budgie`. Automatic sync stays off until you turn it on. With automatic sync off, Export writes the file into that folder, a tool such as Syncthing can copy it, and Import on the other phone reads that file by hand. Budgie holds no folder watch in that mode. Turn automatic sync on only after the warning: each new file then replaces the lists on this phone, and a local edit is written back to the file. The watch does not poll.
+
 ## AI cleanup and translation
 
 A chat model fixes punctuation, grammar, and recognition errors. It keeps your language.
 
 Hold the button for cleanup (default). You can set cleanup to always or never.
 
-**AI cleanup → Cleanup prompt** opens the prompt list. Pick **Simple cleanup** (default), **Dev cleanup**, or a prompt you saved. You can keep several custom prompts and switch between them. The info button on a built-in prompt opens its full text. **Copy to your prompts** in that view puts the text in a custom prompt so you can edit it. Save then uses the custom prompt. Simple cleanup applies spoken corrections (`at five, no wait, six` becomes `at six`) and turns three or more spoken items into a list. Dev cleanup turns "command mode …" into shell commands.
+**AI cleanup → Cleanup prompt** opens the prompt list. Pick **Simple cleanup** (default), **Dev cleanup**, or a prompt you saved. You can keep several custom prompts and switch between them. The info button on a built-in prompt opens its full text. **Copy to your prompts** in that view puts the text in a custom prompt so you can edit it. Save then uses the custom prompt. Simple cleanup applies spoken corrections (`at five, no wait, six` becomes `at six`) and turns three or more spoken items into a list. Dev cleanup turns "command mode …" into shell commands. Export and Import on that screen use the same prompts-and-vocabulary file as the Vocabulary screen.
 
 **AI cleanup → Gemini thinking** sets how much a Gemini or Gemma model thinks before it answers. The row shows when Gemini is the cleanup and translation provider. The default is the lowest level that model accepts: Minimal for `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` and the Gemma 4 models, and Low for `gemini-3.8-flash`. On Gemma 4, Minimal turns thinking off. The list offers only the levels the selected model accepts. A typed model ID that is not in the list uses the lowest safe level, and is asked again with Low if it rejects Minimal. An unknown family omits thinking. Medium and High wait longer for the answer (30 s more) and leave room for the thinking. A picked level resets to the default when you change the model or the provider. The Translation screen has the same row.
 
@@ -171,8 +175,9 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 
 | Page | Contents |
 |---|---|
-| **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
-| **Cleanup prompt** | *Simple cleanup*, *Dev cleanup*, or a custom prompt you saved. The info button opens a built-in prompt. **Copy to your prompts** is in that view. Add, edit, and delete custom prompts here. |
+| **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. Export and Import move vocabulary and custom prompts in one JSON file. |
+| **Cleanup prompt** | *Simple cleanup*, *Dev cleanup*, or a custom prompt you saved. The info button opens a built-in prompt. **Copy to your prompts** is in that view. Add, edit, and delete custom prompts here. Export and Import use the same file as Vocabulary. |
+| **Folder** | Remember a folder for that file. Automatic sync is off by default. Turn it on to watch the folder. |
 | **API keys** | Provider keys and custom server address (https only) |
 | **Button & insertion** | When the button shows, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off |
 | **Advanced** | CPU threads (a fresh install uses half the cores, at least 1 and at most 4), CPU cores (Automatic, or one detected cluster: little cores save battery, big cores are fastest), idle unload (default 5 min; sleep time counts, and the phone is not woken), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |
@@ -182,6 +187,8 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 Advanced also has screen-off unload (default off) and lazy load (default on). Idle time always counts sleep. A recording at the limit warns 30 s before, then stops and transcribes. **CPU cores** stays hidden when the app cannot read a core layout. A cluster choice can make transcription slower.
 
 Android backup saves general settings, including vocabulary and custom cleanup prompts. A reinstall or a new phone restores those settings automatically. The backup does not include API keys or downloaded models. Enter the API keys again after a reinstall. Download local models again. The setup assistant and the accessibility notice run again, starting from the restored choices. The thread count and the CPU cluster come back only when the device model and the core count both match the phone that made the backup. Restore then caps the thread count to this phone's cores. On another phone, that phone keeps its own values.
+
+Two phones that already have Budgie do not stay in step through Android backup. Use the prompts-and-vocabulary file for that. The remembered folder, the automatic-sync switch, and the last file hash stay on this phone.
 
 ## Keep the service running
 

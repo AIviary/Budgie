@@ -228,6 +228,7 @@ class MainActivity : SettingsScreen() {
         ModelDownloader.addListener(downloadListener)
         // The service often connects a moment after we return from the accessibility settings.
         WhisperAccessibilityService.onRunningChanged = { refresh() }
+        PromptVocabularySync.onSettingsOpened(this)
         super.onResume()
     }
 

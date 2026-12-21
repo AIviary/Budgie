@@ -36,6 +36,8 @@ If you use cloud features, your API keys stay in app storage on the device. Budg
 
 A pull request test APK installs as a separate app, Budgie Test, with app ID `io.github.oorgalorg.budgie.test`. Its settings, API keys, and models stay in that app's storage. They do not copy to or from the release app.
 
+Export writes one JSON file that holds vocabulary, custom cleanup prompts, and the selected prompt. The file does not hold API keys or other settings. Budgie does not upload that file. You choose the file or the folder. A tool you run, such as Syncthing, may copy the file under its own rules. Treat the file as private as the vocabulary and the prompts. Automatic sync is off until you turn it on. With it off, Budgie does not watch the folder. Android backup does not copy the remembered folder grant.
+
 I do not operate a relay server for these requests.
 
 ## Accessibility Service

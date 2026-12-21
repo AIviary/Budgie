@@ -19,10 +19,17 @@ class VocabularyActivity : SettingsScreen() {
 
     private var filter = ""
     private lateinit var listContainer: LinearLayout
+    private lateinit var fileActions: PromptVocabularyActions
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        fileActions = PromptVocabularyActions(this) { showScreen(keepPosition = true) }
         showScreen()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        showScreen(keepPosition = true)
     }
 
     private fun rawVocabulary() = prefs().getString(Prefs.VOCABULARY, null)
@@ -62,6 +69,7 @@ class VocabularyActivity : SettingsScreen() {
             addView(settingsRow("Edit as text", "Paste or edit the whole list", icon = R.drawable.ic_sym_edit_note) {
                 editAsText()
             })
+            fileActions.addRows(this)
         }
     }
 
@@ -142,6 +150,7 @@ class VocabularyActivity : SettingsScreen() {
                 val updated = if (index == null) Vocabulary.appendEntry(raw, saved)
                 else Vocabulary.replaceEntry(raw, index, saved)
                 prefs().edit { putString(Prefs.VOCABULARY, updated) }
+                PromptVocabularySync.afterLocalEdit(this@VocabularyActivity)
                 dialog.dismiss()
                 showScreen(keepPosition = true)
             }
@@ -174,6 +183,7 @@ class VocabularyActivity : SettingsScreen() {
             .setView(dialogContent(field))
             .setPositiveButton("Save") { _, _ ->
                 prefs().edit { putString(Prefs.VOCABULARY, field.input.text.toString().trim()) }
+                PromptVocabularySync.afterLocalEdit(this@VocabularyActivity)
                 showScreen(keepPosition = true)
             }
             .setNegativeButton("Cancel", null)
@@ -185,6 +195,7 @@ class VocabularyActivity : SettingsScreen() {
             .setTitle("Delete ${entry.term}?")
             .setPositiveButton("Delete") { _, _ ->
                 prefs().edit { putString(Prefs.VOCABULARY, Vocabulary.removeEntry(rawVocabulary(), index)) }
+                PromptVocabularySync.afterLocalEdit(this@VocabularyActivity)
                 showScreen(keepPosition = true)
             }
             .setNegativeButton("Cancel", null)

@@ -739,6 +739,18 @@ abstract class SettingsScreen : AppCompatActivity() {
     protected fun prefs(): SharedPreferences = Prefs.of(this)
     protected fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
+    internal fun prefsPublic(): SharedPreferences = prefs()
+    internal fun toastPublic(msg: String) = toast(msg)
+    internal fun showDialogPublic(dialog: AlertDialog) = showDialog(dialog)
+    internal fun settingsRowPublic(
+        title: String, subtitle: String, icon: Int? = null, onClick: (() -> Unit)? = null,
+    ) = settingsRow(title, subtitle, icon = icon, onClick = onClick)
+    internal fun navRowPublic(
+        title: String, subtitle: String, screen: Class<out SettingsScreen>, icon: Int? = null,
+    ) = navRow(title, subtitle, screen, icon)
+    internal fun notePublic(text: String) = note(text)
+    internal fun sectionHeaderPublic(title: String) = sectionHeader(title)
+
     companion object {
         const val LP_MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         const val LP_WRAP = LinearLayout.LayoutParams.WRAP_CONTENT

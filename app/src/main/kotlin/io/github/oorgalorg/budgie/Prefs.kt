@@ -29,6 +29,13 @@ object Prefs {
     /** `simple`, `dev`, or the id of a saved custom prompt. */
     const val SELECTED_CLEANUP_PROMPT = "selected_cleanup_prompt"
 
+    /** Persistable tree URI of the folder that holds [PromptVocabularyFile.FILE_NAME]. */
+    const val PROMPT_VOCAB_FOLDER_URI = "prompt_vocab_folder_uri"
+    /** When true, Budgie watches that folder and replaces the lists from a new file. */
+    const val PROMPT_VOCAB_FOLDER_SYNC = "prompt_vocab_folder_sync"
+    /** SHA-256 of the last prompts-and-vocabulary file Budgie wrote or loaded. */
+    const val PROMPT_VOCAB_FILE_SHA256 = "prompt_vocab_file_sha256"
+
     /** "always" or "keyboard" (only while typing in a text field; the value predates that rule). */
     const val OVERLAY_MODE = "overlay_mode"
     const val OVERLAY_ALWAYS = "always"
