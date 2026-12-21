@@ -26,7 +26,7 @@ The pins are:
 - `third_party/sherpa-onnx` at `11afbd0` (v1.13.8)
 - the other eight FetchContent libraries at the commits in the git index (`git submodule status` prints them)
 
-ONNX Runtime comes from Maven Central as `com.microsoft.onnxruntime:onnxruntime-android:1.28.0`. F-Droid allows prebuilt FLOSS libraries from Maven Central. The build extracts that AAR and copies `libonnxruntime.so` once. It does not build ONNX Runtime from source. The native build needs NDK `27.2.12479018` (r27c), CMake 3.22.1 exactly (pinned in `app/build.gradle.kts`), JDK 17, and Android platform 37.
+ONNX Runtime comes from Maven Central as `com.microsoft.onnxruntime:onnxruntime-android:1.32.0`. F-Droid allows prebuilt FLOSS libraries from Maven Central. The build extracts that AAR and copies `libonnxruntime.so` once. It does not build ONNX Runtime from source. The native build needs NDK `27.2.12479018` (r27c), CMake 3.22.1 exactly (pinned in `app/build.gradle.kts`), JDK 17, and Android platform 37.
 
 ## Fastlane changelog for a new version
 
