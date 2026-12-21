@@ -461,4 +461,46 @@ internal class CloudProviderTest {
         assertEquals(ModelListSource.Fetch(ModelListKind.SERVER_UNFILTERED), source(customTranscription("https://pc:8000"), CloudTask.TRANSCRIPTION))
         assertNotNull(source(CloudTarget(CloudProvider.CUSTOM, "gsk", "m", "https://api.groq.com/openai/v1")) as? ModelListSource.Fetch)
     }
+
+    // --- Review round 1 ---
+
+    @Test fun `an endpoint is cut off again and again, whatever its case`() {
+        val cases = mapOf(
+            "https://x/v1/models/models" to "https://x/v1",
+            "https://x/v1/chat/completions/models" to "https://x/v1",
+            "https://x/V1/Chat/Completions" to "https://x/V1",
+            "https://x/AUDIO/TRANSCRIPTIONS" to "https://x/v1",
+            "x.example/api/Models/" to "https://x.example/api",
+        )
+        for ((typed, base) in cases) assertEquals(typed, base, normalizeBaseUrl(typed))
+    }
+
+    @Test fun `no provider means no header, even with a key`() {
+        assertEquals(0, headersFor(CloudTarget(null, "k", "")).size)
+        assertEquals(0, headersFor(CloudTarget(null, "sk-real-looking-key", "m", "https://api.openai.com/v1")).size)
+    }
+
+    @Test fun `a key row shows only the end of the key`() {
+        assertEquals("", maskedKey(""))
+        assertEquals("…***", maskedKey("a"))
+        assertEquals("…***", maskedKey("1234567"))
+        assertEquals("…5678", maskedKey("12345678"))
+        assertEquals("…WXyz", maskedKey("sk-proj-abcdefghijklmnopWXyz"))
+    }
+
+    @Test fun `the address row says what the stored address is`() {
+        assertEquals("Not set", addressSummary(""))
+        assertEquals("Not set", addressSummary("  \n"))
+        assertEquals("Not a valid address", addressSummary("my server"))
+        assertEquals("Not a valid address", addressSummary("ftp://files.example/v1"))
+        assertEquals("http://pc:8000/v1\nBlocked: Budgie only connects over https", addressSummary("http://pc:8000"))
+        assertEquals("https://api.groq.com/openai/v1", addressSummary("api.groq.com/openai/v1"))
+        assertEquals("https://pc.example/v1", addressSummary("https://user:pw@pc.example"))
+    }
+
+    @Test fun `a provider the task doesn't offer has no model list`() {
+        val claude = CloudTarget(CloudProvider.ANTHROPIC, "sk-ant", "claude-haiku-5-5")
+        assertEquals(ModelListSource.Unavailable(ModelListBlock.NO_PROVIDER), modelListSource(claude, CloudTask.TRANSCRIPTION))
+        assertEquals(ModelListSource.PresetsOnly, modelListSource(claude, CloudTask.POST_PROCESSING))
+    }
 }

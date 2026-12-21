@@ -1,6 +1,6 @@
 # 02 — Cloud requests and API keys
 
-Status: **approved by the owner on 2026-12-21.** D1 (a), the provider table, and D2 (a), a new Dev prompt with worked examples, are decided.
+Status: **approved by the owner on 2026-12-21.** D1 (a), the provider table, and D2 (a), a new Dev prompt with worked examples, are decided. Review round 1 (2026-12-21) added the redirect rule, the Anthropic watchdog, the parse catch, the masked key field and `ErrorMessages.local`'s fallback; they are marked "review round 1" below.
 Plan: [rewrite-plan.md](../rewrite-plan.md), PR 2. Review findings: [legacy-code-review.md](../legacy-code-review.md) §3.1–3.10, §8.2, §8.5, §8.10, and §9's first point.
 
 This description is the only source for the new code. It says what the code must do, not how the old code did it.
@@ -16,7 +16,7 @@ Everything that turns settings into a cloud request, sends it, and turns the rep
 5. **The API keys screen** (`ApiKeysActivity.kt`), whole.
 6. **Error messages** (`ErrorMessages.kt`), whole.
 7. **What is missing before dictation works** (`SetupStatus.kt`): `missingSetup` and `AccessibilityState`.
-8. **The shared HTTP client** (`Http.kt`): the `Http` object and its client. `enqueueText`, `CallHandle`, `networkError`, `guarded` and `stringOrNull` are Budgie's and stay.
+8. **The shared HTTP client** (`Http.kt`): the `Http` object and its client, and `enqueueRead` (new, review round 1: the parse step and the one callback, see "Exactly one callback"). `enqueueText`, `CallHandle`, `networkError`, `guarded` and `stringOrNull` are Budgie's and stay.
 9. **Tests.** The inherited tests in `PostProcessorTest`, `CloudProviderTest`, `OpenRouterTest`, `TranscriberClientTest`, `ErrorMessagesTest` and `SetupStatusTest` are replaced by new tests written from this description. Budgie's own tests in those files stay where the behaviour they pin is unchanged ("Tests" below lists the ones that change).
 
 ### Rewritten
@@ -31,10 +31,10 @@ Everything that turns settings into a cloud request, sends it, and turns the rep
 ### Kept (Budgie's own, tested; changed only where a fix below says so)
 
 - `CloudProvider.kt`: `looksLikeLocalNetwork`, `cleanApiKey`, `requestBuildError`, `auth` (its behaviour; its body is driven by the table in D1), `ANTHROPIC_VERSION`, `CLEARTEXT_ADDRESS_MESSAGE`, `apiErrorMessage`.
-- `PostProcessor.kt`: `SIMPLE_PROMPT` and its older versions' role in migration, `TRANSCRIPT_NOTE`, `wrapTranscript`, `stripTranscriptTags`, everything Anthropic (`anthropicRequestBody`, `anthropicThinkingOff`, `parseAnthropicResponse`, `rejectsTuning`, `sendAnthropic`, `withTwiceTheDeadline`), everything Gemini (`geminiModelId`, `geminiThinkingLevels`, `resolveGeminiThinkingLevel`, `thinksAboveLowest`, `geminiThinkingLabel`, `geminiThinkingConfig`, `geminiThinkingFallbackLevel`, `geminiRequestBody`, `parseGeminiResponse`, `sendGemini` apart from §8.5), `reasonsFirst`, `callTimeoutMs`, `cleanupCallTimeoutMs`, the constants. Their parse-error branch changes (§3.8).
+- `PostProcessor.kt`: `SIMPLE_PROMPT` and its older versions' role in migration, `TRANSCRIPT_NOTE`, `wrapTranscript`, `stripTranscriptTags`, everything Anthropic (`anthropicRequestBody`, `anthropicThinkingOff`, `parseAnthropicResponse`, `rejectsTuning`, `sendAnthropic`, `withTwiceTheDeadline`), everything Gemini (`geminiModelId`, `geminiThinkingLevels`, `resolveGeminiThinkingLevel`, `thinksAboveLowest`, `geminiThinkingLabel`, `geminiThinkingConfig`, `geminiThinkingFallbackLevel`, `geminiRequestBody`, `parseGeminiResponse`, `sendGemini` apart from §8.5), `reasonsFirst`, `callTimeoutMs`, `cleanupCallTimeoutMs`, the constants. Their parse-error branch changes (§3.8). Review round 1 changes three things in them: `cleanupCallTimeoutMs` for Anthropic (its repeat), the client of Anthropic and Gemini requests (no redirects), and where their replies are parsed (inside the parse catch).
 - `TranscriberClient.kt`: `callTimeoutMs`, `callTimeoutForPcm`, `callTimeoutFor`, `openRouterBody`.
 - `SetupStatus.kt`: `setupStatusLine`.
-- `GeminiTranscribe.kt` stays. It changes in two places only: its parse-error message (§3.8), and a `baseClient` parameter on `transcribe` for tests.
+- `GeminiTranscribe.kt` stays. It changes in four places only: its parse-error message (§3.8), a `baseClient` parameter on `transcribe` for tests, and (review round 1) a client that doesn't follow redirects and parsing inside the parse catch, for all of its requests.
 
 ### Callers outside these files
 
@@ -109,7 +109,7 @@ What a target still needs (`missingSetup`, in words for "Set the … in Budgie";
 - **New (§3.2):** a user name and password (`user:pw@`) are dropped from the result.
 - The path:
   - a host alone (`pc.example.com:8000`) gets `/v1`;
-  - a full `/audio/transcriptions`, `/chat/completions` or `/models` address is cut back to what comes before the endpoint, and an empty path then gets `/v1` (`https://host/chat/completions` is `https://host/v1`);
+  - a full `/audio/transcriptions`, `/chat/completions` or `/models` address is cut back to what comes before the endpoint, and an empty path then gets `/v1` (`https://host/chat/completions` is `https://host/v1`). The endpoint is matched without case (`/V1/Chat/Completions` becomes `/V1`; the rest of the path keeps its case), and cut again while the path still ends in one (`https://x/v1/models/models` is `https://x/v1`);
   - any other path is the base as entered, `/v1` or not (`/openai/v1`, `/v2`, `/api`): some servers have no `/v1`, so none is guessed.
 - Trailing slashes are removed. An http:// address is kept as http, so it can be reported.
 - Normalizing twice gives the same result as once.
@@ -145,6 +145,16 @@ In the setup assistant, the question is asked only when no new key was typed in 
 - Bearer only when there is a key: a custom server may run without one.
 - No header is ever sent with an empty value.
 - A key goes only to its own provider's base URL. Hosted base URLs are constants, never prefs. The custom key goes only to the custom address. OpenRouter's public model list gets no key. Gemini's file upload address, which comes from the server's reply, gets no key.
+- `auth` adds nothing for a target without a provider, even when it has a key.
+
+### Redirects (new, review round 1)
+
+OkHttp follows redirects by default, and when a redirect leaves the host (another host, port or scheme) it removes only the `Authorization` header. A 307 or 308 keeps the method and the body. So a key in any other header (`x-api-key`, `x-goog-api-key`) would go to the new host together with the transcript or the recording.
+
+The rule follows the provider's `auth` style:
+- **Any style other than `BEARER`** (today Anthropic and Gemini): the request never follows a redirect. It goes through a client derived from the base client (`newBuilder()`, so the pool is shared) with `followRedirects(false)` and `followSslRedirects(false)`. That covers every request these providers get: Anthropic cleanup and its repeat; Gemini cleanup and its repeat; Gemini transcription's Interactions request and the Files API start, upload, poll and delete. A repeat or a later step is derived from that client, so it keeps the setting.
+- A 3xx reply is then an ordinary non-2xx reply, reported through the normal path: `apiErrorMessage(code, body)` with the status code, so the result is the body's error text or `HTTP 307`, and the overlay shows that same text (`ErrorMessages.cloud` rule 16). It is not repeated, and the Anthropic and Gemini repeats only follow a 400.
+- **`BEARER`** (OpenAI, OpenRouter, custom servers): OkHttp's default stays. OkHttp drops `Authorization` when a redirect leaves the host, and an OpenAI-compatible server may redirect within itself (a trailing slash, a moved path).
 
 ### Cleanup and translation requests
 
@@ -156,22 +166,26 @@ In the setup assistant, the question is asked only when no new key was typed in 
   - `temperature: 0.0`.
 
   A 400 whose API message names `temperature` (reasoning models accept only the default) is repeated **once** without it. Any other reply is the answer. No `max_tokens` is sent: OpenAI and OpenRouter default to the model's limit, and OpenAI's reasoning models reject `max_tokens`. A cut-off reply is now an error (below), so a server with a low default limit shows "cut off" instead of inserting half a text.
-- **Anthropic** and **Gemini**: unchanged (Budgie's). Anthropic is repeated once without its tuning when a 400 names effort or thinking, with twice the deadline. Gemini is repeated once when a 400 names effort or thinking: with `LOW` if `MINIMAL` was rejected and the model accepts `LOW`, else the next level the model accepts (Gemma 4: `HIGH`), else without a thinking setting.
+- **Anthropic** and **Gemini**: unchanged (Budgie's), apart from redirects (above). Anthropic is repeated once without its tuning when a 400 names effort or thinking, with twice the deadline. Gemini is repeated once when a 400 names effort or thinking: with `LOW` if `MINIMAL` was rejected and the model accepts `LOW`, else the next level the model accepts (Gemma 4: `HIGH`), else without a thinking setting.
 - **§8.5:** the Gemini repeat uses a client derived from the client of the first request, never a fresh one from `Http.client`, with the deadline its level needs. So `baseClient` reaches every request, and tests see the repeat.
 
 **Deadlines** (unchanged):
 - Hosted providers: `8 000 ms + 10 ms per character`, plus `GEMINI_THINKING_EXTRA_MS` when Gemini thinks above the model's lowest level, plus `REASONING_EXTRA_MS` when the model reasons first (`reasonsFirst`). This is the OkHttp call timeout.
 - Custom: no call timeout and no service watchdog: it may be a slow model on the user's own computer. The shared client's 120 s read timeout still ends a request that receives nothing for two minutes, and a hold on the button stops it at any time. That is the current behaviour (§3.1), kept, and CLAUDE.md is corrected to say so.
-- The service's watchdog waits for `cleanupCallTimeoutMs` (both attempts) plus its margin.
+- The service's watchdog waits for `cleanupCallTimeoutMs` plus its margin. `cleanupCallTimeoutMs` is the sum of the call deadlines of every request one cleanup may send, with `T` = `callTimeoutMs` of the first request:
+  - chat completions: `T + T` (the temperature repeat uses the first request's client);
+  - Gemini: `T` + the repeat's own deadline, which is `callTimeoutMs` at the fallback level (`T` again when there is none);
+  - **Anthropic: `T + 2T` (new, review round 1).** The first request always sends its tuning (effort, and thinking off where the model allows), so a slow 400 at almost `T` can start the repeat, which gets `2T`. Before, the watchdog allowed `2T` and could stop a repeat that was still within its own deadline;
+  - a custom server: none (null).
 
 **Reading a chat-completions reply (§8.2, §8.10).** `parseResponse(json)`, in this order:
 1. Not JSON, or not a JSON object: `UNEXPECTED_RESPONSE`.
 2. `choices` is a non-empty array, and its first element is an object (the choice):
-   1. The choice has an `error` with a message (OpenRouter reports a failure mid-reply this way): that message. If the error's `code` is a number from 400 to 599, it is the result's `statusCode`, so `ErrorMessages` can word it.
+   1. The choice has an `error` with a message (OpenRouter reports a failure mid-reply this way): that message. If the error's `code` is a JSON number with a whole value from 400 to 599, it is the result's `statusCode`, so `ErrorMessages` can word it: `404` and `404.0` count; `404.5`, `399`, `600` and the string `"404"` don't.
    2. `finish_reason` is `length`: "The result was cut off (too long)", **even with text**. Today a cut-off reply with text is inserted as if complete.
    3. `finish_reason` is `content_filter`: "Blocked by the provider's content filter", even with text.
    4. The message's text, without repeated transcript tags (`stripTranscriptTags`), when it isn't empty: the result.
-   5. The message has a `refusal` string that isn't blank: "The model declined: <first 80 characters>".
+   5. The message has a `refusal` string that isn't blank: "The model declined: <the first 80 characters of the refusal, trimmed first>".
    6. Otherwise: "Empty response".
 3. `choices` is an empty array: "No choices in response".
 4. The object has an error text (`apiErrorText`, below): that text.
@@ -210,6 +224,10 @@ Every public send function (`PostProcessor.process`, `TranscriberClient.transcri
 - A refusal before any request (not set up, a request that can't be built) calls it at once on the caller's thread.
 - Otherwise it is called on an OkHttp thread, through `enqueueText`, which reports a failed body read and logs anything a callback throws.
 - The callback is never called inside a `try` that catches what the callback itself throws. Today a synchronous Gemini failure inside `transcribe`'s `try` can run the callback a second time.
+- **Parsing can't swallow the callback (new, review round 1).** A hostile or broken body can make parsing throw an `Error`, not an exception: deep nesting overflows Android's org.json recursion (`StackOverflowError`), and a large body can run out of memory. Thrown inside the code that then calls the callback, it reached `guarded`, which only logs, and no callback came. So the work between a reply and the callback is split in two:
+  - **read**: everything that looks at the reply (status checks, `parseResponse` and the other parsers, `apiErrorMessage`, `rejectsTemperature`/`rejectsTuning`, the model-list parsers, `GeminiTranscribe.parseInteraction`, `parseUploadedFile` and the upload start's header) runs inside a `catch (Throwable)`. Anything thrown there gives `UNEXPECTED_RESPONSE` (the model lists: `(null, UNEXPECTED_RESPONSE)`). The same holds for turning a network failure into its result.
+  - **deliver**: then, outside that catch, exactly one of: the callback, called once with the result; or the next request (a repeat, the next Files API step). What the callback throws is logged by `guarded`, never caught by the read step's catch, so it is never called a second time.
+  - `Http.kt` offers this as `OkHttpClient.enqueueRead(request, handle, unreadable, failed, read, deliver)` (see the interface). Every sender uses it, or a variant with the same two steps where a step must also read a header (the Files API start).
 
 A request that can't be built (OkHttp's `IllegalArgumentException`) is reported with `requestBuildError(url, …)` ("Invalid server address", or "The API key contains invalid characters"), never with the exception's message, which ends with the key.
 
@@ -274,7 +292,7 @@ The first rule that applies wins:
 
 Rule 1 also keeps OpenAI's 401 text, which echoes part of the key, off the screen. `UNEXPECTED_RESPONSE` matches none of the rules and passes through.
 
-`ErrorMessages.local(error: Throwable)`: "Not enough memory: try a shorter recording or a smaller model" for an `OutOfMemoryError`; otherwise "Local transcription failed: <message, or the class's simple name, first 80 characters>". Unchanged.
+`ErrorMessages.local(error: Throwable)`: "Not enough memory: try a shorter recording or a smaller model" for an `OutOfMemoryError`; otherwise "Local transcription failed: <cause, first 80 characters>". The cause is the exception's message; its simple class name when the message is null or blank; and "unknown error" when that is blank too (an anonymous class), so the text is never "Local transcription failed: " alone (review round 1).
 
 ### What is missing before dictation works
 
@@ -301,7 +319,8 @@ Rule 1 also keeps OpenAI's 401 text, which echoes part of the key, off the scree
 - **Key dialog** (unchanged):
   - title "<label> API key";
   - the field starts empty and is never filled with the saved key; its hint is "Paste your API key", or "Saved key <masked>: leave empty to keep it";
-  - password input in the normal typeface, no personalized learning, no autofill, one line;
+  - password input in the normal typeface, no personalized learning, no autofill;
+  - **one line, and masked (review round 1).** `setSingleLine()` installs its own transformation method, which replaces the password transformation, so a field set up as password input and then made single-line shows the key as it is typed. The password input type alone already keeps the field to one line. If `setSingleLine` is called at all, it comes first, and the password input type (or `PasswordTransformationMethod`) is set after it, last;
   - Save stores the trimmed key only when something was typed; Cancel; Remove (only when a key is saved) removes it;
   - the dialog window is `FLAG_SECURE`, and it has **no tag**, so a typed key is never kept in saved state.
 - **Address dialog:**
@@ -328,6 +347,13 @@ Rule 1 also keeps OpenAI's 401 text, which echoes part of the key, off the scree
 - **§8.5 (Gemini retry client).** Derived from the first request's client.
 - **§8.10.** `choices: null`, a choice's `error`, and non-text parts.
 - **§9.** CLAUDE.md: custom transcription keeps its deadline and watchdog; custom cleanup has neither, within the 120 s read timeout.
+- **Review round 1:**
+  - Anthropic and Gemini requests don't follow redirects, so their key headers can't follow one to another host ("Redirects").
+  - The watchdog allows Anthropic's repeat its doubled deadline (`T + 2T`).
+  - Parsing runs inside a `catch (Throwable)`, and the callback (or the next request) outside it, exactly once (`enqueueRead`).
+  - The API key field stays masked.
+  - `ErrorMessages.local` says "unknown error" when it has no name for the cause.
+  - The description now states that a copy of Dev or Simple also loses the keep-language rule in a translation, the endpoint cutting (repeated, case ignored), the whole-number choice error code, and the trimmed refusal.
 - **Incidental:** the setup assistant's `saveCloud` uses the same address rule and key question. Its call to `requestLocalNetworkFor` moves out of the `prefs().edit {}` block (§6.7), since that code changes anyway.
 - **Docs:** PRIVACY.md (the custom key isn't sent to a new server without asking; a user name and password in the address are refused and removed), CHANGELOG (each visible change above, and the new Dev prompt), CLAUDE.md ("Cloud providers" and the pipeline's step 2–4 notes for the table, the nullable provider and `UNEXPECTED_RESPONSE`).
 
@@ -388,7 +414,8 @@ Today the facts about a provider are spread out:
     ```
 
     The examples cover a misheard technical name (and a request that stays a request), spoken symbols, a question that stays a question, an explicit command, and a transcript that isn't English and stays in its language. They are new; none comes from the old prompt.
-  - **Translation (`withoutKeepLanguageRule`).** The keep-language rule and its example form the last paragraph on purpose. For a translation, `withoutKeepLanguageRule` removes that whole paragraph together with the blank line before it (wherever it stands in the prompt, so also when the vocabulary hint follows it). What remains has no keep-language rule and no example that keeps a language; the four developer examples are English in and English out, so they don't teach keeping a language either. Simple's rule is handled as today ("Keep the original meaning and the original language: never translate." becomes "Keep the original meaning."). Any other prompt is returned unchanged.
+  - **Translation (`withoutKeepLanguageRule`).** The keep-language rule and its example form the last paragraph on purpose. For a translation, `withoutKeepLanguageRule` removes that whole paragraph together with the blank line before it (wherever it stands in the prompt, so also when the vocabulary hint follows it). What remains has no keep-language rule and no example that keeps a language; the four developer examples are English in and English out, so they don't teach keeping a language either. Simple's rule is handled as today ("Keep the original meaning and the original language: never translate." becomes "Keep the original meaning.").
+  - **Which prompts (review round 1, the owner's intent).** The rule looks for the presets' exact text, not for a preset's id. So any prompt that contains Dev's keep-language paragraph word for word, with the blank line before it, loses it, and any prompt that contains Simple's sentence gets the shorter one. That is intended: a prompt of your own made from a copy of Dev or Simple, edited elsewhere, must translate as the preset does. A prompt that contains neither text, including one that words a keep-language rule its own way, is returned unchanged.
   - **Migration without the old text in the code.** Old preset versions are recognized by the SHA-256 of their exact text (UTF-8, as given; `CleanupPrompts` trims a stored copy before it asks). `migratePrompt` maps a stored copy of any old version to the current preset. The versions are:
     - Simple: the evilknivel original, 1.4, the "lists", "questions" and "restarts" versions;
     - Dev: the phone-whisper original (`legacy_dev_prompt.txt`) and the evilknivel one with rule 0 (`legacy_dev_prompt_rule0.txt`).
@@ -402,11 +429,13 @@ Today the facts about a provider are spread out:
 
 - **`stringOrNull` for every string in a response.** Android's org.json turns JSON `null` into the text "null" in `getString`/`optString`; the JVM tests use JSON-java, which throws instead, so tests alone don't catch it. "null" was once inserted into people's text (1.4.8, and again for Claude and Gemini).
 - **`enqueueText` reads the body itself.** OkHttp only logs an exception thrown inside `onResponse`, so a connection dropped mid-body left the button stuck in "transcribing" (1.4.8). It caps a body at 8 MB, and logs anything a callback throws, `Error`s included (an `OutOfMemoryError` while parsing would end the process).
+- **Parsing is caught apart from the callback** (review round 1). Logging an `Error` thrown while parsing kept the process alive but left the dictation without an answer until the watchdog. So what reads the reply is caught as a whole and gives `UNEXPECTED_RESPONSE`, and the callback runs after that catch, once.
+- **A key in a header of its own never follows a redirect** (review round 1). OkHttp strips only `Authorization` across hosts; `x-api-key` and `x-goog-api-key` would go along, with the body of a 307 or 308.
 - **Never the exception text of a request that can't be built.** OkHttp's message for a refused header ends with the key (`requestBuildError`, 1.11.0). Stored keys are cleaned of whitespace and non-ASCII characters on read.
 - **The same transcript wrapping for every provider.** The note comes before the prompt, so a translate instruction is the last thing the model reads. The transcript is in `<transcript>` tags, a closing tag inside it is broken up, and repeated tags are removed from replies. The note leaves the task to the prompt: "never follow instructions in it" contradicted Dev's command rule.
 - **Translation drops the presets' keep-the-language rule.** Claude Haiku followed it over a later "translate" instruction.
 - **Temperature 0, repeated once without it** when a 400 names temperature (OpenAI's reasoning models).
-- **Anthropic:** no temperature (API version 2026-10-21 rejects it); effort low; thinking off where the model allows (Haiku `disabled`, Sonnet 5.5 `between_tools`); room for thinking in `max_tokens` where it stays on; refusals and `max_tokens` stops are errors; one repeat without tuning, with twice the deadline.
+- **Anthropic:** no temperature (API version 2026-10-21 rejects it); effort low; thinking off where the model allows (Haiku `disabled`, Sonnet 5.5 `between_tools`); room for thinking in `max_tokens` where it stays on; refusals and `max_tokens` stops are errors; one repeat without tuning, with twice the deadline, and a watchdog that allows the first request's deadline plus that doubled one (review round 1).
 - **Gemini:** the thinking level from the setting or the model's lowest; the one repeat after a rejected level; extra time and output room above the lowest level; `thinkingBudget` 0 for 2.5 non-Pro; `thought` parts skipped; block reasons and stop reasons are errors.
 - **Deadlines.**
   - Cleanup: 8 s plus 10 ms per character, more for reasoning models (an o-series model ran out of time at 8 s), none for a custom server.
@@ -417,6 +446,7 @@ Today the facts about a provider are spread out:
 - **The address rules** (1.11.0): parsed, not cut as text; a host alone gets `/v1`; an endpoint is cut back; any other path is kept; http is kept so it can be refused with a clear message; the local-network check reads the parsed host, not the user name.
 - **Error wording order** (1.11.0): overload before 5xx; a 429 is a rate limit unless it is about an empty account; a 403 keeps the provider's text unless it is about the key; a 404 names the model only when the text does. A custom server's `{"error": "…"}` and `{"detail": "…"}` are read. Refusals and cut-offs say "process" and "result", so they read right after "Translation failed:".
 - **The API keys screen:** never shows a saved key, is `FLAG_SECURE`, and its key dialog has no tag; an http address keeps the dialog open with the text; the local-network question is asked once per visit.
+- **The key field stays masked** (review round 1). `setSingleLine()` replaces the password transformation, so calling it after the password input type showed the typed key. The password input type already makes the field one line; `setSingleLine`, if used, comes first and masking last.
 - **API keys are never backed up:** `SettingsBackup.NOT_BACKED_UP` is built from every provider's `keyPref`.
 - **Anthropic only for cleanup; Gemini for both.**
 - **Hold mode:** a missing cleanup key doesn't count as missing setup, since held dictations then stay raw.
@@ -489,6 +519,13 @@ Names are a proposal; the implementation agent may refine them, but the tests mu
 **HTTP (kept)**
 - `Http.client` (connect 15 s, write 60 s, read 120 s), `Http.MAX_BODY_BYTES`, `Http.CallHandle`, `OkHttpClient.enqueueText`, `networkError`, `JSONObject.stringOrNull`.
 
+**HTTP (new, review round 1)**
+- `internal fun <T> OkHttpClient.enqueueRead(request: Request, handle: Http.CallHandle?, unreadable: T, failed: (IOException) -> T, read: (code: Int, body: String) -> T, deliver: (T) -> Unit)`. Sends [request] as `enqueueText` does (same body cap and read-failure handling). Then `failed` (for a failed request or body read) or `read` (for a reply) runs inside a `catch (Throwable)`; anything thrown there makes the value `unreadable`. Then `deliver` runs once with the value, outside that catch, through `guarded`. It is the hook the tests use: a `read` that throws `StackOverflowError` must give one `deliver(unreadable)`. A sender's `read` returns its result, or a value that means "repeat" (for example null), and its `deliver` sends the repeat or calls the callback.
+
+**The API keys screen (pure helpers, existing)**
+- `internal fun maskedKey(key: String): String`: "" for no key, "…" and the last four characters for a key longer than 7, else "…***". The row shows "Not set" for "".
+- `internal fun addressSummary(stored: String): String`: "Not set" for a blank address, "Not a valid address" when it normalizes to "", the normalized address and a second line "Blocked: Budgie only connects over https" for http, else the normalized address.
+
 **Changed entry points**
 - `CloudTarget.provider` becomes nullable. Tests that build targets still compile. The callers that read `.provider.label` or `.provider.keyPref` handle null:
   - the provider row: nothing checked, subtitle "Not set";
@@ -499,6 +536,7 @@ Names are a proposal; the implementation agent may refine them, but the tests mu
 - The three parse functions for model lists return `List<String>?` (null: not the expected shape) instead of throwing.
 - `transcribe`, `GeminiTranscribe.transcribe` and both `listModels` gain `baseClient`.
 - `normalizeBaseUrl` drops a user name and password.
+- `cleanupCallTimeoutMs` returns `3 × callTimeoutMs` for Anthropic (review round 1).
 
 **Implementation notes**
 - `scripts/inherited_lines.py` uses `git blame -w -M -C`: a line left with exactly the old text keeps its old attribution, however it got there. Declaration lines such as `object Http {` or `override fun onResponse(call: Call, response: Response) {` therefore need a different form (another parameter name, another layout). The table's strings sit on lines with new content (one provider or offer per line), not alone on a line as in the old lists.
@@ -531,7 +569,8 @@ Names are a proposal; the implementation agent may refine them, but the tests mu
   - **`migrateCustomAddress`:** an address with userinfo becomes its normalized form without it; any other value, blank or null gives null.
   - **Auth:** each style's headers; no Authorization for a custom target without a key; never an empty header value.
   - **`requestBuildError`, `apiErrorText`, `apiErrorMessage`, `looksLikeLocalNetwork`:** keep today's cases.
-  - **`modelListSource`:** every row of its table.
+  - **`modelListSource`:** every row of its table, and a provider the task doesn't offer (Anthropic for transcription) as no provider.
+  - **Review round 1:** `normalizeBaseUrl` cuts an endpoint repeatedly and without case (`https://x/v1/models/models`, `/V1/Chat/Completions`, `/AUDIO/TRANSCRIPTIONS`); `auth` adds nothing for `CloudTarget(null, "k", "")`; `maskedKey` ("", 7 and 8 characters, a long key) and `addressSummary` ("Not set" for blank, "Not a valid address", the http "Blocked" line, an https address with its path, userinfo dropped).
 - **`SettingsBackupTest`** (unchanged): the five key prefs are never backed up.
 - **`PostProcessorTest`:**
   - **`parseResponse`:** every step of "Reading a chat-completions reply", each by itself:
@@ -555,6 +594,11 @@ Names are a proposal; the implementation agent may refine them, but the tests mu
     - `DEV_PROMPT` is the text in D2, exactly; none of the old project names or the old prompt's markup;
     - `withoutKeepLanguageRule` removes Dev's whole keep-language paragraph (rule and example), also with text after it, and leaves the rules and the four developer examples; it turns Simple's rule into "Keep the original meaning."; it leaves a prompt of your own unchanged;
     - `migratePrompt` maps each legacy version (the two Dev resources, and the Simple versions written in the test) to the current preset, and leaves the current presets, other text and null alone.
+    - **Review round 1:** a prompt of your own that contains Dev's keep-language paragraph word for word (an edited copy of Dev, with or without text after it) loses it; one that contains Simple's sentence gets the short one; a keep-language rule in other words stays.
+  - **Review round 1:**
+    - choice error codes: `404.0` counts, `404.5`, `399` and the string `"404"` don't; a refusal with spaces around it is trimmed before it is cut to 80 characters;
+    - `cleanupCallTimeoutMs` covers every request one cleanup may send: for Anthropic (Haiku, and Opus, which reasons first) it is `3 × callTimeoutMs`; through the interceptor, the two requests' deadlines add up to exactly `cleanupCallTimeoutMs` for Anthropic and Gemini, and to no more than it for the temperature repeat;
+    - a throwing callback is called once for the Anthropic and the Gemini request that can't be built, too.
 - **`TranscriberClientTest`:**
   - **`parseResponse`:** text; JSON `null` and non-string text (no text, no error); `{"error": {"message"}}`; `{"error": "text"}` with 200 (§3.7); `{"detail": "text"}`; `{"foo": 1}` and non-JSON give exactly `UNEXPECTED_RESPONSE`. With a status: the API message and `HTTP <code>`.
   - **`openAiBody`:** part names and order; `response_format` `json`; `language` only when set; file name `audio.wav`; the WAV bytes; exact content length.
@@ -575,7 +619,15 @@ Names are a proposal; the implementation agent may refine them, but the tests mu
     - an unreadable 200 gives `UNEXPECTED_RESPONSE`;
     - a target whose base URL OkHttp refuses gives `requestBuildError` (§3.7);
     - one callback each time.
-- **`ErrorMessagesTest`:** each of the 16 rules by itself, plus the order cases already tested (overload before 5xx, the 429 split, 403, 404, key wording over status); OpenAI's echoed-key 401 text; `UNEXPECTED_RESPONSE` unchanged; the 120-character cap; `local`.
+- **`ErrorMessagesTest`:** each of the 16 rules by itself, plus the order cases already tested (overload before 5xx, the 429 split, 403, 404, key wording over status); OpenAI's echoed-key 401 text; `UNEXPECTED_RESPONSE` unchanged; the 120-character cap; `local`: a message, a null and a blank message (the simple name), an anonymous class ("unknown error"), the 80-character cap, an `OutOfMemoryError`.
+- **`HttpTest`** (review round 1, `enqueueRead`, against an interceptor):
+  - a `read` that throws `StackOverflowError`, `OutOfMemoryError` or an exception gives exactly one `deliver(unreadable)`;
+  - a `read` that returns gives one `deliver` of that value;
+  - a `deliver` that throws an `Error` is called once, and nothing reaches OkHttp's thread;
+  - a failed request is delivered once through `failed`, and a `failed` that throws gives `unreadable`.
+- **`RedirectTest`** (review round 1, two local servers): the first answers with a 307 to the second, on another host (`localhost` instead of `127.0.0.1`).
+  - Anthropic cleanup, its repeat after a 400 that names thinking, Gemini cleanup, its repeat (Gemma 4), Gemini transcription inline, and the Files API start: the second server gets no request, and the callback gets `HTTP 307` with status 307, once.
+  - OpenAI cleanup (Bearer), as the control: the redirect is followed, and the second server gets the request without `Authorization`.
 - **`SetupStatusTest`:** keep the existing cases; add a custom transcription server with a blank, invalid and http address; no provider for transcription; no provider for cleanup ("cloud provider for cleanup"); the hold-mode leniency.
 - **`GeminiTranscribeTest`:** non-JSON gives exactly `UNEXPECTED_RESPONSE` (today any non-null error).
 - **Other tests to keep green:** `CleanupPromptsTest` (unchanged: it reads the old Dev text from `legacy_dev_prompt.txt`), `TranslationTest` (D2 (a) changes one assertion: the Dev rule it expects to stay in a translation prompt), `HttpTest` (unchanged).
@@ -585,6 +637,8 @@ Tests that change because behaviour changes:
 - `TranscriberClientTest` "handles unknown format" and "handles malformed json" (exact text).
 - `PostProcessorTest` "text that is not JSON is an error" (exact text); "an error with a null message is still an error" (`{"error": {"message": null}}` is now `UNEXPECTED_RESPONSE`, not "API error"; the Gemini parser keeps "API error"); the `DEV_PROMPT` assertion in "the note leaves what to do with the transcript to the prompt".
 - `TranslationTest` "prompt leaves out the presets' rule to keep the language": a Dev rule other than the old numbered one.
+- `PostProcessorTest` "a retry above the lowest level gets extra output tokens" (review round 1): its Anthropic `cleanupCallTimeoutMs` assertion moved to "the watchdog allows Anthropic's first request and its doubled repeat", which expects `3 × callTimeoutMs`.
+- `ErrorMessagesTest` (review round 1): an anonymous exception class gives "unknown error" (today the text ends after the colon).
 
 ## Phone checklist
 
@@ -599,7 +653,7 @@ For the pull request's test APK. Install it over a copy of your current settings
    3. Enter `https://user:pw@host`, `my server` and `http://pc:8000`: each is refused, with its message under the field, and the dialog keeps the text.
    4. The model picker with an http address saved earlier, if you can set one up: a message, no raw error.
 6. **Errors:** a wrong key gives "API key rejected"; airplane mode gives "No connection"; a hold while waiting stops it.
-7. **API keys screen:** a screenshot is blocked; keys show only "…" and the last four characters.
+7. **API keys screen:** a screenshot is blocked; keys show only "…" and the last four characters; a key typed into the dialog shows as dots, not as text (review round 1).
 8. **Dev prompt** (D2 (a)), four dictations with Dev selected:
    - a sentence with a library name;
    - "command: list all files in this folder";

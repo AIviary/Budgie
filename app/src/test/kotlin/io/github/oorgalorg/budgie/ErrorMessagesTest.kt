@@ -125,6 +125,17 @@ internal class ErrorMessagesTest {
         assertEquals("Not enough memory: try a shorter recording or a smaller model", ErrorMessages.local(OutOfMemoryError()))
     }
 
+    @Test fun `a local error without a message or a name is an unknown error`() {
+        assertEquals("Local transcription failed: IllegalArgumentException", ErrorMessages.local(IllegalArgumentException("  ")))
+        assertEquals("Local transcription failed: RuntimeException", ErrorMessages.local(RuntimeException("")))
+        // An anonymous class has an empty simple name.
+        val nameless = object : RuntimeException() {}
+        assertEquals("", nameless.javaClass.simpleName)
+        assertEquals("Local transcription failed: unknown error", ErrorMessages.local(nameless))
+        assertEquals("Local transcription failed: unknown error", ErrorMessages.local(object : RuntimeException(" \n") {}))
+        assertEquals("Local transcription failed: " + "x".repeat(80), ErrorMessages.local(IllegalStateException("x".repeat(200))))
+    }
+
     @Test fun `blocked plain http and local network access are explained`() {
         assertEquals(
             "Plain http is blocked: use an https address",

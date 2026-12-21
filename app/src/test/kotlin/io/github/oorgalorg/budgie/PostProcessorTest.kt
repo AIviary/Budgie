@@ -541,11 +541,18 @@ internal class PostProcessorTest {
             first + first + PostProcessor.GEMINI_THINKING_EXTRA_MS,
             PostProcessor.cleanupCallTimeoutMs(gemma, "hello"),
         )
-        val anthropic = CloudTarget(CloudProvider.ANTHROPIC, "k", "claude-haiku-5-5")
-        assertEquals(
-            PostProcessor.callTimeoutMs(anthropic, "hello")!! * 2,
-            PostProcessor.cleanupCallTimeoutMs(anthropic, "hello"),
-        )
+    }
+
+    @Test fun `the watchdog allows Anthropic's first request and its doubled repeat`() {
+        for (model in listOf("claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5")) {
+            val claude = CloudTarget(CloudProvider.ANTHROPIC, "k", model)
+            val first = PostProcessor.callTimeoutMs(claude, "hello there")!!
+            assertEquals(model, first + 2 * first, PostProcessor.cleanupCallTimeoutMs(claude, "hello there"))
+        }
+        // The temperature repeat reuses the first client, so twice is enough there.
+        val o4 = CloudTarget(CloudProvider.OPENAI, "k", "o4-mini")
+        assertEquals(2 * PostProcessor.callTimeoutMs(o4, "hi")!!, PostProcessor.cleanupCallTimeoutMs(o4, "hi"))
+        assertNull(PostProcessor.cleanupCallTimeoutMs(CloudTarget(CloudProvider.CUSTOM, "", "m", "https://pc/v1"), "hi"))
     }
 
     @Test fun `only Gemma 4 has thinking levels`() {
@@ -655,6 +662,7 @@ internal class PostProcessorTest {
         assertTrue(sent[0].body.has("temperature"))
         assertFalse(sent[1].body.has("temperature"))
         assertEquals(sent[0].body.getJSONArray("messages").toString(), sent[1].body.getJSONArray("messages").toString())
+        assertTrue(sent.sumOf { it.timeoutMs } <= PostProcessor.cleanupCallTimeoutMs(openai, "um hello")!!)
 
         // A second rejection is the answer: no third request.
         val (failed, twice) = process(openai, rejected, rejected)
@@ -694,10 +702,11 @@ internal class PostProcessorTest {
             PostProcessor.ANTHROPIC_MAX_TOKENS + PostProcessor.ANTHROPIC_THINKING_EXTRA_TOKENS,
             sent[1].body.getInt("max_tokens"),
         )
-        // The repeat gets twice the deadline, which is what the service's watchdog allows for both.
+        // The repeat gets twice the deadline; the service's watchdog allows for both requests.
         val deadline = PostProcessor.callTimeoutMs(anthropic, "um hello")!!
         assertEquals(deadline, sent[0].timeoutMs)
         assertEquals(deadline * 2, sent[1].timeoutMs)
+        assertEquals(PostProcessor.cleanupCallTimeoutMs(anthropic, "um hello"), sent.sumOf { it.timeoutMs })
 
         val (failed, twice) = process(anthropic, rejected, rejected)
         assertNull(failed.text)
@@ -750,6 +759,7 @@ internal class PostProcessorTest {
         assertEquals(PostProcessor.callTimeoutMs(gemma, "um hello"), sent[0].timeoutMs)
         assertEquals(PostProcessor.callTimeoutMs(gemma, "um hello")!! + PostProcessor.GEMINI_THINKING_EXTRA_MS, sent[1].timeoutMs)
         assertEquals("AIza-7", sent[1].headers["x-goog-api-key"])
+        assertEquals(PostProcessor.cleanupCallTimeoutMs(gemma, "um hello"), sent.sumOf { it.timeoutMs })
 
         // A second rejection is the answer.
         val (failed, twice) = process(gemma, rejected, rejected)
@@ -807,5 +817,55 @@ internal class PostProcessorTest {
         }.exceptionOrNull()
         assertEquals("from the callback", thrown?.message)
         assertEquals(1, calls)
+    }
+
+    // --- Review round 1 ---
+
+    @Test fun `a choice error code counts only as a whole number from 400 to 599`() {
+        fun status(code: String) = parsed("""{"choices": [{"error": {"code": $code, "message": "Upstream failed"}}]}""").statusCode
+        assertEquals(404, status("404"))
+        assertEquals(404, status("404.0"))
+        assertEquals(599, status("599"))
+        for (other in listOf("404.5", "399", "\"404\"", "-404")) assertNull(other, status(other))
+    }
+
+    @Test fun `a refusal is trimmed before it is cut`() {
+        val spaced = parsed(choice("""{"role": "assistant", "content": "", "refusal": "   Not this one.  "}"""))
+        assertEquals(PostProcessor.Result(null, "The model declined: Not this one."), spaced)
+        val long = "   " + "Nope. ".repeat(30)
+        val cut = parsed(choice("""{"role": "assistant", "content": null, "refusal": "$long"}"""))
+        assertEquals("The model declined: " + long.trim().take(80), cut.error)
+    }
+
+    @Test fun `a copy of a preset in a prompt of your own loses the keep-language rule too`() {
+        // Dev copied and edited elsewhere: its last paragraph is still Dev's, word for word.
+        val editedDev = "Fix my dictation, please.\n\n$devExamples\n\n$devKeepLanguage"
+        assertEquals("Fix my dictation, please.\n\n$devExamples", PostProcessor.withoutKeepLanguageRule(editedDev))
+        val followed = "$editedDev\n\nAlso keep my emoji."
+        assertEquals("Fix my dictation, please.\n\n$devExamples\n\nAlso keep my emoji.", PostProcessor.withoutKeepLanguageRule(followed))
+        // A copy of Simple with a line of your own.
+        val simpleCopy = "Also write numbers as digits. " + PostProcessor.SIMPLE_PROMPT
+        val shortened = PostProcessor.withoutKeepLanguageRule(simpleCopy)
+        assertTrue(shortened.startsWith("Also write numbers as digits. "))
+        assertTrue(shortened.endsWith("Keep the original meaning. Return only the cleaned text."))
+        // A rule in words of your own stays: only the presets' exact text is known.
+        val reworded = "Tidy it up.\n\nKeep the language of the transcript, never translate it."
+        assertEquals(reworded, PostProcessor.withoutKeepLanguageRule(reworded))
+    }
+
+    @Test fun `a throwing callback is called once for every request that can't be built`() {
+        for (target in listOf(
+            CloudTarget(CloudProvider.ANTHROPIC, "sk\nant", "claude-haiku-5-5"),
+            CloudTarget(CloudProvider.ANTHROPIC, "sk-ant", "claude-haiku-5-5", "https://bad host.example/v1"),
+            CloudTarget(CloudProvider.GEMINI, "AIza", "gemini-3.1-flash-lite", "https://bad host.example/v1beta"),
+            CloudTarget(CloudProvider.GEMINI, "AI\u0001za", "gemini-3.1-flash-lite"),
+        )) {
+            var calls = 0
+            val thrown = runCatching {
+                processUnsent(target) { calls++; throw IllegalStateException("thrown by the callback") }
+            }.exceptionOrNull()
+            assertEquals(target.toString(), "thrown by the callback", thrown?.message)
+            assertEquals(target.toString(), 1, calls)
+        }
     }
 }

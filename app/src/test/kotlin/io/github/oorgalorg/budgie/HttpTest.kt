@@ -122,4 +122,65 @@ class HttpTest {
     @Test fun `an error body with a null message gives the status`() {
         assertEquals("HTTP 400", apiErrorMessage(400, """{"error": {"message": null}}"""))
     }
+
+    // --- Reading a reply apart from delivering it (review round 1) ---
+
+    /**
+     * Runs [enqueueRead] against an interceptor that answers 200 with [reply] (or fails with
+     * [failure]) and returns what was delivered, after checking nothing reached OkHttp's thread.
+     */
+    private fun readThrough(
+        reply: String = "[[[[[[", failure: IOException? = null,
+        failed: (IOException) -> String = { "failed: ${it.message}" },
+        read: (Int, String) -> String,
+        deliver: (String) -> Unit = {},
+    ): List<String> {
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            if (failure != null) throw failure
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK")
+                .body(okhttp3.ResponseBody.create(null, reply)).build()
+        }.build()
+        val delivered = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val done = CountDownLatch(1)
+        val uncaught = AtomicReference<Throwable?>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> uncaught.set(e) }
+        try {
+            client.enqueueRead(
+                Request.Builder().url("https://api.example.test/v1/x").build(), null, UNEXPECTED_RESPONSE,
+                failed = failed, read = read,
+            ) { value -> delivered += value; done.countDown(); deliver(value) }
+            assertTrue("nothing delivered", done.await(10, TimeUnit.SECONDS))
+            Thread.sleep(150)
+            assertNull(uncaught.get())
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+        return delivered.toList()
+    }
+
+    @Test fun `a parser that throws, even an Error, delivers one unexpected response`() {
+        for (thrown in listOf(StackOverflowError(), OutOfMemoryError("parse"), org.json.JSONException("deep"), IllegalStateException())) {
+            assertEquals(thrown.toString(), listOf(UNEXPECTED_RESPONSE), readThrough(read = { _, _ -> throw thrown }))
+        }
+    }
+
+    @Test fun `what the parser returns is delivered once`() {
+        assertEquals(listOf("200 [[[[[["), readThrough(read = { code, body -> "$code $body" }))
+    }
+
+    @Test fun `a deliver step that throws is not run again`() {
+        val runs = AtomicInteger()
+        val delivered = readThrough(read = { _, _ -> "parsed" }) { runs.incrementAndGet(); throw StackOverflowError() }
+        assertEquals(listOf("parsed"), delivered)
+        assertEquals(1, runs.get())
+    }
+
+    @Test fun `a failed request is delivered once, and a failure mapping that throws is unexpected`() {
+        assertEquals(listOf("failed: refused"), readThrough(failure = IOException("refused"), read = { _, _ -> "never" }))
+        assertEquals(
+            listOf(UNEXPECTED_RESPONSE),
+            readThrough(failure = IOException("refused"), failed = { throw OutOfMemoryError() }, read = { _, _ -> "never" }),
+        )
+    }
 }
