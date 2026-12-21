@@ -1512,9 +1512,15 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     // --- State machine ---
 
+    /**
+     * Runs [action] on the main thread: at once when already there, else posted. The action goes
+     * through a Runnable in both cases. Called directly, Lint's ThreadConstraint check (AGP 9.5)
+     * reads every caller on a worker thread as a main-thread call from the wrong thread.
+     */
     private fun runOnMain(action: () -> Unit) {
-        if (Looper.myLooper() == Looper.getMainLooper()) action()
-        else handler.post(action)
+        val work = Runnable(action)
+        if (Looper.myLooper() == Looper.getMainLooper()) work.run()
+        else handler.post(work)
     }
 
     /** Switch dictation and update the button to match. Safe to call from any thread. */
