@@ -24,8 +24,8 @@ internal interface LiveSink {
  * The sink ends up with exactly one owner: the segmenter thread, the caller of [takeSegmenter],
  * or nobody once cancelled. Whoever owns it last finishes or cancels it.
  *
- * [capacityLimit] (bytes, 0 = none) is the most the buffer grows to ahead of need, the size of
- * the recording limit: a recording that runs past it still grows, but a buffer for a 10-minute
+ * [capacityLimit] (bytes, 0 = none) is the most the buffer grows to ahead of need, the recording
+ * limit plus a little slack: a recording that runs past it still grows, but a buffer for a 10-minute
  * limit isn't made half as large again as that.
  */
 internal class LiveCapture<S : LiveSink>(
@@ -93,7 +93,10 @@ internal class LiveCapture<S : LiveSink>(
         return if (owner.get() == HANDED) handedOver.get() else null
     }
 
-    /** Never blocks: the thread cancels its sink at its next check; a sink already handed over is cancelled here. */
+    /**
+     * Doesn't wait for the segmenter thread, which cancels its sink at its next check. A sink
+     * already handed over is cancelled here, which may take the VAD pool's lock for a load.
+     */
     fun cancelLive() {
         offerWakeups = false
         if (!owner.compareAndSet(THREAD, CANCELLED) && owner.get() == HANDED) {

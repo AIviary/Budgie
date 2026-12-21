@@ -197,7 +197,7 @@ If building it throws, the detector goes back to the pool before the exception i
   - it closes the pump and waits for the segmenter thread, holding no lock that the thread may hold;
   - if the thread ended, it returns the segmenter, with every stored sample fed (or null if none was made or it failed);
   - if not, it returns null and gives up the segmenter, which the thread cancels when it gets to it. The recording then takes the normal path.
-- **`cancelLive`** never blocks, so it is called straight from the main thread:
+- **`cancelLive`** doesn't wait for the segmenter thread, so it is called straight from the main thread (a cancel that closes a handed-over segmenter may take the VAD pool's lock, which a VAD load holds; the main thread only calls `cancelLive` before any handover, so it never waits there):
   - it marks the live feed cancelled and closes the pump;
   - the segmenter thread cancels its segmenter at the next check;
   - a segmenter already handed over is cancelled at once.
@@ -493,12 +493,12 @@ Test audio can use samples whose value encodes their position (the tests use `in
   - **`trimSilence` (review round 1)** catches `Exception` only and then uses the recording untrimmed. An `Error` (out of memory, say) reaches the worker's catch, which ends in `fail` with the recording, so a retry is offered.
   - **`onDestroy` (review round 1).** If the model executor refuses the work (`RejectedExecutionException`), `vadPool.close()` runs on the main thread instead.
   - **Closed sink (review round 1).** `LiveSink` has `closed` (default false). The segmenter thread stops feeding once the sink says it is closed (a part failed), ends, and cancels the sink; the recording then takes the normal path.
-  - **Capture buffer (review round 1).** It grows by about 1.5 times, capped at the size of the recording limit plus 5 s (`LIMIT_SLACK_MS`) while `max_recording_minutes` is set; past that cap it grows only as far as needed. With no limit there is no cap.
+  - **Capture buffer (review round 1).** It grows by about 1.5 times, capped at the size of the recording limit plus 5 s (`LIMIT_SLACK_MS`) while `max_recording_minutes` is set; a recording that runs past that cap keeps growing by about 1.5 times, so no audio is lost. With no limit there is no cap.
   - **Interrupts (review round 1).** If the segmenter thread is interrupted before the stop (`awaitDrain` returns false while the capture is still open), it hands nothing over and cancels the sink, since the sink missed audio. It hands over only after the stop closed the pump and a last catch-up feed ran. `takeSegmenter` returns null at once when the capture was already cancelled. `LiveSegmenter.finish` interrupted returns `Failed`, cancels the parts still waiting and sets the interrupt flag again.
   - **Temporary VAD (review round 1).** A failed load of a temporary detector (the kept one is out) is not remembered; only a failed load of the kept one makes later checkouts return null until `retryLoad`.
   - **Give back once (review round 1).** Callers give a detector back exactly once per checkout. A second give-back of the kept detector while it isn't checked out is ignored, but one after someone else checked it out again can't be told apart from theirs.
   - **Model copy (review round 1).** `copyAsset` syncs the temporary file to disk before the rename and deletes the other files in the folder on every path, also when the target already exists. `modelFile` checks that the cached path is still a file before returning it.
-  - **Decode log (review round 1).** Each local decode logs the seconds of audio and the milliseconds it took, never the text.
+  - **Decode log (review round 1).** Each local decode of a recording or a live part logs the seconds of audio and the milliseconds it took, never the text.
 - **`FakeDetector`** (`app/src/test/.../FakeDetector.kt`) is shared by `LiveSegmenterTest`, `SilenceTrimmerTest` and `VadPoolTest`. `speechSegment(range, pause)` scripts what Silero does: speech from the range's first sample until `pause` (default `PAUSE_S`) after its last, and the segment reported once that pause was accepted. It rejects a window that doesn't fit the array it is given, as the native call would read past it.
 
 ## Tests (JVM)
