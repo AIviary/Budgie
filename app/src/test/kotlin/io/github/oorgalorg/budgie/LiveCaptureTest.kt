@@ -308,4 +308,80 @@ internal class LiveCaptureTest {
         capture.drop()
         assertEquals(0, capture.snapshot().size)
     }
+
+    // --- Review round 1 ---
+
+    /** A sink that reports itself closed after its first feed, as a segmenter does after a failed part. */
+    private class ClosingSink : LiveSink {
+        val feeds = AtomicInteger()
+        val cancels = AtomicInteger()
+        override fun feed(samples: FloatArray, length: Int) {
+            feeds.incrementAndGet()
+        }
+        override fun cancel() {
+            cancels.incrementAndGet()
+        }
+        override val closed: Boolean get() = feeds.get() > 0
+    }
+
+    @Test fun `feeding stops once the sink is closed, and nothing is handed over`() {
+        val capture = LiveCapture<ClosingSink>()
+        val sink = ClosingSink()
+        capture.startLive { sink }
+        appendUntil(capture) { sink.feeds.get() > 0 }
+        assertTrue("the thread ended", capture.joinLive(5_000))
+        repeat(50) { capture.append(pcm(it * 160, 160), 320) }
+        assertEquals(1, sink.feeds.get())
+        assertNull(capture.takeSegmenter())
+        assertEquals(1, sink.cancels.get())
+    }
+
+    @Test fun `takeSegmenter after cancelLive returns at once`() {
+        val capture = LiveCapture<Sink>(joinTimeoutMs = 2_000)
+        val sink = Sink(blockFeed = true)
+        capture.startLive { sink }
+        try {
+            appendUntil(capture) { sink.entered.count == 0L }
+            capture.cancelLive()
+            val start = System.nanoTime()
+            assertNull(capture.takeSegmenter())
+            val ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)
+            assertTrue("took $ms ms", ms < 500)
+        } finally {
+            sink.unblock()
+        }
+        assertTrue(capture.joinLive(5_000))
+        assertEquals(1, sink.cancels.get())
+    }
+
+    @Test fun `an interrupted segmenter thread hands nothing over and cancels its sink`() {
+        val capture = LiveCapture<Sink>()
+        val sink = Sink()
+        val segmenterThread = AtomicReference<Thread?>()
+        capture.startLive { segmenterThread.set(Thread.currentThread()); sink }
+        appendUntil(capture) { sink.feeds.get() > 0 }
+        segmenterThread.get()!!.interrupt()
+        assertTrue(capture.joinLive(5_000))
+        assertNull(capture.takeSegmenter())
+        assertEquals(1, sink.cancels.get())
+    }
+
+    @Test fun `the buffer grows by about half, and not past the limit while below it`() {
+        val capture = LiveCapture<Sink>(initialBytes = 100, capacityLimit = 1_000)
+        val bytes = pcm(0, 500) // 1000 bytes
+        capture.append(bytes, 102)
+        assertEquals(151, capture.capacity)
+        var stored = 102
+        while (stored < 1_000) {
+            val n = minOf(98, 1_000 - stored)
+            capture.append(bytes.copyOfRange(stored, stored + n), n)
+            stored += n
+        }
+        assertEquals("capped at the limit", 1_000, capture.capacity)
+        assertArrayEquals(bytes, capture.snapshot())
+        capture.append(byteArrayOf(1, 0), 2)
+        assertTrue("a recording past the limit still fits", capture.capacity >= 1_002)
+        assertEquals(1_002, capture.snapshot().size)
+        assertEquals("the limit caps the first size too", 1_000, LiveCapture<Sink>(capacityLimit = 1_000).capacity)
+    }
 }
