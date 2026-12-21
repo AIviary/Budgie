@@ -6,17 +6,23 @@ Date: 2026-12-21. Base: `main` at `1f84529`. The findings this plan refers to (�
 
 When this is done, no line in the app code (`app/src/main/kotlin`) or the tests (`app/src/test`) comes from kafkasl/phone-whisper or from evilknivel/phone-whisper 1.3.0. Two other files are in scope: `ic_retry.xml` and the Makefile's Termux install target. Build files, the manifest, the docs and `LICENSE` change only when a rewrite needs them to.
 
-Each replacement is written from a **description of what the code should do**, plus tests. The old code is never translated line by line. The description also states how the new code improves performance, reliability and security. It starts from what the app does today, so the improvements made since the fork, and the reasons for them, are kept.
+Each replacement is written from a **description of what the code should do**, plus tests, never by translating the old code. The description also says how the new code improves reliability and security, and performance where the code affects it. It starts from what the app does today, so the improvements made since the fork, and the reasons for them, are kept.
 
 The owner's decisions:
-- Redesigns are allowed where the review found weak spots. Each one is proposed in its area's description, and the owner picks before any code is written.
-- One pull request per area.
-- Measure first: a pull request that adds timing and memory logs comes before any rewrite.
+- **Clean rewrite.** The new code is written by a fresh agent that gets only the description, the tests and the surrounding Budgie code. It never sees the old function bodies.
+- **Redesigns are allowed** where the review found weak spots. Each one is proposed in its area's description, and the owner picks before any code is written.
+- **One pull request per area.**
+- **Review before GitHub.** Every change is built, tested and reviewed for regressions here first. A pull request is opened only once that review comes back clean.
+- **No benchmarking.** Where code obviously affects speed or memory, the description says how the new version does better, and the review checks it. Otherwise good code is enough. No timing logs or measurement runs.
 
 ### Exceptions (kept on purpose, each with a comment saying why)
 
 - The settings file name `"phonewhisper"`. Renaming it would wipe every user's settings.
-- The string values of the old setting names that upgrades still read: `post_processing_prompt`, `custom_post_processing_prompt`, `use_post_processing`, and the original keys such as `use_local`, `model_name` and `api_key`. The lines that declare them get rewritten. Only the strings stay.
+- The string values of the setting names that existing installs store. This covers both:
+  - the old names that upgrades still read: `post_processing_prompt`, `custom_post_processing_prompt` and `use_post_processing`;
+  - the original names still in use, such as `use_local`, `model_name` and `api_key`.
+
+  The lines that declare them are rewritten. Only the strings stay.
 - The service class name `WhisperAccessibilityService`. Renaming it turns the service off for every user on update.
 - `app/src/test/resources/legacy_dev_prompt.txt`, the exact old Dev prompt that the migration test checks against.
 - sherpa-onnx, ONNX Runtime and the vendored `com.k2fsa.sherpa.onnx` bindings. These are dependencies, not inherited code.
@@ -37,62 +43,83 @@ The lines are attributed by the commit that introduced them:
 
 Most of the evilknivel-era commits are authored "Claude", so an author name alone doesn't tell where a line came from. Only the commit does.
 
+## Setup (once, before PR 1)
+
+CI only runs on `main` and on pull requests, so a pushed branch isn't built. To build and test before anything goes to GitHub, this container gets the toolchain:
+- JDK 17;
+- the Android SDK with platform 37 and its build tools;
+- NDK r27c and CMake 3.22.1, both pinned in `app/build.gradle.kts`.
+
+Then `testDebugUnitTest`, `lint`, `assembleDebug` and `assembleRelease` all run here. The setup steps are saved as the environment's setup script, so later sessions start ready.
+
+`scripts/inherited_lines.py` comes with PR 1. It is Python 3 with the standard library only, and it uses the commit sets above.
+- It reports inherited lines per file and per function, with an allowlist for the exceptions.
+- It needs the full git history.
+- Once the count reaches zero, CI runs it as a check (`fetch-depth: 0`), so inherited lines can't come back.
+
 ## How each area is done
 
-Every area follows the same steps. An area is done when all of them have happened.
-
-1. **Description** (`docs/specs/NN-area.md`), written from what the code does, not from the code itself:
-   - **Behaviour:** what the user sees, and the contracts with the rest of the app (prefs, threads, session IDs, callbacks).
+1. **Description** (`docs/specs/NN-area.md`), written from what the code does:
+   - **Behaviour:** what the user sees, and the contracts with the rest of the app (prefs, threads, session IDs, callbacks, backup).
    - **Lessons kept:** each decision made since the fork, with its reason. CLAUDE.md, the changelog and git history are the sources. For example: Whisper's 7 s pieces, `tailPaddings = 2000`, `stringOrNull`, the insert thread, the reader thread never waiting on the VAD.
-   - **Improvements:** the review findings it fixes (by §), plus any further performance, reliability or security gains, each with how it will be checked.
+   - **Improvements:** the review findings it fixes (by §), and the reliability and security gains.
+   - **Performance:** where this code affects speed, memory or battery, what the new version does better. Where it doesn't, the description says so in one line.
    - **Redesign proposals,** if any, each with its trade-offs.
-   - **Tests:** the JVM tests to write, and a short checklist of what can only be checked on a phone.
-   - **Measurements:** what the measurement logs should show before and after.
-2. **Owner review of the description.** Redesigns are decided here, before any code.
-3. **Tests first,** written from the description. Where behaviour changes, the tests fail on the old code.
-4. **New code.** The inherited functions are deleted first. The new code is then written from the description and the tests, without going back to the old bodies. For a stronger separation, the implementation can go to a fresh agent that gets only the description, the tests and the surrounding Budgie code, not the old function bodies.
-5. **Check:** `scripts/inherited_lines.py` shows zero for the area, apart from the listed exceptions.
-6. **CI green:** unit tests, Lint, and the release build, which checks the R8 rules. Any new class reached by name needs a keep rule.
-7. **Independent review** of the diff by a separate reviewer agent. Each finding is checked before it is passed on, as in the review rounds.
-8. **On the phone:** the owner installs the pull request's test APK (app ID `.test`, so it installs next to the release app). They run the checklist and the measurement script, and the before/after numbers go into the pull request.
-9. **Docs:** CLAUDE.md, README, PRIVACY and CHANGELOG are updated where behaviour changes.
+   - **Tests:** the JVM tests to write, and a short checklist of what only a phone can show.
+2. **Owner review of the description.** Redesigns are decided here, before any code is written.
+3. **Tests,** written from the description. Where behaviour changes, they fail against the old code.
+4. **Old bodies removed.** On the working branch, the inherited functions are deleted and stubs with their signatures are left in their place.
+5. **Fresh implementation agent.** A new agent writes the code. It is given only:
+   - the description;
+   - the tests;
+   - the branch with the old bodies removed.
 
-The pull requests go one after another, not in parallel. Several areas touch `WhisperAccessibilityService.kt`, and working in parallel would mean merge conflicts in the busiest file.
+   It is told not to read the old code from git history or other branches. If the review later finds problems, the fixes go back to that same agent, so all of the new code stays its work.
+6. **Review before GitHub**, which loops until it comes back clean:
+   - **a. Checks here:**
+     - unit tests, Lint, and the debug and release builds (the release build checks the R8 rules);
+     - `inherited_lines.py` shows zero for the area;
+     - for PR 4, `make integration-test`.
+   - **b. Regression review against the known risks**, by independent reviewer agents running in parallel. Each gets the diff, the description and the checklist below, but not Claude's conclusions. The regression reviewer may compare against the old code: it only reads, it doesn't write. Claude verifies every finding before acting on it, and confirmed findings go back to the implementation agent.
+   - **c.** Steps a and b run again after each round of fixes, until nothing confirmed is left.
+7. **Pull request.** CI runs. The owner installs the test APK (app ID `.test`, so it installs next to the release app) and goes through the phone checklist, then merges.
+8. **Docs:** CLAUDE.md, README, PRIVACY and CHANGELOG are updated where behaviour changes.
+
+The areas are done one after another, not in parallel. Several of them touch `WhisperAccessibilityService.kt`, and parallel work would mean merge conflicts in the busiest file.
+
+### Regression checklist (step 6b)
+
+- **Behaviour:**
+  - every behaviour in the description is still present, and none is lost by accident;
+  - every caller of a changed function has been updated;
+  - every "lesson kept" still holds.
+- **Compatibility:**
+  - setting names and values, the settings file name and the service class name are unchanged;
+  - upgrade paths still work: old prompts, `cleanupMode()`, `migratePrefs`;
+  - the backup rules (`NOT_BACKED_UP`, `PHONE_SPECIFIC`) are unchanged, and older backups still restore;
+  - saved dialog state and its tags still match.
+- **Threads and lifecycle:**
+  - no blocking work on the main thread;
+  - session IDs are checked in every callback;
+  - lock order;
+  - every load is released;
+  - `onDestroy`, cancel and timeout paths;
+  - no exception can escape on a pool or worker thread.
+- **Privacy and security:**
+  - no text, audio or keys in logs or error messages;
+  - the clipboard rules;
+  - password fields;
+  - keys go only to their provider's address;
+  - http is refused.
+- **Release build:** anything reached by name has an R8 keep rule, and the build files are unchanged (otherwise, check the byte-identical F-Droid build again).
+- **Accessibility:** TalkBack labels and actions, and touch target sizes.
+- **Performance:** the description's performance claims hold, and nothing new happens per frame, per audio chunk or per progress update.
 
 ## Pull requests
 
 Line counts are inherited lines with real content, sorted by the function that holds them.
 
-### PR 0 — Tools: measurement and the inherited-lines report
-
-No behaviour changes.
-
-- **`scripts/inherited_lines.py`** (Python 3, standard library only). It runs `git blame` over app code and tests, sorts lines by the commit sets above, and reports per file and per function. It has an allowlist for the exceptions, and needs the full history (`git fetch --unshallow`).
-  - At first it only reports.
-  - Once the count reaches zero, CI runs it as a check (`fetch-depth: 0`), so inherited lines can't come back.
-- **Measurement logs** under logcat tag `BudgiePerf`: one line per event, numbers only, never text or audio.
-  - Per dictation:
-    - recording length;
-    - stop → transcript, local or cloud;
-    - for local: model load time when a load happened, and time spent waiting on it;
-    - for live transcription: the number of parts and the wait after stop;
-    - cleanup or translation request time;
-    - transcript → text inserted, and which insert method worked;
-    - the largest PCM buffer;
-    - Java and native heap at the end (`Runtime`, `Debug.getNativeHeapAllocatedSize`);
-    - whether the live VAD was reused or loaded.
-  - Per download: bytes, time, and the result.
-- **StrictMode in debug builds** (disk and network on the main thread, leaked closeables), logged and not fatal. This finds main-thread stalls like §8.3 and §2.11.
-- **`scripts/perf_summary.py`** reads one or two saved logcat files and prints medians and the 90th percentile per measure, and the change between two runs.
-- **`docs/measuring.md`** has a fixed dictation script so runs can be compared:
-  - three local runs: 10 s, 60 s, and 5 min with pauses;
-  - two cloud runs;
-  - one cleanup run.
-
-  It also has the `adb logcat -s BudgiePerf` steps.
-- **First baseline:** the owner runs the script on the current release build plus PR 0. Its numbers are what every later PR is compared with.
-
-### PR 1 — Inserting the text (about 50 lines)
+### PR 1 — Inserting the text (about 50 lines), plus `inherited_lines.py`
 
 - **Inherited functions:**
   - `pasteInto`, `candidateScore`, `isTextTarget`, `findInjectionCandidates`, `findCustomPasteAction`, `copyToClipboard`, `setTextAtCaret` and `logNode` in the service;
@@ -104,7 +131,7 @@ No behaviour changes.
   - §8.8: `ACTION_SET_TEXT` on fields an app transforms.
   - §8.9: custom actions whose label merely contains "paste".
 - **New shape:** the whole insert decision becomes one pure function (`InsertDecision`). Its inputs are the target captured at the start (including whether it was a password field), the field focused now, the app, the Android version, and what each method reported. Its output is the steps to try. JVM tests cover the decision order and the clipboard rules completely.
-- **Measured:** time from transcript to text inserted, and which method worked.
+- **Performance:** no accessibility lookups on the main thread, and fewer window walks (the focused node from the first lookup is reused).
 
 ### PR 2 — Cloud requests and API keys (about 370 lines)
 
@@ -122,7 +149,7 @@ No behaviour changes.
   - an unknown provider value counts as not set up, instead of silently becoming OpenAI;
   - never show raw parse errors.
 - **Redesign proposal:** one provider table (endpoints, auth header, request shape, presets, which tasks it offers, deadlines) in place of `when` blocks spread over several files. Adding a provider then means one table entry and its tests.
-- **Measured:** request times, and the retry count per provider.
+- **Performance:** the shared `Http.client`, with its connection pool, for every request (the Gemini retry builds its own today), and uploads stay streamed, never copied.
 
 ### PR 3 — Live transcription and silence trimming (about 170 lines)
 
@@ -132,7 +159,7 @@ No behaviour changes.
   - in the service: `feedPending`, `createLiveSegmenter`, `transcribeLive`, `trimSilence` and `transcribeLocal`.
 - **Fixes:**
   - §5.1: the segmenter thread can crash the process, and the live VAD can stay checked out.
-  - §5.2: silence kept forever after a short phrase. Memory grows without limit during long dictations.
+  - §5.2: silence kept forever after a short phrase.
   - §5.3: failed parts aren't logged, and the parts after a failure still decode.
   - §5.4: one documented pause length.
   - §5.5: a failed VAD load is retried every dictation.
@@ -148,7 +175,11 @@ No behaviour changes.
   - VAD reuse with `reset`;
   - `PartPlanner`;
   - the join rules for Chinese and Japanese and for capitals.
-- **Measured:** largest PCM buffer and heap in the 5-minute run (should drop sharply), wait after stop, and VAD loads per dictation.
+- **Performance:** this is the area where it matters most.
+  - Memory stays flat during long dictations (§5.2), instead of growing by 64 KB per second of kept silence.
+  - The VAD stays loaded between dictations, and a failed load is not retried each time.
+  - A failed part stops the later decodes, rather than wasting CPU on them.
+  - No float buffers are allocated per chunk.
 
 ### PR 4 — Local models and downloads (about 470 lines)
 
@@ -166,7 +197,7 @@ No behaviour changes.
   - Sync files to disk before writing the marker.
   - Handle tar link entries, and check for cancel inside large entries.
   - Keep the archive out of `cacheDir`.
-- **Reliability proposal:** resume an interrupted download with HTTP `Range`, checked against the pinned SHA-256. It would replace starting over from zero on a dropped connection.
+- **Reliability proposal:** resume an interrupted download with HTTP `Range`, checked against the pinned SHA-256, instead of starting over on a dropped connection.
 - **Redesign proposal:** one model-row component used by both the main screen and the setup assistant (fixes §4.3).
 - **Lessons kept:**
   - pinned commits and SHA-256;
@@ -177,8 +208,12 @@ No behaviour changes.
   - the 7 s pieces;
   - `failedLoad`;
   - the CPU pinning rules.
-- **Measured:** model load time, download time, and recovery from a dropped connection.
-- **Check:** run `make integration-test` after this pull request.
+- **Performance:**
+  - Resuming a download saves the data already fetched.
+  - The hash is computed while the file is written, not in a second pass.
+  - Deleting files moves out of the main-thread lock (§4.4).
+  - Progress updates the one row that changed, not the whole screen (§6.7).
+  - Model load and decode are already Budgie's code and stay as they are.
 
 ### PR 5 — Button, feedback windows and the translation arc (about 330 lines)
 
@@ -199,7 +234,10 @@ No behaviour changes.
   - attaching windows only while they show;
   - the haptics' accessibility usage on 13+;
   - the hold colors.
-- **Measured:** frame drops while holding and during the arc (StrictMode and a frame counter in debug builds).
+- **Performance:**
+  - Drawing doesn't allocate (paints and paths are reused).
+  - The views redraw only when something changed.
+  - The Whisper translator lookup is off the main thread (§2.11).
 
 ### PR 6 — Settings screens and prefs (about 270 lines)
 
@@ -221,6 +259,10 @@ No behaviour changes.
 
   CPU and thread settings stay plain prefs.
 - **Redesign proposal:** typed pref keys (`Pref<T>`, with key, default and backup class in one place). This replaces separate constants, accessors and the `NOT_BACKED_UP`/`PHONE_SPECIFIC` lists, so each default and backup rule is defined once.
+- **Performance:**
+  - No model load for a settings change while the model is unloaded (§7.3).
+  - One reload for a group of changes.
+  - Threads are never above the core count (§7.2).
 
 ### PR 7 — Main screen and setup assistant (about 320 lines)
 
@@ -239,6 +281,7 @@ No behaviour changes.
 
   The owner decides in the description.
 - **Uses:** the model-row component from PR 4 and the typed prefs from PR 6.
+- **Performance:** none beyond good code.
 
 ### PR 8 — Keeping the service alive: phone-maker list (about 140 lines)
 
@@ -249,7 +292,8 @@ No behaviour changes.
   - `candidates(step)` becomes a pure function, so the open order can be tested.
   - Step status is "unknown" where Android's battery allowlist doesn't reflect the maker's own setting.
   - Candidates that predate Android 11 are dropped.
-- **On the phone:** each maker entry can only be confirmed on that maker's phone. The description lists which ones are confirmed and which are best effort.
+- **On the phone:** each maker entry can only be confirmed on that maker's phone. The description lists which entries are confirmed and which are best effort.
+- **Performance:** none beyond good code.
 
 ### PR 9 — Remaining service code, last tests, final check
 
@@ -263,19 +307,21 @@ No behaviour changes.
   - CI then runs it as a check;
   - CLAUDE.md's corrections (§9) are made;
   - README's history section says that the original code has been replaced. The credits stay.
+- **Performance:** model loading and release keep their current behaviour (lazy load, idle release, memory pressure). Nothing new runs at service start.
 
 ## Order and why
 
-PR 0 comes first, because without a baseline no gain can be shown. PR 1 is next because it fixes the only privacy bug, and it's small.
-
-PRs 2 and 3 are mostly logic that runs off the phone, so the process gets tested on the safest code. They also fix the crash and the memory growth.
-
-PR 4 provides the model-row component, and PR 6 the typed prefs, that PR 7 builds on. PRs 5 and 8 depend on nothing else, but need the most phone testing. PR 9 closes up and turns the check on.
+1. **PR 1 first.** It fixes the only privacy bug, it's small, and it tries the whole process (description, fresh agent, review before GitHub) on little code.
+2. **PRs 2 and 3 next.** They are mostly logic that JVM tests cover, and they fix the crash and the memory growth.
+3. **PRs 4 and 6.** They provide the model-row component and the typed prefs that PR 7 builds on.
+4. **PRs 5 and 8.** They depend on nothing else, but need the most phone testing.
+5. **PR 9 closes up** and turns the check on.
 
 ## Risks
 
-- **Regressions only a phone shows.** The overlay, inserting text, the arc and the phone-maker screens can't be tested in CI. Each pull request comes with a phone checklist, and the test APK installs next to the release app.
+- **Regressions only a phone shows.** The overlay, inserting text, the arc and the phone-maker screens can't be tested in CI. The regression review and its checklist catch what reading can; each pull request also brings a phone checklist, and the test APK installs next to the release app.
 - **Compatibility.** Setting names, the settings file name and the service class name stay. Upgrade tests from an older set of saved settings to the new code are added in PR 6. A backup made by an older version must still restore.
 - **Release build.** No build changes are expected. A new class reached by name needs an R8 keep rule. The byte-identical F-Droid build is checked again only if a pull request touches the build files.
 - **Scope growth from redesigns.** Each redesign is decided in its description. Anything bigger goes on a follow-up list, not into the pull request.
-- **A clean rewrite.** The descriptions are written from behaviour, and the old bodies are deleted before the new code is written. Claude read the old code during the review, so a fresh implementation agent that is given only the description is the stronger option where it matters most: PRs 1, 2, 3 and 5. This is not legal advice.
+- **Lessons lost in the rewrite.** The implementation agent has never seen the old code, so anything not written in the description or covered by a test can be lost. The "lessons kept" list and the regression reviewer, who may compare against the old code, are there for this.
+- **A clean rewrite.** The descriptions are written from behaviour. The new code comes from an agent that never saw the old bodies, and that is told not to look them up in git history. This is not legal advice.
