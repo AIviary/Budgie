@@ -76,7 +76,7 @@ The insert runs on a dedicated background thread (`Budgie:insert`):
   2. posts the insert;
   3. when the insert finishes, reports the result on the main thread (unless the service is destroyed) and calls `finish(sessionId)`.
 
-  If `enter` didn't reach `Inserting` for this session (a failure was already posted and the dictation is in `Retry`, or it already finished), nothing is inserted: the retry still holds the recording or transcript, and a second insert could double the text. Only the state's kind is logged, never its payload.
+  If `enter` didn't reach `Inserting` for this session (a failure was already posted and the dictation is in `Retry`, or it already finished), nothing is inserted: the retry still holds the recording or transcript, and a second insert could double the text. Only the state's kind is logged, as a fixed name that survives R8 (`Retry`, `Idle`, …), never its payload.
 - The insert reads the typing state (Android 13+: app and password) when it runs on the insert thread, not when it is posted, since it may wait behind an earlier insert.
 - Whatever goes wrong on the insert thread, including an `Error`, the result is reported and `finish` runs. Only a refused post after destroy skips the report.
 
@@ -103,6 +103,7 @@ The decision, in this order. "Copy" means put the text on the clipboard, marked 
    - A field takes text if it is editable, or its class is an `EditText` or a terminal view, or it offers a paste action (see step 8).
    - Duplicates are removed.
    - If any of these fields is a password field, of any app and whether or not it takes text: `PASSWORD`, not copied. As in step 2, a focused password field anywhere means no copy.
+   - The same holds for a field whose password flag was read but which then couldn't be read in full: it still counts as a password field.
    - **New (§8.4):** a field from another app than the one at capture is dropped. If a field was captured, a different field is dropped too, and the result is `FIELD_CHANGED` with a copy if nothing else is left.
    - If none is left: `NO_FIELD`, copy.
    - Order: editable fields first.
