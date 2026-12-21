@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 
@@ -91,7 +92,8 @@ internal object SilenceTrimmer {
      */
     @Synchronized
     fun modelFile(ctx: Context): File? {
-        copiedModel?.let { return it }
+        // Checked again each time: the copy could have been deleted (storage cleared by hand).
+        copiedModel?.takeIf(File::isFile)?.let { return it }
         return try {
             val name = "silero_vad-${installTime(ctx)}.onnx"
             copyAsset(File(ctx.filesDir, "vad"), name) { ctx.assets.open(ASSET) }.also { copiedModel = it }
@@ -112,21 +114,28 @@ internal object SilenceTrimmer {
     }
 
     /**
-     * [name] in [dir], written from [open] unless it is there already. Written to a temporary file
-     * and renamed, so a copy cut short is never taken for the model; every other file in [dir]
-     * (older copies, leftovers) is deleted.
+     * [name] in [dir], written from [open] unless it is there already. Written to a temporary file,
+     * synced to disk and renamed, so a copy cut short (even by a power loss) is never taken for the
+     * model: the native loader isn't guarded and could end the process on a truncated file. Every
+     * other file in [dir] (older copies, a `.tmp` left by a process that died) is deleted.
      */
     fun copyAsset(dir: File, name: String, open: () -> InputStream): File {
         val target = File(dir, name)
-        if (target.isFile) return target
-        if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Couldn't create $dir")
-        val partial = File(dir, "$name.tmp")
-        try {
-            open().use { input -> partial.outputStream().use { input.copyTo(it) } }
-            if (!partial.renameTo(target)) throw IOException("Couldn't rename $partial")
-        } catch (e: Throwable) {
-            partial.delete()
-            throw e
+        if (!target.isFile) {
+            if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Couldn't create $dir")
+            val partial = File(dir, "$name.tmp")
+            try {
+                open().use { input ->
+                    FileOutputStream(partial).use { output ->
+                        input.copyTo(output)
+                        output.fd.sync()
+                    }
+                }
+                if (!partial.renameTo(target)) throw IOException("Couldn't rename $partial")
+            } catch (e: Throwable) {
+                partial.delete()
+                throw e
+            }
         }
         dir.listFiles()?.forEach { if (it.name != name) it.deleteRecursively() }
         return target

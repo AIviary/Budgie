@@ -1,8 +1,5 @@
 package io.github.oorgalorg.budgie
 
-// PR 3 (docs/specs/03-live-transcription.md, "Audio conversions and the level"): [MicLevel.of] is
-// written from the description; [MicLevel.loudness] moved here from BudgieView.kt unchanged.
-
 /** The microphone level of a buffer, for the singing budgie and the edge glow. */
 object MicLevel {
     /** RMS of 16-bit PCM bytes mapped linearly to 0..1 (a normal speaking voice stays low; see [loudness]). */

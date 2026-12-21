@@ -48,7 +48,10 @@ internal class LiveSegmenter(
     private val parts = ArrayList<Future<String?>>()
     /** Parts before this index are known to have given text. */
     private var confirmed = 0
-    private var closed = false
+    /** Written under [lock]; read without it by the feeding thread through [LiveSink.closed]. */
+    @Volatile private var isClosed = false
+
+    override val closed: Boolean get() = isClosed
 
     val partCount: Int get() = locked { parts.size }
 
@@ -56,7 +59,7 @@ internal class LiveSegmenter(
 
     override fun feed(samples: FloatArray, length: Int) {
         whenFree {
-            if (closed || stopAtFailedPart()) return@whenFree
+            if (isClosed || stopAtFailedPart()) return@whenFree
             store(samples, length)
             val window = detector.windowSize
             while (givenToDetector + window <= origin + held) {
@@ -73,7 +76,7 @@ internal class LiveSegmenter(
         val submitted: List<Future<String?>>
         lock.lock()
         try {
-            if (closed || cancelAsked.get()) return Result.Failed
+            if (isClosed || cancelAsked.get()) return Result.Failed
             try {
                 if (stopAtFailedPart()) return Result.Failed
                 // The last incomplete window is not fed: the native VAD never classifies fewer
@@ -103,6 +106,8 @@ internal class LiveSegmenter(
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
                 Log.w(TAG, "Interrupted while waiting for live part ${index + 1}")
+                // Nobody waits for this part any more either.
+                part.cancel(false)
                 null
             }
             if (text == null) {
@@ -125,6 +130,7 @@ internal class LiveSegmenter(
             return block()
         } finally {
             lock.unlock()
+            applyLateCancel()
         }
     }
 
@@ -163,7 +169,7 @@ internal class LiveSegmenter(
     }
 
     private fun collectSegments() {
-        while (!closed) {
+        while (!isClosed) {
             val segment = detector.poll() ?: return
             planner.add(segment)?.let(::submit)
         }
@@ -244,8 +250,8 @@ internal class LiveSegmenter(
 
     /** Once only: frees the buffer, resets the detector and gives it back through [onClosed]. */
     private fun close() {
-        if (closed) return
-        closed = true
+        if (isClosed) return
+        isClosed = true
         audio = FloatArray(0)
         held = 0
         try {

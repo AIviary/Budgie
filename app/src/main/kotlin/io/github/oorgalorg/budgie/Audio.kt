@@ -7,9 +7,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-// PR 3 (docs/specs/03-live-transcription.md, "Audio conversions and the level"): [pcmToFloats] and
-// [floatsToPcm] are written from the description.
-
 /**
  * The audio format Budgie records in (16 kHz mono PCM16), the shared silence-trimming lengths, and
  * the "Clean up audio" steps: a high-pass filter while recording ([HighPass]) and a level
