@@ -79,7 +79,7 @@ Prefs keys: `use_local`, `model_name`, `language` (ISO 639-1, "" = detect), `num
 
 ## Documentation
 
-README.md, PRIVACY.md and CONTRIBUTING.md are in English only (Budgie dropped the upstream German translations). Update them when behavior changes, and add user-visible changes to CHANGELOG.md. [docs/fdroid-release.md](docs/fdroid-release.md) describes the clean-tree tag steps, the Fastlane changelog file for each `versionCode`, and the APK verification against an F-Droid rebuild. Most of the app's UI strings are still hard-coded in Kotlin (a few that Lint flagged are in `strings.xml`); CONTRIBUTING.md asks for help moving the rest there for translations.
+README.md, BUILDING.md, PRIVACY.md and CONTRIBUTING.md are in English only (Budgie dropped the upstream German translations). Update README.md, PRIVACY.md and CONTRIBUTING.md when user-facing behavior changes, and add user-visible changes to CHANGELOG.md. Update BUILDING.md when the build, the test commands, or the CI APK rules change. [docs/fdroid-release.md](docs/fdroid-release.md) describes the clean-tree tag steps, the Fastlane changelog file for each `versionCode`, and the APK verification against an F-Droid rebuild. Most of the app's UI strings are still hard-coded in Kotlin (a few that Lint flagged are in `strings.xml`); CONTRIBUTING.md asks for help moving the rest there for translations.
 
 ## Other directories
 
