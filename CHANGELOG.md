@@ -2,10 +2,10 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-## Unreleased
+## 1.12.1 – 2026-12-21
 
 ### Added
-- Android backup saves general settings across a reinstall and a device change. The backup includes custom cleanup prompts, vocabulary, and the other general settings. Android restores those settings automatically. API keys and downloaded models stay out of the backup. The setup assistant and the accessibility notice run again after a restore, starting from the restored choices. Restore brings back the thread count and the CPU cluster only when the device model and the core count both match the phone that made the backup, and caps the thread count to this phone's cores. On another phone, that phone keeps its own values. The backup is a key-value backup, so it also runs while the accessibility service is on.
+- **Settings backup**: Android backup saves general settings across a reinstall and a device change. The backup includes custom cleanup prompts, vocabulary, and the other general settings. Android restores those settings automatically. API keys and downloaded models stay out of the backup. The setup assistant and the accessibility notice run again after a restore, starting from the restored choices. Restore brings back the thread count and the CPU cluster only when the device model and the core count both match the phone that made the backup, and caps the thread count to this phone's cores. On another phone, that phone keeps its own values. The backup is a key-value backup, so it also runs while the accessibility service is on.
 
 ### Changed
 - Pull request CI builds install as Budgie Test, with app ID `io.github.oorgalorg.budgie.test`. That app sits beside `main` or a GitHub Release. The test launcher icon uses teal `#0E6B6B` and coral `#FF7A59`. The store icon stays navy `#0F1E34` and yellow `#FDC42C`. Install the `budgie-<version>-test-<commit>.apk` file. That file is the smaller build, and it is not debuggable. `main` keeps `io.github.oorgalorg.budgie`.
