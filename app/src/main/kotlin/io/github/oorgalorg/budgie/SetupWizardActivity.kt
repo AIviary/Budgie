@@ -461,7 +461,8 @@ class SetupWizardActivity : SettingsScreen() {
                 // Online users most likely want the same service for cleanup.
                 forgettingStaleThinkingLevel(CloudTask.POST_PROCESSING) {
                     prefs().edit {
-                        putString(CloudTask.POST_PROCESSING.providerPref, prefs().transcriptionTarget().provider.prefValue)
+                        // PR 2: no transcription provider leaves cleanup unset (spec "Changed entry points").
+                        prefs().transcriptionTarget().provider?.let { putString(CloudTask.POST_PROCESSING.providerPref, it.prefValue) }
                     }
                 }
             }
@@ -548,7 +549,8 @@ class SetupWizardActivity : SettingsScreen() {
         keyInput = textField(when {
             target.apiKey.isNotBlank() -> "Key saved: paste a new one to replace it"
             target.provider == CloudProvider.CUSTOM -> "API key (optional)"
-            else -> "${target.provider.label} API key"
+            // PR 2: no provider says "Pick a provider" (spec "Changed entry points").
+            else -> target.provider?.let { "${it.label} API key" } ?: "Pick a provider"
         }) {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             typeface = Typeface.DEFAULT // a password field would otherwise switch to monospace
@@ -586,7 +588,8 @@ class SetupWizardActivity : SettingsScreen() {
 
     /** Store what was typed. Anything but [CloudSave.SAVED] means the provider isn't usable yet. */
     private fun saveCloud(task: CloudTask, quiet: Boolean = false): CloudSave {
-        val provider = prefs().cloudTarget(task).provider
+        // PR 2: no provider: nothing to save, "Pick a provider" (spec "Changed entry points").
+        val provider = prefs().cloudTarget(task).provider ?: return CloudSave.INCOMPLETE
         val address = addressInput?.text?.toString()?.trim()
         if (address != null && normalizeBaseUrl(address).startsWith("http://", ignoreCase = true)) {
             toast(CLEARTEXT_ADDRESS_MESSAGE) // even when quiet: what was typed is not saved

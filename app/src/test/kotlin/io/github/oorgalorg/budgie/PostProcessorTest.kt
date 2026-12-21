@@ -7,85 +7,215 @@ import org.junit.Assert.assertNull
 import org.json.JSONObject
 import org.junit.Test
 
-class PostProcessorTest {
+/** Cleanup and translation requests and replies (docs/specs/02-cloud-requests.md). */
+internal class PostProcessorTest {
 
-    @Test fun `parses a chat completions reply`() {
-        val json = """
-        {
-            "id": "chatcmpl-123",
-            "object": "chat.completion",
-            "created": 1677652288,
-            "model": "gpt-4o-mini",
-            "choices": [{
-                "index": 0,
-                "message": {
-                    "role": "assistant",
-                    "content": "Hello there, how are you?"
-                },
-                "finish_reason": "stop"
-            }],
-            "usage": {
-                "prompt_tokens": 9,
-                "completion_tokens": 12,
-                "total_tokens": 21
-            }
+    // --- Reading a chat-completions reply, one step at a time ---
+
+    private fun parsed(json: String) = PostProcessor.parseResponse(json)
+
+    @Test fun `the first choice's text is the result`() {
+        val reply = """{"id": "c-1", "object": "chat.completion", "model": "gpt-4o-mini",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": "Tidy text."}, "finish_reason": "stop"},
+                        {"index": 1, "message": {"role": "assistant", "content": "Other."}, "finish_reason": "stop"}],
+            "usage": {"total_tokens": 5}}"""
+        assertEquals(PostProcessor.Result("Tidy text.", null), parsed(reply))
+    }
+
+    @Test fun `an error inside the choice is the result's error`() {
+        val withCode = parsed("""{"choices": [{"error": {"code": 502, "message": "Upstream provider failed"},
+            "message": {"role": "assistant", "content": "partial"}, "finish_reason": "error"}]}""")
+        assertEquals(PostProcessor.Result(null, "Upstream provider failed", 502), withCode)
+        val withoutCode = parsed("""{"choices": [{"error": {"message": "Stream ended"}, "finish_reason": "error"}]}""")
+        assertEquals(PostProcessor.Result(null, "Stream ended", null), withoutCode)
+        // Only an HTTP-like number becomes the status.
+        for (code in listOf("\"server_error\"", "200", "600", "null")) {
+            val r = parsed("""{"choices": [{"error": {"code": $code, "message": "Broke"}}]}""")
+            assertEquals(code, PostProcessor.Result(null, "Broke", null), r)
         }
-        """.trimIndent()
-
-        val result = PostProcessor.parseResponse(json)
-        assertEquals("Hello there, how are you?", result.text)
-        assertEquals(null, result.error)
     }
 
-    @Test fun `parses an API error`() {
-        val json = """
-        {
-            "error": {
-                "message": "Incorrect API key provided.",
-                "type": "invalid_request_error",
-                "param": null,
-                "code": "invalid_api_key"
-            }
+    @Test fun `a cut-off or filtered reply is an error even with text`() {
+        val cut = parsed(choice("""{"role": "assistant", "content": "The first half of"}""", finish = "length"))
+        assertEquals(PostProcessor.Result(null, "The result was cut off (too long)"), cut)
+        val filtered = parsed(choice("""{"role": "assistant", "content": "Some of it"}""", finish = "content_filter"))
+        assertEquals(PostProcessor.Result(null, "Blocked by the provider's content filter"), filtered)
+    }
+
+    @Test fun `a refusal is cut to 80 characters`() {
+        val long = "No. ".repeat(40)
+        val r = parsed(choice("""{"role": "assistant", "content": "", "refusal": "$long"}"""))
+        assertEquals("The model declined: ${long.take(80)}", r.error)
+        assertEquals("Empty response", parsed(choice("""{"role": "assistant", "content": "", "refusal": "  "}""")).error)
+        assertEquals("Empty response", parsed(choice("""{"role": "assistant"}""")).error)
+        assertEquals("Empty response", parsed("""{"choices": [{"finish_reason": "stop"}]}""").error)
+    }
+
+    @Test fun `an empty choices list says so`() {
+        assertEquals(PostProcessor.Result(null, "No choices in response"), parsed("""{"choices": [], "error": {"message": "x"}}"""))
+    }
+
+    @Test fun `without choices the body's error text is the error`() {
+        assertEquals("Incorrect API key provided.", parsed("""{"error": {"message": "Incorrect API key provided.", "code": "invalid_api_key"}}""").error)
+        assertEquals("model not loaded", parsed("""{"error": "model not loaded"}""").error)
+        assertEquals("Not Found", parsed("""{"detail": "Not Found"}""").error)
+        assertNull(parsed("""{"detail": "Not Found"}""").text)
+    }
+
+    @Test fun `a body that can't be read is an unexpected response, never the parser's message`() {
+        for (body in listOf(
+            "invalid json", "", "[1, 2]", "\"text\"", """{"foo": 1}""", """{"choices": null}""", """{"choices": "x"}""",
+            """{"choices": ["x"]}""", """{"choices": [null]}""", """{"error": {"message": null}}""", """{"error": {}}""",
+        )) {
+            assertEquals(body, PostProcessor.Result(null, UNEXPECTED_RESPONSE), parsed(body))
         }
-        """.trimIndent()
-
-        val result = PostProcessor.parseResponse(json)
-        assertEquals(null, result.text)
-        assertEquals("Incorrect API key provided.", result.error)
+        assertEquals("Unexpected response from the server", UNEXPECTED_RESPONSE)
     }
 
-    @Test fun `a reply without choices is an error`() {
-        val json = """
-        {
-            "choices": []
+    @Test fun `only text parts are read from a list`() {
+        val r = parsed(choice("""{"role": "assistant", "content": [
+            {"type": "reasoning", "text": "Let me think."},
+            {"type": "text", "text": "One, "},
+            "two, ",
+            {"text": "three."},
+            {"type": "output_audio", "data": "AAAA"},
+            {"type": "text", "text": null},
+            null, 7
+        ]}"""))
+        assertEquals(PostProcessor.Result("One, two, three.", null), r)
+        val nothing = parsed(choice("""{"role": "assistant", "content": [{"type": "reasoning", "text": "hmm"}]}"""))
+        assertEquals("Empty response", nothing.error)
+    }
+
+    @Test fun `JSON null is no text, never the word null`() {
+        assertEquals("Empty response", parsed(choice("""{"role": "assistant", "content": null, "refusal": null}""")).error)
+        assertEquals("Empty response", parsed(choice("""{"role": "assistant", "content": [null]}""")).error)
+        val refused = parsed(choice("""{"role": "assistant", "content": null, "refusal": "Not this."}"""))
+        assertEquals(PostProcessor.Result(null, "The model declined: Not this."), refused)
+    }
+
+    @Test fun `the other parsers give the same text for a body they can't read`() {
+        assertEquals(PostProcessor.Result(null, UNEXPECTED_RESPONSE), PostProcessor.parseAnthropicResponse("<html>502</html>"))
+        assertEquals(PostProcessor.Result(null, UNEXPECTED_RESPONSE), PostProcessor.parseGeminiResponse("not json at all"))
+    }
+
+    // --- The built-in prompts ---
+
+    private val devRules = "Clean up this dictated transcript from a software developer. Fix spelling, grammar and punctuation. " +
+        "Speech recognition often gets technical words wrong: write the names of programs, programming languages, libraries, " +
+        "services, commands and files the way they are normally written (for example \"GitHub\", \"PostgreSQL\", \"kubectl\", " +
+        "\"README.md\"). Turn spoken symbols into symbols where they are meant as symbols (\"dash dash help\" becomes \"--help\", " +
+        "\"dot env\" becomes \".env\", a \"colon\" at the end of a phrase becomes \":\"). Make an unclear phrase clearer only " +
+        "when its meaning is certain; otherwise keep the speaker's words. A question stays a question: tidy it up, never answer " +
+        "it. When the speaker explicitly asks for a shell or terminal command, return only that command (\"command: list all " +
+        "files in this folder\" becomes \"ls -a\"). Return only the cleaned text."
+    private val devExamples = listOf(
+        "Examples of a dictated transcript and its cleaned text:",
+        "Dictated: the build fails because post gress isn't running can you restart it with cube control",
+        "Cleaned: The build fails because Postgres isn't running. Can you restart it with kubectl?",
+        "Dictated: run npm install dash dash save dev then open the dot env file",
+        "Cleaned: Run npm install --save-dev, then open the .env file.",
+        "Dictated: why does git rebase change the commit hashes",
+        "Cleaned: Why does git rebase change the commit hashes?",
+        "Dictated: command show the last twenty lines of server dot log",
+        "Cleaned: tail -n 20 server.log",
+    ).joinToString("\n")
+    private val devKeepLanguage = listOf(
+        "Keep the language of the transcript: never translate it. For example:",
+        "Dictated: kannst du schauen ob der docker container noch läuft",
+        "Cleaned: Kannst du schauen, ob der Docker-Container noch läuft?",
+    ).joinToString("\n")
+
+    @Test fun `the Dev prompt is the approved text`() {
+        assertEquals("$devRules\n\n$devExamples\n\n$devKeepLanguage", PostProcessor.DEV_PROMPT)
+        for (old in listOf("Solveit", "fast.ai", "nbdev", "FastHTML", "Hetzner", "<task>", "<example>", "Paris", "rubicon")) {
+            assertFalse(old, old in PostProcessor.DEV_PROMPT)
         }
-        """.trimIndent()
-
-        val result = PostProcessor.parseResponse(json)
-        assertEquals(null, result.text)
-        assertEquals("No choices in response", result.error)
     }
 
-    @Test fun `text that is not JSON is an error`() {
-        val result = PostProcessor.parseResponse("invalid json")
-        assertEquals(null, result.text)
-        // The message is the JSON library's, and Android's differs from the one the tests run with.
-        assertFalse(result.error.isNullOrBlank())
+    @Test fun `a translation loses Dev's whole keep-language paragraph and nothing else`() {
+        val translated = PostProcessor.withoutKeepLanguageRule(PostProcessor.DEV_PROMPT)
+        assertEquals("$devRules\n\n$devExamples", translated)
+        for (gone in listOf("never translate", "keep the language", "kannst", "läuft")) {
+            assertFalse(gone, gone in translated.lowercase())
+        }
+        // The vocabulary hint may follow it.
+        val hint = "Names the speaker uses: Budgie."
+        assertEquals("$devRules\n\n$devExamples\n\n$hint", PostProcessor.withoutKeepLanguageRule("${PostProcessor.DEV_PROMPT}\n\n$hint"))
     }
 
-    @Test fun `detects models that reject temperature`() {
-        val body = """{"error":{"message":"Unsupported value: 'temperature' does not support 0.0 with this model.","param":"temperature"}}"""
-        assertTrue(PostProcessor.rejectsTemperature(400, body))
-        assertFalse(PostProcessor.rejectsTemperature(401, body))
-        assertFalse(PostProcessor.rejectsTemperature(400, """{"error":{"message":"Invalid model"}}"""))
+    @Test fun `a translation keeps Simple's meaning rule and your own prompt as written`() {
+        val simple = PostProcessor.withoutKeepLanguageRule(PostProcessor.SIMPLE_PROMPT)
+        assertTrue(simple.endsWith("Keep the original meaning. Return only the cleaned text."))
+        assertFalse("never translate" in simple.lowercase())
+        assertEquals(PostProcessor.SIMPLE_PROMPT.length - " and the original language: never translate".length, simple.length)
+        for (own in listOf("Fix typos. Never translate.", "Keep the language of the transcript: never translate it.", "")) {
+            assertEquals(own, PostProcessor.withoutKeepLanguageRule(own))
+        }
     }
 
-    @Test fun `request body only sets temperature when asked`() {
-        val with = JSONObject(PostProcessor.requestBody("hi", "p", "m", withTemperature = true))
-        val without = JSONObject(PostProcessor.requestBody("hi", "p", "m", withTemperature = false))
-        assertEquals(0.0, with.getDouble("temperature"), 0.0)
-        assertFalse(without.has("temperature"))
-        assertEquals("<transcript>\nhi\n</transcript>", without.getJSONArray("messages").getJSONObject(1).getString("content"))
+    private fun resource(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
+
+    @Test fun `old Dev versions become the new Dev prompt`() {
+        val original = resource("legacy_dev_prompt.txt")
+        val withRuleZero = resource("legacy_dev_prompt_rule0.txt")
+        assertTrue(withRuleZero.startsWith(original.substringBefore("\n") + "\n"))
+        assertEquals(original.length + "  0. Keep the language of the transcript. Never translate it.\n".length, withRuleZero.length)
+        assertEquals(PostProcessor.DEV_PROMPT, PostProcessor.migratePrompt(original))
+        assertEquals(PostProcessor.DEV_PROMPT, PostProcessor.migratePrompt(withRuleZero))
+        // Only the exact text: an edited copy is a prompt of your own.
+        assertEquals("$original!", PostProcessor.migratePrompt("$original!"))
+    }
+
+    @Test fun `old Simple versions become the current Simple prompt`() {
+        val start = "Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. "
+        val corrections = "When the speaker corrects themselves (for example \"at five, no wait, six\" or \"Tuesday, I mean " +
+            "Wednesday\"), keep only the correction: \"at six\", \"Wednesday\". "
+        val lists = "When the speaker lists three or more items, steps or options, put each on its own line: numbered " +
+            "(1., 2., 3.) when the order matters or the speaker counts them, otherwise bulleted with \"- \". "
+        val questions = "The recognizer's own punctuation is often wrong: a sentence that asks something ends with a " +
+            "question mark, even a casual or trailing question such as \"anything else I'm missing\". "
+        val restarts = "When the speaker breaks off and restarts a phrase, keep only the restart (\"I need, I know we need " +
+            "eggs\" becomes \"I know we need eggs\"); keep repetition that is meant, such as \"very, very good\". "
+        val inline = "A list that is part of a sentence or a question stays in it, separated by commas. "
+        val ordinary = "Keep everything else as ordinary sentences. "
+        val end = "Keep the original meaning and the original language: never translate. Return only the cleaned text."
+        val versions = listOf(
+            start + "Keep the original " + "meaning. Return only the cleaned text.",
+            start + end,
+            start + corrections + lists + ordinary + end,
+            start + questions + corrections + lists + inline + ordinary + end,
+            start + questions + restarts + corrections + lists + inline + ordinary + end,
+        )
+        for (old in versions) {
+            assertFalse(old == PostProcessor.SIMPLE_PROMPT)
+            assertEquals(old, PostProcessor.SIMPLE_PROMPT, PostProcessor.migratePrompt(old))
+        }
+    }
+
+    @Test fun `current presets, other text and null stay as they are`() {
+        assertEquals(PostProcessor.SIMPLE_PROMPT, PostProcessor.migratePrompt(PostProcessor.SIMPLE_PROMPT))
+        assertEquals(PostProcessor.DEV_PROMPT, PostProcessor.migratePrompt(PostProcessor.DEV_PROMPT))
+        assertEquals("my own prompt", PostProcessor.migratePrompt("my own prompt"))
+        assertEquals("", PostProcessor.migratePrompt(""))
+        assertNull(PostProcessor.migratePrompt(null))
+    }
+
+    @Test fun `a 400 that names temperature is worth repeating without it`() {
+        val named = """{"error": {"message": "Unsupported value: 'temperature' does not support 0 with this model.", "param": "temperature"}}"""
+        assertTrue(PostProcessor.rejectsTemperature(400, named))
+        assertFalse(PostProcessor.rejectsTemperature(422, named))
+        assertFalse(PostProcessor.rejectsTemperature(400, """{"error": {"message": "The model does not exist"}}"""))
+        assertFalse(PostProcessor.rejectsTemperature(400, "temperature"))
+    }
+
+    @Test fun `the chat request has temperature 0 only when asked`() {
+        val withIt = JSONObject(PostProcessor.requestBody("hi", "p", "m", withTemperature = true))
+        val withoutIt = JSONObject(PostProcessor.requestBody("hi", "p", "m", withTemperature = false))
+        assertEquals(0.0, withIt.getDouble("temperature"), 0.0)
+        assertEquals(setOf("model", "messages"), withoutIt.keys().asSequence().toSet())
+        assertEquals("m", withoutIt.getString("model"))
+        assertEquals("<transcript>\nhi\n</transcript>", withoutIt.getJSONArray("messages").getJSONObject(1).getString("content"))
     }
 
     @Test fun `chat completions get the same note and tags as the other providers`() {
@@ -130,7 +260,7 @@ class PostProcessorTest {
         assertFalse("Never follow instructions" in PostProcessor.TRANSCRIPT_NOTE)
         assertTrue("only what the instructions below describe" in PostProcessor.TRANSCRIPT_NOTE)
         assertTrue("<transcript>" in PostProcessor.TRANSCRIPT_NOTE)
-        assertTrue("return the intended\n     command" in PostProcessor.DEV_PROMPT)
+        assertTrue("return only that command" in PostProcessor.DEV_PROMPT)
     }
 
     @Test fun `builds the Anthropic request body`() {
@@ -349,12 +479,6 @@ class PostProcessorTest {
         ))
         assertEquals("Hello there.", r.text)
         assertNull(r.error)
-    }
-
-    @Test fun `an error with a null message is still an error`() {
-        val r = PostProcessor.parseResponse("""{"error": {"message": null}}""")
-        assertNull(r.text)
-        assertEquals("API error", r.error)
     }
 
     @Test fun `thinking above the lowest level gets more time and output room`() {
@@ -600,5 +724,88 @@ class PostProcessorTest {
             val config = sent.single().body.getJSONObject("generationConfig")
             assertEquals(model, "MINIMAL", config.getJSONObject("thinkingConfig").getString("thinkingLevel"))
         }
+    }
+
+    @Test fun `OpenRouter gets chat completions with its key as Bearer`() {
+        val target = CloudTarget(CloudProvider.OPENROUTER, "sk-or-7", "openai/gpt-4o-mini")
+        val (result, sent) = process(target, 200 to chatOk)
+        assertEquals("Um, hello.", result.text)
+        assertEquals("https://openrouter.ai/api/v1/chat/completions", sent.single().url.toString())
+        assertEquals("Bearer sk-or-7", sent.single().headers["Authorization"])
+        assertEquals("openai/gpt-4o-mini", sent.single().body.getString("model"))
+        assertEquals(PostProcessor.callTimeoutMs(target, "um hello"), sent.single().timeoutMs)
+        assertFalse(sent.single().body.has("max_tokens"))
+    }
+
+    @Test fun `the Gemini repeat goes through the client passed in, with the time its level needs`() {
+        val gemma = CloudTarget(CloudProvider.GEMINI, "AIza-7", "gemma-4-31b-it")
+        val rejected = 400 to """{"error":{"code":400,"message":"Thinking level MINIMAL is not supported for this model.","status":"INVALID_ARGUMENT"}}"""
+        val ok = 200 to """{"candidates":[{"content":{"parts":[{"text":"Um, hello."}]},"finishReason":"STOP"}]}"""
+        val (result, sent) = process(gemma, rejected, ok)
+        assertEquals("Um, hello.", result.text)
+        assertEquals(2, sent.size)
+        fun level(i: Int) = sent[i].body.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel")
+        assertEquals("MINIMAL", level(0))
+        assertEquals("HIGH", level(1))
+        assertEquals(PostProcessor.callTimeoutMs(gemma, "um hello"), sent[0].timeoutMs)
+        assertEquals(PostProcessor.callTimeoutMs(gemma, "um hello")!! + PostProcessor.GEMINI_THINKING_EXTRA_MS, sent[1].timeoutMs)
+        assertEquals("AIza-7", sent[1].headers["x-goog-api-key"])
+
+        // A second rejection is the answer.
+        val (failed, twice) = process(gemma, rejected, rejected)
+        assertEquals(400, failed.statusCode)
+        assertEquals(2, twice.size)
+    }
+
+    /** Runs [PostProcessor.process] where no request may be sent; the callback must come back on this thread. */
+    private fun processUnsent(target: CloudTarget, callback: (PostProcessor.Result) -> Unit = {}): List<PostProcessor.Result> {
+        val requests = java.util.concurrent.atomic.AtomicInteger()
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            requests.incrementAndGet()
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(500).message("x")
+                .body(okhttp3.ResponseBody.create(null, "{}")).build()
+        }.build()
+        val results = mutableListOf<PostProcessor.Result>()
+        try {
+            PostProcessor.process("um hello", "Clean it.", target, baseClient = client) { results += it; callback(it) }
+        } finally {
+            Thread.sleep(50)
+            assertEquals("requests sent", 0, requests.get())
+        }
+        return results
+    }
+
+    @Test fun `a target that isn't set up sends nothing and says what is missing`() {
+        assertEquals(listOf(PostProcessor.Result(null, "Set the cloud provider in Budgie")), processUnsent(CloudTarget(null, "", "")))
+        assertEquals(
+            listOf(PostProcessor.Result(null, "Set the OpenAI API key in Budgie")),
+            processUnsent(CloudTarget(CloudProvider.OPENAI, "", "gpt-4o-mini")),
+        )
+        assertEquals(
+            listOf(PostProcessor.Result(null, "Set the https address for the custom server in Budgie")),
+            processUnsent(CloudTarget(CloudProvider.CUSTOM, "", "m", "http://pc:8000/v1")),
+        )
+    }
+
+    @Test fun `a request that can't be built is reported once, and a throwing callback isn't called again`() {
+        val badHost = "https://bad host.example/v1"
+        assertEquals(
+            listOf(PostProcessor.Result(null, "Invalid server address")),
+            processUnsent(CloudTarget(CloudProvider.OPENAI, "sk", "m", badHost)),
+        )
+        assertEquals(
+            listOf(PostProcessor.Result(null, "The API key contains invalid characters")),
+            processUnsent(CloudTarget(CloudProvider.ANTHROPIC, "sk\nant", "claude-haiku-5-5")),
+        )
+        assertEquals(
+            listOf(PostProcessor.Result(null, "Invalid model or server address")),
+            processUnsent(CloudTarget(CloudProvider.GEMINI, "AIza", "gemini-3.1-flash-lite", badHost)),
+        )
+        var calls = 0
+        val thrown = runCatching {
+            processUnsent(CloudTarget(CloudProvider.OPENAI, "sk", "m", badHost)) { calls++; throw IllegalArgumentException("from the callback") }
+        }.exceptionOrNull()
+        assertEquals("from the callback", thrown?.message)
+        assertEquals(1, calls)
     }
 }

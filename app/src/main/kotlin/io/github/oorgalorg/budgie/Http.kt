@@ -12,15 +12,8 @@ import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
 
 object Http {
-    /**
-     * Shared client. OkHttp's 10 s defaults are too short for transcribing longer recordings,
-     * slow cleanup models, and large uploads on mobile data.
-     */
-    val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
-        .build()
+    /** PR 2: the shared client (connect 15 s, write 60 s, read 120 s), rewritten from the description. */
+    val client: OkHttpClient get() = TODO("PR 2")
 
     /**
      * The most [enqueueText] reads of a response. The largest real one is a provider's model list

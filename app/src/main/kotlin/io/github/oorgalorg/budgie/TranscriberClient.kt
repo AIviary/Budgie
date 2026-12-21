@@ -16,21 +16,9 @@ object TranscriberClient {
 
     private const val BASE64_BUFFER_BYTES = 32 * 1024
 
-    /** A `text` of JSON `null` means nothing was recognized, like an empty one. */
-    fun parseResponse(json: String): Result = try {
-        val obj = JSONObject(json)
-        when {
-            obj.has("text") -> Result(obj.stringOrNull("text"), null)
-            obj.has("error") -> Result(null, obj.optJSONObject("error")?.stringOrNull("message") ?: "API error")
-            else -> Result(null, "Unknown response")
-        }
-    } catch (e: Exception) {
-        Result(null, e.message ?: "Parse error")
-    }
+    fun parseResponse(json: String): Result = TODO("PR 2")
 
-    /** Successful bodies are parsed; error bodies give the API's message, or `HTTP <code>` if they have none. */
-    fun parseResponse(code: Int, body: String): Result =
-        if (code in 200..299) parseResponse(body) else Result(null, apiErrorMessage(code, body), code)
+    fun parseResponse(code: Int, body: String): Result = TODO("PR 2")
 
     /**
      * The whole request, upload included, must finish within this: a minute and a half plus
@@ -52,64 +40,13 @@ object TranscriberClient {
 
     private fun base64Size(bytes: Int): Long = 4L * ((bytes + 2) / 3)
 
-    /**
-     * Sends 16 kHz mono PCM16 [pcm] as a WAV file. [language] is an ISO 639-1 code; "" lets the
-     * provider detect it. [handle] can cancel the request. [callback] is called exactly once.
-     */
     fun transcribe(
         pcm: ByteArray, target: CloudTarget, language: String = "", handle: Http.CallHandle? = null,
-        callback: (Result) -> Unit,
-    ) {
-        if (target.baseUrl.isBlank()) { callback(Result(null, "Set the custom server address in Budgie")); return }
-        val request = try {
-            when (target.provider) {
-                CloudProvider.OPENAI, CloudProvider.CUSTOM -> openAiRequest(pcm, target, language)
-                CloudProvider.OPENROUTER -> openRouterRequest(pcm, target, language)
-                CloudProvider.GEMINI -> {
-                    GeminiTranscribe.transcribe(pcm, target, language, handle, callback)
-                    return
-                }
-                // Not reached: cloudTarget never picks Anthropic for transcription.
-                CloudProvider.ANTHROPIC -> {
-                    callback(Result(null, "${target.provider.label} doesn't transcribe")); return
-                }
-            }
-        } catch (_: IllegalArgumentException) {
-            // Not the exception's message: for a refused key header it ends with the key.
-            callback(Result(null, requestBuildError(target.baseUrl))); return
-        }
+        baseClient: OkHttpClient = Http.client, callback: (Result) -> Unit,
+    ): Unit = TODO("PR 2")
 
-        val client = Http.client.newBuilder()
-            .callTimeout(callTimeoutFor(request.body, pcm.size), TimeUnit.MILLISECONDS).build()
-        client.enqueueText(request, handle,
-            failed = { e -> callback(Result(null, networkError(e))) },
-            received = { code, body -> callback(parseResponse(code, body)) },
-        )
-    }
-
-    private fun openAiRequest(pcm: ByteArray, target: CloudTarget, language: String): Request {
-        val body = MultipartBody.Builder()
-            .setType(MultipartBody.FORM)
-            .addFormDataPart("model", target.model)
-            .addFormDataPart("response_format", "json")
-            .apply { if (language.isNotEmpty()) addFormDataPart("language", language) }
-            .addFormDataPart("file", "audio.wav", WavWriter.requestBody(pcm))
-            .build()
-
-        return Request.Builder()
-            .url("${target.baseUrl}/audio/transcriptions")
-            .auth(target)
-            .post(body)
-            .build()
-    }
-
-    /** OpenRouter's STT endpoint also takes multipart now, but JSON with base64 audio is its documented main format. */
-    private fun openRouterRequest(pcm: ByteArray, target: CloudTarget, language: String): Request =
-        Request.Builder()
-            .url("${target.baseUrl}/audio/transcriptions")
-            .auth(target)
-            .post(openRouterBody(pcm, target.model, language))
-            .build()
+    /** The multipart form OpenAI and custom servers get: model, response_format, language (if set), file. */
+    fun openAiBody(pcm: ByteArray, model: String, language: String = ""): MultipartBody = TODO("PR 2")
 
     /**
      * `{"model", "language"?, "input_audio": {"data": <base64 WAV>, "format": "wav"}}`. The base64

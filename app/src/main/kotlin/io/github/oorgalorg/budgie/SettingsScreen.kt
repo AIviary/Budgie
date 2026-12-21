@@ -435,7 +435,8 @@ abstract class SettingsScreen : AppCompatActivity() {
             R.drawable.ic_sym_dns,
             current = { prefs().cloudTarget(task).provider },
             onPick = { picked ->
-                forgettingStaleThinkingLevel(task) { prefs().edit { putString(task.providerPref, picked.prefValue) } }
+                // PR 2: the options are never null; the nullable provider only widens the type.
+                forgettingStaleThinkingLevel(task) { prefs().edit { putString(task.providerPref, picked!!.prefValue) } }
             },
         )
 
@@ -514,7 +515,8 @@ abstract class SettingsScreen : AppCompatActivity() {
      */
     protected fun pickModel(task: CloudTask, title: String) {
         val target = prefs().cloudTarget(task)
-        val provider = target.provider
+        // PR 2: no provider gets "Pick a provider first." (docs/specs/02-cloud-requests.md, "Changed entry points").
+        val provider = target.provider ?: return
         val presets = task.presets(provider)
         val default = task.defaultModel(provider)
         val prefKey = task.modelPref(provider)
@@ -565,13 +567,13 @@ abstract class SettingsScreen : AppCompatActivity() {
             }
         }
         when {
-            provider == CloudProvider.OPENROUTER -> OpenRouter.listModels(task.outputModality, onModels)
+            provider == CloudProvider.OPENROUTER -> OpenRouter.listModels(task.outputModality, callback = onModels)
             // Show preset models for Anthropic and Gemini; users can enter any model ID.
             provider == CloudProvider.ANTHROPIC || provider == CloudProvider.GEMINI -> onModels(task.presets(provider), null)
             target.baseUrl.isBlank() -> status.text = getString(R.string.set_server_address)
             provider == CloudProvider.OPENAI && target.apiKey.isBlank() ->
                 status.text = getString(R.string.set_openai_key_for_models)
-            else -> OpenAiModels.listModels(target, task, onModels)
+            else -> OpenAiModels.listModels(target, task, callback = onModels)
         }
 
         showDialog(MaterialAlertDialogBuilder(this)
