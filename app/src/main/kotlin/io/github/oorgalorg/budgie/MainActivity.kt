@@ -432,12 +432,12 @@ class MainActivity : SettingsScreen() {
                 views.progress.visibility = View.VISIBLE
                 views.progress.isIndeterminate = false
                 views.progress.progress = (download.progress * 100).toInt()
-                views.subtitle.text = "Downloading: ${(download.progress * 100).toInt()}%"
+                views.subtitle.text = getString(R.string.download_progress, (download.progress * 100).toInt())
             }
             is DownloadState.Extracting -> {
                 views.progress.visibility = View.VISIBLE
                 views.progress.isIndeterminate = true
-                views.subtitle.text = "Installing…"
+                views.subtitle.text = getString(R.string.installing)
             }
             else -> {
                 views.progress.visibility = View.GONE
@@ -500,7 +500,7 @@ class MainActivity : SettingsScreen() {
         }
         statusTitle = TextView(this).apply {
             setTextAppearance(MR.style.TextAppearance_Material3_TitleLarge)
-            text = "Checking…"
+            text = getString(R.string.checking)
         }
         statusSubtitle = TextView(this).apply {
             setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)

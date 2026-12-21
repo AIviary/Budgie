@@ -1,6 +1,7 @@
 package io.github.oorgalorg.budgie
 
 import android.content.Context
+import androidx.core.content.edit
 import okhttp3.Call
 import okhttp3.Request
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
@@ -275,7 +276,7 @@ object ModelDownloader {
                 if (result is DownloadState.Error) lastErrors[model.archive] = result.message
                 // Before the listeners hear of it, so they all see the new selection.
                 if (takePendingSelection(model.archive) && result is DownloadState.Done) {
-                    Prefs.of(appCtx).edit().putString(Prefs.MODEL_NAME, model.archive).apply()
+                    Prefs.of(appCtx).edit { putString(Prefs.MODEL_NAME, model.archive) }
                 }
                 onState(result)
             }.start()

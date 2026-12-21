@@ -245,7 +245,7 @@ class SetupWizardActivity : SettingsScreen() {
             setPadding(dp(24), dp(12), dp(24), dp(16))
             if (previousStep() != null) {
                 addView(MaterialButton(this@SetupWizardActivity, null, MR.attr.materialButtonOutlinedStyle).apply {
-                    text = "Back"
+                    text = getString(R.string.back)
                     setOnClickListener { previousStep()?.let { show(it) } }
                 })
             }
@@ -473,7 +473,7 @@ class SetupWizardActivity : SettingsScreen() {
     private fun accessibility() = page("Insert text into apps") {
         addView(text(AccessibilityDisclosure.TEXT))
         val agree = MaterialCheckBox(this@SetupWizardActivity).apply {
-            text = "I agree"
+            text = getString(R.string.i_agree)
             isChecked = restoredAgree ?: AccessibilityDisclosure.hasConsent(this@SetupWizardActivity)
             layoutParams = LinearLayout.LayoutParams(LP_WRAP, LP_WRAP).apply { marginStart = dp(24); bottomMargin = dp(8) }
         }

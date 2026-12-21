@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import android.util.AttributeSet
 import android.view.View
 import androidx.core.view.isVisible
 
@@ -14,6 +15,11 @@ import androidx.core.view.isVisible
  * dictation runs; [level] (0..1) lets it breathe with the voice.
  */
 class EdgeGlowView(context: Context, val edge: Edge) : View(context) {
+    // Layout tools need one of these signatures. The service always passes the edge.
+    constructor(context: Context) : this(context, Edge.TOP)
+    constructor(context: Context, attrs: AttributeSet?) : this(context, Edge.TOP)
+    constructor(context: Context, attrs: AttributeSet?, defStyleAttr: Int) : this(context, Edge.TOP)
+
     enum class Edge { TOP, BOTTOM, LEFT, RIGHT }
 
     private val paint = Paint()

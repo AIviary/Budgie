@@ -41,6 +41,7 @@ android {
             versionNameSuffix = "-$it"
         }
 
+        // arm64-v8a only. ChromeOS x86_64 is omitted on purpose; app/lint.xml ignores that warning.
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
             cmake {
@@ -133,8 +134,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
     // Used directly (OnBackPressedCallback, the title bar's CoordinatorLayout), so declared, not
-    // left to come in through appcompat and material; same versions those bring.
-    implementation("androidx.activity:activity:1.8.0")
+    // left to come in through appcompat and material.
+    implementation("androidx.activity:activity:1.13.1")
     implementation("androidx.coordinatorlayout:coordinatorlayout:1.1.0")
     implementation("com.google.android.material:material:1.14.0")
     implementation("org.apache.commons:commons-compress:1.28.0")
