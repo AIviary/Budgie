@@ -1,5 +1,6 @@
 package io.github.oorgalorg.budgie
 
+import android.util.Log
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -220,12 +221,17 @@ object GeminiTranscribe {
         client: OkHttpClient, uploadUrl: String, wav: RequestBody, target: CloudTarget, language: String,
         handle: Http.CallHandle?, callback: (TranscriberClient.Result) -> Unit,
     ) {
-        val request = Request.Builder()
-            .url(uploadUrl)
-            .header("X-Goog-Upload-Offset", "0")
-            .header("X-Goog-Upload-Command", "upload, finalize")
-            .post(wav)
-            .build()
+        // The address comes from the server's reply: one that is no URL must not throw here.
+        val request = try {
+            Request.Builder()
+                .url(uploadUrl)
+                .header("X-Goog-Upload-Offset", "0")
+                .header("X-Goog-Upload-Command", "upload, finalize")
+                .post(wav)
+                .build()
+        } catch (_: IllegalArgumentException) {
+            callback(TranscriberClient.Result(null, "Gemini file upload did not start")); return
+        }
         client.enqueueText(request, handle,
             failed = { e -> callback(TranscriberClient.Result(null, networkError(e))) },
             received = { code, body ->
@@ -269,7 +275,7 @@ object GeminiTranscribe {
                     } catch (_: InterruptedException) {
                         Thread.currentThread().interrupt()
                     }
-                    pollFile(client, file, target, language, handle, callback, triesLeft - 1)
+                    guarded { pollFile(client, file, target, language, handle, callback, triesLeft - 1) }
                 }.start()
             }
         }
@@ -280,11 +286,15 @@ object GeminiTranscribe {
         handle: Http.CallHandle?, callback: (TranscriberClient.Result) -> Unit, triesLeft: Int,
     ) {
         val origin = target.baseUrl.removeSuffix("/v1beta").removeSuffix("/")
-        val request = Request.Builder()
-            .url("$origin/v1beta/${file.name}")
-            .auth(target)
-            .get()
-            .build()
+        val request = try {
+            Request.Builder()
+                .url("$origin/v1beta/${file.name}")
+                .auth(target)
+                .get()
+                .build()
+        } catch (_: IllegalArgumentException) {
+            callback(TranscriberClient.Result(null, "Gemini file upload returned no file")); return
+        }
         client.enqueueText(request, handle,
             failed = { e ->
                 deleteQuietly(client, target, file)
@@ -320,16 +330,33 @@ object GeminiTranscribe {
         val call = client.newCall(request)
         handle?.track(call)
         call.enqueue(object : okhttp3.Callback {
-            override fun onFailure(call: okhttp3.Call, e: IOException) = failed(e)
+            override fun onFailure(call: okhttp3.Call, e: IOException) = guarded { failed(e) }
             override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
                 val headers = response.headers.names().associateWith { response.header(it).orEmpty() }
                 val body = try {
-                    response.use { it.body.string() }
+                    response.use {
+                        val head = it.peekBody(Http.MAX_BODY_BYTES + 1)
+                        if (head.contentLength() > Http.MAX_BODY_BYTES) throw IOException("The response is too large")
+                        head.string()
+                    }
                 } catch (e: IOException) {
-                    failed(e); return
+                    guarded { failed(e) }; return
                 }
-                received(response.code, body, headers)
+                guarded { received(response.code, body, headers) }
             }
         })
+    }
+
+    /**
+     * As in [enqueueText]: OkHttp rethrows what a callback throws, and so does a plain thread,
+     * which ends the process and the accessibility service with it. Log it instead; the
+     * service's watchdog, or a hold on the button, ends the dictation.
+     */
+    private inline fun guarded(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Throwable) {
+            Log.e("GeminiTranscribe", "Callback failed", e)
+        }
     }
 }
