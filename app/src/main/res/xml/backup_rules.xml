@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Same rule as data_extraction_rules: API keys and settings stay on this phone.
-     Android 11 (API 30) reads this file through android:fullBackupContent. -->
+<!-- Same rule as data_extraction_rules: no file leaves the phone. Android 11 (API 30) reads this
+     file through android:fullBackupContent. Settings go through the key-value backup of
+     SettingsBackupAgent, without API keys. -->
 <full-backup-content>
     <exclude domain="root" path="." />
     <exclude domain="file" path="." />

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nothing leaves the phone through backup or device transfer: settings hold API keys, and
-     models are downloaded again. -->
+<!-- No file leaves the phone through backup or device transfer: the settings file holds API
+     keys, and models are downloaded again. Settings go through the key-value backup of
+     SettingsBackupAgent instead, without API keys. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />
