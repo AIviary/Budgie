@@ -44,6 +44,35 @@ object PromptVocabularySync {
         prefs.getBoolean(Prefs.PROMPT_VOCAB_FOLDER_SYNC, false) &&
             !prefs.getString(Prefs.PROMPT_VOCAB_FOLDER_URI, null).isNullOrBlank()
 
+    /**
+     * Background watch, auto-write, and auto-load run only when automatic sync is on
+     * and the accessibility service is on. Manual Export and Import do not use this.
+     */
+    fun backgroundSyncAllowed(folderSyncOn: Boolean, accessibilityServiceOn: Boolean): Boolean =
+        folderSyncOn && accessibilityServiceOn
+
+    fun backgroundSyncOn(context: Context): Boolean =
+        backgroundSyncAllowed(
+            folderSyncOn(Prefs.of(context)),
+            WhisperAccessibilityService.isEnabled(context),
+        )
+
+    /** Short folder name for menu rows. Blank or missing URI means no folder is set. */
+    fun folderNameFromStoredUri(stored: String?): String {
+        val raw = stored?.trim().orEmpty()
+        if (raw.isEmpty()) return "No folder selected"
+        val decoded = try {
+            java.net.URLDecoder.decode(raw, Charsets.UTF_8.name())
+        } catch (_: Exception) {
+            raw
+        }
+        val afterTree = decoded.substringAfter("/tree/", missingDelimiterValue = "")
+        val docId = if (afterTree.isNotEmpty()) afterTree.substringBefore("/document/")
+            else decoded.substringAfterLast('/')
+        val name = docId.substringAfterLast('/').substringAfterLast(':').trim()
+        return name.ifBlank { "Folder" }
+    }
+
     fun lastHash(prefs: SharedPreferences): String? =
         prefs.getString(Prefs.PROMPT_VOCAB_FILE_SHA256, null)?.takeIf { it.isNotBlank() }
 
@@ -60,15 +89,19 @@ object PromptVocabularySync {
     }
 
     fun folderLabel(context: Context): String {
-        val tree = folderUri(Prefs.of(context)) ?: return "Not set"
-        val doc = try {
-            DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        } catch (_: Exception) {
-            return tree.lastPathSegment ?: "Folder"
+        val stored = Prefs.of(context).getString(Prefs.PROMPT_VOCAB_FOLDER_URI, null)
+        if (stored.isNullOrBlank()) return "No folder selected"
+        val tree = folderUri(Prefs.of(context))
+        if (tree != null) {
+            val doc = try {
+                DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            } catch (_: Exception) {
+                null
+            }
+            val queried = doc?.let { displayName(context.contentResolver, it) }
+            if (!queried.isNullOrBlank()) return queried
         }
-        return displayName(context.contentResolver, doc)
-            ?: tree.lastPathSegment
-            ?: "Folder"
+        return folderNameFromStoredUri(stored)
     }
 
     fun takeFolderGrant(context: Context, tree: Uri): Boolean = try {
@@ -94,11 +127,11 @@ object PromptVocabularySync {
 
     fun setFolderSync(context: Context, on: Boolean) {
         Prefs.of(context).edit { putBoolean(Prefs.PROMPT_VOCAB_FOLDER_SYNC, on) }
-        if (on) {
+        if (on && backgroundSyncOn(context)) {
             io.execute {
                 synchronized(lock) { seedOrLoadLocked(context.applicationContext) }
             }
-            if (WhisperAccessibilityService.isEnabled(context)) startWatch(context)
+            startWatch(context)
         } else {
             stopWatch()
         }
@@ -164,7 +197,7 @@ object PromptVocabularySync {
 
     fun afterLocalEdit(context: Context) {
         val app = context.applicationContext
-        if (!folderSyncOn(Prefs.of(app))) return
+        if (!backgroundSyncOn(app)) return
         io.execute {
             synchronized(lock) { writeFolderLocked(app) }
         }
@@ -205,6 +238,9 @@ object PromptVocabularySync {
             stopWatch()
             return
         }
+        io.execute {
+            synchronized(lock) { seedOrLoadLocked(context.applicationContext) }
+        }
         startWatch(context)
     }
 
@@ -213,19 +249,21 @@ object PromptVocabularySync {
     }
 
     /**
-     * When Budgie settings open: if the accessibility service is off, read the
-     * file once. If the service is on, keep the watch running and read once.
+     * When Budgie settings open: keep the watch only while the accessibility
+     * service is on. If the service is off, stop the watch and do not auto-load.
      */
     fun onSettingsOpened(context: Context) {
         val app = context.applicationContext
-        if (!folderSyncOn(Prefs.of(app))) return
-        if (WhisperAccessibilityService.isEnabled(app)) startWatch(app)
-        else io.execute { synchronized(lock) { loadFolderLocked(app) } }
+        if (!backgroundSyncOn(app)) {
+            stopWatch()
+            return
+        }
+        startWatch(app)
     }
 
     fun startWatch(context: Context) {
         val app = context.applicationContext
-        if (!folderSyncOn(Prefs.of(app))) {
+        if (!backgroundSyncOn(app)) {
             stopWatch()
             return
         }
@@ -237,7 +275,7 @@ object PromptVocabularySync {
     }
 
     private fun startWatchLocked(context: Context) {
-        if (!folderSyncOn(Prefs.of(context))) {
+        if (!backgroundSyncOn(context)) {
             stopWatchLocked()
             return
         }
@@ -271,7 +309,7 @@ object PromptVocabularySync {
             override fun onChange(selfChange: Boolean, uri: Uri?) {
                 io.execute {
                     synchronized(lock) {
-                        if (!folderSyncOn(Prefs.of(context))) return@synchronized
+                        if (!backgroundSyncOn(context)) return@synchronized
                         if (uri != null && uri != children) {
                             val name = displayName(context.contentResolver, uri)
                             // Other names never enter import. A skip name also stops here.
@@ -320,12 +358,13 @@ object PromptVocabularySync {
     }
 
     private fun seedOrLoadLocked(context: Context) {
+        if (!backgroundSyncOn(context)) return
         if (findSharedFile(context) == null) writeFolderLocked(context)
         else loadFolderLocked(context)
     }
 
     private fun loadFolderLocked(context: Context) {
-        if (!folderSyncOn(Prefs.of(context))) return
+        if (!backgroundSyncOn(context)) return
         val uri = findSharedFile(context) ?: return
         val bytes = readUri(context.contentResolver, uri) ?: return
         val hash = PromptVocabularyFile.sha256Hex(bytes)
@@ -343,7 +382,7 @@ object PromptVocabularySync {
     }
 
     private fun writeFolderLocked(context: Context) {
-        if (!folderSyncOn(Prefs.of(context))) return
+        if (!backgroundSyncOn(context)) return
         val prefs = Prefs.of(context)
         val payload = PromptVocabularyFile.snapshot(prefs) ?: return
         val bytes = PromptVocabularyFile.encodeBytes(payload)

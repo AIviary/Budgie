@@ -149,7 +149,7 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 **Export** and **Import** on the Vocabulary screen and on the Cleanup prompts screen move those two lists in one JSON file, `budgie-prompts-vocabulary.json`. The file holds vocabulary, custom prompts, and the selected prompt. It does not hold API keys or other settings. Manual Import asks Merge or Replace. Replace warns before it overwrites the lists on this phone. Merge keeps this phone's lists and selected prompt, and adds new rows from the file.
 
-You can remember a folder such as `Documents/Budgie`. Automatic sync stays off until you turn it on. With automatic sync off, Export writes the file into that folder, a tool such as Syncthing can copy it, and Import on the other phone reads that file by hand. Budgie holds no folder watch in that mode. Turn automatic sync on only after the warning: each new file then replaces the lists on this phone, and a local edit is written back to the file. The watch does not poll.
+You can remember a folder such as `Documents/Budgie`. The Folder row shows that folder name, or that no folder is set. Automatic sync stays off until you turn it on. With automatic sync off, Export writes the file into that folder, a tool such as Syncthing can copy it, and Import on the other phone reads that file by hand. Budgie holds no folder watch in that mode. Turn automatic sync on only after the warning: each new file then replaces the lists on this phone, and a local edit is written back to the file. The watch does not poll. Automatic sync runs only while Budgie's accessibility service is on. Turn that service off to stop the watch, auto-write, and auto-load. Settings, Export, and Import still work.
 
 ## AI cleanup and translation
 
@@ -177,7 +177,7 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 |---|---|
 | **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. Export and Import move vocabulary and custom prompts in one JSON file. |
 | **Cleanup prompt** | *Simple cleanup*, *Dev cleanup*, or a custom prompt you saved. The info button opens a built-in prompt. **Copy to your prompts** is in that view. Add, edit, and delete custom prompts here. Export and Import use the same file as Vocabulary. |
-| **Folder** | Remember a folder for that file. Automatic sync is off by default. Turn it on to watch the folder. |
+| **Folder** | Remember a folder for that file. The row shows the folder name, or that no folder is set. Automatic sync is off by default. It runs only while the accessibility service is on. |
 | **API keys** | Provider keys and custom server address (https only) |
 | **Button & insertion** | When the button shows, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off |
 | **Advanced** | CPU threads (a fresh install uses half the cores, at least 1 and at most 4), CPU cores (Automatic, or one detected cluster: little cores save battery, big cores are fastest), idle unload (default 5 min; sleep time counts, and the phone is not woken), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |

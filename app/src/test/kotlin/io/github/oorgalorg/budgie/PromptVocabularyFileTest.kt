@@ -154,4 +154,28 @@ class PromptVocabularyFileTest {
         prefs.edit().putBoolean(Prefs.PROMPT_VOCAB_FOLDER_SYNC, true).apply()
         assertTrue(PromptVocabularySync.folderSyncOn(prefs))
     }
+
+    @Test fun `background sync needs automatic sync and the accessibility service`() {
+        assertFalse(PromptVocabularySync.backgroundSyncAllowed(folderSyncOn = false, accessibilityServiceOn = false))
+        assertFalse(PromptVocabularySync.backgroundSyncAllowed(folderSyncOn = false, accessibilityServiceOn = true))
+        assertFalse(PromptVocabularySync.backgroundSyncAllowed(folderSyncOn = true, accessibilityServiceOn = false))
+        assertTrue(PromptVocabularySync.backgroundSyncAllowed(folderSyncOn = true, accessibilityServiceOn = true))
+    }
+
+    @Test fun `folder name is shown, or that no folder is set`() {
+        assertEquals("No folder selected", PromptVocabularySync.folderNameFromStoredUri(null))
+        assertEquals("No folder selected", PromptVocabularySync.folderNameFromStoredUri(""))
+        assertEquals(
+            "Budgie",
+            PromptVocabularySync.folderNameFromStoredUri(
+                "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FBudgie",
+            ),
+        )
+        assertEquals(
+            "Budgie",
+            PromptVocabularySync.folderNameFromStoredUri(
+                "content://com.android.externalstorage.documents/tree/primary:Download/Budgie",
+            ),
+        )
+    }
 }

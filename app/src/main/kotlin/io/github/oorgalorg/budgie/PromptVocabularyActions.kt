@@ -49,12 +49,13 @@ class PromptVocabularyActions(
 
     fun addRows(page: LinearLayout) {
         val folderSet = PromptVocabularySync.folderUri(activity.prefsPublic()) != null
+        val folderName = PromptVocabularySync.folderLabel(activity)
         page.addView(activity.sectionHeaderPublic("File"))
         page.addView(
             activity.settingsRowPublic(
                 "Export prompts and vocabulary",
-                if (folderSet) "Write ${PromptVocabularyFile.FILE_NAME} into the remembered folder."
-                else "Save one JSON file. API keys and other settings stay out.",
+                if (folderSet) "Save to $folderName."
+                else "Save vocabulary and prompts to a file.",
                 icon = R.drawable.ic_sym_download,
             ) { startExport() },
         )
@@ -62,7 +63,7 @@ class PromptVocabularyActions(
             page.addView(
                 activity.settingsRowPublic(
                     "Save a copy",
-                    "Pick a folder and a file name.",
+                    "Pick another place for the file.",
                     icon = R.drawable.ic_sym_download,
                 ) { startCreateDocument() },
             )
@@ -70,44 +71,31 @@ class PromptVocabularyActions(
         page.addView(
             activity.settingsRowPublic(
                 "Import prompts and vocabulary",
-                if (folderSet) "Read ${PromptVocabularyFile.FILE_NAME} from the remembered folder, then choose Merge or Replace."
-                else "Open a JSON file, then choose Merge or Replace.",
+                if (folderSet) "Load from $folderName. Then choose Merge or Replace."
+                else "Open a file. Then choose Merge or Replace.",
                 icon = R.drawable.ic_sym_edit_note,
             ) { startImport() },
         )
         page.addView(
             activity.settingsRowPublic(
                 "Import from a file",
-                "Open a JSON file, including a Syncthing conflict copy.",
+                "Open a file you choose.",
                 icon = R.drawable.ic_sym_edit_note,
             ) { openFile.launch(arrayOf(PromptVocabularyFile.MIME_TYPE, "text/plain", "*/*")) },
         )
         page.addView(
             activity.navRowPublic(
                 "Folder",
-                folderSubtitle(),
+                folderName,
                 PromptVocabularyFolderActivity::class.java,
                 R.drawable.ic_sym_link,
             ),
         )
         page.addView(
             activity.notePublic(
-                "The file holds vocabulary, custom prompts, and the selected prompt. " +
-                    "It does not hold API keys or other settings. Treat the file as private as those lists."
+                "The file holds vocabulary and prompts. It does not hold API keys. Keep it private."
             ),
         )
-    }
-
-    private fun folderSubtitle(): String {
-        val prefs = activity.prefsPublic()
-        return when {
-            PromptVocabularySync.folderUri(prefs) == null ->
-                "Remember a folder. Automatic sync stays off until you turn it on."
-            PromptVocabularySync.folderSyncOn(prefs) ->
-                "Automatic sync is on. A new file replaces the lists on this phone."
-            else ->
-                "Folder remembered. Automatic sync is off. Export and Import use that folder by hand."
-        }
     }
 
     private fun startExport() {
@@ -159,9 +147,8 @@ class PromptVocabularyActions(
                 .setMessage(
                     "This file has $prompts custom $promptWord, $words vocabulary $wordWord, " +
                         "and selects $selected.\n\n" +
-                        "Merge keeps the lists on this phone and adds new rows from the file. " +
-                        "The selected prompt stays this phone's choice.\n\n" +
-                        "Replace writes the file lists over the lists on this phone."
+                        "Merge keeps the lists on this phone and adds new rows.\n\n" +
+                        "Replace overwrites the lists on this phone."
                 )
                 .setPositiveButton("Merge") { _, _ -> finishImport(payload, bytes, merge = true) }
                 .setNeutralButton("Replace") { _, _ -> confirmReplace(payload, bytes) }
@@ -174,7 +161,7 @@ class PromptVocabularyActions(
         showDialog(
             MaterialAlertDialogBuilder(activity)
                 .setTitle("Replace prompts and vocabulary?")
-                .setMessage("The prompts and vocabulary on this phone will be overwritten.")
+                .setMessage("This overwrites vocabulary and prompts on this phone.")
                 .setPositiveButton("Replace") { _, _ -> finishImport(payload, bytes, merge = false) }
                 .setNegativeButton("Cancel", null)
                 .create(),

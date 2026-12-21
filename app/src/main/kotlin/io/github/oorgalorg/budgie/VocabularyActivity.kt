@@ -71,6 +71,7 @@ class VocabularyActivity : SettingsScreen() {
             })
             fileActions.addRows(this)
         }
+        refresh()
     }
 
     /** One row per entry, built once per screen; the filter only hides and shows them. */

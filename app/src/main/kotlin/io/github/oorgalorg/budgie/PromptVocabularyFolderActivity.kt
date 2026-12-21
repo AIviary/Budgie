@@ -34,16 +34,19 @@ class PromptVocabularyFolderActivity : SettingsScreen() {
     override fun onResume() {
         super.onResume()
         showScreen(keepPosition = true)
+        refresh()
     }
 
     private fun showScreen(keepPosition: Boolean = false) {
         setScreen("Folder", keepPosition = keepPosition) {
             addView(note(
-                "Pick a subfolder such as Documents/Budgie or Download/Budgie. " +
-                    "On Android 11 the picker cannot grant the storage root or the Download folder itself. " +
-                    "Budgie remembers that folder. Automatic sync stays off until you turn it on."
+                "Pick a folder such as Documents/Budgie. Budgie remembers it."
             ))
-            val folderRow = settingsRow("Folder", "", icon = R.drawable.ic_sym_link) {
+            val folderRow = settingsRow(
+                "Folder",
+                PromptVocabularySync.folderLabel(this@PromptVocabularyFolderActivity),
+                icon = R.drawable.ic_sym_link,
+            ) {
                 pickFolder.launch(PromptVocabularySync.folderUri(prefs()))
             }
             val folderSub = folderRow.subtitle()
@@ -53,14 +56,11 @@ class PromptVocabularyFolderActivity : SettingsScreen() {
             }
             addView(folderRow)
             addView(note(
-                "With automatic sync off, Export writes ${PromptVocabularyFile.FILE_NAME} into this folder. " +
-                    "A sync tool such as Syncthing can copy the file. On the other phone, Import reads that file by hand. " +
-                    "Budgie holds no file watch and no folder watch in that mode."
+                "With automatic sync off, Export saves the file here. Import reads it when you ask."
             ))
             addView(toggleRow(
                 "Automatic sync",
-                "Watch the folder. Each new file replaces the prompts and vocabulary on this phone. " +
-                    "A local edit is written back to the file.",
+                "A new file replaces the lists on this phone. A change on this phone is saved to the file.",
                 icon = R.drawable.ic_sym_download,
                 get = { PromptVocabularySync.folderSyncOn(prefs()) },
                 set = { on ->
@@ -71,13 +71,11 @@ class PromptVocabularyFolderActivity : SettingsScreen() {
                 },
             ))
             addView(note(
-                "Automatic sync watches the folder, and it acts only when ${PromptVocabularyFile.FILE_NAME} changes. " +
-                    "Syncthing conflict files and temporary files are skipped. " +
-                    "The watch does not poll. It does not use a periodic worker or a new foreground service. " +
-                    "The watch needs the accessibility service on while Budgie is in the background. " +
-                    "If the service is off, Budgie reads the file when you open settings."
+                "Automatic sync works only while the accessibility service is on. " +
+                    "Turn that service off to stop it."
             ))
         }
+        refresh()
     }
 
     private fun confirmEnable(reload: Boolean) {
@@ -89,10 +87,7 @@ class PromptVocabularyFolderActivity : SettingsScreen() {
         showDialog(
             MaterialAlertDialogBuilder(this)
                 .setTitle("Turn on automatic sync?")
-                .setMessage(
-                    "Each new file replaces the prompts and vocabulary on this phone. " +
-                        "A local edit that is not yet written to the file can be lost when that new file arrives."
-                )
+                .setMessage("A new file will replace the lists on this phone.")
                 .setPositiveButton("Turn on") { _, _ ->
                     PromptVocabularySync.setFolderSync(this, true)
                     if (reload) PromptVocabularySync.startWatch(this)

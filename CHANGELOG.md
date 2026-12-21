@@ -5,7 +5,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ## [Unreleased]
 
 ### Added
-- **Prompts and vocabulary file**: Export and Import move vocabulary and custom cleanup prompts in one JSON file. The file holds the selected prompt. It does not hold API keys or other settings. Manual Import asks Merge or Replace. Replace warns before it overwrites. You can remember a folder. Automatic sync stays off until you turn it on. With it off, Export writes the file into that folder and Import reads it by hand. Budgie holds no folder watch in that mode. Automatic sync watches the folder, replaces the lists when a new file arrives, and writes the file after a local edit. The watch does not poll.
+- **Prompts and vocabulary file**: Export and Import move vocabulary and custom cleanup prompts in one JSON file. The file holds the selected prompt. It does not hold API keys or other settings. Manual Import asks Merge or Replace. Replace warns before it overwrites. You can remember a folder. The Folder row shows the selected folder name, or that no folder is set. Automatic sync stays off until you turn it on. With it off, Export writes the file into that folder and Import reads it by hand. Budgie holds no folder watch in that mode. Automatic sync watches the folder, replaces the lists when a new file arrives, and writes the file after a local edit. The watch does not poll. Automatic sync runs only while the accessibility service is on. With that service off, Budgie does not watch the folder, does not auto-write, and does not auto-load. Settings, Export, and Import still work.
 
 ## 1.12.1 – 2026-12-21
 
