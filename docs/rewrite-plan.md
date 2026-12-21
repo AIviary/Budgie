@@ -119,7 +119,12 @@ The areas are done one after another, not in parallel. Several of them touch `Wh
 
 Line counts are inherited lines with real content, sorted by the function that holds them.
 
-### PR 1 — Inserting the text (about 50 lines), plus `inherited_lines.py`
+### PR 1 — Where the text goes: typing detection and inserting text, plus `inherited_lines.py`
+
+Description: [specs/01-text-insertion.md](specs/01-text-insertion.md).
+
+The PR replaces the whole text-insertion section of the service, `InsertText.kt` and `TypingSignals.kt`, not only the inherited lines in them. `TypingSignals.kt` says its input-method hooks came from SGudbrandsson/phone-whisper, and one of its rules from isaacweber613/phone-whisper (see "Code from other forks" below).
+
 
 - **Inherited functions:**
   - `pasteInto`, `candidateScore`, `isTextTarget`, `findInjectionCandidates`, `findCustomPasteAction`, `copyToClipboard`, `setTextAtCaret` and `logNode` in the service;
@@ -299,7 +304,7 @@ Line counts are inherited lines with real content, sorted by the function that h
 
 - **Inherited code:**
   - the rest of the service: `onServiceConnected`, `onDestroy`, `isEnabled`, `setPending`, `handleTranscriptionResult`, `transcribe`/`transcribeApi`/`translate`/`translateWithWhisper`/`fail`, `unloadModel`, `queueLoad`, `loadSelectedModel`, `screenLayout` and `onReceive`;
-  - `WavWriter.putShort`, `Http`, and any test file not yet rewritten;
+  - `WavWriter.putShort`, `Http`, `Vocabulary.kt` (see "Code from other forks"), and any test file not yet rewritten;
   - the Makefile's Termux install target.
 - **Fixes:** §8.7 (`onDestroy` writes outside the lock).
 - **Final check:**
@@ -308,6 +313,14 @@ Line counts are inherited lines with real content, sorted by the function that h
   - CLAUDE.md's corrections (§9) are made;
   - README's history section says that the original code has been replaced. The credits stay.
 - **Performance:** model loading and release keep their current behaviour (lazy load, idle release, memory pressure). Nothing new runs at service start.
+
+## Code from other forks
+
+git blame only sees the two projects Budgie forked from. Code comments name two more sources whose ideas were brought into Budgie later:
+- **`TypingSignals.kt`**: the input-method hooks follow SGudbrandsson/phone-whisper, and the rule that a focused field keeps the button follows isaacweber613/phone-whisper. Rewritten in PR 1.
+- **`Vocabulary.kt`**: the data model follows SGudbrandsson/phone-whisper, and the single-pass replacement follows saltchang/phone-whisper. Rewritten in PR 9, from a description, like the rest.
+
+README says these ideas were reimplemented, not copied. Rewriting them from a description removes any doubt.
 
 ## Order and why
 
