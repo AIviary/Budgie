@@ -51,6 +51,12 @@ object ErrorMessages {
         }
     }
 
+    /**
+     * The model row's and the toast's text for a download that ended with [failure]; [kept] when
+     * its partial data stays on the phone (docs/specs/04-models-and-downloads.md, "Error messages").
+     */
+    fun download(failure: DownloadFailure, kept: Boolean): String = TODO("PR 4")
+
     /** The message for a local transcription that threw [error]. */
     fun local(error: Throwable): String {
         if (error is OutOfMemoryError) return "Not enough memory: try a shorter recording or a smaller model"

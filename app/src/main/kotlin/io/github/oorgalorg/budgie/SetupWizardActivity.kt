@@ -127,11 +127,6 @@ class SetupWizardActivity : SettingsScreen() {
 
     private val useLocal get() = prefs().useLocal()
 
-    /** Download progress arrives once per percent; only the model step shows it. */
-    private val downloadListener: (Model, DownloadState) -> Unit = { _, _ ->
-        runOnUiThread { if (step == SetupStep.LOCAL_MODEL) refresh() }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         step = resolveSetupStep(parseSetupStep(savedInstanceState?.getString("step")), useLocal)
@@ -166,7 +161,6 @@ class SetupWizardActivity : SettingsScreen() {
     }
 
     override fun onResume() {
-        ModelDownloader.addListener(downloadListener)
         // Coming back from the accessibility settings: show whether the service now runs.
         WhisperAccessibilityService.onRunningChanged = { refresh() }
         val resolved = resolveSetupStep(step, useLocal)
@@ -175,7 +169,6 @@ class SetupWizardActivity : SettingsScreen() {
     }
 
     override fun onPause() {
-        ModelDownloader.removeListener(downloadListener)
         WhisperAccessibilityService.onRunningChanged = null
         super.onPause()
     }
@@ -370,49 +363,12 @@ class SetupWizardActivity : SettingsScreen() {
         addView(note("Parakeet 0.6B and Ultra understand English and 24 more European languages; Whisper 99 languages; Parakeet 110M and Moonshine English only."))
     }
 
-    private fun modelOption(model: Model, recommended: Boolean): LinearLayout {
-        val progress = LinearProgressIndicator(this).apply {
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(LP_MATCH, dp(4)).apply { topMargin = dp(8) }
-        }
-        val title = if (recommended) "${model.name} (recommended)" else model.name
-        // A model that is still downloading shows as picked; it is selected once it is installed
-        // (ModelDownloader.selectWhenDone), and the current model stays in use until then.
-        val row = option(title, "", selected = { (ModelDownloader.pendingSelection() ?: prefs().modelName()) == model.archive }) {
-            if (ModelDownloader.isInstalled(this, model)) {
-                ModelDownloader.clearPendingSelection()
-                if (prefs().modelName() != model.archive) {
-                    prefs().edit { putString(Prefs.MODEL_NAME, model.archive) }
-                    WhisperAccessibilityService.instance?.reloadModel()
-                }
-            } else {
-                if (Build.VERSION.SDK_INT >= 33 && !hasPerm(Manifest.permission.POST_NOTIFICATIONS)) {
-                    ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
-                }
-                // False if it is already downloading: picking it again still asks for it.
-                DownloadService.start(this, model)
-                ModelDownloader.selectWhenDone(model)
-            }
-        }
-        row.textColumn().addView(progress)
-        val sub = row.subtitle()
-        onRefresh {
-            sub.visibility = View.VISIBLE
-            val download = ModelDownloader.state(model)
-            progress.visibility = if (download != null) View.VISIBLE else View.GONE
-            sub.text = when {
-                download is DownloadState.Downloading -> {
-                    progress.isIndeterminate = false
-                    progress.progress = (download.progress * 100).toInt()
-                    "Downloading: ${(download.progress * 100).toInt()}%"
-                }
-                download is DownloadState.Extracting -> { progress.isIndeterminate = true; "Installing…" }
-                ModelDownloader.isInstalled(this, model) -> "Installed · ${model.languages}"
-                else -> "${model.sizeMb} MB · ${model.languages}"
-            }
-        }
-        return row
-    }
+    /**
+     * PR 4 (docs/specs/04-models-and-downloads.md, "The model row"): builds the option row as
+     * before and hands its views to a [ModelRowBinder] (style SETUP), which also listens to
+     * download events while this screen is resumed. TODO("PR 4").
+     */
+    private fun modelOption(model: Model, recommended: Boolean): LinearLayout = TODO("PR 4")
 
     private fun cloud() = page("Cloud provider", onNext = { saveCloud(CloudTask.TRANSCRIPTION) == CloudSave.SAVED }) {
         addView(text("Pick the provider that turns your speech into text and paste its API key. Your key stays on this phone."))

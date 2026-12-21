@@ -3,329 +3,308 @@ package io.github.oorgalorg.budgie
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import java.io.InputStream
+import java.net.SocketException
+import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 /**
- * Loads every catalog model through [LocalTranscriber] and the sherpa-onnx JNI library and
- * transcribes a test recording. Skipped unless these are set (see CLAUDE.md):
- * - SHERPA_JNI_DIR: dir with the desktop libsherpa-onnx-jni.so of the same sherpa-onnx version
- * - BUDGIE_MODELS_DIR: dir with the models, one sub-dir per catalog `archive` name
- * - BUDGIE_TEST_WAV: 16-bit mono WAV of "Ask not what your country can do for you..."
- * - BUDGIE_TEST_WAV_DE (optional): the German test WAV of the Parakeet 0.6B archive
+ * The catalog's models through [LocalTranscriber] and the real sherpa-onnx JNI library
+ * (docs/specs/04-models-and-downloads.md, "Integration test"). `make integration-test` sets:
+ * - SHERPA_JNI_DIR: the desktop libsherpa-onnx-jni.so of the pinned sherpa-onnx version;
+ * - BUDGIE_MODELS_DIR: one folder per catalog `archive`;
+ * - BUDGIE_TEST_WAV: "Ask not what your country can do for you..." (the Parakeet 0.6B archive's en.wav);
+ * - BUDGIE_TEST_WAV_DE, optional: "Alles hat ein Ende, nur die Wurst hat zwei." (its de.wav);
+ * - BUDGIE_TEST_DOWNLOAD=1, optional: also download two models for real, with a cut connection.
+ * Without them every case is skipped.
  */
-class LocalTranscriberIntegrationTest {
+internal class LocalTranscriberIntegrationTest {
+    private val jni = System.getenv("SHERPA_JNI_DIR") != null
+    private val modelsDir: File? = System.getenv("BUDGIE_MODELS_DIR")?.let(::File)
 
-    @Test fun `every catalog model loads and transcribes`() {
-        val modelsDir = System.getenv("BUDGIE_MODELS_DIR")?.let(::File)
-        val wav = System.getenv("BUDGIE_TEST_WAV")?.let(::File)
-        assumeTrue(System.getenv("SHERPA_JNI_DIR") != null && modelsDir != null && wav != null)
+    /** The English recording at 16 kHz; skips the case without the library or the recording. */
+    private fun english(): FloatArray {
+        val audio = TestAudio.fromEnv("BUDGIE_TEST_WAV")
+        assumeTrue(jni && audio != null)
+        return audio!!
+    }
 
-        val (samples, sampleRate) = readWav(wav!!)
-        for (model in MODEL_CATALOG) {
-            val dir = File(modelsDir, model.archive)
-            assertTrue("${model.name}: missing $dir", dir.isDirectory)
-            val transcriber = assertNotNull(model.name, LocalTranscriber.create(dir, 2))
-            try {
-                val text = transcriber!!.transcribe(samples, sampleRate)
-                println("${model.name}: $text")
-                val words = text.lowercase().replace(Regex("[^a-z ]"), " ")
-                // Both sentences: a model that drops the end of the recording fails here.
-                val count = Regex("your country").findAll(words.replace(Regex(" +"), " ")).count()
-                assertTrue("${model.name}: '$text'", count >= 2)
-            } finally {
-                transcriber!!.release()
+    /** As [english], and the models folder too. */
+    private fun englishWithModels(): FloatArray = english().also { assumeTrue(modelsDir != null) }
+
+    private fun germanWithModels(): FloatArray {
+        val audio = TestAudio.fromEnv("BUDGIE_TEST_WAV_DE")
+        assumeTrue(jni && modelsDir != null && audio != null)
+        return audio!!
+    }
+
+    private fun countryCount(text: String) =
+        Regex("your country", RegexOption.IGNORE_CASE).findAll(text.replace(Regex("[^A-Za-z ]"), " ").replace(Regex(" +"), " ")).count()
+
+    /** Load [model] from [modelsDir], run [block] and release it. */
+    private fun withModel(model: Model, language: String = "", dir: File = File(modelsDir, model.archive), block: (LocalTranscriber) -> Unit) {
+        assertTrue("${model.name}: no folder $dir", dir.isDirectory)
+        val transcriber = LocalTranscriber.create(dir, 2, language) ?: throw AssertionError("${model.name} doesn't load")
+        afterwards({ transcriber.release() }) { block(transcriber) }
+    }
+
+    /** Runs [block], then [cleanup] whatever happened, then rethrows what [block] threw. */
+    private inline fun afterwards(cleanup: () -> Unit, block: () -> Unit) {
+        val outcome = runCatching(block)
+        cleanup()
+        outcome.getOrThrow()
+    }
+
+    // --- 1 to 4: the catalog's models ---
+
+    @Test fun `each catalog model loads and transcribes both sentences`() {
+        val audio = englishWithModels()
+        for (model in MODEL_CATALOG) withModel(model) { transcriber ->
+            val text = transcriber.transcribe(audio, 16_000)
+            println("${model.name} heard: $text")
+            // A model that drops the recording's end has fewer than two.
+            assertTrue("${model.name}: '$text'", countryCount(text) >= 2)
+        }
+    }
+
+    @Test fun `multilingual models keep German in German`() {
+        val audio = germanWithModels()
+        for (model in MODEL_CATALOG.filter { it.languages != "English only" }) {
+            val languages = if (model.family == ModelFamily.WHISPER) listOf("", "de") else listOf("")
+            for (language in languages) withModel(model, language) { transcriber ->
+                val text = transcriber.transcribe(audio, 16_000)
+                println("${model.name} (${language.ifEmpty { "detect" }}): $text")
+                assertTrue("${model.name}: '$text'", text.contains("Wurst") && text.contains("Ende"))
             }
         }
     }
 
-    /** Optional BUDGIE_TEST_WAV_DE: "Alles hat ein Ende, nur die Wurst hat zwei." */
-    @Test fun `multilingual models transcribe German as German`() {
-        val modelsDir = System.getenv("BUDGIE_MODELS_DIR")?.let(::File)
-        val wav = System.getenv("BUDGIE_TEST_WAV_DE")?.let(::File)
-        assumeTrue(System.getenv("SHERPA_JNI_DIR") != null && modelsDir != null && wav != null)
+    @Test fun `each offered Whisper translates into English and then transcribes German again`() {
+        val audio = germanWithModels()
+        for (model in MODEL_CATALOG.filter { it.family == ModelFamily.WHISPER && !it.legacy }) withModel(model, "de") { transcriber ->
+            assertTrue("${model.name} can translate", transcriber.canTranslateToEnglish)
+            val translated = transcriber.transcribe(audio, 16_000, translateToEnglish = true)
+            println("${model.name} (to English): $translated")
+            assertTrue("${model.name}: '$translated'", Regex("sausage|end", RegexOption.IGNORE_CASE).containsMatchIn(translated))
+            assertFalse("${model.name}: '$translated'", translated.contains("Wurst"))
+            // The same recognizer, switched back without a reload.
+            val again = transcriber.transcribe(audio, 16_000)
+            assertTrue("${model.name} afterwards: '$again'", again.contains("Wurst"))
+        }
+    }
 
-        val (samples, sampleRate) = readWav(wav!!)
-        for (model in MODEL_CATALOG.filter { "English only" !in it.languages }) {
-            // "" = detect; Whisper also gets the explicit language a user can pick.
-            val languages = if (model.name.startsWith("Whisper")) listOf("", "de") else listOf("")
-            for (language in languages) {
-                val transcriber = LocalTranscriber.create(File(modelsDir, model.archive), 2, language)!!
-                try {
-                    val text = transcriber.transcribe(samples, sampleRate)
-                    println("${model.name} [${language.ifEmpty { "auto" }}]: $text")
-                    assertTrue("${model.name}: '$text'", "Wurst" in text && "Ende" in text)
-                } finally {
-                    transcriber.release()
+    @Test fun `Whisper keeps about 70 seconds of speech whole`() {
+        val speech = englishWithModels()
+        val oneSecond = FloatArray(16_000)
+        var long = FloatArray(0)
+        var copies = 0
+        while (long.size < 70 * 16_000) {
+            long += speech + oneSecond
+            copies++
+        }
+        val whispers = MODEL_CATALOG.filter { it.family == ModelFamily.WHISPER && File(modelsDir, it.archive).isDirectory }
+        assumeTrue("no Whisper in $modelsDir", whispers.isNotEmpty())
+        for (model in whispers) withModel(model, "en") { transcriber ->
+            val text = transcriber.transcribe(long, 16_000)
+            val found = countryCount(text)
+            println("${model.name}, ${long.size / 16_000} s: $found of ${2 * copies}: $text")
+            // Cut after 30 s it would be under half.
+            assertTrue("${model.name}: $found of ${2 * copies}", found >= 2 * copies - 2)
+        }
+    }
+
+    // --- 5 to 7: PR 3's live segmenter, silence trimmer and voice detector ---
+
+    @Test fun `the live segmenter decodes parts at the pauses while audio still comes in`() {
+        val speech = englishWithModels()
+        val pause = FloatArray(16_000)
+        val audio = listOf(pause, speech, pause, speech, pause, speech, pause).reduce(FloatArray::plus)
+        val parakeet = MODEL_CATALOG
+            .filter { it.name.startsWith("Parakeet") && File(modelsDir, it.archive).isDirectory }
+            .sortedBy { if (it.name == "Parakeet 0.6B") 0 else 1 }
+            .firstOrNull()
+        assumeTrue("no Parakeet in $modelsDir", parakeet != null)
+        val detector = SileroDetector.load(VAD_MODEL)!!
+        val decoder = Executors.newSingleThreadExecutor()
+        afterwards({ decoder.shutdown(); detector.release() }) {
+            withModel(parakeet!!) { transcriber ->
+                val segmenter = LiveSegmenter(detector) { part -> decoder.submit<String?> { transcriber.transcribe(part, 16_000) } }
+                var partsBeforeTheEnd = 0
+                // 100 ms at a time, as the recorder delivers it.
+                for (start in audio.indices step 1_600) {
+                    segmenter.feed(audio.copyOfRange(start, minOf(audio.size, start + 1_600)))
+                    if (start + 1_600 < audio.size - 16_000) partsBeforeTheEnd = segmenter.partCount
                 }
+                val live = segmenter.finish() as LiveSegmenter.Result.Text
+                println("${parakeet.name} live: ${live.parts} parts, $partsBeforeTheEnd before the end: ${live.text}")
+                assertTrue("parts start before the end", partsBeforeTheEnd >= 2)
+                assertTrue("a part per phrase at least", live.parts >= 3)
+                assertEquals(6, countryCount(live.text))
+                // Parts share no audio, so no word is doubled at a join.
+                assertNull(Regex("\\b(\\w+)\\W+\\1\\b", RegexOption.IGNORE_CASE).find(live.text)?.value)
             }
         }
     }
 
-    /** Whisper switches to translating per call and back, without reloading. */
-    @Test fun `multilingual Whisper translates German into English and switches back`() {
-        val modelsDir = System.getenv("BUDGIE_MODELS_DIR")?.let(::File)
-        val wav = System.getenv("BUDGIE_TEST_WAV_DE")?.let(::File)
-        assumeTrue(System.getenv("SHERPA_JNI_DIR") != null && modelsDir != null && wav != null)
-
-        val (samples, sampleRate) = readWav(wav!!)
-        for (model in MODEL_CATALOG.filter { it.name.startsWith("Whisper") && !it.legacy }) {
-            val transcriber = LocalTranscriber.create(File(modelsDir, model.archive), 2, "de")!!
-            try {
-                assertTrue(model.name, transcriber.canTranslateToEnglish)
-                val english = transcriber.transcribe(samples, sampleRate, translateToEnglish = true)
-                println("${model.name} [translate]: $english")
-                assertTrue("${model.name}: '$english'", Regex("(?i)sausage|end").containsMatchIn(english))
-                assertFalse("${model.name}: '$english'", "Wurst" in english)
-                val german = transcriber.transcribe(samples, sampleRate)
-                assertTrue("${model.name} after translating: '$german'", "Wurst" in german)
-            } finally {
-                transcriber.release()
-            }
-        }
-    }
-
-    /**
-     * Whisper reads at most 30 s at a time and sherpa-onnx drops the rest: about 70 s of speech
-     * must come through whole, with the recording's end. Runs the Whisper models that are in
-     * BUDGIE_MODELS_DIR.
-     */
-    @Test fun `Whisper transcribes recordings longer than 30 seconds`() {
-        val modelsDir = System.getenv("BUDGIE_MODELS_DIR")?.let(::File)
-        val wav = System.getenv("BUDGIE_TEST_WAV")?.let(::File)
-        assumeTrue(System.getenv("SHERPA_JNI_DIR") != null && modelsDir != null && wav != null)
-
-        val (raw, rate) = readWav(wav!!)
-        val speech = resampleTo16k(raw, rate)
-        val pause = FloatArray(16000)
-        var audio = FloatArray(0)
-        var repeats = 0
-        while (audio.size < 70 * 16000) { audio += speech + pause; repeats++ }
-        val models = MODEL_CATALOG.filter { it.name.startsWith("Whisper") && File(modelsDir, it.archive).isDirectory }
-        assumeTrue("no Whisper model in $modelsDir", models.isNotEmpty())
-        for (model in models) {
-            val transcriber = LocalTranscriber.create(File(modelsDir, model.archive), 2, "en")!!
-            try {
-                val text = transcriber.transcribe(audio, 16000)
-                println("${model.name} [${audio.size / 16000}s]: $text")
-                val count = Regex("your country", RegexOption.IGNORE_CASE).findAll(text.replace(",", "")).count()
-                // Two per repeat; cut after 30 s it would be under half of that.
-                assertTrue("${model.name}: $count of ${2 * repeats} in '$text'", count >= 2 * repeats - 2)
-            } finally {
-                transcriber.release()
-            }
-        }
-    }
-
-    /** Speech, pause, speech, pause, speech: parts go out at the pauses while audio is still fed. */
-    @Test fun `live segmenter transcribes in parts at pauses`() {
-        val modelsDir = System.getenv("BUDGIE_MODELS_DIR")?.let(::File)
-        val wav = System.getenv("BUDGIE_TEST_WAV")?.let(::File)
-        assumeTrue(System.getenv("SHERPA_JNI_DIR") != null && modelsDir != null && wav != null)
-
-        val (raw, rate) = readWav(wav!!)
-        val speech = resampleTo16k(raw, rate)
-        val pause = FloatArray(16000)
-        val audio = pause + speech + pause + speech + pause + speech + pause
-
-        // Parakeet 0.6B if it is there, else another Parakeet.
-        val model = MODEL_CATALOG.filter { it.name.startsWith("Parakeet") && File(modelsDir, it.archive).isDirectory }
-            .minByOrNull { if (it.name == "Parakeet 0.6B") 0 else 1 }
-        assumeTrue("no Parakeet model in $modelsDir", model != null)
-        val transcriber = LocalTranscriber.create(File(modelsDir, model!!.archive), 2)!!
-        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Test fun `the silence trimmer removes pauses and keeps speech`() {
+        val speech = englishWithModels()
+        val twoSeconds = FloatArray(2 * 16_000)
+        val padded = twoSeconds + speech + twoSeconds + speech + twoSeconds
         val detector = SileroDetector.load(VAD_MODEL)!!
-        try {
-            val segmenter = LiveSegmenter(detector) { part -> executor.submit<String?> { transcriber.transcribe(part, 16000) } }
-            // Fed in 100 ms chunks, like the recorder.
-            var i = 0
-            var partsWhileFeeding = 0
-            while (i < audio.size) {
-                segmenter.feed(audio.copyOfRange(i, minOf(audio.size, i + 1600)))
-                i += 1600
-                if (i < audio.size - 16000) partsWhileFeeding = segmenter.partCount
-            }
-            val result = segmenter.finish() as LiveSegmenter.Result.Text
-            println("Live (${model.name}): ${result.parts} parts (${partsWhileFeeding} before the end): ${result.text}")
-            assertTrue("parts start before the recording ends", partsWhileFeeding >= 2)
-            assertTrue("one part per phrase at least", result.parts >= 3)
-            assertEquals(6, Regex("your country", RegexOption.IGNORE_CASE).findAll(result.text).count())
-            // Parts don't share audio, so no word comes out twice at a join.
-            assertNull(Regex("\\b(\\w+)\\W+\\1\\b", RegexOption.IGNORE_CASE).find(result.text)?.value)
-        } finally {
-            executor.shutdown()
-            transcriber.release()
-            detector.release()
-        }
-    }
-
-    @Test fun `silence trimmer cuts pauses and keeps the speech`() {
-        val modelsDir = System.getenv("BUDGIE_MODELS_DIR")?.let(::File)
-        val wav = System.getenv("BUDGIE_TEST_WAV")?.let(::File)
-        assumeTrue(System.getenv("SHERPA_JNI_DIR") != null && modelsDir != null && wav != null)
-
-        val (raw, rate) = readWav(wav!!)
-        val speech = resampleTo16k(raw, rate)
-        val pause = FloatArray(2 * 16000)
-        val padded = pause + speech + pause + speech + pause
-
-        val detector = SileroDetector.load(VAD_MODEL)!!
-        try {
-            assertNull("pure silence", SilenceTrimmer.trim(detector, FloatArray(5 * 16000)))
+        afterwards({ detector.release() }) {
+            assertNull("silence alone", SilenceTrimmer.trim(detector, FloatArray(5 * 16_000)))
             val trimmed = SilenceTrimmer.trim(detector, padded)!!
-            println("Trimmed ${padded.size / 16000.0}s -> ${trimmed.size / 16000.0}s (speech ${2 * speech.size / 16000.0}s)")
-            assertTrue("removes most of the 6 s of pauses", trimmed.size < padded.size - 4 * 16000)
-            assertTrue("keeps the speech", trimmed.size >= 2 * speech.size * 0.9)
-
-            val model = MODEL_CATALOG.first()
-            val transcriber = LocalTranscriber.create(File(modelsDir, model.archive), 2)!!
-            try {
-                val text = transcriber.transcribe(trimmed, 16000)
-                println("Trimmed audio with ${model.name}: $text")
-                assertEquals(2, Regex("your country", RegexOption.IGNORE_CASE).findAll(text.replace(",", "")).count() / 2)
-            } finally {
-                transcriber.release()
+            println("Trimmed ${padded.size / 16_000.0} s to ${trimmed.size / 16_000.0} s")
+            assertTrue("most of the 6 s of pauses are gone", trimmed.size < padded.size - 4 * 16_000)
+            assertTrue("the speech stays", trimmed.size >= 2 * speech.size * 0.9)
+            val first = MODEL_CATALOG.first()
+            withModel(first) { transcriber ->
+                val text = transcriber.transcribe(trimmed, 16_000)
+                println("${first.name} after trimming: $text")
+                assertEquals(2, countryCount(text) / 2)
             }
-        } finally {
-            detector.release()
         }
     }
 
-    // --- The voice detector against the native VAD (docs/specs/03-live-transcription.md) ---
-
-    /** The test recording at 16 kHz. Skips the test without the JNI library or the WAV. */
-    private fun vadTestAudio(): FloatArray {
-        val wav = System.getenv("BUDGIE_TEST_WAV")?.let(::File)
-        assumeTrue(System.getenv("SHERPA_JNI_DIR") != null && wav != null)
-        val (raw, rate) = readWav(wav!!)
-        return resampleTo16k(raw, rate)
-    }
-
-    /** Every whole window of [audio] through [detector], then a flush; the segments it reports. */
-    private fun segmentsOf(detector: VoiceDetector, audio: FloatArray): List<IntRange> {
-        var offset = 0
-        while (offset + detector.windowSize <= audio.size) {
-            detector.acceptWindow(audio, offset)
-            offset += detector.windowSize
+    /** All whole windows of [audio], a flush, and the segments that come out. */
+    private fun segments(detector: VoiceDetector, audio: FloatArray): List<IntRange> {
+        var at = 0
+        while (at + detector.windowSize <= audio.size) {
+            detector.acceptWindow(audio, at)
+            at += detector.windowSize
         }
         detector.flush()
         return generateSequence { detector.poll() }.toList()
     }
 
-    @Test fun `detector positions start at 0 after a reset, so two passes give the same segments`() {
-        val speech = vadTestAudio()
-        val pause = FloatArray(16000)
+    @Test fun `after a reset the detector counts from 0 again and repeats its segments`() {
+        val speech = english()
+        val pause = FloatArray(16_000)
         val audio = pause + speech + pause + speech + pause
         val detector = SileroDetector.load(VAD_MODEL)!!
-        try {
+        afterwards({ detector.release() }) {
             assertEquals(512, detector.windowSize)
-            val first = segmentsOf(detector, audio)
-            assertTrue("speech found", first.isNotEmpty())
-            assertTrue("the first segment starts after the opening pause: $first", first.first().first >= 16000 - 4800)
+            val first = segments(detector, audio)
+            assertTrue("speech is found", first.isNotEmpty())
+            assertTrue("the first segment starts after the opening pause: $first", first.first().first >= 16_000 - 4_800)
             detector.reset()
             assertFalse(detector.inSpeech())
-            assertEquals(first, segmentsOf(detector, audio))
-        } finally {
-            detector.release()
+            assertEquals(first, segments(detector, audio))
         }
     }
 
-    @Test fun `a trailing partial window before the flush changes no segment`() {
-        val speech = vadTestAudio()
-        // Ends in the middle of speech, 300 samples into a window.
-        val cut = speech.copyOf(speech.size * 2 / 3)
-        val audio = (FloatArray(16000) + cut).let { it.copyOf(it.size / 512 * 512 + 300) }
+    @Test fun `a partial window before the flush changes no segment of the native VAD`() {
+        val speech = english()
+        // Stops two thirds into the speech, 300 samples into a window.
+        val withPause = FloatArray(16_000) + speech.copyOf(speech.size * 2 / 3)
+        val audio = withPause.copyOf(withPause.size / 512 * 512 + 300)
+        val wholeWindows = audio.size / 512 * 512
+        val silero = SileroVadModelConfig(
+            model = VAD_MODEL.absolutePath, threshold = 0.4f, minSilenceDuration = Audio.PAUSE_S,
+            minSpeechDuration = 0.1f, windowSize = 512, maxSpeechDuration = 30f,
+        )
+        val vad = Vad(config = VadModelConfig(sileroVadModelConfig = silero, sampleRate = 16_000, numThreads = 1))
         val detector = SileroDetector.load(VAD_MODEL)!!
-        val vad = Vad(config = VadModelConfig(
-            sileroVadModelConfig = SileroVadModelConfig(
-                model = VAD_MODEL.absolutePath, threshold = 0.4f, minSilenceDuration = Audio.PAUSE_S,
-                minSpeechDuration = 0.1f, windowSize = 512, maxSpeechDuration = 30f,
-            ),
-            sampleRate = 16000, numThreads = 1,
-        ))
-        fun nativeSegments(withPartial: Boolean): List<IntRange> {
+        fun native(partial: Boolean): List<IntRange> {
             vad.reset()
-            val whole = audio.size / 512 * 512
-            for (offset in 0 until whole step 512) vad.acceptWaveform(audio.copyOfRange(offset, offset + 512))
-            if (withPartial) vad.acceptWaveform(audio.copyOfRange(whole, audio.size))
+            for (start in 0 until wholeWindows step 512) vad.acceptWaveform(audio.copyOfRange(start, start + 512))
+            if (partial) vad.acceptWaveform(audio.copyOfRange(wholeWindows, audio.size))
             vad.flush()
-            val found = mutableListOf<IntRange>()
+            val out = mutableListOf<IntRange>()
             while (!vad.empty()) {
                 val segment = vad.front()
-                found += segment.start until segment.start + segment.samples.size
+                out += segment.start until segment.start + segment.samples.size
                 vad.pop()
             }
-            return found
+            return out
         }
-        try {
-            val wholeOnly = nativeSegments(withPartial = false)
-            assertTrue(wholeOnly.isNotEmpty())
-            assertEquals(wholeOnly, nativeSegments(withPartial = true))
-            assertEquals("SileroDetector has the app's settings", wholeOnly, segmentsOf(detector, audio))
-        } finally {
-            vad.release()
-            detector.release()
+        afterwards({ vad.release(); detector.release() }) {
+            val windowsOnly = native(partial = false)
+            assertTrue(windowsOnly.isNotEmpty())
+            assertEquals(windowsOnly, native(partial = true))
+            assertEquals("SileroDetector uses the app's settings", windowsOnly, segments(detector, audio))
         }
     }
 
-    @Test fun `releasing a detector twice is safe`() {
-        vadTestAudio()
+    @Test fun `a detector can be released twice, and no model file means no detector`() {
+        english()
         val detector = SileroDetector.load(VAD_MODEL)!!
         detector.release()
         detector.release()
-        assertNull("no model file, no detector", SileroDetector.load(null))
+        assertNull(SileroDetector.load(null))
+    }
+
+    // --- 8: a real download, cut once in its largest file ---
+
+    /** Cuts the first response for [url] from byte 0 after [cutAt] bytes, as a dropped connection would. */
+    private class CuttingFetcher(private val real: RangeFetcher, private val url: String, private val cutAt: Long) : RangeFetcher {
+        val froms = CopyOnWriteArrayList<Long>()
+        @Volatile var cut = false
+
+        override fun open(url: String, from: Long, onCall: (cancel: () -> Unit) -> Unit): FetchResponse {
+            val response = real.open(url, from, onCall)
+            if (url != this.url) return response
+            froms += from
+            if (cut || from != 0L) return response
+            cut = true
+            val body = object : InputStream() {
+                var passed = 0L
+                override fun read(): Int = throw UnsupportedOperationException()
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    if (passed >= cutAt) throw SocketException("cut by the test")
+                    val n = response.body.read(b, off, minOf(len.toLong(), cutAt - passed).toInt())
+                    if (n > 0) passed += n
+                    return n
+                }
+                override fun close() = response.body.close()
+            }
+            return FetchResponse(response.code, response.contentRange, response.contentLength, body)
+        }
+    }
+
+    @Test fun `a real download resumes after a cut connection, installs and transcribes`() {
+        assumeTrue(System.getenv("BUDGIE_TEST_DOWNLOAD") == "1")
+        val audio = english()
+        val root = Files.createTempDirectory("real-download").toFile()
+        val ends = LinkedBlockingQueue<DownloadState>()
+        val listener: (Model, DownloadState) -> Unit = { _, state ->
+            if (state is DownloadState.Done || state is DownloadState.Error || state is DownloadState.Cancelled) ends += state
+        }
+        ModelDownloader.resetForTest()
+        ModelDownloader.callbackExecutor = Executor { it.run() }
+        ModelDownloader.addListener(listener)
+        afterwards({ ModelDownloader.removeListener(listener); ModelDownloader.resetForTest(); root.deleteRecursively() }) {
+            for (name in listOf("Moonshine Tiny", "Parakeet 110M")) {
+                val model = MODEL_CATALOG.first { it.name == name }
+                val largest = model.downloads.maxBy { it.size }
+                val fetcher = CuttingFetcher(OkHttpFetcher(), largest.url, largest.size / 2)
+                val env = DownloadEnv(File(root, "files"), FakePrefs(), fetcher)
+                assertTrue(ModelDownloader.reserve(model))
+                assertTrue(ModelDownloader.download(env, model))
+                assertEquals(name, DownloadState.Done, ends.poll(30, TimeUnit.MINUTES))
+                assertTrue("$name: the connection was cut", fetcher.cut)
+                assertEquals("$name: resumed where it was cut", listOf(0L, largest.size / 2), fetcher.froms.toList())
+                withModel(model, dir = File(root, "files/models/${model.archive}")) { transcriber ->
+                    val text = transcriber.transcribe(audio, 16_000)
+                    println("$name, downloaded: $text")
+                    assertTrue("$name: '$text'", countryCount(text) >= 2)
+                }
+            }
+        }
     }
 
     private companion object {
         val VAD_MODEL = File("src/main/assets/silero_vad.onnx")
-    }
-
-    private fun resampleTo16k(samples: FloatArray, rate: Int): FloatArray {
-        if (rate == 16000) return samples
-        val out = FloatArray((samples.size.toLong() * 16000 / rate).toInt())
-        for (i in out.indices) {
-            val pos = i.toDouble() * rate / 16000
-            val j = pos.toInt().coerceAtMost(samples.size - 2)
-            val f = (pos - j).toFloat()
-            out[i] = samples[j] * (1 - f) + samples[j + 1] * f
-        }
-        return out
-    }
-
-    private fun <T> assertNotNull(message: String, value: T?): T? {
-        org.junit.Assert.assertNotNull(message, value)
-        return value
-    }
-
-    /** Minimal reader for 16-bit PCM WAV; returns the first channel as floats and the sample rate. */
-    private fun readWav(file: File): Pair<FloatArray, Int> {
-        val buf = ByteBuffer.wrap(file.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
-        buf.position(12)
-        var channels = 1
-        var rate = 16000
-        while (buf.remaining() >= 8) {
-            val id = ByteArray(4).also { buf.get(it) }.toString(Charsets.US_ASCII)
-            val size = buf.int
-            when (id) {
-                "fmt " -> {
-                    val start = buf.position()
-                    buf.short // format
-                    channels = buf.short.toInt()
-                    rate = buf.int
-                    buf.position(start + size)
-                }
-                "data" -> {
-                    val frames = size / 2 / channels
-                    val out = FloatArray(frames) { i -> buf.getShort(buf.position() + i * 2 * channels) / 32768f }
-                    return out to rate
-                }
-                else -> buf.position(buf.position() + size + (size and 1))
-            }
-        }
-        error("No data chunk in $file")
     }
 }

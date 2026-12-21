@@ -62,7 +62,7 @@ The golden file under Tests pins every value. **Source shape:** the new catalog 
 4. **Start the service** with `startForegroundService`. If Android refuses (it throws): `refuseStart(model, CantStart)` (below), a toast "Downloads can't start right now. Try again later.", result `REFUSED`.
 5. Otherwise `STARTED`.
 
-**`refuseStart(model, failure)` (§4.1, §6.6, new).** Under the registry lock: the model's reservation is dropped only if its download thread hasn't started; the pending selection is cleared if it names this model; the last error becomes the failure's message. Then listeners get `Error(message)`. Downloads that were already running are not touched.
+**`refuseStart(model, failure)` (§4.1, §6.6, new).** Under the registry lock: the model's reservation is dropped only if its download thread hasn't started; the pending selection is cleared if it names this model; the last error becomes the failure's message. Then listeners get `Error(message)`. Downloads that were already running are not touched. (tests prep) If the model's own download thread already runs, `refuseStart` does nothing at all for it: no error, no event, the selection stays (a refused second start of a running model must not show an error on a row that is still downloading).
 
 ### The service (`DownloadService`)
 
@@ -116,8 +116,8 @@ For one `RemoteFile` with a `.part` file and a `Sha256Counter`:
 3. **Response,** decided by `planResponse(from, size, code, contentRange, contentLength)`:
    - **206** with `Content-Range: bytes <from>-<size-1>/<size or *>` and, if given, `Content-Length` = `size - from`: **append**.
    - **200**: the server sent the whole file (it ignored `Range`, or `from` was 0). If `Content-Length` is given and isn't `size`: **damaged** (the wrong file; nothing is written). Otherwise **restart**: truncate the part to 0, reset the counter, write from the start.
-   - **206** with any other range (another start, another total): **restart from 0** with a fresh request without `Range`, once per file per download; a second time it is **damaged**.
-   - **416** (range not satisfiable): if `from == size`, go to step 5 (the part is complete). Otherwise **restart from 0**, as above.
+   - **206** with any other range (another start, another total), or without a readable `Content-Range`: **restart from 0** with a fresh request without `Range`, once per file per download; a second time it is **damaged**. (tests prep) This is `ResponsePlan.Refetch`: the response is dropped, the part is deleted, the counter reset, and the next request starts at 0. It is not a retry: no wait, and the retry count is unchanged.
+   - **416** (range not satisfiable): if `from == size`, go to step 5 (the part is complete). Otherwise **restart from 0**, as above (`Refetch`).
    - **Anything else** (other 2xx, 3xx left after redirects, 4xx, 5xx): the failure `Http(code)`.
 4. **Copy.** Read the body in 64 KiB chunks. Before each chunk, check for a cancel. Write each chunk to the part (an unbuffered append, so "bytes written" and "bytes hashed" stay equal), then update the counter, then report progress. **Size (§4.2):** a body that would take the part past `size` stops at once as **damaged**. A body that ends before `size` is a dropped connection (`ConnectionLost`), which resumes.
 5. **Verify.** At full size: sync the part to disk (`FileDescriptor.sync()`), compare the counter's SHA-256 with the pinned one (case-insensitive hex).
@@ -126,7 +126,7 @@ For one `RemoteFile` with a `.part` file and a `Sha256Counter`:
 
 **Retries within a download.** A retryable failure (`ConnectionLost`, `Offline`, `Http` 408, 429 or 5xx) is retried with the same counter and part, so it resumes with `Range`:
 - waits of 2 s, 5 s and 15 s before the 1st, 2nd and 3rd retry without progress; after that the failure ends the download;
-- an attempt that wrote at least 1 MiB resets the count, so a long download on a flaky connection keeps going;
+- an attempt that wrote at least 1 MiB resets the count, so a long download on a flaky connection keeps going; (tests prep) the failure that ends such an attempt then counts as the 1st retry (a 2 s wait), so cuts after 100 B, 100 B, 1 MiB + 50 kB and 100 B wait 2 s, 5 s, 2 s, 5 s;
 - a cancel or stop ends a wait at once.
 
 Damaged, `Http` 4xx other than 408 and 429, disk full and install failures are not retried.
@@ -139,7 +139,7 @@ Damaged, `Http` 4xx other than 408 and 429, disk full and install failures are n
 - `outDir` is created; the archive is read through bz2 and tar, and its file stream is closed even if the bz2 reader's constructor throws (it reads the header).
 - **Path traversal:** every entry's canonical path must be `outDir`'s canonical path or start with it plus a separator; anything else throws `IllegalArgumentException` and nothing more is written. A sibling folder with the same prefix (`out-evil`) is outside.
 - **Directories** are created. **Regular files** are written in 64 KiB chunks, with `checkCancelled()` before each entry and before each chunk (§4.8: a large entry no longer runs to its end after a cancel), and synced before they are closed.
-- **Links and special entries** (symbolic and hard links, character and block devices, FIFOs, anything that isn't a directory or a regular file) are **skipped**: nothing is written for them, and the entry's name is logged (§4.8). Today they become empty files. If a skipped entry was a file the model needs, the install fails with "no usable model".
+- **Links and special entries** (symbolic and hard links, character and block devices, FIFOs, anything that isn't a directory or a regular file) are **skipped** (tests prep: decide by the entry's type flag, `LF_NORMAL` or `LF_OLDNORM`; commons-compress's `isFile()` is also true for a FIFO or a device): nothing is written for them, and the entry's name is logged (§4.8). Today they become empty files. If a skipped entry was a file the model needs, the install fails with "no usable model".
 - bz2 or tar format errors are failures of kind damaged.
 
 ### Installing
@@ -174,6 +174,7 @@ A tap on "retry" in the window between the end and the events can no longer have
 - **`cancelAll()`**: `cancel` for every running model.
 - **`stopAll(failure)`** (new, `onTimeout`): like `cancelAll`, but each ends with `Error(failure message)`, and with D1 (b) keeps its data.
 - **`cancelReservation(model)`**: drops a reservation whose thread hasn't started; nothing once it runs.
+- (tests prep) **`discardPartial(model)`**: the row's `PARTIAL` delete. Refused (nothing happens) while the model is in the running set; otherwise the staging root is renamed into the trash under the lock and deleted outside it, and the model's paused fraction and last error are cleared.
 - **Refused start:** `refuseStart` above.
 
 ### Deleting a model (§4.6)
@@ -191,7 +192,7 @@ A model in memory keeps working: sherpa-onnx has read its files at load.
 
 `MainActivity` starts it once per opening of the screen (not after a rotation). It is cheap when there is nothing to do:
 1. **Installed catalog models** not in the running set: `pruneUnusedFiles` (installs from before pruning existed). An installed folder without the marker whose files are detectable (an install older than the marker) gets the marker, synced (new), so `isInstalled` is one file check from then on.
-2. **Leftovers** in `files/model-downloads/`: for each folder, under the lock, check that its model isn't in the running set and, unless D1 (b) keeps it, rename it into the trash. With D1 (b), a folder is kept when it belongs to a catalog model that isn't installed and its newest file is less than 7 days old; its paused fraction is recorded for the rows. Anything else is trashed.
+2. **Leftovers** in `files/model-downloads/`: for each folder, under the lock, check that its model isn't in the running set and, unless D1 (b) keeps it, rename it into the trash. With D1 (b), a folder is kept when it belongs to a catalog model that isn't installed and its newest file is less than 7 days old; its paused fraction is recorded for the rows. Anything else is trashed. (tests prep) "Newest file" is the newest modification time of the folder and everything in it; exactly 7 days (`PARTIAL_KEEP_MS`) is trashed. A running model's folder is kept whatever its age, also without D1 (b).
 3. **Old archive location:** `cacheDir/*.tar.bz2` left by earlier versions are deleted.
 4. **The trash** (`files/model-trash/`) is emptied, outside the lock (§4.4).
 
@@ -458,10 +459,11 @@ class FetchResponse(val code: Int, val contentRange: String?, val contentLength:
 class OkHttpFetcher(client: okhttp3.OkHttpClient = Http.client) : RangeFetcher   // not unit-tested
 
 data class ContentRange(val first: Long, val last: Long, val total: Long?)   // total null for "*"
-fun parseContentRange(header: String?): ContentRange?                        // "bytes a-b/t"; null if malformed
+fun parseContentRange(header: String?): ContentRange?                        // "bytes a-b/t"; null if malformed, if a > b, or for "bytes */t" (tests prep)
 fun startOffset(partLength: Long, size: Long): Long                          // partLength if ≤ size, else 0
 sealed interface ResponsePlan {
     object Append : ResponsePlan; object Restart : ResponsePlan; object Complete : ResponsePlan
+    object Refetch : ResponsePlan   // (tests prep) an unusable 206 or a 416 for a short part: ask again from 0
     data class Fail(val failure: DownloadFailure) : ResponsePlan
 }
 fun planResponse(from: Long, size: Long, code: Int, contentRange: String?, contentLength: Long): ResponsePlan
@@ -474,11 +476,13 @@ class Sha256Counter {
     companion object { fun primedFrom(file: java.io.File, length: Long, isCancelled: () -> Boolean = { false }): Sha256Counter }
 }
 
-class DownloadControl {
-    fun cancel(); fun stop(failure: DownloadFailure)
+open class DownloadControl {                       // (tests prep) open, so tests can skip the waits
+    fun cancel(); fun stop(failure: DownloadFailure)  // both call the registered cancel action outside any lock
     val isCancelled: Boolean; val stopFailure: DownloadFailure?
+    /** (tests prep) The current request's cancel action; called at once if already cancelled or stopped. */
+    fun register(cancelCall: () -> Unit)
     /** Waits [ms] unless cancelled or stopped first; false then. */
-    fun await(ms: Long): Boolean
+    open fun await(ms: Long): Boolean
 }
 object RetryPolicy {
     const val PROGRESS_RESET_BYTES = 1L shl 20
@@ -508,6 +512,9 @@ fun requiredBytes(model: Model, presentBytes: Long): Long
 fun presentBytes(model: Model, stagingRoot: File): Long
 /** What pruneInstalled does with a staging folder: KEEP (D1 (b) only) or TRASH. */
 fun leftoverAction(isCatalogModel: Boolean, installed: Boolean, running: Boolean, newestFileAgeMs: Long, keepPartials: Boolean): LeftoverAction
+enum class LeftoverAction { KEEP, TRASH }                 // (tests prep)
+const val PARTIAL_KEEP_MS = 7L * 24 * 60 * 60 * 1000       // (tests prep) D1 (b)'s 7 days
+fun syncDirectoryBestEffort(dir: File)                    // (tests prep) DownloadEnv's default syncDirectory
 ```
 
 **Failures and messages** (`DownloadFailure.kt`, `ErrorMessages.kt`):
@@ -520,13 +527,14 @@ sealed interface DownloadFailure {
 }
 class DownloadException(val failure: DownloadFailure, cause: Throwable? = null) : java.io.IOException(cause)
 class DownloadCancelledException : java.io.IOException("Download cancelled")   // kept
-fun ErrorMessages.download(failure: DownloadFailure, kept: Boolean): String
+fun ErrorMessages.download(failure: DownloadFailure, kept: Boolean): String   // (tests prep) a member of the ErrorMessages object
 ```
 
 **Registry** (`ModelDownloader`), keeping today's names:
 - `reserve(model): Boolean`, `cancelReservation(model)`, `refuseStart(model, failure)`, `download(env: DownloadEnv, model): Boolean`, `download(ctx, model)` (builds the env), `cancel(model)`, `cancelAll()`, `stopAll(failure)`, `state(model)`, `activeDownloads()`, `activeCount()`, `lastError(model)`, `pausedProgress(model)`, `selectWhenDone(model)`, `pendingSelection()`, `clearPendingSelection()`, `takePendingSelection(archive)`, `addListener`, `removeListener`, `isInstalled(ctx, model)`, `modelDir(ctx, model)`, `delete(ctx, model)`, `discardPartial(ctx, model)`, `pruneInstalled(ctx)`, and the root-based forms the context ones call (`isInstalled(filesDir, model)`, `delete(filesDir, model)`, `pruneInstalled(filesDir, cacheDir)`).
 - `var callbackExecutor: java.util.concurrent.Executor` (tests set a direct executor).
-- `class DownloadEnv(val filesDir: File, val prefs: SharedPreferences, val fetcher: RangeFetcher = OkHttpFetcher(), val freeBytes: (File) -> Long = { it.usableSpace }, val syncDirectory: (File) -> Unit = ::syncDirectoryBestEffort)`.
+- `class DownloadEnv(val filesDir: File, val prefs: SharedPreferences, val fetcher: RangeFetcher = OkHttpFetcher(), val freeBytes: (File) -> Long = { it.usableSpace }, val syncDirectory: (File) -> Unit = ::syncDirectoryBestEffort, val newControl: () -> DownloadControl = { DownloadControl() })`. (tests prep) `newControl` gives each download thread its control, so tests can skip the retry waits.
+- (tests prep) `prepareStart(filesDir, model, select, freeBytes): StartResult`: steps 1–3 of "Starting a download" without Android (space check with its error and event, reserve, `selectWhenDone`). `DownloadService.start` calls it and starts the service only on `STARTED`. Also `discardPartial(filesDir, model)`, the root-based form.
 - `DownloadState` as today: `Downloading(progress: Float)`, `Extracting`, `Done`, `Error(message: String)`, `Cancelled`.
 - Test-only `internal fun resetForTest()` that clears every map and mark, since the object is global.
 
@@ -660,6 +668,32 @@ The WAV reader and the resampler are rewritten as a small test helper.
 **New, optional (8): a real download with an interruption.** With `BUDGIE_TEST_DOWNLOAD=1` (`make integration-test … DOWNLOAD=1`, a one-line Makefile change), the engine downloads Moonshine Tiny (Hugging Face) and Parakeet 110M (GitHub archive) into a temporary folder with `OkHttpFetcher`, cuts each connection once in the middle of its largest file, resumes, installs, then loads and transcribes the English WAV. It is the only check of `Range` against the real servers. It needs the network (about 230 MB).
 
 **After the rewrite, run** `make integration-test MODELS=… WAV=… WAV_DE=…` with all seven catalog models, and once with `DOWNLOAD=1`. JVM tests can't catch a JNI mismatch in `LocalTranscriber`.
+
+## Implementation notes (tests prep)
+
+Written while preparing the tests and stubs; for the implementation agent.
+
+**What the stubs leave.** Every body in Scope is `TODO("PR 4")`; signatures follow "Interface for the tests" with the (tests prep) changes above. Already written and final:
+- `ModelCatalog.kt`'s data (`MODEL_CATALOG`, in a named-argument layout that the script counts as new); only `Model.downloads` is a stub. `ModelCatalogTest` and the golden file pin it.
+- `DownloadFailure`'s kinds, `DownloadException`, `DownloadCancelledException`, `FetchResponse`, `RetryPolicy.PROGRESS_RESET_BYTES`, the constants in `ModelInstall.kt`, the row types in `ModelRows.kt`, `DownloadState`, `DownloadEnv`, `DownloadNotification`, `StartResult`.
+- In `LocalTranscriber.kt`: `detectFamily`, `pick`, `PART_PATTERNS`, `TOKENS` and `defaultThreadsForInstall`, verbatim. `DEFAULT_THREADS` is a stub because its old line is inherited, so `PrefsTest`'s thread-default case fails with `TODO("PR 4")` until it is written.
+- Outside Scope, only what compiling needed: `ErrorMessages.download` (a stub member); in `MainActivity`, `buildModelRow` is a stub and `ModelRowViews`, `modelRows`, `modelSummary`, `onModelAction`, `onDownloadState`, `refreshCard`, `downloadListener` and its add/remove calls are gone; in `SetupWizardActivity`, `modelOption` is a stub and `downloadListener` and its add/remove calls are gone. `ModelRowBinder`'s shape (`Views`, `bind`, `update`, `resume`, `pause`) is a proposal; change it if the screens need something else. `DownloadService`'s overrides and `OkHttpFetcher.open` are stubs without unit tests: check them on a phone and with the integration test's case 8.
+
+**Test helpers.** `FakeFetcher.kt` holds `FakeFetcher` (scripted `Reply`s per URL, then `always`, then a normal answer; `requests` records `(url, from)`; a stalled body waits for the request's cancel action and then throws `IOException("Canceled")`, as a cancelled OkHttp call does), `InstantControl` (a `DownloadControl` whose `await` records the wait and returns at once), `testBytes` and `sha256Hex`. `TestAudio.kt` is the integration test's WAV reader and resampler.
+
+**Points the tests pin that the text above leaves open:**
+- A fetch must not read the body of a response it refuses (`Fail`, `Refetch`): nothing is written for a 200 with the wrong length.
+- `fetchFile` primes the counter in place (`counter.count != from` means read the part through it); `Sha256Counter.primedFrom` is the same for a new counter. A part already of full size is verified without a request, and counts as "more than one response" for the once-more-from-0 rule, since it came from an earlier attempt.
+- A stop ends the fetch with `DownloadException(stopFailure)` and keeps the part; a cancel with `DownloadCancelledException`. After any exception, check the control's marks first, since a cancelled call's own `IOException` must not be classified.
+- `installArchive` must know the family from the archive name even when it installs from `unpacked/` itself (an archive without a top folder): the folder's own name is then `unpacked`, so `hasModelFiles(folder)` alone would read the files and refuse a catalog model. The same applies to pruning before the rename. An internal overload that takes the archive name works.
+- The trash is `files/model-trash/` (the sibling of `files/models/`), for `installArchive`'s old target too. `delete`'s fallback is tested by putting a regular file where `files/model-trash` would be; the marker-first order is not observable from a JVM test without a seam.
+- With a queuing `callbackExecutor`, a progress event is posted once and reads the latest progress when it runs; one that runs after the model left the running set is dropped. `download` itself posts `Cancelled` for a cancel that came before the thread started.
+- `pruneInstalled` records the paused fraction of each folder it keeps (finished files plus parts capped at their size, over the sum of the model's sizes).
+- `ModelRowsTest` uses `floor` for percents (0.256 → 25), and an installed model never shows its last error.
+
+**The identical-line pitfall.** `git blame -C` gives a new line to the old commit whenever the same text was in the old file, also in a new file. Lines such as `companion object {`, `} catch (e: Exception) {`, `try {`, the old constructor's `class LocalTranscriber private constructor(` on its own line, or the old `Log` texts are likely matches. The stubs name their companions (`Loader`, `Priming`, `Classify`, `Starter`) and write the constructor on one line for this reason. Run `scripts/inherited_lines.py` after a throwaway commit and reword what it flags.
+
+**Integration test.** Case 8 (`BUDGIE_TEST_DOWNLOAD=1`) is written; the Makefile's `DOWNLOAD=1` switch (one line, passing `BUDGIE_TEST_DOWNLOAD=1`) is not yet added. Cases 5 to 7 use PR 3's API as it stands in the stubs (`SileroDetector.load`, `LiveSegmenter(detector) { … }`, `SilenceTrimmer.trim(detector, samples)`); if PR 3 changes those names, adjust them.
 
 ## Phone checklist
 

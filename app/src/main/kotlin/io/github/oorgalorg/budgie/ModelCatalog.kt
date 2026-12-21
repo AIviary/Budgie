@@ -1,0 +1,178 @@
+package io.github.oorgalorg.budgie
+
+// PR 4 (docs/specs/04-models-and-downloads.md, "The catalog"). The data below is final: it was
+// written in this shape when the tests were prepared, and ModelCatalogTest pins every value with
+// app/src/test/resources/model_catalog.txt. Only [downloads] is left as TODO("PR 4").
+
+/** One loose file of a model on Hugging Face: its name, byte size and pinned SHA-256. */
+data class ModelFile(val name: String, val size: Long, val sha256: String)
+
+/** Where a model's files come from. */
+sealed interface ModelSource {
+    /** Loose files under [baseUrl], which is pinned to a commit (`…/resolve/<40 hex>`). */
+    data class Files(val baseUrl: String, val files: List<ModelFile>) : ModelSource
+
+    /** One `<archive>.tar.bz2` from the sherpa-onnx `asr-models` release. */
+    data class Archive(val url: String, val size: Long, val sha256: String) : ModelSource
+}
+
+/** How sherpa-onnx loads a model; an installed catalog model is configured by this. */
+enum class ModelFamily { NEMO_CTC, NEMO_TRANSDUCER, WHISPER, MOONSHINE }
+
+/**
+ * A model Budgie offers. [archive] names the install folder under `files/models/` and is the
+ * value stored in `model_name`; [sizeMb] is the installed size in decimal MB. A [legacy] model is
+ * no longer offered and is listed only while installed.
+ */
+data class Model(val name: String, val archive: String, val sizeMb: Int, val quality: String, val languages: String,
+                 val family: ModelFamily, val source: ModelSource, val legacy: Boolean = false)
+
+/** One file to fetch for a model. */
+data class RemoteFile(val url: String, val fileName: String, val size: Long, val sha256: String)
+
+/** The files to fetch, in order: `"$baseUrl/$name"` per loose file, or the one archive. */
+val Model.downloads: List<RemoteFile>
+    get() = TODO("PR 4")
+
+private const val HUGGING_FACE = "https://huggingface.co"
+private const val ASR_MODELS_RELEASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models"
+
+/** Loose files of the Hugging Face repository [repo] at [commit]. */
+private fun huggingFace(repo: String, commit: String, vararg files: ModelFile): ModelSource =
+    ModelSource.Files(baseUrl = "$HUGGING_FACE/$repo/resolve/$commit", files = files.toList())
+
+/** In list order: English-only models, then multilingual ones, then the legacy one. */
+val MODEL_CATALOG: List<Model> = listOf(
+    Model(
+        name = "Parakeet 110M",
+        archive = "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8",
+        sizeMb = 132,
+        quality = "★★★ Best value",
+        languages = "English only",
+        family = ModelFamily.NEMO_CTC,
+        // No complete mirror of this model exists, so it comes as the release archive.
+        source = ModelSource.Archive(
+            url = "$ASR_MODELS_RELEASE/sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8.tar.bz2",
+            size = 104_337_827L,
+            sha256 = "17f945007b52ccd8b7200ffc7c5652e9e8e961dfdf479cefcabd06cf5703630b",
+        ),
+    ),
+    Model(
+        name = "Moonshine Tiny",
+        archive = "sherpa-onnx-moonshine-tiny-en-int8",
+        sizeMb = 124,
+        quality = "★★☆ Fast",
+        languages = "English only",
+        family = ModelFamily.MOONSHINE,
+        source = huggingFace(
+            repo = "csukuangfj/sherpa-onnx-moonshine-tiny-en-int8",
+            commit = "bf2b762c076d8ea61e2af0b3851c9564fb77552e",
+            ModelFile(name = "preprocess.onnx", size = 6_800_738L,
+                sha256 = "f33addce61a143460fe753b5ee5b7db255e5140b5b779c065b94f6c83ff0bf4e"),
+            ModelFile(name = "encode.int8.onnx", size = 18_249_187L,
+                sha256 = "8774dfba578de027ec6595c2c654a0836434489bc963a0db124a7f181f571acb"),
+            ModelFile(name = "uncached_decode.int8.onnx", size = 53_216_096L,
+                sha256 = "216737000dd5881a17aa043f6bbd286add33e4c3b0ae257153e2ec15438bdc41"),
+            ModelFile(name = "cached_decode.int8.onnx", size = 45_264_830L,
+                sha256 = "2aff28bba6a03d8dcf5c9feac45462629bae37317442299f28115ad09da773f6"),
+            ModelFile(name = "tokens.txt", size = 436_688L,
+                sha256 = "1165c2aeb9f72f457a83be2d459a09054f27490acd9b41bd43794dfd25e296ea"),
+        ),
+    ),
+    Model(
+        name = "Whisper Base",
+        archive = "sherpa-onnx-whisper-base",
+        sizeMb = 161,
+        quality = "★★★ Many languages",
+        languages = "99 languages",
+        family = ModelFamily.WHISPER,
+        source = huggingFace(
+            repo = "csukuangfj/sherpa-onnx-whisper-base",
+            commit = "bb53ee204431c90d314c1cc08d28d23e5b7927cc",
+            ModelFile(name = "base-encoder.int8.onnx", size = 29_120_534L,
+                sha256 = "0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11"),
+            ModelFile(name = "base-decoder.int8.onnx", size = 130_672_026L,
+                sha256 = "9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d"),
+            ModelFile(name = "base-tokens.txt", size = 816_730L,
+                sha256 = "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"),
+        ),
+    ),
+    Model(
+        name = "Whisper Small",
+        archive = "sherpa-onnx-whisper-small",
+        sizeMb = 375,
+        quality = "★★★★ Many languages",
+        languages = "99 languages",
+        family = ModelFamily.WHISPER,
+        source = huggingFace(
+            repo = "csukuangfj/sherpa-onnx-whisper-small",
+            commit = "8f3c18b358db4d1f2fc1eae49d75cd20989e4309",
+            ModelFile(name = "small-encoder.int8.onnx", size = 112_442_483L,
+                sha256 = "4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9"),
+            ModelFile(name = "small-decoder.int8.onnx", size = 262_226_114L,
+                sha256 = "acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee"),
+            ModelFile(name = "small-tokens.txt", size = 816_730L,
+                sha256 = "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"),
+        ),
+    ),
+    Model(
+        name = "Parakeet 0.6B",
+        archive = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+        sizeMb = 671,
+        quality = "★★★★ Best quality",
+        languages = "25 European languages",
+        family = ModelFamily.NEMO_TRANSDUCER,
+        source = huggingFace(
+            repo = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+            commit = "2bda32ec70b097a55adaa07d9a7173915b43cc78",
+            ModelFile(name = "encoder.int8.onnx", size = 652_184_281L,
+                sha256 = "acfc2b4456377e15d04f0243af540b7fe7c992f8d898d751cf134c3a55fd2247"),
+            ModelFile(name = "decoder.int8.onnx", size = 11_845_275L,
+                sha256 = "179e50c43d1a9de79c8a24149a2f9bac6eb5981823f2a2ed88d655b24248db4e"),
+            ModelFile(name = "joiner.int8.onnx", size = 6_355_277L,
+                sha256 = "3164c13fc2821009440d20fcb5fdc78bff28b4db2f8d0f0b329101719c0948b3"),
+            ModelFile(name = "tokens.txt", size = 93_939L,
+                sha256 = "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"),
+        ),
+    ),
+    Model(
+        name = "Parakeet Ultra",
+        archive = "sherpa-onnx-parakeet-ultra-int8",
+        sizeMb = 630,
+        quality = "★★★★★ Most accurate",
+        languages = "25 European languages",
+        family = ModelFamily.NEMO_TRANSDUCER,
+        source = huggingFace(
+            repo = "mldecode/parakeet-ultra-onnx-int8",
+            commit = "3282a6e32885b431c1543d58c7710e6e3412eac0",
+            ModelFile(name = "encoder.int8.onnx", size = 611_879_344L,
+                sha256 = "181382735a719c75076d13658dc4418de4b566aef39935ca0f8f55da16928f4e"),
+            ModelFile(name = "decoder.int8.onnx", size = 12_257_685L,
+                sha256 = "0ba8ace2de04bb2d9a6b20ed2d67138c23df4a385f268438df0ff200502de77a"),
+            ModelFile(name = "joiner.int8.onnx", size = 5_281_747L,
+                sha256 = "20ae4350c2484ba607d94f08ef25ae3ead762d8aaf70753758ffcc504e255ebb"),
+            ModelFile(name = "tokens.txt", size = 93_939L,
+                sha256 = "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"),
+        ),
+    ),
+    // The multilingual Whisper Base replaced it; kept so existing installs can use or delete it.
+    Model(
+        name = "Whisper Base (English, older)",
+        archive = "sherpa-onnx-whisper-base.en",
+        sizeMb = 161,
+        quality = "★★★",
+        languages = "English only",
+        family = ModelFamily.WHISPER,
+        source = huggingFace(
+            repo = "csukuangfj/sherpa-onnx-whisper-base.en",
+            commit = "59eea950fc76df2453efb57e6c0fd334548e8ffe",
+            ModelFile(name = "base.en-encoder.int8.onnx", size = 29_120_534L,
+                sha256 = "ef6b936f4c9b1d90a3b68634b60c4ed8576b26172b33c2535ec0e933c9edb823"),
+            ModelFile(name = "base.en-decoder.int8.onnx", size = 130_669_978L,
+                sha256 = "f7162ad6db2dbef16cfaeaa7f945b9d7dd9c1b8d472f6aca82f2273d185e4d41"),
+            ModelFile(name = "base.en-tokens.txt", size = 835_554L,
+                sha256 = "306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930"),
+        ),
+        legacy = true,
+    ),
+)
