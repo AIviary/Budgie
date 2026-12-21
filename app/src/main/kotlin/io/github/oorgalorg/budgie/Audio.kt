@@ -7,6 +7,9 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+// PR 3 (docs/specs/03-live-transcription.md, "Audio conversions and the level"): [pcmToFloats] and
+// [floatsToPcm] are written from the description; their bodies are TODO("PR 3").
+
 /**
  * The audio format Budgie records in (16 kHz mono PCM16), the shared silence-trimming lengths, and
  * the "Clean up audio" steps: a high-pass filter while recording ([HighPass]) and a level
@@ -18,6 +21,11 @@ object Audio {
     const val PAD_S = 0.3f
     /** The pause put between speech segments that are joined. */
     const val GAP_S = 0.2f
+    /**
+     * The pause that ends a speech segment, for the live parts and for trimming alike: a little
+     * longer than the pause between words.
+     */
+    const val PAUSE_S = 0.6f
 
     /** Below the voice: rumble, handling thumps, wind pops and DC offset. */
     const val HIGH_PASS_HZ = 80f
@@ -46,28 +54,10 @@ object Audio {
         length: Int = pcm.size,
         dest: FloatArray? = null,
         offset: Int = 0,
-    ): FloatArray {
-        val count = length / 2
-        val samples = dest?.takeIf { it.size >= count } ?: FloatArray(count)
-        for (i in 0 until count) {
-            val j = offset + i * 2
-            val lo = pcm[j].toInt() and 0xFF
-            val hi = pcm[j + 1].toInt()
-            samples[i] = ((hi shl 8) or lo).toShort().toFloat() / 32768f
-        }
-        return samples
-    }
+    ): FloatArray = TODO("PR 3")
 
     /** Floats back to little-endian PCM16, clipped to its range. */
-    fun floatsToPcm(samples: FloatArray): ByteArray {
-        val out = ByteArray(samples.size * 2)
-        for (i in samples.indices) {
-            val v = (samples[i] * 32768f).toInt().coerceIn(-32768, 32767)
-            out[i * 2] = (v and 0xFF).toByte()
-            out[i * 2 + 1] = (v shr 8 and 0xFF).toByte()
-        }
-        return out
-    }
+    fun floatsToPcm(samples: FloatArray): ByteArray = TODO("PR 3")
 
     /**
      * Brings the speech in [samples] to [TARGET_RMS], in place, and returns the gain applied. The

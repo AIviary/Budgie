@@ -431,7 +431,7 @@ internal interface VoiceDetector {
 - `modelFile(ctx: Context): File?`;
 - `copyAsset(dir: File, name: String, open: () -> InputStream): File`.
 
-**`LiveSink`** (`LiveCapture.kt`): `fun feed(samples: FloatArray, length: Int)` and `fun cancel()`. `LiveSegmenter` implements it.
+**`LiveSink`** (`LiveCapture.kt`): `fun feed(samples: FloatArray, length: Int = samples.size)` and `fun cancel()`. `LiveSegmenter` implements it. (Tests prep: the default moved here from `LiveSegmenter.feed`, because Kotlin doesn't allow a default value on an overriding function.)
 
 **`LiveSegmenter(detector: VoiceDetector, onClosed: () -> Unit = {}, decode: (FloatArray) -> Future<String?>) : LiveSink`:**
 - `feed(samples: FloatArray, length: Int = samples.size)`;
@@ -439,7 +439,7 @@ internal interface VoiceDetector {
 - `cancel()`;
 - `val partCount: Int`;
 - `val heldSamples: Int`, new: how many samples its buffer holds now, for the memory tests;
-- `sealed class Result { data class Text(val text: String, val parts: Int); object NoSpeech; object Failed }`;
+- `sealed interface Result { data class Text(val text: String, val parts: Int); data object NoSpeech; data object Failed }` (tests prep: an interface and data objects, so the declaration lines aren't the old ones; the tests use them the same way);
 - `class PartPlanner(minSamples: Int)`:
   - `add(segment: IntRange): List<IntRange>?` returns the pending segments once the span from the first one's start to the last one's end is at least `minSamples`. An empty segment returns null and is not added;
   - `rest(): List<IntRange>?`;
@@ -476,7 +476,13 @@ internal interface VoiceDetector {
 - it counts resets and releases;
 - it can throw from `acceptWindow`, `flush` or `reset` on demand.
 
-Test audio can use samples whose value encodes their position (for example `index / 1e6f`), so a test can tell exactly which samples went into a part.
+Test audio can use samples whose value encodes their position (the tests use `index + 1`, exact in a `Float` up to 2^24 samples, about 17 minutes), so a test can tell exactly which samples went into a part.
+
+**Implementation notes (tests prep, 2026-12-21).**
+- **What the stubs leave.** The rewritten units keep their declarations with `TODO("PR 3")` bodies, so `compileDebugUnitTestKotlin` passes and the tests fail until the code is written: all of `LiveSegmenter.kt` (with `PartPlanner`, `joinParts`, `startAfter` and `silenceToDrop`) and `SilenceTrimmer.kt` (with `copyAsset`), `Audio.pcmToFloats` and `Audio.floatsToPcm`, `MicLevel.of` (`MicLevel` moved to `MicLevel.kt`, `loudness` unchanged), and the new `VoiceDetector.kt` (`SileroDetector`), `VadPool.kt` and `LiveCapture.kt` (`LiveSink`, `LiveCapture`, `SampleAligner`). `Audio.PAUSE_S` is in place. In the service, `startRecording`, `createLiveSegmenter`, `stopAndTranscribe`, `transcribeLive`, `cancelRecording`, `prepareSamples` (new), `transcribeLocal` and `trimSilence` are stubs; `unloadTrimmer`, `reuseLiveVad`, `returnLiveVad`, `waitOnTrimmerLock` and the old pool fields are gone.
+- **Placeholders in the service** (follow this description, but the implementation owns them and may change them): `CaptureSession` keeps the recorder, `active`, `thread`, `latestLevel` and `levelPosted`, plus `val live = LiveCapture<LiveSegmenter>()`; `vadPool = VadPool { SileroDetector.load(SilenceTrimmer.modelFile(this)) }`; `hasLoadedNative` reads `vadPool.loaded`; the prefs listener calls `vadPool.retryLoad()`; `releaseIdleResources` calls `vadPool.release()`; `onDestroy` calls `cancelLive` on the main thread and `vadPool.close()` after `unloadModel()` on the model thread; `abortRecording` and the Whisper branch of `pickTranslation` call `cancelLive` directly; `transcribe` calls `prepareSamples(pcm, trim, normalize)` and fails with "No speech detected" on null. The constants `RECORDER_BUFFER_BYTES`, `SEGMENTER_JOIN_MS`, `MAX_EMPTY_READS`, `EMPTY_READ_WAIT_MS` and `LEVEL_UPDATE_MS` are still in the companion, unused until `startRecording` is written.
+- **Inherited lines.** With the stubs, the script reports zero for every file and function in Scope. A line written exactly like an old one is attributed to the old code again (`git blame -C`), so give such lines a new form; for example `sealed class Result {`, `object NoSpeech : Result()`, `class PartPlanner(private val minSamples: Int) {` and `const val MIN_PART_S = 3f` would all count.
+- **`FakeDetector`** (`app/src/test/.../FakeDetector.kt`) is shared by `LiveSegmenterTest`, `SilenceTrimmerTest` and `VadPoolTest`. `speechSegment(range, pause)` scripts what Silero does: speech from the range's first sample until `pause` (default `PAUSE_S`) after its last, and the segment reported once that pause was accepted. It rejects a window that doesn't fit the array it is given, as the native call would read past it.
 
 ## Tests (JVM)
 

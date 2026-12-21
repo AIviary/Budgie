@@ -1,5 +1,8 @@
 package io.github.oorgalorg.budgie
 
+import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.Vad
+import com.k2fsa.sherpa.onnx.VadModelConfig
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -135,9 +138,9 @@ class LocalTranscriberIntegrationTest {
         assumeTrue("no Parakeet model in $modelsDir", model != null)
         val transcriber = LocalTranscriber.create(File(modelsDir, model!!.archive), 2)!!
         val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
-        val vad = SilenceTrimmer.createVad(File("src/main/assets/silero_vad.onnx"), LiveSegmenter.PAUSE_S)!!
+        val detector = SileroDetector.load(VAD_MODEL)!!
         try {
-            val segmenter = LiveSegmenter(vad) { part -> executor.submit<String?> { transcriber.transcribe(part, 16000) } }
+            val segmenter = LiveSegmenter(detector) { part -> executor.submit<String?> { transcriber.transcribe(part, 16000) } }
             // Fed in 100 ms chunks, like the recorder.
             var i = 0
             var partsWhileFeeding = 0
@@ -156,7 +159,7 @@ class LocalTranscriberIntegrationTest {
         } finally {
             executor.shutdown()
             transcriber.release()
-            vad.release()
+            detector.release()
         }
     }
 
@@ -170,10 +173,10 @@ class LocalTranscriberIntegrationTest {
         val pause = FloatArray(2 * 16000)
         val padded = pause + speech + pause + speech + pause
 
-        val trimmer = SilenceTrimmer.create(File("src/main/assets/silero_vad.onnx"))!!
+        val detector = SileroDetector.load(VAD_MODEL)!!
         try {
-            assertNull("pure silence", trimmer.trim(FloatArray(5 * 16000)))
-            val trimmed = trimmer.trim(padded)!!
+            assertNull("pure silence", SilenceTrimmer.trim(detector, FloatArray(5 * 16000)))
+            val trimmed = SilenceTrimmer.trim(detector, padded)!!
             println("Trimmed ${padded.size / 16000.0}s -> ${trimmed.size / 16000.0}s (speech ${2 * speech.size / 16000.0}s)")
             assertTrue("removes most of the 6 s of pauses", trimmed.size < padded.size - 4 * 16000)
             assertTrue("keeps the speech", trimmed.size >= 2 * speech.size * 0.9)
@@ -188,8 +191,97 @@ class LocalTranscriberIntegrationTest {
                 transcriber.release()
             }
         } finally {
-            trimmer.release()
+            detector.release()
         }
+    }
+
+    // --- The voice detector against the native VAD (docs/specs/03-live-transcription.md) ---
+
+    /** The test recording at 16 kHz. Skips the test without the JNI library or the WAV. */
+    private fun vadTestAudio(): FloatArray {
+        val wav = System.getenv("BUDGIE_TEST_WAV")?.let(::File)
+        assumeTrue(System.getenv("SHERPA_JNI_DIR") != null && wav != null)
+        val (raw, rate) = readWav(wav!!)
+        return resampleTo16k(raw, rate)
+    }
+
+    /** Every whole window of [audio] through [detector], then a flush; the segments it reports. */
+    private fun segmentsOf(detector: VoiceDetector, audio: FloatArray): List<IntRange> {
+        var offset = 0
+        while (offset + detector.windowSize <= audio.size) {
+            detector.acceptWindow(audio, offset)
+            offset += detector.windowSize
+        }
+        detector.flush()
+        return generateSequence { detector.poll() }.toList()
+    }
+
+    @Test fun `detector positions start at 0 after a reset, so two passes give the same segments`() {
+        val speech = vadTestAudio()
+        val pause = FloatArray(16000)
+        val audio = pause + speech + pause + speech + pause
+        val detector = SileroDetector.load(VAD_MODEL)!!
+        try {
+            assertEquals(512, detector.windowSize)
+            val first = segmentsOf(detector, audio)
+            assertTrue("speech found", first.isNotEmpty())
+            assertTrue("the first segment starts after the opening pause: $first", first.first().first >= 16000 - 4800)
+            detector.reset()
+            assertFalse(detector.inSpeech())
+            assertEquals(first, segmentsOf(detector, audio))
+        } finally {
+            detector.release()
+        }
+    }
+
+    @Test fun `a trailing partial window before the flush changes no segment`() {
+        val speech = vadTestAudio()
+        // Ends in the middle of speech, 300 samples into a window.
+        val cut = speech.copyOf(speech.size * 2 / 3)
+        val audio = (FloatArray(16000) + cut).let { it.copyOf(it.size / 512 * 512 + 300) }
+        val detector = SileroDetector.load(VAD_MODEL)!!
+        val vad = Vad(config = VadModelConfig(
+            sileroVadModelConfig = SileroVadModelConfig(
+                model = VAD_MODEL.absolutePath, threshold = 0.4f, minSilenceDuration = Audio.PAUSE_S,
+                minSpeechDuration = 0.1f, windowSize = 512, maxSpeechDuration = 30f,
+            ),
+            sampleRate = 16000, numThreads = 1,
+        ))
+        fun nativeSegments(withPartial: Boolean): List<IntRange> {
+            vad.reset()
+            val whole = audio.size / 512 * 512
+            for (offset in 0 until whole step 512) vad.acceptWaveform(audio.copyOfRange(offset, offset + 512))
+            if (withPartial) vad.acceptWaveform(audio.copyOfRange(whole, audio.size))
+            vad.flush()
+            val found = mutableListOf<IntRange>()
+            while (!vad.empty()) {
+                val segment = vad.front()
+                found += segment.start until segment.start + segment.samples.size
+                vad.pop()
+            }
+            return found
+        }
+        try {
+            val wholeOnly = nativeSegments(withPartial = false)
+            assertTrue(wholeOnly.isNotEmpty())
+            assertEquals(wholeOnly, nativeSegments(withPartial = true))
+            assertEquals("SileroDetector has the app's settings", wholeOnly, segmentsOf(detector, audio))
+        } finally {
+            vad.release()
+            detector.release()
+        }
+    }
+
+    @Test fun `releasing a detector twice is safe`() {
+        vadTestAudio()
+        val detector = SileroDetector.load(VAD_MODEL)!!
+        detector.release()
+        detector.release()
+        assertNull("no model file, no detector", SileroDetector.load(null))
+    }
+
+    private companion object {
+        val VAD_MODEL = File("src/main/assets/silero_vad.onnx")
     }
 
     private fun resampleTo16k(samples: FloatArray, rate: Int): FloatArray {

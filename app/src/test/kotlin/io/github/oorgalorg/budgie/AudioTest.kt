@@ -38,6 +38,25 @@ class AudioTest {
         assertArrayEquals(floatArrayOf(32767 / 32768f, -1f), Audio.pcmToFloats(pcm), 0f)
     }
 
+    @Test fun `floats become PCM16 cut toward zero, as uploads always were`() {
+        // 0.9 of a step rounds to 0, -1.9 steps to -1 (0xFFFF), not -2.
+        assertArrayEquals(byteArrayOf(0, 0, 0xFF.toByte(), 0xFF.toByte()), Audio.floatsToPcm(floatArrayOf(0.9f / 32768, -1.9f / 32768)))
+        assertArrayEquals(byteArrayOf(0x02, 0x01), Audio.floatsToPcm(floatArrayOf(258.99f / 32768)))
+    }
+
+    @Test fun `a buffer too small for the samples is not used`() {
+        val small = FloatArray(1)
+        val pcm = byteArrayOf(4, 0, 5, 0, 6, 0)
+        val floats = Audio.pcmToFloats(pcm, dest = small)
+        assertNotSame(small, floats)
+        assertArrayEquals(floatArrayOf(4 / 32768f, 5 / 32768f, 6 / 32768f), floats, 0f)
+        assertEquals(0f, small[0], 0f)
+    }
+
+    @Test fun `the pause that ends a VAD segment is 0,6 s for live parts and trimming alike`() {
+        assertEquals(0.6f, Audio.PAUSE_S, 0f)
+    }
+
     @Test fun `seconds become samples`() {
         assertEquals(4800, Audio.samples(Audio.PAD_S))
         assertEquals(16000, Audio.samples(1f))

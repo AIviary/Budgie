@@ -1,0 +1,25 @@
+package io.github.oorgalorg.budgie
+
+// PR 3 (docs/specs/03-live-transcription.md, "Audio conversions and the level"): [MicLevel.of] is
+// written from the description; [MicLevel.loudness] moved here from BudgieView.kt unchanged.
+
+/** The microphone level of a buffer, for the singing budgie and the edge glow. */
+object MicLevel {
+    /** RMS of 16-bit PCM bytes mapped linearly to 0..1 (a normal speaking voice stays low; see [loudness]). */
+    fun of(pcm: ByteArray, count: Int): Float = TODO("PR 3")
+
+    /**
+     * A level from [of] on a loudness scale: decibels from [QUIET_DB] (0) to [LOUD_DB] (1). The
+     * linear level leaves a normal speaking voice in the bottom quarter, so the bird barely moved
+     * unless you spoke up; this puts it at about two thirds to four fifths.
+     */
+    fun loudness(level: Float): Float {
+        if (level <= 0f) return 0f
+        val db = 20.0 * kotlin.math.log10(level / GAIN)
+        return ((db - QUIET_DB) / (LOUD_DB - QUIET_DB)).coerceIn(0.0, 1.0).toFloat()
+    }
+
+    private const val GAIN = 8.5
+    private const val QUIET_DB = -50.0
+    private const val LOUD_DB = -25.0
+}
