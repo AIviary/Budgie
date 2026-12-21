@@ -183,4 +183,34 @@ class HttpTest {
             readThrough(failure = IOException("refused"), failed = { throw OutOfMemoryError() }, read = { _, _ -> "never" }),
         )
     }
+
+    @Test fun `an Error while reading the body is one failed delivery, and nothing reaches OkHttp's thread`() {
+        // A body whose source throws an Error, as decoding a body of nearly 8 MB can run out of memory.
+        val failing = object : okhttp3.ResponseBody() {
+            override fun contentType(): okhttp3.MediaType? = null
+            override fun contentLength() = -1L
+            override fun source(): okio.BufferedSource = throw OutOfMemoryError("body")
+        }
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK")
+                .body(failing).build()
+        }.build()
+        val delivered = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val done = CountDownLatch(1)
+        val uncaught = AtomicReference<Throwable?>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> uncaught.set(e) }
+        try {
+            client.enqueueRead(
+                Request.Builder().url("https://api.example.test/v1/x").build(), null, UNEXPECTED_RESPONSE,
+                failed = { "failed: ${it.message}" }, read = { _, _ -> "never" },
+            ) { value -> delivered += value; done.countDown() }
+            assertTrue("nothing delivered", done.await(10, TimeUnit.SECONDS))
+            Thread.sleep(150)
+            assertNull(uncaught.get())
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+        assertEquals(listOf("failed: $UNREADABLE_BODY"), delivered.toList())
+    }
 }
