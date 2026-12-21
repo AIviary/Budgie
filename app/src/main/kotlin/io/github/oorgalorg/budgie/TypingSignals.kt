@@ -5,8 +5,7 @@ import android.text.InputType
 /**
  * Whether the button should offer dictation right now, from the Android 13+ input-method
  * callbacks and the keyboard window. Plain state with no Android calls, so it can be unit tested.
- * The input-method hooks come from SGudbrandsson/phone-whisper; unlike there, a field that keeps
- * input focus keeps the button after the keyboard closes (isaacweber613/phone-whisper's rule).
+ * A field that keeps input focus keeps the button after the keyboard closes.
  *
  * - A text field taking input shows the button, keyboard open or not.
  * - The button never shows for a password field, for this app's own screens, or for an editor

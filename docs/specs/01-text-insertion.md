@@ -20,7 +20,7 @@ Everything that decides where a dictation's text goes, and puts it there:
    - the target cleanup in `onDestroy`.
 4. **Tests.** `InsertTextTest`, `InsertCandidatesTest` and `TypingSignalsTest` are replaced by new tests written from this description.
 
-`TypingSignals` is in scope for a second reason. Its comment says its input-method hooks came from SGudbrandsson/phone-whisper, and one of its rules from isaacweber613/phone-whisper. git blame can't see that, but the goal is code that is Budgie's own.
+`TypingSignals` is in scope because typing detection and the insert share the focused-field lookup (§8.3) and the password signal (§8.1). Its ideas came from a later phone-whisper fork. They were reimplemented, and the new code carries no credit for them (the owner's decision).
 
 Not in scope:
 - `recycleNode` stays; it is Budgie's.
@@ -104,7 +104,7 @@ The decision, in this order. "Copy" means put the text on the clipboard, marked 
    - **Empty field** (no text, or it is showing its placeholder): write the text with `ACTION_SET_TEXT`, put the caret after it (`ACTION_SET_SELECTION`), refresh the field and read it back.
      - The field contains the text: `SET_TEXT`.
      - The field doesn't contain it: `UNCONFIRMED`, copy, and stop. Pasting now could insert the text twice.
-   - **Field with text: decision D1 below.**
+   - **Field with text:** the same set-text write at the caret when the caret is known, else paste (decision D1 below).
 8. **Paste.** Copy, then try each field in order:
    - first the standard `ACTION_PASTE`;
    - then, only if that failed, a custom action whose label is exactly "Paste" (case and surrounding spaces ignored). **New (§8.9):** today any label that merely contains "paste" counts, which could be "Paste and send".
@@ -147,13 +147,12 @@ The result is logged as `Insert: <RESULT>`.
 
 **D1. A field that already has text, when the keyboard commit isn't available** (Android 11–12, or apps where the commit doesn't apply).
 
-Today the field's whole text is rewritten with `ACTION_SET_TEXT`, with the dictation inserted at the caret. If an app shows accessibility a different text than it holds, the rewrite can damage the field (§8.8). Examples are mentions or links shown as plain text, or a long text cut short.
+- **(a) Keep today's order (recommended).** Write the field's text with `ACTION_SET_TEXT`, with the dictation inserted at a known caret, then read the field back. Paste is used only when set-text can't run (caret unknown, action refused).
+  - This keeps the clipboard as the last resort, a decision made in 1.4.0 (commit `7076381`, which also removed the "Keep my clipboard" switch). Keyboards may keep the clipboard in their history or sync it to other devices, so touching it less is the privacy-friendly choice.
+  - Remaining risk (§8.8, plausible, never seen): a rich-text field whose accessibility text differs from what it holds (mentions, bold, a long text cut short) can lose that formatting, because the rewrite replaces the whole text. This only happens when Android 13+'s keyboard commit doesn't apply, so mostly on Android 11–12.
+- **(b) Paste first.** The app inserts the text itself, which keeps formatting in such fields, but the clipboard is overwritten on every such insert. That undoes the 1.4.0 decision.
 
-- **(a) Paste first (recommended).** The app inserts the pasted text itself at its own caret, so formatting, mentions and undo stay intact. `ACTION_SET_TEXT` is used only when paste fails and the caret is known, with the read-back as today.
-  - Downside: the clipboard is overwritten in more cases on Android 11–12. Today it already is whenever the set-text step doesn't apply.
-- **(b) Keep today's order:** set-text first, paste as the fallback. The clipboard is left alone more often, but the risk of damaging the field stays.
-
-Empty fields use set-text either way: there's nothing to damage, and the clipboard stays untouched.
+Empty fields use set-text either way.
 
 ## Lessons kept (decisions made since the fork, with their reasons)
 
@@ -162,6 +161,7 @@ Empty fields use set-text either way: there's nothing to damage, and the clipboa
 - **Same field only.** The text goes only to the app and field where the dictation started. Moving to another chat in the same app copies instead of typing into the wrong conversation.
 - **Keyboard commit on 13+.** It is the first method, because it is the only one that keeps formatting, the caret and undo, and that finishes a half-typed word first.
 - **Commit only with a found field.** The keyboard commit only knows the editor's input type, and some apps mark password fields only for accessibility.
+- **Clipboard is the last resort.** Set-text comes before paste so the clipboard is touched only when nothing else works (1.4.0, commit `7076381`, which also removed the "Keep my clipboard" switch). Keyboards may keep the clipboard in their history or sync it to other devices.
 - **No paste after an unconfirmed write.** If set-text was accepted but the field doesn't show the text, a paste could insert it twice.
 - **Placeholders count as empty.** Telegram's unmarked placeholder needs this.
 - **Logging.** Only a field's shape is logged: package, class, focused, editable, text length and action labels. Never its text: that belongs to other apps.
@@ -197,7 +197,7 @@ The decisions are written as pure functions with no Android types, so JVM tests 
 - **`chooseFields(start, candidates): FieldChoice<F>`** covers step 6 and returns one of:
   - `Fields(list)`, in order;
   - `Stop(result, copy)`: PASSWORD without a copy, FIELD_CHANGED or NO_FIELD with a copy.
-- **`writeOrder(fieldEmpty: Boolean): List<WriteStep>`** covers step 7 with D1: `SET_TEXT`, `PASTE`.
+- **`writeOrder(fieldEmpty: Boolean, caretKnown: Boolean): List<WriteStep>`** covers steps 7 and 8 with the chosen D1 option: `SET_TEXT`, `PASTE`.
 - **`isPasteLabel(label: String?): Boolean`** covers step 8's exact-label rule.
 - **`isPasswordInputType(inputType: Int): Boolean`** and **`acceptsText(inputType: Int): Boolean`**: the `InputTypes` rules.
 - **`TypingSignals`** keeps its role and API:
@@ -250,7 +250,7 @@ These are for the pull request's test APK.
   5. Dictate in a password field and stay there: same as 4.
   6. "Only while typing": the button appears when a field gets focus, stays with the keyboard closed, and hides when you leave the field. It never shows in a password field or in Budgie's settings.
   7. A terminal app (Termux), if installed: the button shows with the keyboard open, and the text goes in.
-- **Android 11–12, if a device is available:** items 1–6, plus: a field with text gets the dictation at the caret with its formatting intact, and the button never freezes while an app is busy.
+- **Android 11–12, if a device is available:** items 1–6, plus: a field with text gets the dictation at the caret, and the button never freezes while an app is busy.
 
 ## Out of scope / follow-ups
 

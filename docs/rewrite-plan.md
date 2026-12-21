@@ -123,7 +123,7 @@ Line counts are inherited lines with real content, sorted by the function that h
 
 Description: [specs/01-text-insertion.md](specs/01-text-insertion.md).
 
-The PR replaces the whole text-insertion section of the service, `InsertText.kt` and `TypingSignals.kt`, not only the inherited lines in them. `TypingSignals.kt` says its input-method hooks came from SGudbrandsson/phone-whisper, and one of its rules from isaacweber613/phone-whisper (see "Code from other forks" below).
+The PR replaces the whole text-insertion section of the service, `InsertText.kt` and `TypingSignals.kt`, not only the inherited lines in them. `TypingSignals.kt` is included because typing detection and the insert share the focused-field lookup (§8.3) and the password signal (§8.1).
 
 
 - **Inherited functions:**
@@ -316,11 +316,7 @@ The PR replaces the whole text-insertion section of the service, `InsertText.kt`
 
 ## Code from other forks
 
-git blame only sees the two projects Budgie forked from. Code comments name two more sources whose ideas were brought into Budgie later:
-- **`TypingSignals.kt`**: the input-method hooks follow SGudbrandsson/phone-whisper, and the rule that a focused field keeps the button follows isaacweber613/phone-whisper. Rewritten in PR 1.
-- **`Vocabulary.kt`**: the data model follows SGudbrandsson/phone-whisper, and the single-pass replacement follows saltchang/phone-whisper. Rewritten in PR 9, from a description, like the rest.
-
-README says these ideas were reimplemented, not copied. Rewriting them from a description removes any doubt.
+git blame only sees the two projects Budgie forked from. Two files also followed ideas from later phone-whisper forks, which Budgie reimplemented rather than copied: `TypingSignals.kt` (rewritten in PR 1) and `Vocabulary.kt` (rewritten in PR 9). The owner decided on 2026-12-21 that reimplemented ideas need no credit. Their comments and the README line about them were removed.
 
 ## Order and why
 
