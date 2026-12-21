@@ -3,7 +3,6 @@ package io.github.oorgalorg.budgie
 import android.os.Bundle
 import android.view.View
 import androidx.core.content.edit
-import io.github.oorgalorg.budgie.Prefs.language
 import io.github.oorgalorg.budgie.Prefs.translationLanguages
 
 /**
@@ -48,7 +47,7 @@ class TranslationSettingsActivity : SettingsScreen() {
                     if (on && updated == current) {
                         toast("At most ${Translation.MAX_LANGUAGES} languages fit on the arc")
                     }
-                    prefs().edit { putString(Prefs.TRANSLATION_LANGUAGES.key, updated.joinToString(",")) }
+                    prefs().edit { put(Prefs.TRANSLATION_LANGUAGES, updated.joinToString(",")) }
                 })
             }
         }
@@ -58,7 +57,7 @@ class TranslationSettingsActivity : SettingsScreen() {
         val selected = prefs().translationLanguages()
         val order = if (selected.isEmpty()) "No languages picked yet."
             else "On the arc: " + selected.joinToString(", ") { Translation.languageName(it) } + "."
-        val spoken = prefs().language().takeIf { it.isNotEmpty() }?.let { " from ${Translation.languageName(it)}" }.orEmpty()
+        val spoken = prefs()[Prefs.LANGUAGE].takeIf { it.isNotEmpty() }?.let { " from ${Translation.languageName(it)}" }.orEmpty()
         val method = when {
             prefs().postProcessingTarget().isConfigured ->
                 "The cleanup and translation model translates$spoken into the language you pick."

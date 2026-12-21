@@ -437,7 +437,7 @@ public object ModelDownloader {
         trashed?.deleteRecursively()
         if (result == DownloadState.Done && select) {
             // Before the events, so every listener already sees the new selection.
-            env.prefs.edit { putString(Prefs.MODEL_NAME.key, model.archive) }
+            env.prefs.edit { put(Prefs.MODEL_NAME, model.archive) }
         }
         Log.i(TAG, "${model.archive}: ${result.javaClass.simpleName}")
         post(model, result)

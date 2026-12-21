@@ -2,10 +2,11 @@ package io.github.oorgalorg.budgie
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
-// PR 6 (tests prep): the declarations and value lists below are data, written in the shape of
-// docs/specs/06-settings-and-prefs.md (D1) and pinned by PrefsTest's golden table. Every body
-// that is `TODO("PR 6")` is the implementer's.
+// Every pref is declared once below: key, type, default and backup rule
+// (docs/specs/06-settings-and-prefs.md, D1). Installs and backups store these keys and types, so
+// PrefsTest pins each of them; a changed type would crash an existing install.
 
 /** What a backup does with a pref. */
 enum class BackupRule { BACKED_UP, NEVER, SAME_PHONE }
@@ -27,8 +28,10 @@ class BooleanPref(
     backup: BackupRule = BackupRule.BACKED_UP,
 ) : Pref<Boolean>(key, backup) {
     override val type: PrefType get() = PrefType.BOOLEAN
-    override fun read(prefs: SharedPreferences): Boolean = TODO("PR 6")
-    override fun write(editor: SharedPreferences.Editor, value: Boolean): Unit = TODO("PR 6")
+    override fun read(prefs: SharedPreferences): Boolean = prefs.getBoolean(key, default)
+    override fun write(editor: SharedPreferences.Editor, value: Boolean) {
+        editor.putBoolean(key, value)
+    }
 }
 
 /** [defaultOf] runs at each read, so a computed default (the thread count) is never cached. */
@@ -41,8 +44,12 @@ class IntPref(
 
     override val default: Int get() = defaultOf()
     override val type: PrefType get() = PrefType.INT
-    override fun read(prefs: SharedPreferences): Int = TODO("PR 6")
-    override fun write(editor: SharedPreferences.Editor, value: Int): Unit = TODO("PR 6")
+    // The default is computed only for a pref that isn't stored.
+    override fun read(prefs: SharedPreferences): Int =
+        if (prefs.contains(key)) prefs.getInt(key, 0) else defaultOf()
+    override fun write(editor: SharedPreferences.Editor, value: Int) {
+        editor.putInt(key, value)
+    }
 }
 
 class FloatPref(
@@ -51,8 +58,10 @@ class FloatPref(
     backup: BackupRule = BackupRule.BACKED_UP,
 ) : Pref<Float>(key, backup) {
     override val type: PrefType get() = PrefType.FLOAT
-    override fun read(prefs: SharedPreferences): Float = TODO("PR 6")
-    override fun write(editor: SharedPreferences.Editor, value: Float): Unit = TODO("PR 6")
+    override fun read(prefs: SharedPreferences): Float = prefs.getFloat(key, default)
+    override fun write(editor: SharedPreferences.Editor, value: Float) {
+        editor.putFloat(key, value)
+    }
 }
 
 /** A string that always has a value: absent reads as [default]. */
@@ -62,8 +71,10 @@ class StringPref(
     backup: BackupRule = BackupRule.BACKED_UP,
 ) : Pref<String>(key, backup) {
     override val type: PrefType get() = PrefType.STRING
-    override fun read(prefs: SharedPreferences): String = TODO("PR 6")
-    override fun write(editor: SharedPreferences.Editor, value: String): Unit = TODO("PR 6")
+    override fun read(prefs: SharedPreferences): String = prefs.getString(key, null) ?: default
+    override fun write(editor: SharedPreferences.Editor, value: String) {
+        editor.putString(key, value)
+    }
 }
 
 /** A string that may be absent (null); writing null removes it. */
@@ -73,22 +84,27 @@ class OptionalStringPref(
 ) : Pref<String?>(key, backup) {
     override val default: String? get() = null
     override val type: PrefType get() = PrefType.STRING
-    override fun read(prefs: SharedPreferences): String? = TODO("PR 6")
-    override fun write(editor: SharedPreferences.Editor, value: String?): Unit = TODO("PR 6")
+    override fun read(prefs: SharedPreferences): String? = prefs.getString(key, null)
+    override fun write(editor: SharedPreferences.Editor, value: String?) {
+        if (value == null) editor.remove(key) else editor.putString(key, value)
+    }
 }
 
-operator fun <T> SharedPreferences.get(pref: Pref<T>): T = TODO("PR 6")
+/** `prefs[Prefs.HAPTICS]`: the stored value, read with the getter of the pref's type, or its default. */
+operator fun <T> SharedPreferences.get(pref: Pref<T>): T = pref.read(this)
 
-fun <T> SharedPreferences.Editor.put(pref: Pref<T>, value: T): SharedPreferences.Editor = TODO("PR 6")
+/** Writes [value] in this edit and returns the editor, so several writes go into one `apply`. */
+fun <T> SharedPreferences.Editor.put(pref: Pref<T>, value: T): SharedPreferences.Editor =
+    also { pref.write(it, value) }
 
-fun SharedPreferences.Editor.remove(pref: Pref<*>): SharedPreferences.Editor = TODO("PR 6")
+fun SharedPreferences.Editor.remove(pref: Pref<*>): SharedPreferences.Editor = remove(pref.key)
 
 /** Every setting the app stores, and the reads derived from them. */
 object Prefs {
     /** Renaming this file would wipe every user's settings: existing installs keep theirs under it. */
     const val FILE = "phonewhisper"
 
-    fun of(ctx: Context): SharedPreferences = TODO("PR 6")
+    fun of(ctx: Context): SharedPreferences = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     // --- Declarations: key, type, default, backup rule. Byte-identical to what installs stored. ---
 
@@ -135,10 +151,36 @@ object Prefs {
     val BUTTON_Y_LANDSCAPE = FloatPref("button_y_landscape", default = 0.5f)
 
     /** Every declaration above plus the cloud prefs of [CloudProvider] and [CloudTask]. */
-    val declared: List<Pref<*>> get() = TODO("PR 6")
+    // Lazy: built on first use, when every declaration above is initialised.
+    val declared: List<Pref<*>> by lazy {
+        val own = listOf(
+            USE_LOCAL, MODEL_NAME, LANGUAGE, VOCABULARY, POST_PROCESSING_PROMPT, CUSTOM_POST_PROCESSING_PROMPT,
+            CUSTOM_CLEANUP_PROMPTS, CUSTOM_CLEANUP_PROMPTS_UNREADABLE, SELECTED_CLEANUP_PROMPT, OVERLAY_MODE,
+            CANCEL_ON_SCREEN_OFF, HAPTICS, EDGE_GLOW, KEEP_SCREEN_ON, TRIM_SILENCE, CLEAN_AUDIO, LIVE_TRANSCRIPTION,
+            NUM_THREADS, INSTALL_THREAD_DEFAULT, CPU_CLUSTER, MAX_RECORDING_MINUTES, IDLE_RELEASE_MINUTES,
+            RELEASE_ON_SCREEN_OFF, LAZY_MODEL_LOAD, MIC_SOURCE, GEMINI_THINKING_LEVEL, CLEANUP_MODE,
+            USE_POST_PROCESSING, TRANSLATION_LANGUAGES, SETUP_DONE, ACCESSIBILITY_CONSENT, RENAME_NOTICE_DONE,
+            BUTTON_RIGHT_EDGE_PORTRAIT, BUTTON_RIGHT_EDGE_LANDSCAPE, BUTTON_Y_PORTRAIT, BUTTON_Y_LANDSCAPE,
+        )
+        own + cloudDeclarations()
+    }
+
+    /**
+     * The cloud prefs, from PR 2's provider table so a new provider is covered without an edit
+     * here. Their defaults live in that table; declared here they are absent until set.
+     */
+    private fun cloudDeclarations(): List<Pref<*>> {
+        val keys = CloudProvider.entries.map { OptionalStringPref(it.keyPref, BackupRule.NEVER) }
+        val choices = CloudTask.entries.flatMap { task ->
+            listOf(task.providerPref) + task.providers.map { task.modelPref(it) }
+        }.map { OptionalStringPref(it) }
+        return keys + choices + OptionalStringPref(CUSTOM_BASE_URL_PREF)
+    }
+
+    private val rulesByKey: Map<String, BackupRule> by lazy { declared.associate { it.key to it.backup } }
 
     /** The backup rule of [key]; an undeclared key is backed up. */
-    fun backupRule(key: String): BackupRule = TODO("PR 6")
+    fun backupRule(key: String): BackupRule = rulesByKey[key] ?: BackupRule.BACKED_UP
 
     // --- Stored values and choice lists ---
 
@@ -180,41 +222,80 @@ object Prefs {
         val yFraction: Float,
     )
 
-    fun SharedPreferences.cleanupMode(): String = TODO("PR 6")
-    fun SharedPreferences.geminiThinkingLevel(): String? = TODO("PR 6")
-    fun SharedPreferences.overlayKeyboardOnly(): Boolean = TODO("PR 6")
-    fun SharedPreferences.translationLanguages(): List<String> = TODO("PR 6")
-    fun SharedPreferences.buttonPosition(landscape: Boolean): ButtonPosition = TODO("PR 6")
-    fun SharedPreferences.Editor.putButtonPosition(landscape: Boolean, position: ButtonPosition): SharedPreferences.Editor =
-        TODO("PR 6")
-    fun SharedPreferences.threadChoiceDefault(cores: Int): Int = TODO("PR 6")
-    fun SharedPreferences.seedInstallThreads(cores: Int = Runtime.getRuntime().availableProcessors()): Unit =
-        TODO("PR 6")
+    /** The stored mode as it is; without one, the on/off switch of older versions decides. */
+    fun SharedPreferences.cleanupMode(): String =
+        this[CLEANUP_MODE] ?: if (this[USE_POST_PROCESSING]) CLEANUP_ALWAYS else CLEANUP_HOLD
 
-    /** The sentence after "A language model fixes …" for a cleanup mode. */
-    fun cleanupHint(mode: String): String = TODO("PR 6")
+    /** The picked Gemini level in upper case, or null when none is stored (the model's lowest applies). */
+    fun SharedPreferences.geminiThinkingLevel(): String? =
+        this[GEMINI_THINKING_LEVEL]?.trim()?.takeIf { it.isNotEmpty() }?.uppercase()
 
-    /** First start of the process: seed a fresh install, then the upgrades, in that order. */
-    fun startUp(prefs: SharedPreferences, cores: Int): Unit = TODO("PR 6")
+    /** "Only while typing": the default, and the stored `keyboard`. Anything else shows the button always. */
+    fun SharedPreferences.overlayKeyboardOnly(): Boolean = this[OVERLAY_MODE] == OVERLAY_KEYBOARD
 
-    // --- (tests prep) Old plain accessors, kept only so the callers outside PR 6's files compile.
-    // D1 removes them: each caller reads `prefs[Prefs.X]` instead. ---
+    fun SharedPreferences.translationLanguages(): List<String> = Translation.parse(this[TRANSLATION_LANGUAGES])
 
-    fun SharedPreferences.useLocal(): Boolean = TODO("PR 6")
-    fun SharedPreferences.modelName(): String = TODO("PR 6")
-    fun SharedPreferences.language(): String = TODO("PR 6")
-    fun SharedPreferences.cancelOnScreenOff(): Boolean = TODO("PR 6")
-    fun SharedPreferences.haptics(): Boolean = TODO("PR 6")
-    fun SharedPreferences.edgeGlow(): Boolean = TODO("PR 6")
-    fun SharedPreferences.keepScreenOn(): Boolean = TODO("PR 6")
-    fun SharedPreferences.trimSilence(): Boolean = TODO("PR 6")
-    fun SharedPreferences.cleanAudio(): Boolean = TODO("PR 6")
-    fun SharedPreferences.liveTranscription(): Boolean = TODO("PR 6")
-    fun SharedPreferences.numThreads(): Int = TODO("PR 6")
-    fun SharedPreferences.cpuCluster(): String = TODO("PR 6")
-    fun SharedPreferences.idleReleaseMinutes(): Int = TODO("PR 6")
-    fun SharedPreferences.releaseOnScreenOff(): Boolean = TODO("PR 6")
-    fun SharedPreferences.lazyModelLoad(): Boolean = TODO("PR 6")
-    fun SharedPreferences.maxRecordingMinutes(): Int = TODO("PR 6")
-    fun SharedPreferences.micSource(): String = TODO("PR 6")
+    /**
+     * Landscape takes each field from portrait until landscape has stored its own, so turning the
+     * phone keeps the button where the user put it. The height is clamped, whatever was stored.
+     */
+    fun SharedPreferences.buttonPosition(landscape: Boolean): ButtonPosition {
+        val portraitEdge = this[BUTTON_RIGHT_EDGE_PORTRAIT]
+        val portraitHeight = this[BUTTON_Y_PORTRAIT]
+        val edge = if (landscape && contains(BUTTON_RIGHT_EDGE_LANDSCAPE.key)) this[BUTTON_RIGHT_EDGE_LANDSCAPE] else portraitEdge
+        val height = if (landscape && contains(BUTTON_Y_LANDSCAPE.key)) this[BUTTON_Y_LANDSCAPE] else portraitHeight
+        val safeHeight = if (height.isNaN()) BUTTON_Y_PORTRAIT.default else height.coerceIn(0f, 1f)
+        return ButtonPosition(rightEdge = edge, yFraction = safeHeight)
+    }
+
+    /** Stores the edge and height of one orientation; the other keeps its own (or its fallback). */
+    fun SharedPreferences.Editor.putButtonPosition(landscape: Boolean, position: ButtonPosition): SharedPreferences.Editor {
+        val edgePref = if (landscape) BUTTON_RIGHT_EDGE_LANDSCAPE else BUTTON_RIGHT_EDGE_PORTRAIT
+        val heightPref = if (landscape) BUTTON_Y_LANDSCAPE else BUTTON_Y_PORTRAIT
+        return put(edgePref, position.rightEdge).put(heightPref, position.yFraction)
+    }
+
+    /**
+     * The count Advanced labels "(default)": what a seeded install started with (since 1.11), or
+     * the older fallback, never above [cores].
+     */
+    fun SharedPreferences.threadChoiceDefault(cores: Int): Int =
+        if (this[INSTALL_THREAD_DEFAULT]) LocalTranscriber.defaultThreadsForInstall(cores)
+        else LocalTranscriber.DEFAULT_THREADS.coerceIn(1, cores.coerceAtLeast(1))
+
+    /**
+     * A fresh install (no prefs at all) starts with half the cores as threads, and is marked so it
+     * never gets the notice meant for updates. One edit, so nothing sees a partial seed.
+     */
+    fun SharedPreferences.seedInstallThreads(cores: Int = Runtime.getRuntime().availableProcessors()) {
+        if (all.isNotEmpty()) return
+        edit {
+            put(NUM_THREADS, LocalTranscriber.defaultThreadsForInstall(cores))
+            put(INSTALL_THREAD_DEFAULT, true)
+            put(RENAME_NOTICE_DONE, true)
+        }
+    }
+
+    /** The sentence after "A language model fixes …" for a cleanup mode; an unknown mode reads as hold. */
+    fun cleanupHint(mode: String): String = when (mode) {
+        CLEANUP_ALWAYS -> "Every dictation is cleaned up (the button turns purple). " +
+            "To skip cleanup once, hold the button and slide onto the crossed-out sparkle."
+        CLEANUP_NEVER -> "Dictations are inserted as recognized, without cleanup."
+        else -> "Tap the button for a plain dictation; hold it to dictate with cleanup (the button turns purple)."
+    }
+
+    /**
+     * First start of the process: seed a fresh install, then the upgrades, in that order. The seed
+     * goes first because it recognises a fresh install by its empty prefs, and the steps after it
+     * write some. Running it again changes nothing.
+     */
+    fun startUp(prefs: SharedPreferences, cores: Int) {
+        prefs.seedInstallThreads(cores)
+        CleanupPrompts.migratePrefs(prefs)
+        // An address saved with a user name and password keeps only the address: those were never
+        // sent, and this takes them out of the prefs and the next backup too (PR 2).
+        migrateCustomAddress(prefs.getString(CUSTOM_BASE_URL_PREF, null))?.let { cleaned ->
+            prefs.edit { putString(CUSTOM_BASE_URL_PREF, cleaned) }
+        }
+    }
 }

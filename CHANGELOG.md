@@ -35,6 +35,15 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - A download that Android refuses to start no longer leaves that model picked.
 - Deleting a model is instant and safe during a dictation: the model is moved out of the way first, so a dictation never loads half of it.
 - The model download, install and loading code was rewritten from a written description, with new tests.
+- Changing the model, threads, CPU cores or language in the settings no longer loads a model that isn't loaded; it loads at the next dictation. A loaded model is reloaded only when the change affects it (a language change reloads only a Whisper model). Turning "Load the model at the first dictation" off loads the model at once.
+- The thread count used never exceeds the phone's cores. With a CPU core group picked, Advanced shows the count that runs and says when it is lower than the saved one.
+- The note under AI cleanup now describes the mode that is chosen.
+- "Button & insertion": the screen's summary and the Insertion note say what the screen holds and how text gets into the field. The Vibrate text switches to its Battery Saver explanation as soon as Battery Saver turns on or off.
+- TalkBack reads a switch row, and a row in the cleanup prompt list, as one item with its state.
+- The accessibility disclosure is reworded: it also says that typing detection runs before you tap, and that AI cleanup and translation send the text, not the recording, to your provider.
+- The Dev prompt's subtitle reads "For coding: technical names, symbols and commands".
+- The retry button shows the Material "refresh" symbol.
+- The settings screens and stored settings code were rewritten from a written description, with new tests. Stored settings keep their names and values, and upgrades read the older ones as before.
 
 ## 1.12.1 – 2026-12-21
 
