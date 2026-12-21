@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older: back up only the allowed settings file. -->
+<!-- Same rule as data_extraction_rules: no file leaves the phone. Android 11 (API 30) reads this
+     file through android:fullBackupContent. Settings go through the key-value backup of
+     SettingsBackupAgent, without API keys. -->
 <full-backup-content>
-    <include domain="sharedpref" path="budgie_settings.xml" />
+    <exclude domain="root" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
 </full-backup-content>

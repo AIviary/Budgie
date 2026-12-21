@@ -12,12 +12,13 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
-    <!-- No plain-http traffic: a custom server needs https. Backup copies only allowed settings.
-         API keys and models stay on the phone. -->
+    <!-- No plain-http traffic: a custom server needs https. Backup is key-value only:
+         SettingsBackupAgent sends the allowed settings, without API keys. The file rules exclude
+         every file, so no file (prefs with API keys, models) leaves the phone by backup or
+         phone-to-phone transfer. -->
     <application
         android:name=".BudgieApp"
         android:allowBackup="true"
-        android:fullBackupOnly="true"
         android:backupAgent=".SettingsBackupAgent"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"

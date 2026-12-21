@@ -1,162 +1,182 @@
 package io.github.oorgalorg.budgie
 
+import android.app.backup.BackupManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import androidx.core.content.edit
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
- * Copies allowed settings into a backup file and restores that file after a reinstall
- * or a device change. API keys stay out. Restore copies the thread count only when
- * the device model and the core count both match the phone that made the backup.
+ * Key-value backup of the allowed settings, for a reinstall or a new phone.
+ *
+ * Key-value backup, not Auto Backup: Android postpones Auto Backup while an app counts as in the
+ * foreground, and the system keeps an enabled accessibility service bound, so Auto Backup would
+ * almost never run (and if allowed in the foreground, it stops the app to run). Key-value backup
+ * runs [SettingsBackupAgent] in the live process.
+ *
+ * API keys are never backed up. `setup_done` and the accessibility consent are not backed up
+ * either, so a new phone goes through the setup assistant and the disclosure again (the assistant
+ * starts from the restored choices). The thread count, its default flag and the CPU cluster are
+ * backed up but restored only on the same phone (same [Build.MODEL] and core count).
  */
 object SettingsBackup {
-    /** SharedPreferences name of the file that Android backup may copy. */
-    const val FILE = "budgie_settings"
+    /** The one key-value entity the agent writes. */
+    const val ENTITY_KEY = "settings"
+    private const val FORMAT = 1
+    private const val TAG = "Budgie"
 
-    /** Device model of the phone that wrote the backup. Restore does not copy this key. */
-    const val BACKUP_DEVICE_MODEL = "backup_device_model"
-    /** Core count of the phone that wrote the backup. Restore does not copy this key. */
-    const val BACKUP_CORE_COUNT = "backup_core_count"
+    /** Never leaves the phone. */
+    val NOT_BACKED_UP: Set<String> =
+        CloudProvider.entries.map { it.keyPref }.toSet() +
+            setOf(Prefs.SETUP_DONE, AccessibilityDisclosure.CONSENT_PREF)
 
-    /** Pref keys that backup must not copy. */
-    val EXCLUDED_KEYS: Set<String> = CloudProvider.entries.map { it.keyPref }.toSet()
+    /** Backed up, restored only when [samePhone] holds. */
+    val PHONE_SPECIFIC: Set<String> = setOf(Prefs.NUM_THREADS, Prefs.INSTALL_THREAD_DEFAULT, Prefs.CPU_CLUSTER)
 
-    /** Keys that stay in the backup file and never return to live settings. */
-    val BACKUP_ONLY_KEYS: Set<String> = setOf(BACKUP_DEVICE_MODEL, BACKUP_CORE_COUNT)
+    class Backup(val model: String, val cores: Int, val entries: Map<String, Any>)
 
-    fun isExcluded(key: String): Boolean = key in EXCLUDED_KEYS
+    /** True when a change to [key] should schedule a backup (null: the settings were cleared). */
+    fun affectsBackup(key: String?): Boolean = key == null || key !in NOT_BACKED_UP
 
-    fun isBackupOnly(key: String): Boolean = key in BACKUP_ONLY_KEYS
-
-    /** Allowed settings from [all]. Skip API keys, backup-only keys, and null values. */
-    fun allowedEntries(all: Map<String, *>): Map<String, Any> {
-        val out = linkedMapOf<String, Any>()
-        for ((key, value) in all) {
-            if (value != null && !isExcluded(key) && !isBackupOnly(key)) out[key] = value
-        }
-        return out
-    }
-
-    /**
-     * Build the backup map. Include the thread count and the source phone model and cores.
-     * Skip API keys.
-     */
-    fun backupEntries(
-        live: Map<String, *>,
-        model: String,
-        cores: Int,
-    ): Map<String, Any> {
-        val out = allowedEntries(live).toMutableMap()
-        out[BACKUP_DEVICE_MODEL] = model
-        out[BACKUP_CORE_COUNT] = cores
-        return out
-    }
-
-    /** True when the backup phone model and core count both match this phone. */
-    fun samePhone(backup: Map<String, *>, model: String, cores: Int): Boolean {
-        val backupModel = backup[BACKUP_DEVICE_MODEL] as? String ?: return false
-        val backupCores = backup[BACKUP_CORE_COUNT] as? Int ?: return false
-        return backupModel == model && backupCores == cores
-    }
-
-    /**
-     * Merge [backup] into [live]. Keep live API keys.
-     * Restore the thread count only when [samePhone] is true. Cap that count to [cores].
-     * If either check fails, keep this phone's own thread count.
-     */
-    fun restoredSettings(
-        backup: Map<String, *>,
-        live: Map<String, *>,
-        cores: Int = Runtime.getRuntime().availableProcessors(),
-        model: String = Build.MODEL.orEmpty(),
-    ): Map<String, Any> {
-        val out = linkedMapOf<String, Any>()
+    /** The settings from [live] that a backup holds. */
+    fun backupEntries(live: Map<String, *>): Map<String, Any> {
+        val out = sortedMapOf<String, Any>()
         for ((key, value) in live) {
-            if (value != null && isExcluded(key)) out[key] = value
-        }
-        for ((key, value) in allowedEntries(backup)) {
-            if (key != Prefs.NUM_THREADS && key != Prefs.INSTALL_THREAD_DEFAULT) out[key] = value
-        }
-        val liveThreads = live[Prefs.NUM_THREADS] as? Int
-        if (liveThreads != null) {
-            out[Prefs.NUM_THREADS] = liveThreads
-            (live[Prefs.INSTALL_THREAD_DEFAULT] as? Boolean)?.let { out[Prefs.INSTALL_THREAD_DEFAULT] = it }
-        } else if (samePhone(backup, model, cores)) {
-            val backedUp = backup[Prefs.NUM_THREADS] as? Int
-            if (backedUp != null) {
-                out[Prefs.NUM_THREADS] = backedUp.coerceIn(1, cores.coerceAtLeast(1))
-                (backup[Prefs.INSTALL_THREAD_DEFAULT] as? Boolean)?.let {
-                    out[Prefs.INSTALL_THREAD_DEFAULT] = it
-                }
-            } else {
-                putPhoneThreadDefault(out, cores)
-            }
-        } else {
-            putPhoneThreadDefault(out, cores)
+            if (value != null && key !in NOT_BACKED_UP) out[key] = value
         }
         return out
     }
 
-    /** Write the current allowed settings to [FILE]. Call this before a full backup. */
-    fun prepare(
-        ctx: Context,
-        model: String = Build.MODEL.orEmpty(),
-        cores: Int = Runtime.getRuntime().availableProcessors(),
-    ) {
-        writeAll(backupPrefs(ctx), backupEntries(Prefs.of(ctx).all, model, cores))
+    /** The backup payload: the allowed settings with their types, plus this phone's model and cores. */
+    fun encode(live: Map<String, *>, model: String, cores: Int): ByteArray {
+        val prefs = JSONObject()
+        for ((key, value) in backupEntries(live)) {
+            val typed = when (value) {
+                is Boolean -> JSONArray().put("b").put(value)
+                is Int -> JSONArray().put("i").put(value)
+                is Long -> JSONArray().put("l").put(value)
+                is Float -> JSONArray().put("f").put(value.toDouble())
+                is String -> JSONArray().put("s").put(value)
+                is Set<*> -> JSONArray().put("ss").put(JSONArray(value.filterIsInstance<String>().sorted()))
+                else -> continue
+            }
+            prefs.put(key, typed)
+        }
+        return JSONObject()
+            .put("format", FORMAT)
+            .put("model", model)
+            .put("cores", cores)
+            .put("prefs", prefs)
+            .toString()
+            .toByteArray(Charsets.UTF_8)
     }
+
+    /** Reads a payload from [encode]; null if it is not one. Entries of an unknown type are skipped. */
+    fun decode(bytes: ByteArray): Backup? = try {
+        val root = JSONObject(String(bytes, Charsets.UTF_8))
+        if (root.getInt("format") != FORMAT) null else {
+            val prefs = root.getJSONObject("prefs")
+            val entries = linkedMapOf<String, Any>()
+            for (key in prefs.keys()) {
+                val typed = prefs.getJSONArray(key)
+                val value: Any = when (typed.getString(0)) {
+                    "b" -> typed.getBoolean(1)
+                    "i" -> typed.getInt(1)
+                    "l" -> typed.getLong(1)
+                    "f" -> typed.getDouble(1).toFloat()
+                    "s" -> typed.getString(1)
+                    "ss" -> typed.getJSONArray(1).let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
+                    else -> continue
+                }
+                entries[key] = value
+            }
+            Backup(root.getString("model"), root.getInt("cores"), entries)
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "Settings backup could not be read: ${e.javaClass.simpleName}")
+        null
+    }
+
+    fun samePhone(backup: Backup, model: String, cores: Int): Boolean =
+        backup.model.isNotEmpty() && backup.model == model && backup.cores == cores
+
+    /** What a restore writes: values to put, and keys to remove. */
+    class Restore(val put: Map<String, Any>, val remove: Set<String>)
 
     /**
-     * Apply a restored backup file when it holds settings.
-     * Keep API keys that this install already stored.
+     * The changes that restore [backup] on this phone. Settings this install has and the backup
+     * lacks stay. Keys in [NOT_BACKED_UP] are never written, even if a payload holds them. On the
+     * same phone the [PHONE_SPECIFIC] keys become what the backup had (a key it lacked is removed,
+     * so its default applies as it did there), with the thread count capped to [cores]; on another
+     * phone this install keeps its own.
      */
-    fun applyRestore(
-        ctx: Context,
-        cores: Int = Runtime.getRuntime().availableProcessors(),
-        model: String = Build.MODEL.orEmpty(),
-    ) {
-        val backup = backupPrefs(ctx)
-        if (allowedEntries(backup.all).isEmpty()) return
-        writeAll(Prefs.of(ctx), restoredSettings(backup.all, Prefs.of(ctx).all, cores, model))
+    fun restore(backup: Backup, model: String, cores: Int): Restore {
+        val put = linkedMapOf<String, Any>()
+        val remove = linkedSetOf<String>()
+        for ((key, value) in backup.entries) {
+            if (key !in NOT_BACKED_UP && key !in PHONE_SPECIFIC) put[key] = value
+        }
+        if (samePhone(backup, model, cores)) {
+            for (key in PHONE_SPECIFIC) {
+                val value = backup.entries[key]
+                when {
+                    value == null -> remove += key
+                    key == Prefs.NUM_THREADS && value is Int -> put[key] = value.coerceIn(1, cores.coerceAtLeast(1))
+                    else -> put[key] = value
+                }
+            }
+        }
+        return Restore(put, remove)
     }
 
-    /**
-     * Apply a restored backup when live prefs are still empty.
-     * Use this at process start if restore finished before the app launched.
-     */
-    fun applyRestoredIfLiveEmpty(
-        ctx: Context,
-        cores: Int = Runtime.getRuntime().availableProcessors(),
-        model: String = Build.MODEL.orEmpty(),
-    ) {
-        if (Prefs.of(ctx).all.isNotEmpty()) return
-        applyRestore(ctx, cores, model)
-    }
-
-    private fun putPhoneThreadDefault(out: MutableMap<String, Any>, cores: Int) {
-        out[Prefs.NUM_THREADS] = LocalTranscriber.defaultThreadsForInstall(cores)
-        out[Prefs.INSTALL_THREAD_DEFAULT] = true
-    }
-
-    private fun backupPrefs(ctx: Context): SharedPreferences =
-        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-
-    private fun writeAll(prefs: SharedPreferences, values: Map<String, Any>) {
+    /** Applies a restored payload to the live settings. Commits: Android ends the process after a restore. */
+    fun applyRestore(prefs: SharedPreferences, bytes: ByteArray, model: String, cores: Int) {
+        val backup = decode(bytes) ?: return
+        val changes = restore(backup, model, cores)
         prefs.edit(commit = true) {
-            clear()
-            for ((key, value) in values) putValue(this, key, value)
+            changes.remove.forEach { remove(it) }
+            for ((key, value) in changes.put) {
+                when (value) {
+                    is Boolean -> putBoolean(key, value)
+                    is Int -> putInt(key, value)
+                    is Long -> putLong(key, value)
+                    is Float -> putFloat(key, value)
+                    is String -> putString(key, value)
+                    is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
+                }
+            }
         }
     }
 
-    private fun putValue(editor: SharedPreferences.Editor, key: String, value: Any) {
-        when (value) {
-            is Boolean -> editor.putBoolean(key, value)
-            is Int -> editor.putInt(key, value)
-            is Long -> editor.putLong(key, value)
-            is Float -> editor.putFloat(key, value)
-            is String -> editor.putString(key, value)
-            is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
-        }
+    fun deviceModel(): String = Build.MODEL.orEmpty()
+
+    fun coreCount(): Int = Runtime.getRuntime().availableProcessors()
+
+    private const val REQUEST_DELAY_MS = 5_000L
+    private val handler by lazy { Handler(Looper.getMainLooper()) }
+    private var pending = false
+
+    /**
+     * Tells Android that the settings changed, at most once per [REQUEST_DELAY_MS]. Main thread only
+     * (SharedPreferences listeners run there). Android runs the backup later; the agent skips the
+     * upload when nothing changed since the last one.
+     */
+    fun requestBackup(ctx: Context) {
+        if (pending) return
+        pending = true
+        val app = ctx.applicationContext
+        handler.postDelayed({
+            pending = false
+            try {
+                BackupManager(app).dataChanged()
+            } catch (e: Exception) {
+                Log.w(TAG, "Backup request failed: ${e.javaClass.simpleName}")
+            }
+        }, REQUEST_DELAY_MS)
     }
 }
