@@ -261,7 +261,7 @@ internal class ModelRowBinder(
         ModelDownloader.clearPendingSelection()
         val prefs = Prefs.of(screen)
         if (prefs.modelName() != model.archive) {
-            prefs.edit { putString(Prefs.MODEL_NAME, model.archive) }
+            prefs.edit { putString(Prefs.MODEL_NAME.key, model.archive) }
             // The running service loads it now, so the next dictation doesn't wait for the load.
             val service = WhisperAccessibilityService.instance
             service?.reloadModel()

@@ -2,194 +2,219 @@ package io.github.oorgalorg.budgie
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.core.content.edit
 
-/**
- * Keys and defaults of the settings that the settings screens edit and the service reads, and
- * the flags the setup assistant and the update receiver keep.
- * The cloud keys (providers, models, API keys) are in [CloudProvider].
- */
+// PR 6 (tests prep): the declarations and value lists below are data, written in the shape of
+// docs/specs/06-settings-and-prefs.md (D1) and pinned by PrefsTest's golden table. Every body
+// that is `TODO("PR 6")` is the implementer's.
+
+/** What a backup does with a pref. */
+enum class BackupRule { BACKED_UP, NEVER, SAME_PHONE }
+
+/** The SharedPreferences getter a pref is read with. */
+enum class PrefType { BOOLEAN, INT, FLOAT, STRING }
+
+/** One stored setting: its key, type, default and backup rule, declared once. */
+sealed class Pref<T>(val key: String, val backup: BackupRule) {
+    abstract val default: T
+    abstract val type: PrefType
+    abstract fun read(prefs: SharedPreferences): T
+    abstract fun write(editor: SharedPreferences.Editor, value: T)
+}
+
+class BooleanPref(
+    key: String,
+    override val default: Boolean,
+    backup: BackupRule = BackupRule.BACKED_UP,
+) : Pref<Boolean>(key, backup) {
+    override val type: PrefType get() = PrefType.BOOLEAN
+    override fun read(prefs: SharedPreferences): Boolean = TODO("PR 6")
+    override fun write(editor: SharedPreferences.Editor, value: Boolean): Unit = TODO("PR 6")
+}
+
+/** [defaultOf] runs at each read, so a computed default (the thread count) is never cached. */
+class IntPref(
+    key: String,
+    backup: BackupRule = BackupRule.BACKED_UP,
+    private val defaultOf: () -> Int,
+) : Pref<Int>(key, backup) {
+    constructor(key: String, fixed: Int, backup: BackupRule = BackupRule.BACKED_UP) : this(key, backup, { fixed })
+
+    override val default: Int get() = defaultOf()
+    override val type: PrefType get() = PrefType.INT
+    override fun read(prefs: SharedPreferences): Int = TODO("PR 6")
+    override fun write(editor: SharedPreferences.Editor, value: Int): Unit = TODO("PR 6")
+}
+
+class FloatPref(
+    key: String,
+    override val default: Float,
+    backup: BackupRule = BackupRule.BACKED_UP,
+) : Pref<Float>(key, backup) {
+    override val type: PrefType get() = PrefType.FLOAT
+    override fun read(prefs: SharedPreferences): Float = TODO("PR 6")
+    override fun write(editor: SharedPreferences.Editor, value: Float): Unit = TODO("PR 6")
+}
+
+/** A string that always has a value: absent reads as [default]. */
+class StringPref(
+    key: String,
+    override val default: String,
+    backup: BackupRule = BackupRule.BACKED_UP,
+) : Pref<String>(key, backup) {
+    override val type: PrefType get() = PrefType.STRING
+    override fun read(prefs: SharedPreferences): String = TODO("PR 6")
+    override fun write(editor: SharedPreferences.Editor, value: String): Unit = TODO("PR 6")
+}
+
+/** A string that may be absent (null); writing null removes it. */
+class OptionalStringPref(
+    key: String,
+    backup: BackupRule = BackupRule.BACKED_UP,
+) : Pref<String?>(key, backup) {
+    override val default: String? get() = null
+    override val type: PrefType get() = PrefType.STRING
+    override fun read(prefs: SharedPreferences): String? = TODO("PR 6")
+    override fun write(editor: SharedPreferences.Editor, value: String?): Unit = TODO("PR 6")
+}
+
+operator fun <T> SharedPreferences.get(pref: Pref<T>): T = TODO("PR 6")
+
+fun <T> SharedPreferences.Editor.put(pref: Pref<T>, value: T): SharedPreferences.Editor = TODO("PR 6")
+
+fun SharedPreferences.Editor.remove(pref: Pref<*>): SharedPreferences.Editor = TODO("PR 6")
+
+/** Every setting the app stores, and the reads derived from them. */
 object Prefs {
+    /** Renaming this file would wipe every user's settings: existing installs keep theirs under it. */
     const val FILE = "phonewhisper"
 
-    /** Transcribe on the phone (true) or with a cloud provider. */
-    const val USE_LOCAL = "use_local"
-    /** The selected local model: its catalog `archive`, or a folder pushed with `make push-model`. */
-    const val MODEL_NAME = "model_name"
+    fun of(ctx: Context): SharedPreferences = TODO("PR 6")
 
-    /** Your words and names, one per line: `Term = heard1, heard2`. See [Vocabulary]. */
-    const val VOCABULARY = "vocabulary"
+    // --- Declarations: key, type, default, backup rule. Byte-identical to what installs stored. ---
 
-    /** Old cleanup prompt text. [CleanupPrompts.migratePrefs] reads it while no prompt is selected; it is never removed. */
-    const val POST_PROCESSING_PROMPT = "post_processing_prompt"
-    /** Last custom prompt from versions that stored only one custom slot. Left after migration. */
-    const val CUSTOM_POST_PROCESSING_PROMPT = "custom_post_processing_prompt"
-    /** JSON array of saved custom prompts: `{id, name, text}`. See [CleanupPrompts]. */
-    const val CUSTOM_CLEANUP_PROMPTS = "custom_cleanup_prompts"
-    /** `simple`, `dev`, or the id of a saved custom prompt. */
-    const val SELECTED_CLEANUP_PROMPT = "selected_cleanup_prompt"
+    val USE_LOCAL = BooleanPref("use_local", default = true)
+    val MODEL_NAME = StringPref("model_name", default = "")
+    val LANGUAGE = StringPref("language", default = "")
+    val VOCABULARY = OptionalStringPref("vocabulary")
+    /** Old key: read only by [CleanupPrompts.migratePrefs], to move a stored prompt into the list. */
+    val POST_PROCESSING_PROMPT = OptionalStringPref("post_processing_prompt")
+    /** Old key: read only by [CleanupPrompts.migratePrefs] (the single custom slot of older versions). */
+    val CUSTOM_POST_PROCESSING_PROMPT = OptionalStringPref("custom_post_processing_prompt")
+    val CUSTOM_CLEANUP_PROMPTS = OptionalStringPref("custom_cleanup_prompts")
+    val CUSTOM_CLEANUP_PROMPTS_UNREADABLE = OptionalStringPref("custom_cleanup_prompts_unreadable")
+    val SELECTED_CLEANUP_PROMPT = OptionalStringPref("selected_cleanup_prompt")
+    val OVERLAY_MODE = StringPref("overlay_mode", default = "keyboard")
+    val CANCEL_ON_SCREEN_OFF = BooleanPref("cancel_on_screen_off", default = true)
+    val HAPTICS = BooleanPref("haptics", default = true)
+    val EDGE_GLOW = BooleanPref("edge_glow", default = false)
+    val KEEP_SCREEN_ON = BooleanPref("keep_screen_on", default = true)
+    val TRIM_SILENCE = BooleanPref("trim_silence", default = true)
+    val CLEAN_AUDIO = BooleanPref("clean_audio", default = true)
+    val LIVE_TRANSCRIPTION = BooleanPref("live_transcription", default = true)
+    val NUM_THREADS = IntPref("num_threads", BackupRule.SAME_PHONE) { LocalTranscriber.DEFAULT_THREADS }
+    val INSTALL_THREAD_DEFAULT = BooleanPref("install_thread_default", default = false, BackupRule.SAME_PHONE)
+    val CPU_CLUSTER = StringPref("cpu_cluster", default = CpuClusters.AUTO, BackupRule.SAME_PHONE)
+    val MAX_RECORDING_MINUTES = IntPref("max_recording_minutes", fixed = 10)
+    val IDLE_RELEASE_MINUTES = IntPref("idle_release_minutes", fixed = 5)
+    val RELEASE_ON_SCREEN_OFF = BooleanPref("release_on_screen_off", default = false)
+    val LAZY_MODEL_LOAD = BooleanPref("lazy_model_load", default = true)
+    val MIC_SOURCE = StringPref("mic_source", default = "voice_recognition")
+    val GEMINI_THINKING_LEVEL = OptionalStringPref("gemini_thinking_level")
+    val CLEANUP_MODE = OptionalStringPref("cleanup_mode")
+    /** Old key: the on/off switch of older versions, read only by [cleanupMode] while [CLEANUP_MODE] is absent. */
+    val USE_POST_PROCESSING = BooleanPref("use_post_processing", default = false)
+    val TRANSLATION_LANGUAGES = OptionalStringPref("translation_languages")
+    val SETUP_DONE = BooleanPref("setup_done", default = false, BackupRule.NEVER)
+    val ACCESSIBILITY_CONSENT = BooleanPref("accessibility_consent", default = false, BackupRule.NEVER)
+    val RENAME_NOTICE_DONE = BooleanPref("rename_notice_done", default = false)
+    val BUTTON_RIGHT_EDGE_PORTRAIT = BooleanPref("button_right_edge_portrait", default = true)
+    /** Its default is the portrait default; [buttonPosition] falls back to the stored portrait value. */
+    val BUTTON_RIGHT_EDGE_LANDSCAPE = BooleanPref("button_right_edge_landscape", default = true)
+    val BUTTON_Y_PORTRAIT = FloatPref("button_y_portrait", default = 0.5f)
+    /** Its default is the portrait default; [buttonPosition] falls back to the stored portrait value. */
+    val BUTTON_Y_LANDSCAPE = FloatPref("button_y_landscape", default = 0.5f)
 
-    /** "always" or "keyboard" (only while typing in a text field; the value predates that rule). */
-    const val OVERLAY_MODE = "overlay_mode"
-    const val OVERLAY_ALWAYS = "always"
-    const val OVERLAY_KEYBOARD = "keyboard"
+    /** Every declaration above plus the cloud prefs of [CloudProvider] and [CloudTask]. */
+    val declared: List<Pref<*>> get() = TODO("PR 6")
 
-    const val CANCEL_ON_SCREEN_OFF = "cancel_on_screen_off"
-    const val HAPTICS = "haptics"
-    const val EDGE_GLOW = "edge_glow"
-    /** Keep the screen on while recording and transcribing, so it doesn't time out mid-dictation. */
-    const val KEEP_SCREEN_ON = "keep_screen_on"
-    const val TRIM_SILENCE = "trim_silence"
-    /** High-pass filter while recording and level normalization before transcription ([Audio]). */
-    const val CLEAN_AUDIO = "clean_audio"
-    /** Local models transcribe each part of a dictation after a pause, while the user keeps talking. */
-    const val LIVE_TRANSCRIPTION = "live_transcription"
-    const val NUM_THREADS = "num_threads"
-    /** Set with the first-install thread count, so Advanced can label that install's real default. */
-    const val INSTALL_THREAD_DEFAULT = "install_thread_default"
-    /**
-     * Local transcription CPU cluster: [CpuClusters.AUTO] (the default) or a detected cluster index.
-     * A cluster choice pins the model threads. Automatic leaves core choice to the phone.
-     */
-    const val CPU_CLUSTER = "cpu_cluster"
+    /** The backup rule of [key]; an undeclared key is backed up. */
+    fun backupRule(key: String): BackupRule = TODO("PR 6")
 
-    /**
-     * Minutes after which a recording stops and is transcribed; 0 = no limit. A forgotten recording
-     * would otherwise run on, and OpenAI refuses uploads over 25 MB (about 13 minutes untrimmed).
-     */
-    const val MAX_RECORDING_MINUTES = "max_recording_minutes"
-    val MAX_RECORDING_CHOICES = listOf(0, 2, 5, 10, 20, 30)
+    // --- Stored values and choice lists ---
 
-    /** Minutes without dictation before the local model is unloaded; 0 = never. */
-    const val IDLE_RELEASE_MINUTES = "idle_release_minutes"
-    val IDLE_RELEASE_CHOICES = listOf(0, 2, 5, 15, 30)
+    const val OVERLAY_ALWAYS: String = "always"
+    const val OVERLAY_KEYBOARD: String = "keyboard"
+    const val MIC_VOICE_RECOGNITION: String = "voice_recognition"
+    const val MIC_RAW: String = "mic"
+    const val CLEANUP_NEVER: String = "never"
+    const val CLEANUP_ALWAYS: String = "always"
+    const val CLEANUP_HOLD: String = "hold"
 
-    /** Release loaded native models when the screen turns off. */
-    const val RELEASE_ON_SCREEN_OFF = "release_on_screen_off"
+    val MAX_RECORDING_CHOICES: List<Int> = listOf(0, 2, 5, 10, 20, 30)
+    val IDLE_RELEASE_CHOICES: List<Int> = listOf(0, 2, 5, 15, 30)
 
-    /** Skip model load when the service connects; load on first dictation instead. */
-    const val LAZY_MODEL_LOAD = "lazy_model_load"
-
-    /** "voice_recognition" (tuned for speech recognition) or "mic" (the raw microphone). */
-    const val MIC_SOURCE = "mic_source"
-    const val MIC_VOICE_RECOGNITION = "voice_recognition"
-    const val MIC_RAW = "mic"
-
-    /** ISO 639-1 code of the spoken language, or "" to let the model detect it. */
-    const val LANGUAGE = "language"
-    val LANGUAGES = listOf(
-        "" to "Detect automatically",
-        "en" to "English", "de" to "German", "fr" to "French", "es" to "Spanish", "it" to "Italian",
-        "nl" to "Dutch", "pl" to "Polish", "pt" to "Portuguese", "cs" to "Czech", "sv" to "Swedish",
-        "da" to "Danish", "fi" to "Finnish", "hu" to "Hungarian", "ro" to "Romanian", "el" to "Greek",
-        "uk" to "Ukrainian", "ru" to "Russian", "tr" to "Turkish", "ar" to "Arabic", "hi" to "Hindi",
-        "zh" to "Chinese", "ja" to "Japanese", "ko" to "Korean",
+    val CLEANUP_CHOICES: List<Pair<String, String>> = listOf(
+        Pair(CLEANUP_HOLD, "Only when I hold the button"),
+        Pair(CLEANUP_ALWAYS, "Always"),
+        Pair(CLEANUP_NEVER, "Never"),
     )
 
-    /**
-     * Gemini thinking level: MINIMAL, LOW, MEDIUM or HIGH. Empty or unset uses the
-     * lowest level the selected model accepts.
-     */
-    const val GEMINI_THINKING_LEVEL = "gemini_thinking_level"
-
-    /** When dictations are cleaned up by a chat model: "never", "always", or "hold" (only when the button is held). */
-    const val CLEANUP_MODE = "cleanup_mode"
-    const val CLEANUP_NEVER = "never"
-    const val CLEANUP_ALWAYS = "always"
-    const val CLEANUP_HOLD = "hold"
-
-    /** The on/off switch of older versions, read by [cleanupMode] while [CLEANUP_MODE] is unset. */
-    const val USE_POST_PROCESSING = "use_post_processing"
-
-    /** Older versions stored an on/off switch in [USE_POST_PROCESSING]: on becomes "always", off "hold". */
-    fun SharedPreferences.cleanupMode(): String = getString(CLEANUP_MODE, null)
-        ?: if (getBoolean(USE_POST_PROCESSING, false)) CLEANUP_ALWAYS else CLEANUP_HOLD
-
-    /** Stored Gemini thinking level, or null to use the lowest level the model accepts. */
-    fun SharedPreferences.geminiThinkingLevel(): String? =
-        getString(GEMINI_THINKING_LEVEL, null)?.trim()?.takeIf { it.isNotEmpty() }?.uppercase()
-
-    val CLEANUP_CHOICES = listOf(
-        CLEANUP_HOLD to "Only when I hold the button",
-        CLEANUP_ALWAYS to "Always",
-        CLEANUP_NEVER to "Never",
+    /** ISO 639-1 code and name; "" lets the model detect the language. */
+    val LANGUAGES: List<Pair<String, String>> = listOf(
+        Pair("", "Detect automatically"),
+        Pair("en", "English"), Pair("de", "German"), Pair("fr", "French"),
+        Pair("es", "Spanish"), Pair("it", "Italian"), Pair("nl", "Dutch"),
+        Pair("pl", "Polish"), Pair("pt", "Portuguese"), Pair("cs", "Czech"),
+        Pair("sv", "Swedish"), Pair("da", "Danish"), Pair("fi", "Finnish"),
+        Pair("hu", "Hungarian"), Pair("ro", "Romanian"), Pair("el", "Greek"),
+        Pair("uk", "Ukrainian"), Pair("ru", "Russian"), Pair("tr", "Turkish"),
+        Pair("ar", "Arabic"), Pair("hi", "Hindi"), Pair("zh", "Chinese"),
+        Pair("ja", "Japanese"), Pair("ko", "Korean"),
     )
 
-    /** Target languages offered on the arc when the button is held, comma-separated in arc order. */
-    const val TRANSLATION_LANGUAGES = "translation_languages"
+    // --- Derived reads ---
 
-    /** Set once the setup assistant was finished or skipped. */
-    const val SETUP_DONE = "setup_done"
-    /** Set once the update that renamed the service class was handled; the notice is not posted again. */
-    const val RENAME_NOTICE_DONE = "rename_notice_done"
+    /** Where the button sits: its screen edge, and its height as a fraction of the usable height. */
+    data class ButtonPosition(
+        val rightEdge: Boolean,
+        val yFraction: Float,
+    )
 
-    fun SharedPreferences.translationLanguages() = Translation.parse(getString(TRANSLATION_LANGUAGES, null))
+    fun SharedPreferences.cleanupMode(): String = TODO("PR 6")
+    fun SharedPreferences.geminiThinkingLevel(): String? = TODO("PR 6")
+    fun SharedPreferences.overlayKeyboardOnly(): Boolean = TODO("PR 6")
+    fun SharedPreferences.translationLanguages(): List<String> = TODO("PR 6")
+    fun SharedPreferences.buttonPosition(landscape: Boolean): ButtonPosition = TODO("PR 6")
+    fun SharedPreferences.Editor.putButtonPosition(landscape: Boolean, position: ButtonPosition): SharedPreferences.Editor =
+        TODO("PR 6")
+    fun SharedPreferences.threadChoiceDefault(cores: Int): Int = TODO("PR 6")
+    fun SharedPreferences.seedInstallThreads(cores: Int = Runtime.getRuntime().availableProcessors()): Unit =
+        TODO("PR 6")
 
-    fun SharedPreferences.useLocal() = getBoolean(USE_LOCAL, true)
-    fun SharedPreferences.modelName() = getString(MODEL_NAME, "").orEmpty()
-    fun SharedPreferences.language() = getString(LANGUAGE, "").orEmpty()
-    fun SharedPreferences.overlayKeyboardOnly() = getString(OVERLAY_MODE, OVERLAY_KEYBOARD) == OVERLAY_KEYBOARD
-    fun SharedPreferences.cancelOnScreenOff() = getBoolean(CANCEL_ON_SCREEN_OFF, true)
-    fun SharedPreferences.haptics() = getBoolean(HAPTICS, true)
-    fun SharedPreferences.edgeGlow() = getBoolean(EDGE_GLOW, false)
-    fun SharedPreferences.keepScreenOn() = getBoolean(KEEP_SCREEN_ON, true)
+    /** The sentence after "A language model fixes …" for a cleanup mode. */
+    fun cleanupHint(mode: String): String = TODO("PR 6")
 
-    /** Where the button sits: its screen edge and its height as a fraction of the usable screen height. */
-    data class ButtonPosition(val rightEdge: Boolean, val yFraction: Float)
+    /** First start of the process: seed a fresh install, then the upgrades, in that order. */
+    fun startUp(prefs: SharedPreferences, cores: Int): Unit = TODO("PR 6")
 
-    /** Which edge the button sits on and how far down, each followed by `portrait` or `landscape`. */
-    const val BUTTON_RIGHT_EDGE_PREFIX = "button_right_edge_"
-    const val BUTTON_Y_PREFIX = "button_y_"
+    // --- (tests prep) Old plain accessors, kept only so the callers outside PR 6's files compile.
+    // D1 removes them: each caller reads `prefs[Prefs.X]` instead. ---
 
-    private fun orientation(landscape: Boolean) = if (landscape) "landscape" else "portrait"
-
-    /**
-     * The position is kept per orientation, so turning the phone brings the button back to where
-     * it was in that orientation. Until it is placed in landscape, landscape uses the portrait spot.
-     */
-    fun SharedPreferences.buttonPosition(landscape: Boolean): ButtonPosition {
-        val o = orientation(landscape)
-        val fallback = if (landscape) buttonPosition(false) else ButtonPosition(rightEdge = true, yFraction = 0.5f)
-        return ButtonPosition(
-            getBoolean(BUTTON_RIGHT_EDGE_PREFIX + o, fallback.rightEdge),
-            getFloat(BUTTON_Y_PREFIX + o, fallback.yFraction).coerceIn(0f, 1f),
-        )
-    }
-
-    fun SharedPreferences.Editor.putButtonPosition(landscape: Boolean, position: ButtonPosition): SharedPreferences.Editor {
-        val o = orientation(landscape)
-        return putBoolean(BUTTON_RIGHT_EDGE_PREFIX + o, position.rightEdge).putFloat(BUTTON_Y_PREFIX + o, position.yFraction)
-    }
-    fun SharedPreferences.trimSilence() = getBoolean(TRIM_SILENCE, true)
-    fun SharedPreferences.cleanAudio() = getBoolean(CLEAN_AUDIO, true)
-    fun SharedPreferences.liveTranscription() = getBoolean(LIVE_TRANSCRIPTION, true)
-    fun SharedPreferences.numThreads() = getInt(NUM_THREADS, LocalTranscriber.DEFAULT_THREADS)
-    fun SharedPreferences.cpuCluster() = getString(CPU_CLUSTER, CpuClusters.AUTO) ?: CpuClusters.AUTO
-    fun SharedPreferences.idleReleaseMinutes() = getInt(IDLE_RELEASE_MINUTES, 5)
-    fun SharedPreferences.releaseOnScreenOff() = getBoolean(RELEASE_ON_SCREEN_OFF, false)
-    fun SharedPreferences.lazyModelLoad() = getBoolean(LAZY_MODEL_LOAD, true)
-
-    /**
-     * On a fresh install, store the first-install thread count. An existing install keeps
-     * its stored value, or the older [LocalTranscriber.DEFAULT_THREADS] fallback. A fresh
-     * install also never had the renamed service class, so the one-time [UpdateNotice] counts
-     * as handled: otherwise its first update would say "tap to turn it back on".
-     */
-    fun SharedPreferences.seedInstallThreads(cores: Int = Runtime.getRuntime().availableProcessors()) {
-        if (all.isNotEmpty()) return
-        edit {
-            putInt(NUM_THREADS, LocalTranscriber.defaultThreadsForInstall(cores))
-            putBoolean(INSTALL_THREAD_DEFAULT, true)
-            putBoolean(RENAME_NOTICE_DONE, true)
-        }
-    }
-
-    /** The thread count this install treats as the default in Advanced. */
-    fun SharedPreferences.threadChoiceDefault(cores: Int): Int =
-        if (getBoolean(INSTALL_THREAD_DEFAULT, false)) LocalTranscriber.defaultThreadsForInstall(cores)
-        else LocalTranscriber.DEFAULT_THREADS.coerceIn(1, cores)
-    fun SharedPreferences.maxRecordingMinutes() = getInt(MAX_RECORDING_MINUTES, 10)
-    fun SharedPreferences.micSource() = getString(MIC_SOURCE, MIC_VOICE_RECOGNITION) ?: MIC_VOICE_RECOGNITION
-
-    fun of(ctx: Context): SharedPreferences = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    fun SharedPreferences.useLocal(): Boolean = TODO("PR 6")
+    fun SharedPreferences.modelName(): String = TODO("PR 6")
+    fun SharedPreferences.language(): String = TODO("PR 6")
+    fun SharedPreferences.cancelOnScreenOff(): Boolean = TODO("PR 6")
+    fun SharedPreferences.haptics(): Boolean = TODO("PR 6")
+    fun SharedPreferences.edgeGlow(): Boolean = TODO("PR 6")
+    fun SharedPreferences.keepScreenOn(): Boolean = TODO("PR 6")
+    fun SharedPreferences.trimSilence(): Boolean = TODO("PR 6")
+    fun SharedPreferences.cleanAudio(): Boolean = TODO("PR 6")
+    fun SharedPreferences.liveTranscription(): Boolean = TODO("PR 6")
+    fun SharedPreferences.numThreads(): Int = TODO("PR 6")
+    fun SharedPreferences.cpuCluster(): String = TODO("PR 6")
+    fun SharedPreferences.idleReleaseMinutes(): Int = TODO("PR 6")
+    fun SharedPreferences.releaseOnScreenOff(): Boolean = TODO("PR 6")
+    fun SharedPreferences.lazyModelLoad(): Boolean = TODO("PR 6")
+    fun SharedPreferences.maxRecordingMinutes(): Int = TODO("PR 6")
+    fun SharedPreferences.micSource(): String = TODO("PR 6")
 }

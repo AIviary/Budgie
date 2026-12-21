@@ -114,7 +114,7 @@ object CleanupPrompts {
     }
 
     fun load(prefs: SharedPreferences): CleanupPromptStore {
-        val selected = prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null)
+        val selected = prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT.key, null)
         val custom = parseCustom(customJson(prefs))
         return resolve(selected, custom)
     }
@@ -124,7 +124,7 @@ object CleanupPrompts {
      * under [UNREADABLE_BACKUP] and keep that copy. A read does not write either key.
      */
     fun customJson(prefs: SharedPreferences): String? {
-        val live = prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null)
+        val live = prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS.key, null)
         if (!losesData(live)) return live
         val backup = prefs.getString(UNREADABLE_BACKUP, null)
         return if (!backup.isNullOrBlank()) backup else live
@@ -135,7 +135,7 @@ object CleanupPrompts {
      * [migratePrefs] at process start, before the service or a screen can read this.
      */
     fun selectedText(prefs: SharedPreferences): String {
-        val selected = prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null)
+        val selected = prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT.key, null)
         val custom = customJson(prefs)
         cache?.let { if (it.selected == selected && it.custom == custom) return it.text }
         val text = load(prefs).selectedText()
@@ -196,12 +196,12 @@ object CleanupPrompts {
      */
     fun save(prefs: SharedPreferences, store: CleanupPromptStore) {
         val resolved = resolve(store.selectedId, store.custom)
-        val stored = prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null)
+        val stored = prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS.key, null)
         prefs.edit {
             if (losesData(stored) && !prefs.contains(UNREADABLE_BACKUP)) putString(UNREADABLE_BACKUP, stored)
             // Keep the unreadable copy. A later load reads it while the live list still loses data.
-            putString(Prefs.CUSTOM_CLEANUP_PROMPTS, formatCustom(resolved.custom))
-            putString(Prefs.SELECTED_CLEANUP_PROMPT, resolved.selectedId)
+            putString(Prefs.CUSTOM_CLEANUP_PROMPTS.key, formatCustom(resolved.custom))
+            putString(Prefs.SELECTED_CLEANUP_PROMPT.key, resolved.selectedId)
         }
         cache = null
     }
@@ -232,7 +232,7 @@ object CleanupPrompts {
      * [migrate]). Reads `post_processing_prompt` only for that one-time upgrade.
      */
     fun migratePrefs(prefs: SharedPreferences) {
-        val selected = prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null)
+        val selected = prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT.key, null)
         if (!selected.isNullOrBlank()) {
             val store = load(prefs)
             if (store.selectedId != selected) save(prefs, store)
@@ -243,8 +243,8 @@ object CleanupPrompts {
             migrate(
                 selectedId = null,
                 customJson = customJson(prefs),
-                activePrompt = prefs.getString(Prefs.POST_PROCESSING_PROMPT, null),
-                legacyCustom = prefs.getString(Prefs.CUSTOM_POST_PROCESSING_PROMPT, null),
+                activePrompt = prefs.getString(Prefs.POST_PROCESSING_PROMPT.key, null),
+                legacyCustom = prefs.getString(Prefs.CUSTOM_POST_PROCESSING_PROMPT.key, null),
             )
         )
     }

@@ -18,10 +18,8 @@ import com.google.android.material.radiobutton.MaterialRadioButton
 /** Pick Simple, Dev, or a saved custom cleanup prompt, and edit the saved prompts. */
 class CleanupPromptsActivity : SettingsScreen() {
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        showScreen()
-    }
+    // PR 6 (tests prep): the implementer's (builds the screen with showScreen).
+    override fun buildScreen(savedInstanceState: Bundle?): Unit = TODO("PR 6")
 
     /** The selected prompt as of the last [refresh], read once for all rows (a JSON parse). */
     private var selectedId = ""
@@ -75,42 +73,11 @@ class CleanupPromptsActivity : SettingsScreen() {
             setOnClickListener { onClick() }
         }
 
-    private fun builtinRow(id: String, title: String, subtitle: String): View {
-        val radio = MaterialRadioButton(this).apply { isClickable = false }
-        val viewBtn = iconButton(R.drawable.ic_sym_info, "View $title") { showBuiltin(id) }
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(viewBtn)
-            addView(radio)
-        }
-        val row = settingsRow(title, subtitle, actions) {
-            CleanupPrompts.select(prefs(), id)
-            refresh()
-        }
-        onRefresh { radio.isChecked = selectedId == id }
-        return row
-    }
+    /** Simple or Dev: info button and radio; a tap selects it. PR 6 (tests prep): the implementer's. */
+    private fun builtinRow(id: String, title: String, subtitle: String): View = TODO("PR 6")
 
-    private fun customRow(prompt: SavedCleanupPrompt): View {
-        val radio = MaterialRadioButton(this).apply { isClickable = false }
-        val editBtn = iconButton(R.drawable.ic_sym_edit_note, "Edit ${prompt.name}") { editPrompt(prompt) }
-        val deleteBtn = iconButton(R.drawable.ic_sym_delete, "Delete ${prompt.name}") { confirmDelete(prompt) }
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(editBtn)
-            addView(deleteBtn)
-            addView(radio)
-        }
-        val preview = CleanupPrompts.preview(prompt.text)
-        val row = settingsRow(prompt.name, preview, actions) {
-            CleanupPrompts.select(prefs(), prompt.id)
-            refresh()
-        }
-        onRefresh { radio.isChecked = selectedId == prompt.id }
-        return row
-    }
+    /** A saved prompt: edit and delete buttons and a radio; a tap selects it. PR 6 (tests prep): the implementer's. */
+    private fun customRow(prompt: SavedCleanupPrompt): View = TODO("PR 6")
 
     private fun showBuiltin(id: String) {
         val title = CleanupPrompts.builtinTitle(id) ?: return

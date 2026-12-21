@@ -77,7 +77,7 @@ class MainActivity : SettingsScreen() {
                 "Use cloud transcription", "OpenAI, OpenRouter, Gemini or your own server", R.drawable.ic_sym_cloud,
                 get = { !prefs().useLocal() },
             ) { cloud ->
-                prefs().edit { putBoolean(Prefs.USE_LOCAL, !cloud) }
+                prefs().edit { putBoolean(Prefs.USE_LOCAL.key, !cloud) }
                 // Loads the local model, or frees it in cloud mode.
                 WhisperAccessibilityService.instance?.reloadModel()
             })
@@ -87,7 +87,7 @@ class MainActivity : SettingsScreen() {
                 R.drawable.ic_sym_language,
                 current = { prefs().language() },
                 // The service reloads a local Whisper model when this pref changes.
-                onPick = { prefs().edit { putString(Prefs.LANGUAGE, it) } },
+                onPick = { prefs().edit { putString(Prefs.LANGUAGE.key, it) } },
             ))
             addView(note(
                 "The language you speak. Used by Whisper and cloud transcription, and as the source when " +
@@ -104,7 +104,7 @@ class MainActivity : SettingsScreen() {
             val vocabularyRow = navRow("Vocabulary", "", VocabularyActivity::class.java, R.drawable.ic_sym_spellcheck)
             val vocabularySub = vocabularyRow.subtitle()
             onRefresh {
-                val count = Vocabulary.parse(prefs().getString(Prefs.VOCABULARY, null)).entries.size
+                val count = Vocabulary.parse(prefs().getString(Prefs.VOCABULARY.key, null)).entries.size
                 vocabularySub.visibility = View.VISIBLE
                 vocabularySub.text = if (count == 0) "Names and words to always spell your way"
                     else "$count ${if (count == 1) "word" else "words"}"
@@ -125,7 +125,7 @@ class MainActivity : SettingsScreen() {
                 Prefs.CLEANUP_CHOICES,
                 R.drawable.ic_sym_auto_awesome,
                 current = { prefs().cleanupMode() },
-                onPick = { prefs().edit { putString(Prefs.CLEANUP_MODE, it) } },
+                onPick = { prefs().edit { putString(Prefs.CLEANUP_MODE.key, it) } },
             ))
             addView(note(
                 "A language model fixes punctuation, grammar and recognition errors. " +
@@ -241,13 +241,13 @@ class MainActivity : SettingsScreen() {
      * if the assistant was started.
      */
     private fun startSetupOnFirstRun(): Boolean {
-        if (prefs().getBoolean(Prefs.SETUP_DONE, false)) return false
+        if (prefs().getBoolean(Prefs.SETUP_DONE.key, false)) return false
         // The service may connect a moment after this screen starts, so "switched on" is enough.
         val configured = accessibilityState() != AccessibilityState.OFF && (
             if (prefs().useLocal()) LocalTranscriber.availableModels(this).isNotEmpty()
             else prefs().transcriptionTarget().isConfigured
         )
-        if (configured) prefs().edit { putBoolean(Prefs.SETUP_DONE, true) }
+        if (configured) prefs().edit { putBoolean(Prefs.SETUP_DONE.key, true) }
         else startActivity(Intent(this, SetupWizardActivity::class.java))
         return !configured
     }
@@ -317,7 +317,7 @@ class MainActivity : SettingsScreen() {
                 // The selection is put right even if the screen was closed meanwhile: the service
                 // must not keep a deleted model selected. Only the screen's own views need it alive.
                 if (prefs().modelName() == model.archive) {
-                    prefs().edit { remove(Prefs.MODEL_NAME) }
+                    prefs().edit { remove(Prefs.MODEL_NAME.key) }
                     ensureModelSelected(reload = false)
                     // Reload once: frees the deleted model and loads the one picked instead, if any.
                     WhisperAccessibilityService.instance?.reloadModel()
@@ -341,7 +341,7 @@ class MainActivity : SettingsScreen() {
         // Still downloading: it is installed soon, and DownloadService loads it then.
         if (MODEL_CATALOG.any { it.archive == selected && ModelDownloader.state(it) != null }) return
         val pick = MODEL_CATALOG.map { it.archive }.firstOrNull { it in installed } ?: installed.firstOrNull() ?: return
-        prefs().edit { putString(Prefs.MODEL_NAME, pick) }
+        prefs().edit { putString(Prefs.MODEL_NAME.key, pick) }
         // Cloud mode keeps no model in memory.
         if (reload && prefs().useLocal()) WhisperAccessibilityService.instance?.reloadModel()
     }
@@ -351,7 +351,7 @@ class MainActivity : SettingsScreen() {
         ModelDownloader.clearPendingSelection()
         // Already selected: loaded, or (after its download) reloaded by DownloadService.
         if (prefs().modelName() != archive) {
-            prefs().edit { putString(Prefs.MODEL_NAME, archive) }
+            prefs().edit { putString(Prefs.MODEL_NAME.key, archive) }
             WhisperAccessibilityService.instance?.reloadModel()
         }
         refresh()

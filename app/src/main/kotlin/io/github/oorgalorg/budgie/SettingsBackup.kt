@@ -33,10 +33,10 @@ object SettingsBackup {
     /** Never leaves the phone. */
     val NOT_BACKED_UP: Set<String> =
         CloudProvider.entries.map { it.keyPref }.toSet() +
-            setOf(Prefs.SETUP_DONE, AccessibilityDisclosure.CONSENT_PREF)
+            setOf(Prefs.SETUP_DONE.key, Prefs.ACCESSIBILITY_CONSENT.key)
 
     /** Backed up, restored only when [samePhone] holds. */
-    val PHONE_SPECIFIC: Set<String> = setOf(Prefs.NUM_THREADS, Prefs.INSTALL_THREAD_DEFAULT, Prefs.CPU_CLUSTER)
+    val PHONE_SPECIFIC: Set<String> = setOf(Prefs.NUM_THREADS.key, Prefs.INSTALL_THREAD_DEFAULT.key, Prefs.CPU_CLUSTER.key)
 
     class Backup(val model: String, val cores: Int, val entries: Map<String, Any>)
 
@@ -126,7 +126,7 @@ object SettingsBackup {
                 val value = backup.entries[key]
                 when {
                     value == null -> remove += key
-                    key == Prefs.NUM_THREADS && value is Int -> put[key] = value.coerceIn(1, cores.coerceAtLeast(1))
+                    key == Prefs.NUM_THREADS.key && value is Int -> put[key] = value.coerceIn(1, cores.coerceAtLeast(1))
                     else -> put[key] = value
                 }
             }

@@ -242,18 +242,18 @@ internal class ModelDownloaderTest {
 
     @Test fun `Done selects the model before any listener hears of it`() {
         var seen: String? = null
-        ModelDownloader.addListener { _, state -> if (state == DownloadState.Done) seen = prefs.getString(Prefs.MODEL_NAME, null) }
+        ModelDownloader.addListener { _, state -> if (state == DownloadState.Done) seen = prefs.getString(Prefs.MODEL_NAME.key, null) }
         ModelDownloader.selectWhenDone(whisper)
         assertEquals(DownloadState.Done, runDownload())
         assertEquals(WHISPER, seen)
-        assertEquals(WHISPER, prefs.getString(Prefs.MODEL_NAME, null))
+        assertEquals(WHISPER, prefs.getString(Prefs.MODEL_NAME.key, null))
         assertNull(ModelDownloader.pendingSelection())
     }
 
     @Test fun `a download that isn't the pending selection doesn't select itself`() {
         ModelDownloader.selectWhenDone(MODEL_CATALOG.first())
         assertEquals(DownloadState.Done, runDownload())
-        assertNull(prefs.getString(Prefs.MODEL_NAME, null))
+        assertNull(prefs.getString(Prefs.MODEL_NAME.key, null))
         assertEquals(MODEL_CATALOG.first().archive, ModelDownloader.pendingSelection())
     }
 

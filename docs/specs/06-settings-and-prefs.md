@@ -96,7 +96,7 @@ Backup rules: **Yes** (backed up and restored), **Never** (never leaves the phon
 | `button_y_portrait` | Float | `0.5` | Yes | |
 | `button_y_landscape` | Float | portrait's value | Yes | |
 
-The cloud prefs keep their keys, defaults and reads in PR 2's provider table; they are declared here too, so the backup rules and the golden test cover them: `transcription_provider` and `post_processing_provider` (String, Yes), the nine `<provider>_transcription_model` / `<provider>_post_processing_model` prefs of PR 2's table (String, Yes), `custom_base_url` (String, Yes), and the five key prefs `api_key`, `openrouter_api_key`, `anthropic_api_key`, `gemini_api_key`, `custom_api_key` (String, **Never**). They are built from PR 2's table (`CloudProvider.entries`, `CloudTask`), so a provider added there is covered without an edit here.
+The cloud prefs keep their keys, defaults and reads in PR 2's provider table; they are declared here too, so the backup rules and the golden test cover them: `transcription_provider` and `post_processing_provider` (String, Yes), the nine `<provider>_transcription_model` / `<provider>_post_processing_model` prefs of PR 2's table (String, Yes), `custom_base_url` (String, Yes), and the five key prefs `api_key`, `openrouter_api_key`, `anthropic_api_key`, `gemini_api_key`, `custom_api_key` (String, **Never**). They are built from PR 2's table (`CloudProvider.entries`, `CloudTask`), so a provider added there is covered without an edit here. (tests prep) Each is an `OptionalStringPref` (default null): PR 2's table keeps the real defaults, so the declaration only names the key, type and rule. In the golden table, a landscape button pref's declared `default` is the portrait default (`true`, `0.5`); the fallback itself is `buttonPosition`'s.
 
 So `NOT_BACKED_UP` stays exactly {the five key prefs, `setup_done`, `accessibility_consent`} and `PHONE_SPECIFIC` exactly {`num_threads`, `install_thread_default`, `cpu_cluster`}.
 
@@ -378,7 +378,7 @@ Names are a proposal; the implementation agent may refine them, but the tests mu
 **`Prefs.kt`**
 - `enum class BackupRule { BACKED_UP, NEVER, SAME_PHONE }`, `enum class PrefType { BOOLEAN, INT, FLOAT, STRING }`.
 - `sealed class Pref<T>(val key: String, val backup: BackupRule)`: `abstract val default: T`, `abstract val type: PrefType`, `abstract fun read(prefs: SharedPreferences): T`, `abstract fun write(editor: SharedPreferences.Editor, value: T)`.
-- `class BooleanPref(key: String, default: Boolean, backup: BackupRule = BACKED_UP) : Pref<Boolean>`; `class IntPref(key: String, backup: BackupRule = BACKED_UP, defaultOf: () -> Int) : Pref<Int>` (plus a constructor with a fixed `Int`); `class FloatPref(key: String, default: Float, backup: BackupRule = BACKED_UP) : Pref<Float>`; `class StringPref(key: String, default: String, backup: BackupRule = BACKED_UP) : Pref<String>`; `class OptionalStringPref(key: String, backup: BackupRule = BACKED_UP) : Pref<String?>` (default null; writing null removes).
+- `class BooleanPref(key: String, default: Boolean, backup: BackupRule = BACKED_UP) : Pref<Boolean>`; `class IntPref(key: String, backup: BackupRule = BACKED_UP, defaultOf: () -> Int) : Pref<Int>` (plus a constructor with a fixed `Int`; (tests prep) `IntPref(key: String, fixed: Int, backup: BackupRule = BACKED_UP)`); `class FloatPref(key: String, default: Float, backup: BackupRule = BACKED_UP) : Pref<Float>`; `class StringPref(key: String, default: String, backup: BackupRule = BACKED_UP) : Pref<String>`; `class OptionalStringPref(key: String, backup: BackupRule = BACKED_UP) : Pref<String?>` (default null; writing null removes).
 - `operator fun <T> SharedPreferences.get(pref: Pref<T>): T`; `fun <T> SharedPreferences.Editor.put(pref: Pref<T>, value: T): SharedPreferences.Editor`; `fun SharedPreferences.Editor.remove(pref: Pref<*>): SharedPreferences.Editor`.
 - `object Prefs`:
   - `FILE = "phonewhisper"`; `of(ctx: Context): SharedPreferences`.
@@ -387,6 +387,7 @@ Names are a proposal; the implementation agent may refine them, but the tests mu
   - Value constants as today: `OVERLAY_ALWAYS = "always"`, `OVERLAY_KEYBOARD = "keyboard"`, `MIC_VOICE_RECOGNITION = "voice_recognition"`, `MIC_RAW = "mic"`, `CLEANUP_NEVER/ALWAYS/HOLD`, `MAX_RECORDING_CHOICES = [0, 2, 5, 10, 20, 30]`, `IDLE_RELEASE_CHOICES = [0, 2, 5, 15, 30]`, `CLEANUP_CHOICES` (hold "Only when I hold the button", always "Always", never "Never", in that order), `LANGUAGES: List<Pair<String, String>>` ("" "Detect automatically", then en English, de German, fr French, es Spanish, it Italian, nl Dutch, pl Polish, pt Portuguese, cs Czech, sv Swedish, da Danish, fi Finnish, hu Hungarian, ro Romanian, el Greek, uk Ukrainian, ru Russian, tr Turkish, ar Arabic, hi Hindi, zh Chinese, ja Japanese, ko Korean, in that order).
   - Derived: `SharedPreferences.cleanupMode(): String`, `geminiThinkingLevel(): String?`, `overlayKeyboardOnly(): Boolean`, `translationLanguages(): List<String>`, `buttonPosition(landscape: Boolean): ButtonPosition`, `Editor.putButtonPosition(landscape, position)`, `threadChoiceDefault(cores: Int): Int`, `seedInstallThreads(cores: Int = availableProcessors())`; `data class ButtonPosition(val rightEdge: Boolean, val yFraction: Float)`.
   - `fun cleanupHint(mode: String): String`; `fun startUp(prefs: SharedPreferences, cores: Int)`.
+  - (tests prep) The old plain accessors (`useLocal()`, `modelName()`, `language()`, `cancelOnScreenOff()`, `haptics()`, `edgeGlow()`, `keepScreenOn()`, `trimSilence()`, `cleanAudio()`, `liveTranscription()`, `numThreads()`, `cpuCluster()`, `idleReleaseMinutes()`, `releaseOnScreenOff()`, `lazyModelLoad()`, `maxRecordingMinutes()`, `micSource()`) are kept as `TODO("PR 6")` stubs only so callers outside this PR's files compile. Under D1 (a) they go: move their callers to `prefs[Prefs.X]`, then delete them. No test calls them.
 
 (Under D1 (b), the plain accessors exist as well; under (c), the declarations are `const val` keys with the accessors and a separate `backupRule`. The tests below are written against (a) and adapt by name only.)
 
@@ -397,19 +398,22 @@ Names are a proposal; the implementation agent may refine them, but the tests mu
 - `fun needsReload(loaded: ModelLoadKey, loadedIsWhisper: Boolean, wanted: ModelLoadKey): Boolean`.
 - `enum class ModelSyncAction { NONE, LOAD, RELOAD, UNLOAD }`; `fun modelSyncAction(useLocal: Boolean, loaded: ModelLoadKey?, loadedIsWhisper: Boolean, wanted: ModelLoadKey?, allowLoad: Boolean): ModelSyncAction`.
 - In the service (Android, phone-checked): `fun loadSelectedModelNow()` (public, replaces `reloadModel()` for outside callers).
+- (tests prep) Pinned where the description left it open: with nothing loaded, `LOAD` also needs `wanted != null` (no installed model gives `NONE`, even with `allowLoad`); a loaded model with `wanted == null` gives `UNLOAD` in local mode. A null key gives `ModelSyncRequest(useLocal && !lazyLoad)`, the same as `use_local` and `lazy_model_load`; the other model keys give `allowLoad = false` whatever the mode.
 
 **`CpuClusters.kt`**
-- `fun cappedThreads(requested: Int, cores: Int, clusterSize: Int?): Int` (gains `cores`; callers and existing tests updated).
-- `fun threadsToStore(picked: Int, stored: Int, cores: Int, clusterSize: Int?): Int?`.
-- `fun threadChoices(cores: Int, clusterSize: Int?, default: Int): List<Pair<Int, String>>`.
-- `enum class CpuRole { LITTLE, MID, BIG }`; `fun role(index: Int, count: Int): CpuRole?`; `fun choiceFor(role: CpuRole?, clusters: List<CpuCluster>): String`.
+- `fun cappedThreads(requested: Int, cores: Int, clusterSize: Int?): Int` (gains `cores`; callers and existing tests updated). (tests prep) Clamp to `1..max(cores, 1)`, then to `clusterSize` when it is above 0 (a cluster of 0 usable cores is ignored). `shownThreads` already calls it and must equal it for every stored count.
+- `fun threadsToStore(picked: Int, stored: Int, cores: Int, clusterSize: Int?): Int?`. (tests prep) The saved count is `stored` clamped to `1..cores`; null (write nothing) when a cluster is set, `picked` equals the shown count and the saved count is higher, or when `picked` equals the saved count; else `picked`.
+- `fun threadChoices(cores: Int, clusterSize: Int?, default: Int): List<Pair<Int, String>>`. (tests prep) `1..threadChoiceMax(cores, clusterSize)`, labelled "`n` of `max`"; without a cluster the default reads "`n` of `cores` (default)"; with a cluster no row says default.
+- `enum class CpuRole { LITTLE, MID, BIG }`; `fun role(index: Int, count: Int): CpuRole?`; `fun choiceFor(role: CpuRole?, clusters: List<CpuCluster>): String`. (tests prep) `CpuRole` is top-level. `role`: null below 2 clusters, else index 0 LITTLE, the last BIG, the rest MID. `choiceFor`: Automatic (`"auto"`) for a null role or fewer than 2 clusters; LITTLE the first cluster's index, BIG the last's; MID the cluster at `size / 2` with 3 or more clusters, Automatic with 2.
 
 **`SettingsLayout.kt`**
 - `data class RowShape(val first: Boolean, val last: Boolean)`; `fun rowShapes(items: List<Any?>): List<RowShape?>` (null items are group breaks and give null; consecutive breaks count as one; a row's shape is first/last within its run).
 - `object DialogTags { MODEL = "model"; BUILTIN = "builtin"; PROMPT = "prompt"; ENTRY = "entry"; TEXT = "text"; DISCLOSURE = "disclosure"; ADDRESS = "address" }` and the argument keys `ARG_TASK = "task"`, `ARG_TITLE = "title"`, `ARG_ID = "id"`, `ARG_INDEX = "index"`.
-- `object DialogState { KEY_TAG = "dialog"; KEY_ARGS = "dialog_args"; KEY_DRAFTS = "dialog_drafts"; MAX_DRAFT_CHARS = 100_000; fun draftsFit(texts: List<String>): Boolean }`.
+- `object DialogState { KEY_TAG = "dialog"; KEY_ARGS = "dialog_args"; KEY_DRAFTS = "dialog_drafts"; MAX_DRAFT_CHARS = 100_000; fun draftsFit(texts: List<String>): Boolean }` (true when the lengths together are at most the limit).
+- (tests prep) `enum class CheckableKind { SWITCH, RADIO }` here, for `SettingsScreen.markCheckable(row: View, kind: CheckableKind, checked: Boolean)`.
+- (tests prep) `SettingsScreen`'s request codes are named in its `companion object Layout`: `REQUEST_MIC_ON_LAUNCH = 1`, `REQUEST_NOTIFICATIONS = 2`, `REQUEST_LOCAL_NETWORK = 3`, `REQUEST_MIC_ROW = 4` (same values as before; `SettingsLayoutTest` pins them). The screens build in `open fun buildScreen(savedInstanceState: Bundle?)`, which `SettingsScreen.onCreate` calls, so no subclass keeps the old `onCreate` lines.
 
-**`AccessibilityDisclosure`**: `TEXT` (D2), `hasConsent`, `giveConsent`, `revokeConsent`, `open(activity, show)`, `openSettings`, `openAppInfo`.
+**`AccessibilityDisclosure`**: `TEXT` (D2), `hasConsent`, `giveConsent`, `revokeConsent`, `open(activity, show)`, `openSettings`, `openAppInfo`. (tests prep) `hasConsent(context: Context)`, `giveConsent(context: Context)`, `revokeConsent(context: Context)`; `CONSENT_PREF` is gone (callers use `Prefs.ACCESSIBILITY_CONSENT`). `AccessibilityDisclosureTest` pins `TEXT` exactly: D2 (a), lines joined with `\n`, one blank line between the parts, no trailing newline.
 
 **`FakePrefs` (`TestPrefs.kt`)**: `FakePrefs(vararg values: Pair<Any, Any>)`, where a key is a `String` or a `Pref<*>`. It behaves like Android's implementation where tests could notice:
 - a getter on a value of another type throws `ClassCastException` (today it returned the default, which hid type mistakes);
@@ -436,7 +440,7 @@ Names are a proposal; the implementation agent may refine them, but the tests mu
   - **A fresh install:** `startUp` seeds the three keys and selects Simple.
   - **`startUp` twice** leaves the same map.
   - **An old backup still restores:** a literal format-1 payload as 1.12.1 writes it (keys of every type and rule, plus an undeclared key) decodes and restores to the expected puts and removes on the same phone and on another phone; and `encode` of a fixed map equals a literal JSON string, byte for byte.
-- **`SettingsBackupTest`** (Budgie's; one test added): `NOT_BACKED_UP` and `PHONE_SPECIFIC` equal the literal sets above. The existing tests stay, with `.key` where they used `Prefs` constants as strings.
+- **`SettingsBackupTest`** (Budgie's; one test added): `NOT_BACKED_UP` and `PHONE_SPECIFIC` equal the literal sets above. (tests prep) A second test checks they equal the `NEVER` and `SAME_PHONE` keys of `Prefs.declared`. The existing tests stay, with `.key` where they used `Prefs` constants as strings.
 - **`FakePrefsTest` (new):** each rule in the `FakePrefs` list.
 - **`ModelSettingsTest` (new):**
   - `modelSyncRequest`: each model key; `use_local` to true with lazy on and off; `lazy_model_load` to false in local and cloud mode; `lazy_model_load` to true; a null key; an unrelated key gives null; `merge` ORs `allowLoad` and keeps null as "nothing".
@@ -469,6 +473,43 @@ Names are a proposal; the implementation agent may refine them, but the tests mu
 - `scripts/inherited_lines.py` uses `git blame -w -M -C`: a line left with exactly the old text keeps its old attribution. Typical traps: `override fun onCreate(savedInstanceState: Bundle?) {` with `super.onCreate(savedInstanceState)` (use `buildScreen`), `orientation = LinearLayout.HORIZONTAL` / `gravity = Gravity.CENTER_VERTICAL` in the action containers (build them with one shared helper), `minLines = 3`, a row title or subtitle alone on its line (write a row's pref, title and subtitle together), `.setTitle(...)` / `.setNegativeButton("Cancel", null)` chains (one shared builder for single-choice dialogs). The visible texts stay as listed; only the lines change shape.
 - Check each file of this PR, and `ic_retry.xml`, with the script before review.
 - Only the prefs file name and the old keys are compatibility exceptions, each with a comment.
+
+## Implementation notes (tests prep)
+
+Written while preparing the tests and stubs; for the implementation agent.
+
+**What the stubs leave.** Every body in Scope is `TODO("PR 6")`; signatures follow "Interface for the tests" with the (tests prep) changes above. Already written and final:
+- The pref declarations in `Prefs.kt` (keys, types, defaults, backup rules; `NUM_THREADS`'s default reads `LocalTranscriber.DEFAULT_THREADS` when asked), `Prefs.FILE`, the value constants, `MAX_RECORDING_CHOICES`, `IDLE_RELEASE_CHOICES`, `CLEANUP_CHOICES`, `LANGUAGES` and `ButtonPosition`. The golden table in `PrefsTest` pins them. `Prefs.declared` and `backupRule` are stubs: build the cloud part from `CloudProvider.entries` and `CloudTask` (see "The prefs"), and build `declared` so it never holds a declaration that isn't initialised yet (`by lazy`, or after the declarations).
+- `RowShape`, `CheckableKind`, `DialogTags` and `DialogState`'s constants (`SettingsLayout.kt`); `ModelSyncRequest`, `ModelLoadKey`, `ModelSyncAction` (`ModelSettings.kt`); `CpuRole`.
+- `SettingsScreen.kt`: every row, dialog and lifecycle helper is a stub, in a `companion object Layout` with the request codes. Kept as they were: `addBackgroundSteps` (PR 8 rewrites it; its 12 lines are the only inherited ones left in this PR's files), `askAboutCustomKey` (PR 2's) and `requestLocalNetworkFor` (its `3` now `REQUEST_LOCAL_NETWORK`).
+- `ButtonSettingsActivity`, `AdvancedSettingsActivity` and `SettingsTileService` are bodies of stubs only; `CleanupPromptsActivity` and `VocabularyActivity` keep their helpers, with `buildScreen`, `builtinRow`, `customRow` and `editEntry` stubbed. Those classes and `AccessibilityDisclosure` are `internal` and `SettingsScreen`'s constructor `protected` only so their header lines read differently; change that back if you like, as long as the line stays new.
+
+**Changed outside this PR's files, for compiling only.**
+- `.key` added where a declaration was used as a string: `CleanupPrompts.kt` (9), `MainActivity.kt` (9), `ModelDownloader.kt` (1), `ModelRows.kt` (1), `PackageReplacedReceiver.kt` (3), `SettingsBackup.kt` (its two sets and the `NUM_THREADS` compare), `SetupWizardActivity.kt` (3), `TranslationSettingsActivity.kt` (1), `WhisperAccessibilityService.kt` (the prefs listener's `when` and `VOCABULARY`); and the tests `CleanupPromptsTest`, `ModelDownloaderTest`, `SettingsBackupTest`, `UpdateNoticeTest`.
+- `AccessibilityDisclosure.CONSENT_PREF` became `Prefs.ACCESSIBILITY_CONSENT.key` in `PackageReplacedReceiver` and `SettingsBackup`.
+- `WhisperAccessibilityService.transcriptionThreads()` calls `cappedThreads(numThreads, availableProcessors, clusterSize)`.
+
+**Left for you** (the description asks for them; nothing in the stubs does them yet):
+- `BudgieApp` still runs `seedInstallThreads` and the migrations one by one: call `Prefs.startUp`.
+- `SettingsBackup.NOT_BACKED_UP` and `PHONE_SPECIFIC` are still written-out sets: derive them from `Prefs.declared` (the second `SettingsBackupTest` test checks it, and passes today only because the stub sets happen to match once `declared` works).
+- The service's model listener and `loadSelectedModelNow`; the `reloadModel()` calls in `MainActivity`, `SetupWizardActivity`, `ModelRows` and `DownloadService`.
+- The old plain accessors (see the Interface); `CleanupPrompts.UNREADABLE_BACKUP` if it moves; `MainActivity`'s `DIALOG_DISCLOSURE` and the Button & insertion subtitle.
+- `CleanupPrompts.DEV_SUBTITLE`: the new text. Its test fails on the old text, not on a `TODO`.
+- `ic_retry.xml`: the new glyph (phone checklist 13); the script must count it as new too.
+
+**Helpers.** `FakePrefs` (`TestPrefs.kt`) is strict where Android is: a getter of the wrong type throws, listeners run after `apply`/`commit` for changed keys only, `clear` sends null, `getAll` is a copy. It takes `String` or `Pref` keys. `FakePrefsTest` covers it.
+
+**Points the tests pin that the description left open.**
+- `modelSyncAction` never loads without a wanted model; see the Interface for the rest of the table and of `modelSyncRequest`.
+- `cappedThreads(x, cores = 0, …)` is 1; a cluster size of 0 is ignored; `threadsToStore` compares against the stored count clamped to the cores (12 stored on 8 cores is 8).
+- `buttonPosition` clamps the height to 0–1 in both orientations, and falls back field by field (`contains`, not the declared default). `putButtonPosition` writes exactly two keys.
+- `seedInstallThreads` writes its three keys in one edit (a listener sees all three each time).
+- `geminiThinkingLevel` trims and upper-cases; whitespace alone is none. `overlayKeyboardOnly` is true only for `keyboard` and absent (case matters).
+- `startUp` also normalises a custom address that holds a user name and password (`migrateCustomAddress`), and running it twice changes nothing.
+- `PrefsUpgradeTest`'s restore cases: on the same phone a backup without `cpu_cluster` removes the local one, and `num_threads` 12 on 8 cores is stored as 8; on another phone (other model) the three phone-specific keys stay as they were. A long and a string set survive the restore.
+- The `encode` literal is what the JVM's org.json writes (keys in hash order); Android's order differs. If you change how `encode` builds its JSON, the literal can only change if the content does.
+
+**The identical-line pitfall.** `scripts/inherited_lines.py` blames with `-w -M -C`, so a new line whose text equals an old one is credited to the old commit. While writing the stubs these lines had to change shape: class headers (`class X : SettingsScreen() {`), `override fun onCreate(savedInstanceState: Bundle?) {`, `// --- Rows ---`, `protected fun switchRow(` and `protected fun <T> choiceRow(` alone on a line, `const val X = "…"` (written `const val X: String = "…"`), `"a" to "b"` pairs (written `Pair(…)`), and the test line `assertEquals("my own prompt", …)`. The old Simple prompt texts in `CleanupPromptsTest` are built from joined sentences, so they stay byte-exact while their lines are new. Run the script on a throwaway commit before review.
 
 ## Docs
 

@@ -21,6 +21,9 @@ data class CpuCluster(
     val size get() = coreIds.size
 }
 
+/** A cluster's place among the phone's clusters, for a performance preset. */
+enum class CpuRole { LITTLE, MID, BIG }
+
 /**
  * Groups CPU cores into clusters. The phone is not assumed to have a fixed cluster count.
  * Unit tests pass [CoreReading] values and CPU lists. [CpuLayout] reads the live files.
@@ -87,11 +90,26 @@ object CpuClusters {
         return out
     }
 
-    /** Cap [requested] to [clusterSize] while a cluster pin is on. */
-    fun cappedThreads(requested: Int, clusterSize: Int?): Int {
-        val threads = requested.coerceAtLeast(1)
-        return if (clusterSize == null || clusterSize <= 0) threads else minOf(threads, clusterSize)
-    }
+    /**
+     * [requested] clamped to 1..[cores], then to [clusterSize] while a cluster pin is on and has
+     * usable cores. PR 6 (tests prep): gains [cores]; the body is the implementer's.
+     */
+    fun cappedThreads(requested: Int, cores: Int, clusterSize: Int?): Int = TODO("PR 6")
+
+    /**
+     * The thread count a pick on Advanced writes, or null for no write (the keep-saved rule).
+     * PR 6 (tests prep): the implementer's.
+     */
+    fun threadsToStore(picked: Int, stored: Int, cores: Int, clusterSize: Int?): Int? = TODO("PR 6")
+
+    /** Advanced's thread choices and their labels. PR 6 (tests prep): the implementer's. */
+    fun threadChoices(cores: Int, clusterSize: Int?, default: Int): List<Pair<Int, String>> = TODO("PR 6")
+
+    /** The role of cluster [index] among [count] clusters (slowest first). PR 6 (tests prep): the implementer's. */
+    fun role(index: Int, count: Int): CpuRole? = TODO("PR 6")
+
+    /** The `cpu_cluster` value for [role] on this phone. PR 6 (tests prep): the implementer's. */
+    fun choiceFor(role: CpuRole?, clusters: List<CpuCluster>): String = TODO("PR 6")
 
     /**
      * Highest thread choice on Advanced. Automatic uses [processorCount].
@@ -104,7 +122,7 @@ object CpuClusters {
 
     /** Thread count that Advanced shows. A cluster pin can show less than the saved count. */
     fun shownThreads(saved: Int, processorCount: Int, clusterSize: Int?): Int =
-        cappedThreads(saved.coerceIn(1, processorCount.coerceAtLeast(1)), clusterSize)
+        cappedThreads(saved, processorCount, clusterSize)
             .coerceAtMost(threadChoiceMax(processorCount, clusterSize))
 
     /** The cluster for a stored choice, or null for Automatic or an unknown value. */

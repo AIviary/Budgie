@@ -18,13 +18,13 @@ class PackageReplacedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val prefs = Prefs.of(context)
-        val alreadyHandled = prefs.getBoolean(Prefs.RENAME_NOTICE_DONE, false)
+        val alreadyHandled = prefs.getBoolean(Prefs.RENAME_NOTICE_DONE.key, false)
         // Handled once, whether or not a notice is posted: later updates don't nag a user who
         // turned the service off on purpose.
-        if (!alreadyHandled) prefs.edit { putBoolean(Prefs.RENAME_NOTICE_DONE, true) }
+        if (!alreadyHandled) prefs.edit { putBoolean(Prefs.RENAME_NOTICE_DONE.key, true) }
         if (!UpdateNotice.shouldNotify(
-                setupDone = prefs.getBoolean(Prefs.SETUP_DONE, false),
-                accessibilityConsent = prefs.getBoolean(AccessibilityDisclosure.CONSENT_PREF, false),
+                setupDone = prefs.getBoolean(Prefs.SETUP_DONE.key, false),
+                accessibilityConsent = prefs.getBoolean(Prefs.ACCESSIBILITY_CONSENT.key, false),
                 serviceEnabled = WhisperAccessibilityService.isEnabled(context),
                 notificationPermissionGranted = notificationsAllowed(context),
                 alreadyHandled = alreadyHandled,

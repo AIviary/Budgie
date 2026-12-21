@@ -1,0 +1,86 @@
+package io.github.oorgalorg.budgie
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SettingsLayoutTest {
+
+    private val row = Any()
+    private fun shape(first: Boolean, last: Boolean) = RowShape(first, last)
+
+    // --- Row shapes ---
+
+    @Test fun `one row is both first and last`() {
+        assertEquals(listOf(shape(first = true, last = true)), rowShapes(listOf(row)))
+    }
+
+    @Test fun `a run of three rows`() {
+        assertEquals(
+            listOf(shape(true, false), shape(false, false), shape(false, true)),
+            rowShapes(listOf(row, row, row)),
+        )
+    }
+
+    @Test fun `a break in the middle makes two groups`() {
+        assertEquals(
+            listOf(shape(true, false), shape(false, true), null, shape(true, true)),
+            rowShapes(listOf(row, row, null, row)),
+        )
+    }
+
+    @Test fun `leading, trailing and doubled breaks`() {
+        assertEquals(
+            listOf(null, shape(true, false), shape(false, true), null, null, shape(true, true), null),
+            rowShapes(listOf(null, row, row, null, null, row, null)),
+        )
+        assertEquals(listOf(null, null), rowShapes(listOf(null, null)))
+        assertEquals(emptyList<RowShape?>(), rowShapes(emptyList()))
+    }
+
+    @Test fun `any object is a row`() {
+        assertEquals(listOf(shape(true, false), shape(false, true)), rowShapes(listOf("a", 1)))
+    }
+
+    // --- Saved dialogs ---
+
+    @Test fun `dialog tags are the ones earlier versions saved`() {
+        assertEquals("model", DialogTags.MODEL)
+        assertEquals("builtin", DialogTags.BUILTIN)
+        assertEquals("prompt", DialogTags.PROMPT)
+        assertEquals("entry", DialogTags.ENTRY)
+        assertEquals("text", DialogTags.TEXT)
+        assertEquals("disclosure", DialogTags.DISCLOSURE)
+        assertEquals("address", DialogTags.ADDRESS)
+        assertEquals("task", DialogTags.ARG_TASK)
+        assertEquals("title", DialogTags.ARG_TITLE)
+        assertEquals("id", DialogTags.ARG_ID)
+        assertEquals("index", DialogTags.ARG_INDEX)
+    }
+
+    @Test fun `saved-state keys and the draft limit`() {
+        assertEquals("dialog", DialogState.KEY_TAG)
+        assertEquals("dialog_args", DialogState.KEY_ARGS)
+        assertEquals("dialog_drafts", DialogState.KEY_DRAFTS)
+        assertEquals(100_000, DialogState.MAX_DRAFT_CHARS)
+    }
+
+    @Test fun `drafts fit up to the limit, counted together`() {
+        assertTrue(DialogState.draftsFit(emptyList()))
+        assertTrue(DialogState.draftsFit(listOf("", "")))
+        assertTrue(DialogState.draftsFit(listOf("x".repeat(100_000))))
+        assertTrue(DialogState.draftsFit(listOf("x".repeat(60_000), "y".repeat(40_000))))
+        assertFalse(DialogState.draftsFit(listOf("x".repeat(100_001))))
+        assertFalse(DialogState.draftsFit(listOf("x".repeat(60_000), "y".repeat(40_001))))
+    }
+
+    // --- Request codes (same values as before, now named) ---
+
+    @Test fun `permission request codes keep their values`() {
+        assertEquals(1, SettingsScreen.REQUEST_MIC_ON_LAUNCH)
+        assertEquals(2, SettingsScreen.REQUEST_NOTIFICATIONS)
+        assertEquals(3, SettingsScreen.REQUEST_LOCAL_NETWORK)
+        assertEquals(4, SettingsScreen.REQUEST_MIC_ROW)
+    }
+}

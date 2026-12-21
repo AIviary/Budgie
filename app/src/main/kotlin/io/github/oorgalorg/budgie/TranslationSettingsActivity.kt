@@ -48,7 +48,7 @@ class TranslationSettingsActivity : SettingsScreen() {
                     if (on && updated == current) {
                         toast("At most ${Translation.MAX_LANGUAGES} languages fit on the arc")
                     }
-                    prefs().edit { putString(Prefs.TRANSLATION_LANGUAGES, updated.joinToString(",")) }
+                    prefs().edit { putString(Prefs.TRANSLATION_LANGUAGES.key, updated.joinToString(",")) }
                 })
             }
         }

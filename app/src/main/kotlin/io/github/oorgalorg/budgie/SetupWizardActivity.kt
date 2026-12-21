@@ -227,7 +227,7 @@ class SetupWizardActivity : SettingsScreen() {
     private var shownStep: SetupStep? = null
 
     private fun finishSetup() {
-        prefs().edit { putBoolean(Prefs.SETUP_DONE, true) }
+        prefs().edit { putBoolean(Prefs.SETUP_DONE.key, true) }
         finish()
     }
 
@@ -351,7 +351,7 @@ class SetupWizardActivity : SettingsScreen() {
 
     private fun setLocal(local: Boolean) {
         if (local == useLocal) return // a reload frees and loads the model again
-        prefs().edit { putBoolean(Prefs.USE_LOCAL, local) }
+        prefs().edit { putBoolean(Prefs.USE_LOCAL.key, local) }
         WhisperAccessibilityService.instance?.reloadModel()
     }
 
@@ -440,7 +440,7 @@ class SetupWizardActivity : SettingsScreen() {
             addView(option(label, subtitle, selected = { prefs().cleanupMode() == mode }) {
                 // Rebuild the page, but keep a typed key. The mode change does not change the provider.
                 cleanupDraft.capture(keyInput?.text?.toString(), addressInput?.text?.toString())
-                prefs().edit { putString(Prefs.CLEANUP_MODE, mode) }
+                prefs().edit { putString(Prefs.CLEANUP_MODE.key, mode) }
                 // The provider and key fields below only matter with cleanup.
                 show(SetupStep.CLEANUP)
             })

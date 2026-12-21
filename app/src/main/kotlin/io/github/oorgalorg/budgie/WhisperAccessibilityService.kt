@@ -345,10 +345,10 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
-            Prefs.OVERLAY_MODE -> handler.post { configureEvents(); requestEvaluate() }
-            Prefs.IDLE_RELEASE_MINUTES -> handler.post { scheduleIdleRelease() }
-            Prefs.LANGUAGE -> reloadWhisperForLanguage()
-            Prefs.TRIM_SILENCE -> vadPool.retryLoad()
+            Prefs.OVERLAY_MODE.key -> handler.post { configureEvents(); requestEvaluate() }
+            Prefs.IDLE_RELEASE_MINUTES.key -> handler.post { scheduleIdleRelease() }
+            Prefs.LANGUAGE.key -> reloadWhisperForLanguage()
+            Prefs.TRIM_SILENCE.key -> vadPool.retryLoad()
         }
     }
 
@@ -661,7 +661,9 @@ class WhisperAccessibilityService : AccessibilityService() {
      * use; without one (Automatic, or no usable core) the saved count applies.
      */
     private fun transcriptionThreads(): Int =
-        CpuClusters.cappedThreads(prefs().numThreads(), CpuPin.maskFor(prefs().cpuCluster())?.size)
+        CpuClusters.cappedThreads(
+            prefs().numThreads(), Runtime.getRuntime().availableProcessors(), CpuPin.maskFor(prefs().cpuCluster())?.size,
+        )
 
     /**
      * Load the selected model, or null. A load that failed isn't tried again with the same settings
@@ -2364,7 +2366,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         return "$prompt\n\n$hint"
     }
 
-    private fun vocabulary() = Vocabulary.parse(prefs().getString(Prefs.VOCABULARY, null))
+    private fun vocabulary() = Vocabulary.parse(prefs().getString(Prefs.VOCABULARY.key, null))
 
     /** Distinct patterns, so the thumb that covers the button still feels what happened. */
     private enum class Haptic { CLICK, CLEANUP, DISCARD, TICK, WARNING }

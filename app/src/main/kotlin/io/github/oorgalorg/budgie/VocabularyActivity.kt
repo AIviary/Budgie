@@ -20,12 +20,10 @@ class VocabularyActivity : SettingsScreen() {
     private var filter = ""
     private lateinit var listContainer: LinearLayout
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        showScreen()
-    }
+    // PR 6 (tests prep): the implementer's (builds the screen with showScreen).
+    override fun buildScreen(savedInstanceState: Bundle?): Unit = TODO("PR 6")
 
-    private fun rawVocabulary() = prefs().getString(Prefs.VOCABULARY, null)
+    private fun rawVocabulary() = prefs().getString(Prefs.VOCABULARY.key, null)
 
     private fun entries() = Vocabulary.parse(rawVocabulary()).entries
 
@@ -108,46 +106,8 @@ class VocabularyActivity : SettingsScreen() {
         return settingsRow(entry.term, subtitle, deleteBtn) { editEntry(index) }
     }
 
-    private fun editEntry(index: Int?) {
-        val existing = index?.let { entries().getOrNull(it) }
-        val termField = textField("Correct spelling", placeholder = "Claude Code") {
-            isSingleLine = true
-            setText(existing?.term.orEmpty())
-        }
-        val heardField = textField("Heard as", placeholder = "cloud code\nclawed code") {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            minLines = 3
-            gravity = Gravity.TOP or Gravity.START
-            setText(existing?.heard?.joinToString("\n").orEmpty())
-        }
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(if (existing == null) "Add word" else "Edit word")
-            .setMessage("One heard spelling per line. Each one is replaced with the correct spelling.")
-            .setView(dialogContent(termField, heardField))
-            .setPositiveButton("Save", null)
-            .setNegativeButton("Cancel", null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-                val term = termField.input.text.toString()
-                val heard = heardField.input.text.toString().lineSequence().toList()
-                val error = Vocabulary.editorError(entries(), index, term, heard)
-                if (error != null) {
-                    toast(error)
-                    return@setOnClickListener
-                }
-                val saved = Vocabulary.normalizeEntry(term, heard)
-                val raw = rawVocabulary()
-                val updated = if (index == null) Vocabulary.appendEntry(raw, saved)
-                else Vocabulary.replaceEntry(raw, index, saved)
-                prefs().edit { putString(Prefs.VOCABULARY, updated) }
-                dialog.dismiss()
-                showScreen(keepPosition = true)
-            }
-        }
-        showDialog(dialog, DIALOG_ENTRY, bundleOf("index" to (index ?: -1)), termField.input, heardField.input)
-    }
+    /** Add (null) or edit the entry at [index]. PR 6 (tests prep): the implementer's. */
+    private fun editEntry(index: Int?): Unit = TODO("PR 6")
 
     override fun reopenDialog(tag: String, args: Bundle) = when (tag) {
         // The entry is still at its index: the list only changes through these dialogs.
@@ -173,7 +133,7 @@ class VocabularyActivity : SettingsScreen() {
             )
             .setView(dialogContent(field))
             .setPositiveButton("Save") { _, _ ->
-                prefs().edit { putString(Prefs.VOCABULARY, field.input.text.toString().trim()) }
+                prefs().edit { putString(Prefs.VOCABULARY.key, field.input.text.toString().trim()) }
                 showScreen(keepPosition = true)
             }
             .setNegativeButton("Cancel", null)
@@ -184,7 +144,7 @@ class VocabularyActivity : SettingsScreen() {
         showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("Delete ${entry.term}?")
             .setPositiveButton("Delete") { _, _ ->
-                prefs().edit { putString(Prefs.VOCABULARY, Vocabulary.removeEntry(rawVocabulary(), index)) }
+                prefs().edit { putString(Prefs.VOCABULARY.key, Vocabulary.removeEntry(rawVocabulary(), index)) }
                 showScreen(keepPosition = true)
             }
             .setNegativeButton("Cancel", null)
