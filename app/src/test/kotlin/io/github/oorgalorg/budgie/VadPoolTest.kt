@@ -198,4 +198,32 @@ internal class VadPoolTest {
         }
         assertNotNull(checkedOut)
     }
+
+    // --- Review round 1 ---
+
+    @Test fun `a temporary load that fails is not remembered, and the kept detector is still handed out`() {
+        val loader = Loader()
+        val pool = VadPool(loader)
+        val kept = pool.checkout()!!
+        loader.next = { null }
+        assertNull("the temporary load failed", pool.checkout())
+        loader.next = null
+        pool.giveBack(kept)
+        assertSame("the kept one, free again", kept, pool.checkout())
+        assertEquals(2, loader.calls)
+        val temporary = pool.checkout()
+        assertNotNull("a new temporary load is tried", temporary)
+        assertEquals(3, loader.calls)
+        assertTrue(pool.loaded)
+    }
+
+    @Test fun `giving back the kept detector while it isn't checked out changes nothing`() {
+        val pool = VadPool(Loader())
+        val kept = pool.checkout()!!
+        pool.giveBack(kept)
+        pool.giveBack(kept)
+        assertSame(kept, pool.checkout())
+        // Still out: a second checkout gets a temporary one, not the kept one again.
+        assertNotSame(kept, pool.checkout())
+    }
 }

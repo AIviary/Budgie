@@ -537,4 +537,60 @@ internal class LiveSegmenterTest {
         assertEquals("안녕하세요 반갑습니다", LiveSegmenter.joinParts(listOf("안녕하세요", "반갑습니다")))
         assertEquals("我用 Budgie", LiveSegmenter.joinParts(listOf("我用", "Budgie")))
     }
+
+    // --- Review round 1 ---
+
+    @Test fun `a held short phrase waits 5 s for more speech (D1 b)`() {
+        assertEquals(5f, LiveSegmenter.LONE_PHRASE_PAUSE_S, 0f)
+    }
+
+    @Test fun `finish cancels a later part that is still queued when an earlier one failed`() {
+        val detector = FakeDetector()
+        detector.speechSegment(16_000..63_999)
+        val first = CompletableFuture<String?>()
+        val later = CompletableFuture<String?>()
+        detector.speechSegment(90_000..143_999)
+        val segmenter = LiveSegmenter(detector, decode = Decoder { if (it == 0) first else later })
+        // Both parts are queued during the recording, and both are still running at the stop.
+        segmenter.feedRange(0, 170_000)
+        val result = CompletableFuture<LiveSegmenter.Result>()
+        val finisher = Thread { result.complete(segmenter.finish()) }
+        finisher.start()
+        // finish is waiting for the first part when it fails.
+        Thread.sleep(100)
+        first.completeExceptionally(IllegalStateException("decoder broke"))
+        assertEquals(LiveSegmenter.Result.Failed, result.get(5, TimeUnit.SECONDS))
+        assertTrue("the part after the failed one is cancelled", later.isCancelled)
+    }
+
+    @Test fun `finish interrupted while it waits is Failed, with the interrupt flag set again`() {
+        val detector = FakeDetector()
+        detector.speechSegment(16_000..71_999)
+        val waiting = CompletableFuture<String?>()
+        val segmenter = LiveSegmenter(detector, decode = Decoder { waiting })
+        segmenter.feedRange(0, 96_000)
+        val (result, flagAfter) = within(5) {
+            Thread.currentThread().interrupt()
+            val result = segmenter.finish()
+            result to Thread.interrupted()
+        }
+        assertEquals(LiveSegmenter.Result.Failed, result)
+        assertTrue("the interrupt flag is set again", flagAfter)
+        assertTrue("the part nobody waits for is cancelled", waiting.isCancelled)
+    }
+
+    @Test fun `a part after a lone phrase starts after the lone part's last sample`() {
+        val detector = FakeDetector()
+        detector.speechSegment(16_000..31_999) // 1 s, goes out alone
+        val next = 32_000 + LONE + 20_000
+        detector.speechSegment(next..next + 55_999) // 3.5 s
+        val decoder = Decoder()
+        val segmenter = LiveSegmenter(detector, decode = decoder)
+        segmenter.feedRange(0, next + 80_000)
+        assertEquals(2, decoder.parts.size)
+        assertArrayEquals(enc(16_000 - PAD..31_999 + PAD), decoder.parts[0], 0f)
+        assertArrayEquals(enc(next - PAD..next + 55_999 + PAD), decoder.parts[1], 0f)
+        assertTrue(decoder.parts[1].first() > decoder.parts[0].last())
+        assertEquals(LiveSegmenter.Result.Text("part 1 part 2", 2), segmenter.finish())
+    }
 }

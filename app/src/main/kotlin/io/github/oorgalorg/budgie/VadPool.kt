@@ -38,8 +38,11 @@ internal class VadPool(private val load: () -> VoiceDetector?) {
                     free(current)
                 }
             }
-            val fresh = loadOne() ?: return null
-            if (kept == null) {
+            // Only a failed load of the kept detector is remembered: a temporary one that fails
+            // (memory is short while two are in use) says nothing about the next dictation.
+            val forKeeping = kept == null
+            val fresh = loadOne(rememberFailure = forKeeping) ?: return null
+            if (forKeeping) {
                 kept = fresh
                 keptInUse = true
             } else {
@@ -49,9 +52,14 @@ internal class VadPool(private val load: () -> VoiceDetector?) {
         }
     }
 
+    /**
+     * Callers give back exactly once per checkout: a second give-back after someone else checked
+     * the kept detector out again can't be told apart from theirs.
+     */
     fun giveBack(detector: VoiceDetector) {
         synchronized(lock) {
             if (detector === kept) {
+                if (!keptInUse) return // not checked out: a second give-back
                 keptInUse = false
                 return
             }
@@ -90,14 +98,14 @@ internal class VadPool(private val load: () -> VoiceDetector?) {
         }
     }
 
-    private fun loadOne(): VoiceDetector? {
+    private fun loadOne(rememberFailure: Boolean): VoiceDetector? {
         val detector = try {
             load()
         } catch (t: Throwable) {
             Log.e(TAG, "Loading the VAD failed", t)
             null
         }
-        if (detector == null) loadFailed.set(true)
+        if (detector == null && rememberFailure) loadFailed.set(true)
         return detector
     }
 
