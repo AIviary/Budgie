@@ -13,7 +13,9 @@ class BudgieApp : Application() {
     override fun onCreate() {
         super.onCreate()
         DynamicColors.applyToActivitiesIfAvailable(this)
-        // First: it tells a fresh install by its empty prefs, and migratePrefs below writes some.
+        // Restore allowed settings before the empty-prefs check of a fresh install.
+        SettingsBackup.applyRestoredIfLiveEmpty(this)
+        // First seed: it tells a fresh install by its empty prefs, and migratePrefs below writes some.
         val prefs = Prefs.of(this)
         prefs.seedInstallThreads()
         CleanupPrompts.migratePrefs(prefs)

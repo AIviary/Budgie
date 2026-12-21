@@ -32,7 +32,7 @@ OpenRouter forwards requests to the provider of the model you choose there, whic
 
 ## API keys
 
-If you use cloud features, your API keys are stored locally on your device in app storage and used to authenticate requests sent directly to those services. App storage is excluded from Android's cloud backup and device-to-device transfer, so keys, your vocabulary and other settings don't leave the phone that way. The API keys screen cannot be captured in screenshots or shown in the recent apps. A typed API key is never written to the saved screen state; other dialog drafts (prompt, vocabulary, server address, model ID) are kept in Android's saved instance state while the dialog is open.
+If you use cloud features, your API keys stay in app storage on the device. Budgie uses those keys only for requests that go directly to those services. Android backup can copy general settings, including vocabulary and custom cleanup prompts. The backup does not copy API keys, downloaded models, or the thread count. The API keys screen cannot appear in screenshots or in recent apps. A typed API key is never written to saved screen state. Other dialog drafts (prompt, vocabulary, server address, model ID) stay in Android saved instance state while the dialog is open.
 
 I do not operate a relay server for these requests.
 
