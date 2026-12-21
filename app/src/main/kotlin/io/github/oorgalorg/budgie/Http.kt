@@ -92,6 +92,12 @@ internal fun OkHttpClient.enqueueReply(
                 }
             } catch (e: IOException) {
                 guarded { failed(e) }; return
+            } catch (e: Throwable) {
+                // An Error here (out of memory while decoding up to 8 MB) would escape onResponse,
+                // and OkHttp rethrows it on its own thread, which ends the process with no answer.
+                // The fixed message carries no body text.
+                Log.w("Http", "Reply body could not be read: ${e.javaClass.name}")
+                guarded { failed(IOException(UNREADABLE_BODY)) }; return
             }
             guarded { received(reply.code, body, reply.headers) }
         }
@@ -150,6 +156,9 @@ internal fun OkHttpClient.forKeyOf(target: CloudTarget): OkHttpClient {
     if (style == AuthStyle.BEARER || (!followRedirects && !followSslRedirects)) return this
     return newBuilder().followRedirects(false).followSslRedirects(false).build()
 }
+
+/** The failure reported when reading a reply's body throws something other than an [IOException]. */
+internal const val UNREADABLE_BODY = "The response could not be read"
 
 /** What a failed request says: a call timeout reads "Timed out", anything else keeps OkHttp's message. */
 internal fun networkError(e: IOException): String =
