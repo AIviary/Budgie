@@ -1,0 +1,1 @@
+New: your settings now survive a reinstall or a move to a new phone through Android backup, including vocabulary and custom cleanup prompts. API keys and downloaded models are not backed up: enter the keys and download the models again, and the setup assistant runs once more. The thread count and CPU cluster come back only on the same phone model.
