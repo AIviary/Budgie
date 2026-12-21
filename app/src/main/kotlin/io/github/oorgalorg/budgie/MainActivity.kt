@@ -67,8 +67,8 @@ class MainActivity : SettingsScreen() {
             accRowSub = accRow.subtitle()
             addView(accRow)
             addView(navRow(
-                "Keep running", "Background and battery settings for ${BackgroundSettings.vendor().label}",
-                BackgroundSettingsActivity::class.java, R.drawable.ic_sym_battery_full,
+                "Keep running", "Background and battery settings for ${KeepRunningScreens.current().label}",
+                KeepRunningActivity::class.java, R.drawable.ic_sym_battery_full,
             ))
 
             // --- Transcription ---

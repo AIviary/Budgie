@@ -307,15 +307,15 @@ The table and every decision are pure Kotlin in `KeepRunning.kt`, with no Androi
   - `screens` are `package/class`, the class written in full (no leading `.`), newest first.
   - `extras` keep their order (`mapOf`).
 - `data class MakerEntry(val maker: Maker, val label: String, val names: Set<String>, val recentsLock: RecentsLock, val steps: List<KeepRunningStep>)`.
-- `sealed interface Candidate`, with:
-  - `data class Screen(val packageName: String, val className: String, val extras: Map<String, String>) : Candidate`;
-  - `data class Action(val action: String, val data: String?) : Candidate`.
+- `sealed interface OpenTarget`, with nested (tests prep: named `OpenTarget`, not `Candidate`, because `InsertDecision.kt` already declares a top-level `Candidate` in the same package):
+  - `data class Screen(val packageName: String, val className: String, val extras: Map<String, String>) : OpenTarget`;
+  - `data class Action(val action: String, val data: String?) : OpenTarget`.
 
 **`object KeepRunning`:**
 - `val TABLE: List<MakerEntry>`. Matching order as in "Makers, in matching order", `OTHER` last, one entry per `Maker`.
 - `fun entry(maker: Maker): MakerEntry`.
 - `fun detect(manufacturer: String, brand: String): Maker`. The rule in "Maker detection".
-- `fun candidates(step: KeepRunningStep, packageName: String): List<Candidate>`:
+- `fun candidates(step: KeepRunningStep, packageName: String): List<OpenTarget>` (tests prep: the element type renamed):
   - one `Screen` per screen string, split at its first `/`, with every extra resolved (`PACKAGE_NAME` → `packageName`, `APP_LABEL` → "Budgie");
   - then one `Action` per fallback: `APP_INFO` → `Action("android.settings.APPLICATION_DETAILS_SETTINGS", "package:<packageName>")`, `BATTERY_LIST` → `Action("android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS", null)`, `POWER_USAGE` → `Action("android.intent.action.POWER_USAGE_SUMMARY", null)`.
 - `fun status(source: StatusSource, allowlisted: () -> Boolean?, autostartMode: () -> Int?): StepStatus`:
@@ -395,8 +395,40 @@ For the pull request's test APK. In logcat (tag "Budgie"), `startFirst` logs whi
 - **Screens as `"package/class"` strings, one per line**, for example `"com.miui.securitycenter/com.miui.permcenter.autostart.AutoStartManagementActivity",`. That keeps every package and class byte-identical while the line has a new shape, so **no allowlist entry is needed**. Today each component is a `ComponentName("pkg", "cls")` call; the table must not use that shape.
 - **Fallback allowlist entry**, only if some screen line still counts after this: in `scripts/inherited_allowlist.txt`, `app/src/main/kotlin/io/github/oorgalorg/budgie/KeepRunning.kt<TAB>^\s*"[a-z][\w.]*/[\w.]+",\s*$`. It matches only a line that is one screen string, nothing else. The reason: the strings are the makers' activity names, data the app needs exactly, like the prefs file name. Add a comment saying so.
 - Kotlin inlines Android's `String` constants, but the pure file uses the literal action strings, so the JVM tests never touch `android.jar`.
-- `KeepRunningScreens.open` builds each intent from a `Candidate`: `Intent().setClassName(pkg, cls)` plus `putExtra` per extra, or `Intent(action)` with `Uri.parse(data)` when data is present. Then `addFlags(FLAG_ACTIVITY_NEW_TASK)`.
+- `KeepRunningScreens.open` builds each intent from an `OpenTarget` (tests prep: was `Candidate`): `Intent().setClassName(pkg, cls)` plus `putExtra` per extra, or `Intent(action)` with `Uri.parse(data)` when data is present. Then `addFlags(FLAG_ACTIVITY_NEW_TASK)`.
 - Check each file of this PR with the script before review: `KeepRunning.kt`, `KeepRunningScreens.kt`, `SystemScreens.kt`, `KeepRunningActivity.kt`, `SettingsScreen.kt` (the new function), and the two tests.
+
+## Implementation notes (tests prep)
+
+**Table data: written now.** `KeepRunning.kt` already holds the enums, the data classes, `OpenTarget`, `INTRO`, `OPEN_FAILED` and the whole `TABLE`, in the new shape: named arguments (`title = "…",`, `howTo = "…",`) and one `"package/class",` screen string per line. A script check confirmed the 20 screen strings are byte-identical to the old `ComponentName` values, and only the four listed drops (`ProtectActivity` ×2, `com.oppo.safe…`, `PermissionTopActivity`) are missing. `scripts/inherited_lines.py` on a throwaway commit counts 0 inherited lines in every new file, in both tests and in `SettingsScreen.kt`, so no allowlist entry is needed. Keep the table as it is. If you reformat it, keep each text on one line with its argument name, and each screen string alone on its line.
+
+**What the stubs leave (`TODO("PR 8")`):**
+- `KeepRunning`: `entry`, `detect`, `candidates`, `status`, `subtitle`, `recentsNote`, `closingNote`;
+- `KeepRunningScreens`: `current`, `status`, `open`;
+- `SystemScreens.kt`: `Activity.startFirst`;
+- `KeepRunningActivity.buildScreen` (PR 6's hook: the `onCreate` override is the base's);
+- `SettingsScreen.addKeepRunningSteps` (`protected fun LinearLayout.addKeepRunningSteps()`).
+
+Already done as callers: the manifest entry (`.KeepRunningActivity`, `exported="false"`); `MainActivity`'s row (`KeepRunningScreens.current().label`, `KeepRunningActivity::class.java`); `SetupWizardActivity`'s page (`text(KeepRunning.INTRO)`, `addKeepRunningSteps()`); `SettingsScreen`'s class KDoc. **Not done: `AccessibilityDisclosure`.** It is a PR 6 stub with `TODO("PR 6")` bodies and no start-or-toast helper yet, so nothing needed changing to compile. Whichever of PR 6 and PR 8 is implemented second makes `openSettings` and `openAppInfo` call `startFirst(listOf(intent), "<its failure text>")`, as "`startFirst` (§1.3)" says. If PR 6 lands first with a private helper, PR 8 removes it.
+
+**What the tests pin:**
+- the whole table, as text (`KeepRunningTableTest`). Names are compared sorted, because a set's order means nothing. Extras keep their order;
+- the table rules listed under "Tests (JVM)". The tests also check that every name is a lowercase `[a-z0-9]+` token (otherwise `detect` could never match it), that every maker but `OTHER` has names, and the how-to period rule (several sentences end with a period, one sentence doesn't);
+- `detect`: the description's cases, plus every name matched from the manufacturer and from the brand, upper-cased and joined to other tokens (`"Some Corp."`, `"<NAME>-Phone"`), separators other than spaces (`_`, `/`, `-`, a no-break space), and blank names (`" "`, `"-"`);
+- `candidates`: the exact lists for Xiaomi step 1 and step 2, Huawei and Honor step 2, Samsung step 2 and `OTHER`, and the general rule for every step. With package `io.github.oorgalorg.budgie.test`, `package_label` stays "Budgie" and app info gets `package:io.github.oorgalorg.budgie.test`;
+- `status`: each reading, the reader of another source fails the test if called, and the step's own reader is called exactly once;
+- `subtitle` under D1 (a), with a middle dot (U+00B7) and one space on each side: `"Done · " + howTo`;
+- the texts of `recentsNote`, `closingNote`, `INTRO` and `OPEN_FAILED`, exactly.
+
+Not JVM-tested (phone checklist): `KeepRunningScreens`, `startFirst`, `addKeepRunningSteps`, `KeepRunningActivity`.
+
+**The identical-line pitfall.** `git blame -w -M -C` credits any line whose text, ignoring whitespace, equals a line of the old code to the old commit, even in a new file. Lines to avoid writing as the old code had them:
+- `object BackgroundSettings {`, `enum class Status { DONE, TODO, UNKNOWN }`, and the `onCreate` override pair (`override fun onCreate(savedInstanceState: Bundle?) {` with `super.onCreate(savedInstanceState)`). Use `buildScreen`;
+- a bare title or how-to string as a positional argument (`"Allow Autostart",`);
+- `" +` pieces of the intro or the notes. Each text goes on one line;
+- `catch (_: ActivityNotFoundException) {`, `catch (_: SecurityException) {`, `activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))`, the reflective `"checkOpNoThrow", Int::class.javaPrimitiveType, …` line, `Process.myUid()` used as the old code did, and the `val row = settingsRow("${i + 1}. ${step.title}", "") { … }`, `val sub = row.subtitle()`, `onRefresh {` and `sub.visibility = View.VISIBLE` lines of the old `addBackgroundSteps`.
+
+Run the script on a throwaway commit before review, as in "Implementation notes".
 
 ## Docs
 

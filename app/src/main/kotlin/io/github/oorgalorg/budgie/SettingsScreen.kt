@@ -20,7 +20,7 @@ import com.google.android.material.textfield.TextInputLayout
  * shared base"). PR 6 (tests prep): every body that is `TODO("PR 6")` is the implementer's, with
  * the lifecycle overrides the description lists (edge-to-edge before `super.onCreate`, then
  * [buildScreen]; refresh on resume; dismiss dialogs and tree listeners on destroy; save and reopen
- * the tagged dialog). Kept as they were: [addBackgroundSteps] (PR 8's), [askAboutCustomKey]
+ * the tagged dialog). [addKeepRunningSteps] is PR 8's stub. Kept as they were: [askAboutCustomKey]
  * (PR 2's) and [requestLocalNetworkFor] (with its request code now named).
  */
 abstract class SettingsScreen protected constructor() : AppCompatActivity() {
@@ -104,31 +104,14 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
 
     protected fun geminiThinkingRow(): LinearLayout = TODO("PR 6")
 
-    // --- Kept: PR 8 rewrites it ---
+    // --- Keep running (PR 8) ---
 
     /**
-     * The settings this phone's maker needs so the service survives "clear all" and battery
-     * saving (see [BackgroundSettings]), numbered, with a ✓ where the state can be read.
+     * The detected maker's steps, numbered, each subtitle set on every refresh from its status;
+     * then the maker's recents note, if any, and the closing note (docs/specs/08-phone-makers.md).
+     * PR 8 (tests prep): the implementer's.
      */
-    protected fun LinearLayout.addBackgroundSteps() {
-        val vendor = BackgroundSettings.vendor()
-        BackgroundSettings.steps(vendor, packageName).forEachIndexed { i, step ->
-            val row = settingsRow("${i + 1}. ${step.title}", "") { BackgroundSettings.open(this@SettingsScreen, step) }
-            val sub = row.subtitle()
-            onRefresh {
-                sub.visibility = View.VISIBLE
-                sub.text = if (step.status(this@SettingsScreen) == BackgroundSettings.Status.DONE) "Done" else step.howTo
-            }
-            addView(row)
-        }
-        if (BackgroundSettings.hasRecentsLock(vendor)) {
-            addView(note(
-                "Also lock Budgie in the recent apps: open this screen, open the recent apps, then " +
-                    "long-press (or swipe down on) Budgie and tap the lock. \"Clear all\" then leaves it running."
-            ))
-        }
-        addView(note("Settings for ${vendor.label}. If a screen doesn't open, Budgie's app info opens instead."))
-    }
+    protected fun LinearLayout.addKeepRunningSteps(): Unit = TODO("PR 8")
 
     // --- Views and helpers ---
 
