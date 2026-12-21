@@ -21,10 +21,11 @@ internal object InputTypes {
     }
 
     /**
-     * False for `TYPE_NULL`: an editor that takes no text (a terminal), which Android also reports
-     * for windows without any field.
+     * False only for exactly `TYPE_NULL`: an editor that takes no text (a terminal), which Android
+     * also reports for windows without any field. Any other value takes text, even without an
+     * input class: Termux with "enforce char-based input" reports only a variation and a flag.
      */
-    fun acceptsText(inputType: Int): Boolean = inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_NULL
+    fun acceptsText(inputType: Int): Boolean = inputType != InputType.TYPE_NULL
 }
 
 /**
@@ -38,8 +39,8 @@ internal object InputTypes {
  * keyboard window ([imeVisible]) decides.
  */
 internal class TypingSignals {
-    /** True once the input-method callbacks are set up (Android 13+). */
-    var hooksActive = false
+    /** True once the input-method callbacks are set up (Android 13+). The insert thread reads it too. */
+    @Volatile var hooksActive = false
 
     /** Whether a keyboard window is on screen; asked only when [needsImeVisibility] says it matters. */
     var imeVisible = false
@@ -54,6 +55,15 @@ internal class TypingSignals {
 
     /** True while the field taking input is a password field. */
     val activeInputPassword: Boolean get() = input?.password == true
+
+    /**
+     * The app and password flag of the field taking input, read together from one value, for a
+     * thread other than the main one (the insert thread). (null, false) without input.
+     */
+    fun inputSnapshot(): Pair<String?, Boolean> {
+        val current = input
+        return current?.app to (current?.password == true)
+    }
 
     /** [password]: the caller knows the field is a password field whatever its input type says. */
     fun onStartInput(app: String?, inputType: Int, password: Boolean = false) {

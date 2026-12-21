@@ -37,8 +37,15 @@ internal data class FocusedInput(val app: String?, val inputType: Int, val passw
  * can't freeze the button. The thread starts on first use and stays until [close], so no thread is
  * created per dictation. Capture and insert share it and run in order, so an insert always sees
  * the capture made for its dictation.
+ *
+ * [typingInput] gives the input-method hooks' (app, password) at the moment it is called, or
+ * (null, false) without the hooks. It is read on the insert thread when a capture or insert runs,
+ * since that may be well after it was posted, behind an earlier insert to an app that hangs.
  */
-internal class TextInserter(private val service: AccessibilityService) {
+internal class TextInserter(
+    private val service: AccessibilityService,
+    private val typingInput: () -> Pair<String?, Boolean>,
+) {
 
     private val lock = Any()
     /** Guarded by [lock]. */
@@ -51,25 +58,27 @@ internal class TextInserter(private val service: AccessibilityService) {
 
     private val clipboard by lazy { service.getSystemService(ClipboardManager::class.java) }
 
-    /**
-     * Notes where a dictation starts. [typingApp] and [typingPassword] come from the input-method
-     * hooks at the tap (null and false without them); the field, and the app when the hooks don't
-     * know it, are asked on the insert thread.
-     */
+    /** Notes where a dictation starts: the app, the input-focused field and whether it is a password field. */
     @AnyThread
-    fun captureTarget(typingApp: String?, typingPassword: Boolean) {
-        post { capture(typingApp, typingPassword) }
+    fun captureTarget() {
+        post(::capture)
     }
 
     /**
-     * Inserts [text] and reports the result to [onDone] on the insert thread. [typingApp] and
-     * [typingPassword] are the hooks' state at delivery, as for [captureTarget]. Once closed, the
-     * insert is refused and reported as [InsertResult.FAILED] at once.
+     * Inserts [text] and reports the result to [onDone] on the insert thread, exactly once,
+     * whatever goes wrong there. Once closed, the insert is refused and reported as
+     * [InsertResult.FAILED] at once.
      */
     @AnyThread
-    fun insert(text: String, typingApp: String?, typingPassword: Boolean, onDone: (InsertResult) -> Unit) {
+    fun insert(text: String, onDone: (InsertResult) -> Unit) {
         val posted = post {
-            val result = insertNow(text, typingApp, typingPassword)
+            val result = try {
+                insertNow(text)
+            } catch (t: Throwable) {
+                // insertNow catches everything itself; this only keeps the report certain.
+                Log.e(TAG, "Insert failed", t)
+                InsertResult.FAILED
+            }
             onDone(result)
         }
         if (!posted) onDone(InsertResult.FAILED)
@@ -131,25 +140,27 @@ internal class TextInserter(private val service: AccessibilityService) {
 
     // --- On the insert thread ---
 
+    /**
+     * The password status is stored as soon as the field is found, before any other lookup, so a
+     * lookup that fails afterwards can't lose it. Without the hooks (Android 11–12) the typing
+     * state isn't used: the focus lookup that feeds it doesn't run while the button is busy, so
+     * at a retry it may be stale.
+     */
     @WorkerThread
-    private fun capture(typingApp: String?, typingPassword: Boolean) {
-        // Replaced before the lookups, so a lookup that throws leaves no field of the last dictation.
+    private fun capture() {
         releaseTarget()
+        val (typingApp, typingPassword) = typingInput()
         target = StartTarget(typingApp, null, typingPassword)
         val lookups = Lookups()
-        var field: Field? = null
         try {
-            field = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let(::Field)
+            val field = lookups.focusedField(keep = true)
+            // Before any other lookup. A field that was found but couldn't be read still counts.
+            val password = typingPassword || lookups.passwordSeen
+            target = StartTarget(typingApp, field, password)
             field?.let { logField("Capture", it) }
-            target = StartTarget(
-                app = typingApp ?: field?.app ?: lookups.activeWindowPackage(),
-                field = field,
-                password = typingPassword || field?.password == true,
-            )
-        } catch (e: Exception) {
-            Log.w(TAG, "Capture failed", e)
-            // Not kept: the target above still has no field.
-            field?.let { recycleNode(it.node) }
+            if (typingApp == null) target = StartTarget(field?.app ?: lookups.activeWindowPackage(), field, password)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Capture failed", t)
         } finally {
             lookups.free()
         }
@@ -173,29 +184,31 @@ internal class TextInserter(private val service: AccessibilityService) {
         }
     }
 
-    /** Steps 1–9 of the description. One focused-field lookup, reused by every step after it. */
+    /** Steps 1–9 of the description. Catches everything, so the result is always reported. */
     @WorkerThread
-    private fun insertNow(text: String, typingApp: String?, typingPassword: Boolean): InsertResult {
+    private fun insertNow(text: String): InsertResult {
         val start = target
         val lookups = Lookups()
+        var typingPassword = false
         val result = try {
+            val (typingApp, password) = typingInput()
+            typingPassword = password
             decide(text, start, typingApp, typingPassword, lookups)
-        } catch (e: Exception) {
-            Log.w(TAG, "Insert failed", e)
-            // Step 9: text near a password field is never copied.
+        } catch (t: Throwable) {
+            // Step 9, for anything but a failed lookup, which counts as "nothing found".
+            Log.w(TAG, "Insert failed", t)
             if (start.password || typingPassword || lookups.passwordSeen) {
                 InsertResult.PASSWORD
             } else {
                 try {
                     copy(text)
-                } catch (copyFailure: Exception) {
+                } catch (copyFailure: Throwable) {
                     Log.w(TAG, "Copy failed", copyFailure)
                 }
                 InsertResult.FAILED
             }
-        } finally {
-            lookups.free()
         }
+        lookups.free()
         Log.i(TAG, "Insert: $result")
         return result
     }
@@ -204,8 +217,9 @@ internal class TextInserter(private val service: AccessibilityService) {
     private fun decide(
         text: String, start: StartTarget<Field>, typingApp: String?, typingPassword: Boolean, lookups: Lookups,
     ): InsertResult {
+        // One focused-field lookup, reused by every step after it.
         val focused = lookups.focusedField()
-        focused?.let { logField("Insert", it) }
+        focused?.let { logField("Focused", it) }
         val app = typingApp ?: focused?.app ?: lookups.activeWindowPackage()
         val step = firstStep(start, InsertContext(app, focused, typingPassword || focused?.password == true))
         if (step is FirstStep.Stop) return stop(step.result, step.copy, text)
@@ -214,8 +228,9 @@ internal class TextInserter(private val service: AccessibilityService) {
         ) {
             return InsertResult.COMMITTED
         }
-        // The field found above is the only one when there is one; the windows are walked only without it.
+        // The windows are walked only when the lookup above found nothing.
         val candidates = if (focused != null) listOf(focused) else lookups.windowFields()
+        Log.i(TAG, "Insert: ${candidates.size} field(s) found")
         return when (val choice = chooseFields(start, candidates.map { it.candidate })) {
             is FieldChoice.Stop -> stop(choice.result, choice.copy, text)
             is FieldChoice.Fields -> write(text, choice.fields)
@@ -239,23 +254,22 @@ internal class TextInserter(private val service: AccessibilityService) {
         val method = service.inputMethod
         val editor = method?.takeIf { it.currentInputStarted }?.currentInputEditorInfo
         val connection = method?.currentInputConnection
-        if (editor == null || connection == null) {
-            false
-        } else if (!mayCommit(
-                sdkInt = Build.VERSION.SDK_INT,
-                editorApp = editor.packageName,
-                ownApp = service.packageName,
-                startApp = startApp,
-                acceptsText = InputTypes.acceptsText(editor.inputType),
-                editorPassword = InputTypes.isPassword(editor.inputType),
-                focusedFound = focusedFound,
-            )
-        ) {
-            false
-        } else {
-            connection.commitText(text, 1, null)
-            true
-        }
+        val allowed = editor != null && connection != null && mayCommit(
+            sdkInt = Build.VERSION.SDK_INT,
+            editorApp = editor.packageName,
+            ownApp = service.packageName,
+            startApp = startApp,
+            acceptsText = InputTypes.acceptsText(editor.inputType),
+            editorPassword = InputTypes.isPassword(editor.inputType),
+            focusedFound = focusedFound,
+        )
+        Log.i(
+            TAG,
+            "Keyboard commit: editor=${editor?.packageName} inputType=0x${Integer.toHexString(editor?.inputType ?: 0)} " +
+                "allowed=$allowed",
+        )
+        if (allowed) connection.commitText(text, 1, null)
+        allowed
     } catch (e: Exception) {
         Log.w(TAG, "Keyboard commit failed", e)
         false
@@ -297,30 +311,46 @@ internal class TextInserter(private val service: AccessibilityService) {
         val empty = isPlaceholderOrEmpty(before, hint, showingHint)
         val insertion = insertAtCaret(before, hint, showingHint, node.textSelectionStart, node.textSelectionEnd, text)
         val order = writeOrder(field.settable, fieldEmpty = empty, caretKnown = insertion != null)
-        if (order.first() != WriteStep.SET_TEXT || insertion == null) return SetText.SKIPPED
+        if (order.first() != WriteStep.SET_TEXT || insertion == null) {
+            Log.i(TAG, "Set text skipped (settable=${field.settable} empty=$empty caretKnown=${insertion != null}): ${field.shape}")
+            return SetText.SKIPPED
+        }
 
         val textArgs = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, insertion.text)
         }
-        if (!node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, textArgs)) return SetText.SKIPPED
-        val caretArgs = Bundle().apply {
-            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, insertion.caret)
-            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, insertion.caret)
+        val accepted = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, textArgs)
+        if (!accepted) {
+            Log.i(TAG, "Set text refused: ${field.shape}")
+            return SetText.SKIPPED
         }
-        node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, caretArgs)
-        if (!node.refresh()) return SetText.UNCONFIRMED
-        val after = node.text?.toString().orEmpty()
-        // A field that already held the same text would read back the same whether or not it took the write.
-        val confirmed = after.contains(text) && (empty || after != before)
-        return if (confirmed) SetText.CONFIRMED else SetText.UNCONFIRMED
+        // From here the field may hold the text: anything that fails is UNCONFIRMED, never a paste.
+        val matched = try {
+            val caretArgs = Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, insertion.caret)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, insertion.caret)
+            }
+            node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, caretArgs)
+            val after = if (node.refresh()) node.text?.toString() else null
+            setTextConfirmed(before, after, text, empty)
+        } catch (e: Exception) {
+            Log.w(TAG, "Set text read-back failed", e)
+            false
+        }
+        Log.i(TAG, "Set text accepted, read-back ${if (matched) "matched" else "did not match"}: ${field.shape}")
+        return if (matched) SetText.CONFIRMED else SetText.UNCONFIRMED
     }
 
     /** The standard paste first; a custom "Paste" action only if that failed. */
     @WorkerThread
     private fun paste(field: Field): Boolean {
-        if (field.node.performAction(AccessibilityNodeInfo.ACTION_PASTE)) return true
-        val custom = field.customPasteAction ?: return false
-        return field.node.performAction(custom)
+        val standard = field.node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        Log.i(TAG, "Paste (standard) ${if (standard) "accepted" else "refused"}: ${field.shape}")
+        if (standard) return true
+        val custom = field.customPaste ?: return false
+        val accepted = field.node.performAction(custom.id)
+        Log.i(TAG, "Paste (custom \"${custom.label}\", id ${custom.id}) ${if (accepted) "accepted" else "refused"}: ${field.shape}")
+        return accepted
     }
 
     /** Marked sensitive, so Android hides the text in its clipboard preview. */
@@ -332,39 +362,50 @@ internal class TextInserter(private val service: AccessibilityService) {
         if (manager != null) manager.setPrimaryClip(clip) else Log.w(TAG, "No clipboard service")
     }
 
-    /** Only the field's shape: never its text, which belongs to another app. */
     private fun logField(label: String, field: Field) {
-        val node = field.node
-        Log.d(
-            TAG,
-            "$label field: package=${field.app} class=${field.className} focused=${node.isFocused} " +
-                "editable=${field.editable} password=${field.password} textLength=${node.text?.length ?: 0} " +
-                "actions=${field.actionLabels}",
-        )
+        Log.i(TAG, "$label field: ${field.shape}")
     }
 
     /**
      * The nodes one capture or insert fetched, freed together at its end. The active window's
-     * root is fetched once, whether the app check or the window walk asks first.
+     * root is fetched once, whether the app check or the window walk asks first. A lookup that
+     * throws counts as "nothing found", so the steps after it still run.
      */
     private inner class Lookups {
         private val owned = ArrayList<AccessibilityNodeInfo>(4)
         private var activeRoot: AccessibilityNodeInfo? = null
         private var rootFetched = false
 
-        /** A password field was among the fields this insert looked at. */
+        /** A password field was among the fields this lookup set found. */
         var passwordSeen = false
             private set
 
         private fun own(node: AccessibilityNodeInfo) = node.also { owned += it }
 
-        private fun field(node: AccessibilityNodeInfo) = Field(own(node)).also { if (it.password) passwordSeen = true }
+        /** The node becomes a [Field]; [keep] leaves it to the caller to free (the captured field). */
+        private fun field(node: AccessibilityNodeInfo, keep: Boolean = false): Field? {
+            if (!keep) own(node)
+            return try {
+                // First, so reading the rest of the field can't lose it.
+                if (isPasswordNode(node)) passwordSeen = true
+                Field(node)
+            } catch (e: Exception) {
+                Log.w(TAG, "Reading a field failed", e)
+                if (keep) recycleNode(node)
+                null
+            }
+        }
 
         @WorkerThread
         fun activeRoot(): AccessibilityNodeInfo? {
             if (!rootFetched) {
                 rootFetched = true
-                activeRoot = service.rootInActiveWindow?.let(::own)
+                activeRoot = try {
+                    service.rootInActiveWindow?.let(::own)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Active window lookup failed", e)
+                    null
+                }
             }
             return activeRoot
         }
@@ -374,23 +415,40 @@ internal class TextInserter(private val service: AccessibilityService) {
 
         /** One lookup across all windows (flagRetrieveInteractiveWindows). */
         @WorkerThread
-        fun focusedField(): Field? = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let(::field)
+        fun focusedField(keep: Boolean = false): Field? {
+            val node = try {
+                service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            } catch (e: Exception) {
+                Log.w(TAG, "Focused field lookup failed", e)
+                null
+            } ?: return null
+            return field(node, keep)
+        }
 
         /**
          * The input-focused field of the active window and of each focused window. Only those: any
-         * other field could be an unrelated one, such as a search bar.
+         * other field could be an unrelated one, such as a search bar. A window whose lookup throws
+         * is skipped.
          */
         @WorkerThread
         fun windowFields(): List<Field> {
             val fields = ArrayList<Field>(2)
             val root = activeRoot()
-            root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { fields += field(it) }
-            for (window in service.windows) {
+            focusIn(root)?.let { fields += it }
+            val windows = try {
+                service.windows
+            } catch (e: Exception) {
+                Log.w(TAG, "Window list failed", e)
+                emptyList()
+            }
+            for (window in windows) {
                 try {
                     // The active window was asked already.
                     if (window.isFocused && (root == null || window.id != root.windowId)) {
-                        window.root?.let(::own)?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { fields += field(it) }
+                        focusIn(window.root?.let(::own))?.let { fields += it }
                     }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Window lookup failed", e)
                 } finally {
                     recycleWindow(window)
                 }
@@ -398,12 +456,33 @@ internal class TextInserter(private val service: AccessibilityService) {
             return fields
         }
 
+        private fun focusIn(root: AccessibilityNodeInfo?): Field? {
+            root ?: return null
+            val node = try {
+                root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            } catch (e: Exception) {
+                Log.w(TAG, "Window focus lookup failed", e)
+                null
+            } ?: return null
+            return field(node)
+        }
+
+        /** Never throws: the result must still be reported. */
         fun free() {
-            owned.forEach(::recycleNode)
+            for (node in owned) {
+                try {
+                    recycleNode(node)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Freeing a node failed", t)
+                }
+            }
             owned.clear()
             activeRoot = null
         }
     }
+
+    /** A custom action that pastes. */
+    private class CustomPaste(val id: Int, val label: String)
 
     /**
      * A field with what the insert needs read once. Equal when the nodes are: the same view in the
@@ -413,21 +492,24 @@ internal class TextInserter(private val service: AccessibilityService) {
         val app: String? = node.packageName?.toString()
         val className: String? = node.className?.toString()
         val editable: Boolean = node.isEditable
-        val password: Boolean = node.isPassword || InputTypes.isPassword(node.inputType)
+        val password: Boolean = isPasswordNode(node)
         /** Set-text can run on it. */
         val settable: Boolean = editable || isEditTextClass(className)
-        val customPasteAction: Int?
-        val actionLabels: List<String>
+        val customPaste: CustomPaste?
         val takesText: Boolean
+        /** Only the field's shape, for the log: never its text, which belongs to another app. */
+        val shape: String
 
         init {
             val actions = node.actionList
-            customPasteAction = actions.firstOrNull {
+            customPaste = actions.firstOrNull {
                 it.id != AccessibilityNodeInfo.ACTION_PASTE && isPasteLabel(it.label?.toString())
-            }?.id
-            actionLabels = actions.mapNotNull { it.label?.toString() }
+            }?.let { CustomPaste(it.id, it.label.toString()) }
             val standardPaste = actions.any { it.id == AccessibilityNodeInfo.ACTION_PASTE }
-            takesText = settable || isTerminalClass(className) || standardPaste || customPasteAction != null
+            takesText = settable || isTerminalClass(className) || standardPaste || customPaste != null
+            shape = "package=$app class=$className focused=${node.isFocused} editable=$editable " +
+                "password=$password textLength=${node.text?.length ?: 0} " +
+                "actions=${actions.mapNotNull { it.label?.toString() }}"
         }
 
         val candidate: Candidate<Field> get() = Candidate(this, app, password, takesText, editable)
@@ -436,6 +518,10 @@ internal class TextInserter(private val service: AccessibilityService) {
         override fun hashCode(): Int = node.hashCode()
     }
 }
+
+/** The field's accessibility password flag, or a password input type: some apps set only one. */
+private fun isPasswordNode(node: AccessibilityNodeInfo): Boolean =
+    node.isPassword || InputTypes.isPassword(node.inputType)
 
 /** Before Android 13 nodes come from a pool and must be given back once no longer used. */
 private fun recycleNode(node: AccessibilityNodeInfo) {

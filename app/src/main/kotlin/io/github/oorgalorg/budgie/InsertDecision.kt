@@ -89,15 +89,16 @@ internal sealed class FieldChoice<out F> {
 }
 
 /**
- * Step 6. Only the app and field where the dictation started get the text: another app's fields
- * are dropped, and so are fields other than the captured one (another chat in the same app).
- * A password field of the dictation's app stops the insert even when it isn't the captured field,
- * since it is a field focused now (step 2) and nothing may be copied while it has focus.
+ * Step 6. A password field among the candidates stops the insert first, whatever its app and
+ * whether or not it takes text: as in step 2, nothing is copied while one has focus. Then only the
+ * app and field where the dictation started get the text: another app's fields are dropped, and so
+ * are fields other than the captured one (another chat in the same app).
  */
 internal fun <F> chooseFields(start: StartTarget<F>, candidates: List<Candidate<F>>): FieldChoice<F> {
-    val sameApp = candidates.filter { start.app == null || it.app == null || it.app == start.app }
-    if (sameApp.any { it.password }) return FieldChoice.Stop(InsertResult.PASSWORD, copy = false)
-    val texty = sameApp.filter { it.takesText }.distinctBy { it.field }
+    if (candidates.any { it.password }) return FieldChoice.Stop(InsertResult.PASSWORD, copy = false)
+    val texty = candidates
+        .filter { it.takesText && (start.app == null || it.app == null || it.app == start.app) }
+        .distinctBy { it.field }
     val kept = if (start.field == null) texty else texty.filter { it.field == start.field }
     if (kept.isEmpty()) {
         return if (texty.isNotEmpty()) FieldChoice.Stop(InsertResult.FIELD_CHANGED, copy = true)
@@ -162,6 +163,14 @@ internal fun insertAtCaret(
     if (from < 0 || to > current.length) return null
     return Insertion(current.substring(0, from) + insert + current.substring(to), from + insert.length)
 }
+
+/**
+ * Step 7's read-back: the field holds the text, and a field that had text of its own changed. A
+ * field that already held the same words would otherwise read back the same whether or not it
+ * took the write. A missing read-back ([after] null) confirms nothing.
+ */
+internal fun setTextConfirmed(before: String?, after: String?, text: String, fieldEmpty: Boolean): Boolean =
+    after != null && after.contains(text) && (fieldEmpty || after != before)
 
 /**
  * What the user sees after an insert, as (text, milliseconds); null text shows nothing. The

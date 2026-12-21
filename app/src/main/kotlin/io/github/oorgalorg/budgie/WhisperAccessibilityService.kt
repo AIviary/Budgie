@@ -443,7 +443,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private var evaluatePosted = false
     private val evaluateVisibility = Runnable { evaluatePosted = false; updateOverlayVisibility() }
     /** Hides after [HIDE_GRACE_MS] if nothing brought the button back meanwhile. */
-    private val hideAfterGrace = Runnable { updateOverlayVisibility(graceOver = true) }
+    private val hideAfterGrace = Runnable { updateOverlayVisibility(graceOver = true, startLookup = false) }
 
     /** Coalesces a burst of events into one check on the next turn of the main loop. */
     private fun requestEvaluate() {
@@ -1297,7 +1297,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      * window is made untouchable, or it would swallow taps meant for the app below. Driven by
      * events, with no polling.
      */
-    private fun updateOverlayVisibility(graceOver: Boolean = false) {
+    private fun updateOverlayVisibility(graceOver: Boolean = false, startLookup: Boolean = true) {
         val view = overlayView ?: return
         val params = layoutParams ?: return
         val onlyWhileTyping = prefs().overlayKeyboardOnly()
@@ -1306,13 +1306,13 @@ class WhisperAccessibilityService : AccessibilityService() {
         // is an IPC: it is asked only when the button would show otherwise. Before 13 the typing
         // check asks the foreground app, so there the keyguard still goes first.
         val hooks = onlyWhileTyping && typing.hooksActive
-        val typingByHooks = hooks && !busy && isTyping()
+        val typingByHooks = hooks && !busy && isTyping(startLookup)
         val locked = !busy && (!hooks || typingByHooks) && isLocked()
         val show = shouldShowButton(
             onlyWhileTyping = onlyWhileTyping,
             busy = busy,
             locked = locked,
-            typing = if (hooks) typingByHooks && !locked else !busy && !locked && onlyWhileTyping && isTyping(),
+            typing = if (hooks) typingByHooks && !locked else !busy && !locked && onlyWhileTyping && isTyping(startLookup),
         )
         if (show) {
             handler.removeCallbacks(hideAfterGrace)
@@ -1330,8 +1330,13 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun isTyping(): Boolean {
-        if (!typing.hooksActive) requestLegacyFocus()
+    /**
+     * [startLookup]: before Android 13, whether this check asks for the focused field again.
+     * Events and the button's own checks do; the check a lookup's result triggers doesn't, or
+     * every changed result would cost one more lookup that only confirms it.
+     */
+    private fun isTyping(startLookup: Boolean = true): Boolean {
+        if (!typing.hooksActive && startLookup) requestLegacyFocus()
         if (typing.needsImeVisibility(packageName) && imeDirty) {
             imeDirty = false
             typing.imeVisible = queryImeVisible()
@@ -1361,7 +1366,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (destroyed || found == legacyFocus) return
         legacyFocus = found
         if (found == null) typing.onFinishInput() else typing.onStartInput(found.app, found.inputType, found.password)
-        requestEvaluate()
+        updateOverlayVisibility(startLookup = false)
     }
 
     private fun isLocked() = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
@@ -2536,22 +2541,19 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     // --- Where the text goes (docs/specs/01-text-insertion.md) ---
 
-    /** Owns the insert thread, the captured field and every accessibility call into the target app. */
-    private val inserter = TextInserter(this)
-
     /**
-     * Main thread, when a recording starts or a retry is tapped (the user taps where the text
-     * should go now). With the input-method hooks their state at the tap names the app and says
-     * whether its field is a password field. Without them (Android 11–12) the typing state comes
-     * from the last focus lookup, which stops during a dictation, so a retry would read an old
-     * one: the inserter asks for the focused field instead.
+     * Owns the insert thread, the captured field and every accessibility call into the target app.
+     * It reads the hooks' state (Android 13+) on the insert thread when a capture or insert runs,
+     * from one snapshot. Without the hooks the typing state comes from the last focus lookup,
+     * which stops while the button is busy, so the inserter asks for the focused field instead.
      */
+    private val inserter = TextInserter(this) {
+        if (typing.hooksActive) typing.inputSnapshot() else null to false
+    }
+
+    /** Main thread, when a recording starts or a retry is tapped (the user taps where the text should go now). */
     private fun captureTarget() {
-        val hooks = typing.hooksActive
-        inserter.captureTarget(
-            typingApp = if (hooks) typing.activeInputPackage else null,
-            typingPassword = hooks && typing.activeInputPassword,
-        )
+        inserter.captureTarget()
     }
 
     /**
@@ -2567,15 +2569,12 @@ class WhisperAccessibilityService : AccessibilityService() {
             if (!isSessionActive(sessionId)) return@runOnMain
             enter(Dictation.Inserting(sessionId), sessionId)
             if (dictation != Dictation.Inserting(sessionId)) {
-                Log.w(TAG, "Insert skipped: the dictation is $dictation")
+                // A failure already posted (Retry still holds the text) or the dictation finished:
+                // a second insert could double the text. Only the kind: the payload is the dictation.
+                Log.w(TAG, "Insert skipped: the dictation is ${dictation::class.simpleName}")
                 return@runOnMain
             }
-            val hooks = typing.hooksActive
-            inserter.insert(
-                text,
-                typingApp = if (hooks) typing.activeInputPackage else null,
-                typingPassword = hooks && typing.activeInputPassword,
-            ) { result ->
+            inserter.insert(text) { result ->
                 handler.post {
                     if (!destroyed) reportInsert(result, feedback)
                     finish(sessionId = sessionId)
