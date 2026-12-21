@@ -46,7 +46,7 @@ integration-test:
 	@$(MAKE) --no-print-directory $(SHERPA_LINUX_JNI)
 	set -o pipefail; SHERPA_JNI_DIR=$(abspath $(SHERPA_LINUX_JNI)) LD_LIBRARY_PATH=$(abspath $(SHERPA_LINUX_JNI)) \
 	BUDGIE_MODELS_DIR=$(abspath $(MODELS)) BUDGIE_TEST_WAV=$(abspath $(WAV)) \
-	$(if $(WAV_DE),BUDGIE_TEST_WAV_DE=$(abspath $(WAV_DE))) $(if $(DOWNLOAD),BUDGIE_TEST_DOWNLOAD=1) \
+	$(if $(WAV_DE),BUDGIE_TEST_WAV_DE=$(abspath $(WAV_DE))) $(if $(filter 1,$(DOWNLOAD)),BUDGIE_TEST_DOWNLOAD=1) \
 	./gradlew testDebugUnitTest --tests '*LocalTranscriberIntegrationTest*' --rerun -i | grep -E '^ *(Parakeet|Whisper|Moonshine|Trimmed)|BUILD|FAIL|Assertion'
 
 # Unpacked into a temporary folder and renamed when complete, so an interrupted run is repeated.

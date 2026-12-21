@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -20,7 +19,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.core.app.ActivityCompat
 import androidx.core.content.edit
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
-import io.github.oorgalorg.budgie.Prefs.modelName
 import io.github.oorgalorg.budgie.Prefs.useLocal
 import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
@@ -140,6 +138,8 @@ class SetupWizardActivity : SettingsScreen() {
             }
         })
         show(step)
+        // Finds downloads paused in an earlier run, once per opening, as the main screen does.
+        if (savedInstanceState == null) modelRows.pruneThenRefresh()
         // Only for the step that was on screen; a later visit shows the stored values.
         restoredAddress = null
         restoredAgree = null
@@ -380,7 +380,6 @@ class SetupWizardActivity : SettingsScreen() {
             setIconResource(R.drawable.ic_sym_download)
             iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
         }
-        // A LinearLayout is horizontal unless told otherwise.
         val widgets = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END }
         for (part in listOf(action, radio)) widgets.addView(part)
         val title = if (recommended) "${model.name} (recommended)" else model.name

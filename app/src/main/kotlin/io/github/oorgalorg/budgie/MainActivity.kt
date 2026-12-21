@@ -172,7 +172,7 @@ class MainActivity : SettingsScreen() {
         }
 
         // Once per opening of the screen, not again for every rotation.
-        if (savedInstanceState == null) Thread { ModelDownloader.pruneInstalled(applicationContext) }.start()
+        if (savedInstanceState == null) modelRows.pruneThenRefresh()
         // Not again after a rotation or when the system recreates the screen: that would ask for the
         // microphone twice, or start a second assistant on top of the first. On first run the
         // assistant asks for the microphone in its own step.
@@ -271,9 +271,10 @@ class MainActivity : SettingsScreen() {
     private fun buildModelRow(model: Model): View {
         // The row takes the taps; the radio only shows the choice.
         val radio = MaterialRadioButton(this).also { it.isClickable = false; it.isFocusable = false }
-        val action = rowIconButton(R.drawable.ic_sym_download)
+        // The download/cancel button stands out (tonal, its own colors); delete stays quiet.
+        val action = MaterialButton(this, null, MR.attr.materialIconButtonFilledTonalStyle)
+        action.setIconResource(R.drawable.ic_sym_download)
         val delete = rowIconButton(R.drawable.ic_sym_delete)
-        // A LinearLayout is horizontal unless told otherwise.
         val widgets = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END }
         for (part in listOf(action, delete, radio)) widgets.addView(part)
         // The binder sets the real tap; a listener here makes the row a clickable card.
@@ -283,7 +284,7 @@ class MainActivity : SettingsScreen() {
             visibility = View.GONE
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        row.textColumn().addView(bar, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { topMargin = dp(8) })
+        row.textColumn().addView(bar, LinearLayout.LayoutParams(LP_MATCH, dp(4)).apply { topMargin = dp(8) })
         modelRows.bind(model, ModelRowBinder.Views(row, row.subtitle(), bar, radio, action, delete))
         onRefresh { modelRows.update(model) }
         return row

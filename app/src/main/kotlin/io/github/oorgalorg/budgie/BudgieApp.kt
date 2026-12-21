@@ -29,6 +29,8 @@ class BudgieApp : Application() {
         // the update still gets one. Android skips the upload when nothing changed.
         prefs.registerOnSharedPreferenceChangeListener(backupListener)
         SettingsBackup.requestBackup(this)
+        // Unfinished downloads past their 7 days go even if the settings are never opened again.
+        Thread({ ModelDownloader.pruneInstalled(this) }, "Budgie:prune").start()
     }
 
     // A field: SharedPreferences holds its listeners weakly.

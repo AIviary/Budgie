@@ -76,7 +76,7 @@ sealed interface ResponsePlan {
     /** 200: the body is the whole file. Truncate the part, reset the counter, write from byte 0. */
     data object Restart : ResponsePlan
 
-    /** (tests prep) A range the fetch can't use: drop this response and ask again from 0 without `Range`. */
+    /** A range the fetch can't use: drop this response and ask again from 0 without `Range` (no retry wait). */
     data object Refetch : ResponsePlan
 
     /** 416 while the part already has every byte: go on to verifying it. */
@@ -144,7 +144,7 @@ class Sha256Counter {
 
 /**
  * The cancel and stop marks of one download, the cancel action of its current request, and the
- * waits between retries. Open so tests can record and skip the waits (tests prep).
+ * waits between retries. Open so a download can be given a control whose waits return at once.
  */
 open class DownloadControl {
     private val lock = ReentrantLock()
@@ -165,7 +165,7 @@ open class DownloadControl {
     /** True once a cancel or a stop came. */
     internal val isEnded: Boolean get() = cancelMark || stopMark != null
 
-    /** (tests prep) The current request's cancel action; called at once if the download is already cancelled or stopped. */
+    /** The current request's cancel action; called at once if the download is already cancelled or stopped. */
     fun register(cancelCall: () -> Unit) {
         val now = lock.withLock {
             if (isEnded) true else { request = cancelCall; false }
@@ -219,8 +219,9 @@ private const val FETCH_TAG = "ModelFetch"
 
 /**
  * Fetch one file into [dir] (as `<fileName>.part`, then `<fileName>`), resuming and retrying as
- * "Fetching one file" says. [onBytes] gets the bytes of this file on disk so far. Throws
- * [DownloadException] or [DownloadCancelledException].
+ * "Fetching one file" says. [onBytes] gets the bytes of this file on disk so far. With
+ * [checkFinished] (a download that continues one from earlier), a finished file is hashed once
+ * before it is trusted. Throws [DownloadException] or [DownloadCancelledException].
  */
 fun fetchFile(
     fetcher: RangeFetcher,
@@ -228,17 +229,32 @@ fun fetchFile(
     dir: File,
     counter: Sha256Counter,
     control: DownloadControl,
+    checkFinished: Boolean = false,
     onBytes: (bytesOfThisFile: Long) -> Unit,
 ) {
     val finished = File(dir, file.fileName)
     if (finished.isFile && finished.length() == file.size) {
-        // Renamed from its part only after its hash matched.
-        onBytes(file.size)
-        return
+        // This app renames a part only after its hash matched; an older version or another pinned commit may not have.
+        if (!checkFinished || matchesPin(finished, file, control)) {
+            onBytes(file.size)
+            return
+        }
+        Log.w(FETCH_TAG, "${file.fileName}: a finished file from earlier doesn't match its SHA-256")
     }
     finished.delete()
     if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Can't create ${dir.name}")
     OneFileFetch(fetcher, file, File(dir, file.fileName + ".part"), finished, counter, control, onBytes).run()
+}
+
+/** Whether [local] hashes to [file]'s pinned SHA-256; a stop or cancel while it reads ends the download. */
+private fun matchesPin(local: File, file: RemoteFile, control: DownloadControl): Boolean {
+    val hex = try {
+        Sha256Counter.primedFrom(local, file.size) { control.isEnded }.hex()
+    } catch (e: DownloadCancelledException) {
+        control.throwIfEnded()
+        throw e
+    }
+    return hex.equals(file.sha256, ignoreCase = true)
 }
 
 /** The state of [fetchFile] across its attempts. */
@@ -259,12 +275,16 @@ private class OneFileFetch(
     private var refetched = false
     private var fetchedAgainAfterMismatch = false
     private var failuresWithoutProgress = 0
-    private var writtenThisAttempt = 0L
+
+    /**
+     * The longest the part has been in this fetch. Progress is getting past it: a server that
+     * ignores `Range` restarts from 0 every time and must not keep the retries going forever.
+     */
+    private var furthest = part.length().coerceIn(0, size)
 
     fun run() {
         while (true) {
             control.throwIfEnded()
-            writtenThisAttempt = 0
             val failure = try {
                 if (attempt()) return
                 continue
@@ -272,9 +292,17 @@ private class OneFileFetch(
                 // A cancelled call fails with its own IOException: the marks say what it was.
                 control.throwIfEnded()
                 if (e is DownloadCancelledException) throw e
-                DownloadFailure.of(e).also { if (!RetryPolicy.retryable(it)) throw e as? DownloadException ?: DownloadException(it, e) }
+                val kind = DownloadFailure.of(e)
+                if (!RetryPolicy.retryable(kind)) {
+                    // Only this file's bytes are bad; the files verified before it stay.
+                    if (kind == DownloadFailure.Damaged) dropDamagedPart()
+                    throw e as? DownloadException ?: DownloadException(kind, e)
+                }
+                kind
             }
-            if (writtenThisAttempt >= RetryPolicy.PROGRESS_RESET_BYTES) failuresWithoutProgress = 0
+            val reached = part.length()
+            if (reached - furthest >= RetryPolicy.PROGRESS_RESET_BYTES) failuresWithoutProgress = 0
+            furthest = maxOf(furthest, reached)
             failuresWithoutProgress++
             val wait = RetryPolicy.delayMs(failuresWithoutProgress) ?: run {
                 Log.w(FETCH_TAG, "${file.fileName}: $failure, giving up after ${failuresWithoutProgress - 1} retries")
@@ -335,7 +363,12 @@ private class OneFileFetch(
             var counted = false
             while (true) {
                 control.throwIfEnded()
-                val n = body.read(buffer)
+                val n = try {
+                    body.read(buffer)
+                } catch (e: IOException) {
+                    // A body that breaks off (a reset HTTP/2 stream, say) resumes; run() still tells a cancel apart.
+                    throw DownloadException(DownloadFailure.ConnectionLost, e)
+                }
                 if (n < 0) break
                 if (n == 0) continue
                 if (length + n > size) {
@@ -346,7 +379,6 @@ private class OneFileFetch(
                 counter.update(buffer, 0, n)
                 if (!counted) { responsesInPart++; counted = true }
                 length += n
-                writtenThisAttempt += n
                 onBytes(length)
             }
         }
@@ -366,6 +398,15 @@ private class OneFileFetch(
         if (!resumed || fetchedAgainAfterMismatch) throw DownloadException(DownloadFailure.Damaged)
         fetchedAgainAfterMismatch = true
         return false
+    }
+
+    /** [dropPart] on the way out of a damaged fetch; a delete that fails leaves the part to the next try. */
+    private fun dropDamagedPart() {
+        try {
+            dropPart()
+        } catch (e: IOException) {
+            Log.w(FETCH_TAG, "${file.fileName}: ${e.message}")
+        }
     }
 
     private fun dropPart() {

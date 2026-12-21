@@ -213,6 +213,29 @@ internal class ModelInstallTest {
         assertTrue("the old folder is deleted", root.walk().none { it.name == "stale.bin" })
     }
 
+    @Test fun `the model folder is synced before its marker, and the models folder after the rename`() {
+        val folder = File(root, "files/model-downloads/$CTC/unpacked/$CTC").apply { mkdirs() }
+        File(folder, "model.int8.onnx").writeText("int8")
+        File(folder, "tokens.txt").writeText("tokens")
+        val synced = mutableListOf<Pair<File, Boolean>>()
+        installFolder(folder, CTC, target) { dir -> synced += dir to File(dir, INSTALLED_MARKER).exists() }
+        assertEquals("the folder without its marker yet, then files/models", listOf(folder to false, models to false), synced)
+        assertTrue(File(target, INSTALLED_MARKER).exists())
+    }
+
+    @Test fun `an old target that can't be moved aside fails the install and stays as it was`() {
+        target.mkdirs()
+        File(target, "stale.bin").writeText("old")
+        File(root, "files/model-trash").writeText("a file where the trash folder would go")
+        val staging = File(root, "files/model-downloads/$CTC/unpacked")
+        File(staging, CTC).mkdirs()
+        File(staging, "$CTC/model.int8.onnx").writeText("int8")
+        File(staging, "$CTC/tokens.txt").writeText("tokens")
+        val e = assertThrows(IOException::class.java) { installArchive(staging, CTC, target) }
+        assertEquals(DownloadFailure.InstallFailed, DownloadFailure.of(e))
+        assertEquals("nothing deleted in place", listOf("stale.bin"), target.list()!!.toList())
+    }
+
     // --- pruneUnusedFiles ---
 
     @Test fun `prune keeps only what the recognizer loads, and the marker`() = TestModels.withDir(

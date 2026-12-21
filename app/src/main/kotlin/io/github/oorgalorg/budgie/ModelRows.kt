@@ -205,6 +205,18 @@ internal class ModelRowBinder(
         show(bound, state)
     }
 
+    /**
+     * Cleans up model folders off the main thread, then refreshes the screen: the cleanup is what
+     * finds paused downloads from an earlier run, and the rows were drawn before it finished.
+     */
+    fun pruneThenRefresh() {
+        val app = screen.applicationContext
+        Thread({
+            ModelDownloader.pruneInstalled(app)
+            screen.runOnUiThread { if (!screen.isDestroyed) screen.refresh() }
+        }, "Budgie:prune").start()
+    }
+
     /** Start listening to download events (the host's onResume). */
     fun resume() {
         if (listening) return
@@ -232,8 +244,14 @@ internal class ModelRowBinder(
             bound.shown = shown.copy(progress = progress, subtitle = subtitle)
             return
         }
-        update(model)
-        // The downloader may have selected it.
+        val ended = state == DownloadState.Done || state is DownloadState.Error || state == DownloadState.Cancelled
+        if (!ended) {
+            update(model)
+            return
+        }
+        // An end can move the selection or the pending one, which other rows' radios show.
+        rows.values.forEach { update(it.model) }
+        // A model was installed and maybe selected: the rest of the screen depends on that.
         if (state == DownloadState.Done) screen.refresh()
     }
 

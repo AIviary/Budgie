@@ -56,13 +56,13 @@ The golden file under Tests pins every value. **Source shape:** the new catalog 
 
 `DownloadService.start(ctx, model, select: Boolean): StartResult` is the only way a screen starts one. In order:
 
-1. **Space check (§4.2, new).** `required = requiredBytes(model, presentBytes)` against `filesDir.usableSpace` (a `statfs`, fast enough for the main thread). `presentBytes` counts what a kept partial download already holds (D1). Too little space: nothing is reserved, the pending selection is left alone, the model's last error becomes the `NoSpace` message, listeners get `Error(message)`, a toast shows it, and the result is `NO_SPACE`.
+1. **Space check (§4.2, new).** (review round 1) A model that is already downloading skips this step and goes to step 2, which gives `ALREADY_RUNNING`: an error on a row that is still downloading would be wrong (departure from the first draft, which checked space first). `required = requiredBytes(model, presentBytes)` against `filesDir.usableSpace` (a `statfs`, fast enough for the main thread). `presentBytes` counts what a kept partial download already holds (D1). Too little space: nothing is reserved, the pending selection is left alone, the model's last error becomes the `NoSpace` message, listeners get `Error(message)`, a toast shows it, and the result is `NO_SPACE`.
 2. **Reserve.** If the model is already downloading, the result is `ALREADY_RUNNING` (and, with `select`, step 3 still runs: picking a downloading model again still asks for it). Otherwise the model enters the running set as `Downloading(0f)` at once, so the row shows the download before the service starts and a second tap can't start a second download. Its last error is cleared.
 3. **Select when done.** With `select`, `selectWhenDone(model)` runs here, before the service starts, so a refused start can take it back (§4.1).
-4. **Start the service** with `startForegroundService`. If Android refuses (it throws): `refuseStart(model, CantStart)` (below), a toast "Downloads can't start right now. Try again later.", result `REFUSED`.
+4. **Start the service** with `startForegroundService`. If Android refuses (it throws): `refuseStart(model, CantStart)` (below), a long toast "Downloads can't start right now. Try again later." (review round 1), result `REFUSED`.
 5. Otherwise `STARTED`.
 
-**`refuseStart(model, failure)` (§4.1, §6.6, new).** Under the registry lock: the model's reservation is dropped only if its download thread hasn't started; the pending selection is cleared if it names this model; the last error becomes the failure's message. Then listeners get `Error(message)`. Downloads that were already running are not touched. (tests prep) If the model's own download thread already runs, `refuseStart` does nothing at all for it: no error, no event, the selection stays (a refused second start of a running model must not show an error on a row that is still downloading).
+**`refuseStart(model, failure)` (§4.1, §6.6, new).** Under the registry lock: the model's reservation is dropped only if its download thread hasn't started; the pending selection is cleared if it names this model; the last error becomes the failure's message. Then listeners get `Error(message)`. Downloads that were already running are not touched. (review round 1) A reservation the user already cancelled with ✕ ends as `Cancelled` instead: no last error, listeners get `Cancelled`. If the model's own download thread already runs, `refuseStart` does nothing at all for it: no error, no event, the selection stays (a refused second start of a running model must not show an error on a row that is still downloading).
 
 ### The service (`DownloadService`)
 
@@ -72,16 +72,16 @@ A foreground service of type `dataSync` that keeps the process alive while downl
 - **`onStartCommand(intent)`:**
   - The **Cancel action** (`io.github.oorgalorg.budgie.CANCEL_DOWNLOADS`, sent only by the notification): `cancelAll()`; if nothing is running any more and `stopSelfResult(startId)`, remove the notification. `START_NOT_STICKY`.
   - Otherwise renew the wake lock, find the catalog model named by the `archive` extra, and call `startForeground(1, notification, FOREGROUND_SERVICE_TYPE_DATA_SYNC)` with the current summary (or "Downloading <name>", indeterminate).
-  - **If `startForeground` throws** (Android 15+'s `ForegroundServiceStartNotAllowedException` once the day's `dataSync` time is used up; uncaught it would end the process and the accessibility service with it): `cancelRefusedForegroundStart(model)` (= `refuseStart(model, CantStart)`, only this start's model), the same toast, then `stopSelf(startId)` if nothing is running. `START_NOT_STICKY`. See §4.10.
+  - **If `startForeground` throws** (review round 1): the caller of `start` already got `STARTED`; only `startForegroundService` throwing gives `REFUSED`. (Android 15+'s `ForegroundServiceStartNotAllowedException` once the day's `dataSync` time is used up; uncaught it would end the process and the accessibility service with it): `cancelRefusedForegroundStart(model)` (= `refuseStart(model, CantStart)`, only this start's model), the same toast, then `stopSelf(startId)` if nothing is running. `START_NOT_STICKY`. See §4.10.
   - Otherwise `ModelDownloader.download(env, model)`; with no model and nothing running, stop as above.
   - Always `START_NOT_STICKY`: a killed download is not restarted by Android.
-- **`onTimeout(startId, fgsType)`** (Android 15+, the daily `dataSync` limit): `stopAll(TimeLimit)`, remove the notification, `stopSelf()`. With D1 (b), the partial data is kept and the rows say "Tap to continue later"; with (a), this is `cancelAll()` as today.
+- **`onTimeout(startId, fgsType)`** (Android 15+, the daily `dataSync` limit): set `stopping` (review round 1), `stopAll(TimeLimit)`, remove the notification, `stopSelf()`. While `stopping`, events don't post the notification again: the service is no longer in the foreground, so `stopForeground` wouldn't remove it. A successful `startForeground` clears `stopping`. With D1 (b), the partial data is kept and the rows say "Tap to continue later"; with (a), this is `cancelAll()` as today.
 - **The listener** (called on the main thread):
-  - toasts: `Done` → "<name> ready"; `Error` → "<name>: <message>"; `Cancelled` → "<name>: download cancelled". None for progress.
+  - toasts: `Done` → "<name> ready"; `Error` → "<name>: <message>"; `Cancelled` → "<name>: download cancelled". None for progress. (review round 1) `Error` and `Cancelled` are toasted only for downloads this service started (`onStartCommand` handed them to `download`): a refused start or a `NoSpace` before the service started was already toasted by `start`, and a second toast would repeat it (departure from the first draft).
   - `Done` and the model is the selected one (`model_name`): `WhisperAccessibilityService.instance?.reloadModel()`, so a model downloaded to be used loads now, not at the next service start.
   - renews the wake lock if the last renewal is more than 60 s old;
-  - computes `summarizeDownloads(activeDownloads())`; posts it only when it differs from the last one posted (new: today every event posts); with none left, `stopSelfResult(lastStartId)` and remove the notification.
-- **`onDestroy`:** unregister, drop pending main-thread work, release the wake lock.
+  - computes `summarizeDownloads(activeDownloads())`; posts it only when it differs from the last one posted (new: today every event posts) and not while `stopping`; with none left, `stopSelfResult(lastStartId)`, remove the notification, and cancel notification ID 1 too (review round 1).
+- **`onDestroy`:** unregister, cancel notification ID 1 (review round 1), drop pending main-thread work, release the wake lock.
 - **The notification** (ID 1, which no other notification uses): small icon `stat_sys_download`, the summary's title, text "N%" or "" when indeterminate, a progress bar, ongoing, alert once. Tapping it opens `MainActivity` (`PendingIntent` request code 0, immutable). Its "Cancel" action sends the Cancel intent to the service (request code 1, immutable).
 
 **`summarizeDownloads(active, catalog = MODEL_CATALOG): DownloadNotification?`**, unchanged:
@@ -92,9 +92,10 @@ A foreground service of type `dataSync` that keeps the process alive while downl
 
 ### The download (one thread per model)
 
-`ModelDownloader.download(env, model): Boolean` runs on the main thread (from `onStartCommand`) and returns false if that model's thread is already running. A cancel that came before the thread started is honoured here: the reservation goes, the pending selection for it is taken, listeners get `Cancelled`, and no thread starts. Otherwise it starts a thread named `Budgie:download` that:
+`ModelDownloader.download(env, model): Boolean` runs on the main thread (from `onStartCommand`) and returns false if that model's thread is already running. (review round 1) It also returns false, and starts nothing, when the model has no reservation: a late `onStartCommand` for a reservation that was dropped (refused, stopped) must not start a download. If `Thread.start` throws, the reservation and the model's pending selection go, the last error becomes the `CantStart` message and listeners get `Error`: the row never stays at "Downloading 0%". A cancel that came before the thread started is honoured here: the reservation goes, the pending selection for it is taken, listeners get `Cancelled`, and no thread starts. Otherwise it starts a thread named `Budgie:download` that:
 
-1. **Checks space again**, as in step 1 of "Starting a download" (the staging folder may have changed since).
+1. **Checks space again**, as in step 1 of "Starting a download" (the staging folder may have changed since). (review round 1) This check comes before the staging root is created, so a refusal leaves no empty folder. Then the staging root is created if needed and its modification time is set to now: the 7 days a paused download is kept count from its last attempt, also one that wrote nothing.
+   - (review round 1) When the staging root already held data (a download continuing an earlier one), each finished file is hashed once before it is trusted (`fetchFile(checkFinished = true)`); one that doesn't match its pin is deleted and fetched again. A finished file of an older app version may have been written without syncing, or a new catalog commit may pin another file of the same size. Without earlier data nothing is hashed twice.
 2. **Fetches each file of `model.downloads`, in order,** into the staging folder (layout below), resuming where possible ("Fetching one file").
 3. **Archive models: extracts** the archive into `unpacked/` ("Extracting"), reporting `Extracting` first.
 4. **Installs** ("Installing").
@@ -124,9 +125,13 @@ For one `RemoteFile` with a `.part` file and a `Sha256Counter`:
    - **Match:** rename `<name>.part` to `<name>`.
    - **Mismatch:** delete the part. If its bytes came from more than one response (a resume, or a part from an earlier attempt), start once more from 0: a resumed file can carry bytes the phone lost in a power cut. Otherwise, or a second time, the failure is **damaged**.
 
+**Read errors** (review round 1). An `IOException` thrown while the body is read is `ConnectionLost` and resumes (a reset HTTP/2 stream surfaces this way); a cancel or stop is still told apart first by the marks.
+
+**Damaged** (review round 1). A failure of kind `Damaged` (a hash mismatch, a 200 of the wrong length, a body past the size, a second unusable range) deletes only this file's part, and the files verified before it stay in the staging root.
+
 **Retries within a download.** A retryable failure (`ConnectionLost`, `Offline`, `Http` 408, 429 or 5xx) is retried with the same counter and part, so it resumes with `Range`:
 - waits of 2 s, 5 s and 15 s before the 1st, 2nd and 3rd retry without progress; after that the failure ends the download;
-- an attempt that wrote at least 1 MiB resets the count, so a long download on a flaky connection keeps going; (tests prep) the failure that ends such an attempt then counts as the 1st retry (a 2 s wait), so cuts after 100 B, 100 B, 1 MiB + 50 kB and 100 B wait 2 s, 5 s, 2 s, 5 s;
+- an attempt that got the part at least 1 MiB past the furthest it reached earlier in this fetch resets the count, so a long download on a flaky connection keeps going; the failure that ends such an attempt then counts as the 1st retry (a 2 s wait), so cuts after 100 B, 100 B, 1 MiB + 50 kB and 100 B wait 2 s, 5 s, 2 s, 5 s. (review round 1) Progress used to be "wrote 1 MiB in this attempt"; a server or proxy that ignores `Range` restarts from 0 each time and wrote more than 1 MiB on every attempt, so the retries never ended. Now restarts that never get further than before run out after 2, 5 and 15 s;
 - a cancel or stop ends a wait at once.
 
 Damaged, `Http` 4xx other than 408 and 429, disk full and install failures are not retried.
@@ -140,7 +145,7 @@ Damaged, `Http` 4xx other than 408 and 429, disk full and install failures are n
 - **Path traversal:** every entry's canonical path must be `outDir`'s canonical path or start with it plus a separator; anything else throws `IllegalArgumentException` and nothing more is written. A sibling folder with the same prefix (`out-evil`) is outside.
 - **Directories** are created. **Regular files** are written in 64 KiB chunks, with `checkCancelled()` before each entry and before each chunk (§4.8: a large entry no longer runs to its end after a cancel), and synced before they are closed.
 - **Links and special entries** (symbolic and hard links, character and block devices, FIFOs, anything that isn't a directory or a regular file) are **skipped** (tests prep: decide by the entry's type flag, `LF_NORMAL` or `LF_OLDNORM`; commons-compress's `isFile()` is also true for a FIFO or a device): nothing is written for them, and the entry's name is logged (§4.8). Today they become empty files. If a skipped entry was a file the model needs, the install fails with "no usable model".
-- bz2 or tar format errors are failures of kind damaged.
+- bz2 or tar format errors are failures of kind damaged. (review round 1) The download then deletes the archive and `unpacked/` (they are what is damaged); a cancel or stop during extraction doesn't.
 
 ### Installing
 
@@ -148,8 +153,8 @@ Damaged, `Http` 4xx other than 408 and 429, disk full and install failures are n
 1. The model folder is `staging/<archive>` if that is a folder, else `staging` itself (archive models); the staging root (loose files).
 2. It must hold a model Budgie can load (`LocalTranscriber.hasModelFiles`); otherwise `IOException("Archive contains no usable model")`, failure kind install failed, and `target` is not touched.
 3. `pruneUnusedFiles(folder)`: delete everything the recognizer doesn't load (full-precision copies, test recordings), keeping the marker. Files are compared by canonical path. Whisper Base shrinks from 433 MB to 161 MB this way.
-4. Every file in it is already synced (fetch and extraction sync each one). The marker `.installed` is written and synced (§4.7).
-5. **Move into place:** if `target` exists (a broken older folder), it is first renamed into the trash folder; then the folder is renamed to `target`. A failed rename is the failure install failed. After the rename, the `files/models/` directory is synced (best effort, through `android.system.Os`; an error is ignored).
+4. Every file in it is already synced (fetch and extraction sync each one). (review round 1) The folder itself is synced (`syncDirectory(folder)`), so the files' names are on disk before the marker. The marker `.installed` is written and synced (§4.7). By POSIX, a marker on disk then means its files are too.
+5. **Move into place:** if `target` exists (a broken older folder), it is first renamed into the trash folder; (review round 1) if that rename fails, the install fails as install failed and the old folder stays as it was (no delete in place). Then the folder is renamed to `target`. A failed rename is the failure install failed. After the rename, the `files/models/` directory is synced (best effort, through `android.system.Os`; an error is ignored).
 6. The old target in the trash is deleted after the move, outside any lock.
 
 So `files/models/<archive>` is either absent or complete with its marker, also after a power cut.
@@ -161,10 +166,16 @@ In **one** block under the registry lock (§4.5):
 - the result is fixed: `Done`; `Cancelled` if a cancel mark was set (a cancelled OkHttp call fails with its own `IOException`, which must still count as a cancel); else `Error(message)` with the failure's message, which also becomes the model's last error;
 - the pending selection is taken if it names this model.
 
-Then, outside the lock:
-- **Files.** Done: the staging root is gone with the install. Cancelled: the staging root is moved to the trash and deleted. Error or stop: with D1 (b) the staging root stays (the `.part` files and finished files) unless the failure is `Damaged` or `InstallFailed`, and the model's paused fraction is recorded; this is the `kept` flag of its message. With (a), and for those two failures, it is deleted like a cancel.
+(review round 1) Also in that block: the paused fraction is recorded or cleared, and a staging root that isn't kept is renamed into the trash (in place, under the lock, only if that rename fails).
+
+Then, outside the lock, in this order (review round 1):
 - **Selection.** Done and the pending selection was this model: `model_name` is written before any listener hears of it, so every listener sees the new selection.
 - **Events:** listeners get the result.
+- **Files,** last: the trashed folder is deleted. A recursive delete can take a while; before, the row still showed "Downloading" meanwhile and the service could stop before `Done` arrived, losing the reload and the toast.
+
+**Which files stay** (review round 1). Done: the staging root is gone with the install. Cancelled: the staging root is trashed. Error or stop: with D1 (b) the staging root stays when it holds data of the model (`presentBytes > 0`), also after `Damaged` (the damaged part already deleted itself; the verified files stay); `InstallFailed`, and a staging root that holds nothing (a failure before any byte), are trashed. The `kept` flag of the message is "the staging root stays". With (a) it is deleted like a cancel.
+
+**When the end itself throws** (review round 1) (an `OutOfMemoryError`, say): the minimal end still happens: the model leaves the running set, the pending selection is taken (if the result wasn't fixed yet, it becomes `Error(Unknown)`, which is also the last error), and the result is posted unless it already was.
 
 A tap on "retry" in the window between the end and the events can no longer have its `selectWhenDone` consumed by the old thread: the old thread took the selection before the new reservation could be made.
 
@@ -172,9 +183,9 @@ A tap on "retry" in the window between the end and the events can no longer have
 
 - **`cancel(model)`** (main thread, from a row's ✕ or the notification): only for a model in the running set. Marks it cancelled under the lock, then cancels its OkHttp call and wakes a retry wait outside the lock. The thread ends with `Cancelled` and leaves nothing on disk. A reservation whose thread hasn't started is ended by `download` (above).
 - **`cancelAll()`**: `cancel` for every running model.
-- **`stopAll(failure)`** (new, `onTimeout`): like `cancelAll`, but each ends with `Error(failure message)`, and with D1 (b) keeps its data.
+- **`stopAll(failure)`** (new, `onTimeout`): like `cancelAll`, but each ends with `Error(failure message)`, and with D1 (b) keeps its data. (review round 1) A reservation whose thread never started is ended with `refuseStart(model, failure)`: it leaves the running set, its pending selection goes, and it gets `Error` (or `Cancelled` if ✕ came first). Without this it would wait for a service start that won't come (departure from the first draft, which only stopped running threads).
 - **`cancelReservation(model)`**: drops a reservation whose thread hasn't started; nothing once it runs.
-- (tests prep) **`discardPartial(model)`**: the row's `PARTIAL` delete. Refused (nothing happens) while the model is in the running set; otherwise the staging root is renamed into the trash under the lock and deleted outside it, and the model's paused fraction and last error are cleared.
+- **`discardPartial(model)`**: the row's `PARTIAL` delete. Refused (nothing happens) while the model is in the running set; otherwise the staging root is renamed into the trash under the lock and deleted outside it, and the model's paused fraction and last error are cleared.
 - **Refused start:** `refuseStart` above.
 
 ### Deleting a model (§4.6)
@@ -183,20 +194,20 @@ A tap on "retry" in the window between the end and the events can no longer have
 - Refused (false) while the model is in the running set.
 - Under the lock: rename `files/models/<archive>` to `files/model-trash/<archive>-<unique>`. The model is gone from `availableModels`, `isInstalled` and the service's next load at that instant, and a dictation can't load half of it.
 - Outside the lock: delete the trash entry.
-- If the rename fails, the marker is deleted first and then the folder in place, so a delete cut short never leaves a folder that still counts as installed by its marker.
+- If the rename fails, the marker is deleted first and then the folder in place, so a delete cut short never leaves a folder that still counts as installed by its marker. (review round 1) That in-place delete happens under the registry lock, right after the check that the model isn't running, so no download of it can start and lose its files meanwhile. The same holds for every other fallback delete (the end of a download, `discardPartial`, the cleanup).
 - True when the folder is gone (also when it wasn't there).
 
 A model in memory keeps working: sherpa-onnx has read its files at load.
 
 ### Cleaning up (`pruneInstalled`, a background thread)
 
-`MainActivity` starts it once per opening of the screen (not after a rotation). It is cheap when there is nothing to do:
-1. **Installed catalog models** not in the running set: `pruneUnusedFiles` (installs from before pruning existed). An installed folder without the marker whose files are detectable (an install older than the marker) gets the marker, synced (new), so `isInstalled` is one file check from then on.
-2. **Leftovers** in `files/model-downloads/`: for each folder, under the lock, check that its model isn't in the running set and, unless D1 (b) keeps it, rename it into the trash. With D1 (b), a folder is kept when it belongs to a catalog model that isn't installed and its newest file is less than 7 days old; its paused fraction is recorded for the rows. Anything else is trashed. (tests prep) "Newest file" is the newest modification time of the folder and everything in it; exactly 7 days (`PARTIAL_KEEP_MS`) is trashed. A running model's folder is kept whatever its age, also without D1 (b).
+`MainActivity` starts it once per opening of the screen (not after a rotation). (review round 1) So do `SetupWizardActivity`, and `BudgieApp` once at process start, so the 7 days hold even when the settings are never opened. Both screens refresh their rows on the main thread once it is done (if the screen isn't destroyed): it is what finds paused downloads from an earlier run, and the rows were drawn before. Each step below is caught on its own, so one that fails doesn't skip the rest. It is cheap when there is nothing to do:
+1. **Installed catalog models** not in the running set: `pruneUnusedFiles` (installs from before pruning existed). An installed folder without the marker whose files are detectable (an install older than the marker) gets the marker, synced (new), so `isInstalled` is one file check from then on. (review round 1) The check and the marker write happen under the registry lock (a tiny file), so a `delete` can't take the folder in between.
+2. **Leftovers** in `files/model-downloads/`: for each folder, under the lock, check that its model isn't in the running set and, unless D1 (b) keeps it, rename it into the trash. (review round 1) The whole decision (does the folder still exist, is the model installed, its age and its fraction) is made under the lock from what is on disk then, so a download that ended a moment ago can't leave a stale paused value. With D1 (b), a folder is kept when it belongs to a catalog model that isn't installed and its newest file is less than 7 days old; its paused fraction is recorded for the rows. Anything else is trashed. "Newest file" is the newest modification time of the folder and everything in it, which each download attempt sets on the folder (review round 1); exactly 7 days (`PARTIAL_KEEP_MS`) is trashed. A running model's folder is kept whatever its age, also without D1 (b).
 3. **Old archive location:** `cacheDir/*.tar.bz2` left by earlier versions are deleted.
 4. **The trash** (`files/model-trash/`) is emptied, outside the lock (§4.4).
 
-No file is deleted while the registry lock is held; the lock covers only the check and a rename, which take microseconds.
+No file is deleted while the registry lock is held, except the rare in-place fallback (review round 1); the lock covers the check, a few file checks and a rename.
 
 ### Events
 
@@ -206,7 +217,7 @@ No file is deleted while the registry lock is held; the lock covers only the che
 - **Thread (new):** listeners are called on the main thread, through `ModelDownloader.callbackExecutor` (the main looper in the app, a direct executor in tests). Today they are called on the download thread, and each listener posts to the main thread itself.
 - **Order:** a model's events arrive in the order they happened.
 - **Coalescing (§6.7, new):** a progress event is posted only if none is already waiting for that model; when it runs, it reads the model's latest progress. So a busy main thread gets one progress update per model, never a queue of them. A progress event that runs after the model left `Downloading` is dropped. State changes (`Extracting`, `Done`, `Error`, `Cancelled`) are never dropped.
-- **Guarded:** each listener call is wrapped; one that throws is logged and the others still run.
+- **Guarded:** each listener call is wrapped; one that throws (any `Throwable` (review round 1)) is logged and the others still run. `callbackExecutor` is `@Volatile`.
 
 ### Queries
 
@@ -242,7 +253,7 @@ Why:
 
 What a tap does (the binder): `SELECT` clears the pending selection and, if the model isn't the selected one, writes `model_name` and calls `reloadModel()`, then the host refreshes. `PICK` calls `selectWhenDone(model)` (today the main screen showed "already downloading"; now both screens pick it, as the assistant did). `DOWNLOAD` asks for the notification permission on Android 13+ if missing (request code 2, as today), then `DownloadService.start(ctx, model, select = true)`. The `CANCEL` button calls `cancel(model)`; `DOWNLOAD` acts like the tap. Delete `INSTALLED` goes to the host's existing confirm dialog; `PARTIAL` discards the partial (`discardPartial(model)`, on a worker thread) without a dialog.
 
-**The binder (`ModelRowBinder`)**: the host builds each row's views as it does today and hands the binder the parts (row, subtitle, progress bar, radio, and the action and delete buttons where the style has them). The binder listens to download events while the host is resumed. On a progress event it updates only that model's progress bar and subtitle: no `isInstalled`, no other row, no `refresh()`. On a state change it recomputes that row; on `Done` it asks the host to refresh, since the selection may have changed.
+**The binder (`ModelRowBinder`)**: the host builds each row's views as it does today and hands the binder the parts (row, subtitle, progress bar, radio, and the action and delete buttons where the style has them). The binder listens to download events while the host is resumed. On a progress event it updates only that model's progress bar and subtitle: no `isInstalled`, no other row, no `refresh()`. On `Extracting` it recomputes that row. (review round 1) On an end (`Done`, `Error`, `Cancelled`) it recomputes every row: in `SETUP` the radio shows the pending selection, and an end that drops it (a cancel, a failure, a refused start) must move the check back to the selected model. On `Done` it also asks the host to refresh, since the selection may have changed. `pruneThenRefresh()` runs the cleanup on a background thread and refreshes the host afterwards.
 
 ### Loading a model (`LocalTranscriber`)
 
@@ -276,7 +287,7 @@ File names come from `pick` (kept): `<part>.onnx` or `<part>.int8.onnx`, optiona
 - `isWhisper`: the config has a Whisper encoder. `language`: the Whisper language it was loaded with.
 - `canTranslateToEnglish`: `isMultilingualWhisper(config)`, computed once, on first use.
 - **`transcribe(samples, sampleRate = Audio.SAMPLE_RATE, translateToEnglish = false): String`**, blocking:
-  1. If `translateToEnglish` and the model can: switch the recognizer to `task = "translate"` with `setConfig` (no reload).
+  1. If `translateToEnglish` and the model can: switch the recognizer to `task = "translate"` with `setConfig` (no reload). (review round 1) The switch is inside the `try` of step 5, so a switch that throws half-way is switched back too.
   2. Whisper: `WhisperChunks.pieces(samples, sampleRate)`. Other models: the whole recording as one piece.
   3. One piece covering all samples: decode the array as is, without copying. Several: log "Whisper: <seconds>s of audio in <n> pieces", decode each piece's copy, join with `LiveSegmenter.joinParts`.
   4. **Decode:** create a stream, accept the waveform, decode, read the text, trim it; the stream is released in a `finally`.
@@ -289,13 +300,13 @@ File names come from `pick` (kept): `<part>.onnx` or `<part>.int8.onnx`, optiona
 |---|---|---|
 | `DownloadService.start` (space check, reserve, select, start), rows, `cancel`, `cancelAll`, `stopAll`, `onStartCommand`, `download` (starts the thread), listeners, notification | main | the registry lock, briefly; never while doing I/O or calling OkHttp |
 | fetch, hash, retry waits, extract, install, sync, the end-of-download files | `Budgie:download` (one per model) | the registry lock only to register the call and for the end block |
-| `pruneInstalled` | a background thread from `MainActivity` | the registry lock per leftover, for a check and a rename only |
+| `pruneInstalled` | a background thread from `BudgieApp`, `MainActivity` and `SetupWizardActivity` (review round 1) | the registry lock per leftover and per marker write, for checks and a rename |
 | `delete`, `discardPartial` | the screen's worker thread | the registry lock for a check and a rename only |
 | `LocalTranscriber.create`, `transcribe`, `release` | `Budgie:model` | the service's `transcriberLock` (PR 9) |
 | `availableModels`, `whisperTranslators`, `isInstalled` | any | none |
 
 Rules:
-- **Nothing blocks the main thread:** the registry lock is held only for map updates and renames; OkHttp's `cancel` is called outside it; no file is deleted under it.
+- **Nothing blocks the main thread:** the registry lock is held only for map updates, renames and a few file checks; OkHttp's `cancel` is called outside it; no file is deleted under it except the rare in-place fallback when a rename into the trash fails (review round 1).
 - **No exception escapes a download thread.** Everything is caught and turned into the end result; a listener that throws is logged.
 - **The pending-selection write happens before the events**, and the end bookkeeping is one locked block.
 
@@ -318,9 +329,9 @@ A download that fails ends with a `DownloadFailure`. `DownloadFailure.of(throwab
 | Kind | From |
 |---|---|
 | `NoSpace(neededBytes, freeBytes)` | the space check |
-| `DiskFull` | an `IOException` whose message or cause says `ENOSPC` or "No space left on device" |
+| `DiskFull` | an `IOException` whose message or cause says `ENOSPC` or "No space left on device" ((review round 1): only an `IOException`'s message counts, also in the cause chain) |
 | `Offline` | `UnknownHostException`, `ConnectException`, `NoRouteToHostException` |
-| `ConnectionLost` | `SocketTimeoutException`, `SocketException`, `EOFException`, `SSLException`, OkHttp's "unexpected end of stream", a body shorter than the file |
+| `ConnectionLost` | `SocketTimeoutException`, `SocketException`, `EOFException`, `SSLException`, OkHttp's "unexpected end of stream", a body shorter than the file; (review round 1) OkHttp's HTTP/2 `StreamResetException` and `ConnectionShutdownException` (matched by class name, their package is internal), and any `IOException` while a body is read |
 | `Http(code)` | a response the fetch can't use |
 | `Damaged` | a hash or size mismatch, an unusable range, a bz2 or tar format error, path traversal |
 | `InstallFailed` | no usable model in the folder, a failed rename |
@@ -494,6 +505,7 @@ object RetryPolicy {
 /** Fetch one file into [dir] (as <fileName>.part, then <fileName>). Throws DownloadException or DownloadCancelledException. */
 fun fetchFile(
     fetcher: RangeFetcher, file: RemoteFile, dir: java.io.File, counter: Sha256Counter, control: DownloadControl,
+    checkFinished: Boolean = false,   // (review round 1) hash a finished file once before trusting it
     onBytes: (bytesOfThisFile: Long) -> Unit,
 )
 ```
@@ -693,7 +705,31 @@ Written while preparing the tests and stubs; for the implementation agent.
 
 **The identical-line pitfall.** `git blame -C` gives a new line to the old commit whenever the same text was in the old file, also in a new file. Lines such as `companion object {`, `} catch (e: Exception) {`, `try {`, the old constructor's `class LocalTranscriber private constructor(` on its own line, or the old `Log` texts are likely matches. The stubs name their companions (`Loader`, `Priming`, `Classify`, `Starter`) and write the constructor on one line for this reason. Run `scripts/inherited_lines.py` after a throwaway commit and reword what it flags.
 
-**Integration test.** Case 8 (`BUDGIE_TEST_DOWNLOAD=1`) is written; the Makefile's `DOWNLOAD=1` switch (one line, passing `BUDGIE_TEST_DOWNLOAD=1`) is not yet added. Cases 5 to 7 use PR 3's API as it stands in the stubs (`SileroDetector.load`, `LiveSegmenter(detector) { … }`, `SilenceTrimmer.trim(detector, samples)`); if PR 3 changes those names, adjust them.
+**Integration test.** Case 8 (`BUDGIE_TEST_DOWNLOAD=1`) is written, and the Makefile's `DOWNLOAD=1` switch passes `BUDGIE_TEST_DOWNLOAD=1`; (review round 1) only the value 1 does, so `DOWNLOAD=0` leaves the case skipped. Cases 5 to 7 use PR 3's API as it stands in the stubs (`SileroDetector.load`, `LiveSegmenter(detector) { … }`, `SilenceTrimmer.trim(detector, samples)`); if PR 3 changes those names, adjust them.
+
+## Review round 1: changes and departures
+
+Every behaviour change from the first review, also marked "(review round 1)" where its rule lives above:
+
+- **Departures from the first draft, kept:** "already running" is checked before the space check in `prepareStart`; the service toasts `Error` and `Cancelled` only for downloads it started itself; `stopAll` also ends reservations whose thread never started (through `refuseStart`).
+- **Paused downloads show after a restart:** the cleanup runs at process start (`BudgieApp`) and when either screen opens, and the screens refresh their rows when it is done.
+- **7 days from the last attempt:** each download attempt sets the staging root's modification time; the cleanup trashes a folder once its newest time is 7 days old.
+- **Rows:** an end event recomputes every row (the assistant's radios follow the pending selection).
+- **Failures:** an `IOException` while a body is read, and OkHttp's HTTP/2 reset and shutdown exceptions, are `ConnectionLost`; `DiskFull` comes only from an `IOException`'s message.
+- **Retries:** progress is getting 1 MiB past the furthest point of earlier attempts, so restarts from 0 that don't get further end after three retries.
+- **Damaged:** only the damaged part (or, while extracting, the archive and `unpacked/`) is deleted; the verified files stay, and the row then shows the error, with the paused fraction after a restart.
+- **Continuing a download:** finished files kept from earlier are hashed once before they are trusted.
+- **The end of a download:** result, selection write, event, then the file delete; a minimal end if the end throws; a `Thread.start` that throws ends the reservation with an error.
+- **`download` without a reservation** starts nothing and returns false.
+- **A reservation cancelled with ✕** ends as `Cancelled` when its start is refused or `stopAll` runs.
+- **Fallback deletes in place** (a rename into the trash that fails) happen under the registry lock, after checking the model isn't running; installing fails instead of deleting an old target in place.
+- **Cleanup:** leftovers are decided under the lock from what is on disk then; the marker of an older install is checked and written under the lock; each step is caught on its own.
+- **Empty staging roots:** the thread checks space before it creates the root, and a root that holds nothing is trashed at the end.
+- **Service:** `stopping` after `onTimeout` stops notification updates; notification ID 1 is also cancelled when nothing runs and in `onDestroy`; the refused-start toast is long.
+- **Events:** listeners are guarded against any `Throwable`; `callbackExecutor` is `@Volatile`.
+- **Install:** the model folder is synced before the marker is written.
+- **`LocalTranscriber.transcribe`:** the switch to "translate" is inside the `try` whose `finally` switches back.
+- **The main screen's row:** the download button uses the filled tonal icon button style without a tint, and the progress bar is 4 dp high.
 
 ## Phone checklist
 

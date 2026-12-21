@@ -36,16 +36,23 @@ sealed interface DownloadFailure {
 
         private const val MAX_CAUSES = 8
 
+        /** OkHttp's HTTP/2 exceptions, matched by name: their package is OkHttp's internal one. */
+        private val HTTP2_DROPS = setOf("StreamResetException", "ConnectionShutdownException")
+
         private fun kindOf(e: Throwable): DownloadFailure? {
             val text = e.message.orEmpty()
             return when {
                 e is DownloadException -> e.failure
                 e is UnsafeArchiveEntry -> DownloadFailure.Damaged
-                "ENOSPC" in text || text.contains("No space left on device", ignoreCase = true) -> DownloadFailure.DiskFull
+                // Only an I/O error's text: any other exception may quote a file name or a server's words.
+                e is IOException && ("ENOSPC" in text || text.contains("No space left on device", ignoreCase = true)) ->
+                    DownloadFailure.DiskFull
                 // ConnectException and NoRouteToHostException are SocketExceptions too: these first.
                 e is UnknownHostException || e is ConnectException || e is NoRouteToHostException -> DownloadFailure.Offline
                 e is SocketTimeoutException || e is SocketException || e is EOFException || e is SSLException ->
                     DownloadFailure.ConnectionLost
+                // A reset HTTP/2 stream or a closing connection; the CDNs behind Hugging Face and GitHub speak HTTP/2.
+                e is IOException && e.javaClass.simpleName in HTTP2_DROPS -> DownloadFailure.ConnectionLost
                 // OkHttp's words for a connection that closed in the middle of a response.
                 e is IOException && text.contains("unexpected end of stream", ignoreCase = true) -> DownloadFailure.ConnectionLost
                 else -> null

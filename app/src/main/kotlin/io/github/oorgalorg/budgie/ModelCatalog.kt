@@ -1,8 +1,8 @@
 package io.github.oorgalorg.budgie
 
-// PR 4 (docs/specs/04-models-and-downloads.md, "The catalog"). The data below is final: it was
-// written in this shape when the tests were prepared, and ModelCatalogTest pins every value with
-// app/src/test/resources/model_catalog.txt.
+// docs/specs/04-models-and-downloads.md, "The catalog". Each size and SHA-256 below is the
+// published file's, pinned to a commit, so a download can be checked byte for byte; ModelCatalogTest
+// compares every value with app/src/test/resources/model_catalog.txt so none changes by accident.
 
 /** One loose file of a model on Hugging Face: its name, byte size and pinned SHA-256. */
 data class ModelFile(val name: String, val size: Long, val sha256: String)
