@@ -1,0 +1,3 @@
+New: Google Gemini as a cloud transcription provider. Pick it under Transcription; it uses the same Gemini API key as AI cleanup and translation.
+
+The local models now run on ONNX Runtime 1.32.0.
