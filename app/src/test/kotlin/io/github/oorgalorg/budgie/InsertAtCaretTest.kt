@@ -9,7 +9,7 @@ class InsertAtCaretTest {
 
     @Test fun `text goes in at the caret`() {
         assertEquals(Insertion("one two three", 8), insertAtCaret("one three", null, false, 4, 4, "two "))
-        assertEquals(Insertion("start: one", 6), insertAtCaret("one", null, false, 0, 0, "start: "))
+        assertEquals(Insertion("start: one", 7), insertAtCaret("one", null, false, 0, 0, "start: "))
         assertEquals(Insertion("one, two", 8), insertAtCaret("one", null, false, 3, 3, ", two"))
     }
 
