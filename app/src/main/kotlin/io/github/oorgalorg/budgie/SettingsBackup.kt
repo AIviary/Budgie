@@ -30,13 +30,14 @@ object SettingsBackup {
     private const val FORMAT = 1
     private const val TAG = "Budgie"
 
-    /** Never leaves the phone. */
-    val NOT_BACKED_UP: Set<String> =
-        CloudProvider.entries.map { it.keyPref }.toSet() +
-            setOf(Prefs.SETUP_DONE.key, Prefs.ACCESSIBILITY_CONSENT.key)
+    /** Never leaves the phone: the prefs declared [BackupRule.NEVER] (API keys, setup and consent flags). */
+    val NOT_BACKED_UP: Set<String> = keysWith(BackupRule.NEVER)
 
-    /** Backed up, restored only when [samePhone] holds. */
-    val PHONE_SPECIFIC: Set<String> = setOf(Prefs.NUM_THREADS.key, Prefs.INSTALL_THREAD_DEFAULT.key, Prefs.CPU_CLUSTER.key)
+    /** Backed up, restored only when [samePhone] holds: the prefs declared [BackupRule.SAME_PHONE]. */
+    val PHONE_SPECIFIC: Set<String> = keysWith(BackupRule.SAME_PHONE)
+
+    private fun keysWith(rule: BackupRule): Set<String> =
+        Prefs.declared.filter { it.backup == rule }.mapTo(LinkedHashSet()) { it.key }
 
     class Backup(val model: String, val cores: Int, val entries: Map<String, Any>)
 

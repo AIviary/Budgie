@@ -63,28 +63,11 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityViewCommand
 import androidx.core.view.isVisible
 import io.github.oorgalorg.budgie.Prefs.buttonPosition
-import io.github.oorgalorg.budgie.Prefs.cancelOnScreenOff
-import io.github.oorgalorg.budgie.Prefs.cpuCluster
-import io.github.oorgalorg.budgie.Prefs.cleanAudio
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
-import io.github.oorgalorg.budgie.Prefs.edgeGlow
 import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
-import io.github.oorgalorg.budgie.Prefs.haptics
-import io.github.oorgalorg.budgie.Prefs.idleReleaseMinutes
-import io.github.oorgalorg.budgie.Prefs.keepScreenOn
-import io.github.oorgalorg.budgie.Prefs.language
-import io.github.oorgalorg.budgie.Prefs.lazyModelLoad
-import io.github.oorgalorg.budgie.Prefs.liveTranscription
-import io.github.oorgalorg.budgie.Prefs.maxRecordingMinutes
-import io.github.oorgalorg.budgie.Prefs.micSource
-import io.github.oorgalorg.budgie.Prefs.modelName
-import io.github.oorgalorg.budgie.Prefs.numThreads
 import io.github.oorgalorg.budgie.Prefs.overlayKeyboardOnly
 import io.github.oorgalorg.budgie.Prefs.putButtonPosition
-import io.github.oorgalorg.budgie.Prefs.releaseOnScreenOff
 import io.github.oorgalorg.budgie.Prefs.translationLanguages
-import io.github.oorgalorg.budgie.Prefs.trimSilence
-import io.github.oorgalorg.budgie.Prefs.useLocal
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutorService
@@ -152,6 +135,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val EMPTY_READ_WAIT_MS = 10L
         /** Room in the capture buffer past the recording limit; see [startRecording]. */
         private const val LIMIT_SLACK_MS = 5_000L
+        /** Matches no wanted load, so a model loaded without a recorded key would be reloaded. */
+        private val UNKNOWN_LOAD = ModelLoadKey(model = "", threads = 0, cluster = "", language = "")
 
         // Fixed, because they carry meaning; everything else comes from [OverlayColors].
         internal const val COLOR_RECORDING = 0xFFE5484D.toInt()
@@ -333,8 +318,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
-                    if (dictation.recording && prefs().cancelOnScreenOff()) cancelRecording()
-                    if (prefs().releaseOnScreenOff()) handler.post { releaseIdleResources(REASON_SCREEN_OFF) }
+                    if (dictation.recording && prefs()[Prefs.CANCEL_ON_SCREEN_OFF]) cancelRecording()
+                    if (prefs()[Prefs.RELEASE_ON_SCREEN_OFF]) handler.post { releaseIdleResources(REASON_SCREEN_OFF) }
                     requestEvaluate()
                 }
                 // With a lock delay the keyguard engages after SCREEN_OFF; check again when the
@@ -346,13 +331,31 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+    /** Android calls it on the main thread, once per key whose value changed (null: all were cleared). */
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
         when (key) {
             Prefs.OVERLAY_MODE.key -> handler.post { configureEvents(); requestEvaluate() }
             Prefs.IDLE_RELEASE_MINUTES.key -> handler.post { scheduleIdleRelease() }
-            Prefs.LANGUAGE.key -> reloadWhisperForLanguage()
             Prefs.TRIM_SILENCE.key -> vadPool.retryLoad()
         }
+        // Screens only write the model settings; the service decides what that means for the model.
+        modelSyncRequest(key, prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD])?.let(::requestModelSync)
+    }
+
+    /** Main thread only: the model sync asked for in this turn of the main loop, merged. */
+    private var pendingSync: ModelSyncRequest? = null
+    private val postedSync = Runnable {
+        val request = pendingSync
+        pendingSync = null
+        if (request != null && !destroyed) syncModel(request.allowLoad)
+    }
+
+    /** Merges the requests of one turn (a preset writing several keys in one edit) into one sync. */
+    @MainThread
+    private fun requestModelSync(request: ModelSyncRequest) {
+        val first = pendingSync == null
+        pendingSync = pendingSync.merge(request)
+        if (first) handler.post(postedSync)
     }
 
     private val dp get() = resources.displayMetrics.density
@@ -409,7 +412,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             displayRotation = it.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: -1
             it.registerDisplayListener(displayListener, handler)
         }
-        if (prefs().useLocal() && !prefs().lazyModelLoad()) reloadModel()
+        if (prefs()[Prefs.USE_LOCAL] && !prefs()[Prefs.LAZY_MODEL_LOAD]) loadSelectedModelNow()
     }
 
     /**
@@ -595,38 +598,43 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * (Re)load the selected local model, or just free the current one in cloud mode. The old model
-     * is released before the new one loads, so two large models are never in memory at once.
-     * Called from MainActivity when the model, the thread count or the mode changes.
+     * Loads the selected model now if local mode wants one and it isn't loaded with the current
+     * settings: for a model downloaded to be used, and at the service's start without lazy load.
+     * A model that failed to load is tried again (it may have been downloaded again).
      */
-    fun reloadModel() {
-        // Asked for (a setting changed, or a model was downloaded again): try even a failed model.
+    @AnyThread
+    fun loadSelectedModelNow() {
         failedLoad = null
-        queueLoad(replace = true)
+        syncModel(allowLoad = true)
     }
 
     /**
-     * Load the model if it isn't loaded by the time this runs on the model thread. Queued, not
-     * checked here, so an idle release already running on that thread is followed by a load.
+     * On the model thread, after any load already queued: compares what is loaded with what the
+     * settings want now ([modelSyncAction]) and loads, reloads or frees the model. Without
+     * [allowLoad] a model that isn't loaded stays unloaded; the next dictation loads it. Counts as a
+     * pending load, so an idle release waits for it, and schedules the idle release after it.
      */
-    private fun ensureModelLoaded() {
-        cancelIdleRelease()
-        queueLoad(replace = false)
-    }
-
-    /** On the model thread: load the selected model if none is loaded; [replace] frees the current one first. */
-    private fun queueLoad(replace: Boolean) {
+    @AnyThread
+    private fun syncModel(allowLoad: Boolean) {
         if (destroyed) return
         pendingLoads.incrementAndGet()
         val submitted = submitModelTask {
             try {
                 if (destroyed) return@submitModelTask
-                if (replace) unloadModel()
-                if (!destroyed && localTranscriber == null && prefs().useLocal()) {
-                    val loaded = loadSelectedModel()
-                    if (destroyed) { loaded?.release(); return@submitModelTask }
-                    synchronized(transcriberLock) { localTranscriber = loaded }
-                    Log.i(TAG, if (loaded != null) "Local model loaded" else "No usable local model")
+                val useLocal = prefs()[Prefs.USE_LOCAL]
+                val current = localTranscriber
+                // Never null while a model is loaded; the stand-in only forces a reload if it were.
+                val currentKey = current?.let { loadedKey ?: UNKNOWN_LOAD }
+                val wanted = if (useLocal) wantedLoadKey() else null
+                when (modelSyncAction(useLocal, currentKey, current?.isWhisper == true, wanted, allowLoad)) {
+                    ModelSyncAction.NONE -> Unit
+                    ModelSyncAction.UNLOAD -> unloadModel()
+                    ModelSyncAction.LOAD -> loadIfMissing()
+                    ModelSyncAction.RELOAD -> {
+                        // Freed first, so two large models are never in memory at once.
+                        unloadModel()
+                        loadIfMissing()
+                    }
                 }
             } finally {
                 pendingLoads.decrementAndGet()
@@ -637,27 +645,70 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Whisper takes the language at load time; the other models ignore it. Checked on the model
-     * thread, after any load already queued, and an unloaded model reads the new language when the
-     * next dictation loads it.
+     * Load the model if it isn't loaded by the time this runs on the model thread. Queued, not
+     * checked here, so an idle release already running on that thread is followed by a load.
      */
-    private fun reloadWhisperForLanguage() {
-        submitModelTask {
-            val loaded = localTranscriber
-            if (!destroyed && loaded != null && loaded.isWhisper && loaded.language != prefs().language()) reloadModel()
+    private fun ensureModelLoaded() {
+        cancelIdleRelease()
+        queueLoad()
+    }
+
+    /** On the model thread: load the selected model if none is loaded. */
+    private fun queueLoad() {
+        if (destroyed) return
+        pendingLoads.incrementAndGet()
+        val submitted = submitModelTask {
+            try {
+                loadIfMissing()
+            } finally {
+                pendingLoads.decrementAndGet()
+                if (!destroyed) runOnMain { if (!destroyed) scheduleIdleRelease() }
+            }
         }
+        if (!submitted) pendingLoads.decrementAndGet()
+    }
+
+    /** Model thread: in local mode, loads the selected model unless one is loaded. */
+    @WorkerThread
+    private fun loadIfMissing() {
+        if (destroyed || localTranscriber != null || !prefs()[Prefs.USE_LOCAL]) return
+        val loaded = loadSelectedModel()
+        if (destroyed) {
+            loaded?.release()
+            return
+        }
+        synchronized(transcriberLock) { localTranscriber = loaded }
+        Log.i(TAG, if (loaded != null) "Local model loaded" else "No usable local model")
     }
 
     private fun unloadModel() {
         synchronized(transcriberLock) {
             localTranscriber?.release()
             localTranscriber = null
+            loadedKey = null
         }
         CpuPin.clear()
     }
 
-    /** What failed to load in this session (model, threads, language, cluster); see [loadSelectedModel]. */
-    @Volatile private var failedLoad: List<Any>? = null
+    /**
+     * What the loaded model was loaded with: set by a successful [loadSelectedModel], cleared by
+     * [unloadModel]. Model thread only, like the loads.
+     */
+    @Volatile private var loadedKey: ModelLoadKey? = null
+
+    /** What failed to load in this session; see [loadSelectedModel]. */
+    @Volatile private var failedLoad: ModelLoadKey? = null
+
+    /**
+     * What a load would use now: the selected model if installed, else the first installed one,
+     * with the effective thread count, the cluster and the language. Null with no installed model.
+     */
+    @WorkerThread
+    private fun wantedLoadKey(): ModelLoadKey? {
+        val available = LocalTranscriber.availableModels(this)
+        val name = prefs()[Prefs.MODEL_NAME].takeIf { it in available } ?: available.firstOrNull() ?: return null
+        return ModelLoadKey(name, transcriptionThreads(), prefs()[Prefs.CPU_CLUSTER], prefs()[Prefs.LANGUAGE])
+    }
 
     /**
      * Thread count for a local model. An active cluster pin caps the count to the cores it can
@@ -665,7 +716,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     private fun transcriptionThreads(): Int =
         CpuClusters.cappedThreads(
-            prefs().numThreads(), Runtime.getRuntime().availableProcessors(), CpuPin.maskFor(prefs().cpuCluster())?.size,
+            prefs()[Prefs.NUM_THREADS], Runtime.getRuntime().availableProcessors(), CpuPin.maskFor(prefs()[Prefs.CPU_CLUSTER])?.size,
         )
 
     /**
@@ -674,23 +725,25 @@ class WhisperAccessibilityService : AccessibilityService() {
      * start and the end of a recording would both try it.
      */
     private fun loadSelectedModel(): LocalTranscriber? {
-        val available = LocalTranscriber.availableModels(this)
-        val selected = prefs().modelName()
-        val name = selected.takeIf { it in available } ?: available.firstOrNull() ?: return null
-        val threads = transcriptionThreads()
-        val cluster = prefs().cpuCluster()
-        val attempt = listOf(name, threads, prefs().language(), cluster)
+        val attempt = wantedLoadKey() ?: return null
         if (attempt == failedLoad) return null
-        CpuPin.prepareLoad(cluster)
+        CpuPin.prepareLoad(attempt.cluster)
         var loaded: LocalTranscriber? = null
         try {
-            loaded = LocalTranscriber.create(File(LocalTranscriber.modelsDir(this), name), threads, prefs().language())
+            loaded = LocalTranscriber.create(
+                File(LocalTranscriber.modelsDir(this), attempt.model), attempt.threads, attempt.language,
+            )
             return loaded
         } finally {
             // Also when the load throws an Error (out of memory, a missing native library), which
             // create doesn't catch: the model thread must not stay pinned.
             failedLoad = if (loaded == null) attempt else null
-            if (loaded != null) CpuPin.afterLoad(cluster) else CpuPin.clear()
+            if (loaded != null) {
+                loadedKey = attempt
+                CpuPin.afterLoad(attempt.cluster)
+            } else {
+                CpuPin.clear()
+            }
         }
     }
 
@@ -706,7 +759,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Free native models after the configured idle time; the next dictation loads them again. */
     private fun scheduleIdleRelease() {
         cancelIdleRelease()
-        val minutes = prefs().idleReleaseMinutes()
+        val minutes = prefs()[Prefs.IDLE_RELEASE_MINUTES]
         if (minutes <= 0 || !hasLoadedNative() || dictation.holdsNative) return
         val delayMs = minutes * 60_000L
         scheduleIdleAlarm(delayMs)
@@ -1427,14 +1480,14 @@ class WhisperAccessibilityService : AccessibilityService() {
             glyphColor = glyph
             visibility = if (animated) View.VISIBLE else View.GONE
         }
-        setKeepScreenOn(current.holdsNative && prefs().keepScreenOn())
+        setKeepScreenOn(current.holdsNative && prefs()[Prefs.KEEP_SCREEN_ON])
         languageBadge?.apply {
             val target = translateTo
             visibility = if (target != null && current.overlayBusy) View.VISIBLE else View.GONE
             text = target?.uppercase().orEmpty()
         }
         setDiscardVisible(current.retrying && overlayView?.isVisible == true)
-        val showGlow = current.recording && prefs().edgeGlow()
+        val showGlow = current.recording && prefs()[Prefs.EDGE_GLOW]
         edgeGlows.forEachIndexed { i, glow ->
             if (showGlow) {
                 glow.setColor(if (cleanupThisDictation) COLOR_RECORDING_CLEANUP else COLOR_RECORDING)
@@ -1534,7 +1587,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun showArc() {
         val menu = radialMenu ?: return
         val aiConfigured = prefs().postProcessingTarget().isConfigured
-        val languages = Translation.arcLanguages(prefs().translationLanguages(), prefs().language())
+        val languages = Translation.arcLanguages(prefs().translationLanguages(), prefs()[Prefs.LANGUAGE])
             .filter { aiConfigured || it == "en" }
         val skipCleanup = RadialMenu.skipCleanupOnArc(prefs().cleanupMode())
         arcChoices = RadialMenu.choices(languages, skipCleanup)
@@ -1671,7 +1724,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
         // VOICE_RECOGNITION is meant for speech recognition: no call processing on it.
-        val source = if (prefs().micSource() == Prefs.MIC_RAW) MediaRecorder.AudioSource.MIC
+        val source = if (prefs()[Prefs.MIC_SOURCE] == Prefs.MIC_RAW) MediaRecorder.AudioSource.MIC
             else MediaRecorder.AudioSource.VOICE_RECOGNITION
         val recorder = try {
             // Reads stay small, for the level and the live parts; the recorder itself holds a
@@ -1700,7 +1753,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
 
-        val limitMs = recordingLimitMs(prefs().maxRecordingMinutes())
+        val limitMs = recordingLimitMs(prefs()[Prefs.MAX_RECORDING_MINUTES])
         // How far the capture buffer may grow ahead of need: the limit as 16 kHz PCM16, plus a few
         // seconds for what arrives before the stop takes effect (the recorder holds a second).
         val limitBytes = limitMs?.let { ms ->
@@ -1719,8 +1772,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             recordingWarningMs(limitMs)?.let { handler.postDelayed(recordingWarning, it) }
         }
         // A model released for inactivity loads while the user speaks.
-        if (prefs().useLocal()) ensureModelLoaded()
-        val highPass = if (prefs().cleanAudio()) Audio.HighPass() else null
+        if (prefs()[Prefs.USE_LOCAL]) ensureModelLoaded()
+        val highPass = if (prefs()[Prefs.CLEAN_AUDIO]) Audio.HighPass() else null
         val showLevel = Runnable {
             session.levelPosted.set(false)
             if (captureSession !== session || !isSessionActive(sessionId)) return@Runnable
@@ -1819,7 +1872,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Local dictations with silence trimming are transcribed in parts while recording, unless that is switched off. */
     private fun wantsLiveSegmenter(): Boolean =
-        prefs().useLocal() && prefs().trimSilence() && prefs().liveTranscription()
+        prefs()[Prefs.USE_LOCAL] && prefs()[Prefs.TRIM_SILENCE] && prefs()[Prefs.LIVE_TRANSCRIPTION]
 
     /**
      * On the segmenter thread. Null when the dictation ended meanwhile, no local model is
@@ -1830,7 +1883,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (!isSessionActive(sessionId)) return null
         if (LocalTranscriber.availableModels(this).isEmpty()) return null
         val detector = vadPool.checkout() ?: return null
-        val normalize = prefs().cleanAudio()
+        val normalize = prefs()[Prefs.CLEAN_AUDIO]
         return try {
             LiveSegmenter(detector, onClosed = { vadPool.giveBack(detector) }) { part ->
                 decodeLivePart(part, normalize, sessionId)
@@ -1901,7 +1954,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         enter(Dictation.Transcribing(sessionId), sessionId)
         val session = releaseRecorder()
         vibrate()
-        val trim = prefs().trimSilence()
+        val trim = prefs()[Prefs.TRIM_SILENCE]
         try {
             thread(name = "Budgie:transcribe") { transcribeCapture(session, trim, sessionId) }
         } catch (t: Throwable) {
@@ -2021,8 +2074,8 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun transcribe(pcm: ByteArray, trim: Boolean, sessionId: Long) {
         if (!isSessionActive(sessionId)) return
         val useWhisper = whisperTranslates()
-        val useLocal = prefs().useLocal()
-        val normalize = prefs().cleanAudio()
+        val useLocal = prefs()[Prefs.USE_LOCAL]
+        val normalize = prefs()[Prefs.CLEAN_AUDIO]
         if (!trim && !useWhisper && !useLocal) {
             if (!normalize) {
                 transcribeApi(pcm, upload = pcm, sessionId = sessionId)
@@ -2062,7 +2115,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Runs [decode] on the model thread, pinned to the chosen CPU cluster for as long as it takes. */
     private inline fun <T> pinnedDecode(decode: () -> T): T {
-        CpuPin.beforeDecode(prefs().cpuCluster())
+        CpuPin.beforeDecode(prefs()[Prefs.CPU_CLUSTER])
         try {
             return decode()
         } finally {
@@ -2158,11 +2211,11 @@ class WhisperAccessibilityService : AccessibilityService() {
                 swapped = true
                 unloadModel()
                 if (!isSessionActive(sessionId)) return
-                val cluster = prefs().cpuCluster()
+                val cluster = prefs()[Prefs.CPU_CLUSTER]
                 CpuPin.prepareLoad(cluster)
                 val whisper = try {
                     LocalTranscriber.create(
-                        File(LocalTranscriber.modelsDir(this), name), transcriptionThreads(), prefs().language()
+                        File(LocalTranscriber.modelsDir(this), name), transcriptionThreads(), prefs()[Prefs.LANGUAGE]
                     )
                 } catch (t: Throwable) {
                     // An Error from the load (create catches only exceptions) must not leave the pin.
@@ -2199,7 +2252,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
 
         val handle = startNetworkStep(sessionId, TranscriberClient.callTimeoutForPcm(upload.size))
-        TranscriberClient.transcribe(upload, target, prefs().language(), handle) { result ->
+        TranscriberClient.transcribe(upload, target, prefs()[Prefs.LANGUAGE], handle) { result ->
             if (!isSessionActive(sessionId)) return@transcribe
             if (result.text != null && result.text.isNotBlank()) {
                 handleTranscriptionResult(result.text, sessionId = sessionId)
@@ -2317,7 +2370,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             failPostProcessing(text, "Translation needs an AI cleanup provider (API key)", sessionId)
             return
         }
-        val prompt = Translation.prompt(currentCleanupPrompt(), prefs().language(), language)
+        val prompt = Translation.prompt(currentCleanupPrompt(), prefs()[Prefs.LANGUAGE], language)
         startPolishing(sessionId)
         setPending(sessionId, RetryPayload.Text(text))
         val handle = startNetworkStep(sessionId, cleanupDeadline(target, text))
@@ -2405,13 +2458,13 @@ class WhisperAccessibilityService : AccessibilityService() {
         return "$prompt\n\n$hint"
     }
 
-    private fun vocabulary() = Vocabulary.parse(prefs().getString(Prefs.VOCABULARY.key, null))
+    private fun vocabulary() = Vocabulary.parse(prefs()[Prefs.VOCABULARY])
 
     /** Distinct patterns, so the thumb that covers the button still feels what happened. */
     private enum class Haptic { CLICK, CLEANUP, DISCARD, TICK, WARNING }
 
     private fun vibrate(kind: Haptic = Haptic.CLICK) {
-        if (!prefs().haptics()) return
+        if (!prefs()[Prefs.HAPTICS]) return
         val vibrator = if (Build.VERSION.SDK_INT >= 31) {
             (getSystemService(VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
         } else {

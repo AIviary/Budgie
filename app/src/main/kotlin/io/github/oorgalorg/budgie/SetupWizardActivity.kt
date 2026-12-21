@@ -20,8 +20,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.core.app.ActivityCompat
 import androidx.core.content.edit
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
-import io.github.oorgalorg.budgie.Prefs.modelName
-import io.github.oorgalorg.budgie.Prefs.useLocal
 import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
@@ -126,7 +124,7 @@ class SetupWizardActivity : SettingsScreen() {
     /** Where the progress bar stood on the previous step, so it can move from there. */
     private var shownProgress = 0
 
-    private val useLocal get() = prefs().useLocal()
+    private val useLocal get() = prefs()[Prefs.USE_LOCAL]
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -227,7 +225,7 @@ class SetupWizardActivity : SettingsScreen() {
     private var shownStep: SetupStep? = null
 
     private fun finishSetup() {
-        prefs().edit { putBoolean(Prefs.SETUP_DONE.key, true) }
+        prefs().edit { put(Prefs.SETUP_DONE, true) }
         finish()
     }
 
@@ -350,9 +348,8 @@ class SetupWizardActivity : SettingsScreen() {
     }
 
     private fun setLocal(local: Boolean) {
-        if (local == useLocal) return // a reload frees and loads the model again
-        prefs().edit { putBoolean(Prefs.USE_LOCAL.key, local) }
-        WhisperAccessibilityService.instance?.reloadModel()
+        // The service follows the mode by itself (frees the model online, may load it offline).
+        if (local != useLocal) prefs().edit { put(Prefs.USE_LOCAL, local) }
     }
 
     private fun localModel() = page("Choose a model", onNext = {
@@ -440,7 +437,7 @@ class SetupWizardActivity : SettingsScreen() {
             addView(option(label, subtitle, selected = { prefs().cleanupMode() == mode }) {
                 // Rebuild the page, but keep a typed key. The mode change does not change the provider.
                 cleanupDraft.capture(keyInput?.text?.toString(), addressInput?.text?.toString())
-                prefs().edit { putString(Prefs.CLEANUP_MODE.key, mode) }
+                prefs().edit { put(Prefs.CLEANUP_MODE, mode) }
                 // The provider and key fields below only matter with cleanup.
                 show(SetupStep.CLEANUP)
             })

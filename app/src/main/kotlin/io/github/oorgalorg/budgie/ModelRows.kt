@@ -13,7 +13,6 @@ import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.progressindicator.LinearProgressIndicator
-import io.github.oorgalorg.budgie.Prefs.modelName
 
 // docs/specs/04-models-and-downloads.md, "The model row: built here, viewed in PR 7".
 
@@ -197,7 +196,7 @@ internal class ModelRowBinder(
             download = ModelDownloader.state(model),
             lastError = ModelDownloader.lastError(model),
             paused = ModelDownloader.pausedProgress(model),
-            selected = prefs.modelName(),
+            selected = prefs[Prefs.MODEL_NAME],
             pending = ModelDownloader.pendingSelection(),
             deleting = isDeleting(model),
             style = style,
@@ -260,12 +259,8 @@ internal class ModelRowBinder(
         // Picked by hand: a download that finishes later doesn't take the selection away.
         ModelDownloader.clearPendingSelection()
         val prefs = Prefs.of(screen)
-        if (prefs.modelName() != model.archive) {
-            prefs.edit { putString(Prefs.MODEL_NAME.key, model.archive) }
-            // The running service loads it now, so the next dictation doesn't wait for the load.
-            val service = WhisperAccessibilityService.instance
-            service?.reloadModel()
-        }
+        // The service reloads a loaded model by itself; an unloaded one loads at the next dictation.
+        if (prefs[Prefs.MODEL_NAME] != model.archive) prefs.edit { put(Prefs.MODEL_NAME, model.archive) }
         screen.refresh()
     }
 

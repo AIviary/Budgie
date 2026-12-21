@@ -4,6 +4,7 @@ import android.content.DialogInterface
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -18,8 +19,7 @@ import com.google.android.material.radiobutton.MaterialRadioButton
 /** Pick Simple, Dev, or a saved custom cleanup prompt, and edit the saved prompts. */
 class CleanupPromptsActivity : SettingsScreen() {
 
-    // PR 6 (tests prep): the implementer's (builds the screen with showScreen).
-    override fun buildScreen(savedInstanceState: Bundle?): Unit = TODO("PR 6")
+    override fun buildScreen(savedInstanceState: Bundle?) = showScreen()
 
     /** The selected prompt as of the last [refresh], read once for all rows (a JSON parse). */
     private var selectedId = ""
@@ -73,11 +73,46 @@ class CleanupPromptsActivity : SettingsScreen() {
             setOnClickListener { onClick() }
         }
 
-    /** Simple or Dev: info button and radio; a tap selects it. PR 6 (tests prep): the implementer's. */
-    private fun builtinRow(id: String, title: String, subtitle: String): View = TODO("PR 6")
+    /** Simple or Dev: an info button that shows its text, and a radio; a tap on the row selects it. */
+    private fun builtinRow(id: String, title: String, subtitle: String): View {
+        val viewText = iconButton(R.drawable.ic_sym_info, "View $title") { showBuiltin(id) }
+        return selectableRow(id, title, subtitle, viewText)
+    }
 
-    /** A saved prompt: edit and delete buttons and a radio; a tap selects it. PR 6 (tests prep): the implementer's. */
-    private fun customRow(prompt: SavedCleanupPrompt): View = TODO("PR 6")
+    /** A saved prompt, previewed by its first non-blank line: edit and delete buttons, and a radio. */
+    private fun customRow(prompt: SavedCleanupPrompt): View {
+        val preview = prompt.text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+        val edit = iconButton(R.drawable.ic_sym_edit_note, "Edit ${prompt.name}") { editPrompt(prompt) }
+        val delete = iconButton(R.drawable.ic_sym_delete, "Delete ${prompt.name}") { confirmDelete(prompt) }
+        val row = selectableRow(prompt.id, prompt.name, preview, edit, delete)
+        row.subtitle().apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        return row
+    }
+
+    /**
+     * A prompt row: [buttons] and a radio on the right. The row reports the radio's state to
+     * TalkBack itself, so the radio only shows it.
+     */
+    private fun selectableRow(id: String, title: String, subtitle: String, vararg buttons: View): LinearLayout {
+        // It only shows the choice: the row takes the tap and reports the state to TalkBack.
+        val radio = MaterialRadioButton(this).also { it.isClickable = false; it.isFocusable = false }
+        val trailing = LinearLayout(this).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+        for (part in buttons) trailing.addView(part)
+        trailing.addView(radio)
+        val row = settingsRow(title, subtitle, trailing) {
+            CleanupPrompts.select(prefs(), id)
+            refresh()
+        }
+        onRefresh {
+            val chosen = selectedId == id
+            radio.isChecked = chosen
+            markCheckable(row, CheckableKind.RADIO, chosen)
+        }
+        return row
+    }
 
     private fun showBuiltin(id: String) {
         val title = CleanupPrompts.builtinTitle(id) ?: return
@@ -95,7 +130,7 @@ class CleanupPromptsActivity : SettingsScreen() {
             .setView(dialogContent(scroll))
             .setPositiveButton("Copy to your prompts") { _, _ -> copyBuiltin(id) }
             .setNegativeButton("Close", null)
-            .create(), DIALOG_BUILTIN, bundleOf("id" to id))
+            .create(), DialogTags.BUILTIN, bundleOf(DialogTags.ARG_ID to id))
     }
 
     private fun copyBuiltin(id: String) {
@@ -141,15 +176,15 @@ class CleanupPromptsActivity : SettingsScreen() {
                 }
             }
         }
-        showDialog(dialog, DIALOG_PROMPT, bundleOf("id" to existing?.id), nameField.input, promptField.input)
+        showDialog(dialog, DialogTags.PROMPT, bundleOf(DialogTags.ARG_ID to existing?.id), nameField.input, promptField.input)
     }
 
     override fun reopenDialog(tag: String, args: Bundle) {
-        val id = args.getString("id")
+        val id = args.getString(DialogTags.ARG_ID)
         when (tag) {
-            DIALOG_BUILTIN -> showBuiltin(id ?: return)
+            DialogTags.BUILTIN -> showBuiltin(id ?: return)
             // A new prompt has no id; its name and text come back as the dialog's drafts.
-            DIALOG_PROMPT -> editPrompt(
+            DialogTags.PROMPT -> editPrompt(
                 if (id == null) null else CleanupPrompts.load(prefs()).custom.firstOrNull { it.id == id } ?: return
             )
             else -> super.reopenDialog(tag, args)
@@ -166,10 +201,5 @@ class CleanupPromptsActivity : SettingsScreen() {
             }
             .setNegativeButton("Cancel", null)
             .create())
-    }
-
-    private companion object {
-        const val DIALOG_BUILTIN = "builtin"
-        const val DIALOG_PROMPT = "prompt"
     }
 }

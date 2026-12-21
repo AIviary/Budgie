@@ -1,8 +1,8 @@
 package io.github.oorgalorg.budgie
 
 // The pure parts of the settings screens (docs/specs/06-settings-and-prefs.md): row shapes,
-// dialog tags and saved-state keys. PR 6 (tests prep): the tag and key strings are data stored in
-// saved state by earlier versions, pinned by SettingsLayoutTest; the functions are the implementer's.
+// dialog tags and saved-state keys. The tag and key strings are in the saved state of earlier
+// versions, so a screen recreated after an update still reopens its dialog; SettingsLayoutTest pins them.
 
 /** A row's place in its group: rounder outer corners at the [first] and [last] row. */
 data class RowShape(val first: Boolean, val last: Boolean)
@@ -11,9 +11,12 @@ data class RowShape(val first: Boolean, val last: Boolean)
  * The shape of each item: a non-null item is a row, a null item a group break (which gives null).
  * Consecutive breaks count as one; the result has one entry per item.
  */
-fun rowShapes(items: List<Any?>): List<RowShape?> = TODO("PR 6")
+fun rowShapes(items: List<Any?>): List<RowShape?> = items.indices.map { i ->
+    if (items[i] == null) null
+    else RowShape(first = items.getOrNull(i - 1) == null, last = items.getOrNull(i + 1) == null)
+}
 
-/** (tests prep) How a row reports itself to accessibility in `SettingsScreen.markCheckable`. */
+/** How a row reports itself to accessibility in `SettingsScreen.markCheckable`. */
 enum class CheckableKind { SWITCH, RADIO }
 
 /** The tags and argument keys of the dialogs that come back after the screen is recreated. */
@@ -41,5 +44,5 @@ object DialogState {
     const val MAX_DRAFT_CHARS: Int = 100_000
 
     /** True when the drafts together are at most [MAX_DRAFT_CHARS] characters. */
-    fun draftsFit(texts: List<String>): Boolean = TODO("PR 6")
+    fun draftsFit(texts: List<String>): Boolean = texts.sumOf { it.length.toLong() } <= MAX_DRAFT_CHARS
 }
