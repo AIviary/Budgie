@@ -1,12 +1,10 @@
 package io.github.oorgalorg.budgie
 
 import android.content.SharedPreferences
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import org.json.JSONObject
-
-// PR 2 (docs/specs/02-cloud-requests.md): the provider table, targets and custom addresses are
-// rewritten from the description. Only the interface is left here; bodies are TODO("PR 2").
 
 /** How a provider's key goes into a request. */
 enum class AuthStyle { BEARER, ANTHROPIC, GOOGLE }
@@ -20,73 +18,268 @@ enum class CleanupWire { CHAT_COMPLETIONS, ANTHROPIC_MESSAGES, GEMINI_GENERATE }
 /** Where the model picker gets its list. */
 enum class ModelListKind { PRESETS, OPENROUTER_PUBLIC, OPENAI_FILTERED, SERVER_UNFILTERED }
 
+/** What a provider offers for one task: the pref holding the chosen model, its default and the presets. */
+sealed interface ModelOffer {
+    val modelPref: String
+    val defaultModel: String
+    val presets: List<String>
+}
+
+/** A provider's transcription: its request shape and models. */
 data class TranscriptionOffer(
-    val wire: TranscriptionWire, val modelPref: String, val defaultModel: String, val presets: List<String>,
-)
+    val wire: TranscriptionWire, override val modelPref: String, override val defaultModel: String,
+    override val presets: List<String>,
+) : ModelOffer
 
+/** A provider's cleanup and translation: its request shape and models. */
 data class CleanupOffer(
-    val wire: CleanupWire, val modelPref: String, val defaultModel: String, val presets: List<String>,
-)
+    val wire: CleanupWire, override val modelPref: String, override val defaultModel: String,
+    override val presets: List<String>,
+) : ModelOffer
 
-enum class CloudProvider {
-    OPENAI, OPENROUTER, ANTHROPIC, GEMINI, CUSTOM;
+/**
+ * Every fact about a cloud provider, in display order. The strings are stored in or read from the
+ * prefs of existing installs, so each must stay exactly as it is (CloudProviderTest checks them).
+ * [fixedBaseUrl] is null for the custom server, whose address comes from [CUSTOM_BASE_URL_PREF];
+ * [cleanupHasDeadline] is false for it too: it may be a slow model on the user's own computer.
+ */
+enum class CloudProvider(
+    val prefValue: String,
+    val label: String,
+    val keyPref: String,
+    val keyTitle: String,
+    val keyNote: String?,
+    val fixedBaseUrl: String?,
+    val auth: AuthStyle,
+    val keyRequired: Boolean,
+    val modelList: ModelListKind,
+    val cleanupHasDeadline: Boolean,
+    val transcription: TranscriptionOffer?,
+    val cleanup: CleanupOffer?,
+) {
+    OPENAI(
+        prefValue = "openai", label = "OpenAI", keyPref = "api_key", keyTitle = "OpenAI API key", keyNote = null,
+        fixedBaseUrl = "https://api.openai.com/v1", auth = AuthStyle.BEARER, keyRequired = true,
+        modelList = ModelListKind.OPENAI_FILTERED, cleanupHasDeadline = true,
+        transcription = TranscriptionOffer(
+            TranscriptionWire.OPENAI_MULTIPART, "openai_transcription_model", "gpt-4o-mini-transcribe",
+            listOf("gpt-4o-mini-transcribe", "gpt-4o-transcribe", "whisper-1"),
+        ),
+        cleanup = CleanupOffer(
+            CleanupWire.CHAT_COMPLETIONS, "openai_post_processing_model", "gpt-4o-mini",
+            listOf("gpt-4o-mini", "gpt-4.1-mini", "gpt-4.1-nano"),
+        ),
+    ),
+    OPENROUTER(
+        prefValue = "openrouter", label = "OpenRouter", keyPref = "openrouter_api_key", keyTitle = "OpenRouter API key",
+        keyNote = null, fixedBaseUrl = "https://openrouter.ai/api/v1", auth = AuthStyle.BEARER, keyRequired = true,
+        modelList = ModelListKind.OPENROUTER_PUBLIC, cleanupHasDeadline = true,
+        transcription = TranscriptionOffer(
+            TranscriptionWire.OPENROUTER_JSON, "openrouter_transcription_model", "openai/whisper-large-v3",
+            listOf(
+                "openai/whisper-large-v3", "openai/whisper-large-v3-turbo", "openai/gpt-4o-mini-transcribe",
+                "openai/gpt-4o-transcribe", "mistralai/voxtral-mini-transcribe", "google/chirp-3", "elevenlabs/scribe-v2",
+            ),
+        ),
+        cleanup = CleanupOffer(
+            CleanupWire.CHAT_COMPLETIONS, "openrouter_post_processing_model", "openai/gpt-4o-mini",
+            listOf("openai/gpt-4o-mini", "openai/gpt-4.1-mini", "google/gemini-2.5-flash-lite"),
+        ),
+    ),
+    ANTHROPIC(
+        prefValue = "anthropic", label = "Anthropic (Claude)", keyPref = "anthropic_api_key", keyTitle = "Anthropic API key",
+        keyNote = "The Anthropic key is for AI cleanup and translation with Claude; it doesn't transcribe. " +
+            "Create one in the Claude Console (platform.claude.com) under API keys.",
+        fixedBaseUrl = "https://api.anthropic.com/v1", auth = AuthStyle.ANTHROPIC, keyRequired = true,
+        modelList = ModelListKind.PRESETS, cleanupHasDeadline = true,
+        transcription = null,
+        cleanup = CleanupOffer(
+            CleanupWire.ANTHROPIC_MESSAGES, "anthropic_post_processing_model", "claude-haiku-5-5",
+            listOf("claude-haiku-5-5", "claude-sonnet-5-5"),
+        ),
+    ),
+    GEMINI(
+        prefValue = "gemini", label = "Google (Gemini)", keyPref = "gemini_api_key", keyTitle = "Gemini API key",
+        keyNote = "The Gemini key is for transcription, AI cleanup and translation with Google Gemini. " +
+            "Create one in Google AI Studio (aistudio.google.com).",
+        fixedBaseUrl = "https://generativelanguage.googleapis.com/v1beta", auth = AuthStyle.GOOGLE, keyRequired = true,
+        modelList = ModelListKind.PRESETS, cleanupHasDeadline = true,
+        transcription = TranscriptionOffer(
+            TranscriptionWire.GEMINI_INTERACTIONS, "gemini_transcription_model", GeminiTranscribe.DEFAULT_MODEL,
+            listOf(GeminiTranscribe.DEFAULT_MODEL, "gemini-3.5-transcribe"),
+        ),
+        cleanup = CleanupOffer(
+            CleanupWire.GEMINI_GENERATE, "gemini_post_processing_model", "gemini-3.1-flash-lite",
+            listOf("gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemma-4-26b-a4b-it", "gemma-4-31b-it"),
+        ),
+    ),
+    CUSTOM(
+        prefValue = "custom", label = "Custom (OpenAI-compatible)", keyPref = "custom_api_key", keyTitle = "API key (optional)",
+        keyNote = "Any OpenAI-compatible server, e.g. Groq (https://api.groq.com/openai/v1) or a Whisper server on " +
+            "your computer. Pick \"Custom\" as transcription or cleanup provider to use it.",
+        fixedBaseUrl = null, auth = AuthStyle.BEARER, keyRequired = false,
+        modelList = ModelListKind.SERVER_UNFILTERED, cleanupHasDeadline = false,
+        transcription = TranscriptionOffer(
+            TranscriptionWire.OPENAI_MULTIPART, "custom_transcription_model", "whisper-1",
+            listOf("whisper-1", "whisper-large-v3-turbo", "whisper-large-v3"),
+        ),
+        cleanup = CleanupOffer(CleanupWire.CHAT_COMPLETIONS, "custom_post_processing_model", "gpt-4o-mini", listOf("gpt-4o-mini")),
+    );
 
-    val prefValue: String get() = TODO("PR 2")
-    val label: String get() = TODO("PR 2")
-    val keyPref: String get() = TODO("PR 2")
-    val keyTitle: String get() = TODO("PR 2")
-    val keyNote: String? get() = TODO("PR 2")
-    val fixedBaseUrl: String? get() = TODO("PR 2")
-    val auth: AuthStyle get() = TODO("PR 2")
-    val keyRequired: Boolean get() = TODO("PR 2")
-    val modelList: ModelListKind get() = TODO("PR 2")
-    val cleanupHasDeadline: Boolean get() = TODO("PR 2")
-    val transcription: TranscriptionOffer? get() = TODO("PR 2")
-    val cleanup: CleanupOffer? get() = TODO("PR 2")
-
-    companion object {
-        fun fromPrefValue(value: String?): CloudProvider? = TODO("PR 2")
+    companion object Stored {
+        /** The provider stored as [value], or null for anything else (a newer version's, a typo, nothing). */
+        fun fromPrefValue(value: String?): CloudProvider? = entries.firstOrNull { it.prefValue == value }
     }
 }
 
-enum class CloudTask {
-    TRANSCRIPTION, POST_PROCESSING;
+/** A cloud task: the pref naming its provider and the output OpenRouter's model list is filtered by. */
+enum class CloudTask(val providerPref: String, val outputModality: String) {
+    TRANSCRIPTION(providerPref = "transcription_provider", outputModality = "transcription"),
+    POST_PROCESSING(providerPref = "post_processing_provider", outputModality = "text");
 
-    val providerPref: String get() = TODO("PR 2")
-    val outputModality: String get() = TODO("PR 2")
-    val providers: List<CloudProvider> get() = TODO("PR 2")
-    fun modelPref(provider: CloudProvider): String = TODO("PR 2")
-    fun defaultModel(provider: CloudProvider): String = TODO("PR 2")
-    fun presets(provider: CloudProvider): List<String> = TODO("PR 2")
+    /** The provider of a fresh install, whose provider pref is absent or blank. */
+    val defaultProvider: CloudProvider get() = CloudProvider.OPENAI
+
+    /** The providers that offer this task, in display order. */
+    val providers: List<CloudProvider> get() = CloudProvider.entries.filter { offerOf(it) != null }
+
+    fun modelPref(provider: CloudProvider): String = offered(provider).modelPref
+    fun defaultModel(provider: CloudProvider): String = offered(provider).defaultModel
+    fun presets(provider: CloudProvider): List<String> = offered(provider).presets
+
+    private fun offerOf(provider: CloudProvider): ModelOffer? = when (this) {
+        TRANSCRIPTION -> provider.transcription
+        POST_PROCESSING -> provider.cleanup
+    }
+
+    private fun offered(provider: CloudProvider): ModelOffer =
+        requireNotNull(offerOf(provider)) { "${provider.label} doesn't offer $name" }
 }
 
-const val CUSTOM_BASE_URL_PREF = "custom_base_url"
+/** The pref holding the custom server address as typed; it is normalized when read. */
+const val CUSTOM_BASE_URL_PREF: String = "custom_base_url"
 
 /** What every parser reports for a body it can't read. */
 const val UNEXPECTED_RESPONSE = "Unexpected response from the server"
 
-data class CloudTarget(
-    val provider: CloudProvider?,
-    val apiKey: String,
-    val model: String,
-    val baseUrl: String = provider?.fixedBaseUrl ?: "",
-) {
-    val keyRequired: Boolean get() = TODO("PR 2")
-    val usesCleartext: Boolean get() = TODO("PR 2")
-    val missingSetup: String? get() = TODO("PR 2")
-    val isConfigured: Boolean get() = TODO("PR 2")
+/**
+ * Where one task's requests go. A null [provider] means the stored one is unknown or doesn't offer
+ * the task: such a target has no key, model or address and is never sent.
+ */
+data class CloudTarget(val provider: CloudProvider?, val apiKey: String, val model: String, val baseUrl: String = provider?.fixedBaseUrl ?: "") {
+    val keyRequired: Boolean get() = provider?.keyRequired ?: true
+
+    /** A plain-http custom address, which Android refuses to connect to. */
+    val usesCleartext: Boolean get() = baseUrl.startsWith("http://", ignoreCase = true)
+
+    /** What is still needed, as in "Set the … in Budgie"; null when requests can be sent. */
+    val missingSetup: String?
+        get() {
+            val chosen = provider ?: return "cloud provider"
+            if (chosen == CloudProvider.CUSTOM) {
+                if (baseUrl.toHttpUrlOrNull() == null) return "custom server address"
+                if (usesCleartext) return "https address for the custom server"
+            }
+            return if (chosen.keyRequired && apiKey.isBlank()) "${chosen.label} API key" else null
+        }
+
+    val isConfigured: Boolean get() = missingSetup == null
 }
 
-fun SharedPreferences.cloudTarget(task: CloudTask): CloudTarget = TODO("PR 2")
-fun SharedPreferences.transcriptionTarget(): CloudTarget = TODO("PR 2")
-fun SharedPreferences.postProcessingTarget(): CloudTarget = TODO("PR 2")
+/** The target of [task] from prefs: its provider, that provider's cleaned key, the trimmed model and the address. */
+fun SharedPreferences.cloudTarget(task: CloudTask): CloudTarget {
+    val stored = getString(task.providerPref, null)
+    val provider = if (stored.isNullOrBlank()) task.defaultProvider
+        else CloudProvider.fromPrefValue(stored)?.takeIf { it in task.providers }
+    if (provider == null) return CloudTarget(null, apiKey = "", model = "", baseUrl = "")
+    val model = getString(task.modelPref(provider), null)?.trim().orEmpty().ifEmpty { task.defaultModel(provider) }
+    val address = provider.fixedBaseUrl ?: normalizeBaseUrl(getString(CUSTOM_BASE_URL_PREF, null).orEmpty())
+    return CloudTarget(provider, cleanApiKey(getString(provider.keyPref, null).orEmpty()), model, address)
+}
 
-fun normalizeBaseUrl(raw: String): String = TODO("PR 2")
-fun customAddressError(raw: String): String? = TODO("PR 2")
-fun customKeyNeedsConfirmation(oldRaw: String, newRaw: String, keySaved: Boolean): Boolean = TODO("PR 2")
-fun migrateCustomAddress(raw: String?): String? = TODO("PR 2")
+fun SharedPreferences.transcriptionTarget(): CloudTarget = cloudTarget(CloudTask.TRANSCRIPTION)
+fun SharedPreferences.postProcessingTarget(): CloudTarget = cloudTarget(CloudTask.POST_PROCESSING)
 
-fun apiErrorText(obj: JSONObject): String? = TODO("PR 2")
+// --- The custom server address ---
+
+/** The endpoints a pasted address may end in; the base is what comes before them. */
+private val ENDPOINT_SUFFIXES = listOf("/audio/transcriptions", "/chat/completions", "/models")
+
+/** A scheme at the start ("https://", "ftp://"); without one, https is assumed. */
+private val SCHEME_PREFIX = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
+
+/** What the user typed, parsed as an http(s) URL (https when no scheme is given), or null. */
+private fun parseAddress(raw: String): HttpUrl? {
+    val text = raw.trim()
+    if (text.isEmpty()) return null
+    return (if (SCHEME_PREFIX.containsMatchIn(text)) text else "https://$text").toHttpUrlOrNull()
+}
+
+/**
+ * The base URL the endpoints are added to, from an address as typed: https when no scheme is
+ * given; no user name, password, query or fragment; a host alone gets `/v1`; a full endpoint
+ * address is cut back to what precedes the endpoint (`/v1` when nothing does); any other path is
+ * kept as entered. "" for anything that isn't an http(s) URL. An http address stays http, so it
+ * can be refused with a clear message. Normalizing the result again changes nothing.
+ */
+fun normalizeBaseUrl(raw: String): String {
+    val url = parseAddress(raw) ?: return ""
+    var path = url.encodedPath.trimEnd('/')
+    while (true) {
+        val endpoint = ENDPOINT_SUFFIXES.firstOrNull { path.endsWith(it, ignoreCase = true) } ?: break
+        path = path.dropLast(endpoint.length).trimEnd('/')
+    }
+    val origin = url.newBuilder().username("").password("").encodedPath("/").query(null).fragment(null).build()
+    return origin.toString().removeSuffix("/") + path.ifEmpty { "/v1" }
+}
+
+/** Why a user name and password in an address are refused: OkHttp never sends them. */
+const val USERINFO_ADDRESS_MESSAGE =
+    "Leave out the user name and password: Budgie doesn't send them. Put a key under API key instead."
+
+/** Why [raw] can't be saved as the custom server address, or null when it can (blank clears it). */
+fun customAddressError(raw: String): String? {
+    if (raw.isBlank()) return null
+    val url = parseAddress(raw) ?: return "Not a valid address"
+    return when {
+        url.username.isNotEmpty() || url.password.isNotEmpty() -> USERINFO_ADDRESS_MESSAGE
+        !url.isHttps -> CLEARTEXT_ADDRESS_MESSAGE
+        else -> null
+    }
+}
+
+/** The host of a custom address as typed, or null when it is blank or no URL. */
+fun customAddressHost(raw: String): String? = parseAddress(raw)?.host
+
+/**
+ * Whether to ask before saving [newRaw] over [oldRaw]: a custom key is saved for the old server,
+ * and the new address names another host (the port doesn't count) or none at all.
+ */
+fun customKeyNeedsConfirmation(oldRaw: String, newRaw: String, keySaved: Boolean): Boolean {
+    if (!keySaved) return false
+    val before = customAddressHost(oldRaw) ?: return false
+    return !before.equals(customAddressHost(newRaw), ignoreCase = true)
+}
+
+/**
+ * For an address stored before user names and passwords were refused: its normalized form, which
+ * has none, or null when nothing needs to change.
+ */
+fun migrateCustomAddress(raw: String?): String? {
+    if (raw == null) return null
+    val url = parseAddress(raw) ?: return null
+    return if (url.username.isEmpty() && url.password.isEmpty()) null else normalizeBaseUrl(raw)
+}
+
+/**
+ * The error text of an API body: OpenAI's and Anthropic's `error.message`, a plain string `error`,
+ * or FastAPI's string `detail`; the first that isn't blank. Strings only: a validation list isn't text.
+ */
+fun apiErrorText(obj: JSONObject): String? = sequenceOf(
+    { obj.optJSONObject("error")?.stringOrNull("message") },
+    { obj.stringOrNull("error") },
+    { obj.stringOrNull("detail") },
+).mapNotNull { it() }.firstOrNull { it.isNotBlank() }
 
 /**
  * Whether a custom server address points into the local network, which apps targeting Android 17
@@ -128,16 +321,19 @@ fun requestBuildError(url: String, addressMessage: String = "Invalid server addr
     if (url.toHttpUrlOrNull() == null) addressMessage else "The API key contains invalid characters"
 
 /**
- * `Authorization: Bearer` only when there is a key; custom servers may run without one.
- * Anthropic uses `x-api-key` with the API version; Gemini uses `x-goog-api-key`.
+ * The key header of the target's provider ([CloudProvider.auth]): `Authorization: Bearer`,
+ * Anthropic's `x-api-key` with the API version, or Gemini's `x-goog-api-key`. Nothing without a
+ * key (a custom server may run without one) or without a provider, so no header is ever empty.
  */
-fun Request.Builder.auth(target: CloudTarget): Request.Builder = when {
-    target.provider == CloudProvider.ANTHROPIC ->
-        header("x-api-key", target.apiKey).header("anthropic-version", ANTHROPIC_VERSION)
-    target.provider == CloudProvider.GEMINI ->
-        header("x-goog-api-key", target.apiKey)
-    target.apiKey.isBlank() -> this
-    else -> header("Authorization", "Bearer ${target.apiKey}")
+fun Request.Builder.auth(target: CloudTarget): Request.Builder {
+    val key = target.apiKey
+    val style = target.provider?.auth
+    if (style == null || key.isBlank()) return this
+    return when (style) {
+        AuthStyle.BEARER -> header("Authorization", "Bearer $key")
+        AuthStyle.ANTHROPIC -> header("x-api-key", key).header("anthropic-version", ANTHROPIC_VERSION)
+        AuthStyle.GOOGLE -> header("x-goog-api-key", key)
+    }
 }
 
 const val ANTHROPIC_VERSION = "2026-10-21"
@@ -147,9 +343,5 @@ const val ANTHROPIC_VERSION = "2026-10-21"
  * (`{"type": "error", "error": {"message": ...}}`) error body, or from the plain
  * `{"error": "..."}` and FastAPI's `{"detail": "..."}` of custom servers, else `HTTP <code>`.
  */
-fun apiErrorMessage(code: Int, body: String): String {
-    val obj = runCatching { JSONObject(body) }.getOrNull()
-    return listOfNotNull(
-        obj?.optJSONObject("error")?.stringOrNull("message"), obj?.stringOrNull("error"), obj?.stringOrNull("detail"),
-    ).firstOrNull { it.isNotBlank() } ?: "HTTP $code"
-}
+fun apiErrorMessage(code: Int, body: String): String =
+    jsonObjectOrNull(body)?.let(::apiErrorText) ?: "HTTP $code"

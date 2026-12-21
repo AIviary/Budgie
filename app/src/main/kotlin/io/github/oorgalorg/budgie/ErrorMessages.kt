@@ -1,10 +1,60 @@
 package io.github.oorgalorg.budgie
 
-// PR 2 (docs/specs/02-cloud-requests.md, "Error messages"): rewritten from the description.
-// Only the interface is left here; bodies are TODO("PR 2").
-
+/**
+ * Short messages for the overlay and the model picker. A request's own error text can be long,
+ * technical, or (OpenAI's 401) echo part of the key, so it is shown only when no rule applies.
+ */
 object ErrorMessages {
-    fun cloud(error: String?, statusCode: Int?): String = TODO("PR 2")
+    private const val KEY_REJECTED = "API key rejected"
+    private const val NO_CREDIT = "No credit left on the API account"
+    private const val RATE_LIMITED = "Rate limited, try again shortly"
+    private const val MAX_SHOWN = 120
 
-    fun local(error: Throwable): String = TODO("PR 2")
+    private val KEY_WORDING = listOf("incorrect api key", "unauthorized", "invalid x-api-key", "authentication", "api key not valid")
+    private val CREDIT_WORDING = listOf("insufficient", "billing", "credit")
+    private val RATE_WORDING = listOf("rate limit", "rate-limit", "retry in", "try again in")
+
+    /**
+     * The message for a cloud request that failed with [error] (the API's text, a network error or
+     * a parser's) and, when the server answered, [statusCode]. The first rule that applies wins.
+     */
+    fun cloud(error: String?, statusCode: Int?): String {
+        val raw = error.orEmpty()
+        val lower = raw.lowercase()
+        // The API said something of its own, not just the status that apiErrorMessage falls back to.
+        val said = raw.isNotBlank() && raw != "HTTP $statusCode"
+        fun mentions(words: List<String>) = words.any { it in lower }
+        fun mentions(vararg words: String) = words.any { it in lower }
+        return when {
+            statusCode == 401 || mentions(KEY_WORDING) -> KEY_REJECTED
+            // A region or moderation refusal is a 403 too; its own text says more than "key".
+            statusCode == 403 ->
+                if (!said || mentions("key", "permission", "credential")) KEY_REJECTED else raw.take(MAX_SHOWN)
+            // OpenAI's empty account is a 429 about billing; Gemini's quota is a rate limit.
+            statusCode == 429 ->
+                if (mentions(CREDIT_WORDING) && !mentions(RATE_WORDING)) NO_CREDIT else RATE_LIMITED
+            statusCode == 402 || mentions(CREDIT_WORDING) || mentions("quota") -> NO_CREDIT
+            mentions("rate limit") -> RATE_LIMITED
+            statusCode == 413 -> "Recording too long for this provider"
+            mentions("model") && (statusCode == 404 || mentions("not found", "does not exist")) ->
+                "Model not found: check the model setting"
+            statusCode == 404 -> "Not found (404): check the model and the server address"
+            mentions("overloaded") || statusCode == 529 || statusCode == 503 -> "The provider is overloaded, try again shortly"
+            statusCode != null && statusCode >= 500 -> "Server error ($statusCode)"
+            mentions("timeout", "timed out") -> "Request timed out"
+            mentions("cleartext") -> "Plain http is blocked: use an https address"
+            mentions("eperm", "operation not permitted") ->
+                "Local network access is off for Budgie: allow it in app info, under Permissions"
+            mentions("unable to resolve host", "failed to connect", "network", "connection") -> "No connection"
+            raw.isBlank() -> "No transcript returned"
+            else -> raw.take(MAX_SHOWN)
+        }
+    }
+
+    /** The message for a local transcription that threw [error]. */
+    fun local(error: Throwable): String {
+        if (error is OutOfMemoryError) return "Not enough memory: try a shorter recording or a smaller model"
+        val cause = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
+        return "Local transcription failed: ${cause.take(80)}"
+    }
 }

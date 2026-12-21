@@ -10,6 +10,14 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - A custom paste action is used only when it is labelled exactly "Paste", never "Paste and send" or similar.
 - Android 11 and 12: with "Only while typing in a text field", the button no longer freezes while the app in front is busy.
 - The text-insertion and typing-detection code was rewritten from a written description, with new tests.
+- **New Dev cleanup prompt**: the built-in Dev prompt is new, with worked examples for technical names, spoken symbols, questions, explicit shell commands and a dictation that isn't English. It no longer lists the original author's project names: put your own names under Vocabulary. Anyone with Dev selected gets the new text at once; a stored copy of an old Dev or Simple text moves to the current one.
+- A chat-completions reply that was cut off by the token limit or blocked by a content filter is now an error ("cut off" or "Blocked by the provider's content filter") instead of being inserted as if complete. An error that OpenRouter reports inside a reply is shown too.
+- A custom server address with a user name and password (`https://user:pw@host`) is refused with an explanation; an address saved that way before keeps only the address at the next start. An address that isn't a valid URL is refused with "Not a valid address" instead of being saved silently.
+- Changing the custom server address to another host asks whether to remove the saved custom API key, so the key isn't sent to a new server without asking. Back keeps everything as it was.
+- A transcription or cleanup provider stored by a newer version (for example after a restore) shows "Not set" and sends nothing, instead of switching to OpenAI.
+- The model picker says what is missing (a provider, an OpenAI key, a server address, an https address) instead of trying to load a list it can't, and its errors read like the button's ("API key rejected", "No connection"). OpenAI models that only work with the Responses API (`-pro`, `deep-research`, `codex`) are no longer offered for cleanup.
+- A reply that can't be read now says "Unexpected response from the server" instead of the parser's message.
+- The cloud request, API key and error message code was rewritten from a written description, with new tests.
 
 ## 1.12.1 – 2026-12-21
 

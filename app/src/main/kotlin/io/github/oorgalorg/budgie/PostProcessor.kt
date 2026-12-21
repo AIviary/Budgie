@@ -1,13 +1,16 @@
 package io.github.oorgalorg.budgie
 
-import okhttp3.*
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
-object PostProcessor {
+/**
+ * Cleanup and translation requests: the chat-completions, Anthropic Messages and Gemini
+ * generateContent shapes, their deadlines and replies, and the two built-in prompts.
+ */
+internal object PostProcessor {
     /** [statusCode] is the HTTP status of a failed request, for [ErrorMessages.cloud]; null otherwise. */
     data class Result(val text: String?, val error: String?, val statusCode: Int? = null)
 
@@ -19,20 +22,169 @@ object PostProcessor {
         "A list that is part of a sentence or a question stays in it, separated by commas. Keep everything else as ordinary sentences. " +
         "Keep the original meaning and the original language: never translate. Return only the cleaned text."
 
-    /** The new Dev prompt, exactly as in docs/specs/02-cloud-requests.md, D2. */
-    val DEV_PROMPT: String get() = TODO("PR 2")
+    /**
+     * Dev's last paragraph: the rule to keep the language, with an example that isn't English. It
+     * comes last so that [withoutKeepLanguageRule] can drop it whole for a translation.
+     */
+    private const val DEV_KEEP_LANGUAGE = "Keep the language of the transcript: never translate it. For example:\n" +
+        "Dictated: kannst du schauen ob der docker container noch läuft\n" +
+        "Cleaned: Kannst du schauen, ob der Docker-Container noch läuft?"
 
-    /** [prompt] without a preset's rule to keep the language, for [Translation.prompt]. */
-    fun withoutKeepLanguageRule(prompt: String): String = TODO("PR 2")
+    /**
+     * Cleanup for developer dictation: rules, then worked examples (a misheard technical name and a
+     * request that stays a request, spoken symbols, a question that stays one, an explicit
+     * command), then [DEV_KEEP_LANGUAGE]. Names of your own belong in the Vocabulary, whose hint is
+     * added to every cleanup prompt.
+     */
+    const val DEV_PROMPT = "Clean up this dictated transcript from a software developer. Fix spelling, grammar and " +
+        "punctuation. Speech recognition often gets technical words wrong: write the names of programs, programming " +
+        "languages, libraries, services, commands and files the way they are normally written (for example \"GitHub\", " +
+        "\"PostgreSQL\", \"kubectl\", \"README.md\"). Turn spoken symbols into symbols where they are meant as symbols " +
+        "(\"dash dash help\" becomes \"--help\", \"dot env\" becomes \".env\", a \"colon\" at the end of a phrase " +
+        "becomes \":\"). Make an unclear phrase clearer only when its meaning is certain; otherwise keep the speaker's " +
+        "words. A question stays a question: tidy it up, never answer it. When the speaker explicitly asks for a shell " +
+        "or terminal command, return only that command (\"command: list all files in this folder\" becomes \"ls -a\"). " +
+        "Return only the cleaned text.\n" +
+        "\n" +
+        "Examples of a dictated transcript and its cleaned text:\n" +
+        "Dictated: the build fails because post gress isn't running can you restart it with cube control\n" +
+        "Cleaned: The build fails because Postgres isn't running. Can you restart it with kubectl?\n" +
+        "Dictated: run npm install dash dash save dev then open the dot env file\n" +
+        "Cleaned: Run npm install --save-dev, then open the .env file.\n" +
+        "Dictated: why does git rebase change the commit hashes\n" +
+        "Cleaned: Why does git rebase change the commit hashes?\n" +
+        "Dictated: command show the last twenty lines of server dot log\n" +
+        "Cleaned: tail -n 20 server.log\n" +
+        "\n" +
+        DEV_KEEP_LANGUAGE
 
-    /** A stored copy of an old preset version (recognized by its SHA-256) becomes the current preset. */
-    fun migratePrompt(stored: String?): String? = TODO("PR 2")
+    /** Simple's rule to keep the language, and what a translation keeps of it. */
+    private const val SIMPLE_KEEP_LANGUAGE = "Keep the original meaning and the original language: never translate."
+    private const val SIMPLE_KEEP_MEANING = "Keep the original meaning."
 
-    fun parseResponse(json: String): Result = TODO("PR 2")
+    /**
+     * [prompt] for a translation, without a preset's rule to keep the language: Claude Haiku kept
+     * that rule over a later "translate" instruction. Dev loses its last paragraph with the blank
+     * line before it, wherever it stands (the vocabulary hint may follow it); Simple keeps only
+     * "Keep the original meaning." Any other prompt is returned as it is.
+     */
+    fun withoutKeepLanguageRule(prompt: String): String {
+        val devParagraph = "\n\n$DEV_KEEP_LANGUAGE"
+        return when {
+            devParagraph in prompt -> prompt.replace(devParagraph, "")
+            SIMPLE_KEEP_LANGUAGE in prompt -> prompt.replace(SIMPLE_KEEP_LANGUAGE, SIMPLE_KEEP_MEANING)
+            else -> prompt
+        }
+    }
 
-    fun rejectsTemperature(code: Int, body: String): Boolean = TODO("PR 2")
+    /**
+     * SHA-256 (hex, of the UTF-8 text) of every earlier version of the built-in prompts, so an
+     * install that stored a copy of one moves to the current preset without the old texts in the
+     * code. Simple: the evilknivel original, 1.4, and the "lists", "questions" and "restarts"
+     * versions. Dev: the phone-whisper original and evilknivel's with rule 0.
+     */
+    private val LEGACY_SIMPLE_SHA256 = setOf(
+        "8f23e3e3eed8115ae93bfce0acb384369286816028e8a37ae1eaadc56925111e",
+        "a32cecfb99d99075a2ecdd798226138d1e8a42916c2fa8a474b8d8e87c5fdbb1",
+        "0b12b4b8dc0fde0b474e4e2dbfaac98e701b9f5c8cce479b7661c9e3a414a12b",
+        "698dbb5b0ca5f98fe5be585241ac45ae382d3609753e84a8d193650a31602dfd",
+        "9d9ea756d2c65ff5eea4ce88a8c17b9e592285e3fa45f0c17cf66358fc9611cc",
+    )
+    private val LEGACY_DEV_SHA256 = setOf(
+        "fc48c8f2d65f6bf9f40b15b9a4472f5258229149996d618d4465d3d65fabff29",
+        "439d963a29eba2d0a32a06ff9a3a3eff682e1ee04172b7e82d75c0df49edbfd8",
+    )
 
-    fun requestBody(text: String, prompt: String, model: String, withTemperature: Boolean): String = TODO("PR 2")
+    /**
+     * The current preset for a stored copy of an old version of one (exactly that text; an edited
+     * copy is a prompt of your own), else [stored] itself. Run once at process start, by
+     * [CleanupPrompts.migratePrefs], so the hashing costs nothing later.
+     */
+    fun migratePrompt(stored: String?): String? {
+        if (stored.isNullOrEmpty() || stored == SIMPLE_PROMPT || stored == DEV_PROMPT) return stored
+        val digest = MessageDigest.getInstance("SHA-256").digest(stored.toByteArray(Charsets.UTF_8))
+        val hex = digest.joinToString("") { "%02x".format(it) }
+        return when (hex) {
+            in LEGACY_SIMPLE_SHA256 -> SIMPLE_PROMPT
+            in LEGACY_DEV_SHA256 -> DEV_PROMPT
+            else -> stored
+        }
+    }
+
+    // --- Chat completions (OpenAI, OpenRouter, custom servers) ---
+
+    /**
+     * What a chat-completions reply says: the first choice's text, or why there is none. A reply
+     * cut off by the token limit or a content filter is an error even with text, so half a text
+     * is never inserted. JSON `null` is never read as the word "null".
+     */
+    fun parseResponse(json: String): Result {
+        val reply = jsonObjectOrNull(json) ?: return Result(null, UNEXPECTED_RESPONSE)
+        val choices = reply.opt("choices") as? JSONArray
+        if (choices != null && choices.length() == 0) return Result(null, "No choices in response")
+        (choices?.opt(0) as? JSONObject)?.let { return readChoice(it) }
+        return Result(null, apiErrorText(reply) ?: UNEXPECTED_RESPONSE)
+    }
+
+    private fun readChoice(choice: JSONObject): Result {
+        // OpenRouter reports a provider that failed mid-reply inside the choice.
+        choice.optJSONObject("error")?.let { failure ->
+            val message = failure.stringOrNull("message")?.takeIf { it.isNotBlank() }
+            if (message != null) return Result(null, message, httpStatusOrNull(failure.opt("code")))
+        }
+        when (choice.stringOrNull("finish_reason")) {
+            "length" -> return Result(null, "The result was cut off (too long)")
+            "content_filter" -> return Result(null, "Blocked by the provider's content filter")
+        }
+        val message = choice.optJSONObject("message")
+        val text = stripTranscriptTags(messageText(message?.opt("content")))
+        if (text.isNotEmpty()) return Result(text, null)
+        val refusal = message?.stringOrNull("refusal")?.trim()?.takeIf { it.isNotEmpty() }
+        return Result(null, if (refusal != null) "The model declined: ${refusal.take(80)}" else "Empty response")
+    }
+
+    /** A choice error's `code` when it is an HTTP error status, for [ErrorMessages.cloud]. */
+    private fun httpStatusOrNull(code: Any?): Int? {
+        val number = code as? Number ?: return null
+        val status = number.toInt()
+        return status.takeIf { it.toDouble() == number.toDouble() && it in 400..599 }
+    }
+
+    /**
+     * A message's `content`: a string, or the strings and the `text` of text parts (`type` "text"
+     * or none) of a list, joined. Reasoning, audio and image parts are skipped.
+     */
+    private fun messageText(content: Any?): String = when (content) {
+        is String -> content
+        is JSONArray -> buildString {
+            for (i in 0 until content.length()) {
+                when (val part = content.opt(i)) {
+                    is String -> append(part)
+                    is JSONObject -> if (part.stringOrNull("type").let { it == null || it == "text" }) {
+                        part.stringOrNull("text")?.let(::append)
+                    }
+                }
+            }
+        }
+        else -> ""
+    }
+
+    /** A 400 that names `temperature`: reasoning models accept only their default. */
+    fun rejectsTemperature(code: Int, body: String): Boolean =
+        code == 400 && apiErrorMessage(code, body).contains("temperature", ignoreCase = true)
+
+    /**
+     * A chat-completions request: [TRANSCRIPT_NOTE] and the prompt as the system message, the
+     * wrapped transcript as the user message, and temperature 0 when [withTemperature]. No
+     * `max_tokens`: OpenAI's reasoning models reject it, and the providers default to the model's limit.
+     */
+    fun requestBody(text: String, prompt: String, model: String, withTemperature: Boolean): String {
+        val system = JSONObject().put("role", "system").put("content", "$TRANSCRIPT_NOTE\n\n$prompt")
+        val user = JSONObject().put("role", "user").put("content", wrapTranscript(text))
+        val body = JSONObject().put("model", model).put("messages", JSONArray().put(system).put(user))
+        if (withTemperature) body.put("temperature", 0.0)
+        return body.toString()
+    }
 
     // --- Anthropic Messages API ---
 
@@ -96,9 +248,9 @@ object PostProcessor {
     }
 
     /** Text of a Messages API response, or why there is none. */
-    fun parseAnthropicResponse(json: String): Result = try {
-        val obj = JSONObject(json)
-        when {
+    fun parseAnthropicResponse(json: String): Result {
+        val obj = jsonObjectOrNull(json) ?: return Result(null, UNEXPECTED_RESPONSE)
+        return when {
             obj.stringOrNull("type") == "error" || obj.has("error") ->
                 Result(null, obj.optJSONObject("error")?.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: "API error")
             obj.stringOrNull("stop_reason") == "refusal" -> Result(null, "Claude declined to process this text")
@@ -115,8 +267,6 @@ object PostProcessor {
                 if (cleaned.isBlank()) Result(null, "Empty response") else Result(cleaned, null)
             }
         }
-    } catch (e: Exception) {
-        Result(null, e.message ?: "Parse error")
     }
 
     /** The model sometimes repeats the tags it was given. */
@@ -286,10 +436,10 @@ object PostProcessor {
         }.toString()
 
     /** Extract cleaned text from a Gemini generateContent response, or return an error. */
-    fun parseGeminiResponse(json: String): Result = try {
-        val obj = JSONObject(json)
+    fun parseGeminiResponse(json: String): Result {
+        val obj = jsonObjectOrNull(json) ?: return Result(null, UNEXPECTED_RESPONSE)
         val blockReason = obj.optJSONObject("promptFeedback")?.stringOrNull("blockReason").orEmpty()
-        when {
+        return when {
             obj.has("error") ->
                 Result(null, obj.optJSONObject("error")?.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: "API error")
             blockReason.isNotBlank() && blockReason != "BLOCK_REASON_UNSPECIFIED" ->
@@ -316,8 +466,6 @@ object PostProcessor {
                 }
             }
         }
-    } catch (e: Exception) {
-        Result(null, e.message ?: "Parse error")
     }
 
     // --- Sending ---
@@ -330,7 +478,7 @@ object PostProcessor {
      * the defaults.
      */
     fun callTimeoutMs(target: CloudTarget, text: String, geminiThinkingLevel: String? = null): Long? =
-        if (target.provider == CloudProvider.CUSTOM) null
+        if (target.provider?.cleanupHasDeadline != true) null
         else 8_000L + text.length * 10L +
             (if (thinksAboveLowest(target, geminiThinkingLevel)) GEMINI_THINKING_EXTRA_MS else 0L) +
             (if (reasonsFirst(target)) REASONING_EXTRA_MS else 0L)
@@ -348,13 +496,63 @@ object PostProcessor {
         return first + second
     }
 
+    /**
+     * Sends [text] with [prompt] to [target]'s provider in its request shape and calls [callback]
+     * exactly once: at once on this thread when nothing can be sent (not set up, or a request
+     * OkHttp refuses), else on OkHttp's thread. Every request, a repeat included, goes through a
+     * client derived from [baseClient], with the deadline [callTimeoutMs] gives it.
+     */
     fun process(
         text: String, prompt: String, target: CloudTarget, handle: Http.CallHandle? = null,
         geminiThinkingLevel: String? = null, baseClient: OkHttpClient = Http.client, callback: (Result) -> Unit,
-    ): Unit = TODO("PR 2")
+    ) {
+        val missing = target.missingSetup
+        val offer = target.provider?.cleanup
+        if (missing != null || offer == null) {
+            callback(Result(null, "Set the ${missing ?: "cloud provider"} in Budgie")); return
+        }
+        val client = withDeadline(baseClient, callTimeoutMs(target, text, geminiThinkingLevel))
+        when (offer.wire) {
+            CleanupWire.CHAT_COMPLETIONS -> sendChat(client, text, prompt, target, withTemperature = true, handle, callback)
+            CleanupWire.ANTHROPIC_MESSAGES -> sendAnthropic(client, text, prompt, target, tuned = true, handle, callback)
+            CleanupWire.GEMINI_GENERATE ->
+                sendGemini(client, text, prompt, target, tuned = true, handle, geminiThinkingLevel, callback)
+        }
+    }
 
-    /** §8.5: derived from the client of the first request, with the deadline [thinkingLevel] needs. */
-    private fun geminiRetryClient(target: CloudTarget, text: String, thinkingLevel: String?): OkHttpClient = TODO("PR 2")
+    /** [client] with a call deadline of [ms], or as it is for none (a custom server). */
+    private fun withDeadline(client: OkHttpClient, ms: Long?): OkHttpClient =
+        if (ms == null) client else client.newBuilder().callTimeout(ms, TimeUnit.MILLISECONDS).build()
+
+    /** A chat-completions request; one repeat without temperature when a 400 names it. */
+    private fun sendChat(
+        client: OkHttpClient, text: String, prompt: String, target: CloudTarget, withTemperature: Boolean,
+        handle: Http.CallHandle?, callback: (Result) -> Unit,
+    ) {
+        val url = "${target.baseUrl}/chat/completions"
+        val request = jsonPost(url, target, requestBody(text, prompt, target.model, withTemperature))
+        if (request == null) {
+            callback(Result(null, requestBuildError(url))); return
+        }
+        client.enqueueText(request, handle,
+            failed = { e -> callback(Result(null, networkError(e))) },
+            received = { code, body ->
+                when {
+                    code in 200..299 -> callback(parseResponse(body))
+                    withTemperature && rejectsTemperature(code, body) ->
+                        sendChat(client, text, prompt, target, withTemperature = false, handle, callback)
+                    else -> callback(Result(null, apiErrorMessage(code, body), code))
+                }
+            },
+        )
+    }
+
+    /**
+     * The client of the Gemini repeat: derived from [first], the client of the first request, so
+     * it shares its pool (and a test's interceptor), with the deadline [thinkingLevel] needs.
+     */
+    private fun geminiRetryClient(first: OkHttpClient, target: CloudTarget, text: String, thinkingLevel: String?) =
+        withDeadline(first, callTimeoutMs(target, text, thinkingLevel))
 
     private fun sendGemini(
         client: OkHttpClient, text: String, prompt: String, target: CloudTarget, tuned: Boolean,
@@ -363,14 +561,8 @@ object PostProcessor {
     ) {
         val model = target.model.removePrefix("models/")
         val url = "${target.baseUrl}/models/$model:generateContent"
-        val request = try {
-            Request.Builder()
-                .url(url)
-                .auth(target)
-                .post(geminiRequestBody(text, prompt, model, tuned, thinkingLevel, fallbackLevel)
-                    .toRequestBody("application/json".toMediaType()))
-                .build()
-        } catch (_: IllegalArgumentException) {
+        val request = jsonPost(url, target, geminiRequestBody(text, prompt, model, tuned, thinkingLevel, fallbackLevel))
+        if (request == null) {
             callback(Result(null, requestBuildError(url, "Invalid model or server address"))); return
         }
         client.enqueueText(request, handle,
@@ -385,7 +577,7 @@ object PostProcessor {
                     tuned && rejectsTuning(code, responseBody) -> {
                         val fallback = geminiThinkingFallbackLevel(model, thinkingLevel)
                         sendGemini(
-                            geminiRetryClient(target, text, fallback ?: thinkingLevel),
+                            geminiRetryClient(client, target, text, fallback ?: thinkingLevel),
                             text, prompt, target, tuned = false, handle, thinkingLevel, callback,
                             fallbackLevel = fallback,
                         )
@@ -411,13 +603,8 @@ object PostProcessor {
         handle: Http.CallHandle?, callback: (Result) -> Unit,
     ) {
         val url = "${target.baseUrl}/messages"
-        val request = try {
-            Request.Builder()
-                .url(url)
-                .auth(target)
-                .post(anthropicRequestBody(text, prompt, target.model, tuned).toRequestBody("application/json".toMediaType()))
-                .build()
-        } catch (_: IllegalArgumentException) {
+        val request = jsonPost(url, target, anthropicRequestBody(text, prompt, target.model, tuned))
+        if (request == null) {
             callback(Result(null, requestBuildError(url))); return
         }
         client.enqueueText(request, handle,

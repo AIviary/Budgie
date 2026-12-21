@@ -45,9 +45,9 @@ object GeminiTranscribe {
 
     fun transcribe(
         pcm: ByteArray, target: CloudTarget, language: String, handle: Http.CallHandle?,
-        callback: (TranscriberClient.Result) -> Unit,
+        baseClient: OkHttpClient = Http.client, callback: (TranscriberClient.Result) -> Unit,
     ) {
-        val client = Http.client.newBuilder()
+        val client = baseClient.newBuilder()
             .callTimeout(TranscriberClient.callTimeoutForPcm(pcm.size), TimeUnit.MILLISECONDS)
             .build()
         if (needsUpload(pcm.size, target.model, language)) {
@@ -77,8 +77,8 @@ object GeminiTranscribe {
                 else TranscriberClient.Result(text, null)
             }
         }
-    } catch (e: Exception) {
-        TranscriberClient.Result(null, e.message ?: "Parse error")
+    } catch (_: Exception) {
+        TranscriberClient.Result(null, UNEXPECTED_RESPONSE)
     }
 
     fun parseUploadedFile(json: String): UploadedFile? = try {
