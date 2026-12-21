@@ -985,7 +985,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             visibility = View.GONE
         }
 
-        val overlay = FrameLayout(this).apply {
+        val overlay = OverlayButton(this).apply {
             addView(img, FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.CENTER))
             addView(badge, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -2860,3 +2860,8 @@ internal fun <T> reuseFocusedField(focused: T?, find: () -> List<T>): List<T> =
  * the focused node was found, so that flag was checked.
  */
 internal fun mayCommitViaInputMethod(focusedNodeFound: Boolean): Boolean = focusedNodeFound
+
+/** Button window. It overrides [performClick] because a touch listener handles taps. */
+private class OverlayButton(context: Context) : FrameLayout(context) {
+    override fun performClick(): Boolean = super.performClick()
+}

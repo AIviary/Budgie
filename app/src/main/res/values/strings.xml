@@ -2,4 +2,15 @@
 <resources>
     <string name="app_name">Budgie</string>
     <string name="accessibility_description">Dictation: records audio, transcribes, and inserts text into focused fields.</string>
+    <string name="cluster_thread_cap">Budgie can use %1$s of this cluster, so transcription uses %2$s. The saved count stays %3$d.</string>
+    <string name="download_progress">Downloading: %1$d%%</string>
+    <string name="installing">Installing…</string>
+    <string name="checking">Checking…</string>
+    <string name="loading_models">Loading models from %1$s…</string>
+    <string name="model_list_load_failed">Couldn\'t load the model list (%1$s). Enter a model ID.</string>
+    <string name="model_list_empty">empty</string>
+    <string name="set_server_address">Set the server address under API keys.</string>
+    <string name="set_openai_key_for_models">Set an OpenAI API key to load all models.</string>
+    <string name="back">Back</string>
+    <string name="i_agree">I agree</string>
 </resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- Budgie ships arm64-v8a only. The native libraries and the ONNX Runtime extract
+         are built for that ABI. An x86_64 ABI would break that rule. -->
+    <issue id="ChromeOsAbiSupport" severity="ignore" />
+</lint>

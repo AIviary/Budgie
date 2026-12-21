@@ -41,7 +41,12 @@ class AdvancedSettingsActivity : SettingsScreen() {
                 val saved = prefs().numThreads().coerceIn(1, cores)
                 val shown = CpuClusters.shownThreads(saved, cores, clusterSize)
                 if (clusterSize != null && shown < saved) {
-                    capNote.text = "Budgie can use ${counted(clusterSize ?: 0, "core")} of this cluster, so transcription uses ${counted(shown, "thread")}. The saved count stays $saved."
+                    capNote.text = getString(
+                        R.string.cluster_thread_cap,
+                        counted(clusterSize ?: 0, "core"),
+                        counted(shown, "thread"),
+                        saved,
+                    )
                     capNote.visibility = View.VISIBLE
                 } else {
                     capNote.visibility = View.GONE

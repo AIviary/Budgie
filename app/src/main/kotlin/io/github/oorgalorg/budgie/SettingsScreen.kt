@@ -525,7 +525,7 @@ abstract class SettingsScreen : AppCompatActivity() {
         }
         val input = field.input
         val status = TextView(this).apply {
-            text = "Loading models from ${provider.label}…"
+            text = getString(R.string.loading_models, provider.label)
             setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
             setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
             setPadding(0, dp(8), 0, dp(8))
@@ -560,7 +560,7 @@ abstract class SettingsScreen : AppCompatActivity() {
                     status.visibility = View.GONE
                     applyFilter()
                 } else {
-                    status.text = "Couldn't load the model list (${error ?: "empty"}). Enter a model ID."
+                    status.text = getString(R.string.model_list_load_failed, error ?: getString(R.string.model_list_empty))
                 }
             }
         }
@@ -568,9 +568,9 @@ abstract class SettingsScreen : AppCompatActivity() {
             provider == CloudProvider.OPENROUTER -> OpenRouter.listModels(task.outputModality, onModels)
             // Show preset models for Anthropic and Gemini; users can enter any model ID.
             provider == CloudProvider.ANTHROPIC || provider == CloudProvider.GEMINI -> onModels(task.presets(provider), null)
-            target.baseUrl.isBlank() -> status.text = "Set the server address under API keys."
+            target.baseUrl.isBlank() -> status.text = getString(R.string.set_server_address)
             provider == CloudProvider.OPENAI && target.apiKey.isBlank() ->
-                status.text = "Set an OpenAI API key to load all models."
+                status.text = getString(R.string.set_openai_key_for_models)
             else -> OpenAiModels.listModels(target, task, onModels)
         }
 
