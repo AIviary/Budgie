@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pull request test icon colors. The store icon keeps navy, yellow, and cream. -->
+    <color name="budgie_test_teal">#0E6B6B</color>
+    <color name="budgie_test_coral">#FF7A59</color>
+    <color name="budgie_test_cream">#FDF7E7</color>
+</resources>
