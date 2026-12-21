@@ -2,6 +2,12 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## Unreleased
+
+### Changed
+- Pull request CI builds install as Budgie Test, with app ID `io.github.oorgalorg.budgie.test`. That app sits beside `main` or a GitHub Release. Install the `budgie-<version>-test-<commit>.apk` file. That file is the smaller build, and it is not debuggable. `main` keeps `io.github.oorgalorg.budgie`.
+- When the `DEBUG_*` secrets exist, CI signs debug APKs and pull request test APKs with one debug key. Later CI APKs then install over earlier ones. If those secrets are absent, CI still builds with a new debug key on each run. The release key never signs those APKs.
+
 ## 1.12.0 – 2026-12-21
 
 ### Added

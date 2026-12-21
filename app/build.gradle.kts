@@ -11,6 +11,9 @@ val onnxRuntimeDir = layout.buildDirectory.dir("onnxruntime")
 
 fun cmakePath(path: String): String = path.replace('\\', '/')
 
+// CI sets this on pull requests only. Main, tags, and local builds leave it unset.
+val testBuild = System.getenv("BUDGIE_TEST_BUILD") == "1"
+
 val onnxRuntimeAar = configurations.create("onnxRuntimeAar") {
     isCanBeConsumed = false
     isTransitive = false
@@ -41,6 +44,11 @@ android {
         System.getenv("BUDGIE_GIT_SHA")?.take(7)?.takeIf { it.isNotEmpty() }?.let {
             versionNameSuffix = "-$it"
         }
+        // The suffix lets a pull request APK sit beside main or a GitHub Release.
+        if (testBuild) {
+            applicationIdSuffix = ".test"
+        }
+        manifestPlaceholders["appLabel"] = if (testBuild) "Budgie Test" else "@string/app_name"
 
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
@@ -62,13 +70,25 @@ android {
     // Release builds are signed with a fixed key from the environment (see .github/workflows/release.yml),
     // so new versions install over old ones. Local release builds without it fall back to the debug
     // key; the release workflow refuses to build without it.
+    // CI debug builds, and pull request install builds, use DEBUG_KEYSTORE_FILE when that file
+    // exists. The release key never signs those builds. When the debug keystore is absent, the
+    // plugin keeps the default per-machine debug key.
     val releaseKeystore = System.getenv("RELEASE_KEYSTORE_FILE")?.let(::file)?.takeIf { it.exists() }
+    val debugKeystore = System.getenv("DEBUG_KEYSTORE_FILE")?.let(::file)?.takeIf { it.exists() }
     signingConfigs {
         if (releaseKeystore != null) create("release") {
             storeFile = releaseKeystore
             storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
             keyAlias = System.getenv("RELEASE_KEY_ALIAS")
             keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+        }
+        if (debugKeystore != null) {
+            getByName("debug") {
+                storeFile = debugKeystore
+                storePassword = System.getenv("DEBUG_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("DEBUG_KEY_ALIAS")
+                keyPassword = System.getenv("DEBUG_KEY_PASSWORD")
+            }
         }
     }
 
@@ -81,6 +101,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            isDebuggable = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             // META-INF/version-control-info.textproto (the git revision). AGP's default for

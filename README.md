@@ -21,9 +21,11 @@ Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.m
 
 Release APKs use Budgie's release key. Later versions install over earlier ones.
 
-GitHub Actions also keeps a debug APK and a release APK from each push to main and from each pull request, for 7 days. Each file is named `budgie-<version>-debug-<commit>.apk` or `budgie-<version>-release-<commit>.apk`. About on a phone shows that commit after you install one.
+GitHub Actions keeps APKs for 7 days. A push to `main` uploads `budgie-<version>-debug-<commit>.apk` and `budgie-<version>-release-<commit>.apk`. A pull request uploads `budgie-<version>-debug-<commit>.apk` and `budgie-<version>-test-<commit>.apk`. Install the `test` file from a pull request. That file is the smaller build. It is not debuggable. About on a phone shows the commit after you install one.
 
-The app ID is `io.github.oorgalorg.budgie`. Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off its accessibility service. Two buttons otherwise appear.
+When the `DEBUG_*` secrets exist, CI signs debug APKs and pull request test APKs with one debug key. Later CI APKs with that key install over earlier ones. If those secrets are absent, each CI job still builds with a new debug key. The release key never signs debug or pull request APKs.
+
+The `main` app ID is `io.github.oorgalorg.budgie`. A pull request APK uses `io.github.oorgalorg.budgie.test` and the launcher name Budgie Test. That test app installs beside `main` or a GitHub Release. Run setup on the test app. Download models again. Turn its accessibility service on. If two buttons appear, turn one service off. Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off its accessibility service.
 
 ### Build from source
 
@@ -231,7 +233,7 @@ make clean
 
 `make integration-test` runs every catalog model through the desktop sherpa-onnx JNI on Linux x64. That desktop build uses sherpa-onnx's own ONNX Runtime. The APK uses Maven Central ONNX Runtime 1.32.0. See [CLAUDE.md](CLAUDE.md).
 
-CI runs unit tests, debug and release builds, and Android Lint on pull requests and on pushes to `main`. Each CI APK is named with the version, debug or release, and the commit. Documentation-only changes skip CI. A `v*` tag builds a signed GitHub release. See [`.github/workflows/release.yml`](.github/workflows/release.yml) for signing secrets.
+CI runs unit tests, debug and release builds, and Android Lint on pull requests and on pushes to `main`. A `main` APK is named with the version, debug or release, and the commit. A pull request install APK is named with the version, `test`, and the commit. Documentation-only changes skip CI. A `v*` tag builds a signed GitHub release. See [`.github/workflows/release.yml`](.github/workflows/release.yml) for release signing secrets. Debug signing secrets are `DEBUG_KEYSTORE_BASE64`, `DEBUG_KEYSTORE_PASSWORD`, `DEBUG_KEY_ALIAS`, and `DEBUG_KEY_PASSWORD`.
 
 Architecture: [CLAUDE.md](CLAUDE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md). F-Droid checks: [docs/fdroid-release.md](docs/fdroid-release.md).
 

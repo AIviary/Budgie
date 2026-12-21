@@ -34,6 +34,8 @@ OpenRouter forwards requests to the provider of the model you choose there, whic
 
 If you use cloud features, your API keys are stored locally on your device in app storage and used to authenticate requests sent directly to those services. App storage is excluded from Android's cloud backup and device-to-device transfer, so keys, your vocabulary and other settings don't leave the phone that way. The API keys screen cannot be captured in screenshots or shown in the recent apps. A typed API key is never written to the saved screen state; other dialog drafts (prompt, vocabulary, server address, model ID) are kept in Android's saved instance state while the dialog is open.
 
+A pull request test APK installs as a separate app, Budgie Test, with app ID `io.github.oorgalorg.budgie.test`. Its settings, API keys, and models stay in that app's storage. They do not copy to or from the release app.
+
 I do not operate a relay server for these requests.
 
 ## Accessibility Service
