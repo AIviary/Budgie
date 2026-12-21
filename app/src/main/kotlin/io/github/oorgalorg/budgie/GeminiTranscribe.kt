@@ -10,7 +10,6 @@ import okio.BufferedSink
 import org.json.JSONObject
 import java.io.BufferedOutputStream
 import java.io.FilterOutputStream
-import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 
@@ -30,6 +29,19 @@ object GeminiTranscribe {
 
     data class UploadedFile(val name: String, val uri: String, val state: String)
 
+    private val UNREADABLE = TranscriberClient.Result(null, UNEXPECTED_RESPONSE)
+
+    /**
+     * What a Files API step's read gives: [next], what the next request needs, or else [result]
+     * for the callback. Its deliver step then sends that request or calls the callback, once.
+     */
+    private class Step<V : Any>(val next: V? = null, val result: TranscriberClient.Result = UNREADABLE) {
+        companion object {
+            fun <V : Any> done(result: TranscriberClient.Result) = Step<V>(result = result)
+            fun <V : Any> unreadable() = Step<V>()
+        }
+    }
+
     fun modelId(model: String): String = model.removePrefix("models/").trim()
 
     fun inlineRequestBytes(pcmBytes: Int, model: String, language: String): Long {
@@ -47,7 +59,8 @@ object GeminiTranscribe {
         pcm: ByteArray, target: CloudTarget, language: String, handle: Http.CallHandle?,
         baseClient: OkHttpClient = Http.client, callback: (TranscriberClient.Result) -> Unit,
     ) {
-        val client = baseClient.newBuilder()
+        // The key travels in x-goog-api-key, which OkHttp would send along a redirect to another host.
+        val client = baseClient.forKeyOf(target).newBuilder()
             .callTimeout(TranscriberClient.callTimeoutForPcm(pcm.size), TimeUnit.MILLISECONDS)
             .build()
         if (needsUpload(pcm.size, target.model, language)) {
@@ -171,16 +184,13 @@ object GeminiTranscribe {
             deleteQuietly(client, target, uploaded)
             callback(TranscriberClient.Result(null, requestBuildError(target.baseUrl))); return
         }
-        client.enqueueText(request, handle,
-            failed = { e ->
-                deleteQuietly(client, target, uploaded)
-                callback(TranscriberClient.Result(null, networkError(e)))
-            },
-            received = { code, responseBody ->
-                deleteQuietly(client, target, uploaded)
-                callback(parseResponse(code, responseBody))
-            },
-        )
+        client.enqueueRead(request, handle, UNREADABLE,
+            failed = { e -> TranscriberClient.Result(null, networkError(e)) },
+            read = { code, responseBody -> parseResponse(code, responseBody) },
+        ) { result ->
+            deleteQuietly(client, target, uploaded)
+            callback(result)
+        }
     }
 
     private fun uploadThenTranscribe(
@@ -202,19 +212,22 @@ object GeminiTranscribe {
         } catch (_: IllegalArgumentException) {
             callback(TranscriberClient.Result(null, requestBuildError(target.baseUrl))); return
         }
-        enqueue(client, start, handle,
-            failed = { e -> callback(TranscriberClient.Result(null, networkError(e))) },
-            received = { code, body, headers ->
-                if (code !in 200..299) {
-                    callback(TranscriberClient.Result(null, apiErrorMessage(code, body), code)); return@enqueue
+        client.enqueueReadHeaders<Step<String>>(start, handle, Step.unreadable(),
+            failed = { e -> Step.done(TranscriberClient.Result(null, networkError(e))) },
+            read = { code, body, headers ->
+                // Header names are matched without case.
+                val uploadUrl = headers["X-Goog-Upload-URL"]
+                when {
+                    code !in 200..299 -> Step.done(TranscriberClient.Result(null, apiErrorMessage(code, body), code))
+                    uploadUrl.isNullOrBlank() -> Step.done(TranscriberClient.Result(null, "Gemini file upload did not start"))
+                    else -> Step(next = uploadUrl)
                 }
-                val uploadUrl = headers["X-Goog-Upload-URL"] ?: headers["x-goog-upload-url"]
-                if (uploadUrl.isNullOrBlank()) {
-                    callback(TranscriberClient.Result(null, "Gemini file upload did not start")); return@enqueue
-                }
-                finishUpload(client, uploadUrl, wav, target, language, handle, callback)
             },
-        )
+        ) { step ->
+            val uploadUrl = step.next
+            if (uploadUrl == null) callback(step.result)
+            else finishUpload(client, uploadUrl, wav, target, language, handle, callback)
+        }
     }
 
     private fun finishUpload(
@@ -232,19 +245,18 @@ object GeminiTranscribe {
         } catch (_: IllegalArgumentException) {
             callback(TranscriberClient.Result(null, "Gemini file upload did not start")); return
         }
-        client.enqueueText(request, handle,
-            failed = { e -> callback(TranscriberClient.Result(null, networkError(e))) },
-            received = { code, body ->
-                if (code !in 200..299) {
-                    callback(TranscriberClient.Result(null, apiErrorMessage(code, body), code)); return@enqueueText
-                }
-                val file = parseUploadedFile(body)
-                if (file == null) {
-                    callback(TranscriberClient.Result(null, "Gemini file upload returned no file")); return@enqueueText
-                }
-                waitUntilReady(client, file, target, language, handle, callback, triesLeft = FILE_POLL_TRIES)
+        client.enqueueRead<Step<UploadedFile>>(request, handle, Step.unreadable(),
+            failed = { e -> Step.done(TranscriberClient.Result(null, networkError(e))) },
+            read = { code, body ->
+                if (code !in 200..299) Step.done(TranscriberClient.Result(null, apiErrorMessage(code, body), code))
+                else parseUploadedFile(body)?.let { Step(next = it) }
+                    ?: Step.done(TranscriberClient.Result(null, "Gemini file upload returned no file"))
             },
-        )
+        ) { step ->
+            val file = step.next
+            if (file == null) callback(step.result)
+            else waitUntilReady(client, file, target, language, handle, callback, triesLeft = FILE_POLL_TRIES)
+        }
     }
 
     private fun waitUntilReady(
@@ -295,20 +307,21 @@ object GeminiTranscribe {
         } catch (_: IllegalArgumentException) {
             callback(TranscriberClient.Result(null, "Gemini file upload returned no file")); return
         }
-        client.enqueueText(request, handle,
-            failed = { e ->
-                deleteQuietly(client, target, file)
-                callback(TranscriberClient.Result(null, networkError(e)))
+        client.enqueueRead<Step<UploadedFile>>(request, handle, Step.unreadable(),
+            failed = { e -> Step.done(TranscriberClient.Result(null, networkError(e))) },
+            read = { code, body ->
+                if (code !in 200..299) Step.done(TranscriberClient.Result(null, apiErrorMessage(code, body), code))
+                else Step(next = parseUploadedFile(body) ?: file)
             },
-            received = { code, body ->
-                if (code !in 200..299) {
-                    deleteQuietly(client, target, file)
-                    callback(TranscriberClient.Result(null, apiErrorMessage(code, body), code)); return@enqueueText
-                }
-                val latest = parseUploadedFile(body) ?: file
+        ) { step ->
+            val latest = step.next
+            if (latest != null) {
                 waitUntilReady(client, latest, target, language, handle, callback, triesLeft)
-            },
-        )
+            } else {
+                deleteQuietly(client, target, file)
+                callback(step.result)
+            }
+        }
     }
 
     private fun deleteQuietly(client: OkHttpClient, target: CloudTarget, file: UploadedFile?) {
@@ -320,31 +333,6 @@ object GeminiTranscribe {
             return
         }
         client.enqueueText(request, handle = null, failed = {}, received = { _, _ -> })
-    }
-
-    private fun enqueue(
-        client: OkHttpClient, request: Request, handle: Http.CallHandle?,
-        failed: (IOException) -> Unit,
-        received: (code: Int, body: String, headers: Map<String, String>) -> Unit,
-    ) {
-        val call = client.newCall(request)
-        handle?.track(call)
-        call.enqueue(object : okhttp3.Callback {
-            override fun onFailure(call: okhttp3.Call, e: IOException) = guarded { failed(e) }
-            override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
-                val headers = response.headers.names().associateWith { response.header(it).orEmpty() }
-                val body = try {
-                    response.use {
-                        val head = it.peekBody(Http.MAX_BODY_BYTES + 1)
-                        if (head.contentLength() > Http.MAX_BODY_BYTES) throw IOException("The response is too large")
-                        head.string()
-                    }
-                } catch (e: IOException) {
-                    guarded { failed(e) }; return
-                }
-                guarded { received(response.code, body, headers) }
-            }
-        })
     }
 
     /**

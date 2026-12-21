@@ -17,6 +17,11 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - A transcription or cleanup provider stored by a newer version (for example after a restore) shows "Not set" and sends nothing, instead of switching to OpenAI.
 - The model picker says what is missing (a provider, an OpenAI key, a server address, an https address) instead of trying to load a list it can't, and its errors read like the button's ("API key rejected", "No connection"). OpenAI models that only work with the Responses API (`-pro`, `deep-research`, `codex`) are no longer offered for cleanup.
 - A reply that can't be read now says "Unexpected response from the server" instead of the parser's message.
+- Requests to Anthropic and Google Gemini no longer follow a redirect, so their API key headers can't follow one to another server; a redirect is reported as an error (`HTTP 307`).
+- A reply that makes reading fail in any way now ends the dictation with "Unexpected response from the server" at once, instead of leaving the button waiting.
+- A Claude cleanup that is repeated without its tuning is no longer stopped early: the button waits for the first request's deadline plus the repeat's doubled one.
+- An API key typed in the setup assistant shows as dots again.
+- A local transcription error without a message or class name says "unknown error".
 - The cloud request, API key and error message code was rewritten from a written description, with new tests.
 
 ## 1.12.1 – 2026-12-21

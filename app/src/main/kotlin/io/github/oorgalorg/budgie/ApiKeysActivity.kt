@@ -88,11 +88,12 @@ internal class ApiKeysActivity : SettingsScreen() {
         val saved = savedKey(provider)
         val hint = if (saved.isEmpty()) "Paste your API key" else "Saved key ${maskedKey(saved)}: leave empty to keep it"
         val field = textField(hint) {
-            inputType = TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD
-            typeface = Typeface.DEFAULT // a password field would otherwise switch to monospace
             imeOptions = IME_FLAG_NO_PERSONALIZED_LEARNING // keep the key out of the keyboard's memory
             importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO
-            setSingleLine()
+            // Masking comes last, and there is no setSingleLine: it would swap the password
+            // transformation for its own and show the key. Password input is one line already.
+            inputType = TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD
+            typeface = Typeface.DEFAULT // a password field would otherwise switch to monospace
         }
         val builder = MaterialAlertDialogBuilder(this)
             .setTitle("${provider.label} API key")

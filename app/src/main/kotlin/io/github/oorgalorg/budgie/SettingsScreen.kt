@@ -751,10 +751,6 @@ abstract class SettingsScreen : AppCompatActivity() {
     protected fun hasPerm(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
 
     /**
-     * Android 17 blocks connections into the local network without `ACCESS_LOCAL_NETWORK`. Asked
-     * for when a custom server address that looks local is saved, not before anyone needs it.
-     */
-    /**
      * Asks before the custom key goes to another server ([customKeyNeedsConfirmation] decides
      * when): [decided] gets true for "Remove key", false for "Keep key". Back or a tap outside
      * calls nothing, so nothing is saved. No tag: a recreated screen shows the address again,
@@ -772,6 +768,10 @@ abstract class SettingsScreen : AppCompatActivity() {
             .create())
     }
 
+    /**
+     * Android 17 blocks connections into the local network without `ACCESS_LOCAL_NETWORK`. Asked
+     * for when a custom server address that looks local is saved, not before anyone needs it.
+     */
     protected fun requestLocalNetworkFor(rawAddress: String) {
         if (Build.VERSION.SDK_INT < 37 || !looksLikeLocalNetwork(normalizeBaseUrl(rawAddress))) return
         if (hasPerm(Manifest.permission.ACCESS_LOCAL_NETWORK)) return

@@ -561,7 +561,8 @@ class SetupWizardActivity : SettingsScreen() {
             typeface = Typeface.DEFAULT // a password field would otherwise switch to monospace
             imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-            isSingleLine = true
+            // No isSingleLine: it replaces the password transformation and shows the key.
+            // Password input is one line already.
         }.also { addView(it, fieldParams()) }.input
         if (task == CloudTask.POST_PROCESSING) {
             val typed = cleanupDraft.restoredKey()

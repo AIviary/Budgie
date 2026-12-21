@@ -484,23 +484,30 @@ internal object PostProcessor {
             (if (reasonsFirst(target)) REASONING_EXTRA_MS else 0L)
 
     /**
-     * Time for one cleanup that may retry once. The first request uses [geminiThinkingLevel].
-     * A retry after rejected MINIMAL uses the fallback level, which can need the extra thinking
-     * time. Custom servers keep no deadline.
+     * What the service's watchdog allows one cleanup: the sum of the call deadlines of every
+     * request it may send, with T the first request's ([callTimeoutMs] at [geminiThinkingLevel]).
+     * Chat completions: T + T (the temperature repeat keeps the first client). Gemini: T plus the
+     * repeat's deadline at its fallback level (T again without one). Anthropic: T + 2T, since a
+     * slow 400 near T can start a repeat that gets twice the deadline. A custom server: none.
      */
     fun cleanupCallTimeoutMs(target: CloudTarget, text: String, geminiThinkingLevel: String? = null): Long? {
         val first = callTimeoutMs(target, text, geminiThinkingLevel) ?: return null
-        val fallback = if (target.provider == CloudProvider.GEMINI)
-            geminiThinkingFallbackLevel(target.model, geminiThinkingLevel) else null
-        val second = if (fallback != null) callTimeoutMs(target, text, fallback) ?: first else first
-        return first + second
+        val repeat = when (target.provider?.cleanup?.wire) {
+            CleanupWire.ANTHROPIC_MESSAGES -> 2 * first
+            CleanupWire.GEMINI_GENERATE -> geminiThinkingFallbackLevel(target.model, geminiThinkingLevel)
+                ?.let { callTimeoutMs(target, text, it) } ?: first
+            else -> first
+        }
+        return first + repeat
     }
 
     /**
      * Sends [text] with [prompt] to [target]'s provider in its request shape and calls [callback]
      * exactly once: at once on this thread when nothing can be sent (not set up, or a request
      * OkHttp refuses), else on OkHttp's thread. Every request, a repeat included, goes through a
-     * client derived from [baseClient], with the deadline [callTimeoutMs] gives it.
+     * client derived from [baseClient], with the deadline [callTimeoutMs] gives it; for Anthropic
+     * and Gemini that client follows no redirect ([forKeyOf]). A reply is read inside
+     * [enqueueRead]'s catch, and the callback or the repeat runs after it.
      */
     fun process(
         text: String, prompt: String, target: CloudTarget, handle: Http.CallHandle? = null,
@@ -511,7 +518,7 @@ internal object PostProcessor {
         if (missing != null || offer == null) {
             callback(Result(null, "Set the ${missing ?: "cloud provider"} in Budgie")); return
         }
-        val client = withDeadline(baseClient, callTimeoutMs(target, text, geminiThinkingLevel))
+        val client = withDeadline(baseClient.forKeyOf(target), callTimeoutMs(target, text, geminiThinkingLevel))
         when (offer.wire) {
             CleanupWire.CHAT_COMPLETIONS -> sendChat(client, text, prompt, target, withTemperature = true, handle, callback)
             CleanupWire.ANTHROPIC_MESSAGES -> sendAnthropic(client, text, prompt, target, tuned = true, handle, callback)
@@ -519,6 +526,9 @@ internal object PostProcessor {
                 sendGemini(client, text, prompt, target, tuned = true, handle, geminiThinkingLevel, callback)
         }
     }
+
+    /** What a reply that can't be read gives. */
+    private val UNREADABLE = Result(null, UNEXPECTED_RESPONSE)
 
     /** [client] with a call deadline of [ms], or as it is for none (a custom server). */
     private fun withDeadline(client: OkHttpClient, ms: Long?): OkHttpClient =
@@ -534,17 +544,20 @@ internal object PostProcessor {
         if (request == null) {
             callback(Result(null, requestBuildError(url))); return
         }
-        client.enqueueText(request, handle,
-            failed = { e -> callback(Result(null, networkError(e))) },
-            received = { code, body ->
+        // A null result means "repeat without temperature".
+        client.enqueueRead<Result?>(request, handle, UNREADABLE,
+            failed = { e -> Result(null, networkError(e)) },
+            read = { code, body ->
                 when {
-                    code in 200..299 -> callback(parseResponse(body))
-                    withTemperature && rejectsTemperature(code, body) ->
-                        sendChat(client, text, prompt, target, withTemperature = false, handle, callback)
-                    else -> callback(Result(null, apiErrorMessage(code, body), code))
+                    code in 200..299 -> parseResponse(body)
+                    withTemperature && rejectsTemperature(code, body) -> null
+                    else -> Result(null, apiErrorMessage(code, body), code)
                 }
             },
-        )
+        ) { result ->
+            if (result != null) callback(result)
+            else sendChat(client, text, prompt, target, withTemperature = false, handle, callback)
+        }
     }
 
     /**
@@ -565,32 +578,37 @@ internal object PostProcessor {
         if (request == null) {
             callback(Result(null, requestBuildError(url, "Invalid model or server address"))); return
         }
-        client.enqueueText(request, handle,
-            failed = { e -> callback(Result(null, networkError(e))) },
-            received = { code, responseBody ->
+        // A null result means "repeat".
+        client.enqueueRead<Result?>(request, handle, UNREADABLE,
+            failed = { e -> Result(null, networkError(e)) },
+            read = { code, responseBody ->
                 when {
-                    code in 200..299 -> callback(parseGeminiResponse(responseBody))
-                    // One retry: a model that rejected MINIMAL gets the next level it accepts,
-                    // rather than no setting at all (its own default may think for much longer).
-                    // Models that accept LOW get LOW. Gemma 4 gets HIGH. A retry above the
-                    // model's lowest level gets a client with the extra thinking time.
-                    tuned && rejectsTuning(code, responseBody) -> {
-                        val fallback = geminiThinkingFallbackLevel(model, thinkingLevel)
-                        sendGemini(
-                            geminiRetryClient(client, target, text, fallback ?: thinkingLevel),
-                            text, prompt, target, tuned = false, handle, thinkingLevel, callback,
-                            fallbackLevel = fallback,
-                        )
-                    }
-                    else -> callback(Result(null, apiErrorMessage(code, responseBody), code))
+                    code in 200..299 -> parseGeminiResponse(responseBody)
+                    tuned && rejectsTuning(code, responseBody) -> null
+                    else -> Result(null, apiErrorMessage(code, responseBody), code)
                 }
             },
-        )
+        ) { result ->
+            if (result != null) {
+                callback(result)
+            } else {
+                // One retry: a model that rejected MINIMAL gets the next level it accepts,
+                // rather than no setting at all (its own default may think for much longer).
+                // Models that accept LOW get LOW. Gemma 4 gets HIGH. A retry above the
+                // model's lowest level gets a client with the extra thinking time.
+                val fallback = geminiThinkingFallbackLevel(model, thinkingLevel)
+                sendGemini(
+                    geminiRetryClient(client, target, text, fallback ?: thinkingLevel),
+                    text, prompt, target, tuned = false, handle, thinkingLevel, callback,
+                    fallbackLevel = fallback,
+                )
+            }
+        }
     }
 
     /**
-     * [client] with twice its call deadline (none stays none). The service's watchdog waits for
-     * twice [callTimeoutMs] plus a margin, which a quick 400 and this repeat fit into.
+     * [client] with twice its call deadline (none stays none). The service's watchdog allows the
+     * first request's deadline plus this one ([cleanupCallTimeoutMs]).
      */
     private fun withTwiceTheDeadline(client: OkHttpClient): OkHttpClient {
         val ms = client.callTimeoutMillis
@@ -607,17 +625,20 @@ internal object PostProcessor {
         if (request == null) {
             callback(Result(null, requestBuildError(url))); return
         }
-        client.enqueueText(request, handle,
-            failed = { e -> callback(Result(null, networkError(e))) },
-            received = { code, responseBody ->
+        // A null result means "repeat without the tuning".
+        client.enqueueRead<Result?>(request, handle, UNREADABLE,
+            failed = { e -> Result(null, networkError(e)) },
+            read = { code, responseBody ->
                 when {
-                    code in 200..299 -> callback(parseAnthropicResponse(responseBody))
-                    // Without the settings the model may think first, so the repeat gets more time.
-                    tuned && rejectsTuning(code, responseBody) ->
-                        sendAnthropic(withTwiceTheDeadline(client), text, prompt, target, tuned = false, handle, callback)
-                    else -> callback(Result(null, apiErrorMessage(code, responseBody), code))
+                    code in 200..299 -> parseAnthropicResponse(responseBody)
+                    tuned && rejectsTuning(code, responseBody) -> null
+                    else -> Result(null, apiErrorMessage(code, responseBody), code)
                 }
             },
-        )
+        ) { result ->
+            // Without the settings the model may think first, so the repeat gets more time.
+            if (result != null) callback(result)
+            else sendAnthropic(withTwiceTheDeadline(client), text, prompt, target, tuned = false, handle, callback)
+        }
     }
 }

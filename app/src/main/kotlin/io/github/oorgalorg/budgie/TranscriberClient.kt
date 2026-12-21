@@ -88,12 +88,13 @@ public object TranscriberClient {
             callback(Result(null, requestBuildError(url))); return
         }
         // The deadline grows with what is uploaded: base64 for OpenRouter is a third larger.
-        val client = baseClient.newBuilder()
+        val client = baseClient.forKeyOf(target).newBuilder()
             .callTimeout(callTimeoutFor(upload, pcm.size), TimeUnit.MILLISECONDS)
             .build()
-        client.enqueueText(request, handle,
-            failed = { e -> callback(Result(null, networkError(e))) },
-            received = { code, body -> callback(parseResponse(code, body)) },
+        client.enqueueRead(request, handle, Result(null, UNEXPECTED_RESPONSE),
+            failed = { e -> Result(null, networkError(e)) },
+            read = { code, body -> parseResponse(code, body) },
+            deliver = callback,
         )
     }
 

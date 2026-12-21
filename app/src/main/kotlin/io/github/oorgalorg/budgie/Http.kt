@@ -4,6 +4,7 @@ import android.util.Log
 import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Callback
+import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -68,6 +69,14 @@ fun OkHttpClient.enqueueText(
     handle: Http.CallHandle? = null,
     failed: (IOException) -> Unit,
     received: (code: Int, body: String) -> Unit,
+) = enqueueReply(request, handle, failed) { code, body, _ -> received(code, body) }
+
+/** [enqueueText] that also hands over the reply's headers (the Files API start reads one). */
+internal fun OkHttpClient.enqueueReply(
+    request: Request,
+    handle: Http.CallHandle?,
+    failed: (IOException) -> Unit,
+    received: (code: Int, body: String, headers: Headers) -> Unit,
 ) {
     val call = newCall(request)
     handle?.track(call)
@@ -84,9 +93,62 @@ fun OkHttpClient.enqueueText(
             } catch (e: IOException) {
                 guarded { failed(e) }; return
             }
-            guarded { received(reply.code, body) }
+            guarded { received(reply.code, body, reply.headers) }
         }
     })
+}
+
+/**
+ * Sends [request] as [enqueueText] does, in two steps. First [failed] (a failed request or body
+ * read) or [read] (a reply) turns the outcome into a value, inside a `catch (Throwable)`: a body
+ * that makes parsing throw, even an `Error` (deep nesting overflows the stack, a huge body runs
+ * out of memory), gives [unreadable]. Then, outside that catch, [deliver] runs once with the
+ * value: it calls the callback or sends the next request. What [deliver] throws is logged, so a
+ * callback is never called twice.
+ */
+internal fun <T> OkHttpClient.enqueueRead(
+    request: Request,
+    handle: Http.CallHandle?,
+    unreadable: T,
+    failed: (IOException) -> T,
+    read: (code: Int, body: String) -> T,
+    deliver: (T) -> Unit,
+) = enqueueReadHeaders(request, handle, unreadable, failed, { code, body, _ -> read(code, body) }, deliver)
+
+/** [enqueueRead] whose [read] step also sees the reply's headers. */
+internal fun <T> OkHttpClient.enqueueReadHeaders(
+    request: Request,
+    handle: Http.CallHandle?,
+    unreadable: T,
+    failed: (IOException) -> T,
+    read: (code: Int, body: String, headers: Headers) -> T,
+    deliver: (T) -> Unit,
+) = enqueueReply(
+    request, handle,
+    failed = { e -> deliver(readOr(unreadable) { failed(e) }) },
+    received = { code, body, headers -> deliver(readOr(unreadable) { read(code, body, headers) }) },
+)
+
+/** What [step] gives, or [unreadable] when it throws anything at all. Only the type is logged, never the body. */
+private inline fun <T> readOr(unreadable: T, step: () -> T): T =
+    try {
+        step()
+    } catch (e: Throwable) {
+        Log.w("Http", "Reply could not be read: ${e.javaClass.name}")
+        unreadable
+    }
+
+/**
+ * [this] client, or for a provider whose key travels in a header other than `Authorization`
+ * (any [AuthStyle] but [AuthStyle.BEARER]) a client derived from it that follows no redirect.
+ * OkHttp drops only `Authorization` when a redirect leaves the host, and a 307 or 308 keeps the
+ * body: `x-api-key` or `x-goog-api-key` would go to the new host with the transcript or the
+ * recording. A 3xx is then an ordinary error reply. Bearer requests keep OkHttp's default.
+ */
+internal fun OkHttpClient.forKeyOf(target: CloudTarget): OkHttpClient {
+    val style = target.provider?.auth ?: return this
+    if (style == AuthStyle.BEARER || (!followRedirects && !followSslRedirects)) return this
+    return newBuilder().followRedirects(false).followSslRedirects(false).build()
 }
 
 /** What a failed request says: a call timeout reads "Timed out", anything else keeps OkHttp's message. */

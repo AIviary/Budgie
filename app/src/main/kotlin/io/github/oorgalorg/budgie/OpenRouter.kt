@@ -99,23 +99,23 @@ private fun modelEntries(json: String): List<JSONObject>? {
 
 private fun tidyIds(ids: List<String?>): List<String> = ids.filterNotNull().filter { it.isNotBlank() }.distinct().sorted()
 
-/** Sends [request] and calls [callback] exactly once, on OkHttp's thread, with what [parse] made of the body. */
+/**
+ * Sends [request] and calls [callback] exactly once, on OkHttp's thread, with what [parse] made of
+ * the body; a body that makes parsing throw gives [UNEXPECTED_RESPONSE].
+ */
 private fun fetchModelList(
     baseClient: OkHttpClient, request: Request, parse: (String) -> List<String>?,
     callback: (List<String>?, String?) -> Unit,
 ) {
     val client = baseClient.newBuilder().callTimeout(MODEL_LIST_TIMEOUT_MS, TimeUnit.MILLISECONDS).build()
-    client.enqueueText(request,
-        failed = { e -> callback(null, ErrorMessages.cloud(networkError(e), null)) },
-        received = { code, body ->
-            if (code !in 200..299) {
-                callback(null, ErrorMessages.cloud(apiErrorMessage(code, body), code))
-            } else {
-                val models = parse(body)
-                if (models == null) callback(null, UNEXPECTED_RESPONSE) else callback(models, null)
-            }
+    val unreadable: Pair<List<String>?, String?> = null to UNEXPECTED_RESPONSE
+    client.enqueueRead(request, null, unreadable,
+        failed = { e -> null to ErrorMessages.cloud(networkError(e), null) },
+        read = { code, body ->
+            if (code !in 200..299) null to ErrorMessages.cloud(apiErrorMessage(code, body), code)
+            else parse(body)?.let { it to null } ?: unreadable
         },
-    )
+    ) { (models, error) -> callback(models, error) }
 }
 
 /** What the model picker does for a target. */

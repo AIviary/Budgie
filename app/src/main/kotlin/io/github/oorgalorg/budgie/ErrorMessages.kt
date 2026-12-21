@@ -54,7 +54,8 @@ object ErrorMessages {
     /** The message for a local transcription that threw [error]. */
     fun local(error: Throwable): String {
         if (error is OutOfMemoryError) return "Not enough memory: try a shorter recording or a smaller model"
-        val cause = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
+        // An anonymous class has no simple name: the text never ends after the colon.
+        val cause = listOf(error.message, error.javaClass.simpleName).firstOrNull { !it.isNullOrBlank() } ?: "unknown error"
         return "Local transcription failed: ${cause.take(80)}"
     }
 }
