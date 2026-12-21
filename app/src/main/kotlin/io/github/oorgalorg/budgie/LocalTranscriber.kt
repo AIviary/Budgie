@@ -2,37 +2,65 @@ package io.github.oorgalorg.budgie
 
 import android.content.Context
 import android.util.Log
+import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
+import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import java.io.File
 
-// PR 4 (docs/specs/04-models-and-downloads.md, "Loading a model"): written from the description.
-// Only the interface is left here; bodies are TODO("PR 4"). detectFamily, pick, PART_PATTERNS,
-// TOKENS and defaultThreadsForInstall hold no inherited line and stay as they are.
+// docs/specs/04-models-and-downloads.md, "Loading a model".
 
 /** A loaded sherpa-onnx recognizer. Not thread-safe: the service serializes every call. */
 class LocalTranscriber private constructor(private val recognizer: OfflineRecognizer, private val config: OfflineRecognizerConfig) {
 
     /** A multilingual Whisper, which can translate into English; computed once, on first use. */
-    val canTranslateToEnglish: Boolean get() = TODO("PR 4")
+    val canTranslateToEnglish: Boolean by lazy { isMultilingualWhisper(config) }
 
-    val isWhisper: Boolean get() = TODO("PR 4")
+    val isWhisper: Boolean get() = config.modelConfig.whisper.encoder.isNotEmpty()
 
     /** The language a Whisper was loaded with ("" = detect). */
-    val language: String get() = TODO("PR 4")
+    val language: String get() = config.modelConfig.whisper.language
 
     /** Blocking. Whisper audio is decoded in [WhisperChunks] pieces. */
-    fun transcribe(samples: FloatArray, sampleRate: Int = Audio.SAMPLE_RATE, translateToEnglish: Boolean = false): String =
-        TODO("PR 4")
+    fun transcribe(samples: FloatArray, sampleRate: Int = Audio.SAMPLE_RATE, translateToEnglish: Boolean = false): String {
+        val translating = translateToEnglish && canTranslateToEnglish
+        if (translating) recognizer.setConfig(withWhisperTask(config, "translate"))
+        try {
+            val ranges = if (isWhisper) WhisperChunks.pieces(samples, sampleRate) else listOf(samples.indices)
+            val whole = ranges.singleOrNull()?.let { it.first == 0 && it.last == samples.lastIndex } == true
+            if (whole) return decode(samples, sampleRate)
+            val seconds = samples.size.toFloat() / sampleRate
+            Log.i(TAG, "Whisper: ${"%.1f".format(java.util.Locale.ROOT, seconds)}s of audio in ${ranges.size} pieces")
+            return LiveSegmenter.joinParts(ranges.map { decode(samples.copyOfRange(it.first, it.last + 1), sampleRate) })
+        } finally {
+            // Also after a failed decode: the next dictation must transcribe, not translate.
+            if (translating) recognizer.setConfig(config)
+        }
+    }
+
+    /** One decode of [samples]; the native stream is freed whatever happens. */
+    private fun decode(samples: FloatArray, sampleRate: Int): String {
+        val stream = recognizer.createStream()
+        try {
+            stream.acceptWaveform(samples, sampleRate)
+            recognizer.decode(stream)
+            return recognizer.getResult(stream).text.trim()
+        } finally {
+            stream.release()
+        }
+    }
 
     /** Frees the native recognizer. */
-    fun release(): Unit = TODO("PR 4")
+    fun release() = recognizer.release()
 
     companion object Loader {
         private const val TAG: String = "LocalTranscriber"
 
         /** The thread count for an install that never stored `num_threads`: the cores, 1 to 4. */
-        val DEFAULT_THREADS: Int get() = TODO("PR 4")
+        val DEFAULT_THREADS: Int get() = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
 
         /**
          * Thread count written on a fresh install: half the cores, at least 1 and at most 4.
@@ -42,30 +70,146 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
             (cores / 2).coerceIn(1, 4)
 
         /** `files/models`. */
-        fun modelsDir(ctx: Context): File = TODO("PR 4")
+        fun modelsDir(ctx: Context): File = File(ctx.filesDir, "models")
 
         /** Folder names under [modelsDir] holding a recognisable model, sorted by name (cached scan). */
-        fun availableModels(ctx: Context): List<String> = TODO("PR 4")
+        fun availableModels(ctx: Context): List<String> = cachedScan(modelsDir(ctx)).models
 
         /** The multilingual Whisper folders among [availableModels], "small" first (cached scan). */
-        fun whisperTranslators(ctx: Context): List<String> = TODO("PR 4")
+        fun whisperTranslators(ctx: Context): List<String> = cachedScan(modelsDir(ctx)).translators
+
+        /** A scan and what it was made from: each entry's name and modification time. */
+        private class Scan(val stamp: List<Pair<String, Long>>, val models: List<String>, val translators: List<String>)
+
+        /** One value, replaced whole, so any thread sees a consistent scan. */
+        @Volatile private var lastScan: Scan? = null
+
+        /** The last scan while no folder under [dir] was added, removed or changed; else a new one. */
+        private fun cachedScan(dir: File): Scan {
+            val stamp = dir.listFiles().orEmpty().map { it.name to it.lastModified() }.sortedBy { it.first }
+            lastScan?.takeIf { it.stamp == stamp }?.let { return it }
+            val (models, translators) = scanModels(dir)
+            return Scan(stamp, models, translators).also { lastScan = it }
+        }
 
         /** The scan's pure core: (models, translators) of [modelsDir], without the cache. */
-        fun scanModels(modelsDir: File): Pair<List<String>, List<String>> = TODO("PR 4")
+        fun scanModels(modelsDir: File): Pair<List<String>, List<String>> {
+            val models = mutableListOf<String>()
+            val translators = mutableListOf<String>()
+            val folders = modelsDir.listFiles().orEmpty().filter { it.isDirectory }.sortedBy { it.name }
+            for (folder in folders) {
+                val config = detectModelConfig(folder, 1) ?: continue
+                models += folder.name
+                if (isMultilingualWhisper(config)) translators += folder.name
+            }
+            // The larger Whisper translates better.
+            translators.sortWith(compareBy<String>({ !it.contains("small") }, { it }))
+            return models to translators
+        }
 
-        fun hasModelFiles(dir: File): Boolean = TODO("PR 4")
+        fun hasModelFiles(dir: File): Boolean = hasModelFiles(dir, dir.name)
+
+        /** [hasModelFiles] for a folder that holds the catalog model [archive] under another name. */
+        internal fun hasModelFiles(dir: File, archive: String): Boolean = configFor(dir, 1, "", archive) != null
 
         /** The files the recognizer loads from [dir], or null if it holds no recognisable model. */
-        fun usedFiles(dir: File): List<File>? = TODO("PR 4")
+        fun usedFiles(dir: File): List<File>? = usedFiles(dir, dir.name)
+
+        internal fun usedFiles(dir: File, archive: String): List<File>? {
+            val model = configFor(dir, 1, "", archive)?.modelConfig ?: return null
+            val paths = listOf(
+                model.tokens,
+                model.whisper.encoder, model.whisper.decoder,
+                model.transducer.encoder, model.transducer.decoder, model.transducer.joiner,
+                model.moonshine.preprocessor, model.moonshine.encoder,
+                model.moonshine.uncachedDecoder, model.moonshine.cachedDecoder,
+                model.nemo.model,
+            )
+            return paths.filter { it.isNotEmpty() }.distinct().map(::File)
+        }
 
         /** A recognizer for [modelDir], or null (logged) when it can't be loaded. */
-        fun create(modelDir: File, numThreads: Int, language: String = ""): LocalTranscriber? = TODO("PR 4")
+        fun create(modelDir: File, numThreads: Int, language: String = ""): LocalTranscriber? {
+            if (!modelDir.isDirectory) {
+                Log.w(TAG, "No model folder ${modelDir.name}")
+                return null
+            }
+            val config = detectModelConfig(modelDir, numThreads, language) ?: run {
+                Log.w(TAG, "${modelDir.name} holds no model Budgie can load")
+                return null
+            }
+            // An Error (out of memory, no native library) is left to the service's loadSelectedModel.
+            val recognizer = try {
+                OfflineRecognizer(assetManager = null, config = config)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to load model: ${e.message}")
+                return null
+            }
+            Log.i(TAG, "Loaded model: ${modelDir.name} ($numThreads threads)")
+            return LocalTranscriber(recognizer, config)
+        }
 
-        fun isMultilingualWhisper(config: OfflineRecognizerConfig): Boolean = TODO("PR 4")
+        fun isMultilingualWhisper(config: OfflineRecognizerConfig): Boolean {
+            val path = config.modelConfig.whisper.encoder
+            if (path.isEmpty()) return false
+            val encoder = File(path)
+            return when (OnnxMetadata.read(encoder)?.get("is_multilingual")) {
+                "1" -> true
+                "0" -> false
+                // No entry: the names of English-only Whisper builds say ".en".
+                else -> ".en-" !in encoder.name && encoder.parentFile?.name?.endsWith(".en") != true
+            }
+        }
 
         /** The recognizer config for the model in [dir], or null if Budgie doesn't know how to load it. */
         fun detectModelConfig(dir: File, numThreads: Int, language: String = ""): OfflineRecognizerConfig? =
-            TODO("PR 4")
+            configFor(dir, numThreads, language, dir.name)
+
+        /** [detectModelConfig], with the family of the catalog model [archive] when it is one. */
+        private fun configFor(dir: File, numThreads: Int, language: String, archive: String): OfflineRecognizerConfig? {
+            val names = dir.list()?.asList() ?: return null
+            val tokens = pickTokens(names) ?: return null
+            // A catalog model is configured by its family, without reading any file.
+            val family = MODEL_CATALOG.firstOrNull { it.archive == archive }?.family ?: detectFamily(dir, names) ?: return null
+            fun path(part: String): String? = pick(names, part)?.let { File(dir, it).absolutePath }
+            val model = OfflineModelConfig(tokens = File(dir, tokens).absolutePath, numThreads = numThreads)
+            when (family) {
+                ModelFamily.MOONSHINE -> model.moonshine = OfflineMoonshineModelConfig(
+                    preprocessor = path("preprocess") ?: return null,
+                    encoder = path("encode") ?: return null,
+                    uncachedDecoder = path("uncached_decode") ?: return null,
+                    cachedDecoder = path("cached_decode") ?: return null,
+                )
+                ModelFamily.WHISPER -> {
+                    model.whisper = OfflineWhisperModelConfig(
+                        encoder = path("encoder") ?: return null,
+                        decoder = path("decoder") ?: return null,
+                        // "" detects; sherpa-onnx's own default "en" makes a multilingual Whisper translate.
+                        language = language,
+                        task = "transcribe",
+                        // With 1000, Whisper Base drops the last sentence.
+                        tailPaddings = 2000,
+                    )
+                    model.modelType = "whisper"
+                }
+                ModelFamily.NEMO_TRANSDUCER -> {
+                    model.transducer = OfflineTransducerModelConfig(
+                        encoder = path("encoder") ?: return null,
+                        decoder = path("decoder") ?: return null,
+                        joiner = path("joiner") ?: return null,
+                    )
+                    model.modelType = "nemo_transducer"
+                }
+                ModelFamily.NEMO_CTC -> model.nemo = OfflineNemoEncDecCtcModelConfig(model = path("model") ?: return null)
+            }
+            return OfflineRecognizerConfig(modelConfig = model)
+        }
+
+        /** [config] with Whisper's task set to [task]; the copies leave [config] itself as it was. */
+        private fun withWhisperTask(config: OfflineRecognizerConfig, task: String): OfflineRecognizerConfig {
+            val model = config.modelConfig
+            return config.copy(modelConfig = model.copy(whisper = model.whisper.copy(task = task)))
+        }
 
         /** The family of a model folder that isn't from the catalog, or null if it is unknown. */
         private fun detectFamily(dir: File, names: List<String>): ModelFamily? {
@@ -86,7 +230,8 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
         }
 
         /** The tokens file: `tokens.txt` or `<name>-tokens.txt`, the shortest match. */
-        private fun pickTokens(names: List<String>): String? = TODO("PR 4")
+        private fun pickTokens(names: List<String>): String? =
+            names.filter { it == "tokens.txt" || TOKENS.matches(it) }.minWithOrNull(compareBy<String>({ it.length }, { it }))
 
         private val TOKENS = Regex("^[\\w.-]+-tokens\\.txt$")
 

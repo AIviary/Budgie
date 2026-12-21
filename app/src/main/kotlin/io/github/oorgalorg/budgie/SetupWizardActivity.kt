@@ -2,6 +2,7 @@ package io.github.oorgalorg.budgie
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -161,6 +162,7 @@ class SetupWizardActivity : SettingsScreen() {
     }
 
     override fun onResume() {
+        modelRows.resume()
         // Coming back from the accessibility settings: show whether the service now runs.
         WhisperAccessibilityService.onRunningChanged = { refresh() }
         val resolved = resolveSetupStep(step, useLocal)
@@ -169,6 +171,7 @@ class SetupWizardActivity : SettingsScreen() {
     }
 
     override fun onPause() {
+        modelRows.pause()
         WhisperAccessibilityService.onRunningChanged = null
         super.onPause()
     }
@@ -363,12 +366,36 @@ class SetupWizardActivity : SettingsScreen() {
         addView(note("Parakeet 0.6B and Ultra understand English and 24 more European languages; Whisper 99 languages; Parakeet 110M and Moonshine English only."))
     }
 
+    /** The model step's rows; listens to download events while this screen is resumed. */
+    private val modelRows by lazy { ModelRowBinder(this, RowStyle.SETUP) }
+
     /**
-     * PR 4 (docs/specs/04-models-and-downloads.md, "The model row"): builds the option row as
-     * before and hands its views to a [ModelRowBinder] (style SETUP), which also listens to
-     * download events while this screen is resumed. TODO("PR 4").
+     * A radio option for [model], with a progress bar under its text and a download or cancel
+     * button next to the radio; the binder fills them in (docs/specs/04).
      */
-    private fun modelOption(model: Model, recommended: Boolean): LinearLayout = TODO("PR 4")
+    private fun modelOption(model: Model, recommended: Boolean): LinearLayout {
+        // The row takes the taps; the radio only shows the choice.
+        val radio = MaterialRadioButton(this).also { it.isClickable = false; it.isFocusable = false }
+        val action = MaterialButton(this, null, MR.attr.materialIconButtonStyle).apply {
+            setIconResource(R.drawable.ic_sym_download)
+            iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
+        }
+        // A LinearLayout is horizontal unless told otherwise.
+        val widgets = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END }
+        for (part in listOf(action, radio)) widgets.addView(part)
+        val title = if (recommended) "${model.name} (recommended)" else model.name
+        // The binder sets the real tap; a listener here makes the row a clickable card.
+        val row = settingsRow(title, "", widgets) {}
+        val bar = LinearProgressIndicator(this).apply {
+            max = 100
+            visibility = View.GONE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        row.textColumn().addView(bar, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { topMargin = dp(8) })
+        modelRows.bind(model, ModelRowBinder.Views(row, row.subtitle(), bar, radio, action))
+        onRefresh { modelRows.update(model) }
+        return row
+    }
 
     private fun cloud() = page("Cloud provider", onNext = { saveCloud(CloudTask.TRANSCRIPTION) == CloudSave.SAVED }) {
         addView(text("Pick the provider that turns your speech into text and paste its API key. Your key stays on this phone."))

@@ -28,6 +28,13 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Trimming silence and the live parts share one voice detector with one pause length (0.6 s; trimming used 0.5 s). A detector that fails to load is not tried again on every dictation, only after "Trim silence" is switched. Two trims at once no longer wait for each other, and a trim that fails leaves the recording untrimmed instead of ending the dictation with "Something went wrong".
 - A recording or transcription thread that can't be started (out of memory) ends the dictation with a message instead of closing the app.
 - The recording, live transcription and silence-trimming code was rewritten from a written description, with new tests.
+- Model downloads continue after a dropped connection instead of starting again: Budgie retries by itself a few times, and a download that still fails, or that Android stopped, keeps what it fetched. The row shows "Paused at N%. Tap to continue." and a tap continues from there. An unfinished download is deleted after 7 days, or with the bin icon.
+- Download errors say what went wrong and what to do ("No connection. Tap to continue.", "Not enough storage: 120 MB needed, 80 MB free.", "The download was damaged. Try again.", "Android's daily time for downloads is used up."), instead of the technical message.
+- A download checks the free space before it starts, so a full phone no longer ends in a half-written model.
+- The setup assistant shows download errors and has a button to cancel a download.
+- A download that Android refuses to start no longer leaves that model picked.
+- Deleting a model is instant and safe during a dictation: the model is moved out of the way first, so a dictation never loads half of it.
+- The model download, install and loading code was rewritten from a written description, with new tests.
 
 ## 1.12.1 – 2026-12-21
 

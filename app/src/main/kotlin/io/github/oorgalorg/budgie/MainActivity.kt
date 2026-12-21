@@ -22,7 +22,10 @@ import io.github.oorgalorg.budgie.Prefs.modelName
 import io.github.oorgalorg.budgie.Prefs.translationLanguages
 import io.github.oorgalorg.budgie.Prefs.useLocal
 import com.google.android.material.R as MR
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.radiobutton.MaterialRadioButton
 
 /**
  * The main settings screen: status, setup, transcription (cloud or local models) and cleanup.
@@ -204,6 +207,7 @@ class MainActivity : SettingsScreen() {
     private var resumeModels: List<String>? = null
 
     override fun onResume() {
+        modelRows.resume()
         resumeModels = LocalTranscriber.availableModels(this)
         ensureModelSelected(installed = resumeModels!!)
         // The service often connects a moment after we return from the accessibility settings.
@@ -212,6 +216,7 @@ class MainActivity : SettingsScreen() {
     }
 
     override fun onPause() {
+        modelRows.pause()
         WhisperAccessibilityService.onRunningChanged = null
         super.onPause()
     }
@@ -249,12 +254,45 @@ class MainActivity : SettingsScreen() {
 
     // --- Model rows ---
 
+    /** Keeps the model rows current; listens to download events while this screen is resumed. */
+    private val modelRows by lazy {
+        ModelRowBinder(
+            this, RowStyle.LIST,
+            isDeleting = { it.archive in deleting },
+            confirmDelete = ::confirmDelete,
+            select = { selectModel(it.archive) },
+        )
+    }
+
     /**
-     * PR 4 (docs/specs/04-models-and-downloads.md, "The model row"): builds the same views as
-     * before and hands them to a [ModelRowBinder] (style LIST), which also listens to download
-     * events while this screen is resumed. TODO("PR 4").
+     * One model: its name, a subtitle the binder fills in, a progress bar under them, and on the
+     * right the download or cancel button, the delete button and the radio (docs/specs/04).
      */
-    private fun buildModelRow(model: Model): View = TODO("PR 4")
+    private fun buildModelRow(model: Model): View {
+        // The row takes the taps; the radio only shows the choice.
+        val radio = MaterialRadioButton(this).also { it.isClickable = false; it.isFocusable = false }
+        val action = rowIconButton(R.drawable.ic_sym_download)
+        val delete = rowIconButton(R.drawable.ic_sym_delete)
+        // A LinearLayout is horizontal unless told otherwise.
+        val widgets = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END }
+        for (part in listOf(action, delete, radio)) widgets.addView(part)
+        // The binder sets the real tap; a listener here makes the row a clickable card.
+        val row = settingsRow(model.name, "", widgets) {}
+        val bar = LinearProgressIndicator(this).apply {
+            max = 100
+            visibility = View.GONE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        row.textColumn().addView(bar, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { topMargin = dp(8) })
+        modelRows.bind(model, ModelRowBinder.Views(row, row.subtitle(), bar, radio, action, delete))
+        onRefresh { modelRows.update(model) }
+        return row
+    }
+
+    private fun rowIconButton(icon: Int) = MaterialButton(this, null, MR.attr.materialIconButtonStyle).apply {
+        setIconResource(icon)
+        iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
+    }
 
     private fun confirmDelete(model: Model) {
         showDialog(MaterialAlertDialogBuilder(this)

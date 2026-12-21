@@ -1,12 +1,21 @@
 package io.github.oorgalorg.budgie
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
+import android.util.Log
+import android.widget.Toast
+import io.github.oorgalorg.budgie.Prefs.modelName
 
-// PR 4 (docs/specs/04-models-and-downloads.md, "Starting a download" and "The service"): written
-// from the description. Only the interface is left here; bodies are TODO("PR 4").
+// docs/specs/04-models-and-downloads.md, "Starting a download" and "The service".
 
 /** What the one download notification shows. */
 internal data class DownloadNotification(val title: String, val percent: Int, val indeterminate: Boolean)
@@ -18,26 +27,190 @@ enum class StartResult { STARTED, ALREADY_RUNNING, NO_SPACE, REFUSED }
 internal fun summarizeDownloads(
     active: Map<String, DownloadState>,
     catalog: List<Model> = MODEL_CATALOG,
-): DownloadNotification? = TODO("PR 4")
+): DownloadNotification? {
+    if (active.isEmpty()) return null
+    val single = active.entries.singleOrNull()
+    if (single != null) {
+        val name = catalog.firstOrNull { it.archive == single.key }?.name ?: single.key
+        val state = single.value
+        return if (state is DownloadState.Downloading) DownloadNotification("Downloading $name", wholePercent(state.progress), false)
+        else DownloadNotification("Installing $name", 0, true)
+    }
+    if (active.values.none { it is DownloadState.Downloading }) return DownloadNotification("Installing ${active.size} models", 0, true)
+    // One that is already installing has all its bytes.
+    val percents = active.values.map { if (it is DownloadState.Downloading) wholePercent(it.progress) else 100 }
+    return DownloadNotification("Downloading ${active.size} models", percents.sum() / percents.size, false)
+}
 
 /** A refused startForeground: refuseStart for this start's [model] only. Running downloads stay. */
-internal fun cancelRefusedForegroundStart(model: Model?): Unit = TODO("PR 4")
+internal fun cancelRefusedForegroundStart(model: Model?) {
+    if (model != null) ModelDownloader.refuseStart(model, DownloadFailure.CantStart)
+}
 
 /** Keeps the process alive while downloads run; [ModelDownloader] does the work. */
 public class DownloadService : Service() {
 
     companion object Starter {
+        private const val TAG = "DownloadService"
+        private const val CHANNEL_ID = "downloads"
+        /** No other notification of Budgie uses this ID. */
+        private const val NOTIFICATION_ID = 1
+        private const val EXTRA_ARCHIVE = "archive"
+        private const val ACTION_CANCEL = "io.github.oorgalorg.budgie.CANCEL_DOWNLOADS"
+        private const val WAKE_LOCK_MS = 60 * 60 * 1000L
+        private const val RENEW_AFTER_MS = 60 * 1000L
+
         /** The only way a screen starts a download (main thread). */
-        fun start(ctx: Context, model: Model, select: Boolean): StartResult = TODO("PR 4")
+        fun start(ctx: Context, model: Model, select: Boolean): StartResult {
+            val app = ctx.applicationContext
+            when (val prepared = ModelDownloader.prepareStart(app.filesDir, model, select) { it.usableSpace }) {
+                StartResult.STARTED -> Unit
+                StartResult.NO_SPACE -> {
+                    ModelDownloader.lastError(model)?.let { toast(app, it) }
+                    return prepared
+                }
+                else -> return prepared
+            }
+            val intent = Intent(app, DownloadService::class.java).putExtra(EXTRA_ARCHIVE, model.archive)
+            try {
+                app.startForegroundService(intent)
+            } catch (e: Exception) {
+                // Android 15+ refuses once the day's dataSync time is used up, and from the background.
+                Log.w(TAG, "Service start refused for ${model.archive}: ${e.javaClass.simpleName}")
+                ModelDownloader.refuseStart(model, DownloadFailure.CantStart)
+                toast(app, ErrorMessages.download(DownloadFailure.CantStart, kept = true))
+                return StartResult.REFUSED
+            }
+            return StartResult.STARTED
+        }
+
+        private fun toast(ctx: Context, text: String) = Toast.makeText(ctx, text, Toast.LENGTH_SHORT).show()
     }
 
-    override fun onBind(intent: Intent?): IBinder? = TODO("PR 4")
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var lastRenewal = 0L
+    private var lastStartId = 0
+    private var shown: DownloadNotification? = null
+    /** Models this service took on: their errors are toasted here; a refused tap was already toasted. */
+    private val handled = HashSet<String>()
 
-    override fun onCreate(): Unit = TODO("PR 4")
+    private val listener: (Model, DownloadState) -> Unit = { model, state -> onDownloadEvent(model, state) }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = TODO("PR 4")
+    override fun onBind(intent: Intent?): IBinder? = null
 
-    override fun onTimeout(startId: Int, fgsType: Int): Unit = TODO("PR 4")
+    override fun onCreate() {
+        super.onCreate()
+        val channel = NotificationChannel(CHANNEL_ID, "Model downloads", NotificationManager.IMPORTANCE_LOW)
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        ModelDownloader.addListener(listener)
+        wakeLock = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Budgie:download")
+            .apply { setReferenceCounted(false) }
+        renewWakeLock()
+    }
 
-    override fun onDestroy(): Unit = TODO("PR 4")
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
+        if (intent?.action == ACTION_CANCEL) {
+            ModelDownloader.cancelAll()
+            if (ModelDownloader.activeCount() == 0 && stopSelfResult(startId)) removeNotification()
+            return START_NOT_STICKY
+        }
+        renewWakeLock()
+        val archive = intent?.getStringExtra(EXTRA_ARCHIVE)
+        val model = MODEL_CATALOG.firstOrNull { it.archive == archive }
+        val summary = summarizeDownloads(ModelDownloader.activeDownloads())
+            ?: DownloadNotification("Downloading ${model?.name ?: "a model"}", 0, true)
+        try {
+            startForeground(NOTIFICATION_ID, notification(summary), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            shown = summary
+        } catch (e: Exception) {
+            // Uncaught, this would end the process, and the accessibility service with it.
+            Log.w(TAG, "startForeground refused: ${e.javaClass.simpleName}")
+            cancelRefusedForegroundStart(model)
+            toast(this, ErrorMessages.download(DownloadFailure.CantStart, kept = true))
+            if (ModelDownloader.activeCount() == 0) stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        if (model != null) {
+            handled += model.archive
+            ModelDownloader.download(this, model)
+        } else if (ModelDownloader.activeCount() == 0 && stopSelfResult(startId)) {
+            removeNotification()
+        }
+        // A killed download is not restarted by Android; its data stays for a tap.
+        return START_NOT_STICKY
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Log.w(TAG, "The daily dataSync time is used up")
+        ModelDownloader.stopAll(DownloadFailure.TimeLimit)
+        removeNotification()
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        ModelDownloader.removeListener(listener)
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
+        super.onDestroy()
+    }
+
+    /** Called on the main thread for every model's events. */
+    private fun onDownloadEvent(model: Model, state: DownloadState) {
+        val ours = model.archive in handled
+        when (state) {
+            DownloadState.Done -> toast(this, "${model.name} ready")
+            is DownloadState.Error -> if (ours) toast(this, "${model.name}: ${state.message}")
+            DownloadState.Cancelled -> if (ours) toast(this, "${model.name}: download cancelled")
+            else -> Unit
+        }
+        if (state == DownloadState.Done || state is DownloadState.Error || state == DownloadState.Cancelled) handled -= model.archive
+        // Picked to be used: load it now, not at the service's next start.
+        val service = WhisperAccessibilityService.instance
+        if (state == DownloadState.Done && Prefs.of(this).modelName() == model.archive) service?.reloadModel()
+        if (SystemClock.elapsedRealtime() - lastRenewal > RENEW_AFTER_MS) renewWakeLock()
+        val summary = summarizeDownloads(ModelDownloader.activeDownloads())
+        when {
+            summary == null -> if (stopSelfResult(lastStartId)) removeNotification()
+            summary != shown -> {
+                shown = summary
+                try {
+                    getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(summary))
+                } catch (e: SecurityException) {
+                    Log.w(TAG, "Notification not updated: ${e.message}")
+                }
+            }
+        }
+    }
+
+    /** One hour from now; downloads that take longer renew it while progress comes in. */
+    private fun renewWakeLock() {
+        wakeLock?.acquire(WAKE_LOCK_MS)
+        lastRenewal = SystemClock.elapsedRealtime()
+    }
+
+    private fun removeNotification() {
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        shown = null
+    }
+
+    private fun notification(summary: DownloadNotification): Notification {
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+        )
+        val cancel = PendingIntent.getService(
+            this, 1, Intent(this, DownloadService::class.java).setAction(ACTION_CANCEL), PendingIntent.FLAG_IMMUTABLE,
+        )
+        return Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(summary.title)
+            .setContentText(if (summary.indeterminate) "" else "${summary.percent}%")
+            .setProgress(100, summary.percent, summary.indeterminate)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(open)
+            .addAction(Notification.Action.Builder(null, "Cancel", cancel).build())
+            .build()
+    }
 }

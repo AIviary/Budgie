@@ -2,7 +2,7 @@ package io.github.oorgalorg.budgie
 
 // PR 4 (docs/specs/04-models-and-downloads.md, "The catalog"). The data below is final: it was
 // written in this shape when the tests were prepared, and ModelCatalogTest pins every value with
-// app/src/test/resources/model_catalog.txt. Only [downloads] is left as TODO("PR 4").
+// app/src/test/resources/model_catalog.txt.
 
 /** One loose file of a model on Hugging Face: its name, byte size and pinned SHA-256. */
 data class ModelFile(val name: String, val size: Long, val sha256: String)
@@ -32,7 +32,13 @@ data class RemoteFile(val url: String, val fileName: String, val size: Long, val
 
 /** The files to fetch, in order: `"$baseUrl/$name"` per loose file, or the one archive. */
 val Model.downloads: List<RemoteFile>
-    get() = TODO("PR 4")
+    get() = when (val from = source) {
+        is ModelSource.Files -> from.files.map { f ->
+            RemoteFile(url = "${from.baseUrl}/${f.name}", fileName = f.name, size = f.size, sha256 = f.sha256)
+        }
+        is ModelSource.Archive ->
+            listOf(RemoteFile(url = from.url, fileName = "$archive.tar.bz2", size = from.size, sha256 = from.sha256))
+    }
 
 private const val HUGGING_FACE = "https://huggingface.co"
 private const val ASR_MODELS_RELEASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models"

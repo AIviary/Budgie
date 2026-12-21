@@ -55,7 +55,35 @@ object ErrorMessages {
      * The model row's and the toast's text for a download that ended with [failure]; [kept] when
      * its partial data stays on the phone (docs/specs/04-models-and-downloads.md, "Error messages").
      */
-    fun download(failure: DownloadFailure, kept: Boolean): String = TODO("PR 4")
+    fun download(failure: DownloadFailure, kept: Boolean): String {
+        // A: the user can go on now. B: the cause is on the other side, so later.
+        val suffixA = if (kept) " Tap to continue." else " Try again."
+        val suffixB = if (kept) " Tap to continue later." else " Try again later."
+        return when (failure) {
+            is DownloadFailure.NoSpace ->
+                "Not enough storage: ${megabytesUp(failure.neededBytes)} MB needed, ${failure.freeBytes.coerceAtLeast(0) / MEGABYTE} MB free."
+            DownloadFailure.DiskFull -> "Storage is full.$suffixA"
+            DownloadFailure.Offline -> "No connection.$suffixA"
+            DownloadFailure.ConnectionLost -> "The connection was lost.$suffixA"
+            is DownloadFailure.Http -> when (val code = failure.code) {
+                404, 410 -> "The model file isn't on the server (HTTP $code)."
+                401, 403 -> "The server refused the download (HTTP $code)."
+                429 -> "The server is busy.$suffixB"
+                in 500..599 -> "The server had a problem (HTTP $code).$suffixB"
+                else -> "Download failed (HTTP $code).$suffixA"
+            }
+            DownloadFailure.Damaged -> "The download was damaged. Try again."
+            DownloadFailure.InstallFailed -> "Couldn't install the model. Try again."
+            DownloadFailure.CantStart -> "Downloads can't start right now. Try again later."
+            DownloadFailure.TimeLimit -> "Android's daily time for downloads is used up.$suffixB"
+            DownloadFailure.Unknown -> "Download failed.$suffixA"
+        }
+    }
+
+    /** Decimal megabytes, as the rows show model sizes. */
+    private const val MEGABYTE = 1_000_000L
+
+    private fun megabytesUp(bytes: Long): Long = (bytes.coerceAtLeast(0) + MEGABYTE - 1) / MEGABYTE
 
     /** The message for a local transcription that threw [error]. */
     fun local(error: Throwable): String {

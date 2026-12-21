@@ -38,14 +38,15 @@ test:
 	./gradlew testDebugUnitTest
 
 ## Load every catalog model through the real JNI and transcribe a WAV (Linux x64).
-## Usage: make integration-test MODELS=/dir/with/one/subdir/per/model WAV=/path/en.wav [WAV_DE=/path/de.wav]
+## Usage: make integration-test MODELS=/dir/with/one/subdir/per/model WAV=/path/en.wav [WAV_DE=/path/de.wav] [DOWNLOAD=1]
+## DOWNLOAD=1 also downloads Moonshine Tiny and Parakeet 110M for real, with one cut connection each (about 230 MB).
 integration-test:
 	@test -n "$(MODELS)" -a -n "$(WAV)" || (echo "Usage: make integration-test MODELS=... WAV=..." && exit 1)
 	@# Not a prerequisite, so that the usage check above comes before the download.
 	@$(MAKE) --no-print-directory $(SHERPA_LINUX_JNI)
 	set -o pipefail; SHERPA_JNI_DIR=$(abspath $(SHERPA_LINUX_JNI)) LD_LIBRARY_PATH=$(abspath $(SHERPA_LINUX_JNI)) \
 	BUDGIE_MODELS_DIR=$(abspath $(MODELS)) BUDGIE_TEST_WAV=$(abspath $(WAV)) \
-	$(if $(WAV_DE),BUDGIE_TEST_WAV_DE=$(abspath $(WAV_DE))) \
+	$(if $(WAV_DE),BUDGIE_TEST_WAV_DE=$(abspath $(WAV_DE))) $(if $(DOWNLOAD),BUDGIE_TEST_DOWNLOAD=1) \
 	./gradlew testDebugUnitTest --tests '*LocalTranscriberIntegrationTest*' --rerun -i | grep -E '^ *(Parakeet|Whisper|Moonshine|Trimmed)|BUILD|FAIL|Assertion'
 
 # Unpacked into a temporary folder and renamed when complete, so an interrupted run is repeated.
