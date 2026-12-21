@@ -29,7 +29,7 @@ SHERPA_LINUX_JNI  := build/$(SHERPA_LINUX_NAME)/lib
 
 .PHONY: build test integration-test install adb-install push-model clean
 
-## Build the app. Gradle extracts ONNX Runtime 1.28.0 from Maven Central.
+## Build the app. Gradle extracts ONNX Runtime 1.32.0 from Maven Central.
 build:
 	./gradlew assembleDebug
 	@echo "APK: $(APK)"

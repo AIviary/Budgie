@@ -4,7 +4,8 @@ plugins {
     id("com.android.application")
 }
 
-// Maven Central has onnxruntime-android 1.28.0. There is no 1.28.2 artifact.
+// The ONNX Runtime the APK ships, from Maven Central. sherpa-onnx's own desktop builds use 1.28.2,
+// which Maven Central does not have for Android.
 val onnxRuntimeVersion = "1.32.0"
 val onnxRuntimeDir = layout.buildDirectory.dir("onnxruntime")
 
@@ -34,8 +35,8 @@ android {
         minSdk = 30
         targetSdk = 37
         // Must grow with every release, or the APK won't install over the previous one.
-        versionCode = 38
-        versionName = "1.11.0"
+        versionCode = 39
+        versionName = "1.12.0"
         // CI sets BUDGIE_GIT_SHA so About shows which commit a test APK contains.
         System.getenv("BUDGIE_GIT_SHA")?.take(7)?.takeIf { it.isNotEmpty() }?.let {
             versionNameSuffix = "-$it"
