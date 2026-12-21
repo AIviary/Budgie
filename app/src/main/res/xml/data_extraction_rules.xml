@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Back up only the allowed settings file. API keys, models, and the thread count stay out. -->
+<!-- Back up only the allowed settings file. API keys and models stay out. -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="sharedpref" path="budgie_settings.xml" />

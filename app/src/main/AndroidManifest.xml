@@ -13,7 +13,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- No plain-http traffic: a custom server needs https. Backup copies only allowed settings.
-         API keys, models, and the thread count stay on the phone. -->
+         API keys and models stay on the phone. -->
     <application
         android:name=".BudgieApp"
         android:allowBackup="true"

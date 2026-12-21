@@ -179,7 +179,7 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 
 Advanced also has screen-off unload (default off) and lazy load (default on). Idle time always counts sleep. A recording at the limit warns 30 s before, then stops and transcribes. **CPU cores** stays hidden when the app cannot read a core layout. A cluster choice can make transcription slower.
 
-Android backup saves general settings, including vocabulary and custom cleanup prompts. A reinstall or a new phone restores those settings automatically. The backup does not include API keys, downloaded models, or the thread count. Enter the API keys again after a reinstall. Download local models again. A new phone keeps its own thread count.
+Android backup saves general settings, including vocabulary and custom cleanup prompts. A reinstall or a new phone restores those settings automatically. The backup does not include API keys or downloaded models. Enter the API keys again after a reinstall. Download local models again. Restore copies the thread count only when the device model and the core count both match the phone that made the backup. Restore then caps that count to this phone's cores. If either check fails, this phone keeps its own thread count.
 
 ## Keep the service running
 

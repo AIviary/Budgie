@@ -5,7 +5,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ## Unreleased
 
 ### Added
-- Android backup saves general settings across a reinstall and a device change. The backup includes custom cleanup prompts, vocabulary, and the other general settings. Android restores those settings automatically. API keys, downloaded models, and the thread count stay out of the backup. A new phone keeps its own thread count.
+- Android backup saves general settings across a reinstall and a device change. The backup includes custom cleanup prompts, vocabulary, and the other general settings. Android restores those settings automatically. API keys and downloaded models stay out of the backup. Restore copies the thread count only when the device model and the core count both match the phone that made the backup. Restore then caps that count to this phone's cores. If either check fails, this phone keeps its own thread count.
 
 ## 1.12.0 – 2026-12-21
 
