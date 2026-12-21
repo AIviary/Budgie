@@ -1,0 +1,4 @@
+# Inherited lines kept on purpose (docs/rewrite-plan.md, "Exceptions"). One per line:
+# path<TAB>regex matched against the line's text.
+app/src/test/resources/legacy_dev_prompt.txt	.*
+app/src/main/kotlin/io/github/oorgalorg/budgie/Prefs.kt	"phonewhisper"

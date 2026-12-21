@@ -1,114 +1,170 @@
 package io.github.oorgalorg.budgie
 
 import android.text.InputType
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Typing detection for "only while typing in a text field", from docs/specs/01-text-insertion.md. */
 class TypingSignalsTest {
-    private val own = "io.github.oorgalorg.budgie"
-    private val text = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-    private val password = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+    private val budgie = "io.github.oorgalorg.budgie"
+    private val plainText = InputType.TYPE_CLASS_TEXT
+    private val textPassword = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
 
-    private fun hooked() = TypingSignals().apply { hooksActive = true }
+    /** Android 13+: the input-method callbacks are active. */
+    private fun withHooks() = TypingSignals().apply { hooksActive = true }
 
-    @Test fun `a focused text field shows the button before the keyboard arrives`() {
-        val t = hooked()
-        t.onStartInput("com.slack", text)
-        assertTrue(t.isTyping(own))
+    @Test fun `a text field taking input counts before the keyboard shows`() {
+        val t = withHooks()
+        t.onStartInput("com.chat", plainText)
+        assertTrue(t.isTyping(budgie))
     }
 
-    @Test fun `the button stays while the field keeps focus with the keyboard closed`() {
-        val t = hooked()
-        t.onStartInput("com.slack", text)
+    @Test fun `the field keeps counting after the keyboard is dismissed`() {
+        val t = withHooks()
+        t.onStartInput("com.chat", plainText)
         t.imeVisible = true
-        assertTrue(t.isTyping(own))
+        assertTrue(t.isTyping(budgie))
         t.imeVisible = false
-        assertTrue(t.isTyping(own))
+        assertTrue(t.isTyping(budgie))
     }
 
-    @Test fun `input ending hides it even while the keyboard slides away`() {
-        val t = hooked()
+    @Test fun `input ending stops it even while the keyboard window is still listed`() {
+        val t = withHooks()
+        t.onStartInput("com.chat", plainText)
         t.imeVisible = true
-        t.onStartInput("com.slack", text)
         t.onFinishInput()
-        assertFalse(t.isTyping(own))
-        assertNull(t.activeInputPackage)
+        assertFalse(t.isTyping(budgie))
     }
 
-    @Test fun `never for password fields, keyboard or not`() {
-        val t = hooked()
-        t.onStartInput("com.bank", password)
-        assertFalse(t.isTyping(own))
+    @Test fun `with hooks and no input nothing counts`() {
+        val t = withHooks()
+        assertFalse(t.isTyping(budgie))
         t.imeVisible = true
-        assertFalse(t.isTyping(own))
+        assertFalse(t.isTyping(budgie))
     }
 
-    @Test fun `a field the caller knows is a password counts as one`() {
-        val t = hooked()
-        t.onStartInput("com.bank", text, password = true)
-        assertFalse(t.isTyping(own))
-    }
-
-    @Test fun `never over our own settings`() {
-        val t = hooked()
-        t.onStartInput(own, text)
+    @Test fun `a password field never counts, keyboard or not`() {
+        val t = withHooks()
+        t.onStartInput("com.bank", textPassword)
+        assertFalse(t.isTyping(budgie))
         t.imeVisible = true
-        assertFalse(t.isTyping(own))
+        assertFalse(t.isTyping(budgie))
     }
 
-    @Test fun `a window without a field shows nothing until a keyboard opens`() {
-        val t = hooked()
+    @Test fun `a field the caller knows to be a password never counts`() {
+        val t = withHooks()
+        t.onStartInput("com.bank", plainText, password = true)
+        t.imeVisible = true
+        assertFalse(t.isTyping(budgie))
+    }
+
+    @Test fun `Budgie's own screens never count`() {
+        val t = withHooks()
+        t.onStartInput(budgie, plainText)
+        t.imeVisible = true
+        assertFalse(t.isTyping(budgie))
+    }
+
+    @Test fun `an editor without text counts only while a keyboard is on screen`() {
+        val t = withHooks()
         t.onStartInput("com.termux", InputType.TYPE_NULL)
-        assertFalse(t.isTyping(own))
+        assertFalse(t.isTyping(budgie))
         t.imeVisible = true
-        assertTrue(t.isTyping(own))
+        assertTrue(t.isTyping(budgie))
     }
 
-    @Test fun `without hooks the keyboard alone decides`() {
+    @Test fun `without hooks and without a field the keyboard decides`() {
         val t = TypingSignals()
-        assertFalse(t.isTyping(own))
+        assertFalse(t.isTyping(budgie))
         t.imeVisible = true
-        assertTrue(t.isTyping(own))
+        assertTrue(t.isTyping(budgie))
+    }
+
+    @Test fun `without hooks a field found by the focus lookup counts`() {
+        val t = TypingSignals()
+        t.onStartInput("com.chat", plainText)
+        assertTrue(t.isTyping(budgie))
+        t.onFinishInput()
+        assertFalse(t.isTyping(budgie))
+    }
+
+    @Test fun `the app and password flag follow input start and end`() {
+        val t = withHooks()
+        assertNull(t.activeInputPackage)
+        assertFalse(t.activeInputPassword)
+        t.onStartInput("com.bank", textPassword)
+        assertEquals("com.bank", t.activeInputPackage)
+        assertTrue(t.activeInputPassword)
+        t.onStartInput("com.chat", plainText)
+        assertEquals("com.chat", t.activeInputPackage)
+        assertFalse(t.activeInputPassword)
+        t.onStartInput("com.chat", plainText, password = true)
+        assertTrue(t.activeInputPassword)
+        t.onFinishInput()
+        assertNull(t.activeInputPackage)
+        assertFalse(t.activeInputPassword)
+    }
+
+    /** needsImeVisibility must be true exactly when imeVisible can change isTyping. */
+    @Test fun `keyboard visibility is asked exactly when it can change the answer`() {
+        val inputs: List<Triple<String, Int, Boolean>?> = listOf(
+            null,
+            Triple("com.chat", plainText, false),
+            Triple("com.chat", plainText, true),
+            Triple("com.bank", textPassword, false),
+            Triple("com.termux", InputType.TYPE_NULL, false),
+            Triple(budgie, plainText, false),
+            Triple(budgie, InputType.TYPE_NULL, false),
+        )
+        for (hooks in listOf(true, false)) {
+            for (input in inputs) {
+                val t = TypingSignals().apply { hooksActive = hooks }
+                if (input != null) t.onStartInput(input.first, input.second, input.third)
+                t.imeVisible = false
+                val hidden = t.isTyping(budgie)
+                t.imeVisible = true
+                val shown = t.isTyping(budgie)
+                assertEquals("hooks=$hooks input=$input", hidden != shown, t.needsImeVisibility(budgie))
+            }
+        }
     }
 
     @Test fun `password input types`() {
-        assertTrue(InputTypes.isPassword(password))
-        assertTrue(InputTypes.isPassword(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD))
+        assertTrue(InputTypes.isPassword(textPassword))
         assertTrue(InputTypes.isPassword(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD))
+        assertTrue(InputTypes.isPassword(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD))
         assertTrue(InputTypes.isPassword(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD))
-        assertFalse(InputTypes.isPassword(text))
+        // Flags on top of a password variation don't hide it.
+        assertTrue(InputTypes.isPassword(textPassword or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
+        assertFalse(InputTypes.isPassword(plainText))
         assertFalse(InputTypes.isPassword(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS))
         assertFalse(InputTypes.isPassword(InputType.TYPE_CLASS_NUMBER))
+        assertFalse(InputTypes.isPassword(InputType.TYPE_CLASS_PHONE))
+        assertFalse(InputTypes.isPassword(InputType.TYPE_NULL))
+        // The password variation numbers mean something else outside the text and number classes.
+        assertFalse(InputTypes.isPassword(InputType.TYPE_CLASS_DATETIME or InputType.TYPE_TEXT_VARIATION_PASSWORD))
     }
 
-    @Test fun `button rule`() {
-        // Busy always shows, even locked.
+    @Test fun `only TYPE_NULL takes no text`() {
+        assertFalse(InputTypes.acceptsText(InputType.TYPE_NULL))
+        assertTrue(InputTypes.acceptsText(plainText))
+        assertTrue(InputTypes.acceptsText(textPassword))
+        assertTrue(InputTypes.acceptsText(InputType.TYPE_CLASS_NUMBER))
+    }
+
+    @Test fun `when the button shows`() {
+        // A busy dictation always shows it, even on the lock screen.
         assertTrue(shouldShowButton(onlyWhileTyping = true, busy = true, locked = true, typing = false))
-        // Never on the lock screen otherwise, whatever the mode.
+        assertTrue(shouldShowButton(onlyWhileTyping = false, busy = true, locked = true, typing = false))
+        // Otherwise never on the lock screen.
         assertFalse(shouldShowButton(onlyWhileTyping = false, busy = false, locked = true, typing = true))
         assertFalse(shouldShowButton(onlyWhileTyping = true, busy = false, locked = true, typing = true))
+        // "Always" mode shows it; "only while typing" shows it only while typing.
+        assertTrue(shouldShowButton(onlyWhileTyping = false, busy = false, locked = false, typing = false))
         assertTrue(shouldShowButton(onlyWhileTyping = true, busy = false, locked = false, typing = true))
         assertFalse(shouldShowButton(onlyWhileTyping = true, busy = false, locked = false, typing = false))
-        assertTrue(shouldShowButton(onlyWhileTyping = false, busy = false, locked = false, typing = false))
-    }
-
-    @Test fun `needsImeVisibility is true only when imeVisible can change isTyping`() {
-        val h = hooked()
-        assertFalse(h.needsImeVisibility(own))
-        h.onStartInput("com.slack", text)
-        assertFalse(h.needsImeVisibility(own))
-        h.onStartInput(own, InputType.TYPE_NULL)
-        assertFalse(h.needsImeVisibility(own))
-        h.onStartInput("com.bank", password)
-        assertFalse(h.needsImeVisibility(own))
-        h.onStartInput("com.termux", InputType.TYPE_NULL)
-        assertTrue(h.needsImeVisibility(own))
-
-        val legacy = TypingSignals()
-        assertTrue(legacy.needsImeVisibility(own))
-        legacy.onStartInput("com.slack", text)
-        assertFalse(legacy.needsImeVisibility(own))
     }
 }

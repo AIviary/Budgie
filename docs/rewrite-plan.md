@@ -43,6 +43,8 @@ The lines are attributed by the commit that introduced them:
 
 Most of the evilknivel-era commits are authored "Claude", so an author name alone doesn't tell where a line came from. Only the commit does.
 
+`scripts/inherited_lines.py` counts more strictly than the table: it also follows lines copied or moved into other files (`git blame -C`), and it counts comment text. At `1fb6116` it reports **2,855** lines (phone-whisper 512, evilknivel 2,343), in a few more files than the table suggests. Those extra files are assigned below: `RadialMenu.kt`, `BudgieView.kt` and `ButtonPositionTest.kt` to PR 5; `Audio.kt`, `MicLevelTest.kt` and `SilenceTrimmerTest.kt` to PR 3; `ErrorMessagesTest.kt` and `SetupStatusTest.kt` to PR 2; `LocalTranscriberTest.kt` to PR 4; `CleanupPromptsActivity.kt`, `VocabularyActivity.kt`, `CleanupPromptsTest.kt`, `PrefsTest.kt` and `TestPrefs.kt` to PR 6; `WavWriterTest.kt` to PR 9. The report is the measure of done: each PR brings its files to zero.
+
 ## Setup (once, before PR 1)
 
 CI only runs on `main` and on pull requests, so a pushed branch isn't built. To build and test before anything goes to GitHub, this container gets the toolchain:

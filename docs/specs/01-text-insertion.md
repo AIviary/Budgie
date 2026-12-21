@@ -1,6 +1,6 @@
 # 01 — Where the text goes: typing detection and inserting text
 
-Status: **draft for the owner's review**. No code is written until this is approved.
+Status: **approved by the owner on 2026-12-21**, with D1 (a): set-text first, paste as the fallback.
 Plan: [rewrite-plan.md](../rewrite-plan.md), PR 1. Review findings: [legacy-code-review.md](../legacy-code-review.md) §8.1, §8.3, §8.4, §8.8, §8.9.
 
 This description is the only source for the new code. It says what the code must do, not how the old code did it.
@@ -15,7 +15,7 @@ Everything that decides where a dictation's text goes, and puts it there:
    - the Android 11–12 stand-in that asks for the focused field (`updateLegacyFocus`, and the part of `isTyping` that calls it).
 2. **Target capture.** Noting the app, the field and whether that field is a password field when a dictation starts or a retry is tapped (`captureTargetField` and its state).
 3. **Inserting.** Everything from `deliver` to the clipboard:
-   - in the service: `deliver`, `reportInsert`, `InsertResult`, `insert`, `commitViaInputMethod`, `copyToClipboard`, `findInjectionCandidates`, `isPasswordNode`, `isTextTarget`, `candidateScore`, `pasteInto`, `setTextAtCaret`, `findCustomPasteAction`, `logNode`, `focusedField`, `currentInputPackage`, `activeWindowPackage`, the insert thread, `reuseFocusedField` and `mayCommitViaInputMethod`;
+   - in the service: `deliver`, `reportInsert`, `InsertResult`, `insert`, `commitViaInputMethod`, `copyToClipboard`, `findInjectionCandidates`, `isPasswordNode`, `isTextTarget`, `candidateScore`, `pasteInto`, `setTextAtCaret`, `findCustomPasteAction`, `logNode`, `focusedField`, `currentInputPackage`, `activeWindowPackage`, the insert thread, `recycleNode`, `reuseFocusedField` and `mayCommitViaInputMethod`;
    - `InsertText.kt` (`insertAtCaret`, `sameTargetApp`);
    - the target cleanup in `onDestroy`.
 4. **Tests.** `InsertTextTest`, `InsertCandidatesTest` and `TypingSignalsTest` are replaced by new tests written from this description.
@@ -23,7 +23,6 @@ Everything that decides where a dictation's text goes, and puts it there:
 `TypingSignals` is in scope because typing detection and the insert share the focused-field lookup (§8.3) and the password signal (§8.1). Its ideas came from a later phone-whisper fork. They were reimplemented, and the new code carries no credit for them (the owner's decision).
 
 Not in scope:
-- `recycleNode` stays; it is Budgie's.
 - The dictation state machine (`enter`, `finish`, `stopInserting`, sessions) is Budgie's, and PR 9 covers what's left of it.
 - `updateOverlayVisibility` and `requestEvaluate` are Budgie's. They change only where typing detection needs them to.
 
@@ -100,7 +99,7 @@ The decision, in this order. "Copy" means put the text on the clipboard, marked 
    - If any remaining field is a password field: `PASSWORD`, not copied.
    - If none is left: `NO_FIELD`, copy.
    - Order: editable fields first.
-7. **Writing into a field** (Android 11–12, or 13+ when the commit didn't apply):
+7. **Writing into a field** (Android 11–12, or 13+ when the commit didn't apply). Set-text is only for fields that are editable or whose class is an `EditText`; any other field goes straight to paste.
    - **Empty field** (no text, or it is showing its placeholder): write the text with `ACTION_SET_TEXT`, put the caret after it (`ACTION_SET_SELECTION`), refresh the field and read it back.
      - The field contains the text: `SET_TEXT`.
      - The field doesn't contain it: `UNCONFIRMED`, copy, and stop. Pasting now could insert the text twice.
@@ -110,7 +109,7 @@ The decision, in this order. "Copy" means put the text on the clipboard, marked 
    - then, only if that failed, a custom action whose label is exactly "Paste" (case and surrounding spaces ignored). **New (§8.9):** today any label that merely contains "paste" counts, which could be "Paste and send".
 
    The first field that accepts gives `PASTED`. If none accepts: `FAILED`, and the text stays on the clipboard.
-9. **Any exception** during the insert: copy, unless a password field was seen at capture or during this insert. The result is `FAILED`.
+9. **Any exception** during the insert: `FAILED`, copy. If a password field was seen at capture or during this insert, the result is `PASSWORD` instead, and nothing is copied.
 
 ### Where the text goes in a field
 
@@ -130,8 +129,8 @@ These are unchanged. A message passed in by the caller (`feedback`) replaces the
 
 | Result | Shown | Duration |
 |---|---|---|
-| COMMITTED, SET_TEXT | `feedback`, or nothing | 2 s |
-| PASTED | `feedback`, or "Pasted (also on the clipboard)" | 2 s, or 3.5 s with `feedback` |
+| COMMITTED, SET_TEXT | `feedback` (3.5 s), or nothing | — |
+| PASTED | `feedback` (3.5 s), or "Pasted (also on the clipboard)" (2 s) | |
 | OTHER_APP | "You switched apps: copied to the clipboard" | 3.5 s |
 | FIELD_CHANGED | "You switched to another field: copied to the clipboard" | 3.5 s |
 | NO_FIELD | "No text field focused: copied to the clipboard" | 3.5 s |
@@ -139,7 +138,7 @@ These are unchanged. A message passed in by the caller (`feedback`) replaces the
 | UNCONFIRMED | "Couldn't confirm the text went in: also copied to the clipboard" | 3.5 s |
 | FAILED | "Couldn't insert: copied to the clipboard" | 3.5 s |
 
-FAILED's message isn't quite right when a password field was seen (step 9), because then nothing is copied. **New:** in that case, show "Not typed into a password field".
+The results that didn't insert show their own message even when the caller passed `feedback`.
 
 The result is logged as `Insert: <RESULT>`.
 
@@ -197,13 +196,17 @@ The decisions are written as pure functions with no Android types, so JVM tests 
 - **`chooseFields(start, candidates): FieldChoice<F>`** covers step 6 and returns one of:
   - `Fields(list)`, in order;
   - `Stop(result, copy)`: PASSWORD without a copy, FIELD_CHANGED or NO_FIELD with a copy.
-- **`writeOrder(fieldEmpty: Boolean, caretKnown: Boolean): List<WriteStep>`** covers steps 7 and 8 with the chosen D1 option: `SET_TEXT`, `PASTE`.
+- **`writeOrder(editable: Boolean, fieldEmpty: Boolean, caretKnown: Boolean): List<WriteStep>`** covers steps 7 and 8 with D1 (a). Set-text is offered only to editable fields, and to a field with text only when its caret is known; paste always comes last.
 - **`isPasteLabel(label: String?): Boolean`** covers step 8's exact-label rule.
-- **`isPasswordInputType(inputType: Int): Boolean`** and **`acceptsText(inputType: Int): Boolean`**: the `InputTypes` rules.
+- **`InputTypes.isPassword(inputType: Int): Boolean`** and **`InputTypes.acceptsText(inputType: Int): Boolean`**.
+- **`CoalescedRequest`**: `request(): Boolean` is true when the caller must schedule a run (none pending), `begin()` is called when that run starts; thread-safe.
 - **`TypingSignals`** keeps its role and API:
   - `imeVisible`, `hooksActive`, `onStartInput(app, inputType, password)`, `onFinishInput()`, `activeInputPackage`, `needsImeVisibility(ownApp)`, `isTyping(ownApp)`;
   - plus **`activeInputPassword: Boolean`** (new, for capture).
-- **`insertMessage(result, feedback): Pair<String?, Long>`**: the message table above.
+- **`insertMessage(result, feedback): Pair<String?, Long>`**: the message table above, as (text, milliseconds).
+- **`InsertResult`** (enum with `inserted`), **`FirstStep`** (`Stop(result, copy)`, `TryCommit`, `Fallback`), **`FieldChoice<F>`** (`Fields(list)`, `Stop(result, copy)`) and **`WriteStep`** (`SET_TEXT`, `PASTE`) are top-level types in the same package.
+
+The tests that pin these names are `InsertDecisionTest`, `InsertAtCaretTest`, `TypingSignalsTest` and `CoalescedRequestTest`.
 
 Android-facing code (the insert thread, node lookups, the clipboard, performing actions) sits in its own class (proposed: `TextInserter`), which the service owns. The service keeps one call at capture (`captureTarget()`), one at delivery (`deliver(...)`) and one in `onDestroy`.
 
