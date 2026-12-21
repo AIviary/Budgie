@@ -221,8 +221,11 @@ internal class TextInserter(
         val focused = lookups.focusedField()
         focused?.let { logField("Focused", it) }
         val app = typingApp ?: focused?.app ?: lookups.activeWindowPackage()
-        val step = firstStep(start, InsertContext(app, focused, typingPassword || focused?.password == true))
-        if (step is FirstStep.Stop) return stop(step.result, step.copy, text)
+        // A focused field whose password flag was read but which then couldn't be read in full
+        // (so [focused] is null) is still a password field.
+        val focusedPassword = typingPassword || focused?.password == true || lookups.passwordSeen
+        val step = firstStep(start, InsertContext(app, focused, focusedPassword))
+        if (step is FirstStep.Stop) return stop(step.result, step.copy, text, lookups)
         if (step == FirstStep.TryCommit && Build.VERSION.SDK_INT >= 33 &&
             commitViaInputMethod(text, start.app, focusedFound = focused != null)
         ) {
@@ -231,14 +234,20 @@ internal class TextInserter(
         // The windows are walked only when the lookup above found nothing.
         val candidates = if (focused != null) listOf(focused) else lookups.windowFields()
         Log.i(TAG, "Insert: ${candidates.size} field(s) found")
+        // Step 6: also a password field that was dropped because the rest of it couldn't be read,
+        // which chooseFields never sees. No lookup comes after this one, so no copy below can
+        // follow a password field.
+        if (lookups.passwordSeen) return InsertResult.PASSWORD
         return when (val choice = chooseFields(start, candidates.map { it.candidate })) {
-            is FieldChoice.Stop -> stop(choice.result, choice.copy, text)
+            is FieldChoice.Stop -> stop(choice.result, choice.copy, text, lookups)
             is FieldChoice.Fields -> write(text, choice.fields)
         }
     }
 
+    /** Copies only when no password field was seen in this insert; otherwise the result is PASSWORD. */
     @WorkerThread
-    private fun stop(result: InsertResult, copy: Boolean, text: String): InsertResult {
+    private fun stop(result: InsertResult, copy: Boolean, text: String, lookups: Lookups): InsertResult {
+        if (copy && lookups.passwordSeen) return InsertResult.PASSWORD
         if (copy) copy(text)
         return result
     }

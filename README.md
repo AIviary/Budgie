@@ -94,11 +94,11 @@ If a server does not answer in time, Budgie stops waiting and offers a retry.
 
 ## Insert text
 
-Budgie puts text only into the field and the app where you started. It never writes into a password field.
+Budgie puts text only into the field and the app where you started. It never writes into a password field, and text you started dictating in a password field is never typed elsewhere or copied.
 
 1. On Android 13 and later, type through the field's input connection, like a keyboard.
 2. Else, write at a known cursor, then read the field back.
-3. Else, copy to the clipboard (marked sensitive) and paste.
+3. Else, copy to the clipboard (marked sensitive) and paste, with the app's standard paste or an action labelled exactly "Paste".
 
 If you switch apps or fields while Budgie transcribes, the text goes to the clipboard.
 

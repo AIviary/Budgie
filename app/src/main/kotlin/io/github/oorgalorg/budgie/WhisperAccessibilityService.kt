@@ -2571,7 +2571,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             if (dictation != Dictation.Inserting(sessionId)) {
                 // A failure already posted (Retry still holds the text) or the dictation finished:
                 // a second insert could double the text. Only the kind: the payload is the dictation.
-                Log.w(TAG, "Insert skipped: the dictation is ${dictation::class.simpleName}")
+                Log.w(TAG, "Insert skipped: the dictation is ${dictationKind(dictation)}")
                 return@runOnMain
             }
             inserter.insert(text) { result ->
@@ -2581,6 +2581,15 @@ class WhisperAccessibilityService : AccessibilityService() {
                 }
             }
         }
+    }
+
+    /** A fixed name per state: class names don't survive R8, and the payload must never be logged. */
+    private fun dictationKind(state: Dictation): String = when (state) {
+        Dictation.Idle -> "Idle"
+        is Dictation.Recording -> "Recording"
+        is Dictation.Transcribing -> "Transcribing"
+        is Dictation.Inserting -> "Inserting"
+        is Dictation.Retry -> "Retry"
     }
 
     private fun reportInsert(result: InsertResult, feedback: String?) {
