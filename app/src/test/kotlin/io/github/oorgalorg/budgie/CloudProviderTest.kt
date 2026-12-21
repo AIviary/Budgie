@@ -72,15 +72,23 @@ class CloudProviderTest {
         assertEquals("Bearer sk-1", openAi.header("Authorization"))
     }
 
-    @Test fun `Gemini is a cleanup and translation provider, not a transcription provider`() {
-        assertFalse(CloudProvider.GEMINI in CloudTask.TRANSCRIPTION.providers)
+    @Test fun `Gemini is a transcription, cleanup and translation provider`() {
+        assertTrue(CloudProvider.GEMINI in CloudTask.TRANSCRIPTION.providers)
         assertTrue(CloudProvider.GEMINI in CloudTask.POST_PROCESSING.providers)
         val prefs = FakePrefs(
             "transcription_provider" to "gemini",
             "post_processing_provider" to "gemini",
             "gemini_api_key" to "AIza-test-1",
         )
-        assertEquals(CloudProvider.OPENAI, prefs.transcriptionTarget().provider)
+        assertEquals(
+            CloudTarget(
+                CloudProvider.GEMINI,
+                "AIza-test-1",
+                GeminiTranscribe.DEFAULT_MODEL,
+                "https://generativelanguage.googleapis.com/v1beta",
+            ),
+            prefs.transcriptionTarget()
+        )
         assertEquals(
             CloudTarget(
                 CloudProvider.GEMINI,
@@ -90,7 +98,9 @@ class CloudProviderTest {
             ),
             prefs.postProcessingTarget()
         )
+        assertTrue(prefs.transcriptionTarget().isConfigured)
         assertTrue(prefs.postProcessingTarget().isConfigured)
+        assertEquals("Google (Gemini) API key", FakePrefs("transcription_provider" to "gemini").transcriptionTarget().missingSetup)
     }
 
     @Test fun `Gemini presets include Flash Lite and both Gemma chat models`() {
@@ -111,6 +121,17 @@ class CloudProviderTest {
             "gemini_post_processing_model" to "gemini-3.5-flash-lite",
         )
         assertEquals("gemini-3.5-flash-lite", saved.postProcessingTarget().model)
+        assertEquals(GeminiTranscribe.DEFAULT_MODEL, CloudTask.TRANSCRIPTION.defaultModel(CloudProvider.GEMINI))
+        assertEquals(
+            listOf(GeminiTranscribe.DEFAULT_MODEL, "gemini-3.5-transcribe"),
+            CloudTask.TRANSCRIPTION.presets(CloudProvider.GEMINI),
+        )
+        val transcription = FakePrefs(
+            "transcription_provider" to "gemini",
+            "gemini_api_key" to "AIza-test-1",
+            "gemini_transcription_model" to "gemini-3.5-transcribe",
+        )
+        assertEquals("gemini-3.5-transcribe", transcription.transcriptionTarget().model)
     }
 
     @Test fun `Gemini sends its key as x-goog-api-key`() {

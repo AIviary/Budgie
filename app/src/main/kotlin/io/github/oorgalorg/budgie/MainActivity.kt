@@ -90,7 +90,7 @@ class MainActivity : SettingsScreen() {
             // --- Transcription ---
             addView(sectionHeader("Transcription"))
             addView(toggleRow(
-                "Use cloud transcription", "OpenAI, OpenRouter or your own server", R.drawable.ic_sym_cloud,
+                "Use cloud transcription", "OpenAI, OpenRouter, Gemini or your own server", R.drawable.ic_sym_cloud,
                 get = { !prefs().useLocal() },
             ) { cloud ->
                 prefs().edit { putBoolean(Prefs.USE_LOCAL, !cloud) }

@@ -29,7 +29,7 @@ class ApiKeysActivity : SettingsScreen() {
             ))
             addView(keyRow(CloudProvider.GEMINI, "Gemini API key"))
             addView(note(
-                "The Gemini key is for AI cleanup and translation with Google Gemini; it doesn't transcribe. " +
+                "The Gemini key is for transcription, AI cleanup and translation with Google Gemini. " +
                     "Create one in Google AI Studio (aistudio.google.com)."
             ))
 

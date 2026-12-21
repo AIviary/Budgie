@@ -123,17 +123,17 @@ Parakeet detects the spoken language. Whisper and cloud transcription use **Your
 
 The English-only Whisper Base of earlier versions stays usable while installed. Budgie no longer offers it for download.
 
-**Online.** OpenAI, OpenRouter, or your own OpenAI-compatible server over https. Pick the model from the provider list. Transcription and cleanup pick providers separately.
+**Online.** OpenAI, OpenRouter, Google Gemini, or your own OpenAI-compatible server over https. Pick the model from the provider list. Transcription and cleanup pick providers separately.
 
 | Provider | Transcription default | Cleanup default |
 |---|---|---|
 | OpenAI | `gpt-4o-mini-transcribe` | `gpt-4o-mini` |
 | OpenRouter | `openai/whisper-large-v3` | `openai/gpt-4o-mini` |
 | Anthropic (Claude) | — | `claude-haiku-5-5` |
-| Google (Gemini) | — | `gemini-3.1-flash-lite` |
+| Google (Gemini) | `gemini-transcribe-1` | `gemini-3.1-flash-lite` |
 | Custom | `whisper-1` | `gpt-4o-mini` |
 
-Claude and Gemini do cleanup and translation only. Create a Claude key in the [Claude Console](https://platform.claude.com). Create a Gemini key in [Google AI Studio](https://aistudio.google.com). A custom server such as `https://api.groq.com/openai/v1` may omit the key. Put keys under **More settings → API keys**. A saved key never shows again.
+Claude does cleanup and translation only. Gemini transcribes, cleans up and translates. Create a Claude key in the [Claude Console](https://platform.claude.com). Create a Gemini key in [Google AI Studio](https://aistudio.google.com). The same Gemini key works for transcription and for cleanup. A custom server such as `https://api.groq.com/openai/v1` may omit the key. Put keys under **More settings → API keys**. A saved key never shows again.
 
 On Android 17, a custom server on your home network needs the local-network permission. Budgie asks when you save that address.
 

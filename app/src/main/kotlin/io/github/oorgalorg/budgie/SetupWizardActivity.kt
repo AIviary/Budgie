@@ -341,7 +341,7 @@ class SetupWizardActivity : SettingsScreen() {
         ) { setLocal(true) })
         addView(option(
             "Online, with a cloud provider",
-            "Highest accuracy for many languages and no download. Needs an API key (OpenAI, OpenRouter or your own server) and costs a little per minute.",
+            "Highest accuracy for many languages and no download. Needs an API key (OpenAI, OpenRouter, Gemini or your own server) and costs a little per minute.",
             selected = { !useLocal },
         ) { setLocal(false) })
         addView(note("You can change this any time in the settings."))
@@ -414,9 +414,10 @@ class SetupWizardActivity : SettingsScreen() {
         keyFields(CloudTask.TRANSCRIPTION)
         addView(note(
             "OpenAI: platform.openai.com → API keys. OpenRouter: openrouter.ai → Keys (many models, one key). " +
+                "Gemini: aistudio.google.com (the same key as for cleanup). " +
                 "Custom: any OpenAI-compatible server, e.g. Groq or a Whisper server on your computer.\n\n" +
-                "Claude (Anthropic) and Gemini (Google) are for AI cleanup and translation. " +
-                "Select them for AI cleanup in the next step, or later under AI cleanup, then Translation."
+                "Claude (Anthropic) is for AI cleanup and translation only. " +
+                "Select Claude for AI cleanup in the next step, or later under AI cleanup, then Translation."
         ))
     }
 

@@ -1,5 +1,6 @@
 package io.github.oorgalorg.budgie
 
+import android.annotation.SuppressLint
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.InputMethod
@@ -58,7 +59,10 @@ import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.annotation.AnyThread
+import androidx.annotation.MainThread
 import androidx.annotation.RequiresApi
+import androidx.annotation.WorkerThread
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
@@ -1486,6 +1490,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         feedbackParams.y = if (above >= safe.top + margin) above else buttonCenterY + ringRadius + gap
     }
 
+    @AnyThread
     private fun showFeedback(text: String, durationMs: Long = 2000) {
         handler.post {
             if (destroyed) return@post
@@ -1512,12 +1517,19 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     // --- State machine ---
 
-    private fun runOnMain(action: () -> Unit) {
-        if (Looper.myLooper() == Looper.getMainLooper()) action()
-        else handler.post(action)
+    // Callers on any thread use this hop. The action runs on the main thread.
+    // Lint does not treat Handler.post as a hop onto the main thread.
+    @AnyThread
+    private fun runOnMain(@MainThread action: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            // The caller is already on the main thread. Lint still reads this method as @AnyThread.
+            @SuppressLint("ThreadConstraint")
+            action()
+        } else handler.post(action)
     }
 
     /** Switch dictation and update the button to match. Safe to call from any thread. */
+    @AnyThread
     private fun enter(next: Dictation, sessionId: Long? = null, onEnter: () -> Unit = {}) {
         runOnMain {
             if (destroyed) return@runOnMain
@@ -2011,6 +2023,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         session?.thread = null
     }
 
+    @MainThread
     private fun stopAndTranscribe() {
         val sessionId = activeSessionId
         enter(Dictation.Transcribing(sessionId), sessionId)
@@ -2060,6 +2073,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      * Runs on a worker thread: waits for the parts transcribed while recording plus the last one.
      * If a part failed, the whole recording goes through the normal path, which reports the error.
      */
+    @WorkerThread
     private fun transcribeLive(segmenter: LiveSegmenter, pcm: ByteArray, sessionId: Long) {
         val t0 = SystemClock.elapsedRealtime()
         val earlyParts = segmenter.partCount
@@ -2078,6 +2092,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /** Screen turned off while recording: drop the audio so a pocket recording isn't sent anywhere. */
+    @AnyThread
     private fun cancelRecording() {
         runOnMain {
             if (abortRecording()) showFeedback("Recording cancelled: screen turned off", 3000)
@@ -2109,6 +2124,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      * Runs on a worker thread. Local mode never falls back to the cloud: if the model is still
      * loading it waits for it, and a missing model is reported instead.
      */
+    @WorkerThread
     private fun transcribe(pcm: ByteArray, trim: Boolean, sessionId: Long) {
         if (!isSessionActive(sessionId)) return
         val useWhisper = whisperTranslates()
@@ -2315,6 +2331,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /** Show [message]. With [pcm], the recording is kept and the button offers a retry. */
+    @AnyThread
     private fun fail(pcm: ByteArray?, message: String, sessionId: Long) {
         if (pcm != null) {
             enter(Dictation.Retry(RetryPayload.Audio(pcm)), sessionId) {
@@ -2328,6 +2345,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /** Cleanup or translation of [text] failed: keep it and offer to retry that step, insert nothing. */
+    @AnyThread
     private fun failPostProcessing(text: String, message: String, sessionId: Long) {
         enter(Dictation.Retry(RetryPayload.Text(text)), sessionId) {
             showFeedback(message + RETRY_HINT, 6000)
@@ -2335,6 +2353,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /** Back to idle, optionally with a short message. */
+    @AnyThread
     private fun finish(message: String? = null, sessionId: Long) {
         enter(Dictation.Idle, sessionId) {
             message?.let { showFeedback(it) }
@@ -2345,6 +2364,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      * [translated]: Whisper already translated it; there is no cleanup provider to do more.
      * [vocabularyApplied]: [raw] is the kept text of a retry, which the vocabulary already changed.
      */
+    @AnyThread
     private fun handleTranscriptionResult(
         raw: String?, translated: Boolean = false, vocabularyApplied: Boolean = false, sessionId: Long,
     ) {
@@ -2419,6 +2439,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      * [deadlineMs], arms a watchdog that stops waiting if no reply has come by then (plus a
      * margin). The requests have deadlines of their own; this is the backstop if a reply is lost.
      */
+    @AnyThread
     private fun startNetworkStep(sessionId: Long, deadlineMs: Long?): Http.CallHandle {
         val handle = Http.CallHandle()
         // A step of a dictation that is no longer active sends nothing.
@@ -2539,6 +2560,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      * UI thread hangs can't freeze the button. [feedback] replaces the default message after a
      * successful insert.
      */
+    @AnyThread
     private fun deliver(text: String, sessionId: Long, feedback: String? = null) {
         runOnMain {
             if (!isSessionActive(sessionId)) return@runOnMain

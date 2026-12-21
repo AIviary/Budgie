@@ -10,7 +10,7 @@ enum class CloudProvider(val label: String, val keyPref: String) {
     OPENROUTER("OpenRouter", "openrouter_api_key"),
     /** Claude through the Anthropic Messages API; cleanup and translation (it doesn't transcribe audio). */
     ANTHROPIC("Anthropic (Claude)", "anthropic_api_key"),
-    /** Gemini through the Google Gemini API; cleanup and translation. */
+    /** Gemini through the Google Gemini API: transcription, cleanup and translation. */
     GEMINI("Google (Gemini)", "gemini_api_key"),
     /** Any OpenAI-compatible server (Groq, a self-hosted Whisper server, ...) at the `custom_base_url` pref. */
     CUSTOM("Custom (OpenAI-compatible)", "custom_api_key");
@@ -129,11 +129,13 @@ enum class CloudTask(
         modelPrefs = mapOf(
             CloudProvider.OPENAI to "openai_transcription_model",
             CloudProvider.OPENROUTER to "openrouter_transcription_model",
+            CloudProvider.GEMINI to "gemini_transcription_model",
             CloudProvider.CUSTOM to "custom_transcription_model",
         ),
         defaults = mapOf(
             CloudProvider.OPENAI to "gpt-4o-mini-transcribe",
             CloudProvider.OPENROUTER to "openai/whisper-large-v3",
+            CloudProvider.GEMINI to GeminiTranscribe.DEFAULT_MODEL,
             CloudProvider.CUSTOM to "whisper-1",
         ),
         presets = mapOf(
@@ -151,6 +153,7 @@ enum class CloudTask(
                 "google/chirp-3",
                 "elevenlabs/scribe-v2",
             ),
+            CloudProvider.GEMINI to listOf(GeminiTranscribe.DEFAULT_MODEL, "gemini-3.5-transcribe"),
             CloudProvider.CUSTOM to listOf("whisper-1", "whisper-large-v3-turbo", "whisper-large-v3"),
         ),
     ),

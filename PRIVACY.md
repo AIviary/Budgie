@@ -18,7 +18,9 @@ Models are downloaded only when you choose to download them, from GitHub (sherpa
 
 ### Cloud mode
 
-In cloud mode, recorded audio is sent directly from the device to the transcription API of the provider you select: OpenAI, OpenRouter, or a custom OpenAI-compatible server whose address you enter. Budgie only connects over https. If you set a fixed language, it is sent along. With silence trimming on (the default), only the parts of the recording with speech are sent. A recording with no detected speech is not sent unless you tap the retry button.
+In cloud mode, recorded audio is sent directly from the device to the transcription API of the provider you select: OpenAI, OpenRouter, Google Gemini, or a custom OpenAI-compatible server whose address you enter. Budgie only connects over https. If you set a fixed language, it is sent along. With silence trimming on (the default), only the parts of the recording with speech are sent. A recording with no detected speech is not sent unless you tap the retry button.
+
+Gemini transcription uses the Interactions API. A short recording goes in that request. A recording whose request would pass 20 MB is uploaded first with the Gemini Files API. Google stores an uploaded file for up to 48 hours. Budgie asks Google to delete the file after the transcript returns.
 
 On Android 17, a custom server on your home network needs the local-network permission. Budgie asks for it when you save that address. Without it, the server cannot be reached.
 

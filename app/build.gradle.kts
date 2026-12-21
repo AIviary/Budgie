@@ -5,7 +5,7 @@ plugins {
 }
 
 // Maven Central has onnxruntime-android 1.28.0. There is no 1.28.2 artifact.
-val onnxRuntimeVersion = "1.28.0"
+val onnxRuntimeVersion = "1.32.0"
 val onnxRuntimeDir = layout.buildDirectory.dir("onnxruntime")
 
 fun cmakePath(path: String): String = path.replace('\\', '/')
@@ -136,7 +136,7 @@ dependencies {
     // Used directly (OnBackPressedCallback, the title bar's CoordinatorLayout), so declared, not
     // left to come in through appcompat and material.
     implementation("androidx.activity:activity:1.13.1")
-    implementation("androidx.coordinatorlayout:coordinatorlayout:1.1.0")
+    implementation("androidx.coordinatorlayout:coordinatorlayout:1.4.0")
     implementation("com.google.android.material:material:1.14.0")
     implementation("org.apache.commons:commons-compress:1.28.0")
     // The AAR is resolved only by onnxRuntimeAar. CMake links and copies libonnxruntime.so.
