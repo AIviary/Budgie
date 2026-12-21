@@ -9,7 +9,7 @@ Bring your own AI. Cleanup uses your API key for Claude, Gemini, OpenAI, OpenRou
 Features
 
 - Local transcription with sherpa-onnx: Parakeet, Whisper, and Moonshine. Local mode never falls back to the cloud.
-- Cloud transcription with OpenAI, OpenRouter, or an OpenAI-compatible server.
+- Cloud transcription with OpenAI, OpenRouter, Gemini, or an OpenAI-compatible server.
 - Silence trimming, audio cleanup, a personal vocabulary, and optional live transcription.
 - AI cleanup and translation with Claude, Gemini, OpenAI, OpenRouter, or your server.
 - The button shows while you type in a text field. It does not show over password fields or the lock screen.

@@ -2,6 +2,11 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## Unreleased
+
+### Added
+- **Google Gemini for cloud transcription**: pick `Google (Gemini)` as the transcription provider. Budgie uses the same Gemini API key as cleanup and translation. The default model is `gemini-transcribe-1`. Budgie sends the recording to the Gemini Interactions API. A recording whose request would pass 20 MB is uploaded with the Gemini Files API first, then deleted.
+
 ## 1.11.0 – 2026-12-20
 
 ### Added

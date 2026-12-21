@@ -65,8 +65,12 @@ object TranscriberClient {
             when (target.provider) {
                 CloudProvider.OPENAI, CloudProvider.CUSTOM -> openAiRequest(pcm, target, language)
                 CloudProvider.OPENROUTER -> openRouterRequest(pcm, target, language)
-                // Not reached: cloudTarget never picks these for transcription.
-                CloudProvider.ANTHROPIC, CloudProvider.GEMINI -> {
+                CloudProvider.GEMINI -> {
+                    GeminiTranscribe.transcribe(pcm, target, language, handle, callback)
+                    return
+                }
+                // Not reached: cloudTarget never picks Anthropic for transcription.
+                CloudProvider.ANTHROPIC -> {
                     callback(Result(null, "${target.provider.label} doesn't transcribe")); return
                 }
             }
