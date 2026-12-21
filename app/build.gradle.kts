@@ -49,6 +49,7 @@ android {
             applicationIdSuffix = ".test"
         }
         manifestPlaceholders["appLabel"] = if (testBuild) "Budgie Test" else "@string/app_name"
+        manifestPlaceholders["appIcon"] = if (testBuild) "@mipmap/ic_launcher_test" else "@mipmap/ic_launcher"
 
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
@@ -119,6 +120,13 @@ android {
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
+    }
+
+    // Test icon files stay out of store and main APKs. CI adds this folder only for pull requests.
+    if (testBuild) {
+        sourceSets.named("main") {
+            res.srcDir("src/testApp/res")
+        }
     }
 
     compileOptions {

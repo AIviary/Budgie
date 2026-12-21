@@ -25,7 +25,7 @@ GitHub Actions keeps APKs for 7 days. A push to `main` uploads `budgie-<version>
 
 When the `DEBUG_*` secrets exist, CI signs debug APKs and pull request test APKs with one debug key. Later CI APKs with that key install over earlier ones. If those secrets are absent, each CI job still builds with a new debug key. The release key never signs debug or pull request APKs.
 
-The `main` app ID is `io.github.oorgalorg.budgie`. A pull request APK uses `io.github.oorgalorg.budgie.test` and the launcher name Budgie Test. That test app installs beside `main` or a GitHub Release. Run setup on the test app. Download models again. Turn its accessibility service on. If two buttons appear, turn one service off. Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off its accessibility service.
+The `main` app ID is `io.github.oorgalorg.budgie`. A pull request APK uses `io.github.oorgalorg.budgie.test`, the launcher name Budgie Test, and a launcher icon with teal background `#0E6B6B` and coral accent `#FF7A59`. The store app keeps the navy `#0F1E34` and yellow `#FDC42C` icon. That test app installs beside `main` or a GitHub Release. Run setup on the test app. Download models again. Turn its accessibility service on. If two buttons appear, turn one service off. Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off its accessibility service.
 
 ### Build from source
 
