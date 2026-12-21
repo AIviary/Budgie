@@ -1648,13 +1648,202 @@ class WhisperAccessibilityService : AccessibilityService() {
         showFeedback("Recording discarded")
     }
 
-    private fun startRecording(cleanup: Boolean, held: Boolean = false): Unit = TODO("PR 3")
+    /**
+     * Opens the microphone and starts a dictation. [cleanup]: this dictation is cleaned up;
+     * [held]: a hold started it (it then vibrates with the cleanup pattern).
+     */
+    @MainThread
+    private fun startRecording(cleanup: Boolean, held: Boolean = false) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            showFeedback("Allow the microphone in the Budgie app", 3000)
+            return
+        }
+        val readBytes = AudioRecord.getMinBufferSize(
+            Audio.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+        )
+        if (readBytes <= 0) {
+            showFeedback("Microphone not available", 3000)
+            return
+        }
+        // VOICE_RECOGNITION is meant for speech recognition: no call processing on it.
+        val source = if (prefs().micSource() == Prefs.MIC_RAW) MediaRecorder.AudioSource.MIC
+            else MediaRecorder.AudioSource.VOICE_RECOGNITION
+        val recorder = try {
+            // Reads stay small, for the level and the live parts; the recorder itself holds a
+            // second, so a reader that is briefly held up loses nothing.
+            AudioRecord(
+                source, Audio.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+                maxOf(2 * readBytes, RECORDER_BUFFER_BYTES),
+            )
+        } catch (_: SecurityException) {
+            showFeedback("Microphone not allowed", 3000)
+            return
+        } catch (_: IllegalArgumentException) {
+            showFeedback("Microphone not available", 3000)
+            return
+        }
+        val recording = recorder.state == AudioRecord.STATE_INITIALIZED && try {
+            recorder.startRecording()
+            recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING
+        } catch (_: IllegalStateException) {
+            false
+        }
+        if (!recording) {
+            // Another app or a call holds the microphone.
+            recorder.release()
+            showFeedback("Microphone is busy", 3000)
+            return
+        }
+
+        val session = CaptureSession(recorder)
+        captureSession = session
+        cleanupThisDictation = cleanup
+        translateTo = null
+        captureTarget()
+        val sessionId = advanceSession()
+        enter(Dictation.Recording(sessionId), sessionId)
+        vibrate(if (held && cleanup) Haptic.CLEANUP else Haptic.CLICK)
+        recordingLimitMs(prefs().maxRecordingMinutes())?.let { limitMs ->
+            handler.postDelayed(recordingLimit, limitMs)
+            recordingWarningMs(limitMs)?.let { handler.postDelayed(recordingWarning, it) }
+        }
+        // A model released for inactivity loads while the user speaks.
+        if (prefs().useLocal()) ensureModelLoaded()
+        val highPass = if (prefs().cleanAudio()) Audio.HighPass() else null
+        val showLevel = Runnable {
+            session.levelPosted.set(false)
+            if (captureSession !== session || !isSessionActive(sessionId)) return@Runnable
+            val level = session.latestLevel
+            budgie?.setLevel(level)
+            for (glow in edgeGlows) glow.setLevel(level)
+        }
+        try {
+            session.thread = thread(name = "Budgie:recorder") {
+                readMicrophone(session, readBytes, highPass, showLevel)
+            }
+            if (wantsLiveSegmenter()) session.live.startLive { createLiveSegmenter(sessionId) }
+        } catch (t: Throwable) {
+            // Out of memory for a thread: give the microphone back instead of crashing.
+            Log.e(TAG, "Couldn't start recording", t)
+            if (captureSession === session) captureSession = null
+            session.live.cancelLive()
+            session.active.set(false)
+            try { recorder.stop() } catch (_: IllegalStateException) {}
+            if (session.thread == null) recorder.release()
+            enter(Dictation.Idle, sessionId)
+            showFeedback("Microphone not available", 3000)
+        }
+    }
+
+    /**
+     * The `Budgie:recorder` thread: reads whole samples, filters them, stores them and posts the
+     * level. It never waits on the VAD, and it releases the recorder itself, so the recorder is
+     * never freed while it is being read.
+     */
+    @WorkerThread
+    private fun readMicrophone(session: CaptureSession, readBytes: Int, highPass: Audio.HighPass?, showLevel: Runnable) {
+        val recorder = session.recorder
+        try {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+            val buf = ByteArray(readBytes)
+            val aligner = SampleAligner()
+            var emptyReads = 0
+            var levelAt = 0L
+            while (session.active.get()) {
+                val start = aligner.readOffset
+                val got = recorder.read(buf, start, buf.size - start)
+                if (got < 0) {
+                    Log.w(TAG, "Microphone read failed ($got)")
+                    break
+                }
+                if (got == 0) {
+                    // A recorder that returns nothing must not spin at audio priority.
+                    if (++emptyReads >= MAX_EMPTY_READS) {
+                        Log.w(TAG, "No audio from the microphone for $emptyReads reads")
+                        break
+                    }
+                    Thread.sleep(EMPTY_READ_WAIT_MS)
+                    continue
+                }
+                emptyReads = 0
+                val whole = aligner.received(got)
+                if (whole > 0) {
+                    highPass?.process(buf, whole)
+                    session.live.append(buf, whole)
+                    val now = SystemClock.uptimeMillis()
+                    if (now - levelAt >= LEVEL_UPDATE_MS) {
+                        levelAt = now
+                        session.latestLevel = MicLevel.of(buf, whole)
+                        // At most one update waits; it reads the latest level when it runs.
+                        if (session.levelPosted.compareAndSet(false, true)) handler.post(showLevel)
+                    }
+                }
+                aligner.carry(buf)
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "Recording thread failed", t)
+        } finally {
+            try {
+                recorder.release()
+            } catch (t: Throwable) {
+                Log.w(TAG, "Releasing the microphone failed", t)
+            }
+            // Still active: the loop ended by itself (the microphone was taken away, say by a
+            // call). What was captured is transcribed.
+            if (session.active.get()) {
+                Log.i(TAG, "The recording ended by itself")
+                handler.post { if (captureSession === session && dictation.recording) stopAndTranscribe() }
+            }
+        }
+    }
 
     /** Local dictations with silence trimming are transcribed in parts while recording, unless that is switched off. */
     private fun wantsLiveSegmenter(): Boolean =
         prefs().useLocal() && prefs().trimSilence() && prefs().liveTranscription()
 
-    private fun createLiveSegmenter(sessionId: Long): LiveSegmenter? = TODO("PR 3")
+    /**
+     * On the segmenter thread. Null when the dictation ended meanwhile, no local model is
+     * installed, or the pool has no VAD (its load failed, or the service is going away).
+     */
+    @WorkerThread
+    private fun createLiveSegmenter(sessionId: Long): LiveSegmenter? {
+        if (!isSessionActive(sessionId)) return null
+        if (LocalTranscriber.availableModels(this).isEmpty()) return null
+        val detector = vadPool.checkout() ?: return null
+        val normalize = prefs().cleanAudio()
+        return try {
+            LiveSegmenter(detector, onClosed = { vadPool.giveBack(detector) }) { part ->
+                decodeLivePart(part, normalize, sessionId)
+            }
+        } catch (t: Throwable) {
+            vadPool.giveBack(detector)
+            Log.e(TAG, "Couldn't set up live transcription", t)
+            null
+        }
+    }
+
+    /**
+     * Queues one live part behind any model load and returns at once. The result is null when the
+     * part was skipped (dictation over, cancelled, no model) and exceptional when the decode threw.
+     */
+    private fun decodeLivePart(part: FloatArray, normalize: Boolean, sessionId: Long): CompletableFuture<String?> {
+        val result = CompletableFuture<String?>()
+        val queued = submitModelTask {
+            try {
+                if (result.isCancelled || !isSessionActive(sessionId)) {
+                    result.complete(null)
+                } else {
+                    // Each part gets its own level, as a whole recording would.
+                    if (normalize) Audio.normalize(part)
+                    result.complete(decodeWithLoadedModel(part))
+                }
+            } catch (t: Throwable) {
+                result.completeExceptionally(t)
+            }
+        }
+        if (!queued) result.complete(null)
+        return result
+    }
 
     /** Main thread; removed by [enter] when the state leaves RECORDING. */
     private val recordingWarning = Runnable {
@@ -1686,7 +1875,53 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     @MainThread
-    private fun stopAndTranscribe(): Unit = TODO("PR 3")
+    private fun stopAndTranscribe() {
+        if (!dictation.recording) return
+        val sessionId = activeSessionId
+        enter(Dictation.Transcribing(sessionId), sessionId)
+        val session = releaseRecorder()
+        vibrate()
+        val trim = prefs().trimSilence()
+        try {
+            thread(name = "Budgie:transcribe") { transcribeCapture(session, trim, sessionId) }
+        } catch (t: Throwable) {
+            Log.e(TAG, "Couldn't start transcribing", t)
+            session?.live?.cancelLive()
+            finish("Something went wrong", sessionId)
+        }
+    }
+
+    /** The transcribe worker of [stopAndTranscribe]. */
+    @WorkerThread
+    private fun transcribeCapture(session: CaptureSession?, trim: Boolean, sessionId: Long) {
+        var pcm: ByteArray? = null
+        try {
+            joinReader(session)
+            val audio = session?.live?.snapshot() ?: ByteArray(0)
+            // Stored before waiting for the segmenter, so a hold meanwhile stops with the recording.
+            if (audio.isNotEmpty()) {
+                pcm = audio
+                setPending(sessionId, RetryPayload.Audio(audio))
+            }
+            val segmenter = session?.live?.takeSegmenter()
+            // The copy above is what gets transcribed; a long recording isn't held twice.
+            session?.live?.drop()
+            when {
+                audio.isEmpty() -> {
+                    segmenter?.cancel()
+                    finish("No audio captured", sessionId)
+                }
+                segmenter != null && !whisperTranslates() -> transcribeLive(segmenter, audio, sessionId)
+                else -> {
+                    segmenter?.cancel()
+                    transcribe(audio, trim, sessionId)
+                }
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "Transcription failed", t)
+            fail(pcm, "Something went wrong (${t.javaClass.simpleName})", sessionId)
+        }
+    }
 
     /**
      * Runs [block] on a thread of its own. An unexpected exception there would kill the process;
@@ -1703,11 +1938,35 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * The live path after the stop: only the last part is left to decode. If a part failed, the
+     * whole recording goes through the normal path, trimmed, with the VAD the segmenter gave back.
+     */
     @WorkerThread
-    private fun transcribeLive(segmenter: LiveSegmenter, pcm: ByteArray, sessionId: Long): Unit = TODO("PR 3")
+    private fun transcribeLive(segmenter: LiveSegmenter, pcm: ByteArray, sessionId: Long) {
+        val whileRecording = segmenter.partCount
+        val stoppedAt = SystemClock.elapsedRealtime()
+        when (val result = segmenter.finish()) {
+            is LiveSegmenter.Result.Text -> {
+                val waited = SystemClock.elapsedRealtime() - stoppedAt
+                Log.i(TAG, "Live transcription: ${result.parts} part(s), $whileRecording while recording, $waited ms after stop")
+                handleTranscriptionResult(result.text, sessionId = sessionId)
+            }
+            LiveSegmenter.Result.NoSpeech -> fail(pcm, "No speech detected", sessionId)
+            LiveSegmenter.Result.Failed -> if (isSessionActive(sessionId)) {
+                Log.w(TAG, "Live transcription failed; transcribing the whole recording")
+                transcribe(pcm, trim = true, sessionId = sessionId)
+            }
+        }
+    }
 
+    /** The screen went off during a recording ("Cancel when the screen turns off"): drop it. */
     @AnyThread
-    private fun cancelRecording(): Unit = TODO("PR 3")
+    private fun cancelRecording() {
+        runOnMain {
+            if (abortRecording()) Log.i(TAG, "Recording cancelled: screen off")
+        }
+    }
 
     private fun retry() {
         val payload = (dictation as? Dictation.Retry)?.payload ?: run { enter(Dictation.Idle); return }
@@ -1789,9 +2048,44 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** The recording as the model or the upload gets it: trimmed, then normalized. Null: no speech. */
     @WorkerThread
-    private fun prepareSamples(pcm: ByteArray, trim: Boolean, normalize: Boolean): FloatArray? = TODO("PR 3")
+    private fun prepareSamples(pcm: ByteArray, trim: Boolean, normalize: Boolean): FloatArray? {
+        var samples = Audio.pcmToFloats(pcm)
+        if (trim) {
+            val speech = trimSilence(samples) ?: return null
+            Log.i(TAG, "Trimmed silence: %.1fs -> %.1fs".format(
+                samples.size / Audio.SAMPLE_RATE.toFloat(), speech.size / Audio.SAMPLE_RATE.toFloat(),
+            ))
+            samples = speech
+        }
+        // After trimming, so the level is measured on the speech that is sent.
+        if (normalize) {
+            val gain = Audio.normalize(samples)
+            Log.i(TAG, "Normalized level: gain %.1f dB".format(20 * log10(gain)))
+        }
+        return samples
+    }
 
-    private fun transcribeLocal(pcm: ByteArray, samples: FloatArray, sessionId: Long): Unit = TODO("PR 3")
+    /** On the model thread, queued behind any load. */
+    @WorkerThread
+    private fun transcribeLocal(pcm: ByteArray, samples: FloatArray, sessionId: Long) {
+        if (!isSessionActive(sessionId)) return
+        val text = try {
+            decodeWithLoadedModel(samples)
+        } catch (t: Throwable) {
+            Log.e(TAG, "Local transcription failed", t)
+            fail(pcm, ErrorMessages.local(t), sessionId)
+            return
+        }
+        if (text == null) fail(pcm, "The local model couldn't be loaded", sessionId)
+        else handleTranscriptionResult(text, sessionId = sessionId)
+    }
+
+    /** On the model thread: [samples] decoded by the loaded model, or null when none is loaded. */
+    @WorkerThread
+    private fun decodeWithLoadedModel(samples: FloatArray): String? = synchronized(transcriberLock) {
+        val model = localTranscriber ?: return null
+        pinnedDecode { model.transcribe(samples, Audio.SAMPLE_RATE) }
+    }
 
     /** English as target and no cleanup provider: an installed Whisper translates (see [Translation]). */
     private fun whisperTranslates(): Boolean {
@@ -1876,7 +2170,25 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun trimSilence(samples: FloatArray): FloatArray? = TODO("PR 3")
+    /**
+     * [samples] without their silence, or null when there is no speech. Without a VAD (its load
+     * failed, or the service is going away), or if the pass throws, the recording is used as it is.
+     */
+    @WorkerThread
+    private fun trimSilence(samples: FloatArray): FloatArray? {
+        val detector = vadPool.checkout() ?: run {
+            Log.w(TAG, "No VAD; the recording is used untrimmed")
+            return samples
+        }
+        return try {
+            SilenceTrimmer.trim(detector, samples)
+        } catch (e: Exception) {
+            Log.e(TAG, "Trimming failed; the recording is used untrimmed", e)
+            samples
+        } finally {
+            vadPool.giveBack(detector)
+        }
+    }
 
     /** Show [message]. With [pcm], the recording is kept and the button offers a retry. */
     @AnyThread

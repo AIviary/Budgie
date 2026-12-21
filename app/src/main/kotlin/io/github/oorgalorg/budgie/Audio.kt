@@ -8,7 +8,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 // PR 3 (docs/specs/03-live-transcription.md, "Audio conversions and the level"): [pcmToFloats] and
-// [floatsToPcm] are written from the description; their bodies are TODO("PR 3").
+// [floatsToPcm] are written from the description.
 
 /**
  * The audio format Budgie records in (16 kHz mono PCM16), the shared silence-trimming lengths, and
@@ -54,10 +54,36 @@ object Audio {
         length: Int = pcm.size,
         dest: FloatArray? = null,
         offset: Int = 0,
-    ): FloatArray = TODO("PR 3")
+    ): FloatArray {
+        val count = length / 2
+        val out = if (dest != null && dest.size >= count) dest else FloatArray(count)
+        var at = offset
+        for (i in 0 until count) {
+            val word = (pcm[at + 1].toInt() shl 8) or (pcm[at].toInt() and 0xFF)
+            out[i] = word.toShort() * PCM_STEP
+            at += 2
+        }
+        return out
+    }
 
-    /** Floats back to little-endian PCM16, clipped to its range. */
-    fun floatsToPcm(samples: FloatArray): ByteArray = TODO("PR 3")
+    /**
+     * Floats back to little-endian PCM16, clipped to its range. Values are cut toward zero, as
+     * uploads always were, so a round trip of [pcmToFloats] output gives the same bytes.
+     */
+    fun floatsToPcm(samples: FloatArray): ByteArray {
+        val out = ByteArray(samples.size * 2)
+        var at = 0
+        for (sample in samples) {
+            val word = (sample * 32768f).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            out[at] = word.toByte()
+            out[at + 1] = (word shr 8).toByte()
+            at += 2
+        }
+        return out
+    }
+
+    /** One step of PCM16 as a float: dividing by 32768 and multiplying by this are exact alike. */
+    private const val PCM_STEP = 1f / 32768f
 
     /**
      * Brings the speech in [samples] to [TARGET_RMS], in place, and returns the gain applied. The

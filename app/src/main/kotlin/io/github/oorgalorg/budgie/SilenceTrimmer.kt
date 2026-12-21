@@ -1,23 +1,134 @@
 package io.github.oorgalorg.budgie
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.util.Log
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 
-// PR 3 (docs/specs/03-live-transcription.md, "Silence trimming" and "The model file"): written from
-// the description. Only the interface is left here; bodies are TODO("PR 3").
-
-/** Cuts the silence out of a whole recording with a [VoiceDetector] it is given. */
+/**
+ * Cuts the silence out of a whole recording with a [VoiceDetector] it is given
+ * (docs/specs/03-live-transcription.md, "Silence trimming"), plus the range helpers the live
+ * segmenter shares and the copy of the bundled VAD model.
+ */
 internal object SilenceTrimmer {
     const val WINDOW = 512
 
-    fun trim(detector: VoiceDetector, samples: FloatArray): FloatArray? = TODO("PR 3")
+    private const val TAG = "Budgie"
+    private const val ASSET = "silero_vad.onnx"
 
-    fun speechRanges(segments: List<IntRange>, total: Int, pad: Int): List<IntRange> = TODO("PR 3")
+    @Volatile private var copiedModel: File? = null
 
-    fun joinRanges(samples: FloatArray, ranges: List<IntRange>, gap: Int): FloatArray = TODO("PR 3")
+    /**
+     * The speech in [samples], padded by [Audio.PAD_S] and joined with [Audio.GAP_S] of silence;
+     * null when the detector hears none. The last incomplete window is not fed: the native VAD
+     * ignores it even on flush, and the padding reaches the end of the recording anyway.
+     */
+    fun trim(detector: VoiceDetector, samples: FloatArray): FloatArray? {
+        detector.reset()
+        val window = detector.windowSize
+        var at = 0
+        while (at + window <= samples.size) {
+            detector.acceptWindow(samples, at)
+            at += window
+        }
+        detector.flush()
+        val segments = ArrayList<IntRange>()
+        while (true) segments += detector.poll() ?: break
+        val ranges = speechRanges(segments, samples.size, Audio.samples(Audio.PAD_S))
+        if (ranges.isEmpty()) return null
+        return joinRanges(samples, ranges, Audio.samples(Audio.GAP_S))
+    }
 
-    fun modelFile(ctx: Context): File? = TODO("PR 3")
+    /**
+     * Each non-empty segment widened by [pad] on both sides and clamped to 0 until [total], in
+     * order, merged where one starts at or before the sample after the previous one's end.
+     */
+    fun speechRanges(segments: List<IntRange>, total: Int, pad: Int): List<IntRange> {
+        val widened = segments
+            .filterNot(IntRange::isEmpty)
+            .map { maxOf(0, it.first - pad)..minOf(total - 1, it.last + pad) }
+            .filterNot(IntRange::isEmpty)
+            .sortedBy(IntRange::first)
+        val merged = ArrayList<IntRange>(widened.size)
+        for (range in widened) {
+            val previous = merged.lastOrNull()
+            if (previous != null && range.first <= previous.last + 1) {
+                merged[merged.size - 1] = previous.first..maxOf(previous.last, range.last)
+            } else {
+                merged += range
+            }
+        }
+        return merged
+    }
 
-    fun copyAsset(dir: File, name: String, open: () -> InputStream): File = TODO("PR 3")
+    /**
+     * [ranges] of [samples] one after the other, with [gap] zeros between them. The ranges are
+     * positions of a recording whose sample [origin] is samples[0] (the live segmenter lets go of
+     * older audio).
+     */
+    fun joinRanges(samples: FloatArray, ranges: List<IntRange>, gap: Int, origin: Int = 0): FloatArray {
+        if (ranges.isEmpty()) return FloatArray(0)
+        var size = gap * (ranges.size - 1)
+        for (range in ranges) size += range.last - range.first + 1
+        val joined = FloatArray(size)
+        var to = 0
+        for ((i, range) in ranges.withIndex()) {
+            if (i > 0) to += gap
+            val length = range.last - range.first + 1
+            System.arraycopy(samples, range.first - origin, joined, to, length)
+            to += length
+        }
+        return joined
+    }
+
+    /**
+     * The bundled VAD model as a file the native code can open, named after the install time so
+     * an update brings its own copy. Null if it can't be copied: the recording is then used
+     * untrimmed.
+     */
+    @Synchronized
+    fun modelFile(ctx: Context): File? {
+        copiedModel?.let { return it }
+        return try {
+            val name = "silero_vad-${installTime(ctx)}.onnx"
+            copyAsset(File(ctx.filesDir, "vad"), name) { ctx.assets.open(ASSET) }.also { copiedModel = it }
+        } catch (e: Exception) {
+            Log.e(TAG, "Couldn't copy the VAD model", e)
+            null
+        }
+    }
+
+    private fun installTime(ctx: Context): Long {
+        val packages = ctx.packageManager
+        val info = if (Build.VERSION.SDK_INT >= 33) {
+            packages.getPackageInfo(ctx.packageName, PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION") packages.getPackageInfo(ctx.packageName, 0)
+        }
+        return info.lastUpdateTime
+    }
+
+    /**
+     * [name] in [dir], written from [open] unless it is there already. Written to a temporary file
+     * and renamed, so a copy cut short is never taken for the model; every other file in [dir]
+     * (older copies, leftovers) is deleted.
+     */
+    fun copyAsset(dir: File, name: String, open: () -> InputStream): File {
+        val target = File(dir, name)
+        if (target.isFile) return target
+        if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Couldn't create $dir")
+        val partial = File(dir, "$name.tmp")
+        try {
+            open().use { input -> partial.outputStream().use { input.copyTo(it) } }
+            if (!partial.renameTo(target)) throw IOException("Couldn't rename $partial")
+        } catch (e: Throwable) {
+            partial.delete()
+            throw e
+        }
+        dir.listFiles()?.forEach { if (it.name != name) it.deleteRecursively() }
+        return target
+    }
 }

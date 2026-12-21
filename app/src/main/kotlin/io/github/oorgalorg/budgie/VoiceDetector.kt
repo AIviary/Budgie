@@ -1,9 +1,10 @@
 package io.github.oorgalorg.budgie
 
+import android.util.Log
+import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.Vad
+import com.k2fsa.sherpa.onnx.VadModelConfig
 import java.io.File
-
-// PR 3 (docs/specs/03-live-transcription.md, "The voice detector and the pool"): written from the
-// description. Only the interface is left here; bodies are TODO("PR 3").
 
 /** A voice-activity detector that classifies whole windows of 16 kHz audio. */
 internal interface VoiceDetector {
@@ -29,23 +30,66 @@ internal interface VoiceDetector {
     fun release()
 }
 
-/** Silero VAD through sherpa-onnx's vendored [com.k2fsa.sherpa.onnx.Vad], with the app's settings. */
-internal class SileroDetector private constructor() : VoiceDetector {
-    override val windowSize: Int get() = TODO("PR 3")
+/**
+ * Silero VAD through sherpa-onnx's vendored [Vad], with the app's settings (one configuration for
+ * the live parts and for trimming). Not thread-safe: [VadPool] hands it to one user at a time.
+ */
+internal class SileroDetector private constructor(private val vad: Vad) : VoiceDetector {
+    /** The native call reads the whole array it gets, so each window is copied into this one. */
+    private val window = FloatArray(SilenceTrimmer.WINDOW)
+    private var released = false
 
-    override fun acceptWindow(samples: FloatArray, offset: Int): Unit = TODO("PR 3")
+    override val windowSize: Int get() = SilenceTrimmer.WINDOW
 
-    override fun inSpeech(): Boolean = TODO("PR 3")
+    override fun acceptWindow(samples: FloatArray, offset: Int) {
+        System.arraycopy(samples, offset, window, 0, window.size)
+        vad.acceptWaveform(window)
+    }
 
-    override fun flush(): Unit = TODO("PR 3")
+    override fun inSpeech(): Boolean = vad.isSpeechDetected()
 
-    override fun poll(): IntRange? = TODO("PR 3")
+    override fun flush() = vad.flush()
 
-    override fun reset(): Unit = TODO("PR 3")
+    override fun poll(): IntRange? {
+        while (!vad.empty()) {
+            val segment = vad.front()
+            vad.pop()
+            val size = segment.samples.size
+            if (size > 0) return segment.start..segment.start + size - 1
+        }
+        return null
+    }
 
-    override fun release(): Unit = TODO("PR 3")
+    override fun reset() = vad.reset()
+
+    override fun release() {
+        if (released) return
+        released = true
+        vad.release()
+    }
 
     companion object {
-        fun load(modelFile: File?): SileroDetector? = TODO("PR 3")
+        private const val TAG = "Budgie"
+
+        /** Null without a model file, or if loading fails in any way (the library included). */
+        fun load(modelFile: File?): SileroDetector? {
+            if (modelFile == null) return null
+            return try {
+                val silero = SileroVadModelConfig(
+                    model = modelFile.absolutePath,
+                    // A little more sensitive than the default, so quiet words aren't cut.
+                    threshold = 0.4f,
+                    minSilenceDuration = Audio.PAUSE_S,
+                    minSpeechDuration = 0.1f,
+                    windowSize = SilenceTrimmer.WINDOW,
+                    // Past this much speech the native VAD gets stricter, so shorter pauses end it.
+                    maxSpeechDuration = 30f,
+                )
+                SileroDetector(Vad(config = VadModelConfig(silero, sampleRate = Audio.SAMPLE_RATE, numThreads = 1)))
+            } catch (t: Throwable) {
+                Log.e(TAG, "Couldn't load the VAD", t)
+                null
+            }
+        }
     }
 }
