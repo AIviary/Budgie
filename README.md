@@ -181,6 +181,8 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 
 Advanced also has screen-off unload (default off) and lazy load (default on). Idle time always counts sleep. A recording at the limit warns 30 s before, then stops and transcribes. **CPU cores** stays hidden when the app cannot read a core layout. A cluster choice can make transcription slower.
 
+Android backup saves general settings, including vocabulary and custom cleanup prompts. A reinstall or a new phone restores those settings automatically. The backup does not include API keys or downloaded models. Enter the API keys again after a reinstall. Download local models again. The setup assistant and the accessibility notice run again, starting from the restored choices. The thread count and the CPU cluster come back only when the device model and the core count both match the phone that made the backup. Restore then caps the thread count to this phone's cores. On another phone, that phone keeps its own values.
+
 ## Keep the service running
 
 Many phone makers stop background apps. After **clear all** in recent apps, Android restarts the accessibility service only if the maker allows a restart. Otherwise settings show Budgie as not working until you turn the service off and on.
