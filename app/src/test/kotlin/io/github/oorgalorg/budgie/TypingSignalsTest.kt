@@ -153,6 +153,11 @@ class TypingSignalsTest {
         assertTrue(InputTypes.acceptsText(plainText))
         assertTrue(InputTypes.acceptsText(textPassword))
         assertTrue(InputTypes.acceptsText(InputType.TYPE_CLASS_NUMBER))
+        // A terminal with "enforce char-based input" (Termux) reports flags and a variation but no
+        // class. That still takes typed text, and isn't a password field.
+        val charBased = InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        assertTrue(InputTypes.acceptsText(charBased))
+        assertFalse(InputTypes.isPassword(charBased))
     }
 
     @Test fun `when the button shows`() {

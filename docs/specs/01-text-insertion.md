@@ -37,7 +37,7 @@ The rules for "a text field is taking input":
    - A field that accepts text counts as typing, with the keyboard open or closed. A field that keeps input focus after the keyboard is dismissed keeps the button.
    - A password field never counts, keyboard or not. A password is a text or number input type with a password variation (text password, visible password, web password, number password), or a field the caller knows to be a password.
    - Budgie's own screens never count.
-   - An editor that takes no text (input type `TYPE_NULL`, which Android also reports for windows without a field) counts only while a keyboard window is on screen. A terminal app is an example.
+   - An editor that takes no text (input type exactly `TYPE_NULL`, which Android also reports for windows without a field) counts only while a keyboard window is on screen. A terminal app is an example. Any other value takes text, even with no input class: Termux with "enforce char-based input" reports a visible-password variation and a flag but no class, and that is neither "no text" nor a password.
    - Once input ends, the button hides at once, even while the keyboard window is still listed during its slide-out animation.
 2. **Android 11–12.** There are no callbacks. The input-focused field stands in for them.
    - An editable field counts as taking input, with its input type. `TYPE_NULL` is read as plain text here.
@@ -48,18 +48,21 @@ The rules for "a text field is taking input":
 - The lookup runs on a background thread.
 - At most one lookup is queued at a time. New requests while one is queued are merged into it.
 - The result is posted back to the main thread, which updates the typing state and evaluates the button again only if the state changed.
+- That evaluation uses the result just applied and doesn't start another lookup. Lookups are started by events and by the button's own checks, never by a result.
 - Until the first result arrives, the last known state is used.
 - The existing hide grace period (`HIDE_GRACE_MS`) already covers the short delay.
 
 ### Target capture
 
 When a recording starts, and again when a retry is tapped (the user taps where the text should go now), the service notes:
-- **The app.** The app whose field has input, from the typing state, read on the main thread at the tap. If that's unknown, the package of the active window, asked on the insert thread.
+- **The app.** On Android 13+, the app whose field has input, from the typing state. Otherwise, or if that's unknown, the captured field's package, then the active window's, asked on the insert thread. Before 13 the typing state isn't used here: the focus lookup that feeds it doesn't run while the button is busy, so it may be stale.
 - **The field.** The input-focused field, asked on the insert thread.
 - **Whether it is a password field (new, §8.1).** Yes if any of these says so:
-  - the typing state's current input;
+  - the typing state's current input (Android 13+);
   - the captured field's password flag;
   - the captured field's input type.
+
+  The field's password status is worked out as soon as the field is found, before any other lookup, so a lookup that fails afterwards can't lose it.
 
 Capture and insert both run on the insert thread, in order, so an insert always sees the capture made for its dictation. A new capture replaces the old one and frees its field.
 
@@ -72,6 +75,10 @@ The insert runs on a dedicated background thread (`Budgie:insert`):
   1. enters `Inserting`, which also drops the watchdog;
   2. posts the insert;
   3. when the insert finishes, reports the result on the main thread (unless the service is destroyed) and calls `finish(sessionId)`.
+
+  If `enter` didn't reach `Inserting` for this session (a failure was already posted and the dictation is in `Retry`, or it already finished), nothing is inserted: the retry still holds the recording or transcript, and a second insert could double the text. Only the state's kind is logged, never its payload.
+- The insert reads the typing state (Android 13+: app and password) when it runs on the insert thread, not when it is posted, since it may wait behind an earlier insert.
+- Whatever goes wrong on the insert thread, including an `Error`, the result is reported and `finish` runs. Only a refused post after destroy skips the report.
 
 The result is reported even if a hold ended the dictation in the meantime, since the text did go somewhere.
 
@@ -95,21 +102,23 @@ The decision, in this order. "Copy" means put the text on the clipboard, marked 
    - Otherwise, the active window and the focused windows are each asked for their input-focused field. Only these are candidates: trying other fields could put the text into an unrelated one, such as a search bar.
    - A field takes text if it is editable, or its class is an `EditText` or a terminal view, or it offers a paste action (see step 8).
    - Duplicates are removed.
+   - If any of these fields is a password field, of any app and whether or not it takes text: `PASSWORD`, not copied. As in step 2, a focused password field anywhere means no copy.
    - **New (§8.4):** a field from another app than the one at capture is dropped. If a field was captured, a different field is dropped too, and the result is `FIELD_CHANGED` with a copy if nothing else is left.
-   - If any remaining field is a password field: `PASSWORD`, not copied.
    - If none is left: `NO_FIELD`, copy.
    - Order: editable fields first.
 7. **Writing into a field** (Android 11–12, or 13+ when the commit didn't apply). Set-text is only for fields that are editable or whose class is an `EditText`; any other field goes straight to paste.
    - **Empty field** (no text, or it is showing its placeholder): write the text with `ACTION_SET_TEXT`, put the caret after it (`ACTION_SET_SELECTION`), refresh the field and read it back.
-     - The field contains the text: `SET_TEXT`.
-     - The field doesn't contain it: `UNCONFIRMED`, copy, and stop. Pasting now could insert the text twice.
+     - The field contains the text, and (for a field that had text of its own) its text changed: `SET_TEXT`.
+     - Otherwise, or if the refresh or read-back fails or throws: `UNCONFIRMED`, copy, and stop. Pasting now could insert the text twice.
    - **Field with text:** the same set-text write at the caret when the caret is known, else paste (decision D1 below).
 8. **Paste.** Copy, then try each field in order:
    - first the standard `ACTION_PASTE`;
    - then, only if that failed, a custom action whose label is exactly "Paste" (case and surrounding spaces ignored). **New (§8.9):** today any label that merely contains "paste" counts, which could be "Paste and send".
 
    The first field that accepts gives `PASTED`. If none accepts: `FAILED`, and the text stays on the clipboard.
-9. **Any exception** during the insert: `FAILED`, copy. If a password field was seen at capture or during this insert, the result is `PASSWORD` instead, and nothing is copied.
+
+   With several fields, set-text is tried on each in order before any is pasted into, so the clipboard stays the last resort.
+9. **Any exception** during the insert: `FAILED`, copy. A lookup that throws (the focused field, the active window's root) counts as "nothing found" and the steps go on, as before the rewrite; this rule is for everything else. If a password field was seen at capture or during this insert, the result is `PASSWORD` instead, and nothing is copied.
 
 ### Where the text goes in a field
 
@@ -163,7 +172,7 @@ Empty fields use set-text either way.
 - **Clipboard is the last resort.** Set-text comes before paste so the clipboard is touched only when nothing else works (1.4.0, commit `7076381`, which also removed the "Keep my clipboard" switch). Keyboards may keep the clipboard in their history or sync it to other devices.
 - **No paste after an unconfirmed write.** If set-text was accepted but the field doesn't show the text, a paste could insert it twice.
 - **Placeholders count as empty.** Telegram's unmarked placeholder needs this.
-- **Logging.** Only a field's shape is logged: package, class, focused, editable, text length and action labels. Never its text: that belongs to other apps.
+- **Logging.** Only a field's shape is logged: package, class, focused, editable, text length and action labels. Never its text: that belongs to other apps. At info level, as before the rewrite: how many fields were found, each method tried with its field's shape and whether it was accepted (commit, set-text and its read-back as matched or not, the standard paste, the custom paste action by label or id), and the result.
 - **Freeing nodes.** Before Android 13, nodes come from a pool and must be freed (`recycleNode`) once no longer used. A node kept as the captured field is freed when replaced, and on destroy (on the insert thread, after a queued insert).
 - **Keyboard visibility** is asked only when it can change the answer.
 - **Events.** None in "always" mode, and only window changes on 13+.
@@ -198,6 +207,8 @@ The decisions are written as pure functions with no Android types, so JVM tests 
   - `Stop(result, copy)`: PASSWORD without a copy, FIELD_CHANGED or NO_FIELD with a copy.
 - **`writeOrder(editable: Boolean, fieldEmpty: Boolean, caretKnown: Boolean): List<WriteStep>`** covers steps 7 and 8 with D1 (a). Set-text is offered only to editable fields, and to a field with text only when its caret is known; paste always comes last.
 - **`isPasteLabel(label: String?): Boolean`** covers step 8's exact-label rule.
+- **`isEditTextClass(className: String?)`** and **`isTerminalClass(className: String?)`**: the class name ends with `EditText` or `TerminalView`.
+- **`setTextConfirmed(before: String?, after: String?, text: String, fieldEmpty: Boolean): Boolean`**: step 7's read-back rule.
 - **`InputTypes.isPassword(inputType: Int): Boolean`** and **`InputTypes.acceptsText(inputType: Int): Boolean`**.
 - **`CoalescedRequest`**: `request(): Boolean` is true when the caller must schedule a run (none pending), `begin()` is called when that run starts; thread-safe.
 - **`TypingSignals`** keeps its role and API:
@@ -227,13 +238,15 @@ Android-facing code (the insert thread, node lookups, the clipboard, performing 
 - **`chooseFields`:**
   - another app's field is dropped;
   - a different field than the one captured is dropped, and gives FIELD_CHANGED if nothing is left;
-  - any password field gives PASSWORD with no copy;
+  - any password field gives PASSWORD with no copy, including another app's, one that isn't the captured field, and one that takes no text;
   - none left gives NO_FIELD;
   - duplicates are removed;
   - editable fields come first.
 - **`writeOrder`:** empty and non-empty fields under the chosen D1 option.
+- **`setTextConfirmed`:** text present in an empty field; text added to a field with text; text missing; a null read-back; a field that already held the same text and didn't change.
+- **Field classes:** `EditText` subclasses and a terminal view match; `TextView`, a plain `View` and null don't.
 - **`isPasteLabel`:** "Paste", " paste ", "PASTE" yes; "Paste and send", "Copy", null no.
-- **Input types:** every password variation for text and number; visible text, email and `TYPE_NULL` are not passwords. `acceptsText` is false only for `TYPE_NULL`.
+- **Input types:** every password variation for text and number; visible text, email and `TYPE_NULL` are not passwords. `acceptsText` is false only for `TYPE_NULL`, and true for a type with flags and a variation but no class (Termux), which is not a password either.
 - **`TypingSignals`:**
   - the cases in "Typing detection" above, each as one test;
   - `needsImeVisibility` is true exactly when `imeVisible` can change `isTyping`;

@@ -163,10 +163,31 @@ class InsertDecisionTest {
         )
     }
 
-    @Test fun `a password field of another app is dropped with that app`() {
+    @Test fun `a password field of another app also stops the insert`() {
+        // Step 2 asks nothing about the app: a focused password field anywhere means no copy.
         assertEquals(
-            FieldChoice.Fields(listOf("f1")),
+            FieldChoice.Stop(InsertResult.PASSWORD, copy = false),
             chooseFields(start(field = null), listOf(field("p", app = "com.other", password = true), field("f1"))),
+        )
+        assertEquals(
+            FieldChoice.Stop(InsertResult.PASSWORD, copy = false),
+            chooseFields(start(), listOf(field("p", app = "com.other", password = true))),
+        )
+    }
+
+    @Test fun `a password field stops the insert even when it isn't the captured field`() {
+        assertEquals(
+            FieldChoice.Stop(InsertResult.PASSWORD, copy = false),
+            chooseFields(start(), listOf(field("f1"), field("p", password = true))),
+        )
+        assertEquals(
+            FieldChoice.Stop(InsertResult.PASSWORD, copy = false),
+            chooseFields(start(), listOf(field("p", password = true))),
+        )
+        // Even one that takes no text.
+        assertEquals(
+            FieldChoice.Stop(InsertResult.PASSWORD, copy = false),
+            chooseFields(start(), listOf(field("f1"), field("p", password = true, takesText = false))),
         )
     }
 
@@ -183,6 +204,33 @@ class InsertDecisionTest {
             listOf(field("a", editable = false), field("b"), field("c", editable = false), field("d")),
         )
         assertEquals(FieldChoice.Fields(listOf("b", "d", "a", "c")), choice)
+    }
+
+    // --- Field classes ---
+
+    @Test fun `EditText and terminal views are matched by the end of the class name`() {
+        assertTrue(isEditTextClass("android.widget.EditText"))
+        assertTrue(isEditTextClass("androidx.appcompat.widget.AppCompatEditText"))
+        assertFalse(isEditTextClass("android.widget.TextView"))
+        assertFalse(isEditTextClass(null))
+        assertTrue(isTerminalClass("com.termux.view.TerminalView"))
+        assertFalse(isTerminalClass("android.view.View"))
+        assertFalse(isTerminalClass(null))
+    }
+
+    // --- Step 7: set-text read-back ---
+
+    @Test fun `set-text is confirmed only when the field holds the text`() {
+        assertTrue(setTextConfirmed(before = "", after = "hello", text = "hello", fieldEmpty = true))
+        assertTrue(setTextConfirmed(before = "Type a message", after = "hello", text = "hello", fieldEmpty = true))
+        assertTrue(setTextConfirmed(before = "start ", after = "start hello", text = "hello", fieldEmpty = false))
+        assertFalse(setTextConfirmed(before = "", after = "", text = "hello", fieldEmpty = true))
+        assertFalse(setTextConfirmed(before = "", after = null, text = "hello", fieldEmpty = true))
+        assertFalse(setTextConfirmed(before = "start ", after = "start ", text = "hello", fieldEmpty = false))
+    }
+
+    @Test fun `a field that already held the text and didn't change is not confirmed`() {
+        assertFalse(setTextConfirmed(before = "hello", after = "hello", text = "hello", fieldEmpty = false))
     }
 
     // --- Steps 7 and 8: writeOrder (D1: set-text first, paste as the fallback) ---
