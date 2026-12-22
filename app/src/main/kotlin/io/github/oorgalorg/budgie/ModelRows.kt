@@ -308,7 +308,7 @@ internal class ModelRowBinder(
             try {
                 ModelDownloader.discardPartial(app, model)
             } catch (t: Throwable) {
-                // As for the cleanup: uncaught here it would end the process (review round 3).
+                // As for the cleanup: uncaught here it would end the process.
                 Log.w(TAG, "Discarding the paused download failed", t)
             }
             screen.runOnUiThread { if (!screen.isDestroyed) screen.refresh() }

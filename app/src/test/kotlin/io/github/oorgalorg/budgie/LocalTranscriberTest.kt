@@ -124,8 +124,8 @@ internal class LocalTranscriberTest {
 
     @Test fun `without a tokens file there is no model`() = withDir("sherpa-onnx-whisper-base", listOf("base-encoder.onnx", "base-decoder.onnx")) { dir ->
         assertNull(detect(dir))
-        assertFalse("hasModelFiles agrees", LocalTranscriber.hasModelFiles(dir))
-        assertNull(LocalTranscriber.usedFiles(dir))
+        assertFalse("hasModelFiles agrees", LocalTranscriber.hasModelFiles(dir, dir.name))
+        assertNull(LocalTranscriber.usedFiles(dir, dir.name))
     }
 
     @Test fun `the shortest tokens file is taken`() = withDir(
@@ -181,25 +181,25 @@ internal class LocalTranscriberTest {
         ) { dir ->
             assertEquals(
                 setOf("base-encoder.int8.onnx", "base-decoder.int8.onnx", "base-tokens.txt").map { File(dir, it).absolutePath }.toSet(),
-                LocalTranscriber.usedFiles(dir)!!.map { it.absolutePath }.toSet(),
+                LocalTranscriber.usedFiles(dir, dir.name)!!.map { it.absolutePath }.toSet(),
             )
-            assertEquals(3, LocalTranscriber.usedFiles(dir)!!.size)
+            assertEquals(3, LocalTranscriber.usedFiles(dir, dir.name)!!.size)
         }
         withDir("sherpa-onnx-moonshine-tiny-en-int8", listOf(
             "preprocess.onnx", "encode.int8.onnx", "encode.onnx", "uncached_decode.int8.onnx", "cached_decode.int8.onnx", "tokens.txt",
         )) { dir ->
             assertEquals(
                 setOf("preprocess.onnx", "encode.int8.onnx", "uncached_decode.int8.onnx", "cached_decode.int8.onnx", "tokens.txt"),
-                LocalTranscriber.usedFiles(dir)!!.map { it.name }.toSet(),
+                LocalTranscriber.usedFiles(dir, dir.name)!!.map { it.name }.toSet(),
             )
         }
         withDir("sherpa-onnx-parakeet-ultra-int8", listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")) { dir ->
             assertEquals(setOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
-                LocalTranscriber.usedFiles(dir)!!.map { it.name }.toSet())
+                LocalTranscriber.usedFiles(dir, dir.name)!!.map { it.name }.toSet())
         }
         withDir("sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8", listOf("model.int8.onnx", "model.onnx", "tokens.txt")) { dir ->
-            assertEquals(setOf("model.int8.onnx", "tokens.txt"), LocalTranscriber.usedFiles(dir)!!.map { it.name }.toSet())
-            assertTrue(LocalTranscriber.hasModelFiles(dir))
+            assertEquals(setOf("model.int8.onnx", "tokens.txt"), LocalTranscriber.usedFiles(dir, dir.name)!!.map { it.name }.toSet())
+            assertTrue(LocalTranscriber.hasModelFiles(dir, dir.name))
         }
     }
 

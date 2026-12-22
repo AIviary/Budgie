@@ -76,11 +76,11 @@ sealed interface ResponsePlan {
     /** 200: the body is the whole file. Truncate the part, reset the counter, write from byte 0. */
     data object Restart : ResponsePlan
 
-    /** A range the fetch can't use: drop this response and ask again from 0 without `Range` (no retry wait). */
+    /**
+     * A range the fetch can't use, or a 416: drop this response and ask again from 0 without
+     * `Range` (no retry wait). A part that already has every byte is verified before any request.
+     */
     data object Refetch : ResponsePlan
-
-    /** 416 while the part already has every byte: go on to verifying it. */
-    data object Complete : ResponsePlan
 
     data class Fail(val failure: DownloadFailure) : ResponsePlan
 }
@@ -96,7 +96,7 @@ fun planResponse(from: Long, size: Long, code: Int, contentRange: String?, conte
         }
         // A whole body of another length is another file: refuse it before writing a byte.
         200 -> if (contentLength >= 0 && contentLength != size) ResponsePlan.Fail(DownloadFailure.Damaged) else ResponsePlan.Restart
-        416 -> if (from == size) ResponsePlan.Complete else ResponsePlan.Refetch
+        416 -> ResponsePlan.Refetch
         else -> ResponsePlan.Fail(DownloadFailure.Http(code))
     }
 
@@ -133,12 +133,6 @@ class Sha256Counter {
                 update(buffer, 0, n)
             }
         }
-    }
-
-    companion object Priming {
-        /** A counter that has seen the first [length] bytes of [file]; throws [DownloadCancelledException] when [isCancelled]. */
-        fun primedFrom(file: File, length: Long, isCancelled: () -> Boolean = { false }): Sha256Counter =
-            Sha256Counter().also { it.fillFrom(file, length, isCancelled) }
     }
 }
 
@@ -219,9 +213,9 @@ private const val FETCH_TAG = "ModelFetch"
 
 /**
  * Fetch one file into [dir] (as `<fileName>.part`, then `<fileName>`), resuming and retrying as
- * "Fetching one file" says. [onBytes] gets the bytes of this file on disk so far. With
- * [checkFinished] (a download that continues one from earlier), a finished file is hashed once
- * before it is trusted. Throws [DownloadException] or [DownloadCancelledException].
+ * "Fetching one file" says. [onBytes] gets the bytes of this file on disk so far. A finished file
+ * is there only when a download continues one from earlier: it is hashed once before it is
+ * trusted. Throws [DownloadException] or [DownloadCancelledException].
  */
 fun fetchFile(
     fetcher: RangeFetcher,
@@ -229,13 +223,12 @@ fun fetchFile(
     dir: File,
     counter: Sha256Counter,
     control: DownloadControl,
-    checkFinished: Boolean = false,
     onBytes: (bytesOfThisFile: Long) -> Unit,
 ) {
     val finished = File(dir, file.fileName)
     if (finished.isFile && finished.length() == file.size) {
         // This app renames a part only after its hash matched; an older version or another pinned commit may not have.
-        if (!checkFinished || matchesPin(finished, file, control)) {
+        if (matchesPin(finished, file, control)) {
             onBytes(file.size)
             return
         }
@@ -249,7 +242,7 @@ fun fetchFile(
 /** Whether [local] hashes to [file]'s pinned SHA-256; a stop or cancel while it reads ends the download. */
 private fun matchesPin(local: File, file: RemoteFile, control: DownloadControl): Boolean {
     val hex = try {
-        Sha256Counter.primedFrom(local, file.size) { control.isEnded }.hex()
+        Sha256Counter().apply { fillFrom(local, file.size) { control.isEnded } }.hex()
     } catch (e: DownloadCancelledException) {
         control.throwIfEnded()
         throw e
@@ -271,7 +264,6 @@ private class OneFileFetch(
 
     /** The part holds bytes from an earlier attempt or from more than one response. */
     private var mixedSources = part.length() > 0
-    private var responsesInPart = 0
     private var refetched = false
     private var fetchedAgainAfterMismatch = false
     private var failuresWithoutProgress = 0
@@ -339,7 +331,6 @@ private class OneFileFetch(
                     dropPart()
                     from = 0
                 }
-                ResponsePlan.Complete -> return verify()
                 ResponsePlan.Refetch -> {
                     Log.w(FETCH_TAG, "${file.fileName}: HTTP ${response.code} with an unusable range")
                     if (refetched) throw DownloadException(DownloadFailure.Damaged)
@@ -353,6 +344,8 @@ private class OneFileFetch(
                     throw DownloadException(plan.failure)
                 }
             }
+            // Appended to bytes already there: an earlier response's, or an earlier attempt's.
+            if (from > 0) mixedSources = true
             append(response.body, from)
         }
         // The body ended before the file did: a dropped connection, which resumes.
@@ -367,7 +360,6 @@ private class OneFileFetch(
         // Unbuffered, so the bytes on disk and the bytes hashed stay the same.
         FileOutputStream(part, true).use { out ->
             val buffer = ByteArray(FETCH_CHUNK)
-            var counted = false
             while (true) {
                 control.throwIfEnded()
                 val n = try {
@@ -385,7 +377,6 @@ private class OneFileFetch(
                 }
                 out.write(buffer, 0, n)
                 counter.update(buffer, 0, n)
-                if (!counted) { responsesInPart++; counted = true }
                 length += n
                 onBytes(length)
             }
@@ -404,7 +395,7 @@ private class OneFileFetch(
             if (!part.renameTo(finished)) throw IOException("Can't rename the part of ${file.fileName}")
             return true
         }
-        val resumed = mixedSources || responsesInPart > 1
+        val resumed = mixedSources
         Log.w(FETCH_TAG, "${file.fileName}: SHA-256 mismatch (resumed: $resumed)")
         dropPart()
         // A resumed part can hold bytes a power cut never wrote; one more fetch from 0 settles it.
@@ -427,7 +418,6 @@ private class OneFileFetch(
         if (part.exists() && !part.delete()) throw IOException("Can't delete the part of ${file.fileName}")
         counter.reset()
         mixedSources = false
-        responsesInPart = 0
     }
 }
 

@@ -8,8 +8,6 @@ import android.util.Log
 import androidx.core.content.edit
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
 
@@ -26,7 +24,7 @@ sealed interface DownloadState {
 
     /**
      * Only ever an event, never a running state: the cleanup found [progress] of this model kept
-     * from an earlier attempt, so rows that are already bound show it (review round 2).
+     * from an earlier attempt, so rows that are already bound show it.
      */
     data class Paused(val progress: Float) : DownloadState
 }
@@ -56,12 +54,11 @@ internal fun wholePercent(progress: Float): Int = (progress * 100f).toInt().coer
 object ModelDownloader {
     private const val TAG = "ModelDownloader"
 
-    /** Partial downloads stay for up to [PARTIAL_KEEP_MS] and continue on a tap (decision D1 (b)). */
-    private const val KEEP_PARTIALS = true
-
     /** A model in the running set: reserved, then downloading on its own thread. */
-    private class Running(val model: Model, val generation: Int) {
+    private class Running(val model: Model) {
         var state: DownloadState = DownloadState.Downloading(0f)
+        /** Bytes of the model on the phone so far, kept or fetched: what the space checks count as done. */
+        var bytesDone = 0L
         /** A cancel that came before the thread started. */
         var cancelled = false
         /** Set when the thread starts; null while the model is only reserved. */
@@ -81,8 +78,6 @@ object ModelDownloader {
     /** Models whose folder is being deleted in place: no start, delete or discard until it's gone. */
     private val deleting = HashSet<String>()
     private var pending: String? = null
-    /** Bumped by [resetForTest]: a thread of an earlier test then leaves the shared state alone. */
-    private var generation = 0
     private val listeners = CopyOnWriteArrayList<(Model, DownloadState) -> Unit>()
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
@@ -90,13 +85,11 @@ object ModelDownloader {
     /** Where listeners are called: the main looper in the app, a direct executor in tests. */
     @Volatile var callbackExecutor: Executor = Executor { mainHandler.post(it) }
 
-    fun modelDir(ctx: Context, model: Model): File = File(LocalTranscriber.modelsDir(ctx), model.archive)
-
     fun isInstalled(ctx: Context, model: Model): Boolean = isInstalled(ctx.filesDir, model)
 
     /** The root-based form: `filesDir/models/<archive>` has the marker or a detectable model. */
     fun isInstalled(filesDir: File, model: Model): Boolean {
-        // A folder being deleted in place is on its way out, whatever is left of it (review round 3).
+        // A folder being deleted in place is on its way out, whatever is left of it.
         if (synchronized(lock) { model.archive in deleting }) return false
         val dir = installedDir(filesDir, model)
         // Installs from before the marker count when their files are complete.
@@ -126,15 +119,15 @@ object ModelDownloader {
         // A running model needs no space check: it would only put an error on a row that still downloads.
         if (state(model) == null) {
             val needed = requiredBytes(model, presentBytes(model, stagingRoot(filesDir, model)))
-            val free = freeBytes(filesDir)
+            val free = roomLeft(freeBytes(filesDir), model.archive)
             if (needed > free) {
                 Log.w(TAG, "${model.archive}: $needed bytes needed, $free free")
                 recordError(model, ErrorMessages.download(DownloadFailure.NoSpace(needed, free), kept = true))
                 return StartResult.NO_SPACE
             }
         }
-        // One block (review round 3): a delete that starts after the check above makes this a
-        // refusal that leaves the selection alone. A model that already runs is still picked.
+        // One block: a delete that starts after the check above makes this a refusal that leaves
+        // the selection alone. A model that already runs is still picked.
         return synchronized(lock) {
             if (model.archive in deleting) return StartResult.ALREADY_RUNNING
             val reserved = reserve(model)
@@ -145,7 +138,7 @@ object ModelDownloader {
 
     fun reserve(model: Model): Boolean = synchronized(lock) {
         if (isBusy(model.archive)) return false
-        running[model.archive] = Running(model, generation)
+        running[model.archive] = Running(model)
         lastErrors -= model.archive
         true
     }
@@ -153,20 +146,33 @@ object ModelDownloader {
     /** With [lock] held: the model runs, or one of its folders is being deleted in place. */
     private fun isBusy(archive: String) = archive in running || archive in deleting
 
-    fun cancelReservation(model: Model): Unit = synchronized(lock) {
-        if (running[model.archive]?.control == null) running -= model.archive
+    /**
+     * [free] bytes less what the other running downloads still have to fetch, so two large
+     * downloads that each fit on their own can't both start and fill the phone.
+     */
+    private fun roomLeft(free: Long, archive: String): Long {
+        val promised = synchronized(lock) {
+            running.values.sumOf { other ->
+                if (other.model.archive == archive) 0L else (totalBytes(other.model) - other.bytesDone).coerceAtLeast(0L)
+            }
+        }
+        return (free - promised).coerceAtLeast(0L)
     }
 
-    /** A start that can't happen. A reservation the user already cancelled ends as Cancelled. */
-    fun refuseStart(model: Model, failure: DownloadFailure) {
+    /**
+     * A start that can't happen. A reservation the user already cancelled ends as Cancelled.
+     * False when there was nothing to refuse: its thread runs, or the reservation is gone already.
+     */
+    fun refuseStart(model: Model, failure: DownloadFailure): Boolean {
         val message = ErrorMessages.download(failure, kept = true)
         val outcome = synchronized(lock) {
-            val entry = running[model.archive]
+            // Gone: an earlier refusal (stopAll, say) already told the rows, with its own message.
+            val entry = running[model.archive] ?: return false
             // Its own thread runs: a refused second start mustn't show an error on a row that downloads.
-            if (entry?.control != null) return
-            if (entry != null) running -= model.archive
+            if (entry.control != null) return false
+            running -= model.archive
             if (pending == model.archive) pending = null
-            if (entry?.cancelled == true) {
+            if (entry.cancelled) {
                 DownloadState.Cancelled
             } else {
                 lastErrors[model.archive] = message
@@ -175,6 +181,7 @@ object ModelDownloader {
         }
         Log.w(TAG, "${model.archive}: start refused ($failure)")
         post(model, outcome)
+        return true
     }
 
     fun selectWhenDone(model: Model): Unit = synchronized(lock) { pending = model.archive }
@@ -335,12 +342,14 @@ object ModelDownloader {
             if (!dir.isDirectory || state(model) != null) continue
             // Only unused files go; at worst it races with a delete that took the folder already.
             pruneUnusedFiles(dir, model.archive)
-            // A tiny file, written under the lock so a delete can't take the folder in between.
+            val marker = File(dir, INSTALLED_MARKER)
+            if (marker.exists() || !LocalTranscriber.hasModelFiles(dir, model.archive)) continue
+            // From now on isInstalled is a single file check for it. Written and synced outside the
+            // lock, which a sync could hold for a while; checked again under it, so a marker never
+            // stays on a folder that a delete started on meanwhile, or that lost its files.
+            writeMarker(dir)
             synchronized(lock) {
-                if (isBusy(model.archive) || !dir.isDirectory) return@synchronized
-                if (File(dir, INSTALLED_MARKER).exists() || !LocalTranscriber.hasModelFiles(dir, model.archive)) return@synchronized
-                // From now on isInstalled is a single file check for it.
-                writeMarker(dir)
+                if (isBusy(model.archive) || !LocalTranscriber.hasModelFiles(dir, model.archive)) marker.delete()
             }
         }
     }
@@ -349,8 +358,8 @@ object ModelDownloader {
     private fun pruneLeftovers(filesDir: File) {
         val removals = mutableListOf<Removal>()
         val found = mutableListOf<Pair<Model, Float>>()
-        // Every removal taken is carried out, even if a later folder throws (review round 3):
-        // otherwise its model would stay in deleting, and busy, until the process ends.
+        // Every removal taken is carried out, even if a later folder throws: otherwise its model
+        // would stay in deleting, and busy, until the process ends.
         try {
             collectLeftovers(filesDir, removals, found)
             // A screen bound its rows before this ran (a rotation, a restore): they learn of it here.
@@ -371,7 +380,7 @@ object ModelDownloader {
                 val isRunning = folder.name in running
                 val installed = model != null && isInstalled(filesDir, model)
                 val age = System.currentTimeMillis() - folder.walk().maxOf { it.lastModified() }
-                when (leftoverAction(model != null && folder.isDirectory, installed, isRunning, age, KEEP_PARTIALS)) {
+                when (leftoverAction(model != null && folder.isDirectory, installed, isRunning, age)) {
                     LeftoverAction.KEEP -> if (!isRunning && model != null) {
                         val fraction = presentBytes(model, folder).toFloat() / totalBytes(model)
                         if (fraction > 0f) {
@@ -414,27 +423,15 @@ object ModelDownloader {
         }
     }
 
-    /** Tests only: runs on the deleting thread just before an in-place delete starts. */
+    /**
+     * Tests only: runs on the deleting thread just before an in-place delete starts, the one
+     * moment a test can see the model busy without racing the delete.
+     */
     @Volatile internal var beforeInPlaceDelete: (() -> Unit)? = null
-
-    fun copyWithSha256(
-        src: InputStream,
-        dst: OutputStream,
-        isCancelled: () -> Boolean = { false },
-        maxBytes: Long = Long.MAX_VALUE,
-        onProgress: (Long) -> Unit = {},
-    ): String = io.github.oorgalorg.budgie.copyWithSha256(src, dst, isCancelled, maxBytes, onProgress)
-
-    fun extractTarBz2(archive: File, outDir: File, checkCancelled: () -> Unit = {}) =
-        io.github.oorgalorg.budgie.extractTarBz2(archive, outDir, checkCancelled)
-
-    fun installArchive(staging: File, archive: String, target: File) =
-        io.github.oorgalorg.budgie.installArchive(staging, archive, target)
 
     /** Clears every map and mark; the object is global, so tests call it between cases. */
     internal fun resetForTest() {
         val controls = synchronized(lock) {
-            generation++
             val all = running.values.mapNotNull { it.control }
             running.clear()
             lastErrors.clear()
@@ -481,24 +478,22 @@ object ModelDownloader {
         // Again on this thread, and before the folder exists: a refused start leaves no empty folder.
         val present = presentBytes(model, staging)
         val needed = requiredBytes(model, present)
-        val free = env.freeBytes(env.filesDir)
+        val free = roomLeft(env.freeBytes(env.filesDir), model.archive)
         if (needed > free) throw DownloadException(DownloadFailure.NoSpace(needed, free))
         if (!staging.isDirectory && !staging.mkdirs()) throw IOException("Can't create the staging folder")
         // The 7 days a paused download is kept count from its last attempt.
         staging.setLastModified(System.currentTimeMillis())
 
         val files = model.downloads
-        val total = files.sumOf { it.size }.coerceAtLeast(1)
         var before = 0L
-        Log.i(TAG, "${model.archive}: downloading ${files.size} file(s), $total bytes")
-        // What an earlier attempt left shows at once, not only after its files are hashed again
-        // (review round 2), and the bar doesn't go back below it while they are.
-        if (present > 0) progress(entry, present.toFloat() / total)
+        Log.i(TAG, "${model.archive}: downloading ${files.size} file(s), ${totalBytes(model)} bytes")
+        // What an earlier attempt left shows at once, not only after its files are hashed again,
+        // and the bar doesn't go back below it while they are.
+        if (present > 0) progress(entry, present)
         for (file in files) {
             val offset = before
-            // Files kept from an earlier attempt are hashed once before they are trusted.
-            fetchFile(env.fetcher, file, staging, Sha256Counter(), control, checkFinished = present > 0) { bytes ->
-                progress(entry, maxOf(present, offset + bytes).toFloat() / total)
+            fetchFile(env.fetcher, file, staging, Sha256Counter(), control) { bytes ->
+                progress(entry, maxOf(present, offset + bytes))
             }
             before += file.size
         }
@@ -521,8 +516,7 @@ object ModelDownloader {
                 throw e
             }
             control.throwIfEnded()
-            val nested = File(unpacked, model.archive)
-            installFolder(if (nested.isDirectory) nested else unpacked, model.archive, target, env.syncDirectory)
+            installArchive(unpacked, model.archive, target, env.syncDirectory)
         } else {
             // The finished files are the model: the staging root itself moves into place.
             installFolder(staging, model.archive, target, env.syncDirectory)
@@ -539,12 +533,13 @@ object ModelDownloader {
         val staging = stagingRoot(env.filesDir, model)
         // A failed install's folder is of no use to a later attempt; for every other failure the
         // verified files stay (a damaged file already deleted itself).
-        val mayKeep = KEEP_PARTIALS && failure != null && failure != DownloadFailure.InstallFailed
+        val mayKeep = failure != null && failure != DownloadFailure.InstallFailed
         // Read before the lock: until the end block the folder is this thread's alone.
         val held = if (mayKeep) presentBytes(model, staging).toFloat() / totalBytes(model) else 0f
 
         val result: DownloadState
         var removal: Removal? = null
+        val owned: Boolean
         synchronized(lock) {
             result = when {
                 // Installed is installed, whatever came in the last moment.
@@ -554,9 +549,10 @@ object ModelDownloader {
             }
             entry.result = result
             val keepsFolder = result is DownloadState.Error && held > 0f
-            // A thread from an earlier test only cleans up its own folder.
-            if (entry.generation == generation) {
-                if (running[archive] === entry) running -= archive
+            // Always this entry in the app; a thread a test's reset left behind leaves the next test alone.
+            owned = running[archive] === entry
+            if (owned) {
+                running -= archive
                 if (result is DownloadState.Error) lastErrors[archive] = result.message
                 if (keepsFolder) paused[archive] = held else paused -= archive
                 // A failed download's selection goes with it; an installed one's is taken below.
@@ -565,19 +561,10 @@ object ModelDownloader {
             // Nothing worth keeping, an empty folder included.
             if (!keepsFolder && staging.exists()) removal = trashLocked(env.filesDir, staging, archive)
         }
-        // In a finally (review round 3): a folder deleted in place keeps its model busy until done.
+        // In a finally: a folder deleted in place keeps its model busy until done.
         try {
-            if (entry.generation == generation) {
-                if (result == DownloadState.Done) {
-                    try {
-                        // Before the events, so every listener already sees the new selection.
-                        if (pendingSelection() == archive) env.prefs.edit { putString(Prefs.MODEL_NAME, archive) }
-                    } catch (t: Throwable) {
-                        Log.e(TAG, "$archive: selecting it failed", t)
-                    }
-                    // Only now: until the write is done, a screen still shows the pick as pending.
-                    takePendingSelection(archive)
-                }
+            if (owned) {
+                if (result == DownloadState.Done) selectInstalled(env.prefs, archive)
                 Log.i(TAG, "$archive: ${result.javaClass.simpleName}")
                 entry.resultPosted = true
                 post(model, result)
@@ -587,11 +574,26 @@ object ModelDownloader {
         }
     }
 
+    /**
+     * Before the events, so every listener already sees the new selection: if [archive] is still
+     * the pending selection, `model_name` is written and the selection taken in one locked block.
+     * A pick by hand clears the selection under the lock first, so it is never overwritten, and a
+     * screen never sees neither. A write that throws is logged; the selection is still taken.
+     */
+    private fun selectInstalled(prefs: SharedPreferences, archive: String) = synchronized(lock) {
+        if (pending != archive) return@synchronized
+        try {
+            prefs.edit { putString(Prefs.MODEL_NAME, archive) }
+        } catch (t: Throwable) {
+            Log.e(TAG, "$archive: selecting it failed", t)
+        }
+        pending = null
+    }
+
     /** What must happen even when [finish] threw: the model leaves the running set and the rows hear of it. */
     private fun endAnyway(entry: Running) {
         val archive = entry.model.archive
         val result = synchronized(lock) {
-            if (entry.generation != generation) return
             if (running[archive] === entry) running -= archive
             entry.result ?: DownloadState.Error(ErrorMessages.download(DownloadFailure.Unknown, kept = false)).also {
                 lastErrors[archive] = it.message
@@ -619,11 +621,13 @@ object ModelDownloader {
     }
 
     /**
-     * New progress for [entry]. Only a change of the whole percent is published, and only one
+     * New progress for [entry], [bytes] of its model on the phone. Only a change of the whole percent is published, and only one
      * progress event per model waits on the executor: it reads the latest value when it runs.
      */
-    private fun progress(entry: Running, fraction: Float) {
+    private fun progress(entry: Running, bytes: Long) {
+        val fraction = bytes.toFloat() / totalBytes(entry.model)
         synchronized(lock) {
+            entry.bytesDone = bytes
             val current = entry.state as? DownloadState.Downloading
             if (current != null && wholeOf(current.progress) == wholeOf(fraction)) return
             entry.state = DownloadState.Downloading(fraction)
