@@ -24,7 +24,7 @@ class PackageReplacedReceiver : BroadcastReceiver() {
         if (!alreadyHandled) prefs.edit { put(Prefs.RENAME_NOTICE_DONE, true) }
         if (!UpdateNotice.shouldNotify(
                 setupDone = prefs[Prefs.SETUP_DONE],
-                accessibilityConsent = prefs[Prefs.ACCESSIBILITY_CONSENT],
+                accessibilityConsent = AccessibilityDisclosure.hasConsent(prefs),
                 serviceEnabled = WhisperAccessibilityService.isEnabled(context),
                 notificationPermissionGranted = notificationsAllowed(context),
                 alreadyHandled = alreadyHandled,

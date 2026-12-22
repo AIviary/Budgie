@@ -52,7 +52,7 @@ class MainActivity : SettingsScreen() {
             addView(sectionHeader("Setup"))
             val audioRow = settingsRow("Microphone", "Checking…", icon = R.drawable.ic_sym_mic) {
                 if (!hasPerm(Manifest.permission.RECORD_AUDIO)) {
-                    ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.RECORD_AUDIO), MIC_ROW_REQUEST)
+                    requestMicrophone(REQUEST_MIC_ROW)
                 }
             }
             audioRowSub = audioRow.subtitle()
@@ -161,13 +161,14 @@ class MainActivity : SettingsScreen() {
             })
         }
 
-        // Once per opening of the screen, not again for every rotation.
-        if (savedInstanceState == null) Thread { ModelDownloader.pruneInstalled(applicationContext) }.start()
+        // On every creation, a rotation or a restore too (review round 2): a cleanup that a
+        // rotation cut short, or a process that was restarted, would leave paused rows unshown.
+        modelRows.pruneThenRefresh()
         // Not again after a rotation or when the system recreates the screen: that would ask for the
         // microphone twice, or start a second assistant on top of the first. On first run the
         // assistant asks for the microphone in its own step.
         if (savedInstanceState == null && !startSetupOnFirstRun() && !hasPerm(Manifest.permission.RECORD_AUDIO)) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+            requestMicrophone(REQUEST_MIC_ON_LAUNCH)
         }
         // Only on a fresh launch: a restore after process death, or a relaunch from recents,
         // still carries the extra (removeExtra changes only this process's copy).
@@ -220,7 +221,7 @@ class MainActivity : SettingsScreen() {
         // app info is where the permission can still be given. Only for a tap on the row, not for
         // the request this screen makes when it opens.
         val mic = p.indexOf(Manifest.permission.RECORD_AUDIO)
-        if (c == MIC_ROW_REQUEST && mic >= 0 && r.getOrNull(mic) == PackageManager.PERMISSION_DENIED &&
+        if (c == REQUEST_MIC_ROW && mic >= 0 && r.getOrNull(mic) == PackageManager.PERMISSION_DENIED &&
             !ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.RECORD_AUDIO)
         ) {
             toast("Allow the microphone under Permissions")
@@ -264,9 +265,10 @@ class MainActivity : SettingsScreen() {
     private fun buildModelRow(model: Model): View {
         // The row takes the taps; the radio only shows the choice.
         val radio = MaterialRadioButton(this).also { it.isClickable = false; it.isFocusable = false }
-        val action = rowIconButton(R.drawable.ic_sym_download)
+        // The download/cancel button stands out (tonal, its own colors); delete stays quiet.
+        val action = MaterialButton(this, null, MR.attr.materialIconButtonFilledTonalStyle)
+        action.setIconResource(R.drawable.ic_sym_download)
         val delete = rowIconButton(R.drawable.ic_sym_delete)
-        // A LinearLayout is horizontal unless told otherwise.
         val widgets = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END }
         for (part in listOf(action, delete, radio)) widgets.addView(part)
         // The binder sets the real tap; a listener here makes the row a clickable card.
@@ -276,7 +278,7 @@ class MainActivity : SettingsScreen() {
             visibility = View.GONE
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        row.textColumn().addView(bar, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { topMargin = dp(8) })
+        row.textColumn().addView(bar, LinearLayout.LayoutParams(LP_MATCH, dp(4)).apply { topMargin = dp(8) })
         modelRows.bind(model, ModelRowBinder.Views(row, row.subtitle(), bar, radio, action, delete))
         onRefresh { modelRows.update(model) }
         return row
@@ -304,7 +306,13 @@ class MainActivity : SettingsScreen() {
         if (!deleting.add(model.archive)) return
         val context = applicationContext
         Thread {
-            val deleted = ModelDownloader.delete(context, model)
+            // Uncaught on this thread it would end the process (review round 3); it counts as not deleted.
+            val deleted = try {
+                ModelDownloader.delete(context, model)
+            } catch (t: Throwable) {
+                android.util.Log.w("MainActivity", "Deleting ${model.archive} failed", t)
+                false
+            }
             runOnUiThread {
                 deleting -= model.archive
                 // The selection is put right even if the screen was closed meanwhile: the service
@@ -440,8 +448,6 @@ class MainActivity : SettingsScreen() {
         packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
 
     companion object {
-        /** The request code of a tap on the Audio permission row (1 is the request on launch). */
-        private const val MIC_ROW_REQUEST = 4
         private const val REPO_URL = "https://github.com/Oorgalorg/Budgie"
     }
 }

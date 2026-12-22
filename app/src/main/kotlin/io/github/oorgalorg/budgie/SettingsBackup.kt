@@ -114,19 +114,22 @@ object SettingsBackup {
      * lacks stay. Keys in [NOT_BACKED_UP] are never written, even if a payload holds them. On the
      * same phone the [PHONE_SPECIFIC] keys become what the backup had (a key it lacked is removed,
      * so its default applies as it did there), with the thread count capped to [cores]; on another
-     * phone this install keeps its own.
+     * phone this install keeps its own. A value whose type differs from its pref's declaration
+     * (a damaged or foreign payload) is skipped and this install keeps its own: a typed read of it
+     * would throw at every start.
      */
     fun restore(backup: Backup, model: String, cores: Int): Restore {
         val put = linkedMapOf<String, Any>()
         val remove = linkedSetOf<String>()
         for ((key, value) in backup.entries) {
-            if (key !in NOT_BACKED_UP && key !in PHONE_SPECIFIC) put[key] = value
+            if (key !in NOT_BACKED_UP && key !in PHONE_SPECIFIC && Prefs.fitsDeclaredType(key, value)) put[key] = value
         }
         if (samePhone(backup, model, cores)) {
             for (key in PHONE_SPECIFIC) {
                 val value = backup.entries[key]
                 when {
                     value == null -> remove += key
+                    !Prefs.fitsDeclaredType(key, value) -> Unit
                     key == Prefs.NUM_THREADS.key && value is Int -> put[key] = value.coerceIn(1, cores.coerceAtLeast(1))
                     else -> put[key] = value
                 }

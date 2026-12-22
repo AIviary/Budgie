@@ -135,8 +135,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val EMPTY_READ_WAIT_MS = 10L
         /** Room in the capture buffer past the recording limit; see [startRecording]. */
         private const val LIMIT_SLACK_MS = 5_000L
-        /** Matches no wanted load, so a model loaded without a recorded key would be reloaded. */
-        private val UNKNOWN_LOAD = ModelLoadKey(model = "", threads = 0, cluster = "", language = "")
 
         // Fixed, because they carry meaning; everything else comes from [OverlayColors].
         internal const val COLOR_RECORDING = 0xFFE5484D.toInt()
@@ -603,45 +601,58 @@ class WhisperAccessibilityService : AccessibilityService() {
      * A model that failed to load is tried again (it may have been downloaded again).
      */
     @AnyThread
-    fun loadSelectedModelNow() {
-        failedLoad = null
-        syncModel(allowLoad = true)
-    }
+    fun loadSelectedModelNow() = syncModel(allowLoad = true, retryFailed = true)
 
     /**
      * On the model thread, after any load already queued: compares what is loaded with what the
      * settings want now ([modelSyncAction]) and loads, reloads or frees the model. Without
-     * [allowLoad] a model that isn't loaded stays unloaded; the next dictation loads it. Counts as a
-     * pending load, so an idle release waits for it, and schedules the idle release after it.
+     * [allowLoad] a model that isn't loaded stays unloaded; the next dictation loads it.
+     * [retryFailed] forgets the last failed load first; a failed load of other settings than the
+     * wanted ones is forgotten anyway, so going back to a model that failed tries it again.
      */
     @AnyThread
-    private fun syncModel(allowLoad: Boolean) {
-        if (destroyed) return
-        pendingLoads.incrementAndGet()
-        val submitted = submitModelTask {
-            try {
-                if (destroyed) return@submitModelTask
-                val useLocal = prefs()[Prefs.USE_LOCAL]
-                val current = localTranscriber
-                // Never null while a model is loaded; the stand-in only forces a reload if it were.
-                val currentKey = current?.let { loadedKey ?: UNKNOWN_LOAD }
-                val wanted = if (useLocal) wantedLoadKey() else null
-                when (modelSyncAction(useLocal, currentKey, current?.isWhisper == true, wanted, allowLoad)) {
-                    ModelSyncAction.NONE -> Unit
-                    ModelSyncAction.UNLOAD -> unloadModel()
-                    ModelSyncAction.LOAD -> loadIfMissing()
-                    ModelSyncAction.RELOAD -> {
-                        // Freed first, so two large models are never in memory at once.
-                        unloadModel()
-                        loadIfMissing()
-                    }
-                }
-            } finally {
-                pendingLoads.decrementAndGet()
-                if (!destroyed) runOnMain { if (!destroyed) scheduleIdleRelease() }
+    private fun syncModel(allowLoad: Boolean, retryFailed: Boolean = false) = submitCountedLoad {
+        if (destroyed) return@submitCountedLoad false
+        val useLocal = prefs()[Prefs.USE_LOCAL]
+        val wanted = if (useLocal) wantedLoadKey() else null
+        // Here, not on the caller's thread: loads write failedLoad on this thread too.
+        if (retryFailed || wanted != failedLoad) failedLoad = null
+        when (modelSyncAction(useLocal, loadedKey, localTranscriber?.isWhisper == true, wanted, allowLoad)) {
+            ModelSyncAction.NONE -> false
+            ModelSyncAction.LOAD -> loadIfMissing()
+            ModelSyncAction.UNLOAD -> {
+                unloadModel()
+                false
+            }
+            ModelSyncAction.RELOAD -> {
+                // Freed first, so two large models are never in memory at once.
+                unloadModel()
+                loadIfMissing()
             }
         }
-        if (!submitted) pendingLoads.decrementAndGet()
+    }
+
+    /**
+     * Runs [load] on the model thread and counts it as a pending load until it ends, so an idle
+     * release waits for it ([modelLoading]). Afterwards the idle countdown starts again when
+     * [restartIdle] is set, even if [load] threw (the caller cancelled the countdown before), or
+     * when [load] returned true. [syncModel]'s task returns true only when it loaded a model, so a
+     * sync that changed nothing leaves the countdown running.
+     */
+    @AnyThread
+    private fun submitCountedLoad(restartIdle: Boolean = false, load: () -> Boolean) {
+        if (destroyed) return
+        pendingLoads.getAndIncrement()
+        val queued = submitModelTask {
+            var loadedOne = false
+            try {
+                loadedOne = load()
+            } finally {
+                pendingLoads.getAndDecrement()
+                if ((restartIdle || loadedOne) && !destroyed) runOnMain { if (!destroyed) scheduleIdleRelease() }
+            }
+        }
+        if (!queued) pendingLoads.getAndDecrement()
     }
 
     /**
@@ -653,32 +664,34 @@ class WhisperAccessibilityService : AccessibilityService() {
         queueLoad()
     }
 
-    /** On the model thread: load the selected model if none is loaded. */
-    private fun queueLoad() {
-        if (destroyed) return
-        pendingLoads.incrementAndGet()
-        val submitted = submitModelTask {
-            try {
-                loadIfMissing()
-            } finally {
-                pendingLoads.decrementAndGet()
-                if (!destroyed) runOnMain { if (!destroyed) scheduleIdleRelease() }
-            }
+    /**
+     * On the model thread: load the selected model if none is loaded. The idle countdown restarts
+     * after it whatever happened, even after a load that threw: [ensureModelLoaded] cancelled it.
+     */
+    private fun queueLoad() = submitCountedLoad(restartIdle = true) { loadIfMissing() }
+
+    /**
+     * Model thread: in local mode, loads the wanted model unless one is loaded. True when it loaded
+     * one. The model and its key are stored together, so a loaded model always has its key.
+     */
+    @WorkerThread
+    private fun loadIfMissing(): Boolean {
+        if (destroyed || localTranscriber != null || !prefs()[Prefs.USE_LOCAL]) return false
+        val key = wantedLoadKey()
+        val model = key?.let(::loadModel)
+        if (destroyed) {
+            model?.release()
+            return false
         }
-        if (!submitted) pendingLoads.decrementAndGet()
+        synchronized(transcriberLock) { keepLoaded(model, key) }
+        Log.i(TAG, if (model != null) "Local model loaded" else "No usable local model")
+        return model != null
     }
 
-    /** Model thread: in local mode, loads the selected model unless one is loaded. */
-    @WorkerThread
-    private fun loadIfMissing() {
-        if (destroyed || localTranscriber != null || !prefs()[Prefs.USE_LOCAL]) return
-        val loaded = loadSelectedModel()
-        if (destroyed) {
-            loaded?.release()
-            return
-        }
-        synchronized(transcriberLock) { localTranscriber = loaded }
-        Log.i(TAG, if (loaded != null) "Local model loaded" else "No usable local model")
+    /** The one place that stores a loaded model, always with the key it was loaded with. Holds [transcriberLock]. */
+    private fun keepLoaded(model: LocalTranscriber?, key: ModelLoadKey?) {
+        localTranscriber = model
+        loadedKey = if (model != null) key else null
     }
 
     private fun unloadModel() {
@@ -691,59 +704,60 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * What the loaded model was loaded with: set by a successful [loadSelectedModel], cleared by
-     * [unloadModel]. Model thread only, like the loads.
+     * What the loaded model was loaded with: stored with it in [loadIfMissing] and cleared with it
+     * in [unloadModel], so it is null exactly when no model is loaded. Model thread only.
      */
     @Volatile private var loadedKey: ModelLoadKey? = null
 
-    /** What failed to load in this session; see [loadSelectedModel]. */
+    /** What failed to load in this session; see [loadModel]. */
     @Volatile private var failedLoad: ModelLoadKey? = null
 
     /**
      * What a load would use now: the selected model if installed, else the first installed one,
-     * with the effective thread count, the cluster and the language. Null with no installed model.
+     * with the stored thread count, the cluster and the language ([modelLoadKey]). Null with no
+     * installed model.
      */
     @WorkerThread
     private fun wantedLoadKey(): ModelLoadKey? {
         val available = LocalTranscriber.availableModels(this)
         val name = prefs()[Prefs.MODEL_NAME].takeIf { it in available } ?: available.firstOrNull() ?: return null
-        return ModelLoadKey(name, transcriptionThreads(), prefs()[Prefs.CPU_CLUSTER], prefs()[Prefs.LANGUAGE])
+        return modelLoadKey(
+            name, prefs()[Prefs.NUM_THREADS], Runtime.getRuntime().availableProcessors(),
+            prefs()[Prefs.CPU_CLUSTER], prefs()[Prefs.LANGUAGE],
+        )
     }
 
     /**
      * Thread count for a local model. An active cluster pin caps the count to the cores it can
      * use; without one (Automatic, or no usable core) the saved count applies.
      */
-    private fun transcriptionThreads(): Int =
-        CpuClusters.cappedThreads(
-            prefs()[Prefs.NUM_THREADS], Runtime.getRuntime().availableProcessors(), CpuPin.maskFor(prefs()[Prefs.CPU_CLUSTER])?.size,
-        )
+    private fun transcriptionThreads(): Int = threadsForLoad(prefs()[Prefs.NUM_THREADS], prefs()[Prefs.CPU_CLUSTER])
+
+    /** [threads] within the cores, and within the usable cores of [cluster] while it pins. Read at each load. */
+    private fun threadsForLoad(threads: Int, cluster: String): Int =
+        CpuClusters.cappedThreads(threads, Runtime.getRuntime().availableProcessors(), CpuPin.maskFor(cluster)?.size)
 
     /**
-     * Load the selected model, or null. A load that failed isn't tried again with the same settings
-     * until the next dictation or retry ([advanceSession]): it can take seconds to fail, and the
+     * Loads [attempt]'s model, or null. A load that failed isn't tried again with the same settings
+     * until the next dictation or retry ([advanceSession]), [loadSelectedModelNow], or a sync whose
+     * wanted key differs from the failed one ([syncModel]): it can take seconds to fail, and the
      * start and the end of a recording would both try it.
      */
-    private fun loadSelectedModel(): LocalTranscriber? {
-        val attempt = wantedLoadKey() ?: return null
+    private fun loadModel(attempt: ModelLoadKey): LocalTranscriber? {
         if (attempt == failedLoad) return null
         CpuPin.prepareLoad(attempt.cluster)
         var loaded: LocalTranscriber? = null
         try {
             loaded = LocalTranscriber.create(
-                File(LocalTranscriber.modelsDir(this), attempt.model), attempt.threads, attempt.language,
+                File(LocalTranscriber.modelsDir(this), attempt.model),
+                threadsForLoad(attempt.threads, attempt.cluster), attempt.language,
             )
             return loaded
         } finally {
             // Also when the load throws an Error (out of memory, a missing native library), which
             // create doesn't catch: the model thread must not stay pinned.
             failedLoad = if (loaded == null) attempt else null
-            if (loaded != null) {
-                loadedKey = attempt
-                CpuPin.afterLoad(attempt.cluster)
-            } else {
-                CpuPin.clear()
-            }
+            if (loaded != null) CpuPin.afterLoad(attempt.cluster) else CpuPin.clear()
         }
     }
 

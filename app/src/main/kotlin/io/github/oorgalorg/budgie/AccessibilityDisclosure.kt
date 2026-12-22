@@ -3,6 +3,7 @@ package io.github.oorgalorg.budgie
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.Settings
 import androidx.appcompat.app.AlertDialog
@@ -31,15 +32,20 @@ internal object AccessibilityDisclosure {
             "your chosen provider.",
     ).joinToString("\n\n")
 
-    fun hasConsent(context: Context): Boolean = Prefs.of(context)[Prefs.ACCESSIBILITY_CONSENT]
+    // The consent pref is read and written only here, so its meaning has one home.
 
-    fun giveConsent(context: Context) = storeConsent(context, true)
+    fun hasConsent(context: Context): Boolean = hasConsent(Prefs.of(context))
 
-    /** For PR 7's "I agree" box. */
-    fun revokeConsent(context: Context) = storeConsent(context, false)
+    /** For callers that already hold the prefs (the update receiver), and for tests. */
+    fun hasConsent(prefs: SharedPreferences): Boolean = prefs[Prefs.ACCESSIBILITY_CONSENT]
 
-    private fun storeConsent(context: Context, agreed: Boolean) {
-        Prefs.of(context).edit { put(Prefs.ACCESSIBILITY_CONSENT, agreed) }
+    fun giveConsent(context: Context) = storeConsent(Prefs.of(context), true)
+
+    /** Unticking the assistant's "I agree" box takes the consent back, so the disclosure shows again. */
+    fun revokeConsent(context: Context) = storeConsent(Prefs.of(context), false)
+
+    internal fun storeConsent(prefs: SharedPreferences, agreed: Boolean) {
+        prefs.edit { put(Prefs.ACCESSIBILITY_CONSENT, agreed) }
     }
 
     /**

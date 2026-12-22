@@ -1,5 +1,6 @@
 package io.github.oorgalorg.budgie
 
+import android.content.Context
 import android.content.DialogInterface
 import android.content.res.ColorStateList
 import android.os.Bundle
@@ -81,7 +82,7 @@ class CleanupPromptsActivity : SettingsScreen() {
 
     /** A saved prompt, previewed by its first non-blank line: edit and delete buttons, and a radio. */
     private fun customRow(prompt: SavedCleanupPrompt): View {
-        val preview = prompt.text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+        val preview = CleanupPrompts.preview(prompt.text)
         val edit = iconButton(R.drawable.ic_sym_edit_note, "Edit ${prompt.name}") { editPrompt(prompt) }
         val delete = iconButton(R.drawable.ic_sym_delete, "Delete ${prompt.name}") { confirmDelete(prompt) }
         val row = selectableRow(prompt.id, prompt.name, preview, edit, delete)
@@ -97,7 +98,6 @@ class CleanupPromptsActivity : SettingsScreen() {
      * TalkBack itself, so the radio only shows it.
      */
     private fun selectableRow(id: String, title: String, subtitle: String, vararg buttons: View): LinearLayout {
-        // It only shows the choice: the row takes the tap and reports the state to TalkBack.
         val radio = MaterialRadioButton(this).also { it.isClickable = false; it.isFocusable = false }
         val trailing = LinearLayout(this).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
         for (part in buttons) trailing.addView(part)
@@ -121,9 +121,11 @@ class CleanupPromptsActivity : SettingsScreen() {
             setPadding(0, 0, 0, 0)
             this.text = text
         }
-        val scroll = NestedScrollView(this).apply {
+        // As tall as the text, up to 360 dp, and never taller than the dialog has room for
+        // (landscape, split screen), so the buttons stay on screen.
+        val scroll = CappedScroll(this, dp(BUILTIN_MAX_HEIGHT_DP)).apply {
             addView(body)
-            layoutParams = LinearLayout.LayoutParams(LP_MATCH, dp(360))
+            layoutParams = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP)
         }
         showDialog(MaterialAlertDialogBuilder(this)
             .setTitle(title)
@@ -176,7 +178,7 @@ class CleanupPromptsActivity : SettingsScreen() {
                 }
             }
         }
-        showDialog(dialog, DialogTags.PROMPT, bundleOf(DialogTags.ARG_ID to existing?.id), nameField.input, promptField.input)
+        showDialog(dialog, DialogTags.PROMPT, existing?.let { bundleOf(DialogTags.ARG_ID to it.id) }, nameField.input, promptField.input)
     }
 
     override fun reopenDialog(tag: String, args: Bundle) {
@@ -201,5 +203,18 @@ class CleanupPromptsActivity : SettingsScreen() {
             }
             .setNegativeButton("Cancel", null)
             .create())
+    }
+
+    /** A scroll that wraps its content but is at most [cap] pixels tall, and at most what its parent offers. */
+    private class CappedScroll(context: Context, private val cap: Int) : NestedScrollView(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val offered = MeasureSpec.getSize(heightMeasureSpec)
+            val limit = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) cap else minOf(cap, offered)
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
+        }
+    }
+
+    private companion object {
+        const val BUILTIN_MAX_HEIGHT_DP = 360
     }
 }

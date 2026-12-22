@@ -37,6 +37,15 @@ fun ModelSyncRequest?.merge(other: ModelSyncRequest?): ModelSyncRequest? = when 
 /** What a model was loaded with, or would be loaded with now. */
 data class ModelLoadKey(val model: String, val threads: Int, val cluster: String, val language: String)
 
+/**
+ * The key for the current settings. The threads are the stored count within [cores]; the cap to a
+ * pinned cluster's usable cores is left to the load itself, because those cores depend on the
+ * process's cpuset at that moment (Android moves the app between cgroups), which would make an
+ * unrelated change, such as the language with a non-Whisper model, look like a thread change.
+ */
+fun modelLoadKey(model: String, storedThreads: Int, cores: Int, cluster: String, language: String): ModelLoadKey =
+    ModelLoadKey(model, CpuClusters.cappedThreads(storedThreads, cores, clusterSize = null), cluster, language)
+
 /** True when [loaded] no longer matches [wanted]; the language counts only for a Whisper model. */
 fun needsReload(loaded: ModelLoadKey, loadedIsWhisper: Boolean, wanted: ModelLoadKey): Boolean =
     loaded.model != wanted.model ||

@@ -44,9 +44,9 @@ class IntPref(
 
     override val default: Int get() = defaultOf()
     override val type: PrefType get() = PrefType.INT
-    // The default is computed only for a pref that isn't stored.
-    override fun read(prefs: SharedPreferences): Int =
-        if (prefs.contains(key)) prefs.getInt(key, 0) else defaultOf()
+    // One getter call, not contains-then-get: a key removed in between would read as 0 (no
+    // recording limit, never free the model). The default is cheap to compute.
+    override fun read(prefs: SharedPreferences): Int = prefs.getInt(key, defaultOf())
     override fun write(editor: SharedPreferences.Editor, value: Int) {
         editor.putInt(key, value)
     }
@@ -166,8 +166,9 @@ object Prefs {
     }
 
     /**
-     * The cloud prefs, from PR 2's provider table so a new provider is covered without an edit
-     * here. Their defaults live in that table; declared here they are absent until set.
+     * The cloud prefs, taken from the provider table ([CloudProvider], [CloudTask]) so a new
+     * provider is covered without an edit here. Their defaults live in that table; declared here
+     * they are absent until set.
      */
     private fun cloudDeclarations(): List<Pref<*>> {
         val keys = CloudProvider.entries.map { OptionalStringPref(it.keyPref, BackupRule.NEVER) }
@@ -177,10 +178,22 @@ object Prefs {
         return keys + choices + OptionalStringPref(CUSTOM_BASE_URL_PREF)
     }
 
-    private val rulesByKey: Map<String, BackupRule> by lazy { declared.associate { it.key to it.backup } }
+    private val byKey: Map<String, Pref<*>> by lazy { declared.associateBy { it.key } }
 
     /** The backup rule of [key]; an undeclared key is backed up. */
-    fun backupRule(key: String): BackupRule = rulesByKey[key] ?: BackupRule.BACKED_UP
+    fun backupRule(key: String): BackupRule = byKey[key]?.backup ?: BackupRule.BACKED_UP
+
+    /**
+     * False when [key] is declared with another type than [value] has, so its typed read would
+     * throw on every start. An undeclared key accepts any value.
+     */
+    fun fitsDeclaredType(key: String, value: Any): Boolean = when (byKey[key]?.type) {
+        null -> true
+        PrefType.BOOLEAN -> value is Boolean
+        PrefType.INT -> value is Int
+        PrefType.FLOAT -> value is Float
+        PrefType.STRING -> value is String
+    }
 
     // --- Stored values and choice lists ---
 
@@ -293,7 +306,7 @@ object Prefs {
         prefs.seedInstallThreads(cores)
         CleanupPrompts.migratePrefs(prefs)
         // An address saved with a user name and password keeps only the address: those were never
-        // sent, and this takes them out of the prefs and the next backup too (PR 2).
+        // sent, and this takes them out of the prefs and the next backup too.
         migrateCustomAddress(prefs.getString(CUSTOM_BASE_URL_PREF, null))?.let { cleaned ->
             prefs.edit { putString(CUSTOM_BASE_URL_PREF, cleaned) }
         }

@@ -28,15 +28,19 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Trimming silence and the live parts share one voice detector with one pause length (0.6 s; trimming used 0.5 s). A detector that fails to load is not tried again on every dictation, only after "Trim silence" is switched. A trim that fails leaves the recording untrimmed instead of ending the dictation with "Something went wrong".
 - A transcription thread that can't be started (out of memory) now ends the dictation with a message instead of closing the app.
 - The recording, live transcription and silence-trimming code was rewritten from a written description, with new tests.
-- Model downloads continue after a dropped connection instead of starting again: Budgie retries by itself a few times, and a download that still fails, or that Android stopped, keeps what it fetched. The row shows "Paused at N%. Tap to continue." and a tap continues from there. An unfinished download is deleted after 7 days, or with the bin icon.
+- Model downloads continue after a dropped connection instead of starting again: Budgie retries by itself a few times, and a download that still fails, or that Android stopped, keeps what it fetched. The row shows the error with "Tap to continue.", or "Paused at N%. Tap to continue." after Budgie restarts, and a tap continues from there; the files it kept are checked again first. A damaged file no longer throws away the files already downloaded and checked. An unfinished download is kept so it can continue; Budgie deletes it once 7 days have passed since the last attempt (checked when Budgie starts or its settings open), or when you delete it from the row with the bin icon.
 - Download errors say what went wrong and what to do ("No connection. Tap to continue.", "Not enough storage: 120 MB needed, 80 MB free.", "The download was damaged. Try again.", "Android's daily time for downloads is used up."), instead of the technical message.
-- A download checks the free space before it starts, so a full phone no longer ends in a half-written model.
+- A download checks the free space before it starts, so it no longer starts only to fail when the phone fills up.
 - The setup assistant shows download errors and has a button to cancel a download.
 - A download that Android refuses to start no longer leaves that model picked.
+- A tap on a model that is downloading now picks it on the main screen too, as the setup assistant already did: it is selected when the download finishes.
 - Deleting a model is instant and safe during a dictation: the model is moved out of the way first, so a dictation never loads half of it.
 - The model download, install and loading code was rewritten from a written description, with new tests.
-- Changing the model, threads, CPU cores or language in the settings no longer loads a model that isn't loaded; it loads at the next dictation. A loaded model is reloaded only when the change affects it (a language change reloads only a Whisper model). Turning "Load the model at the first dictation" off loads the model at once.
-- The thread count used never exceeds the phone's cores. With a CPU core group picked, Advanced shows the count that runs and says when it is lower than the saved one.
+- Changing the model, threads, CPU cores or language in the settings no longer loads a model that isn't loaded; it loads at the next dictation. A loaded model is reloaded only when the change affects it (a language change reloads only a Whisper model). Switching to offline with "Load the model at the first dictation" on no longer loads the model at once. Turning "Load the model at the first dictation" off loads the model at once in offline mode.
+- A restore from backup skips a setting whose stored type doesn't match (a damaged backup) instead of writing it, so it can't make the app crash at every start.
+- The Quick Settings tile always opens the settings at their main screen, also while a model download notification is showing.
+- The text of a built-in cleanup prompt, and the model picker's list, fit their dialogs in landscape and split screen.
+- Local transcription never runs more threads than the phone has cores, even if a backup or an older version stored more.
 - The note under AI cleanup now describes the mode that is chosen.
 - Keep running, Samsung: the step names One UI 6.1's "Never auto sleeping apps", opens Android's battery screen when Device care's screen is missing, and a note explains how to "Keep open" Budgie in the recent apps.
 - Keep running, OPPO, OnePlus and realme: the general permissions screen no longer opens; app info opens instead, and the step says auto launch is under Battery usage there. The label names OxygenOS and realme UI.

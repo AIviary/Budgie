@@ -26,7 +26,10 @@ const val INSTALLED_MARKER = ".installed"
 /** Space a download leaves free on top of what it needs, so it never fills the phone to the last byte. */
 const val SPACE_MARGIN_BYTES = 50_000_000L
 
-/** How long pruneInstalled keeps a paused download's staging folder after its newest file was written (tests prep). */
+/**
+ * How long pruneInstalled keeps a paused download's staging folder after its last attempt (the
+ * newest time in the folder): long enough to come back to, short enough not to hold space forever.
+ */
 const val PARTIAL_KEEP_MS = 7L * 24 * 60 * 60 * 1000
 
 private const val INSTALL_TAG = "ModelInstall"
@@ -147,16 +150,21 @@ internal fun installFolder(folder: File, archive: String, target: File, syncDire
         throw DownloadException(DownloadFailure.InstallFailed, IOException("Archive contains no usable model"))
     }
     pruneUnusedFiles(folder, archive)
+    // The files' names are on disk before the marker that vouches for them.
+    syncDirectory(folder)
     writeMarker(folder)
     val models = target.parentFile ?: throw DownloadException(DownloadFailure.InstallFailed)
     if (!models.isDirectory && !models.mkdirs()) throw DownloadException(DownloadFailure.InstallFailed, IOException("Can't create models"))
     // Under files/, model-trash is next to models.
     val filesDir = models.parentFile ?: models
+    // A broken older folder in the way: out of the way by a rename. If even that fails, it is
+    // deleted where it is, on this download thread (review round 2), its marker first so no
+    // half-deleted folder counts as installed; what can't be deleted makes the rename below fail.
     var old: File? = null
     if (target.exists()) {
         old = moveToTrash(filesDir, target)
         if (old == null) {
-            // Marker first: a delete cut short must not leave a folder that counts as installed.
+            Log.w(INSTALL_TAG, "Couldn't move the old ${target.name} to the trash; deleting it in place")
             File(target, INSTALLED_MARKER).delete()
             target.deleteRecursively()
         }

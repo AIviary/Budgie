@@ -83,4 +83,17 @@ class SettingsLayoutTest {
         assertEquals(3, SettingsScreen.REQUEST_LOCAL_NETWORK)
         assertEquals(4, SettingsScreen.REQUEST_MIC_ROW)
     }
+
+    @Test fun `a Gemini level goes stale only when the cleanup provider or model changes (review round 1)`() {
+        val flashLite = CloudTarget(CloudProvider.GEMINI, apiKey = "k", model = "gemini-3.1-flash-lite")
+        val task = CloudTask.POST_PROCESSING
+        assertFalse(thinkingLevelGoesStale(task, flashLite, flashLite))
+        // Another key or address is no other model.
+        assertFalse(thinkingLevelGoesStale(task, flashLite, flashLite.copy(apiKey = "other")))
+        assertTrue(thinkingLevelGoesStale(task, flashLite, flashLite.copy(model = "gemini-3.8-flash")))
+        assertTrue(thinkingLevelGoesStale(task, flashLite, CloudTarget(CloudProvider.OPENAI, "k", "gpt-4o-mini")))
+        assertTrue(thinkingLevelGoesStale(task, flashLite, CloudTarget(null, "", "")))
+        // Transcription writes never touch the cleanup level.
+        assertFalse(thinkingLevelGoesStale(CloudTask.TRANSCRIPTION, flashLite, flashLite.copy(model = "gemini-3.8-flash")))
+    }
 }
