@@ -105,6 +105,32 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         refresh()
     }
 
+    /** The prefs whose lists this screen shows as rows; [rebuildIfStale] runs when one changes. */
+    protected open val listPrefs: Set<String> get() = emptySet()
+
+    /** Builds the page again if a list it shows was changed from elsewhere: an import, or a sync. */
+    protected open fun rebuildIfStale() {}
+
+    /** Posted: a change made on this screen rebuilds the page itself right after its write. */
+    private val staleCheck = Runnable { if (!isDestroyed) rebuildIfStale() }
+
+    // A field: SharedPreferences holds its listeners weakly.
+    private val listListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key in listPrefs) window.decorView.post(staleCheck)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (listPrefs.isEmpty()) return
+        rebuildIfStale()
+        prefs().registerOnSharedPreferenceChangeListener(listListener)
+    }
+
+    override fun onStop() {
+        if (listPrefs.isNotEmpty()) prefs().unregisterOnSharedPreferenceChangeListener(listListener)
+        super.onStop()
+    }
+
     override fun onDestroy() {
         dropTreeListeners()
         // A dialog left open would leak its window (rotation, dark mode, a resize).

@@ -30,7 +30,17 @@ class CleanupPromptsActivity : SettingsScreen() {
         super.refresh()
     }
 
+    override val listPrefs = setOf(Prefs.CUSTOM_CLEANUP_PROMPTS.key, Prefs.SELECTED_CLEANUP_PROMPT.key)
+
+    /** The stored prompts the rows were built from. */
+    private var shownPrompts: String? = null
+
+    override fun rebuildIfStale() {
+        if (CleanupPrompts.customJson(prefs()) != shownPrompts) showScreen(keepPosition = true) else refresh()
+    }
+
     private fun showScreen(keepPosition: Boolean = false) {
+        shownPrompts = CleanupPrompts.customJson(prefs())
         setScreen("Cleanup prompts", keepPosition = keepPosition) {
             addView(note(
                 "The selected prompt is used for AI cleanup and for translation. " +
@@ -55,6 +65,10 @@ class CleanupPromptsActivity : SettingsScreen() {
             addView(settingsRow("Add prompt", "Name it and write the instructions", icon = R.drawable.ic_sym_edit_note) {
                 editPrompt(null)
             })
+            addView(navRow(
+                "Export, import and sync", "Move your prompts and words to another phone",
+                PromptVocabularyActivity::class.java, R.drawable.ic_sym_link,
+            ))
         }
         refresh()
     }

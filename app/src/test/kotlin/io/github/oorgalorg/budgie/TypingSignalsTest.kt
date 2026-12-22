@@ -18,16 +18,16 @@ class TypingSignalsTest {
     @Test fun `a text field taking input counts before the keyboard shows`() {
         val t = withHooks()
         t.onStartInput("com.chat", plainText)
-        assertTrue(t.isTyping(budgie))
+        assertTrue(t.isTyping())
     }
 
     @Test fun `the field keeps counting after the keyboard is dismissed`() {
         val t = withHooks()
         t.onStartInput("com.chat", plainText)
         t.imeVisible = true
-        assertTrue(t.isTyping(budgie))
+        assertTrue(t.isTyping())
         t.imeVisible = false
-        assertTrue(t.isTyping(budgie))
+        assertTrue(t.isTyping())
     }
 
     @Test fun `input ending stops it even while the keyboard window is still listed`() {
@@ -35,59 +35,61 @@ class TypingSignalsTest {
         t.onStartInput("com.chat", plainText)
         t.imeVisible = true
         t.onFinishInput()
-        assertFalse(t.isTyping(budgie))
+        assertFalse(t.isTyping())
     }
 
     @Test fun `with hooks and no input nothing counts`() {
         val t = withHooks()
-        assertFalse(t.isTyping(budgie))
+        assertFalse(t.isTyping())
         t.imeVisible = true
-        assertFalse(t.isTyping(budgie))
+        assertFalse(t.isTyping())
     }
 
     @Test fun `a password field never counts, keyboard or not`() {
         val t = withHooks()
         t.onStartInput("com.bank", textPassword)
-        assertFalse(t.isTyping(budgie))
+        assertFalse(t.isTyping())
         t.imeVisible = true
-        assertFalse(t.isTyping(budgie))
+        assertFalse(t.isTyping())
     }
 
     @Test fun `a field the caller knows to be a password never counts`() {
         val t = withHooks()
         t.onStartInput("com.bank", plainText, password = true)
         t.imeVisible = true
-        assertFalse(t.isTyping(budgie))
+        assertFalse(t.isTyping())
     }
 
-    @Test fun `Budgie's own screens never count`() {
+    @Test fun `Budgie's own fields count like any other app's, its key fields don't`() {
         val t = withHooks()
         t.onStartInput(budgie, plainText)
+        assertTrue(t.isTyping())
+        t.onStartInput(budgie, textPassword)
         t.imeVisible = true
-        assertFalse(t.isTyping(budgie))
+        assertFalse(t.isTyping())
     }
 
     @Test fun `an editor without text counts only while a keyboard is on screen`() {
         val t = withHooks()
         t.onStartInput("com.termux", InputType.TYPE_NULL)
-        assertFalse(t.isTyping(budgie))
+        assertFalse(t.isTyping())
         t.imeVisible = true
-        assertTrue(t.isTyping(budgie))
+        assertTrue(t.isTyping())
     }
 
     @Test fun `without hooks and without a field the keyboard decides`() {
         val t = TypingSignals()
-        assertFalse(t.isTyping(budgie))
+        assertFalse(t.isTyping())
         t.imeVisible = true
-        assertTrue(t.isTyping(budgie))
+        assertTrue(t.isTyping())
     }
 
     @Test fun `without hooks a field found by the focus lookup counts`() {
         val t = TypingSignals()
         t.onStartInput("com.chat", plainText)
-        assertTrue(t.isTyping(budgie))
+        assertTrue(t.isTyping())
         t.onFinishInput()
-        assertFalse(t.isTyping(budgie))
+        assertFalse(t.isTyping())
     }
 
     @Test fun `the input snapshot follows input start and end`() {
@@ -128,10 +130,10 @@ class TypingSignalsTest {
                 val t = TypingSignals().apply { hooksActive = hooks }
                 if (input != null) t.onStartInput(input.first, input.second, input.third)
                 t.imeVisible = false
-                val hidden = t.isTyping(budgie)
+                val hidden = t.isTyping()
                 t.imeVisible = true
-                val shown = t.isTyping(budgie)
-                assertEquals("hooks=$hooks input=$input", hidden != shown, t.needsImeVisibility(budgie))
+                val shown = t.isTyping()
+                assertEquals("hooks=$hooks input=$input", hidden != shown, t.needsImeVisibility())
             }
         }
     }
@@ -165,15 +167,19 @@ class TypingSignalsTest {
     }
 
     @Test fun `when the button shows`() {
-        // A busy dictation always shows it, even on the lock screen.
-        assertTrue(shouldShowButton(onlyWhileTyping = true, busy = true, locked = true, typing = false))
-        assertTrue(shouldShowButton(onlyWhileTyping = false, busy = true, locked = true, typing = false))
-        // Otherwise never on the lock screen.
-        assertFalse(shouldShowButton(onlyWhileTyping = false, busy = false, locked = true, typing = true))
-        assertFalse(shouldShowButton(onlyWhileTyping = true, busy = false, locked = true, typing = true))
-        // "Always" mode shows it; "only while typing" shows it only while typing.
-        assertTrue(shouldShowButton(onlyWhileTyping = false, busy = false, locked = false, typing = false))
-        assertTrue(shouldShowButton(onlyWhileTyping = true, busy = false, locked = false, typing = true))
-        assertFalse(shouldShowButton(onlyWhileTyping = true, busy = false, locked = false, typing = false))
+        for (typingOnly in listOf(true, false)) for (busy in listOf(true, false)) for (locked in listOf(true, false))
+            for (typing in listOf(true, false)) for (allowed in listOf(true, false)) {
+                val expected = when {
+                    // A busy dictation always shows it, even on the lock screen or in a hidden app.
+                    busy -> true
+                    locked || !allowed -> false
+                    // "Always" mode shows it; "only while typing" shows it only while typing.
+                    else -> !typingOnly || typing
+                }
+                assertEquals(
+                    "typingOnly=$typingOnly busy=$busy locked=$locked typing=$typing allowed=$allowed",
+                    expected, shouldShowButton(typingOnly, busy, locked, typing, allowed),
+                )
+            }
     }
 }

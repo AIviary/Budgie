@@ -106,6 +106,25 @@ internal class TextInserter(
         }
     }
 
+    /**
+     * Asks on the insert thread for the app in front, for the app list ([AppFilter]). [onStart]
+     * runs when the lookup begins, [onResult] with the app's package, or null when no app's window
+     * has focus (the notification shade is open, or a new window isn't ready yet).
+     */
+    @AnyThread
+    fun lookupFrontApp(onStart: () -> Unit, onResult: (String?) -> Unit) {
+        post {
+            onStart()
+            val app = try {
+                frontApp()
+            } catch (e: Exception) {
+                Log.w(TAG, "Looking for the app in front failed", e)
+                null
+            }
+            onResult(app)
+        }
+    }
+
     /** Frees the captured field after any queued work, then ends the thread. Later calls do nothing. */
     @AnyThread
     fun close() {
@@ -140,6 +159,22 @@ internal class TextInserter(
     }
 
     // --- On the insert thread ---
+
+    /**
+     * The package of the application window with focus. The keyboard, the system bars and Budgie's
+     * button are windows of other types, so they never count as the app in front.
+     */
+    @WorkerThread
+    private fun frontApp(): String? {
+        val windows = service.windows
+        try {
+            val front = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused }
+            val root = front?.root ?: return null
+            return root.packageName?.toString().also { recycleNode(root) }
+        } finally {
+            windows.forEach(::recycleWindow)
+        }
+    }
 
     /**
      * [typingApp] and [typingPassword] come from the hooks (Android 13+) when the dictation
@@ -261,7 +296,6 @@ internal class TextInserter(
         val allowed = editor != null && connection != null && mayCommit(
             sdkInt = Build.VERSION.SDK_INT,
             editorApp = editor.packageName,
-            ownApp = service.packageName,
             startApp = startApp,
             acceptsText = InputTypes.acceptsText(editor.inputType),
             editorPassword = InputTypes.isPassword(editor.inputType),

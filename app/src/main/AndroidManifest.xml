@@ -12,6 +12,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- The app list (Button & insertion, Apps) shows the apps that have a launcher icon. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <!-- No plain-http traffic: a custom server needs https. Backup is key-value only:
          SettingsBackupAgent sends the allowed settings, without API keys. The file rules exclude
          every file, so no file (prefs with API keys, models) leaves the phone by backup or
@@ -43,10 +51,12 @@
         <activity android:name=".SetupWizardActivity" android:exported="false" android:launchMode="singleTop" />
         <activity android:name=".ApiKeysActivity" android:exported="false" />
         <activity android:name=".ButtonSettingsActivity" android:exported="false" />
+        <activity android:name=".AppListActivity" android:exported="false" />
         <activity android:name=".AdvancedSettingsActivity" android:exported="false" />
         <activity android:name=".TranslationSettingsActivity" android:exported="false" />
         <activity android:name=".CleanupPromptsActivity" android:exported="false" />
         <activity android:name=".VocabularyActivity" android:exported="false" />
+        <activity android:name=".PromptVocabularyActivity" android:exported="false" />
         <activity android:name=".KeepRunningActivity" android:exported="false" />
 
         <service

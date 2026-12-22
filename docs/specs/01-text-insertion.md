@@ -30,13 +30,13 @@ Not in scope:
 
 ### Typing detection ("only while typing" mode)
 
-The button shows when a text field in another app is taking input, and hides otherwise. It always shows while a dictation is busy, and never on the lock screen. That rule (`shouldShowButton`) is Budgie's and stays as it is.
+The button shows when a text field is taking input, and hides otherwise. It always shows while a dictation is busy, and never on the lock screen. That rule (`shouldShowButton`) is Budgie's; since 1.13.1 it also takes the app list's answer (`AppFilter`).
 
 The rules for "a text field is taking input":
 1. **Android 13+.** The system tells the service through input-method callbacks when an editor starts and stops taking input, with its app and input type. These callbacks arrive before the keyboard animates in.
    - A field that accepts text counts as typing, with the keyboard open or closed. A field that keeps input focus after the keyboard is dismissed keeps the button.
    - A password field never counts, keyboard or not. A password is a text or number input type with a password variation (text password, visible password, web password, number password), or a field the caller knows to be a password.
-   - Budgie's own screens never count.
+   - Budgie's own fields count like any other app's (since 1.13.1; before, they never did), so a cleanup prompt can be dictated. Its API key fields are password fields.
    - An editor that takes no text (input type exactly `TYPE_NULL`, which Android also reports for windows without a field) counts only while a keyboard window is on screen. A terminal app is an example. Any other value takes text, even with no input class: Termux with "enforce char-based input" reports a visible-password variation and a flag but no class, and that is neither "no text" nor a password.
    - Once input ends, the button hides at once, even while the keyboard window is still listed during its slide-out animation.
 2. **Android 11–12.** There are no callbacks. The input-focused field stands in for them.
@@ -94,7 +94,7 @@ The decision, in this order. "Copy" means put the text on the clipboard, marked 
    - No focused field now, or none captured, is not proof of a change: the steps below check.
 5. **Keyboard commit, Android 13+: `COMMITTED`.** The text is typed through the service's input connection, like a keyboard does, which keeps formatting, the caret and undo. It is used only when all of these hold:
    - the service has an input method, and input has started;
-   - the editor belongs to the app at capture and isn't Budgie;
+   - the editor belongs to the app at capture;
    - the editor accepts text and isn't a password type;
    - **a focused field was found in this insert**, so its password flag was checked. An app can flag a field as a password for accessibility while reporting a plain text type to the editor.
 
@@ -203,7 +203,7 @@ The decisions are written as pure functions with no Android types, so JVM tests 
   - `Stop(result, copy)`: PASSWORD without a copy, OTHER_APP or FIELD_CHANGED with a copy;
   - `TryCommit`: the keyboard commit may be tried, if a focused field was found and the editor allows it;
   - `Fallback`: go to step 6.
-- **`mayCommit(sdkInt, editorApp, ownApp, startApp, acceptsText, editorPassword, focusedFound): Boolean`** covers step 5's conditions.
+- **`mayCommit(sdkInt, editorApp, startApp, acceptsText, editorPassword, focusedFound): Boolean`** covers step 5's conditions.
 - **`Candidate<F>(field: F, app: String?, password: Boolean, takesText: Boolean, editable: Boolean)`**
 - **`chooseFields(start, candidates): FieldChoice<F>`** covers step 6 and returns one of:
   - `Fields(list)`, in order;
@@ -215,7 +215,7 @@ The decisions are written as pure functions with no Android types, so JVM tests 
 - **`InputTypes.isPassword(inputType: Int): Boolean`** and **`InputTypes.acceptsText(inputType: Int): Boolean`**.
 - **`CoalescedRequest`**: `request(): Boolean` is true when the caller must schedule a run (none pending), `begin()` is called when that run starts; thread-safe.
 - **`TypingSignals`** keeps its role and API:
-  - `imeVisible`, `hooksActive`, `onStartInput(app, inputType, password)`, `onFinishInput()`, `needsImeVisibility(ownApp)`, `isTyping(ownApp)`;
+  - `imeVisible`, `hooksActive`, `onStartInput(app, inputType, password)`, `onFinishInput()`, `needsImeVisibility()`, `isTyping()`;
   - plus **`inputSnapshot(): Pair<String?, Boolean>`**: the app and password flag of the field taking input, read together, for capture and insert. (Deep review: it replaces `activeInputPackage` and `activeInputPassword`, which only the tests used.)
 - **`insertMessage(result, feedback): Pair<String?, Long>`**: the message table above, as (text, milliseconds).
 - **`InsertResult`** (enum with `inserted`), **`FirstStep`** (`Stop(result, copy)`, `TryCommit`, `Fallback`) and **`FieldChoice<F>`** (`Fields(list)`, `Stop(result, copy)`) are top-level types in the same package. (Deep review: `WriteStep` was removed with `writeOrder`.)
@@ -237,7 +237,7 @@ Android-facing code (the insert thread, node lookups, the clipboard, performing 
     - switched to a password field gives PASSWORD with no copy;
     - switched to a plain field gives FIELD_CHANGED with a copy;
   - an unknown app or field on either side doesn't stop the insert.
-- **`mayCommit`:** each condition false by itself, including below 33, Budgie's own editor, another app, `TYPE_NULL`, a password type, and no focused field.
+- **`mayCommit`:** each condition false by itself, including below 33, no editor, another app, `TYPE_NULL`, a password type, and no focused field.
 - **`chooseFields`:**
   - another app's field is dropped;
   - a different field than the one captured is dropped, and gives FIELD_CHANGED if nothing is left;

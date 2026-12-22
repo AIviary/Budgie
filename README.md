@@ -81,7 +81,7 @@ The status card at the top of the settings says whether Budgie is ready. While s
 | Orange button | Transcription failed. Tap to retry. Tap **✕** to discard. |
 | Hold while it transcribes | Stop waiting. The recording or transcript stays for a retry. |
 
-The button shows while a text field has focus, including after you close the keyboard. It stays hidden over password fields and on the lock screen. Drag it to either edge. Portrait and landscape keep separate spots.
+The button shows while a text field has focus, including after you close the keyboard. It stays hidden over password fields and on the lock screen. **Button & insertion → Apps** hides it in the apps you pick, or shows it only in them. Drag it to either edge. Portrait and landscape keep separate spots.
 
 The budgie on the button sings while you speak, nods while it transcribes, and flaps a wing during cleanup.
 
@@ -148,6 +148,12 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 **Vocabulary** on the main screen: each row is the spelling you want. You can add several heard spellings for that one word, for example `cloud code` and `clawed code` for `Claude Code`. **Edit as text** pastes a whole list. Replacements run as whole words in one pass, before and after cleanup. Cleanup also gets the spellings. A term whose capitals carry meaning (`iPhone`, `GPT4`) is also fixed when it is only spelled differently. A short all-capitals term such as `US` or `IT` is not, since "us" and "it" are words: give it heard spellings.
 
+**Export, import and sync**, on the Vocabulary and the Cleanup prompts screen, moves both lists to another phone in one file, `budgie-prompts-vocabulary.json`. It holds no API keys and no other settings.
+
+- **Import** asks whether to merge or replace. Merge keeps your lists and your selected prompt, and adds what is new. A prompt that differs is added as a second one. A word that both have keeps the heard spellings of both.
+- **Keep in sync** (off by default) works through a folder you pick, such as `Documents/Budgie`, that something else copies between your phones, for example Syncthing. An edit or a removal on one phone reaches the other. If both changed, the lists are merged. It runs only while Budgie's accessibility service is on.
+- If both phones write the file before Syncthing copied it, Syncthing keeps one version and saves the other as a conflict copy. Budgie ignores that copy: the phone that wrote it merges its own lists into the file.
+
 ## AI cleanup and translation
 
 A chat model fixes punctuation, grammar, and recognition errors. It keeps your language.
@@ -175,14 +181,14 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 | **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
 | **Cleanup prompt** | *Simple cleanup*, *Dev cleanup*, or a custom prompt you saved. The info button opens a built-in prompt. **Copy to your prompts** is in that view. Add, edit, and delete custom prompts here. |
 | **API keys** | Provider keys and custom server address (https only) |
-| **Button & insertion** | When the button shows, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off |
+| **Button & insertion** | When the button shows, and in which apps, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off |
 | **Advanced** | CPU threads (a fresh install uses half the cores, at least 1 and at most 4), CPU cores (Automatic, or one detected cluster: little cores save battery, big cores are fastest), idle unload (default 5 min; sleep time counts, and the phone is not woken), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |
 | **Keep running** | Maker battery settings |
 | **About** | Installed version. Builds from GitHub Actions also show the commit. Opens this repository. |
 
 Advanced also has screen-off unload (default off) and lazy load (default on). Idle time always counts sleep. A recording at the limit warns 30 s before, then stops and transcribes. **CPU cores** stays hidden when the app cannot read a core layout. A cluster choice can make transcription slower.
 
-Android backup saves general settings, including vocabulary and custom cleanup prompts. A reinstall or a new phone restores those settings automatically. The backup does not include API keys or downloaded models. Enter the API keys again after a reinstall. Download local models again. The setup assistant and the accessibility notice run again, starting from the restored choices. The thread count and the CPU cluster come back only when the device model and the core count both match the phone that made the backup. Restore then caps the thread count to this phone's cores. On another phone, that phone keeps its own values.
+Android backup saves general settings, including vocabulary and custom cleanup prompts. A reinstall or a new phone restores those settings automatically. The backup does not include API keys, downloaded models or the folder for **Keep in sync**. Enter the API keys again after a reinstall. Download local models again. The setup assistant and the accessibility notice run again, starting from the restored choices. The thread count and the CPU cluster come back only when the device model and the core count both match the phone that made the backup. Restore then caps the thread count to this phone's cores. On another phone, that phone keeps its own values.
 
 ## Keep the service running
 
@@ -205,7 +211,7 @@ Maker screens change between versions. If one does not open, Budgie tries the ne
 
 ## Accessibility
 
-Budgie uses the accessibility service to insert text into the focused field and to know when a field takes input. It does not replace your keyboard. It does not log field contents. It acts after you tap the button.
+Budgie uses the accessibility service to insert text into the focused field and to know when a field takes input. If you pick apps for the button, it also looks at which app is in front. It does not replace your keyboard. It does not log field contents. It acts after you tap the button.
 
 To place the text and check that it arrived, it reads that one field in memory only.
 
@@ -229,7 +235,7 @@ There is no backend. Full policy: [PRIVACY.md](PRIVACY.md).
 
 Build from source, tests, CI APKs, and the signed release build: [BUILDING.md](BUILDING.md).
 
-Architecture: [CLAUDE.md](CLAUDE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md). F-Droid checks: [docs/fdroid-release.md](docs/fdroid-release.md).
+Architecture: [CLAUDE.md](CLAUDE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md). F-Droid checks: [docs/fdroid-release.md](docs/fdroid-release.md). Beta tags: [docs/beta-release.md](docs/beta-release.md).
 
 ## Credits
 

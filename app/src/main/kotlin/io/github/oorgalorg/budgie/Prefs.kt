@@ -113,7 +113,15 @@ object Prefs {
     val CUSTOM_CLEANUP_PROMPTS = OptionalStringPref("custom_cleanup_prompts")
     val CUSTOM_CLEANUP_PROMPTS_UNREADABLE = OptionalStringPref("custom_cleanup_prompts_unreadable")
     val SELECTED_CLEANUP_PROMPT = OptionalStringPref("selected_cleanup_prompt")
+    /** The picked folder of [SharedFolder], as a tree URI. Access to it belongs to this install, so it is not backed up. */
+    val PROMPT_FILE_FOLDER = OptionalStringPref("prompt_vocab_folder_uri", BackupRule.NEVER)
+    val PROMPT_FILE_SYNC = BooleanPref("prompt_vocab_folder_sync", default = false, BackupRule.NEVER)
+    /** The lists that this phone and the folder's file last had in common ([PromptVocabularyFile.hash]). */
+    val PROMPT_FILE_SYNCED_HASH = OptionalStringPref("prompt_vocab_file_sha256", BackupRule.NEVER)
     val OVERLAY_MODE = StringPref("overlay_mode", default = "keyboard")
+    /** Package names, one per line ([AppFilter]). */
+    val APP_LIST = StringPref("app_list", default = "")
+    val APP_LIST_MODE = StringPref("app_list_mode", default = "hide")
     val CANCEL_ON_SCREEN_OFF = BooleanPref("cancel_on_screen_off", default = true)
     val HAPTICS = BooleanPref("haptics", default = true)
     val EDGE_GLOW = BooleanPref("edge_glow", default = false)
@@ -150,6 +158,7 @@ object Prefs {
         val own = listOf(
             USE_LOCAL, MODEL_NAME, LANGUAGE, VOCABULARY, POST_PROCESSING_PROMPT, CUSTOM_POST_PROCESSING_PROMPT,
             CUSTOM_CLEANUP_PROMPTS, CUSTOM_CLEANUP_PROMPTS_UNREADABLE, SELECTED_CLEANUP_PROMPT, OVERLAY_MODE,
+            PROMPT_FILE_FOLDER, PROMPT_FILE_SYNC, PROMPT_FILE_SYNCED_HASH, APP_LIST, APP_LIST_MODE,
             CANCEL_ON_SCREEN_OFF, HAPTICS, EDGE_GLOW, KEEP_SCREEN_ON, TRIM_SILENCE, CLEAN_AUDIO, LIVE_TRANSCRIPTION,
             NUM_THREADS, INSTALL_THREAD_DEFAULT, CPU_CLUSTER, MAX_RECORDING_MINUTES, IDLE_RELEASE_MINUTES,
             RELEASE_ON_SCREEN_OFF, LAZY_MODEL_LOAD, MIC_SOURCE, GEMINI_THINKING_LEVEL, CLEANUP_MODE,
@@ -193,6 +202,8 @@ object Prefs {
 
     const val OVERLAY_ALWAYS: String = "always"
     const val OVERLAY_KEYBOARD: String = "keyboard"
+    const val APPS_HIDE: String = "hide"
+    const val APPS_SHOW_ONLY: String = "show"
     const val MIC_VOICE_RECOGNITION: String = "voice_recognition"
     const val MIC_RAW: String = "mic"
     const val CLEANUP_NEVER: String = "never"

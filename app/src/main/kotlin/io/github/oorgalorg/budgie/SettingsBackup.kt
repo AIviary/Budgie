@@ -30,7 +30,7 @@ object SettingsBackup {
     private const val FORMAT = 1
     private const val TAG = "Budgie"
 
-    /** Never leaves the phone: the prefs declared [BackupRule.NEVER] (API keys, setup and consent flags). */
+    /** Never leaves the phone: the prefs declared [BackupRule.NEVER] (API keys, setup and consent flags, the prompts folder). */
     val NOT_BACKED_UP: Set<String> = keysWith(BackupRule.NEVER)
 
     /** Backed up, restored only when [samePhone] holds: the prefs declared [BackupRule.SAME_PHONE]. */

@@ -7,13 +7,14 @@ import org.junit.Test
 
 class AccessibilityDisclosureTest {
 
-    /** D2 (a), as the owner approved it: the text Google Play's prominent-disclosure rule is about. */
+    /** D2 (a), as the owner approved it, with the app list's words added in 1.13.1: the text Google Play's prominent-disclosure rule is about. */
     @Test fun `the disclosure text`() {
         val parts = listOf(
             "Budgie uses Android's accessibility service for two things:",
             "• to put your dictation into the text field you are typing in, after you use the button\n" +
                 "• to notice when a text field takes input or a keyboard is open, so the button can appear " +
-                "only then and never over a password field",
+                "only then and never over a password field, and which app is in front, if you pick apps " +
+                "for the button",
             "Apart from noticing text fields and the keyboard, it does nothing until you use the button. " +
                 "To place your text at the cursor and check that it arrived, it reads the text of that one " +
                 "field, in memory only. It never logs, saves or sends what your text fields or your screen " +

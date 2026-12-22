@@ -72,12 +72,11 @@ class InsertDecisionTest {
     private fun commit(
         sdkInt: Int = 33,
         editorApp: String? = "com.chat",
-        ownApp: String = "io.github.oorgalorg.budgie",
         startApp: String? = "com.chat",
         acceptsText: Boolean = true,
         editorPassword: Boolean = false,
         focusedFound: Boolean = true,
-    ) = mayCommit(sdkInt, editorApp, ownApp, startApp, acceptsText, editorPassword, focusedFound)
+    ) = mayCommit(sdkInt, editorApp, startApp, acceptsText, editorPassword, focusedFound)
 
     @Test fun `keyboard commit when every condition holds`() {
         assertTrue(commit())
@@ -89,7 +88,6 @@ class InsertDecisionTest {
         assertFalse(commit(sdkInt = 32))
         assertFalse(commit(sdkInt = 30))
         assertFalse(commit(editorApp = null))
-        assertFalse(commit(editorApp = "io.github.oorgalorg.budgie"))
         assertFalse(commit(editorApp = "com.other"))
         assertFalse(commit(acceptsText = false))
         assertFalse(commit(editorPassword = true))

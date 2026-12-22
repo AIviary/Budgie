@@ -60,14 +60,12 @@ internal fun <F> firstStep(start: StartTarget<F>, now: InsertContext<F>): FirstS
 internal fun mayCommit(
     sdkInt: Int,
     editorApp: String?,
-    ownApp: String,
     startApp: String?,
     acceptsText: Boolean,
     editorPassword: Boolean,
     focusedFound: Boolean,
 ): Boolean = sdkInt >= 33 &&
     editorApp != null &&
-    editorApp != ownApp &&
     (startApp == null || startApp == editorApp) &&
     acceptsText &&
     !editorPassword &&

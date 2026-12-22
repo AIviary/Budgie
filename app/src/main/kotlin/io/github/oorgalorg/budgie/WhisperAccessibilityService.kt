@@ -241,10 +241,11 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Android calls it on the main thread, once per key whose value changed (null: all were cleared). */
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
         // A null key (every pref cleared) counts as each of these.
-        if (key == null || key == Prefs.OVERLAY_MODE.key) {
+        if (key == null || key == Prefs.OVERLAY_MODE.key || key in AppFilter.KEYS) {
             configureEvents()
             requestEvaluate()
         }
+        promptSync.onPrefChanged(key)
         if (key == null || key == Prefs.IDLE_RELEASE_MINUTES.key) scheduleIdleRelease()
         // A VAD that failed to load is tried again.
         if (key == null || key == Prefs.TRIM_SILENCE.key) vadPool.retryLoad()
@@ -255,6 +256,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         // Screens only write the model settings; the service decides what that means for the model.
         modelSyncRequest(key, prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD])?.let(::requestModelSync)
     }
+
+    /** Keeps the prompts and the vocabulary the same as the file in the picked folder, if the user asked for it. */
+    internal val promptSync = PromptVocabularySync(this)
 
     /** Main thread only: the model sync asked for in this turn of the main loop, merged. */
     private var pendingSync: ModelSyncRequest? = null
@@ -287,6 +291,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         ContextCompat.registerReceiver(this, screenReceiver, screenEvents, ContextCompat.RECEIVER_NOT_EXPORTED)
         prefs().registerOnSharedPreferenceChangeListener(prefsListener)
+        promptSync.update()
         densityDpi = resources.configuration.densityDpi
         val displays = getSystemService(DisplayManager::class.java)
         displayRotation = displays.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: -1
@@ -322,33 +327,38 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Only the events [configureEvents] asked for arrive; each may change whether the button shows. */
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || !prefs().overlayKeyboardOnly()) return
+        if (event == null || askedEvents == 0) return
         if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             val changes = event.windowChanges
-            val addedOrRemoved = AccessibilityEvent.WINDOWS_CHANGE_ADDED or AccessibilityEvent.WINDOWS_CHANGE_REMOVED
-            // A window moved or changed focus: the keyboard can't have come or gone.
-            if (changes != 0 && changes and addedOrRemoved == 0) return
-            imeDirty = true
+            if (changesKeyboard(changes)) imeDirty = true
+            // A window only moved or changed its title.
+            else if (!followsApp || !changesFrontApp(changes)) return
         }
         requestEvaluate()
     }
 
+    // Main thread only; read again by [configureEvents] whenever a pref behind them changes.
+    private var appFilter = AppFilter(onlyListed = false, apps = emptySet())
+    private var followsApp = false
+    private var askedEvents = 0
+
     /**
-     * Subscribe only to the events the active mode and Android version require.
-     * In always mode, disable events because the button does not depend on focus.
+     * Reads the app list and subscribes only to the events that the mode, the list and the Android
+     * version require ([wantedEvents]): none in "always" mode without a list.
      */
     private fun configureEvents() {
-        val info = serviceInfo ?: return
-        info.eventTypes = if (!prefs().overlayKeyboardOnly()) {
-            0
-        } else if (Build.VERSION.SDK_INT >= 33) {
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED
-        } else {
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED or AccessibilityEvent.TYPE_VIEW_FOCUSED or
-                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-        }
-        serviceInfo = info
+        val prefs = prefs()
+        val onlyWhileTyping = prefs.overlayKeyboardOnly()
+        val hasHooks = Build.VERSION.SDK_INT >= 33
+        appFilter = AppFilter.from(prefs)
+        followsApp = followsFrontApp(onlyWhileTyping, hasHooks, appFilter)
+        // Not followed, it goes stale.
+        if (!followsApp) frontApp = null
+        askedEvents = wantedEvents(onlyWhileTyping, hasHooks, followsApp)
         imeDirty = true
+        val info = serviceInfo ?: return
+        info.eventTypes = askedEvents
+        serviceInfo = info
     }
 
     /** Budgie gives no spoken or haptic feedback that Android could interrupt. */
@@ -402,6 +412,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         // Also drops the watchdog and the recording timers.
         handler.removeCallbacksAndMessages(null)
         prefs().unregisterOnSharedPreferenceChangeListener(prefsListener)
+        promptSync.stop()
         try {
             unregisterReceiver(screenReceiver)
         } catch (_: IllegalArgumentException) {
@@ -602,8 +613,8 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /**
      * Shows the button per [shouldShowButton]: while recording, transcribing or offering a retry;
-     * otherwise never on the lock screen, and in "only while typing" mode only while a text field
-     * has input ([TypingSignals]). It is hidden, not removed, so it keeps its place; the hidden
+     * otherwise never on the lock screen or where the app list hides it ([AppFilter]), and in "only
+     * while typing" mode only while a text field has input ([TypingSignals]). It is hidden, not removed, so it keeps its place; the hidden
      * window is made untouchable, or it would swallow taps meant for the app below. Driven by
      * events, with no polling.
      */
@@ -613,8 +624,12 @@ class WhisperAccessibilityService : AccessibilityService() {
         // The typing state is in memory (before 13 a lookup refreshes it on the insert thread),
         // and the keyguard is an IPC: it is asked only when the button would show otherwise.
         val typingNow = onlyWhileTyping && !busy && isTyping(startLookup)
-        val locked = !busy && (!onlyWhileTyping || typingNow) && isLocked()
-        val show = shouldShowButton(onlyWhileTyping = onlyWhileTyping, busy = busy, locked = locked, typing = typingNow)
+        if (followsApp && startLookup) requestFrontApp()
+        val allowed = appFilter.allows(if (onlyWhileTyping) typing.inputSnapshot().first ?: frontApp else frontApp)
+        val locked = !busy && allowed && (!onlyWhileTyping || typingNow) && isLocked()
+        val show = shouldShowButton(
+            onlyWhileTyping = onlyWhileTyping, busy = busy, locked = locked, typing = typingNow, allowedInApp = allowed,
+        )
         if (show) {
             handler.removeCallbacks(hideAfterGrace)
         } else if (overlay.isShown && !graceOver) {
@@ -632,11 +647,11 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     private fun isTyping(startLookup: Boolean = true): Boolean {
         if (!typing.hooksActive && startLookup) requestLegacyFocus()
-        if (typing.needsImeVisibility(packageName) && imeDirty) {
+        if (typing.needsImeVisibility() && imeDirty) {
             imeDirty = false
             typing.imeVisible = queryImeVisible()
         }
-        return typing.isTyping(packageName)
+        return typing.isTyping()
     }
 
     /** At most one Android 11–12 focus lookup is queued; a burst of focus events shares it. */
@@ -662,6 +677,26 @@ class WhisperAccessibilityService : AccessibilityService() {
         legacyFocus = found
         if (found == null) typing.onFinishInput() else typing.onStartInput(found.app, found.inputType, found.password)
         updateOverlayVisibility(startLookup = false)
+    }
+
+    /** At most one lookup of the app in front is queued; a burst of window events shares it. */
+    private val frontAppLookup = CoalescedRequest()
+    /** Main thread only: the app last seen in front, while [followsApp]. */
+    private var frontApp: String? = null
+
+    /**
+     * Asking for a window's app can wait for that app, so it runs on the insert thread like the
+     * focus lookup. While no app has focus (the notification shade is open) the last one stays.
+     */
+    private fun requestFrontApp() {
+        if (!frontAppLookup.request()) return
+        inserter.lookupFrontApp(onStart = frontAppLookup::begin) { found ->
+            handler.post {
+                if (destroyed || !followsApp || found == null || found == frontApp) return@post
+                frontApp = found
+                updateOverlayVisibility(startLookup = false)
+            }
+        }
     }
 
     private fun isLocked() = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked

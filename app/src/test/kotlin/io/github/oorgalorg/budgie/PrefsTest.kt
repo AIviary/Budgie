@@ -45,6 +45,11 @@ class PrefsTest {
         Golden("custom_cleanup_prompts_unreadable", STRING, null, BACKED_UP),
         Golden("selected_cleanup_prompt", STRING, null, BACKED_UP),
         Golden("overlay_mode", STRING, "keyboard", BACKED_UP),
+        Golden("prompt_vocab_folder_uri", STRING, null, NEVER),
+        Golden("prompt_vocab_folder_sync", BOOLEAN, false, NEVER),
+        Golden("prompt_vocab_file_sha256", STRING, null, NEVER),
+        Golden("app_list", STRING, "", BACKED_UP),
+        Golden("app_list_mode", STRING, "hide", BACKED_UP),
         Golden("cancel_on_screen_off", BOOLEAN, true, BACKED_UP),
         Golden("haptics", BOOLEAN, true, BACKED_UP),
         Golden("edge_glow", BOOLEAN, false, BACKED_UP),
@@ -115,6 +120,9 @@ class PrefsTest {
             Prefs.CUSTOM_CLEANUP_PROMPTS to "custom_cleanup_prompts",
             Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE to "custom_cleanup_prompts_unreadable",
             Prefs.SELECTED_CLEANUP_PROMPT to "selected_cleanup_prompt", Prefs.OVERLAY_MODE to "overlay_mode",
+            Prefs.PROMPT_FILE_FOLDER to "prompt_vocab_folder_uri", Prefs.PROMPT_FILE_SYNC to "prompt_vocab_folder_sync",
+            Prefs.PROMPT_FILE_SYNCED_HASH to "prompt_vocab_file_sha256",
+            Prefs.APP_LIST to "app_list", Prefs.APP_LIST_MODE to "app_list_mode",
             Prefs.CANCEL_ON_SCREEN_OFF to "cancel_on_screen_off", Prefs.HAPTICS to "haptics",
             Prefs.EDGE_GLOW to "edge_glow", Prefs.KEEP_SCREEN_ON to "keep_screen_on",
             Prefs.TRIM_SILENCE to "trim_silence", Prefs.CLEAN_AUDIO to "clean_audio",
@@ -130,7 +138,7 @@ class PrefsTest {
             Prefs.BUTTON_RIGHT_EDGE_LANDSCAPE to "button_right_edge_landscape",
             Prefs.BUTTON_Y_PORTRAIT to "button_y_portrait", Prefs.BUTTON_Y_LANDSCAPE to "button_y_landscape",
         )
-        assertEquals(36, named.size)
+        assertEquals(41, named.size)
         for ((pref, key) in named) {
             assertEquals(key, pref.key)
             assertTrue(key, Prefs.declared.any { it === pref })

@@ -157,11 +157,12 @@ class SettingsBackupTest {
 
     // --- PR 6: the sets come from the declarations and keep their contents ---
 
-    @Test fun `the never and same-phone sets are exactly as before`() {
+    @Test fun `the never and same-phone sets are exactly these`() {
         assertEquals(
             setOf(
                 "api_key", "openrouter_api_key", "anthropic_api_key", "gemini_api_key", "custom_api_key",
                 "setup_done", "accessibility_consent",
+                "prompt_vocab_folder_uri", "prompt_vocab_folder_sync", "prompt_vocab_file_sha256",
             ),
             SettingsBackup.NOT_BACKED_UP,
         )
