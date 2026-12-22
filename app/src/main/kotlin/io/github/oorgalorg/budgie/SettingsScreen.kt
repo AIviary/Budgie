@@ -761,30 +761,26 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         return row
     }
 
-    // --- The phone maker's background settings ---
+    // --- Keep running ---
 
     /**
-     * The settings this phone's maker needs so the service survives "clear all" and battery
-     * saving (see [BackgroundSettings]), numbered, with a ✓ where the state can be read.
+     * The detected maker's steps, numbered, each subtitle set on every refresh from its status;
+     * then the maker's recents note, if any, and the closing note (docs/specs/08-phone-makers.md).
      */
-    protected fun LinearLayout.addBackgroundSteps() {
-        val vendor = BackgroundSettings.vendor()
-        BackgroundSettings.steps(vendor, packageName).forEachIndexed { i, step ->
-            val row = settingsRow("${i + 1}. ${step.title}", "") { BackgroundSettings.open(this@SettingsScreen, step) }
-            val sub = row.subtitle()
-            onRefresh {
-                sub.visibility = View.VISIBLE
-                sub.text = if (step.status(this@SettingsScreen) == BackgroundSettings.Status.DONE) "Done" else step.howTo
+    protected fun LinearLayout.addKeepRunningSteps() {
+        val entry = KeepRunningScreens.current()
+        entry.steps.forEachIndexed { index, step ->
+            // Starts with the how-to, so the subtitle is visible before the first refresh.
+            val stepRow = settingsRow(title = "${index + 1}. ${step.title}", subtitle = step.howTo) {
+                KeepRunningScreens.open(this@SettingsScreen, step)
             }
-            addView(row)
+            val howToLine = stepRow.subtitle()
+            // Read on every refresh, so coming back from the system screen shows the new state.
+            onRefresh { howToLine.text = KeepRunning.subtitle(KeepRunningScreens.status(this@SettingsScreen, step), step.howTo) }
+            addView(stepRow)
         }
-        if (BackgroundSettings.hasRecentsLock(vendor)) {
-            addView(note(
-                "Also lock Budgie in the recent apps: open this screen, open the recent apps, then " +
-                    "long-press (or swipe down on) Budgie and tap the lock. \"Clear all\" then leaves it running."
-            ))
-        }
-        addView(note("Settings for ${vendor.label}. If a screen doesn't open, Budgie's app info opens instead."))
+        KeepRunning.recentsNote(entry.recentsLock)?.let { addView(note(it)) }
+        addView(note(KeepRunning.closingNote(entry.label)))
     }
 
     // --- Views and helpers ---

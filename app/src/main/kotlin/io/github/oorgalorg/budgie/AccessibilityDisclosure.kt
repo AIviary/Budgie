@@ -1,13 +1,11 @@
 package io.github.oorgalorg.budgie
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.Settings
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -72,27 +70,19 @@ internal object AccessibilityDisclosure {
         show(disclosure)
     }
 
-    fun openSettings(activity: Activity) = launch(
-        activity, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
-        "Can't open the accessibility settings on this phone",
-    )
+    fun openSettings(activity: Activity) {
+        activity.startFirst(
+            listOf(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)),
+            "Can't open the accessibility settings on this phone",
+        )
+    }
 
     /**
      * This app's details screen. Android blocks the accessibility permission for apps installed
      * from a file until "Allow restricted settings" in its ⋮ menu is used.
      */
-    fun openAppInfo(activity: Activity) = launch(
-        activity,
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)),
-        "Can't open the app info screen on this phone",
-    )
-
-    /** Some phones lack one of these screens; a toast says so instead of a crash. */
-    private fun launch(activity: Activity, intent: Intent, missing: String) {
-        try {
-            activity.startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(activity, missing, Toast.LENGTH_LONG).show()
-        }
+    fun openAppInfo(activity: Activity) {
+        val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null))
+        activity.startFirst(listOf(details), "Can't open the app info screen on this phone")
     }
 }

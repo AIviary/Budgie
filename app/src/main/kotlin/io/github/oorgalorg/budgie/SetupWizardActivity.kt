@@ -490,8 +490,8 @@ class SetupWizardActivity : SettingsScreen() {
     }
 
     private fun background() = page("Keep running") {
-        addView(text(BackgroundSettingsActivity.BACKGROUND_INTRO))
-        addBackgroundSteps()
+        addView(text(KeepRunning.INTRO))
+        addKeepRunningSteps()
     }
 
     private fun done() = page("All set", nextLabel = "Finish") {

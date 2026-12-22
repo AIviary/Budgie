@@ -42,6 +42,15 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - The text of a built-in cleanup prompt, and the model picker's list, fit their dialogs in landscape and split screen.
 - Local transcription never runs more threads than the phone has cores, even if a backup or an older version stored more.
 - The note under AI cleanup now describes the mode that is chosen.
+- Keep running, Samsung: the step names One UI 6.1's "Never auto sleeping apps", opens Android's battery screen when Device care's screen is missing, and a note explains how to "Keep open" Budgie in the recent apps.
+- Keep running, OPPO, OnePlus and realme: the general permissions screen no longer opens; app info opens instead, and the step says auto launch is under Battery usage there. The label names OxygenOS and realme UI.
+- Keep running, vivo and OPPO: the battery step no longer shows "Done" from Android's battery setting, which doesn't reflect the maker's own toggle.
+- Keep running: a step that is done still shows what to do ("Done · …"), so it can be checked again after a system update.
+- Keep running: Honor phones made by Huawei open Huawei's screens. The phone maker is matched by whole words, so a name that only contains a maker's name no longer counts.
+- Keep running: screens from systems older than Android 11 are no longer tried. Other phones get the Android 14 and 15 wording ("App battery usage"), and the closing note says what to do when a screen without the setting opens.
+- Opening the accessibility settings or app info no longer closes the app when the system refuses to open the screen; a message says so instead.
+- Keep running: a maker's screen that fails to open in an unexpected way no longer closes the app; the next screen is tried instead.
+- The Keep running code was rewritten from a written description, with new tests.
 - "Button & insertion": the screen's summary and the Insertion note say what the screen holds and how text gets into the field. The Vibrate text switches to its Battery Saver explanation as soon as Battery Saver turns on or off.
 - TalkBack reads a switch row, and a row in the cleanup prompt list, as one item with its state.
 - The accessibility disclosure is reworded: it also says that typing detection runs before you tap, and that AI cleanup and translation send the text, not the recording, to your provider.
