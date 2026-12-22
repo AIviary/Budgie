@@ -23,38 +23,32 @@ internal interface LiveSink {
  *
  * The sink ends up with exactly one owner: the segmenter thread, the caller of [takeSegmenter],
  * or nobody once cancelled. Whoever owns it last finishes or cancels it.
- *
- * [capacityLimit] (bytes, 0 = none) is the most the buffer grows to ahead of need, the recording
- * limit plus a little slack: a recording that runs past it still grows, but a buffer for a 10-minute
- * limit isn't made half as large again as that.
  */
 internal class LiveCapture<S : LiveSink>(
     initialBytes: Int = Audio.SAMPLE_RATE * 2 * 60,
     private val joinTimeoutMs: Long = 2000,
     private val sliceSamples: Int = Audio.SAMPLE_RATE,
-    private val capacityLimit: Int = 0,
 ) {
     private val lock = Any()
     // Guarded by [lock].
-    private var pcm = ByteArray(if (capacityLimit > 0) minOf(initialBytes, capacityLimit) else initialBytes)
+    private var pcm = ByteArray(initialBytes)
     private var stored = 0
 
     private val pump = LiveFeedPump()
     /** False until a segmenter thread wants audio, and again once it has ended. */
     @Volatile private var offerWakeups = false
-    /** Set before the pump is closed for a stop: only then has the thread's last drain seen every sample. */
-    @Volatile private var stopping = false
     private val owner = AtomicInteger(THREAD)
     private val handedOver = AtomicReference<S?>(null)
     /** Segmenter thread only: the bytes it has fed so far, always whole samples. */
     private var fedBytes = 0
 
-    /** Recorder thread. Any [count]; only whole samples are ever fed. */
+    /** Recorder thread. [count] is a whole number of 16-bit samples, as the reader hands them on. */
     fun append(buf: ByteArray, count: Int) {
         if (count <= 0) return
         synchronized(lock) {
             val needed = stored + count
-            if (needed > pcm.size) pcm = pcm.copyOf(grownCapacity(needed))
+            // About 1.5 times the size, or what is needed if that is more.
+            if (needed > pcm.size) pcm = pcm.copyOf(maxOf(pcm.size + pcm.size / 2 + 1, needed))
             System.arraycopy(buf, 0, pcm, stored, count)
             stored = needed
         }
@@ -64,9 +58,11 @@ internal class LiveCapture<S : LiveSink>(
     /**
      * Starts the thread `Budgie:segmenter`, which makes the sink with [create] (it may take a
      * moment: the recording is buffered meanwhile) and then feeds it everything stored, in order.
-     * Throws if the thread can't be started.
+     * [create] gets a check that turns false once the sink is no longer wanted ([takeSegmenter]
+     * gave up, or [cancelLive]), so it can give up before a slow step. Throws if the thread can't
+     * be started.
      */
-    fun startLive(create: () -> S?) {
+    fun startLive(create: (stillWanted: () -> Boolean) -> S?) {
         offerWakeups = true
         try {
             pump.start(THREAD_NAME) { runSegmenter(create) }
@@ -82,7 +78,6 @@ internal class LiveCapture<S : LiveSink>(
      * cancels the sink itself).
      */
     fun takeSegmenter(): S? {
-        stopping = true
         pump.close()
         // Already given up by cancelLive: nothing to wait for.
         if (owner.get() == CANCELLED) return null
@@ -111,13 +106,13 @@ internal class LiveCapture<S : LiveSink>(
         pump.close()
     }
 
-    /** The recording so far, whole samples only. */
+    /** The recording so far. */
     fun snapshot(): ByteArray {
         val bytes: ByteArray
         val length: Int
         synchronized(lock) {
             bytes = pcm
-            length = stored and 1.inv()
+            length = stored
         }
         return bytes.copyOf(length)
     }
@@ -136,10 +131,11 @@ internal class LiveCapture<S : LiveSink>(
     /** True once the segmenter thread has ended, or if none was started. */
     fun joinLive(timeoutMs: Long): Boolean = pump.join(timeoutMs)
 
-    private fun runSegmenter(create: () -> S?) {
+    private fun runSegmenter(create: (stillWanted: () -> Boolean) -> S?) {
         var sink: S? = null
         try {
-            sink = create() ?: return
+            if (owner.get() != THREAD) return
+            sink = create { owner.get() == THREAD } ?: return
             val floats = FloatArray(sliceSamples)
             // Catch up on what was recorded while the sink was being made.
             feedStored(sink, floats)
@@ -149,14 +145,7 @@ internal class LiveCapture<S : LiveSink>(
                 Log.i(TAG, "Live segmenter closed; feeding stopped")
                 return
             }
-            if (owner.get() == THREAD && !stopping) {
-                // awaitDrain was interrupted: the tail may be missing, so this sink isn't handed over.
-                Log.w(TAG, "Live segmenter interrupted before the stop")
-                return
-            }
-            // An interrupt can also cut short the drain after the stop: catch up on what is left.
-            feedStored(sink, floats)
-            if (sink.closed) return
+            // The pump's last drain after the stop fed every stored sample.
             handedOver.set(sink)
             if (owner.compareAndSet(THREAD, HANDED)) sink = null else handedOver.set(null)
         } catch (t: Throwable) {
@@ -181,21 +170,15 @@ internal class LiveCapture<S : LiveSink>(
             val end: Int
             synchronized(lock) {
                 bytes = pcm
-                end = stored and 1.inv()
+                end = stored
             }
-            if (fedBytes >= end) return
+            // Less than a whole sample left: nothing to feed.
+            if (end - fedBytes < 2) return
             val count = minOf((end - fedBytes) / 2, sliceSamples)
             Audio.pcmToFloats(bytes, count * 2, floats, fedBytes)
             sink.feed(floats, count)
             fedBytes += count * 2
         }
-    }
-
-    /** Guarded by [lock]. About 1.5 times the size, but not past [capacityLimit] while below it. */
-    private fun grownCapacity(needed: Int): Int {
-        var next = pcm.size + pcm.size / 2 + 1
-        if (capacityLimit > 0 && pcm.size < capacityLimit) next = minOf(next, capacityLimit)
-        return maxOf(next, needed)
     }
 
     private companion object {
@@ -206,29 +189,5 @@ internal class LiveCapture<S : LiveSink>(
         const val HANDED = 1
         const val ABANDONED = 2
         const val CANCELLED = 3
-    }
-}
-
-/**
- * Keeps the recorder's reads aligned to whole 16-bit samples (§5.8): a stray byte at the end of a
- * read is moved to the front of the buffer and the next read lands after it.
- */
-internal class SampleAligner {
-    var readOffset: Int = 0
-        private set
-    private var filled = 0
-
-    fun received(n: Int): Int {
-        filled = readOffset + n
-        return filled and 1.inv()
-    }
-
-    fun carry(buf: ByteArray) {
-        if (filled and 1 == 0) {
-            readOffset = 0
-        } else {
-            buf[0] = buf[filled - 1]
-            readOffset = 1
-        }
     }
 }
