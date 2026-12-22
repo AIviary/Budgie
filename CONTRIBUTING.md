@@ -20,9 +20,9 @@ Please keep model names, provider names and technical terms like "API key" recog
 ## Code
 
 - Clone with submodules: `git clone --recurse-submodules https://github.com/Oorgalorg/Budgie.git`. An existing clone needs `git submodule update --init --recursive`.
-- Build and test: `make build`, `make test`. [CLAUDE.md](CLAUDE.md) explains the architecture and the conventions.
-- After changes to local transcription, the model catalog or the sherpa-onnx version, run `make integration-test` (see CLAUDE.md).
-- Keep pull requests focused, add unit tests for logic that can run on the JVM, and update README.md, PRIVACY.md and CHANGELOG.md when behavior changes. Keep README.md short: install, setup, use, then tables for models and settings. Put architecture in CLAUDE.md and version notes in CHANGELOG.md.
+- Build and test: see [BUILDING.md](BUILDING.md). Use `make build` and `make test`. [CLAUDE.md](CLAUDE.md) explains the architecture and the conventions.
+- After changes to local transcription, the model catalog or the sherpa-onnx version, run `make integration-test` (see [BUILDING.md](BUILDING.md) and CLAUDE.md).
+- Keep pull requests focused, add unit tests for logic that can run on the JVM, and update README.md, PRIVACY.md and CHANGELOG.md when behavior changes. Keep README.md short: install, setup, use, then tables for models and settings. Put the build steps in BUILDING.md, architecture in CLAUDE.md and version notes in CHANGELOG.md.
 - `PRIVACY.md` must stay in sync with what the app sends over the network.
 
 Budgie started as a fork of Phone Whisper and evilknivel/phone-whisper, and their code has since been rewritten. CI checks that none of it comes back: `python3 scripts/inherited_lines.py --check` (needs the full git history) fails on any line that `git blame` attributes to those projects. Write contributions fresh; don't copy code from those projects or their forks. The allowlist (`scripts/inherited_allowlist.txt`) holds only strings kept for compatibility, such as the prefs file name and the service's class name, never code to make the check pass. The script and the allowlist belong to the owner (`.github/CODEOWNERS`): a pull request that changes them needs the owner's review where the branch rule asks for code owners. Pull requests are merged with a merge commit, never squashed, and only after the base branch was merged into them, so the merge's tree is the pull request's own: otherwise `git blame` can hand rewritten lines back to the old commits.

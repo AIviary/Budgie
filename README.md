@@ -12,6 +12,17 @@ Needs Android 11 or later, on a 64-bit ARM phone (`arm64-v8a`).
 
 Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.md).
 
+[Install](#install) · [Test builds](#test-builds) · [Setup](#setup) · [Dictate](#dictate) · [Transcription](#transcription) · [Privacy](#privacy) · [Build](BUILDING.md)
+
+## Features
+
+- Floating button over the focused text field. Tap to record. Hold to clean up or translate.
+- Local transcription with sherpa-onnx. Offline mode never falls back to the cloud.
+- Optional cleanup and translation with your own API key. No Budgie account.
+- Inserts text into the field where you started. Never writes into a password field.
+- Vocabulary for names and spellings. Cleanup prompts you can switch.
+- Android backup restores general settings. API keys and models stay out of the backup.
+
 ## Install
 
 1. Download the APK from [GitHub Releases](https://github.com/Oorgalorg/Budgie/releases).
@@ -21,38 +32,26 @@ Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.m
 
 Release APKs use Budgie's release key. Later versions install over earlier ones.
 
-GitHub Actions keeps APKs for 7 days. A push to `main` uploads `budgie-<version>-debug-<commit>.apk` and `budgie-<version>-release-<commit>.apk`. A pull request uploads `budgie-<version>-debug-<commit>.apk` and `budgie-<version>-test-<commit>.apk`. Install the `test` file from a pull request. That file is the smaller build. It is not debuggable. About on a phone shows the commit after you install one.
+Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off its accessibility service.
+
+To build from source, see [BUILDING.md](BUILDING.md).
+
+### Test builds
+
+GitHub Actions keeps APKs for 7 days.
+
+- A push to `main` uploads `budgie-<version>-debug-<commit>.apk` and `budgie-<version>-release-<commit>.apk`.
+- A pull request uploads `budgie-<version>-debug-<commit>.apk` and `budgie-<version>-test-<commit>.apk`.
+- Install the `test` file from a pull request. That file is the smaller build. It is not debuggable.
+- About on a phone shows the commit after you install one.
 
 When the `DEBUG_*` secrets exist, CI signs debug APKs and pull request test APKs with one debug key. Later CI APKs with that key install over earlier ones. If those secrets are absent, each CI job still builds with a new debug key. The release key never signs debug or pull request APKs.
 
-The `main` app ID is `io.github.oorgalorg.budgie`. A pull request APK uses `io.github.oorgalorg.budgie.test`, the launcher name Budgie Test, and a launcher icon with teal background `#0E6B6B` and coral accent `#FF7A59`. The store app keeps the navy `#0F1E34` and yellow `#FDC42C` icon. That test app installs beside `main` or a GitHub Release. Run setup on the test app. Download models again. Turn its accessibility service on. If two buttons appear, turn one service off. Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off its accessibility service.
+The `main` app ID is `io.github.oorgalorg.budgie`. A pull request APK uses `io.github.oorgalorg.budgie.test`, the launcher name Budgie Test, and a launcher icon with teal background `#0E6B6B` and coral accent `#FF7A59`. The store app keeps the navy `#0F1E34` and yellow `#FDC42C` icon.
 
-### Build from source
+That test app installs beside `main` or a GitHub Release. Run setup on the test app. Download models again. Turn its accessibility service on. If two buttons appear, turn one service off.
 
-Needs JDK 17 and an Android SDK with platform 37. Set `ANDROID_HOME`, or put `sdk.dir` in `local.properties`.
-
-```bash
-git clone --recurse-submodules https://github.com/Oorgalorg/Budgie.git && cd Budgie
-make build
-```
-
-The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. With a phone on ADB, `make adb-install` builds and installs it. That path skips the restricted-settings prompt.
-
-If the repository is already cloned, run `git submodule update --init --recursive` before the build. The native build needs the nine pinned submodules under `third_party/`.
-
-Gradle builds the sherpa-onnx v1.13.8 JNI library from the pinned submodules under `third_party/`. Gradle takes ONNX Runtime 1.32.0 from Maven Central (`com.microsoft.onnxruntime:onnxruntime-android`). The task `extractOnnxRuntime` unpacks the AAR headers and the arm64-v8a library before CMake runs. NDK r27c (`27.2.12479018`) and CMake 3.22.1 exactly (pinned in `app/build.gradle.kts`) are required. Set `ANDROID_HOME` or `sdk.dir` in `local.properties` so the build can find them.
-
-Store listing text, the 512×512 icon, phone screenshots and the changelog for each `versionCode` live in `fastlane/metadata/android/en-US/`. For a new release, add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. Use the integer `versionCode`, not `versionName`. Keep that file at most 500 characters. [docs/fdroid-release.md](docs/fdroid-release.md) describes the clean-tree tag and the APK check against an F-Droid rebuild.
-
-Release builds are reproducible: two clean builds from the same commit produce a byte-identical APK, so F-Droid can verify the published binary.
-
-A signed release APK needs your own keystore:
-
-```bash
-RELEASE_KEYSTORE_FILE=/path/to/release.keystore RELEASE_KEYSTORE_PASSWORD=... \
-RELEASE_KEY_ALIAS=... RELEASE_KEY_PASSWORD=... ./gradlew assembleRelease
-# → app/build/outputs/apk/release/app-release.apk
-```
+CI artifact names, signing, and the rest of the build notes are in [BUILDING.md](BUILDING.md).
 
 ## Setup
 
@@ -226,19 +225,9 @@ There is no backend. Full policy: [PRIVACY.md](PRIVACY.md).
 - Cloud features need your own API key or server.
 - The interface is English only.
 
-## Development
+## Contribute
 
-```bash
-make build             # debug APK
-make test              # unit tests
-make integration-test MODELS=/dir WAV=en.wav [WAV_DE=de.wav] [DOWNLOAD=1]
-make adb-install       # build + install via ADB
-make clean
-```
-
-`make integration-test` runs every catalog model through the desktop sherpa-onnx JNI on Linux x64. That desktop build uses sherpa-onnx's own ONNX Runtime. The APK uses Maven Central ONNX Runtime 1.32.0. See [CLAUDE.md](CLAUDE.md).
-
-CI runs unit tests, debug and release builds, and Android Lint on pull requests and on pushes to `main`. A `main` APK is named with the version, debug or release, and the commit. A pull request install APK is named with the version, `test`, and the commit. Documentation-only changes skip CI. A `v*` tag builds a signed GitHub release. See [`.github/workflows/release.yml`](.github/workflows/release.yml) for release signing secrets. Debug signing secrets are `DEBUG_KEYSTORE_BASE64`, `DEBUG_KEYSTORE_PASSWORD`, `DEBUG_KEY_ALIAS`, and `DEBUG_KEY_PASSWORD`.
+Build from source, tests, CI APKs, and the signed release build: [BUILDING.md](BUILDING.md).
 
 Architecture: [CLAUDE.md](CLAUDE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md). F-Droid checks: [docs/fdroid-release.md](docs/fdroid-release.md).
 

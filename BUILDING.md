@@ -1,0 +1,85 @@
+# Building Budgie
+
+This file holds the build-from-source steps, the test commands, CI APK details, and the signed release build. User install steps stay in [README.md](README.md). Architecture stays in [CLAUDE.md](CLAUDE.md). F-Droid tag and rebuild checks stay in [docs/fdroid-release.md](docs/fdroid-release.md).
+
+## Requirements
+
+- JDK 17
+- Android SDK with platform 37
+- NDK r27c (`27.2.12479018`)
+- CMake 3.22.1 exactly (pinned in `app/build.gradle.kts`)
+
+Set `ANDROID_HOME`, or put `sdk.dir` in `local.properties`. On macOS the Makefile defaults `JAVA_HOME` and `ANDROID_HOME` to the Homebrew and Android Studio paths.
+
+## Clone
+
+```bash
+git clone --recurse-submodules https://github.com/Oorgalorg/Budgie.git && cd Budgie
+```
+
+If the repository is already cloned, run `git submodule update --init --recursive` before the build. The native build needs the nine pinned submodules under `third_party/`.
+
+## Build
+
+```bash
+make build
+```
+
+The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. With a phone on ADB, `make adb-install` builds and installs it. That path skips the restricted-settings prompt.
+
+## Native libraries
+
+Gradle builds the sherpa-onnx v1.13.8 JNI library from the pinned submodules under `third_party/`. Gradle takes ONNX Runtime 1.32.0 from Maven Central (`com.microsoft.onnxruntime:onnxruntime-android`). The task `extractOnnxRuntime` unpacks the AAR headers and the arm64-v8a library before CMake runs.
+
+## Commands
+
+```bash
+make build             # debug APK
+make test              # unit tests
+make integration-test MODELS=/dir WAV=en.wav [WAV_DE=de.wav] [DOWNLOAD=1]
+make adb-install       # build + install via ADB
+make clean
+python3 scripts/inherited_lines.py           # list inherited lines
+python3 scripts/inherited_lines.py --check   # fail if any inherited line remains
+```
+
+`make integration-test` runs every catalog model through the desktop sherpa-onnx JNI on Linux x64. That desktop build uses sherpa-onnx's own ONNX Runtime. The APK uses Maven Central ONNX Runtime 1.32.0. See [CLAUDE.md](CLAUDE.md).
+
+`DOWNLOAD=1` also downloads Moonshine Tiny and Parakeet 110M for real through `ModelDownloader`, with one connection cut in each, and checks they install and transcribe. It needs the network, about 230 MB.
+
+`python3 scripts/inherited_lines.py --check` needs the full git history. It fails on any line that `git blame` attributes to Phone Whisper or evilknivel/phone-whisper, unless `scripts/inherited_allowlist.txt` lists that line. Write contributions fresh. Do not copy code from those projects or their forks.
+
+## Signed release APK
+
+A signed release APK needs your own keystore:
+
+```bash
+RELEASE_KEYSTORE_FILE=/path/to/release.keystore RELEASE_KEYSTORE_PASSWORD=... \
+RELEASE_KEY_ALIAS=... RELEASE_KEY_PASSWORD=... ./gradlew assembleRelease
+# → app/build/outputs/apk/release/app-release.apk
+```
+
+Release builds are reproducible: two clean builds from the same commit produce a byte-identical APK, so F-Droid can verify the published binary.
+
+## Store listing files
+
+Store listing text, the 512×512 icon, phone screenshots and the changelog for each `versionCode` live in `fastlane/metadata/android/en-US/`. For a new release, add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. Use the integer `versionCode`, not `versionName`. Keep that file at most 500 characters. [docs/fdroid-release.md](docs/fdroid-release.md) describes the clean-tree tag and the APK check against an F-Droid rebuild.
+
+## CI APKs
+
+GitHub Actions keeps APKs for 7 days.
+
+- A push to `main` uploads `budgie-<version>-debug-<commit>.apk` and `budgie-<version>-release-<commit>.apk`.
+- A pull request uploads `budgie-<version>-debug-<commit>.apk` and `budgie-<version>-test-<commit>.apk`.
+- Install the `test` file from a pull request. That file is the smaller build. It is not debuggable.
+- About on a phone shows the commit after you install one.
+
+When the `DEBUG_*` secrets exist, CI signs debug APKs and pull request test APKs with one debug key. Later CI APKs with that key install over earlier ones. If those secrets are absent, each CI job still builds with a new debug key. The release key never signs debug or pull request APKs.
+
+The `main` app ID is `io.github.oorgalorg.budgie`. A pull request APK uses `io.github.oorgalorg.budgie.test`, the launcher name Budgie Test, and a launcher icon with teal background `#0E6B6B` and coral accent `#FF7A59`. The store app keeps the navy `#0F1E34` and yellow `#FDC42C` icon. That test app installs beside `main` or a GitHub Release. Run setup on the test app. Download models again. Turn its accessibility service on. If two buttons appear, turn one service off. Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off its accessibility service.
+
+CI runs unit tests, debug and release builds, and Android Lint on pull requests and on pushes to `main`. A second job, `inherited-lines`, runs `python3 scripts/inherited_lines.py --check` on those events and on pushes to `beta`. A push to `beta` runs only that check. The build job skips those pushes, so nothing is signed or cached for them. A `main` APK is named with the version, debug or release, and the commit. A pull request install APK is named with the version, `test`, and the commit. Documentation-only changes skip CI. A `v*` tag builds a signed GitHub release. See [`.github/workflows/release.yml`](.github/workflows/release.yml) for release signing secrets. Debug signing secrets are `DEBUG_KEYSTORE_BASE64`, `DEBUG_KEYSTORE_PASSWORD`, `DEBUG_KEY_ALIAS`, and `DEBUG_KEY_PASSWORD`.
+
+Merge pull requests with a merge commit, never squash. Merge the base branch into the pull request first, so the merge tree is the pull request's own. A squash, or a merge whose tree differs, can give rewritten lines back to the old commits in `git blame`. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Architecture: [CLAUDE.md](CLAUDE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md).
