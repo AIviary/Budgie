@@ -71,7 +71,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     protected open val showsBackArrow: Boolean get() = true
 
     /** Run by [refresh]: each keeps one row (or a few views) current. Cleared when a page is rebuilt. */
-    private val refreshers = mutableListOf<() -> Unit>() // Row updaters for refresh().
+    private val refreshers = mutableListOf<() -> Unit>()
 
     /** A dialog shown through [showDialog]; with a [tag] it is put in the saved state while it shows. */
     private class ShownDialog(val dialog: AlertDialog, val tag: String?, val args: Bundle?, val drafts: List<TextView>)
@@ -199,7 +199,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         val oldScrollY = scroller?.scrollY ?: 0
         val expandTitle = !keepPosition || titleExpanded
         dropTreeListeners()
-        refreshers.clear() // The rebuilt page registers its own updaters.
+        refreshers.clear()
         groupedRows = emptyList()
 
         val column = vertical(0).apply {
@@ -207,7 +207,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             content()
         }
         val scroll = NestedScrollView(this).apply {
-            clipToPadding = false // Draw under the title bar padding.
+            setClipToPadding(false)
             addView(column, ViewGroup.LayoutParams(LP_MATCH, LP_WRAP))
         }
         val surface = attrColor(MR.attr.colorSurfaceContainer)
@@ -284,7 +284,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             if (opened && !keyboardOpen) view.post { revealFocusedField() }
             keyboardOpen = opened
             // Applied here in full, so nothing below pads for the same bars again.
-            WindowInsetsCompat.CONSUMED // This page already padded the bars.
+            WindowInsetsCompat.CONSUMED
         }
     }
 
@@ -459,7 +459,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
             updatePadding(top = dp(2))
             text = subtitle
-            visibility = if (subtitle.isEmpty()) View.GONE else View.VISIBLE // Hide an empty subtitle.
+            visibility = if (subtitle.isEmpty()) View.GONE else View.VISIBLE
         }
         row.texts = vertical(0).apply {
             addView(heading)
@@ -473,7 +473,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             row.isFocusable = true
             row.setOnClickListener { onClick() }
         }
-        return row // The finished settings row.
+        return row
     }
 
     /** The subtitle view of a row made by [settingsRow]. */
@@ -491,8 +491,8 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             isFocusable = false
         }
         val row = settingsRow(title, subtitle, switch, icon) {
-            set(!get()) // Flip the switch value.
-            refresh() // Show the new switch state.
+            set(get().not())
+            refresh()
         }
         (row as Row).takesAllTouches = true
         onRefresh {
@@ -500,7 +500,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             switch.isChecked = on
             markCheckable(row, CheckableKind.SWITCH, on)
         }
-        return row // The finished switch row.
+        return row
     }
 
     /** A [toggleRow] for a Boolean pref, with the pref's declared default. */
@@ -514,7 +514,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     protected fun <T> choiceRow(title: String,
         options: List<Pair<T, String>>, icon: Int? = null, current: () -> T, onPick: (T) -> Unit,
         unknownLabel: String = "",
-    ): LinearLayout { // Choice row with a dialog.
+    ): LinearLayout {
         val row = settingsRow(title, "", icon = icon) {
             val now = current()
             chooseOne(title, options.map { it.second }, options.indexOfFirst { it.first == now }) { index ->
@@ -522,12 +522,12 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             }
         }
         val label = row.subtitle()
-        onRefresh { // Keep the choice subtitle current.
+        onRefresh {
             val now = current()
             label.text = options.firstOrNull { it.first == now }?.second ?: unknownLabel
             label.visibility = if (label.text.isEmpty()) View.GONE else View.VISIBLE
         }
-        return row // The finished choice row.
+        return row
     }
 
     /** [choiceRow] bound to [pref]: reads it for the subtitle and writes a pick. */
@@ -767,7 +767,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             }
         }
         val level = row.subtitle()
-        onRefresh { // Keep the thinking-level row current.
+        onRefresh {
             val (model, levels) = levelsNow()
             row.visibility = if (levels.isEmpty()) View.GONE else View.VISIBLE
             val resolved = PostProcessor.resolveGeminiThinkingLevel(model, prefs().geminiThinkingLevel())
@@ -886,7 +886,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
 
     protected fun sectionHeader(title: String): TextView = TextView(this).apply {
         setTextAppearance(MR.style.TextAppearance_Material3_TitleSmall)
-        setTextColor(attrColor(androidx.appcompat.R.attr.colorPrimary)) // Section title color.
+        setTextColor(attrColor(androidx.appcompat.R.attr.colorPrimary))
         setPadding(dp(32), dp(24), dp(32), dp(8))
         text = title
         ViewCompat.setAccessibilityHeading(this, true)

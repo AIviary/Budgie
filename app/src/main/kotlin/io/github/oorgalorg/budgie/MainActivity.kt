@@ -98,17 +98,19 @@ class MainActivity :
 
     // --- Lifecycle ---
 
-    override fun onResume() { // Refresh models, folder watch, and the status card.
+    override fun onResume() {
+        // Refresh models, folder watch, and the status card.
         ensureModelSelected(LocalTranscriber.availableModels(this))
         Deletes.onEnded = deleteEnded
         PromptVocabularySync.onSettingsOpened(this)
         // The base class attaches the rows and the service, then refreshes.
-        super.onResume() // Attach rows and refresh.
+        super.onResume()
     }
 
-    override fun onPause() { // Drop the delete-end callback.
+    override fun onPause() {
+        // Drop the delete-end callback.
         if (Deletes.onEnded === deleteEnded) Deletes.onEnded = null
-        super.onPause() // Pause the status watch.
+        super.onPause()
     }
 
     override fun reopenDialog(tag: String, args: Bundle) {

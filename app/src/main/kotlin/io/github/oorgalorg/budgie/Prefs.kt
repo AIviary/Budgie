@@ -94,7 +94,8 @@ fun <T> SharedPreferences.Editor.put(pref: Pref<T>, value: T): SharedPreferences
 fun SharedPreferences.Editor.remove(pref: Pref<*>): SharedPreferences.Editor = remove(pref.key)
 
 /** Every setting the app stores, and the reads derived from them. */
-object Prefs { // Typed declarations for the phonewhisper file.
+object Prefs {
+    // Typed declarations for the phonewhisper file.
     /** Renaming this file would wipe every user's settings: existing installs keep theirs under it. */
     const val FILE = "phonewhisper"
 
@@ -253,7 +254,8 @@ object Prefs { // Typed declarations for the phonewhisper file.
      * Landscape takes each field from portrait until landscape has stored its own, so turning the
      * phone keeps the button where the user put it. The height is clamped, whatever was stored.
      */
-    fun SharedPreferences.buttonPosition(landscape: Boolean): ButtonPosition { // Edge and height for one orientation.
+    fun SharedPreferences.buttonPosition(landscape: Boolean): ButtonPosition {
+        // Edge and height for one orientation.
         val portraitEdge = this[BUTTON_RIGHT_EDGE_PORTRAIT]
         val portraitHeight = this[BUTTON_Y_PORTRAIT]
         val edge = if (landscape && contains(BUTTON_RIGHT_EDGE_LANDSCAPE.key)) this[BUTTON_RIGHT_EDGE_LANDSCAPE] else portraitEdge
@@ -263,7 +265,8 @@ object Prefs { // Typed declarations for the phonewhisper file.
     }
 
     /** Stores the edge and height of one orientation; the other keeps its own (or its fallback). */
-    fun SharedPreferences.Editor.putButtonPosition(landscape: Boolean, position: ButtonPosition): SharedPreferences.Editor { // Store one orientation.
+    fun SharedPreferences.Editor.putButtonPosition(landscape: Boolean, position: ButtonPosition): SharedPreferences.Editor {
+        // Store one orientation.
         val edgePref = if (landscape) BUTTON_RIGHT_EDGE_LANDSCAPE else BUTTON_RIGHT_EDGE_PORTRAIT
         val heightPref = if (landscape) BUTTON_Y_LANDSCAPE else BUTTON_Y_PORTRAIT
         return put(edgePref, position.rightEdge).put(heightPref, position.yFraction)
