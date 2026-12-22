@@ -69,7 +69,8 @@ def load_allowlist() -> list[tuple[str, re.Pattern[str]]]:
 
 
 def files(paths: list[str]) -> list[str]:
-    out = git("ls-files", "--", *paths).splitlines()
+    # The files at HEAD, which is what blame reads: a file only staged so far isn't counted yet.
+    out = git("ls-tree", "-r", "--name-only", "HEAD", "--", *paths).splitlines()
     return [f for f in out if not any(f.startswith(x) for x in EXCLUDED) and Path(f).is_file()]
 
 
@@ -80,7 +81,7 @@ def blame(path: str) -> Optional[list[tuple[str, str]]]:
         capture_output=True, text=True, errors="replace",
     )
     if out.returncode != 0:
-        return None  # not committed yet, or git failed
+        return None  # git failed
     lines, commit = [], ""
     for row in out.stdout.splitlines():
         if re.match(r"^[0-9a-f]{40} ", row):
