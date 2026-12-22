@@ -25,6 +25,7 @@ public object TranscriberClient {
     )
 
     private const val BASE64_BUFFER_BYTES = 32 * 1024
+    private val JSON_TYPE = "application/json".toMediaType()
 
     /**
      * A 2xx body: its `text` (no text and no error when that is JSON `null` or no string), else the
@@ -50,7 +51,7 @@ public object TranscriberClient {
      * The longest [callTimeoutMs] a recording of [pcmBytes] gets from any provider, for the
      * service's watchdog: that of the base64 WAV OpenRouter is sent, a third more than the WAV.
      */
-    fun callTimeoutForPcm(pcmBytes: Int): Long = callTimeoutMs(base64Size(WavWriter.HEADER_SIZE + pcmBytes))
+    fun callTimeoutForPcm(pcmBytes: Int): Long = callTimeoutMs(base64WavSize(pcmBytes))
 
     /** The deadline of one request: by the size of what is uploaded, [body], when it is known. */
     internal fun callTimeoutFor(body: RequestBody?, pcmBytes: Int): Long {
@@ -111,24 +112,35 @@ public object TranscriberClient {
         }.build()
 
     /**
-     * `{"model", "language"?, "input_audio": {"data": <base64 WAV>, "format": "wav"}}`. The base64
-     * is written straight to the connection: building it as a string first held the recording
-     * four or five times over (the WAV, its base64, the JSON text and its bytes).
+     * `{"model", "language"?, "input_audio": {"data": <base64 WAV>, "format": "wav"}}`, through
+     * [base64WavJson].
      */
     fun openRouterBody(pcm: ByteArray, model: String, language: String = ""): RequestBody {
         val head = buildString {
             append("{\"model\":").append(JSONObject.quote(model))
             if (language.isNotEmpty()) append(",\"language\":").append(JSONObject.quote(language))
             append(",\"input_audio\":{\"data\":\"")
-        }.toByteArray()
-        val tail = "\",\"format\":\"wav\"}}".toByteArray()
-        val wavSize = WavWriter.HEADER_SIZE + pcm.size
-        val base64Size = base64Size(wavSize)
+        }
+        return base64WavJson(head, pcm, "\",\"format\":\"wav\"}}")
+    }
+
+    /** The length of the WAV of [pcmBytes] of PCM in base64. */
+    internal fun base64WavSize(pcmBytes: Int): Long = base64Size(WavWriter.HEADER_SIZE + pcmBytes)
+
+    /**
+     * A JSON body: [head], the WAV of [pcm] in base64, then [tail], with an exact length. The base64
+     * is written straight to the connection: building it as a string first held the recording four
+     * or five times over (the WAV, its base64, the JSON text and its bytes). The body writes from
+     * [pcm] each time, so OkHttp may send it twice.
+     */
+    internal fun base64WavJson(head: String, pcm: ByteArray, tail: String): RequestBody {
+        val headBytes = head.toByteArray()
+        val tailBytes = tail.toByteArray()
         return object : RequestBody() {
-            override fun contentType() = "application/json".toMediaType()
-            override fun contentLength() = head.size + base64Size + tail.size
+            override fun contentType() = JSON_TYPE
+            override fun contentLength() = headBytes.size + base64WavSize(pcm.size) + tailBytes.size
             override fun writeTo(sink: BufferedSink) {
-                sink.write(head)
+                sink.write(headBytes)
                 // Closing the encoder writes its padding; the connection itself stays open.
                 val keepOpen = object : FilterOutputStream(sink.outputStream()) {
                     override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
@@ -141,7 +153,7 @@ public object TranscriberClient {
                     encoder.write(WavWriter.header(pcm.size))
                     encoder.write(pcm)
                 }
-                sink.write(tail)
+                sink.write(tailBytes)
             }
         }
     }

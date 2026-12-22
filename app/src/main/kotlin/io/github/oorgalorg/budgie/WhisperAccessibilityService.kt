@@ -2429,17 +2429,25 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /**
      * Owns the insert thread, the captured field and every accessibility call into the target app.
-     * It reads the hooks' state (Android 13+) on the insert thread when a capture or insert runs,
-     * from one snapshot. Without the hooks the typing state comes from the last focus lookup,
-     * which stops while the button is busy, so the inserter asks for the focused field instead.
+     * An insert reads the hooks' state (Android 13+) on the insert thread when it runs.
      */
-    private val inserter = TextInserter(this) {
-        if (typing.hooksActive) typing.inputSnapshot() else null to false
-    }
+    private val inserter = TextInserter(this, ::hooksInput)
 
-    /** Main thread, when a recording starts or a retry is tapped (the user taps where the text should go now). */
+    /**
+     * The hooks' (app, password) now, from one snapshot, or (null, false) without the hooks: before
+     * Android 13 the typing state comes from the last focus lookup, which stops while the button is
+     * busy, so the inserter asks for the focused field instead.
+     */
+    private fun hooksInput(): Pair<String?, Boolean> =
+        if (typing.hooksActive) typing.inputSnapshot() else null to false
+
+    /**
+     * Main thread, when a recording starts or a retry is tapped (the user taps where the text
+     * should go now). The hooks' state is taken here, not when the capture runs on the insert
+     * thread: behind an insert to an app that hangs, input may have moved to another field by then.
+     */
     private fun captureTarget() {
-        inserter.captureTarget()
+        inserter.captureTarget(hooksInput())
     }
 
     /**

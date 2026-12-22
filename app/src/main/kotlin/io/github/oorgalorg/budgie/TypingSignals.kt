@@ -50,15 +50,10 @@ internal class TypingSignals {
 
     @Volatile private var input: Input? = null
 
-    /** The app whose field is taking input, or null without input. */
-    val activeInputPackage: String? get() = input?.app
-
-    /** True while the field taking input is a password field. */
-    val activeInputPassword: Boolean get() = input?.password == true
-
     /**
-     * The app and password flag of the field taking input, read together from one value, for a
-     * thread other than the main one (the insert thread). (null, false) without input.
+     * The app and password flag of the field taking input, read together from one value: the
+     * capture takes it on the main thread, the insert on the insert thread. (null, false) without
+     * input.
      */
     fun inputSnapshot(): Pair<String?, Boolean> {
         val current = input
