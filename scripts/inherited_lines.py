@@ -26,7 +26,8 @@ from pathlib import Path
 PHONE_WHISPER_TIPS = ["8356089", "e6518cd"]  # kafkasl/phone-whisper (code, then its LICENSE commit)
 EVILKNIVEL_TIP = "b3b2d7e"  # evilknivel/phone-whisper 1.3.0
 
-DEFAULT_PATHS = ["app/src/main/kotlin", "app/src/test"]
+# The app code, the tests, and the one drawable the rewrite plan's goal names.
+DEFAULT_PATHS = ["app/src/main/kotlin", "app/src/test", "app/src/main/res/drawable/ic_retry.xml"]
 EXCLUDED = ["app/src/main/kotlin/com/k2fsa/"]  # vendored sherpa-onnx bindings
 ALLOWLIST = Path(__file__).with_name("inherited_allowlist.txt")
 

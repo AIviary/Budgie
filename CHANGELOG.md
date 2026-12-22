@@ -38,6 +38,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - A download that Android refuses to start no longer leaves that model picked.
 - A tap on a model that is downloading now picks it on the main screen too, as the setup assistant already did: it is selected when the download finishes.
 - Deleting a model is instant and safe during a dictation: the model is moved out of the way first, so a dictation never loads half of it.
+- Stopping a dictation while its cleanup starts now always keeps the transcript for a retry.
+- `make install` no longer has a default phone: set `PHONE_HOST` in `.env` (see `.env.example`) or on the command line.
+- The code inherited from Phone Whisper and its fork has been rewritten; Budgie's credits to both stay. The About row now reads "started from Phone Whisper and evilknivel's fork", and CI checks that no inherited line comes back.
 - The model download, install and loading code was rewritten from a written description, with new tests.
 - Changing the model, threads, CPU cores or language in the settings no longer loads a model that isn't loaded; it loads at the next dictation. A loaded model is reloaded only when the change affects it (a language change reloads only a Whisper model). Switching to offline with "Load the model at the first dictation" on no longer loads the model at once. Turning "Load the model at the first dictation" off loads the model at once in offline mode.
 - A restore from backup skips a setting whose stored type doesn't match (a damaged backup) instead of writing it, so it can't make the app crash at every start.

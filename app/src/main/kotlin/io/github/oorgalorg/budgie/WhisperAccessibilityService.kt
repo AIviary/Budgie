@@ -4,11 +4,14 @@ import android.annotation.SuppressLint
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.InputMethod
+import android.app.AlarmManager
 import android.app.KeyguardManager
+import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -22,9 +25,11 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.EditorInfo
 import androidx.annotation.AnyThread
 import androidx.annotation.MainThread
@@ -32,34 +37,46 @@ import androidx.annotation.RequiresApi
 import androidx.annotation.WorkerThread
 import androidx.core.content.ContextCompat
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
+import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
 import io.github.oorgalorg.budgie.Prefs.overlayKeyboardOnly
 import io.github.oorgalorg.budgie.Prefs.translationLanguages
 import java.util.concurrent.CompletableFuture
+import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.math.log10
 
-// PR 9: the class declaration and the companion are rewritten from the description.
-class WhisperAccessibilityService :
-    AccessibilityService() {
+/**
+ * Where the app runs: the button, the dictation from the microphone to the inserted text, and
+ * the local model's lifecycle. The class name stays: renaming it turns the service off for every
+ * user on update.
+ */
+class WhisperAccessibilityService : AccessibilityService() {
 
     companion object Shared {
-        // PR 9: set by onServiceConnected and onDestroy.
+        /** The running service: set when it connects and cleared when it is destroyed (main thread). */
         @Volatile var instance: WhisperAccessibilityService? = null; private set
 
-        // PR 9: called on the main thread when the service starts and when it stops.
+        /** Called on the main thread when the service starts and when it stops; the status screens set it. */
         @Volatile var onRunningChanged: (() -> Unit)? = null
 
-        fun isEnabled(context: Context): Boolean = TODO("PR 9")
+        /** Whether the user turned Budgie on in the accessibility settings, running or not. Any thread. */
+        fun isEnabled(context: Context): Boolean = isListed(
+            Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
+            context.packageName,
+            WhisperAccessibilityService::class.java.name,
+        )
 
         private const val TAG = "Budgie"
         /** Moving from one field to the next ends input and starts it again; don't flicker in between. */
         private const val HIDE_GRACE_MS = 150L
-        private const val LEVEL_UPDATE_MS: Long = 50 // PR 9 (PR 3's 50 ms)
+        /** The microphone level goes to the button at most this often. */
+        private const val LEVEL_UPDATE_MS: Long = 50
         /** One second of 16 kHz PCM16. */
         private const val RECORDER_BUFFER_BYTES = 32_000
         /** Stop waiting for the live segmenter thread after this many milliseconds. */
@@ -74,17 +91,28 @@ class WhisperAccessibilityService :
 
     }
 
-    // PR 9: the dictation, its sessions and the network step's call live in [DictationState].
+    // --- The dictation and its sessions (DictationState.kt) ---
+
+    /** The dictation, its sessions and the current network step's call, behind one lock. */
     private val state = DictationState()
-    // PR 9: read-only views that the kept code (PRs 1, 3, 5, 6) reads.
     private val dictation: Dictation get() = state.current
     private val destroyed: Boolean get() = state.destroyed
 
-    private fun advanceSession(): Long = TODO("PR 9")
+    /** A new dictation or retry: every older session's callbacks are dropped from now on. */
+    @AnyThread
+    private fun advanceSession(): Long {
+        val sessionId = state.advance()
+        // Each dictation and retry may try a model that failed to load once more.
+        models.forgetFailure()
+        return sessionId
+    }
 
-    private fun isSessionActive(sessionId: Long): Boolean = TODO("PR 9")
+    @AnyThread
+    private fun isSessionActive(sessionId: Long): Boolean = state.isActive(sessionId)
 
-    private fun setPending(sessionId: Long, payload: RetryPayload): Boolean = TODO("PR 9")
+    /** What a stop or the watchdog keeps for a retry from now on; only for this session's Transcribing. */
+    @AnyThread
+    private fun setPending(sessionId: Long, payload: RetryPayload): Boolean = state.setPending(sessionId, payload)
 
     /**
      * One recording: the recorder, its reader thread and the latest level. The PCM buffer and the
@@ -100,7 +128,8 @@ class WhisperAccessibilityService :
     }
 
     private var captureSession: CaptureSession? = null
-    private val handler: Handler = Handler(Looper.getMainLooper()) // PR 9
+    /** The main thread: state changes, the watchdog, timers and every view. */
+    private val handler: Handler = Handler(Looper.getMainLooper())
 
     /**
      * This dictation's text goes through the cleanup model: set when it starts (Always, or a hold
@@ -132,21 +161,51 @@ class WhisperAccessibilityService :
         override fun evaluateVisibility() = requestEvaluate()
     })
 
+    // --- Local model ---
+
     // Single worker thread with idle timeout; prevents holding a thread when idle.
     private val modelExecutor: ExecutorService = ThreadPoolExecutor(
         1, 1, 60L, TimeUnit.SECONDS, LinkedBlockingQueue(),
         { runnable -> Thread(runnable, CpuPin.MODEL_THREAD) },
     ).apply { allowCoreThreadTimeOut(true) }
-    // PR 9: the loaded model, its failed-load memory and its release (built on a LocalModelSource
-    // that the service implements).
-    private lateinit var models: ModelHolder<LocalTranscriber>
+
+    /** The service's side of [ModelHolder]; every method runs on the model thread. */
+    private val modelSource = object : LocalModelSource<LocalTranscriber> {
+        override fun useLocal(): Boolean = prefs()[Prefs.USE_LOCAL]
+        override fun wantedKey(): ModelLoadKey? = wantedLoadKey()
+        override fun load(key: ModelLoadKey): LocalTranscriber? = loadModel(key)
+        override fun release(model: LocalTranscriber) = model.release()
+        override fun isWhisper(model: LocalTranscriber): Boolean = model.isWhisper
+        override fun afterUnload() = CpuPin.clear()
+    }
+
+    /** The loaded model, its failed-load memory and its release. */
+    private val models = ModelHolder(
+        submit = ::submitModelTask,
+        source = modelSource,
+        isDestroyed = { state.destroyed },
+        onLoadSettled = { runOnMain { if (!destroyed) scheduleIdleRelease() } },
+    )
 
     /** The one VAD for live parts and trimming, kept between dictations. */
     private val vadPool = VadPool { SileroDetector.load(SilenceTrimmer.modelFile(this)) }
 
     private fun hasLoadedNative(): Boolean = models.loaded || vadPool.loaded
 
-    // PR 9: the idle timer, releaseIdleResources and the release after a dictation.
+    // --- Releasing the native models ---
+
+    /** Main thread only: a release asked for during a dictation, applied when it ends ([enter]). */
+    private var releaseAfterDictation: String? = null
+
+    /** Stands in for the alarm when there is no [AlarmManager]. */
+    private val idleRelease = Runnable { releaseIdleResources(REASON_INACTIVITY) }
+    private val idleAlarmLock = Any()
+    /** Guarded by [idleAlarmLock]: [cancelIdleRelease] makes its binder call only while one is set. */
+    private var idleAlarmSet = false
+    private val idleAlarmListener = AlarmManager.OnAlarmListener {
+        synchronized(idleAlarmLock) { idleAlarmSet = false }
+        releaseIdleResources(REASON_INACTIVITY)
+    }
 
     // --- When the button shows (see [TypingSignals]) ---
 
@@ -164,13 +223,41 @@ class WhisperAccessibilityService :
         handler.post(evaluateVisibility)
     }
 
+    /** Screen off, screen on and unlock; registered while the service runs (main thread). */
     private val screenReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?): Unit = TODO("PR 9")
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (destroyed) return
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    val prefs = prefs()
+                    // A recording in a pocket is dropped.
+                    if (dictation.recording && prefs[Prefs.CANCEL_ON_SCREEN_OFF]) cancelRecording()
+                    if (prefs[Prefs.RELEASE_ON_SCREEN_OFF]) handler.post { releaseIdleResources(REASON_SCREEN_OFF) }
+                    // The keyguard hides the button.
+                    requestEvaluate()
+                }
+                // With a lock delay the keyguard comes up after the screen went off; "always" mode
+                // follows no events, so this is its only chance to hide the button there.
+                Intent.ACTION_SCREEN_ON -> requestEvaluate()
+                // Keyboard and focus events around the unlock may have come while still locked.
+                Intent.ACTION_USER_PRESENT -> handler.post {
+                    imeDirty = true
+                    requestEvaluate()
+                }
+            }
+        }
     }
 
     /** Android calls it on the main thread, once per key whose value changed (null: all were cleared). */
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-        // PR 9: the overlay_mode, idle_release_minutes and trim_silence branches.
+        // A null key (every pref cleared) counts as each of these.
+        if (key == null || key == Prefs.OVERLAY_MODE.key) {
+            configureEvents()
+            requestEvaluate()
+        }
+        if (key == null || key == Prefs.IDLE_RELEASE_MINUTES.key) scheduleIdleRelease()
+        // A VAD that failed to load is tried again.
+        if (key == null || key == Prefs.TRIM_SILENCE.key) vadPool.retryLoad()
         // The keep-screen-on flag and the glow apply at once, mid-dictation too; D2's actions follow
         // the offered languages and the cleanup mode, and exist only while Idle.
         if (key == null || key in BUTTON_LOOK_KEYS) handler.post { if (!destroyed) overlay.render() }
@@ -195,7 +282,29 @@ class WhisperAccessibilityService :
         if (first) handler.post(postedSync)
     }
 
-    override fun onServiceConnected(): Unit = TODO("PR 9")
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+        // The service is on again: the notice that asked for it has done its job.
+        getSystemService(NotificationManager::class.java)?.cancel(UpdateNotice.NOTIFICATION_ID)
+        onRunningChanged?.invoke()
+        configureEvents()
+        overlay.attach()
+        val screenEvents = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        ContextCompat.registerReceiver(this, screenReceiver, screenEvents, ContextCompat.RECEIVER_NOT_EXPORTED)
+        prefs().registerOnSharedPreferenceChangeListener(prefsListener)
+        densityDpi = resources.configuration.densityDpi
+        val displays = getSystemService(DisplayManager::class.java)
+        displayRotation = displays.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: -1
+        displays.registerDisplayListener(displayListener, handler)
+        // Nothing else at start: with lazy load (the default) the first dictation loads the model.
+        val prefs = prefs()
+        if (prefs[Prefs.USE_LOCAL] && !prefs[Prefs.LAZY_MODEL_LOAD]) loadSelectedModelNow()
+    }
 
     /**
      * Android 13+ (flagInputMethodEditor): the system says when an editor starts and stops taking
@@ -221,7 +330,18 @@ class WhisperAccessibilityService :
         }
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?): Unit = TODO("PR 9")
+    /** Only the events [configureEvents] asked for arrive; each may change whether the button shows. */
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null || !prefs().overlayKeyboardOnly()) return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            val changes = event.windowChanges
+            val addedOrRemoved = AccessibilityEvent.WINDOWS_CHANGE_ADDED or AccessibilityEvent.WINDOWS_CHANGE_REMOVED
+            // A window moved or changed focus: the keyboard can't have come or gone.
+            if (changes != 0 && changes and addedOrRemoved == 0) return
+            imeDirty = true
+        }
+        requestEvaluate()
+    }
 
     /**
      * Subscribe only to the events the active mode and Android version require.
@@ -241,12 +361,28 @@ class WhisperAccessibilityService :
         imeDirty = true
     }
 
-    override fun onInterrupt(): Unit = TODO("PR 9")
+    /** Budgie gives no spoken or haptic feedback that Android could interrupt. */
+    override fun onInterrupt() = Unit
 
-    override fun onTrimMemory(level: Int): Unit = TODO("PR 9")
+    // --- Memory pressure ---
+    // Since Android 14 the system may send neither callback to a bound accessibility service;
+    // there the idle timer and the screen-off release are what free the models.
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (shouldTrimModels(level)) releaseForMemory("memory trim $level")
+    }
 
     @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
-    override fun onLowMemory(): Unit = TODO("PR 9")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        releaseForMemory("low memory")
+    }
+
+    @MainThread
+    private fun releaseForMemory(reason: String) {
+        handler.post { releaseIdleResources(reason) }
+    }
 
     /** Places or rebuilds the overlay and reads its colors again; calls super first. */
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -265,7 +401,50 @@ class WhisperAccessibilityService :
         handler.post { if (!destroyed) overlay.place(rotated = false) }
     }
 
-    override fun onDestroy(): Unit = TODO("PR 9")
+    override fun onDestroy() {
+        // Under the state lock: destroyed, a new session and Idle together (review §8.7).
+        state.destroy()?.cancel()
+        instance = null
+        onRunningChanged?.invoke()
+        translateTo = null
+        cleanupThisDictation = false
+        cancelIdleRelease()
+        // Also drops the watchdog and the recording timers.
+        handler.removeCallbacksAndMessages(null)
+        prefs().unregisterOnSharedPreferenceChangeListener(prefsListener)
+        try {
+            unregisterReceiver(screenReceiver)
+        } catch (_: IllegalArgumentException) {
+            // Never registered: the service didn't get as far as connecting.
+        }
+        getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
+        overlay.dismissArc()
+        overlay.detach()
+        // The reader thread releases the recorder; nothing is joined here.
+        releaseRecorder()?.live?.cancelLive()
+        inserter.close()
+        // Straight to the executor: submitModelTask refuses work once destroyed. Tasks still
+        // queued find the service destroyed and do nothing.
+        val freeNative = Runnable {
+            try {
+                try {
+                    models.unload()
+                } finally {
+                    vadPool.close()
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Cleanup after destroy failed", t)
+            }
+        }
+        try {
+            modelExecutor.execute(freeNative)
+        } catch (_: RejectedExecutionException) {
+            Log.w(TAG, "The model thread is gone; closing the VAD here")
+            vadPool.close()
+        }
+        modelExecutor.shutdown()
+        super.onDestroy()
+    }
 
     private var densityDpi = 0
 
@@ -287,18 +466,144 @@ class WhisperAccessibilityService :
         }
     }
 
+    /**
+     * Queues [task] on the model thread; false once destroyed or when the executor refuses it.
+     * An exception escaping a pool thread would end the process, so it is logged here.
+     */
     @AnyThread
-    private fun submitModelTask(task: () -> Unit): Boolean = TODO("PR 9")
+    private fun submitModelTask(task: () -> Unit): Boolean {
+        if (destroyed) return false
+        return try {
+            modelExecutor.execute {
+                try {
+                    task()
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Model task failed", t)
+                }
+            }
+            true
+        } catch (_: RejectedExecutionException) {
+            Log.w(TAG, "Model task refused: the model thread is shut down")
+            false
+        }
+    }
 
-    /** PR 6's public method (DownloadService on Done); PR 9 rebuilds it on [ModelHolder.loadNow]. */
+    /** The selected model, loaded now even if it failed before (DownloadService on Done, the service start). */
     @AnyThread
-    fun loadSelectedModelNow(): Unit = TODO("PR 9")
+    fun loadSelectedModelNow() = models.loadNow()
 
     @AnyThread
-    private fun syncModel(allowLoad: Boolean): Unit = TODO("PR 9")
+    private fun syncModel(allowLoad: Boolean) = models.sync(allowLoad)
 
+    /** A dictation needs the model: the load-if-missing is queued, and checked there. */
     @AnyThread
-    private fun ensureModelLoaded(): Unit = TODO("PR 9")
+    private fun ensureModelLoaded() {
+        cancelIdleRelease()
+        models.ensureLoaded()
+    }
+
+    /** The model folder the load would use (the selected one if installed, else the first), and its settings. */
+    @WorkerThread
+    private fun wantedLoadKey(): ModelLoadKey? {
+        val prefs = prefs()
+        val installed = LocalTranscriber.availableModels(this)
+        val folder = prefs[Prefs.MODEL_NAME].takeIf { it in installed } ?: installed.firstOrNull() ?: return null
+        return modelLoadKey(folder, prefs[Prefs.NUM_THREADS], cores(), prefs[Prefs.CPU_CLUSTER], prefs[Prefs.LANGUAGE])
+    }
+
+    /**
+     * Pinned while it loads: afterwards the native workers stay on the cluster. A failed load, an
+     * [Error] included, must not leave the model thread pinned.
+     */
+    @WorkerThread
+    private fun loadModel(key: ModelLoadKey): LocalTranscriber? {
+        CpuPin.prepareLoad(key.cluster)
+        var model: LocalTranscriber? = null
+        try {
+            model = LocalTranscriber.create(
+                File(LocalTranscriber.modelsDir(this), key.model), threadsForLoad(key.threads, key.cluster), key.language,
+            )
+        } finally {
+            if (model != null) CpuPin.afterLoad(key.cluster) else CpuPin.clear()
+        }
+        return model
+    }
+
+    /** The key's stored count, capped to the cluster's usable cores as they are at load time. */
+    @WorkerThread
+    private fun threadsForLoad(threads: Int, cluster: String): Int =
+        CpuClusters.cappedThreads(threads, cores(), CpuPin.maskFor(cluster)?.size)
+
+    @WorkerThread
+    private fun transcriptionThreads(): Int {
+        val prefs = prefs()
+        return CpuClusters.cappedThreads(prefs[Prefs.NUM_THREADS], cores(), CpuPin.maskFor(prefs[Prefs.CPU_CLUSTER])?.size)
+    }
+
+    private fun cores(): Int = Runtime.getRuntime().availableProcessors()
+
+    /**
+     * Frees the model and the VAD for [reason] now, after the dictation that holds them, or not
+     * at all ([releaseDecision]). The model thread checks again before it frees anything.
+     */
+    @MainThread
+    private fun releaseIdleResources(reason: String) {
+        when (releaseDecision(reason, destroyed, hasLoadedNative(), models.loading, dictation.holdsNative)) {
+            ReleaseDecision.NOTHING -> Unit
+            // A later reason replaces an earlier one.
+            ReleaseDecision.LATER -> releaseAfterDictation = reason
+            ReleaseDecision.NOW -> {
+                cancelIdleRelease()
+                // Queued behind any load, so a release asked for during a load frees what it brought.
+                submitModelTask {
+                    // A recording that started after this was queued keeps the models.
+                    if (destroyed || dictation.holdsNative) return@submitModelTask
+                    Log.i(TAG, "Releasing native models ($reason)")
+                    models.unload()
+                    vadPool.release()
+                }
+            }
+        }
+    }
+
+    /** Starts the idle countdown again, if something is loaded and no dictation holds it. */
+    @MainThread
+    private fun scheduleIdleRelease() {
+        cancelIdleRelease()
+        val delayMs = idleReleaseDelayMs(prefs()[Prefs.IDLE_RELEASE_MINUTES], hasLoadedNative(), dictation.holdsNative) ?: return
+        scheduleIdleAlarm(delayMs)
+    }
+
+    /**
+     * Inexact and on elapsed time: sleep counts, and the phone isn't woken from Doze for this; the
+     * release runs when it next wakes.
+     */
+    @MainThread
+    private fun scheduleIdleAlarm(delayMs: Long) {
+        val alarms = getSystemService(AlarmManager::class.java)
+        if (alarms == null) {
+            handler.postDelayed(idleRelease, delayMs)
+            return
+        }
+        synchronized(idleAlarmLock) {
+            alarms.set(
+                AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + delayMs,
+                "Budgie:idleRelease", idleAlarmListener, handler,
+            )
+            idleAlarmSet = true
+        }
+    }
+
+    /** Runs on every state change and load, so it calls [AlarmManager] only while an alarm is set. */
+    @AnyThread
+    private fun cancelIdleRelease() {
+        handler.removeCallbacks(idleRelease)
+        synchronized(idleAlarmLock) {
+            if (!idleAlarmSet) return
+            idleAlarmSet = false
+            getSystemService(AlarmManager::class.java)?.cancel(idleAlarmListener)
+        }
+    }
 
     private fun isInteractive(): Boolean = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
 
@@ -375,8 +680,14 @@ class WhisperAccessibilityService :
 
     private fun isLocked() = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
 
+    /** Whether a keyboard window is on screen; needs flagRetrieveInteractiveWindows. */
     @MainThread
-    private fun queryImeVisible(): Boolean = TODO("PR 9")
+    private fun queryImeVisible(): Boolean = try {
+        windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+    } catch (e: Exception) {
+        Log.w(TAG, "Couldn't read the windows: ${e.javaClass.simpleName}")
+        false
+    }
 
     /** Messages go through the overlay; any thread. */
     @AnyThread
@@ -393,8 +704,76 @@ class WhisperAccessibilityService :
         } else handler.post(action)
     }
 
+    // --- State machine ---
+
+    /**
+     * Moves to [next] on the main thread if it is a real transition for [sessionId] (null: any
+     * session). [onEnter] (the message that goes with it) runs only when the transition happened.
+     */
     @AnyThread
-    private fun enter(next: Dictation, sessionId: Long? = null, onEnter: () -> Unit = {}): Unit = TODO("PR 9")
+    private fun enter(next: Dictation, sessionId: Long? = null, onEnter: () -> Unit = {}) {
+        runOnMain {
+            val written = state.enter(next, sessionId) ?: return@runOnMain
+            onEnter()
+            val effects = transitionEffects(written)
+            if (effects.stopRecordingTimers) {
+                handler.removeCallbacks(recordingWarning)
+                handler.removeCallbacks(recordingLimit)
+            }
+            if (effects.endNetworkStep) clearWatchdog()
+            // The arc belongs to a recording; one that ended by itself takes its arc along.
+            if (written !is Dictation.Recording) overlay.dismissArc()
+            showStateOnButton()
+            if (effects.dictationEnded) {
+                val waited = releaseAfterDictation
+                releaseAfterDictation = null
+                val reason = releaseAtEnd(waited, screenOn = isInteractive())
+                if (reason != null) releaseIdleResources(reason) else scheduleIdleRelease()
+            } else {
+                cancelIdleRelease()
+            }
+        }
+    }
+
+    /** Applies an ending from [DictationFlow]: its state, and its message if there is one. */
+    @AnyThread
+    private fun conclude(outcome: Outcome, sessionId: Long?) {
+        enter(outcome.next, sessionId) { outcome.message?.let { showFeedback(it, outcome.durationMs) } }
+    }
+
+    // --- Network steps and the watchdog ---
+
+    /** Main thread only: the pending watchdog of the current network step. */
+    private var watchdog: Runnable? = null
+
+    @MainThread
+    private fun clearWatchdog() {
+        watchdog?.let(handler::removeCallbacks)
+        watchdog = null
+    }
+
+    /**
+     * Starts a network step of [sessionId]: its requests go through the returned handle, so a stop
+     * can cancel them. With a deadline, a watchdog stops waiting past it plus a margin, in case a
+     * reply is lost; a stale step sends nothing and leaves the newer dictation's watchdog alone.
+     */
+    @AnyThread
+    private fun startNetworkStep(sessionId: Long, deadlineMs: Long?): Http.CallHandle {
+        val handle = Http.CallHandle()
+        if (!state.attachCall(sessionId, handle)) handle.cancel()
+        runOnMain {
+            if (!isSessionActive(sessionId)) return@runOnMain
+            clearWatchdog()
+            val delayMs = DictationFlow.watchdogDelayMs(deadlineMs) ?: return@runOnMain
+            val guard = Runnable {
+                watchdog = null
+                if (isSessionActive(sessionId) && dictation is Dictation.Transcribing) stopWaiting("No reply from the server")
+            }
+            watchdog = guard
+            handler.postDelayed(guard, delayMs)
+        }
+        return handle
+    }
 
     // --- Taps, holds and the arc (docs/specs/05-button-and-arc.md) ---
 
@@ -938,13 +1317,210 @@ class WhisperAccessibilityService :
         }
     }
 
+    /** A tap in Retry: the kept recording or transcript goes through again, into the field tapped now. */
     @MainThread
-    private fun retry(): Unit = TODO("PR 9")
+    private fun retry() {
+        val kept = (dictation as? Dictation.Retry)?.payload
+        if (kept == null) {
+            enter(Dictation.Idle)
+            return
+        }
+        val sessionId = advanceSession()
+        captureTarget()
+        // The payload stays on the state: a hold or the watchdog during the retry keeps it.
+        enter(Dictation.Transcribing(sessionId, kept), sessionId)
+        showFeedback("Retrying…", 1200)
+        when (kept) {
+            // With a language still picked it translates again; otherwise it is cleaned up again.
+            is RetryPayload.Text -> handleTranscriptionResult(kept.text, TranscriptSource.KEPT_TEXT, sessionId)
+            // Untrimmed: if the VAD heard no speech, the user wants the raw audio tried.
+            is RetryPayload.Audio -> worker(kept.pcm, sessionId) { transcribe(kept.pcm, trim = false, sessionId = sessionId) }
+        }
+    }
 
+    /**
+     * Runs [block] on a new `Budgie:transcribe` thread. Whatever escapes it offers a retry of [pcm]
+     * instead of leaving the button in Transcribing.
+     */
+    @AnyThread
+    private fun worker(pcm: ByteArray, sessionId: Long, @WorkerThread block: () -> Unit) {
+        val onFailure = { t: Throwable ->
+            Log.e(TAG, "Transcription worker failed", t)
+            fail(pcm, "Something went wrong (${t.javaClass.simpleName})", sessionId)
+        }
+        try {
+            thread(name = "Budgie:transcribe") {
+                try {
+                    block()
+                } catch (t: Throwable) {
+                    onFailure(t)
+                }
+            }
+        } catch (t: Throwable) {
+            // No memory for another thread.
+            onFailure(t)
+        }
+    }
+
+    /**
+     * The recording on its way to text: cloud as recorded, normalized or prepared, Whisper
+     * translation, or local. [pcm] is what a failure keeps, never a trimmed or normalized copy.
+     */
     @WorkerThread
-    private fun transcribe(pcm: ByteArray, trim: Boolean, sessionId: Long): Unit = TODO("PR 9")
+    private fun transcribe(pcm: ByteArray, trim: Boolean, sessionId: Long) {
+        if (!isSessionActive(sessionId)) return
+        val prefs = prefs()
+        val normalize = prefs[Prefs.CLEAN_AUDIO]
+        val route = DictationFlow.route(trim, whisperTranslates(), prefs[Prefs.USE_LOCAL], normalize)
+        if (route == Route.CLOUD_AS_RECORDED) return transcribeApi(pcm, pcm, sessionId)
+        if (route == Route.CLOUD_NORMALIZED) {
+            // PCM to PCM: no float round trip for an upload that isn't trimmed.
+            val level = pcm.copyOf()
+            val gain = Audio.normalizePcm(level)
+            Log.i(TAG, "Normalized level: gain %.1f dB".format(20 * log10(gain)))
+            return transcribeApi(pcm, level, sessionId)
+        }
+        val samples = prepareSamples(pcm, trim, normalize) ?: return fail(pcm, DictationFlow.NO_SPEECH, sessionId)
+        // Trimming can take a moment.
+        if (!isSessionActive(sessionId)) return
+        when (route) {
+            Route.CLOUD_PREPARED -> transcribeApi(pcm, Audio.floatsToPcm(samples), sessionId)
+            Route.WHISPER_TRANSLATION -> {
+                showFeedback("Translating with Whisper…", 1500)
+                submitModelTask { translateWithWhisper(pcm, samples, sessionId) }
+            }
+            else -> transcribeOnPhone(pcm, samples, sessionId)
+        }
+    }
 
-    private inline fun <T> pinnedDecode(decode: () -> T): T = TODO("PR 9")
+    /** Local mode never falls back to the cloud: a missing model is reported, a loading one waited for. */
+    @WorkerThread
+    private fun transcribeOnPhone(pcm: ByteArray, samples: FloatArray, sessionId: Long) {
+        val modelAhead = models.loaded || models.loading
+        if (!modelAhead && LocalTranscriber.availableModels(this).isEmpty()) {
+            // A retry can't succeed without a model, so the recording isn't kept.
+            fail(null, "No local model. Download one in the Budgie app.", sessionId)
+            return
+        }
+        ensureModelLoaded()
+        if (!models.loaded && isSessionActive(sessionId)) showFeedback("Loading model…", 1500)
+        // Queued behind the load: it runs as soon as the model is ready.
+        submitModelTask { transcribeLocal(pcm, samples, sessionId) }
+    }
+
+    /** Model thread. The result is reported once the holder's lock is released. */
+    @WorkerThread
+    private fun transcribeLocal(pcm: ByteArray, samples: FloatArray, sessionId: Long) {
+        if (!isSessionActive(sessionId)) return
+        val text = try {
+            decodeWithLoadedModel(samples)
+        } catch (t: Throwable) {
+            // Out of memory too, from a long recording with a large model: it has its own message.
+            Log.e(TAG, "Local transcription failed", t)
+            fail(pcm, ErrorMessages.local(t), sessionId)
+            return
+        }
+        if (text == null) fail(pcm, "Couldn't load the local model", sessionId)
+        else handleTranscriptionResult(text, TranscriptSource.RECOGNIZED, sessionId)
+    }
+
+    /**
+     * Model thread: the recording translated into English by a multilingual Whisper. Never two
+     * models in memory: when the loaded model can't translate, it is freed, a Whisper is loaded for
+     * this dictation only, and the selected model is queued to load again after the insert.
+     */
+    @WorkerThread
+    private fun translateWithWhisper(pcm: ByteArray, samples: FloatArray, sessionId: Long) {
+        if (!isSessionActive(sessionId)) return
+        var swapped = false
+        try {
+            val loadedTranslates = models.use { model ->
+                model?.takeIf { it.canTranslateToEnglish }?.let {
+                    pinnedDecode { it.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true) }
+                }
+            }
+            val text = loadedTranslates ?: run {
+                val whisper = LocalTranscriber.whisperTranslators(this).firstOrNull()
+                if (whisper == null) {
+                    fail(pcm, "No Whisper model for offline translation", sessionId)
+                    return
+                }
+                swapped = true
+                models.unload()
+                if (!isSessionActive(sessionId)) return
+                translateWithTemporaryWhisper(whisper, samples) ?: run {
+                    fail(pcm, "Couldn't load Whisper for translation", sessionId)
+                    return
+                }
+            }
+            handleTranscriptionResult(text, TranscriptSource.WHISPER_TRANSLATION, sessionId)
+        } catch (t: Throwable) {
+            Log.e(TAG, "Whisper translation failed", t)
+            fail(pcm, ErrorMessages.local(t), sessionId)
+        } finally {
+            // Queued after this task, so the text goes in before the selected model loads again.
+            if (swapped) ensureModelLoaded()
+        }
+    }
+
+    /**
+     * Model thread: loads [folder] for one translation and frees it after. Only this task holds it,
+     * and model-thread tasks are serialized, so it needs no lock. Null when it can't be loaded.
+     */
+    @WorkerThread
+    private fun translateWithTemporaryWhisper(folder: String, samples: FloatArray): String? {
+        val cluster = prefs()[Prefs.CPU_CLUSTER]
+        CpuPin.prepareLoad(cluster)
+        val whisper = try {
+            LocalTranscriber.create(File(LocalTranscriber.modelsDir(this), folder), transcriptionThreads(), prefs()[Prefs.LANGUAGE])
+        } catch (t: Throwable) {
+            // create catches only exceptions: an Error must not leave the thread pinned.
+            CpuPin.clear()
+            throw t
+        }
+        if (whisper == null) {
+            CpuPin.clear()
+            return null
+        }
+        try {
+            CpuPin.afterLoad(cluster)
+            CpuPin.beforeDecode(cluster)
+            return whisper.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true)
+        } finally {
+            whisper.release()
+            CpuPin.clear()
+        }
+    }
+
+    /** The decode on the cluster's cores; the model thread is unpinned after it, whatever happens. */
+    private inline fun <T> pinnedDecode(decode: () -> T): T {
+        CpuPin.beforeDecode(prefs()[Prefs.CPU_CLUSTER])
+        try {
+            return decode()
+        } finally {
+            CpuPin.afterDecode()
+        }
+    }
+
+    /** Worker: [upload] (the recording as sent) to the cloud provider; a failure keeps [pcm]. */
+    @WorkerThread
+    private fun transcribeApi(pcm: ByteArray, upload: ByteArray, sessionId: Long) {
+        val prefs = prefs()
+        val target = prefs.transcriptionTarget()
+        target.missingSetup?.let { missing ->
+            fail(pcm, "Set the $missing in Budgie", sessionId)
+            return
+        }
+        // Custom servers too: their transcription keeps its deadline and the watchdog.
+        val handle = startNetworkStep(sessionId, TranscriberClient.callTimeoutForPcm(upload.size))
+        TranscriberClient.transcribe(upload, target, prefs[Prefs.LANGUAGE], handle) { result ->
+            if (!isSessionActive(sessionId)) return@transcribe
+            when (val outcome = DictationFlow.afterCloudTranscription(result)) {
+                is CloudOutcome.Transcript -> handleTranscriptionResult(outcome.text, TranscriptSource.RECOGNIZED, sessionId)
+                is CloudOutcome.Failed -> fail(pcm, outcome.message, sessionId)
+            }
+        }
+    }
 
     /** The recording as the model or the upload gets it: trimmed, then normalized. Null: no speech. */
     @WorkerThread
@@ -980,8 +1556,15 @@ class WhisperAccessibilityService :
         }
     }
 
+    /** English picked on the arc without a cleanup provider, and a multilingual Whisper installed. */
     @AnyThread
-    private fun whisperTranslates(): Boolean = TODO("PR 9")
+    private fun whisperTranslates(): Boolean {
+        val language = translateTo ?: return false
+        val aiConfigured = prefs().postProcessingTarget().isConfigured
+        // With a provider the answer is AI whatever is installed: no need to look at the folders.
+        val whisperInstalled = !aiConfigured && LocalTranscriber.whisperTranslators(this).isNotEmpty()
+        return Translation.method(language, aiConfigured, whisperInstalled) == Translation.Method.WHISPER
+    }
 
     /**
      * [samples] without their silence, or null when there is no speech. Without a VAD (its load
@@ -1003,20 +1586,118 @@ class WhisperAccessibilityService :
         }
     }
 
+    // --- Results and endings (DictationFlow.kt) ---
+
+    /** The recording ([pcm]) is kept for a retry; without one the dictation ends. */
     @AnyThread
-    private fun fail(pcm: ByteArray?, message: String, sessionId: Long): Unit = TODO("PR 9")
+    private fun fail(pcm: ByteArray?, message: String, sessionId: Long) {
+        conclude(DictationFlow.failed(pcm, message), sessionId)
+    }
+
+    /** Nothing is inserted; the transcript is kept, and a tap repeats only the translation or cleanup. */
+    @AnyThread
+    private fun failPostProcessing(text: String, message: String, sessionId: Long) {
+        conclude(DictationFlow.keptText(text, message), sessionId)
+    }
 
     @AnyThread
-    private fun finish(message: String? = null, sessionId: Long): Unit = TODO("PR 9")
+    private fun finish(message: String? = null, sessionId: Long) {
+        conclude(DictationFlow.finished(message), sessionId)
+    }
+
+    /**
+     * A transcript of this session, from any thread (worker, model thread, OkHttp, or main for a
+     * retried text): inserted, translated, cleaned up or kept, as [DictationFlow.afterTranscript] says.
+     */
+    @AnyThread
+    private fun handleTranscriptionResult(raw: String?, source: TranscriptSource, sessionId: Long) {
+        if (!isSessionActive(sessionId)) return
+        val words = vocabulary()
+        val aiConfigured = prefs().postProcessingTarget().isConfigured
+        follow(DictationFlow.afterTranscript(raw, source, translateTo, cleanupThisDictation, aiConfigured, words), words, sessionId)
+    }
 
     @AnyThread
-    private fun handleTranscriptionResult(raw: String?, source: TranscriptSource, sessionId: Long): Unit = TODO("PR 9")
+    private fun follow(step: TextStep, words: Vocabulary, sessionId: Long) {
+        when (step) {
+            is TextStep.Finish -> finish(step.message, sessionId)
+            is TextStep.Insert -> deliver(step.text, sessionId, step.feedback)
+            is TextStep.KeepText -> failPostProcessing(step.text, step.message, sessionId)
+            is TextStep.Translate -> translate(step.text, step.language, words, sessionId)
+            is TextStep.CleanUp -> askModel(step.text, currentCleanupPrompt(words), words, sessionId) { reply ->
+                DictationFlow.afterCleanup(step.text, reply, words)
+            }
+        }
+    }
 
+    @AnyThread
+    private fun translate(text: String, language: String, words: Vocabulary, sessionId: Long) {
+        val prompt = Translation.prompt(currentCleanupPrompt(words), prefs()[Prefs.LANGUAGE], language)
+        askModel(text, prompt, words, sessionId) { reply -> DictationFlow.afterTranslation(text, reply) }
+    }
+
+    /**
+     * The model step of a cleanup or a translation: from here on a stop or the watchdog keeps
+     * [text], not the recording. [read] turns the reply into an insert or a kept text.
+     */
+    @AnyThread
+    private fun askModel(
+        text: String, prompt: String, words: Vocabulary, sessionId: Long, read: (PostProcessor.Result) -> TextStep,
+    ) {
+        startPolishing(sessionId)
+        setPending(sessionId, RetryPayload.Text(text))
+        val prefs = prefs()
+        val target = prefs.postProcessingTarget()
+        val thinking = prefs.geminiThinkingLevel()
+        val handle = startNetworkStep(sessionId, cleanupDeadline(target, text, thinking))
+        PostProcessor.process(text, prompt, target, handle, thinking) { reply ->
+            if (isSessionActive(sessionId)) follow(read(reply), words, sessionId)
+        }
+    }
+
+    /** The budgie stops pecking and preens: the text went to the cleanup or translation model. */
+    @AnyThread
+    private fun startPolishing(sessionId: Long) {
+        runOnMain {
+            val now = dictation as? Dictation.Transcribing ?: return@runOnMain
+            if (now.sessionId == sessionId) enter(now.copy(isPolishing = true), sessionId)
+        }
+    }
+
+    /** Every request the step may send; none on a custom server (it may be a slow model on the user's computer). */
+    private fun cleanupDeadline(target: CloudTarget, text: String, thinking: String?): Long? =
+        PostProcessor.cleanupCallTimeoutMs(target, text, thinking)
+
+    /** The selected prompt, then the vocabulary's spelling hint. Used for cleanup and, inside the translate prompt, for translation. */
+    private fun currentCleanupPrompt(words: Vocabulary = vocabulary()): String {
+        val prompt = CleanupPrompts.selectedText(prefs())
+        val hint = words.promptHint() ?: return prompt
+        return prompt + "\n\n" + hint
+    }
+
+    /** Parsed once per change of the pref (the parse is cached by the raw text). */
+    private fun vocabulary(): Vocabulary = Vocabulary.parse(prefs()[Prefs.VOCABULARY])
+
+    /**
+     * A hold while transcribing, or the watchdog: the requests are cancelled, and the recording,
+     * or the transcript once a cleanup or translation started, is kept for a retry. Results of the
+     * abandoned session that arrive later are dropped.
+     */
     @MainThread
-    private fun stopWaiting(message: String): Unit = TODO("PR 9")
+    private fun stopWaiting(message: String) {
+        val abandoned = state.abandonTranscribing() ?: return
+        abandoned.call?.cancel()
+        // No session: it has already moved on, and the transition is legal from Transcribing.
+        conclude(DictationFlow.stoppedWaiting(abandoned.payload, message), null)
+    }
 
+    /** A hold while inserting frees the button from an app that doesn't answer; the insert may still land. */
     @MainThread
-    private fun stopInserting(): Unit = TODO("PR 9")
+    private fun stopInserting() {
+        if (destroyed || dictation !is Dictation.Inserting) return
+        advanceSession()
+        enter(Dictation.Idle) { showFeedback("Stopped waiting for the app", 3000) }
+    }
 
     // --- Where the text goes (docs/specs/01-text-insertion.md) ---
 
@@ -1076,7 +1757,7 @@ class WhisperAccessibilityService :
         message?.let { showFeedback(it, durationMs) }
     }
 
-    private fun prefs(): SharedPreferences = Prefs.of(this) // PR 9
+    private fun prefs(): SharedPreferences = Prefs.of(this)
 }
 
 /** Keep a retry payload that [setPending] stored after [next] was built. */
@@ -1104,4 +1785,14 @@ internal fun shouldTrimModels(level: Int): Boolean =
         level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
 
 /** Whether [setting] (ENABLED_ACCESSIBILITY_SERVICES: "pkg/cls:pkg/.Cls:…") lists this component. */
-internal fun isListed(setting: String?, packageName: String, className: String): Boolean = TODO("PR 9")
+internal fun isListed(setting: String?, packageName: String, className: String): Boolean {
+    if (setting.isNullOrEmpty()) return false
+    return setting.split(':').any { entry ->
+        val slash = entry.indexOf('/')
+        if (slash <= 0 || slash == entry.lastIndex) return@any false
+        val pkg = entry.substring(0, slash)
+        val cls = entry.substring(slash + 1)
+        // The short form names the class relative to the entry's own package.
+        pkg == packageName && (if (cls.startsWith('.')) pkg + cls else cls) == className
+    }
+}

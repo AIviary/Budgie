@@ -19,6 +19,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # No line of code from the projects Budgie forked from may come back (docs/rewrite-plan.md).
+  # Its own job, beside the build: it needs the full history but none of the submodules, and
+  # reports within a minute.
+  inherited-lines:
+    runs-on: ubuntu-latest
+    # The check takes seconds; stop a hung one early.
+    timeout-minutes: 5
+    steps:
+      # Blame needs the whole history (the script stops on a shallow clone). No submodules: their
+      # full histories are large, and the check reads only app/. On a pull request this is
+      # GitHub's merge of the PR into its base branch, whose history holds the PR's own commits.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # Fails on any inherited line in the app code and tests that isn't allowlisted. The
+      # allowlist (scripts/inherited_allowlist.txt) holds only lines kept for compatibility.
+      # Standard library only: the runner's Python 3 is enough.
+      - run: python3 scripts/inherited_lines.py --check
+
   build:
     runs-on: ubuntu-latest
     # Stop a hung job after 20 minutes. Successful jobs finish in about 8 minutes (the native

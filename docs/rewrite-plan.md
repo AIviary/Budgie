@@ -304,6 +304,8 @@ The PR replaces the whole text-insertion section of the service, `InsertText.kt`
 
 ### PR 9 — Remaining service code, last tests, final check
 
+- **Status: done** ([docs/specs/09-service-and-final-check.md](specs/09-service-and-final-check.md)). The service's state, results and model lifecycle moved into `DictationState.kt`, `DictationFlow.kt` and `ModelHolder.kt`; `--check` reports zero, and CI's `inherited-lines` job runs it on every pull request and push to `main`.
+- **Merging (D2 of that description):** every rewrite PR is merged with a merge commit (or rebased), never squashed, first into the `beta` branch and then `beta` into `main` with a merge commit. Each unit was deleted in one commit and written again in a later one, so `git blame` gives the new lines to Budgie even where they read like the old ones; a squash would compare old and new directly and hand those lines back to the old commits.
 - **Inherited code:**
   - the rest of the service: `onServiceConnected`, `onDestroy`, `isEnabled`, `setPending`, `handleTranscriptionResult`, `transcribe`/`transcribeApi`/`translate`/`translateWithWhisper`/`fail`, `unloadModel`, `queueLoad`, `loadSelectedModel` and `onReceive` (`screenLayout` went to PR 5, which owns the overlay: see docs/specs/05-button-and-arc.md);
   - `WavWriter.putShort`, `Http`, `Vocabulary.kt` (see "Code from other forks"), and any test file not yet rewritten;

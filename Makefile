@@ -57,7 +57,23 @@ $(SHERPA_LINUX_JNI):
 	mv build/linux-jni.tmp/$(SHERPA_LINUX_NAME) build/$(SHERPA_LINUX_NAME)
 	rmdir build/linux-jni.tmp
 
-# PR 9: Termux install target
+## Build, copy the APK to a phone running Termux (sshd) and open it there: Android then asks to
+## install it. Run termux-setup-storage on the phone once. PHONE_HOST has no default.
+-include .env
+SSH_PORT ?= 8022
+
+# Checked before anything is built.
+ifneq ($(filter install,$(MAKECMDGOALS)),)
+ifeq ($(strip $(PHONE_HOST)),)
+$(error Set PHONE_HOST in .env (see .env.example), or run make install PHONE_HOST=<host>)
+endif
+endif
+
+install: build
+	@# A relative remote path starts in the Termux home, where storage/ links to the shared storage.
+	scp -P $(SSH_PORT) $(APK) $(PHONE_HOST):storage/downloads/budgie.apk
+	ssh -p $(SSH_PORT) $(PHONE_HOST) "termux-open ~/storage/downloads/budgie.apk"
+	@echo "Sent to $(PHONE_HOST): confirm the install on the phone."
 
 adb-install: build
 	$(ADB) install -r $(APK)

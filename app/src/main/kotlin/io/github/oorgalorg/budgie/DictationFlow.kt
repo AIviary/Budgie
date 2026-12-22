@@ -32,6 +32,19 @@ internal object DictationFlow {
     const val RETRY_HINT = "\nTap to retry, ✕ to discard"
     const val WATCHDOG_MARGIN_MS = 15_000L
 
+    const val NO_SPEECH = "No speech detected"
+    const val TRANSLATION_NEEDS_PROVIDER = "Translation needs an AI cleanup provider (API key)"
+    const val CLEANUP_NOT_SET_UP = "AI cleanup is not set up (provider or API key). Raw text inserted."
+
+    private const val WITH_PAYLOAD_MS = 5000L
+    private const val WITHOUT_PAYLOAD_MS = 4000L
+    private const val KEPT_TEXT_MS = 6000L
+    private const val FINISHED_MS = 2000L
+
+    /**
+     * The step for a transcript. The text is passed on as the vocabulary left it, never trimmed;
+     * a picked language always translates (or keeps the text), and never inserts it untranslated.
+     */
     fun afterTranscript(
         raw: String?,
         source: TranscriptSource,
@@ -39,24 +52,68 @@ internal object DictationFlow {
         cleanUp: Boolean,
         aiConfigured: Boolean,
         vocabulary: Vocabulary,
-    ): TextStep = TODO("PR 9")
+    ): TextStep {
+        if (raw.isNullOrBlank()) return TextStep.Finish(NO_SPEECH)
+        // A translation is in another language, and a kept text was fixed before it was kept.
+        val text = if (source == TranscriptSource.RECOGNIZED) vocabulary.apply(raw) else raw
+        val whisperTranslated = source == TranscriptSource.WHISPER_TRANSLATION
+        val language = translateTo.takeUnless { whisperTranslated }
+        return when {
+            language != null ->
+                if (aiConfigured) TextStep.Translate(text, language) else TextStep.KeepText(text, TRANSLATION_NEEDS_PROVIDER)
+            !cleanUp || whisperTranslated -> TextStep.Insert(text)
+            !aiConfigured -> TextStep.Insert(text, CLEANUP_NOT_SET_UP)
+            else -> TextStep.CleanUp(text)
+        }
+    }
 
-    fun afterCleanup(sent: String, reply: PostProcessor.Result, vocabulary: Vocabulary): TextStep.Insert = TODO("PR 9")
+    /** A failed cleanup never costs the text: [sent] goes in with the reason. */
+    fun afterCleanup(sent: String, reply: PostProcessor.Result, vocabulary: Vocabulary): TextStep.Insert {
+        val cleaned = reply.text
+        // The model may still respell a term: the list wins.
+        if (!cleaned.isNullOrBlank()) return TextStep.Insert(vocabulary.apply(cleaned))
+        val reason = ErrorMessages.cloud(reply.error, reply.statusCode)
+        return TextStep.Insert(sent, "AI cleanup failed ($reason). Raw text inserted.")
+    }
 
     /** [TextStep.Insert] or [TextStep.KeepText]. */
-    fun afterTranslation(sent: String, reply: PostProcessor.Result): TextStep = TODO("PR 9")
+    fun afterTranslation(sent: String, reply: PostProcessor.Result): TextStep {
+        val translated = reply.text
+        if (!translated.isNullOrBlank()) return TextStep.Insert(translated)
+        return TextStep.KeepText(sent, "Translation failed: ${ErrorMessages.cloud(reply.error, reply.statusCode)}")
+    }
 
-    fun afterCloudTranscription(result: TranscriberClient.Result): CloudOutcome = TODO("PR 9")
+    fun afterCloudTranscription(result: TranscriberClient.Result): CloudOutcome {
+        val heard = result.text
+        return when {
+            !heard.isNullOrBlank() -> CloudOutcome.Transcript(heard)
+            result.error == null -> CloudOutcome.Transcript(null)
+            else -> CloudOutcome.Failed(ErrorMessages.cloud(result.error, result.statusCode))
+        }
+    }
 
-    fun route(trim: Boolean, whisperTranslates: Boolean, useLocal: Boolean, normalize: Boolean): Route = TODO("PR 9")
+    fun route(trim: Boolean, whisperTranslates: Boolean, useLocal: Boolean, normalize: Boolean): Route = when {
+        whisperTranslates -> Route.WHISPER_TRANSLATION
+        useLocal -> Route.LOCAL
+        trim -> Route.CLOUD_PREPARED
+        normalize -> Route.CLOUD_NORMALIZED
+        else -> Route.CLOUD_AS_RECORDED
+    }
 
-    fun failed(pcm: ByteArray?, message: String): Outcome = TODO("PR 9")
+    /** With a recording, it is kept for a retry; without one (no model installed) the dictation ends. */
+    fun failed(pcm: ByteArray?, message: String): Outcome =
+        if (pcm != null) Outcome(Dictation.Retry(RetryPayload.Audio(pcm)), message + RETRY_HINT, WITH_PAYLOAD_MS)
+        else Outcome(Dictation.Idle, message, WITHOUT_PAYLOAD_MS)
 
-    fun keptText(text: String, message: String): Outcome = TODO("PR 9")
+    fun keptText(text: String, message: String): Outcome =
+        Outcome(Dictation.Retry(RetryPayload.Text(text)), message + RETRY_HINT, KEPT_TEXT_MS)
 
-    fun finished(message: String?): Outcome = TODO("PR 9")
+    fun finished(message: String?): Outcome = Outcome(Dictation.Idle, message, FINISHED_MS)
 
-    fun stoppedWaiting(payload: RetryPayload?, message: String): Outcome = TODO("PR 9")
+    fun stoppedWaiting(payload: RetryPayload?, message: String): Outcome =
+        if (payload != null) Outcome(Dictation.Retry(payload), message + RETRY_HINT, WITH_PAYLOAD_MS)
+        else Outcome(Dictation.Idle, message, WITHOUT_PAYLOAD_MS)
 
-    fun watchdogDelayMs(deadlineMs: Long?): Long? = TODO("PR 9")
+    /** The watchdog is the backstop past the requests' own deadline; none without a deadline. */
+    fun watchdogDelayMs(deadlineMs: Long?): Long? = deadlineMs?.let { it + WATCHDOG_MARGIN_MS }
 }
