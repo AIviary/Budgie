@@ -22,6 +22,8 @@ In cloud mode, recorded audio is sent directly from the device to the transcript
 
 Gemini transcription uses the Interactions API. A short recording goes in that request. A recording whose request would pass 20 MB is uploaded first with the Gemini Files API. Google stores an uploaded file for up to 48 hours. Budgie asks Google to delete the file after the transcript returns.
 
+Budgie sends no user name or password from a custom server address: an address that contains them is refused, and one saved that way by an earlier version keeps only the address. The custom server's API key is sent only to that server. When you change the address to another host, Budgie asks whether to remove the saved key before the new address is saved.
+
 On Android 17, a custom server on your home network needs the local-network permission. Budgie asks for it when you save that address. Without it, the server cannot be reached.
 
 When you open the model picker, the app loads the list of available models from the provider. For OpenAI and a custom server this request includes your API key. No audio or text is sent.

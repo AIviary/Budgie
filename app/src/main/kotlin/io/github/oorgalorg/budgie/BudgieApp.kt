@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
 import android.view.ContextThemeWrapper
+import androidx.core.content.edit
 import io.github.oorgalorg.budgie.Prefs.seedInstallThreads
 import com.google.android.material.R as MR
 import com.google.android.material.color.DynamicColors
@@ -19,6 +20,11 @@ class BudgieApp : Application() {
         val prefs = Prefs.of(this)
         prefs.seedInstallThreads()
         CleanupPrompts.migratePrefs(prefs)
+        // A custom address saved with a user name and password keeps only the address: those were
+        // never sent, and now they leave the prefs and the next backup too.
+        migrateCustomAddress(prefs.getString(CUSTOM_BASE_URL_PREF, null))?.let { address ->
+            prefs.edit { putString(CUSTOM_BASE_URL_PREF, address) }
+        }
         // Ask for a backup once per start too, so an install that never changes a setting after
         // the update still gets one. Android skips the upload when nothing changed.
         prefs.registerOnSharedPreferenceChangeListener(backupListener)

@@ -401,9 +401,13 @@ abstract class SettingsScreen : AppCompatActivity() {
         return row
     }
 
-    /** A row whose subtitle shows the current choice; tapping it offers [options] (pref value to label). */
+    /**
+     * A row whose subtitle shows the current choice; tapping it offers [options] (pref value to
+     * label). A current value that isn't among them shows [unset] and leaves nothing checked.
+     */
     protected fun <T> choiceRow(
-        title: String, options: List<Pair<T, String>>, icon: Int? = null, current: () -> T, onPick: (T) -> Unit
+        title: String, options: List<Pair<T, String>>, icon: Int? = null, current: () -> T, unset: String = "",
+        onPick: (T) -> Unit,
     ): LinearLayout {
         val row = settingsRow(title, "", icon = icon) {
             val value = current()
@@ -421,21 +425,26 @@ abstract class SettingsScreen : AppCompatActivity() {
         val sub = row.subtitle()
         onRefresh {
             val value = current()
-            sub.text = options.firstOrNull { it.first == value }?.second.orEmpty()
+            sub.text = options.firstOrNull { it.first == value }?.second ?: unset
             sub.visibility = View.VISIBLE
         }
         return row
     }
 
-    /** A row that picks the provider of [task] and stores it in that task's provider pref. */
+    /**
+     * A row that picks the provider of [task] and stores it in that task's provider pref. A stored
+     * provider the task doesn't know (one restored from a newer version) shows "Not set".
+     */
     protected fun providerRow(task: CloudTask, title: String) =
-        choiceRow(
+        choiceRow<CloudProvider?>(
             title,
             task.providers.map { it to it.label },
             R.drawable.ic_sym_dns,
             current = { prefs().cloudTarget(task).provider },
+            unset = NOT_SET,
             onPick = { picked ->
-                forgettingStaleThinkingLevel(task) { prefs().edit { putString(task.providerPref, picked.prefValue) } }
+                val value = picked?.prefValue ?: return@choiceRow
+                forgettingStaleThinkingLevel(task) { prefs().edit { putString(task.providerPref, value) } }
             },
         )
 
@@ -457,7 +466,11 @@ abstract class SettingsScreen : AppCompatActivity() {
     protected fun modelRow(task: CloudTask, title: String) =
         settingsRow(title, "", icon = R.drawable.ic_sym_memory) { pickModel(task, title) }.also { row ->
             val sub = row.subtitle()
-            onRefresh { sub.visibility = View.VISIBLE; sub.text = prefs().cloudTarget(task).model }
+            onRefresh {
+                val target = prefs().cloudTarget(task)
+                sub.visibility = View.VISIBLE
+                sub.text = if (target.provider == null) NOT_SET else target.model
+            }
         }
 
     /**
@@ -514,7 +527,13 @@ abstract class SettingsScreen : AppCompatActivity() {
      */
     protected fun pickModel(task: CloudTask, title: String) {
         val target = prefs().cloudTarget(task)
+        val source = modelListSource(target, task)
         val provider = target.provider
+        if (provider == null) {
+            // Without a provider there is no model pref to write.
+            toast(getString(R.string.pick_provider_first))
+            return
+        }
         val presets = task.presets(provider)
         val default = task.defaultModel(provider)
         val prefKey = task.modelPref(provider)
@@ -564,14 +583,24 @@ abstract class SettingsScreen : AppCompatActivity() {
                 }
             }
         }
-        when {
-            provider == CloudProvider.OPENROUTER -> OpenRouter.listModels(task.outputModality, onModels)
-            // Show preset models for Anthropic and Gemini; users can enter any model ID.
-            provider == CloudProvider.ANTHROPIC || provider == CloudProvider.GEMINI -> onModels(task.presets(provider), null)
-            target.baseUrl.isBlank() -> status.text = getString(R.string.set_server_address)
-            provider == CloudProvider.OPENAI && target.apiKey.isBlank() ->
-                status.text = getString(R.string.set_openai_key_for_models)
-            else -> OpenAiModels.listModels(target, task, onModels)
+        // The presets show at once; a list that loads replaces them. Errors arrive already worded.
+        when (source) {
+            // Anthropic and Gemini: the presets, and any model ID can be typed.
+            ModelListSource.PresetsOnly -> onModels(presets, null)
+            is ModelListSource.Fetch -> when (source.kind) {
+                ModelListKind.OPENROUTER_PUBLIC -> OpenRouter.listModels(task.outputModality, callback = onModels)
+                ModelListKind.OPENAI_FILTERED, ModelListKind.SERVER_UNFILTERED ->
+                    OpenAiModels.listModels(target, task, callback = onModels)
+                ModelListKind.PRESETS -> onModels(presets, null)
+            }
+            is ModelListSource.Unavailable -> status.text = getString(
+                when (source.reason) {
+                    ModelListBlock.NO_PROVIDER -> R.string.pick_provider_first
+                    ModelListBlock.NEEDS_KEY -> R.string.set_openai_key_for_models
+                    ModelListBlock.NEEDS_ADDRESS -> R.string.set_server_address
+                    ModelListBlock.NEEDS_HTTPS -> R.string.set_https_server_address
+                }
+            )
         }
 
         showDialog(MaterialAlertDialogBuilder(this)
@@ -722,6 +751,24 @@ abstract class SettingsScreen : AppCompatActivity() {
     protected fun hasPerm(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
 
     /**
+     * Asks before the custom key goes to another server ([customKeyNeedsConfirmation] decides
+     * when): [decided] gets true for "Remove key", false for "Keep key". Back or a tap outside
+     * calls nothing, so nothing is saved. No tag: a recreated screen shows the address again,
+     * not this question.
+     */
+    protected fun askAboutCustomKey(oldAddress: String, newAddress: String, decided: (removeKey: Boolean) -> Unit) {
+        val oldHost = customAddressHost(oldAddress).orEmpty()
+        val newHost = customAddressHost(newAddress)
+        val keepIf = if (newHost == null) "you'll use it with this server again" else "$newHost should receive it"
+        showDialog(MaterialAlertDialogBuilder(this)
+            .setTitle("Remove the saved API key?")
+            .setMessage("The custom server key was saved for $oldHost. Keep it only if $keepIf.")
+            .setPositiveButton("Remove key") { _, _ -> decided(true) }
+            .setNegativeButton("Keep key") { _, _ -> decided(false) }
+            .create())
+    }
+
+    /**
      * Android 17 blocks connections into the local network without `ACCESS_LOCAL_NETWORK`. Asked
      * for when a custom server address that looks local is saved, not before anyone needs it.
      */
@@ -743,6 +790,8 @@ abstract class SettingsScreen : AppCompatActivity() {
         const val LP_MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         const val LP_WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
         private const val DIALOG_MODEL = "model"
+        /** The subtitle of a provider or model row without a provider. */
+        private const val NOT_SET = "Not set"
         private const val STATE_DIALOG = "dialog"
         private const val STATE_DIALOG_ARGS = "dialog_args"
         private const val STATE_DIALOG_DRAFTS = "dialog_drafts"

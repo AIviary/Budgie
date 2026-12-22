@@ -1,7 +1,9 @@
 package io.github.oorgalorg.budgie
 
-import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.RequestBody
 import okio.BufferedSink
 import org.json.JSONObject
 import java.io.BufferedOutputStream
@@ -10,25 +12,32 @@ import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 
-object TranscriberClient {
-    /** [statusCode] is the HTTP status of a failed request, null for network errors and successes. */
-    data class Result(val text: String?, val error: String?, val statusCode: Int? = null)
+/** Cloud transcription: the request for each provider's shape, its deadline, and reading the reply. */
+public object TranscriberClient {
+    /**
+     * A transcript ([text]), or why there is none ([error]). Both null: nothing was recognized.
+     * [statusCode] is the HTTP status of a request the server refused; null otherwise.
+     */
+    data class Result(
+        val text: String?,
+        val error: String?,
+        val statusCode: Int? = null,
+    )
 
     private const val BASE64_BUFFER_BYTES = 32 * 1024
+    private val JSON_TYPE = "application/json".toMediaType()
 
-    /** A `text` of JSON `null` means nothing was recognized, like an empty one. */
-    fun parseResponse(json: String): Result = try {
-        val obj = JSONObject(json)
-        when {
-            obj.has("text") -> Result(obj.stringOrNull("text"), null)
-            obj.has("error") -> Result(null, obj.optJSONObject("error")?.stringOrNull("message") ?: "API error")
-            else -> Result(null, "Unknown response")
-        }
-    } catch (e: Exception) {
-        Result(null, e.message ?: "Parse error")
+    /**
+     * A 2xx body: its `text` (no text and no error when that is JSON `null` or no string), else the
+     * error text it carries, else [UNEXPECTED_RESPONSE].
+     */
+    fun parseResponse(json: String): Result {
+        val reply = jsonObjectOrNull(json) ?: return Result(null, UNEXPECTED_RESPONSE)
+        if (reply.has("text")) return Result(reply.stringOrNull("text"), null)
+        return Result(null, apiErrorText(reply) ?: UNEXPECTED_RESPONSE)
     }
 
-    /** Successful bodies are parsed; error bodies give the API's message, or `HTTP <code>` if they have none. */
+    /** A reply with its status: a 2xx body is read by [parseResponse], anything else is the API's error. */
     fun parseResponse(code: Int, body: String): Result =
         if (code in 200..299) parseResponse(body) else Result(null, apiErrorMessage(code, body), code)
 
@@ -42,7 +51,7 @@ object TranscriberClient {
      * The longest [callTimeoutMs] a recording of [pcmBytes] gets from any provider, for the
      * service's watchdog: that of the base64 WAV OpenRouter is sent, a third more than the WAV.
      */
-    fun callTimeoutForPcm(pcmBytes: Int): Long = callTimeoutMs(base64Size(WavWriter.HEADER_SIZE + pcmBytes))
+    fun callTimeoutForPcm(pcmBytes: Int): Long = callTimeoutMs(base64WavSize(pcmBytes))
 
     /** The deadline of one request: by the size of what is uploaded, [body], when it is known. */
     internal fun callTimeoutFor(body: RequestBody?, pcmBytes: Int): Long {
@@ -53,83 +62,85 @@ object TranscriberClient {
     private fun base64Size(bytes: Int): Long = 4L * ((bytes + 2) / 3)
 
     /**
-     * Sends 16 kHz mono PCM16 [pcm] as a WAV file. [language] is an ISO 639-1 code; "" lets the
-     * provider detect it. [handle] can cancel the request. [callback] is called exactly once.
+     * Sends [pcm] (16 kHz mono PCM16) as a WAV in the request shape of [target]'s provider and
+     * calls [callback] exactly once: at once on this thread when nothing can be sent (not set up,
+     * or a request OkHttp refuses), else on OkHttp's thread. [language] is an ISO 639-1 code; ""
+     * lets the provider detect it. [pcm] must not change while the request runs.
      */
     fun transcribe(
         pcm: ByteArray, target: CloudTarget, language: String = "", handle: Http.CallHandle? = null,
-        callback: (Result) -> Unit,
+        baseClient: OkHttpClient = Http.client, callback: (Result) -> Unit,
     ) {
-        if (target.baseUrl.isBlank()) { callback(Result(null, "Set the custom server address in Budgie")); return }
-        val request = try {
-            when (target.provider) {
-                CloudProvider.OPENAI, CloudProvider.CUSTOM -> openAiRequest(pcm, target, language)
-                CloudProvider.OPENROUTER -> openRouterRequest(pcm, target, language)
-                CloudProvider.GEMINI -> {
-                    GeminiTranscribe.transcribe(pcm, target, language, handle, callback)
-                    return
-                }
-                // Not reached: cloudTarget never picks Anthropic for transcription.
-                CloudProvider.ANTHROPIC -> {
-                    callback(Result(null, "${target.provider.label} doesn't transcribe")); return
-                }
-            }
-        } catch (_: IllegalArgumentException) {
-            // Not the exception's message: for a refused key header it ends with the key.
-            callback(Result(null, requestBuildError(target.baseUrl))); return
+        val missing = target.missingSetup
+        val offer = target.provider?.transcription
+        if (missing != null || offer == null) {
+            callback(Result(null, "Set the ${missing ?: "cloud provider"} in Budgie")); return
         }
-
-        val client = Http.client.newBuilder()
-            .callTimeout(callTimeoutFor(request.body, pcm.size), TimeUnit.MILLISECONDS).build()
-        client.enqueueText(request, handle,
-            failed = { e -> callback(Result(null, networkError(e))) },
-            received = { code, body -> callback(parseResponse(code, body)) },
+        val upload: RequestBody = when (offer.wire) {
+            TranscriptionWire.OPENAI_MULTIPART -> openAiBody(pcm, target.model, language)
+            TranscriptionWire.OPENROUTER_JSON -> openRouterBody(pcm, target.model, language)
+            TranscriptionWire.GEMINI_INTERACTIONS -> {
+                GeminiTranscribe.transcribe(pcm, target, language, handle, baseClient, callback); return
+            }
+        }
+        val url = "${target.baseUrl}/audio/transcriptions"
+        val request = buildRequestOrNull { url(url).auth(target).post(upload) }
+        if (request == null) {
+            callback(Result(null, requestBuildError(url))); return
+        }
+        // The deadline grows with what is uploaded: base64 for OpenRouter is a third larger.
+        val client = baseClient.forKeyOf(target).newBuilder()
+            .callTimeout(callTimeoutFor(upload, pcm.size), TimeUnit.MILLISECONDS)
+            .build()
+        client.enqueueRead(request, handle, Result(null, UNEXPECTED_RESPONSE),
+            failed = { e -> Result(null, networkError(e)) },
+            read = { code, body -> parseResponse(code, body) },
+            deliver = callback,
         )
     }
 
-    private fun openAiRequest(pcm: ByteArray, target: CloudTarget, language: String): Request {
-        val body = MultipartBody.Builder()
-            .setType(MultipartBody.FORM)
-            .addFormDataPart("model", target.model)
-            .addFormDataPart("response_format", "json")
-            .apply { if (language.isNotEmpty()) addFormDataPart("language", language) }
-            .addFormDataPart("file", "audio.wav", WavWriter.requestBody(pcm))
-            .build()
-
-        return Request.Builder()
-            .url("${target.baseUrl}/audio/transcriptions")
-            .auth(target)
-            .post(body)
-            .build()
-    }
-
-    /** OpenRouter's STT endpoint also takes multipart now, but JSON with base64 audio is its documented main format. */
-    private fun openRouterRequest(pcm: ByteArray, target: CloudTarget, language: String): Request =
-        Request.Builder()
-            .url("${target.baseUrl}/audio/transcriptions")
-            .auth(target)
-            .post(openRouterBody(pcm, target.model, language))
-            .build()
+    /**
+     * The multipart form OpenAI and custom servers get: model, response_format, language (if set),
+     * and the WAV as `audio.wav`, written from [pcm] itself with an exact length.
+     */
+    fun openAiBody(pcm: ByteArray, model: String, language: String = ""): MultipartBody =
+        MultipartBody.Builder().setType(MultipartBody.FORM).apply {
+            addFormDataPart("model", model)
+            addFormDataPart("response_format", "json")
+            if (language.isNotEmpty()) addFormDataPart("language", language)
+            addFormDataPart("file", "audio.wav", WavWriter.requestBody(pcm))
+        }.build()
 
     /**
-     * `{"model", "language"?, "input_audio": {"data": <base64 WAV>, "format": "wav"}}`. The base64
-     * is written straight to the connection: building it as a string first held the recording
-     * four or five times over (the WAV, its base64, the JSON text and its bytes).
+     * `{"model", "language"?, "input_audio": {"data": <base64 WAV>, "format": "wav"}}`, through
+     * [base64WavJson].
      */
     fun openRouterBody(pcm: ByteArray, model: String, language: String = ""): RequestBody {
         val head = buildString {
             append("{\"model\":").append(JSONObject.quote(model))
             if (language.isNotEmpty()) append(",\"language\":").append(JSONObject.quote(language))
             append(",\"input_audio\":{\"data\":\"")
-        }.toByteArray()
-        val tail = "\",\"format\":\"wav\"}}".toByteArray()
-        val wavSize = WavWriter.HEADER_SIZE + pcm.size
-        val base64Size = base64Size(wavSize)
+        }
+        return base64WavJson(head, pcm, "\",\"format\":\"wav\"}}")
+    }
+
+    /** The length of the WAV of [pcmBytes] of PCM in base64. */
+    internal fun base64WavSize(pcmBytes: Int): Long = base64Size(WavWriter.HEADER_SIZE + pcmBytes)
+
+    /**
+     * A JSON body: [head], the WAV of [pcm] in base64, then [tail], with an exact length. The base64
+     * is written straight to the connection: building it as a string first held the recording four
+     * or five times over (the WAV, its base64, the JSON text and its bytes). The body writes from
+     * [pcm] each time, so OkHttp may send it twice.
+     */
+    internal fun base64WavJson(head: String, pcm: ByteArray, tail: String): RequestBody {
+        val headBytes = head.toByteArray()
+        val tailBytes = tail.toByteArray()
         return object : RequestBody() {
-            override fun contentType() = "application/json".toMediaType()
-            override fun contentLength() = head.size + base64Size + tail.size
+            override fun contentType() = JSON_TYPE
+            override fun contentLength() = headBytes.size + base64WavSize(pcm.size) + tailBytes.size
             override fun writeTo(sink: BufferedSink) {
-                sink.write(head)
+                sink.write(headBytes)
                 // Closing the encoder writes its padding; the connection itself stays open.
                 val keepOpen = object : FilterOutputStream(sink.outputStream()) {
                     override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
@@ -142,7 +153,7 @@ object TranscriberClient {
                     encoder.write(WavWriter.header(pcm.size))
                     encoder.write(pcm)
                 }
-                sink.write(tail)
+                sink.write(tailBytes)
             }
         }
     }

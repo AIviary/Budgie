@@ -38,7 +38,9 @@ class TranslationTest {
             assertFalse("and the original language" in prompt)
         }
         assertTrue("Keep the original meaning. Return only" in Translation.prompt(PostProcessor.SIMPLE_PROMPT, "", "es"))
-        assertTrue("  1. Correct any spelling errors" in Translation.prompt(PostProcessor.DEV_PROMPT, "", "es"))
+        val dev = Translation.prompt(PostProcessor.DEV_PROMPT, "", "es")
+        assertTrue("return only that command" in dev && "tail -n 20 server.log" in dev)
+        assertFalse("Kannst du" in dev)
     }
 
     @Test fun `a prompt of your own is kept as it is, with the override after it`() {

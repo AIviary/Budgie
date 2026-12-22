@@ -235,6 +235,9 @@ class SetupWizardActivity : SettingsScreen() {
         finish()
     }
 
+    /** What the Next button of the page on screen does; a question that interrupted it runs it again. */
+    private var pressNext: (() -> Unit)? = null
+
     /** Progress at the top, the step's content, and Back / Next in a bar at the bottom. */
     private fun page(title: String, nextLabel: String = "Next", onNext: () -> Boolean = { true }, content: LinearLayout.() -> Unit) {
         val steps = visibleSteps()
@@ -250,13 +253,16 @@ class SetupWizardActivity : SettingsScreen() {
                 })
             }
             addView(View(this@SetupWizardActivity), LinearLayout.LayoutParams(0, 0, 1f))
-            addView(MaterialButton(this@SetupWizardActivity).apply {
-                text = nextLabel
-                setOnClickListener {
-                    if (!onNext()) return@setOnClickListener
+            val advance = {
+                if (onNext()) {
                     val next = nextStep()
                     if (next == null) finishSetup() else show(next)
                 }
+            }
+            pressNext = advance
+            addView(MaterialButton(this@SetupWizardActivity).apply {
+                text = nextLabel
+                setOnClickListener { advance() }
             })
         }
         setScreen(title, bottomBar = buttons, keepPosition = step == shownStep) {
@@ -460,9 +466,9 @@ class SetupWizardActivity : SettingsScreen() {
             if (!useLocal && !prefs().contains(CloudTask.POST_PROCESSING.providerPref)) {
                 // Online users most likely want the same service for cleanup.
                 forgettingStaleThinkingLevel(CloudTask.POST_PROCESSING) {
-                    prefs().edit {
-                        putString(CloudTask.POST_PROCESSING.providerPref, prefs().transcriptionTarget().provider.prefValue)
-                    }
+                    // Without a transcription provider the cleanup pref stays unset (OpenAI, the default).
+                    val same = prefs().transcriptionTarget().provider
+                    if (same != null) prefs().edit { putString(CloudTask.POST_PROCESSING.providerPref, same.prefValue) }
                 }
             }
             addView(sectionHeader("Cleanup provider"))
@@ -547,6 +553,7 @@ class SetupWizardActivity : SettingsScreen() {
         }.also { addView(it, fieldParams()) }.input else null
         keyInput = textField(when {
             target.apiKey.isNotBlank() -> "Key saved: paste a new one to replace it"
+            target.provider == null -> "Pick a provider"
             target.provider == CloudProvider.CUSTOM -> "API key (optional)"
             else -> "${target.provider.label} API key"
         }) {
@@ -554,7 +561,8 @@ class SetupWizardActivity : SettingsScreen() {
             typeface = Typeface.DEFAULT // a password field would otherwise switch to monospace
             imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-            isSingleLine = true
+            // No isSingleLine: it replaces the password transformation and shows the key.
+            // Password input is one line already.
         }.also { addView(it, fieldParams()) }.input
         if (task == CloudTask.POST_PROCESSING) {
             val typed = cleanupDraft.restoredKey()
@@ -580,22 +588,47 @@ class SetupWizardActivity : SettingsScreen() {
         SAVED,
         /** Stored, but something is still missing (`CloudTarget.missingSetup` says what). */
         INCOMPLETE,
-        /** An http:// address: nothing was stored, and a message said why. */
+        /**
+         * Nothing was stored: an address that can't be saved (a message said why), or the
+         * question about the saved custom key is open and runs Next again once answered.
+         */
         REFUSED,
     }
 
     /** Store what was typed. Anything but [CloudSave.SAVED] means the provider isn't usable yet. */
     private fun saveCloud(task: CloudTask, quiet: Boolean = false): CloudSave {
+        // A stored provider this version doesn't know: nothing to save until one is picked.
         val provider = prefs().cloudTarget(task).provider
+        if (provider == null) {
+            if (!quiet) toast("Pick a provider")
+            return CloudSave.INCOMPLETE
+        }
         val address = addressInput?.text?.toString()?.trim()
-        if (address != null && normalizeBaseUrl(address).startsWith("http://", ignoreCase = true)) {
-            toast(CLEARTEXT_ADDRESS_MESSAGE) // even when quiet: what was typed is not saved
-            return CloudSave.REFUSED
+        val typedKey = keyInput?.text?.toString()?.trim().orEmpty()
+        if (address != null) {
+            customAddressError(address)?.let { reason ->
+                toast(reason) // even when quiet: what was typed is not saved
+                return CloudSave.REFUSED
+            }
+            // A key typed below replaces the saved one anyway; otherwise ask before it goes to another host.
+            val stored = prefs().getString(CUSTOM_BASE_URL_PREF, null).orEmpty()
+            val keySaved = cleanApiKey(prefs().getString(provider.keyPref, null).orEmpty()).isNotEmpty()
+            if (typedKey.isEmpty() && customKeyNeedsConfirmation(stored, address, keySaved)) {
+                askAboutCustomKey(stored, address) { removeKey ->
+                    prefs().edit {
+                        putString(CUSTOM_BASE_URL_PREF, address)
+                        if (removeKey) remove(provider.keyPref)
+                    }
+                    pressNext?.invoke()
+                }
+                return CloudSave.REFUSED
+            }
         }
         prefs().edit {
-            keyInput?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { putString(provider.keyPref, it) }
-            address?.let { putString(CUSTOM_BASE_URL_PREF, it); requestLocalNetworkFor(it) }
+            if (typedKey.isNotEmpty()) putString(provider.keyPref, typedKey)
+            if (address != null) putString(CUSTOM_BASE_URL_PREF, address)
         }
+        if (address != null) requestLocalNetworkFor(address)
         val target = prefs().cloudTarget(task)
         if (!target.isConfigured) {
             if (!quiet) toast(if (target.baseUrl.isBlank()) "Enter the server address" else "Paste your ${provider.label} API key")

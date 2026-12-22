@@ -4,23 +4,136 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class ErrorMessagesTest {
-    @Test fun `maps common failures to short messages`() {
-        assertEquals("API key rejected", ErrorMessages.cloud("Incorrect API key provided", 401))
-        assertEquals("API key rejected", ErrorMessages.cloud("API key not valid. Please pass a valid API key.", null))
-        assertEquals("Rate limited, try again shortly", ErrorMessages.cloud("x", 429))
-        assertEquals("Server error (502)", ErrorMessages.cloud("HTTP 502", 502))
-        assertEquals("Request timed out", ErrorMessages.cloud("timeout", null))
-        assertEquals("No connection", ErrorMessages.cloud("Unable to resolve host \"api.openai.com\"", null))
-        assertEquals("Model not found: check the model setting", ErrorMessages.cloud("The model `foo` does not exist", 404))
-        assertEquals("Audio file is too short", ErrorMessages.cloud("Audio file is too short", 400))
-        assertEquals("Recording too long for this provider", ErrorMessages.cloud("Payload Too Large", 413))
+/** Short messages for the overlay and the picker (docs/specs/02-cloud-requests.md, "Error messages"). */
+internal class ErrorMessagesTest {
+
+    // --- Each rule by itself, in table order ---
+
+    @Test fun `rule 1, a 401 or key wording`() {
+        assertEquals("API key rejected", ErrorMessages.cloud("Something odd", 401))
+        for (text in listOf(
+            "Incorrect API key provided: sk-proj-ab**********yz", "Unauthorized", "invalid x-api-key",
+            "Authentication failed", "API key not valid. Please pass a valid API key.",
+        )) assertEquals(text, "API key rejected", ErrorMessages.cloud(text, null))
+    }
+
+    @Test fun `rule 1 keeps OpenAI's echo of the key off the screen`() {
+        val echoed = "Incorrect API key provided: sk-proj-1234********************************wxyz. You can find your API key at https://platform.openai.com/account/api-keys."
+        val shown = ErrorMessages.cloud(echoed, 401)
+        assertEquals("API key rejected", shown)
+        assertTrue("sk-proj" !in shown)
+    }
+
+    @Test fun `rule 2, a 403`() {
+        assertEquals("API key rejected", ErrorMessages.cloud("HTTP 403", 403))
+        assertEquals("API key rejected", ErrorMessages.cloud("", 403))
+        assertEquals("API key rejected", ErrorMessages.cloud("This key has been disabled", 403))
+        assertEquals("API key rejected", ErrorMessages.cloud("Permission denied on resource project", 403))
+        assertEquals("API key rejected", ErrorMessages.cloud("Missing credentials", 403))
+        assertEquals("Request had a moderation flag", ErrorMessages.cloud("Request had a moderation flag", 403))
+    }
+
+    @Test fun `rule 3, a 429`() {
+        assertEquals("Rate limited, try again shortly", ErrorMessages.cloud("Too many requests", 429))
+        assertEquals("No credit left on the API account", ErrorMessages.cloud("Your account has insufficient funds", 429))
+        assertEquals("Rate limited, try again shortly", ErrorMessages.cloud("Billing quota hit; try again in 3s", 429))
+    }
+
+    @Test fun `rule 4, credit`() {
+        assertEquals("No credit left on the API account", ErrorMessages.cloud("Payment required", 402))
+        assertEquals("No credit left on the API account", ErrorMessages.cloud("Add credits to continue", 400))
+        assertEquals("No credit left on the API account", ErrorMessages.cloud("Check your billing settings", null))
+        assertEquals("No credit left on the API account", ErrorMessages.cloud("Monthly quota used up", null))
+    }
+
+    @Test fun `rule 5, rate limit wording without a status`() {
+        assertEquals("Rate limited, try again shortly", ErrorMessages.cloud("Rate limit exceeded for this key", null))
+    }
+
+    @Test fun `rule 6, a 413`() {
+        assertEquals("Recording too long for this provider", ErrorMessages.cloud("Request Entity Too Large", 413))
+        assertEquals("Recording too long for this provider", ErrorMessages.cloud("HTTP 413", 413))
+    }
+
+    @Test fun `rule 7, the model is named`() {
+        assertEquals("Model not found: check the model setting", ErrorMessages.cloud("Unknown model", 404))
+        assertEquals("Model not found: check the model setting", ErrorMessages.cloud("Model whisper-9 not found", 400))
+        assertEquals("Model not found: check the model setting", ErrorMessages.cloud("The model `x` does not exist", null))
+    }
+
+    @Test fun `rule 8, a 404 that doesn't name the model`() {
+        assertEquals("Not found (404): check the model and the server address", ErrorMessages.cloud("Not Found", 404))
+        assertEquals("Not found (404): check the model and the server address", ErrorMessages.cloud("HTTP 404", 404))
+    }
+
+    @Test fun `rule 9, overload`() {
+        assertEquals("The provider is overloaded, try again shortly", ErrorMessages.cloud("HTTP 529", 529))
+        assertEquals("The provider is overloaded, try again shortly", ErrorMessages.cloud("Service Unavailable", 503))
+        assertEquals("The provider is overloaded, try again shortly", ErrorMessages.cloud("Servers are overloaded", null))
+    }
+
+    @Test fun `rule 10, other server errors`() {
+        assertEquals("Server error (500)", ErrorMessages.cloud("Internal error", 500))
+        assertEquals("Server error (504)", ErrorMessages.cloud("HTTP 504", 504))
+    }
+
+    @Test fun `rule 11, timeouts`() {
+        assertEquals("Request timed out", ErrorMessages.cloud("Timed out", null))
+        assertEquals("Request timed out", ErrorMessages.cloud("Read timeout", null))
+    }
+
+    @Test fun `rule 12, plain http`() {
+        assertEquals(
+            "Plain http is blocked: use an https address",
+            ErrorMessages.cloud("CLEARTEXT communication to pc not permitted by network security policy", null),
+        )
+    }
+
+    @Test fun `rule 13, local network access`() {
+        assertEquals(
+            "Local network access is off for Budgie: allow it in app info, under Permissions",
+            ErrorMessages.cloud("connect failed: EPERM (Operation not permitted)", null),
+        )
+        assertEquals(
+            "Local network access is off for Budgie: allow it in app info, under Permissions",
+            ErrorMessages.cloud("socket: operation not permitted", null),
+        )
+    }
+
+    @Test fun `rule 14, no connection`() {
+        for (text in listOf(
+            "Unable to resolve host \"api.openai.com\": No address associated with hostname",
+            "Failed to connect to api.openai.com/1.2.3.4:443", "Network is unreachable", "Connection reset",
+        )) assertEquals(text, "No connection", ErrorMessages.cloud(text, null))
+    }
+
+    @Test fun `rule 15, nothing at all`() {
+        assertEquals("No transcript returned", ErrorMessages.cloud(null, null))
+        assertEquals("No transcript returned", ErrorMessages.cloud("  ", 200))
+    }
+
+    @Test fun `rule 16, anything else is the text, at most 120 characters`() {
+        assertEquals("Audio shorter than 0.1 seconds", ErrorMessages.cloud("Audio shorter than 0.1 seconds", 400))
+        assertEquals("y".repeat(120), ErrorMessages.cloud("y".repeat(500), 400))
+        assertEquals(UNEXPECTED_RESPONSE, ErrorMessages.cloud(UNEXPECTED_RESPONSE, null))
+        assertEquals(UNEXPECTED_RESPONSE, ErrorMessages.cloud(UNEXPECTED_RESPONSE, 200))
     }
 
     @Test fun `local errors name the cause, out of memory gets advice`() {
         assertEquals("Local transcription failed: boom", ErrorMessages.local(IllegalStateException("boom")))
         assertEquals("Local transcription failed: IllegalStateException", ErrorMessages.local(IllegalStateException()))
         assertEquals("Not enough memory: try a shorter recording or a smaller model", ErrorMessages.local(OutOfMemoryError()))
+    }
+
+    @Test fun `a local error without a message or a name is an unknown error`() {
+        assertEquals("Local transcription failed: IllegalArgumentException", ErrorMessages.local(IllegalArgumentException("  ")))
+        assertEquals("Local transcription failed: RuntimeException", ErrorMessages.local(RuntimeException("")))
+        // An anonymous class has an empty simple name.
+        val nameless = object : RuntimeException() {}
+        assertEquals("", nameless.javaClass.simpleName)
+        assertEquals("Local transcription failed: unknown error", ErrorMessages.local(nameless))
+        assertEquals("Local transcription failed: unknown error", ErrorMessages.local(object : RuntimeException(" \n") {}))
+        assertEquals("Local transcription failed: " + "x".repeat(80), ErrorMessages.local(IllegalStateException("x".repeat(200))))
     }
 
     @Test fun `blocked plain http and local network access are explained`() {
