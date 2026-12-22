@@ -208,9 +208,7 @@ class CleanupPromptsActivity : SettingsScreen() {
     /** A scroll that wraps its content but is at most [cap] pixels tall, and at most what its parent offers. */
     private class CappedScroll(context: Context, private val cap: Int) : NestedScrollView(context) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val offered = MeasureSpec.getSize(heightMeasureSpec)
-            val limit = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) cap else minOf(cap, offered)
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(cappedHeight(heightMeasureSpec, cap), MeasureSpec.AT_MOST))
         }
     }
 

@@ -39,8 +39,9 @@ internal data class FocusedInput(val app: String?, val inputType: Int, val passw
  * the capture made for its dictation.
  *
  * [typingInput] gives the input-method hooks' (app, password) at the moment it is called, or
- * (null, false) without the hooks. It is read on the insert thread when a capture or insert runs,
- * since that may be well after it was posted, behind an earlier insert to an app that hangs.
+ * (null, false) without the hooks. An insert reads it on the insert thread when it runs, since
+ * that may be well after it was posted, behind an earlier insert to an app that hangs. A capture
+ * gets the caller's snapshot instead: by the time it runs, input may have moved to another field.
  */
 internal class TextInserter(
     private val service: AccessibilityService,
@@ -49,7 +50,6 @@ internal class TextInserter(
 
     private val lock = Any()
     /** Guarded by [lock]. */
-    private var thread: HandlerThread? = null
     private var handler: Handler? = null
     private var closed = false
 
@@ -58,10 +58,13 @@ internal class TextInserter(
 
     private val clipboard by lazy { service.getSystemService(ClipboardManager::class.java) }
 
-    /** Notes where a dictation starts: the app, the input-focused field and whether it is a password field. */
+    /**
+     * Notes where a dictation starts: the app, the input-focused field and whether it is a password
+     * field. [typing] is the hooks' (app, password) taken by the caller when the dictation starts.
+     */
     @AnyThread
-    fun captureTarget() {
-        post(::capture)
+    fun captureTarget(typing: Pair<String?, Boolean>) {
+        post { capture(typing.first, typing.second) }
     }
 
     /**
@@ -71,17 +74,7 @@ internal class TextInserter(
      */
     @AnyThread
     fun insert(text: String, onDone: (InsertResult) -> Unit) {
-        val posted = post {
-            val result = try {
-                insertNow(text)
-            } catch (t: Throwable) {
-                // insertNow catches everything itself; this only keeps the report certain.
-                Log.e(TAG, "Insert failed", t)
-                InsertResult.FAILED
-            }
-            onDone(result)
-        }
-        if (!posted) onDone(InsertResult.FAILED)
+        if (!post { onDone(insertNow(text)) }) onDone(InsertResult.FAILED)
     }
 
     /**
@@ -107,26 +100,25 @@ internal class TextInserter(
     /** Frees the captured field after any queued work, then ends the thread. Later calls do nothing. */
     @AnyThread
     fun close() {
-        val running = synchronized(lock) {
+        synchronized(lock) {
             if (closed) return
             closed = true
             handler?.post(guarded(::releaseTarget))
-            thread
+            handler?.looper?.quitSafely()
         }
-        running?.quitSafely()
     }
 
-    /** False once closed. */
-    private fun post(task: () -> Unit): Boolean {
-        val queue = synchronized(lock) {
-            if (closed) return false
-            handler ?: HandlerThread("Budgie:insert").let { started ->
-                started.start()
-                thread = started
-                Handler(started.looper).also { handler = it }
-            }
+    /**
+     * False once closed. Posted under the lock, so nothing can queue after [close]'s release of the
+     * captured field.
+     */
+    private fun post(task: () -> Unit): Boolean = synchronized(lock) {
+        if (closed) return false
+        val queue = handler ?: HandlerThread("Budgie:insert").run {
+            start()
+            Handler(looper).also { handler = it }
         }
-        return queue.post(guarded(task))
+        queue.post(guarded(task))
     }
 
     /** An exception escaping a task on this thread would end the process. */
@@ -141,26 +133,23 @@ internal class TextInserter(
     // --- On the insert thread ---
 
     /**
-     * The password status is stored as soon as the field is found, before any other lookup, so a
-     * lookup that fails afterwards can't lose it. Without the hooks (Android 11–12) the typing
-     * state isn't used: the focus lookup that feeds it doesn't run while the button is busy, so
-     * at a retry it may be stale.
+     * [typingApp] and [typingPassword] come from the hooks (Android 13+) when the dictation
+     * started; without them they are (null, false). The field's password flag is noted as soon as
+     * the field is found ([Lookups.passwordSeen]), so the window lookup after it can't lose it, and
+     * a field that was found but couldn't be read in full still counts.
      */
     @WorkerThread
-    private fun capture() {
+    private fun capture(typingApp: String?, typingPassword: Boolean) {
         releaseTarget()
-        val (typingApp, typingPassword) = typingInput()
-        target = StartTarget(typingApp, null, typingPassword)
         val lookups = Lookups()
-        try {
+        target = try {
             val field = lookups.focusedField(keep = true)
-            // Before any other lookup. A field that was found but couldn't be read still counts.
-            val password = typingPassword || lookups.passwordSeen
-            target = StartTarget(typingApp, field, password)
-            field?.let { logField("Capture", it) }
-            if (typingApp == null) target = StartTarget(field?.app ?: lookups.activeWindowPackage(), field, password)
+            field?.let { Log.i(TAG, "Capture field: ${it.shape}") }
+            val app = typingApp ?: field?.app ?: lookups.activeWindowPackage()
+            StartTarget(app, field, typingPassword || lookups.passwordSeen)
         } catch (t: Throwable) {
             Log.w(TAG, "Capture failed", t)
+            StartTarget(typingApp, null, typingPassword || lookups.passwordSeen)
         } finally {
             lookups.free()
         }
@@ -219,13 +208,16 @@ internal class TextInserter(
     ): InsertResult {
         // One focused-field lookup, reused by every step after it.
         val focused = lookups.focusedField()
-        focused?.let { logField("Focused", it) }
+        focused?.let { Log.i(TAG, "Focused field: ${it.shape}") }
         val app = typingApp ?: focused?.app ?: lookups.activeWindowPackage()
         // A focused field whose password flag was read but which then couldn't be read in full
         // (so [focused] is null) is still a password field.
         val focusedPassword = typingPassword || focused?.password == true || lookups.passwordSeen
         val step = firstStep(start, InsertContext(app, focused, focusedPassword))
-        if (step is FirstStep.Stop) return stop(step.result, step.copy, text, lookups)
+        if (step is FirstStep.Stop) {
+            if (step.copy) copy(text)
+            return step.result
+        }
         if (step == FirstStep.TryCommit && Build.VERSION.SDK_INT >= 33 &&
             commitViaInputMethod(text, start.app, focusedFound = focused != null)
         ) {
@@ -239,17 +231,9 @@ internal class TextInserter(
         // follow a password field.
         if (lookups.passwordSeen) return InsertResult.PASSWORD
         return when (val choice = chooseFields(start, candidates.map { it.candidate })) {
-            is FieldChoice.Stop -> stop(choice.result, choice.copy, text, lookups)
+            is FieldChoice.Stop -> choice.result.also { if (choice.copy) copy(text) }
             is FieldChoice.Fields -> write(text, choice.fields)
         }
-    }
-
-    /** Copies only when no password field was seen in this insert; otherwise the result is PASSWORD. */
-    @WorkerThread
-    private fun stop(result: InsertResult, copy: Boolean, text: String, lookups: Lookups): InsertResult {
-        if (copy && lookups.passwordSeen) return InsertResult.PASSWORD
-        if (copy) copy(text)
-        return result
     }
 
     /**
@@ -319,8 +303,7 @@ internal class TextInserter(
         val showingHint = node.isShowingHintText
         val empty = isPlaceholderOrEmpty(before, hint, showingHint)
         val insertion = insertAtCaret(before, hint, showingHint, node.textSelectionStart, node.textSelectionEnd, text)
-        val order = writeOrder(field.settable, fieldEmpty = empty, caretKnown = insertion != null)
-        if (order.first() != WriteStep.SET_TEXT || insertion == null) {
+        if (!maySetText(field.settable, fieldEmpty = empty, caretKnown = insertion != null) || insertion == null) {
             Log.i(TAG, "Set text skipped (settable=${field.settable} empty=$empty caretKnown=${insertion != null}): ${field.shape}")
             return SetText.SKIPPED
         }
@@ -371,10 +354,6 @@ internal class TextInserter(
         if (manager != null) manager.setPrimaryClip(clip) else Log.w(TAG, "No clipboard service")
     }
 
-    private fun logField(label: String, field: Field) {
-        Log.i(TAG, "$label field: ${field.shape}")
-    }
-
     /**
      * The nodes one capture or insert fetched, freed together at its end. The active window's
      * root is fetched once, whether the app check or the window walk asks first. A lookup that
@@ -382,8 +361,6 @@ internal class TextInserter(
      */
     private inner class Lookups {
         private val owned = ArrayList<AccessibilityNodeInfo>(4)
-        private var activeRoot: AccessibilityNodeInfo? = null
-        private var rootFetched = false
 
         /** A password field was among the fields this lookup set found. */
         var passwordSeen = false
@@ -405,22 +382,18 @@ internal class TextInserter(
             }
         }
 
-        @WorkerThread
-        fun activeRoot(): AccessibilityNodeInfo? {
-            if (!rootFetched) {
-                rootFetched = true
-                activeRoot = try {
-                    service.rootInActiveWindow?.let(::own)
-                } catch (e: Exception) {
-                    Log.w(TAG, "Active window lookup failed", e)
-                    null
-                }
+        /** Fetched on first use. */
+        private val activeRoot: AccessibilityNodeInfo? by lazy(LazyThreadSafetyMode.NONE) {
+            try {
+                service.rootInActiveWindow?.let(::own)
+            } catch (e: Exception) {
+                Log.w(TAG, "Active window lookup failed", e)
+                null
             }
-            return activeRoot
         }
 
         @WorkerThread
-        fun activeWindowPackage(): String? = activeRoot()?.packageName?.toString()
+        fun activeWindowPackage(): String? = activeRoot?.packageName?.toString()
 
         /** One lookup across all windows (flagRetrieveInteractiveWindows). */
         @WorkerThread
@@ -442,7 +415,7 @@ internal class TextInserter(
         @WorkerThread
         fun windowFields(): List<Field> {
             val fields = ArrayList<Field>(2)
-            val root = activeRoot()
+            val root = activeRoot
             focusIn(root)?.let { fields += it }
             val windows = try {
                 service.windows
@@ -486,7 +459,6 @@ internal class TextInserter(
                 }
             }
             owned.clear()
-            activeRoot = null
         }
     }
 

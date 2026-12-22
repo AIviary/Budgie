@@ -11,13 +11,12 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 
-/** Copy, extract, install, prune and the space rules (docs/specs/04-models-and-downloads.md). */
+/** Extract, install, prune and the space rules (docs/specs/04-models-and-downloads.md). */
 internal class ModelInstallTest {
     private val root: File = Files.createTempDirectory("install").toFile()
 
@@ -49,41 +48,6 @@ internal class ModelInstallTest {
 
     private fun out() = File(root, "out")
 
-    // --- copyWithSha256 ---
-
-    @Test fun `copyWithSha256 copies, hashes and reports the bytes`() {
-        val sink = ByteArrayOutputStream()
-        var reported = 0L
-        val hex = copyWithSha256("abc".byteInputStream(), sink) { reported = it }
-        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", hex)
-        assertEquals("abc", sink.toString())
-        assertEquals(3L, reported)
-        // Also under its old name on ModelDownloader.
-        assertEquals(hex, ModelDownloader.copyWithSha256("abc".byteInputStream(), ByteArrayOutputStream()))
-    }
-
-    @Test fun `copyWithSha256 stops when cancelled`() {
-        assertThrows(DownloadCancelledException::class.java) {
-            copyWithSha256("abc".byteInputStream(), ByteArrayOutputStream(), isCancelled = { true })
-        }
-    }
-
-    @Test fun `copyWithSha256 refuses a body past maxBytes before writing it`() {
-        assertEquals(sha256Hex("abc".toByteArray()), copyWithSha256("abc".byteInputStream(), ByteArrayOutputStream(), maxBytes = 3))
-        val sink = ByteArrayOutputStream()
-        val e = assertThrows(DownloadException::class.java) {
-            copyWithSha256("abcdef".byteInputStream(), sink, maxBytes = 3)
-        }
-        assertEquals(DownloadFailure.Damaged, e.failure)
-        assertTrue("wrote ${sink.size()}", sink.size() <= 3)
-    }
-
-    @Test fun `copyWithSha256 works in chunks of at least 64 KiB`() {
-        var calls = 0
-        copyWithSha256(testBytes(256 * 1024).inputStream(), ByteArrayOutputStream()) { calls++ }
-        assertTrue("$calls progress calls for 256 KiB", calls in 1..4)
-    }
-
     // --- extractTarBz2 ---
 
     @Test fun `extracts nested files`() {
@@ -91,9 +55,6 @@ internal class ModelInstallTest {
         extractTarBz2(archive, out())
         assertEquals("one\ntwo", File(out(), "pack/tokens.txt").readText())
         assertEquals("weights", File(out(), "pack/deep/encoder.onnx").readText())
-        // Also under its old name on ModelDownloader.
-        ModelDownloader.extractTarBz2(archive, File(root, "again"))
-        assertEquals("weights", File(root, "again/pack/deep/encoder.onnx").readText())
     }
 
     @Test fun `an entry that leaves the folder is refused`() {
@@ -187,7 +148,7 @@ internal class ModelInstallTest {
     @Test fun `an archive without a top folder is installed from the staging folder itself`() {
         val staging = File(root, "files/model-downloads/$CTC/unpacked")
         extractTarBz2(tarBz2("flat.tar.bz2", Regular("./model.int8.onnx", "int8"), Regular("./tokens.txt", "tokens")), staging)
-        ModelDownloader.installArchive(staging, CTC, target)
+        installArchive(staging, CTC, target)
         assertEquals(setOf("model.int8.onnx", "tokens.txt", INSTALLED_MARKER), target.list()!!.toSet())
     }
 
@@ -249,7 +210,7 @@ internal class ModelInstallTest {
     ) { dir ->
         File(dir, "test_wavs").mkdirs()
         File(dir, "test_wavs/0.wav").writeText("wav")
-        pruneUnusedFiles(dir)
+        pruneUnusedFiles(dir, dir.name)
         assertEquals(
             setOf("base.en-encoder.int8.onnx", "base.en-decoder.int8.onnx", "base.en-tokens.txt", INSTALLED_MARKER),
             dir.list()!!.toSet(),
@@ -259,7 +220,7 @@ internal class ModelInstallTest {
     @Test fun `prune leaves a folder without a model alone`() {
         val dir = File(root, "unknown").apply { mkdirs() }
         File(dir, "notes.txt").writeText("x")
-        pruneUnusedFiles(dir)
+        pruneUnusedFiles(dir, dir.name)
         assertEquals(listOf("notes.txt"), dir.list()!!.toList())
     }
 
@@ -306,21 +267,18 @@ internal class ModelInstallTest {
 
     // --- Leftovers ---
 
-    @Test fun `leftoverAction keeps running downloads and, with partials kept, recent paused ones`() {
+    @Test fun `leftoverAction keeps running downloads and recent paused ones`() {
         val hour = 60 * 60 * 1000L
         val week = 7 * 24 * hour
         assertEquals(week, PARTIAL_KEEP_MS)
-        for (keep in listOf(true, false)) {
-            assertEquals(LeftoverAction.KEEP, leftoverAction(isCatalogModel = true, installed = false, running = true, newestFileAgeMs = 0, keepPartials = keep))
-            assertEquals(LeftoverAction.KEEP, leftoverAction(isCatalogModel = false, installed = false, running = true, newestFileAgeMs = 10 * week, keepPartials = keep))
-            assertEquals(LeftoverAction.TRASH, leftoverAction(isCatalogModel = false, installed = false, running = false, newestFileAgeMs = hour, keepPartials = keep))
-            assertEquals(LeftoverAction.TRASH, leftoverAction(isCatalogModel = true, installed = true, running = false, newestFileAgeMs = hour, keepPartials = keep))
-            assertEquals(LeftoverAction.TRASH, leftoverAction(isCatalogModel = true, installed = false, running = false, newestFileAgeMs = week, keepPartials = keep))
-            assertEquals(LeftoverAction.TRASH, leftoverAction(isCatalogModel = true, installed = false, running = false, newestFileAgeMs = 2 * week, keepPartials = keep))
-        }
-        assertEquals(LeftoverAction.KEEP, leftoverAction(isCatalogModel = true, installed = false, running = false, newestFileAgeMs = hour, keepPartials = true))
-        assertEquals(LeftoverAction.KEEP, leftoverAction(isCatalogModel = true, installed = false, running = false, newestFileAgeMs = week - 1, keepPartials = true))
-        assertEquals(LeftoverAction.TRASH, leftoverAction(isCatalogModel = true, installed = false, running = false, newestFileAgeMs = hour, keepPartials = false))
+        assertEquals(LeftoverAction.KEEP, leftoverAction(isCatalogModel = true, installed = false, running = true, newestFileAgeMs = 0))
+        assertEquals(LeftoverAction.KEEP, leftoverAction(isCatalogModel = false, installed = false, running = true, newestFileAgeMs = 10 * week))
+        assertEquals(LeftoverAction.TRASH, leftoverAction(isCatalogModel = false, installed = false, running = false, newestFileAgeMs = hour))
+        assertEquals(LeftoverAction.TRASH, leftoverAction(isCatalogModel = true, installed = true, running = false, newestFileAgeMs = hour))
+        assertEquals(LeftoverAction.TRASH, leftoverAction(isCatalogModel = true, installed = false, running = false, newestFileAgeMs = week))
+        assertEquals(LeftoverAction.TRASH, leftoverAction(isCatalogModel = true, installed = false, running = false, newestFileAgeMs = 2 * week))
+        assertEquals(LeftoverAction.KEEP, leftoverAction(isCatalogModel = true, installed = false, running = false, newestFileAgeMs = hour))
+        assertEquals(LeftoverAction.KEEP, leftoverAction(isCatalogModel = true, installed = false, running = false, newestFileAgeMs = week - 1))
     }
 
     private companion object {

@@ -108,18 +108,15 @@ internal fun <F> chooseFields(start: StartTarget<F>, candidates: List<Candidate<
     return FieldChoice.Fields((editable + other).map { it.field })
 }
 
-/** How a field is written to, in order; see [writeOrder]. */
-internal enum class WriteStep { SET_TEXT, PASTE }
-
 /**
- * Steps 7 and 8, with set-text first and paste as the fallback (decision D1 (a)): the clipboard is
- * the last resort, because keyboards may keep it in their history or sync it to other devices.
- * [editable] means set-text can run at all (an editable field, or an EditText). A field with text
- * needs a known caret, or the write would have to guess where the dictation goes.
+ * Step 7: whether set-text is tried before paste (decision D1 (a)). Paste always remains the
+ * fallback, and the clipboard the last resort, because keyboards may keep it in their history or
+ * sync it to other devices. [editable] means set-text can run at all (an editable field, or an
+ * EditText). A field with text needs a known caret, or the write would have to guess where the
+ * dictation goes.
  */
-internal fun writeOrder(editable: Boolean, fieldEmpty: Boolean, caretKnown: Boolean): List<WriteStep> =
-    if (editable && (fieldEmpty || caretKnown)) listOf(WriteStep.SET_TEXT, WriteStep.PASTE)
-    else listOf(WriteStep.PASTE)
+internal fun maySetText(editable: Boolean, fieldEmpty: Boolean, caretKnown: Boolean): Boolean =
+    editable && (fieldEmpty || caretKnown)
 
 /**
  * Step 8: a custom action counts as paste only when its label is exactly "Paste". A label that

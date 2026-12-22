@@ -90,12 +90,27 @@ internal class ButtonOverlay(
     /** [attach] was called and no [detach] since: only then may a rebuild attach. */
     private var attachWanted = false
 
-    // --- The button window; these are set only once its window was added. ---
-    private var buttonWindow: OverlayButton? = null
-    private var buttonParams: WindowParams? = null
-    private var buttonFace: ImageView? = null
-    private var badge: TextView? = null
-    private var budgie: BudgieView? = null
+    /** An overlay view and its window's parameters. */
+    private data class Win<V : View>(val view: V, val params: WindowParams)
+
+    /**
+     * The button window, added, and the satellites made with it (their windows are added only while
+     * they show). One exists exactly while the button's window does; [tearDown] drops it.
+     */
+    private class Attached(
+        val button: Win<OverlayButton>,
+        val ring: Win<HoldRingView>,
+        val discard: Win<FrameLayout>,
+        val cross: TextView,
+        val message: Win<TextView>,
+        val arc: Win<RadialMenuView>,
+        val glows: List<Win<EdgeGlowView>>,
+    ) {
+        /** Made when a state first needs it. */
+        var budgie: BudgieView? = null
+    }
+    private var ui: Attached? = null
+
     /** The button's circle, made once and recolored only when its color changes. */
     private val buttonFill = GradientDrawable().also { it.shape = GradientDrawable.OVAL }
     private var fillColor: Int? = null
@@ -114,32 +129,23 @@ internal class ButtonOverlay(
     /** Announcements made while the button was hidden, with their time: a hidden view drops them. */
     private val waitingAnnouncements = ArrayDeque<Pair<String, Long>>()
 
-    // --- Satellites: made at attach, their windows added only while they show. ---
-    private var ring: HoldRingView? = null
-    private var ringParams: WindowParams? = null
+    // --- Satellite state ---
     private var ringFill: ValueAnimator? = null
     private var ringFading = false
-    private var discard: FrameLayout? = null
-    private var discardParams: WindowParams? = null
-    private var message: TextView? = null
-    private var messageParams: WindowParams? = null
     /** The message on screen and when it goes, so a rebuild can show it again. */
     private var messageText: String? = null
     private var messageEndsAt = 0L
-    private var arc: RadialMenuView? = null
-    private var arcParams: WindowParams? = null
-    private val glows = mutableListOf<Pair<EdgeGlowView, WindowParams>>()
+    /** The screen width the message was last measured for. */
+    private var messageMeasuredFor = -1
     private var glowing = false
     /** The satellite windows added now, so none is added twice or removed when it isn't there. */
     private val attached = mutableSetOf<View>()
 
-    // --- The open arc ---
+    /** The open arc's layout; its chips are the arc view's. */
     private var arcLayout: ArcLayout? = null
-    private var arcChoices: List<ArcChoice> = emptyList()
 
     // --- The press in progress ---
     private var gesture = ButtonGesture(slopPx = 0f)
-    private var pressing = false
     /** The first finger's id: a second finger on the button is ignored. */
     private var pointerId = MotionEvent.INVALID_POINTER_ID
     private var pressScreen: Screen? = null
@@ -168,11 +174,11 @@ internal class ButtonOverlay(
     private val readWaitingAnnouncements = Runnable { flushAnnouncements() }
 
     /** The button window exists and is shown. */
-    val isShown: Boolean get() = buttonWindow != null && shown
+    val isShown: Boolean get() = ui != null && shown
 
     @MainThread fun attach() {
         attachWanted = true
-        if (buttonWindow != null) return
+        if (ui != null) return
         attachButton(counted = true)
     }
 
@@ -186,9 +192,8 @@ internal class ButtonOverlay(
     @MainThread fun rebuild() {
         // Before the first attach (or after destroy) there is nothing to build again.
         if (!attachWanted) return
-        val text = messageText?.takeIf { message?.let { it in attached } == true }
+        val text = messageText?.takeIf { ui?.let { it.message.view in attached } == true }
         val remaining = messageEndsAt - SystemClock.uptimeMillis()
-        dismissArc()
         tearDown()
         attachButton(counted = true)
         // The message was on screen: it stays for its remaining time, without being read again.
@@ -197,7 +202,7 @@ internal class ButtonOverlay(
 
     /** Places every window for the current orientation; [rotated]: a turn, so a press or the arc is dropped. */
     @MainThread fun place(rotated: Boolean) {
-        if (buttonWindow == null) {
+        if (ui == null) {
             // Android refused the button: try again now, outside the backoff.
             if (handler.hasCallbacks(retryAttach)) attachButton(counted = false)
             return
@@ -208,7 +213,7 @@ internal class ButtonOverlay(
             // The press and the arc belong to the old orientation; the recording goes on.
             abandonPress()
             dismissArc()
-        } else if (pressing) {
+        } else if (gesture.isActive) {
             // Moving the window from under the finger would make a drag jump back: later.
             placeAfterPress = true
             return
@@ -221,9 +226,10 @@ internal class ButtonOverlay(
 
     /** Shows the host's state on the button, the badge, the ✕, the glow and the TalkBack actions. */
     @MainThread fun render() {
-        val view = buttonWindow ?: return
-        val face = buttonFace ?: return
+        val ui = ui ?: return
         val palette = colors ?: return
+        val view = ui.button.view
+        val face = view.face
         val state = host.state
         val look = buttonLook(state, host.cleanupThisDictation)
 
@@ -246,34 +252,32 @@ internal class ButtonOverlay(
             faceTint = glyph
             face.imageTintList = ColorStateList.valueOf(glyph)
         }
-        renderBudgie(look.budgie, glyph)
+        renderBudgie(ui, look.budgie, glyph)
 
-        badge?.let { label ->
-            val code = host.translateTo?.takeIf { state !is Dictation.Idle }
-            label.text = code?.uppercase(Locale.ROOT)
-            label.isVisible = code != null
-        }
+        val code = host.translateTo?.takeIf { state !is Dictation.Idle }
+        view.badge.text = code?.uppercase(Locale.ROOT)
+        view.badge.isVisible = code != null
 
         // Only while native work runs; the button always shows then, so the flag takes effect.
-        setKeepScreenOn(state.holdsNative && Prefs.of(service)[Prefs.KEEP_SCREEN_ON])
-        updateDiscard()
-        updateGlow()
+        setKeepScreenOn(ui, state.holdsNative && Prefs.of(service)[Prefs.KEEP_SCREEN_ON])
+        updateDiscard(ui)
+        updateGlow(ui)
         describe(view, state, host.cleanupMode)
     }
 
     @MainThread fun setShown(show: Boolean) {
-        val view = buttonWindow ?: return
-        val params = buttonParams ?: return
+        val ui = ui ?: return
+        val (view, params) = ui.button
         if (show == shown) return
         shown = show
         view.isVisible = show
         // Hidden but touchable, it would swallow taps meant for the app below.
         params.flags = if (show) params.flags and WindowParams.FLAG_NOT_TOUCHABLE.inv()
             else params.flags or WindowParams.FLAG_NOT_TOUCHABLE
-        updateButtonLayout()
+        updateButtonLayout(ui)
         // A drag cut short by hiding would leave the window where the finger was, off its edge.
         if (!show && abandonPress()) moveButton(pressSpot)
-        updateDiscard()
+        updateDiscard(ui)
         // After the layout update, so the window is reported to TalkBack again.
         if (show && waitingAnnouncements.isNotEmpty()) handler.post(readWaitingAnnouncements)
     }
@@ -284,16 +288,17 @@ internal class ButtonOverlay(
 
     /** The microphone level for the budgie and the glow. */
     @MainThread fun setLevel(level: Float) {
-        budgie?.takeIf { it.isVisible }?.setLevel(level)
-        if (glowing) for ((glow, _) in glows) glow.setLevel(level)
+        val ui = ui ?: return
+        ui.budgie?.takeIf { it.isVisible }?.setLevel(level)
+        if (glowing) for (glow in ui.glows) glow.view.setLevel(level)
     }
 
     /** Opens the arc with [choices]; false when there is no button window or the arc's window was refused. */
     @MainThread fun showArc(choices: List<ArcChoice>): Boolean {
-        val view = arc ?: return false
-        val params = arcParams ?: return false
-        val button = buttonSpot() ?: return false
+        val ui = ui ?: return false
         val palette = colors ?: return false
+        val (view, params) = ui.arc
+        val button = buttonSpot(ui)
         if (choices.isEmpty()) return false
         // Once per opening: the safe area may have changed since the last placement.
         val screen = readScreen()
@@ -309,13 +314,12 @@ internal class ButtonOverlay(
         view.animate().cancel()
         view.setArc(layout, choices, centreX - box.left, centreY - box.top, host.cleanupThisDictation, palette.chip, palette.onChip)
         view.alpha = 0f
-        if (!attachWindow(view, params)) {
+        if (!attachWindow(ui.arc)) {
             // Nothing invisible may be picked.
             view.dismiss()
             return false
         }
         arcLayout = layout
-        arcChoices = choices
         view.animate().alpha(1f).setDuration(ARC_FADE_IN_MS).start()
         return true
     }
@@ -324,8 +328,7 @@ internal class ButtonOverlay(
     @MainThread fun dismissArc(): Boolean {
         if (arcLayout == null) return false
         arcLayout = null
-        arcChoices = emptyList()
-        arc?.let {
+        ui?.arc?.view?.let {
             it.animate().cancel()
             it.dismiss()
             detachWindow(it)
@@ -335,19 +338,16 @@ internal class ButtonOverlay(
 
     @MainThread fun setColors(colors: OverlayColors) {
         this.colors = colors
-        badge?.let {
-            it.background = rounded(colors.bubble, BADGE_CORNER_DP)
-            it.setTextColor(colors.onBubble)
+        val ui = ui ?: return
+        for ((view, background) in listOf(
+            ui.button.view.badge to rounded(colors.bubble, BADGE_CORNER_DP),
+            ui.message.view to rounded(colors.bubble, MESSAGE_CORNER_DP),
+            ui.cross to circle(colors.bubble),
+        )) {
+            view.background = background
+            view.setTextColor(colors.onBubble)
         }
-        message?.let {
-            it.background = rounded(colors.bubble, MESSAGE_CORNER_DP)
-            it.setTextColor(colors.onBubble)
-        }
-        (discard?.getChildAt(0) as? TextView)?.let {
-            it.background = circle(colors.bubble)
-            it.setTextColor(colors.onBubble)
-        }
-        if (arcLayout != null) arc?.setChipColors(colors.chip, colors.onChip)
+        if (arcLayout != null) ui.arc.view.setChipColors(colors.chip, colors.onChip)
         render()
     }
 
@@ -370,13 +370,7 @@ internal class ButtonOverlay(
             WindowParams.FLAG_NOT_FOCUSABLE or WindowParams.FLAG_NOT_TOUCHABLE or WindowParams.FLAG_SPLIT_TOUCH,
         )
         view.visibility = View.GONE
-        try {
-            windowManager.addView(view, params)
-        } catch (e: RuntimeException) {
-            // The class only: the message may name window tokens.
-            Log.w(TAG, "The button window was refused: ${e.javaClass.simpleName}")
-            buttonFace = null
-            badge = null
+        if (!windowCall("Adding the button") { windowManager.addView(view, params) }) {
             if (counted) {
                 failedAdds++
                 if (ButtonRetry.tellNow(failedAdds, toldUser)) {
@@ -390,10 +384,8 @@ internal class ButtonOverlay(
         handler.removeCallbacks(retryAttach)
         failedAdds = 0
         toldUser = false
-        buttonWindow = view
-        buttonParams = params
         shown = false
-        buildSatellites(service)
+        ui = buildSatellites(service, Win(view, params))
         setColors(OverlayColors.from(service))
         place(rotated = false)
         host.evaluateVisibility()
@@ -412,37 +404,19 @@ internal class ButtonOverlay(
         ringFill?.cancel()
         ringFill = null
         ringFading = false
-        ring?.animate()?.cancel()
-        message?.animate()?.cancel()
         messageText = null
-        arc?.animate()?.cancel()
-        arc?.dismiss()
         arcLayout = null
-        arcChoices = emptyList()
-        buttonWindow?.let { view ->
+        ui?.let {
+            it.ring.view.animate().cancel()
+            it.message.view.animate().cancel()
+            it.arc.view.animate().cancel()
+            it.arc.view.dismiss()
             // Already gone (the service is being torn down) must not skip the rest.
-            try {
-                windowManager.removeView(view)
-            } catch (e: RuntimeException) {
-                Log.w(TAG, "Removing the button failed: ${e.javaClass.simpleName}")
-            }
+            windowCall("Removing the button") { windowManager.removeView(it.button.view) }
         }
         for (view in attached.toList()) detachWindow(view)
         attached.clear()
-        buttonWindow = null
-        buttonParams = null
-        buttonFace = null
-        badge = null
-        budgie = null
-        ring = null
-        ringParams = null
-        discard = null
-        discardParams = null
-        message = null
-        messageParams = null
-        arc = null
-        arcParams = null
-        glows.clear()
+        ui = null
         glowing = false
         shown = false
         keepScreenOn = false
@@ -455,7 +429,27 @@ internal class ButtonOverlay(
     }
 
     private fun buildButton(context: Context): OverlayButton {
+        val face = ImageView(context).also {
+            val pad = px(BUTTON_PADDING_DP)
+            it.setPadding(pad, pad, pad, pad)
+            // The 24 dp glyphs keep their size instead of filling the padded 28 dp.
+            it.scaleType = ImageView.ScaleType.CENTER_INSIDE
+            // Its shadow follows the circle it is drawn on.
+            it.background = buttonFill
+            it.elevation = px(3f)
+            it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val code = TextView(context).also {
+            it.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+            it.setTypeface(it.typeface, Typeface.BOLD)
+            it.setPadding(px(4), 0, px(4), 0)
+            it.elevation = px(4f)
+            it.visibility = View.GONE
+            it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
         val frame = OverlayButton(context)
+        frame.face = face
+        frame.badge = code
         frame.isClickable = true
         frame.setOnClickListener { host.onTap() }
         frame.setOnLongClickListener {
@@ -468,30 +462,9 @@ internal class ButtonOverlay(
         frame.isSoundEffectsEnabled = false
         frame.setOnTouchListener(touchListener)
         frame.accessibilityDelegate = buttonAccessibility
-        val face = ImageView(context).also {
-            val pad = px(BUTTON_PADDING_DP)
-            it.setPadding(pad, pad, pad, pad)
-            // The 24 dp glyphs keep their size instead of filling the padded 28 dp.
-            it.scaleType = ImageView.ScaleType.CENTER_INSIDE
-            // Its shadow follows the circle it is drawn on.
-            it.background = buttonFill
-            it.elevation = px(3f)
-            it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
         frame.addView(face, FrameLayout.LayoutParams(px(BUTTON_DP), px(BUTTON_DP), Gravity.CENTER))
-        val code = TextView(context).also {
-            it.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
-            it.setTypeface(it.typeface, Typeface.BOLD)
-            it.setPadding(px(4), 0, px(4), 0)
-            it.elevation = px(4f)
-            it.visibility = View.GONE
-            it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
         val wrap = FrameLayout.LayoutParams.WRAP_CONTENT
         frame.addView(code, FrameLayout.LayoutParams(wrap, wrap, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
-        buttonFace = face
-        badge = code
-        budgie = null
         fillColor = null
         faceIcon = 0
         faceTint = null
@@ -500,11 +473,11 @@ internal class ButtonOverlay(
 
     // The glow's gravity names screen edges, which don't swap in a right-to-left language.
     @SuppressLint("RtlHardcoded")
-    private fun buildSatellites(context: Context) {
+    private fun buildSatellites(context: Context, button: Win<OverlayButton>): Attached {
         val ringSize = px(RING_DP)
-        ring = HoldRingView(context).also { it.visibility = View.INVISIBLE }
+        val ring = HoldRingView(context).also { it.visibility = View.INVISIBLE }
         // No limits: the ring reaches past the screen edge and must stay centred on the button.
-        ringParams = windowParams(ringSize, ringSize, UNTOUCHABLE or WindowParams.FLAG_LAYOUT_NO_LIMITS)
+        val ringParams = windowParams(ringSize, ringSize, UNTOUCHABLE or WindowParams.FLAG_LAYOUT_NO_LIMITS)
 
         val cross = TextView(context).also {
             it.text = "✕"
@@ -512,31 +485,29 @@ internal class ButtonOverlay(
             it.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        discard = FrameLayout(context).also {
+        val discard = FrameLayout(context).also {
             // The circle is inset in its 48 dp window, so the ✕ and the button windows can touch.
             it.addView(cross, FrameLayout.LayoutParams(px(DISCARD_CIRCLE_DP), px(DISCARD_CIRCLE_DP), Gravity.CENTER))
             it.setOnClickListener { host.onDiscard() }
             it.visibility = View.GONE
         }
-        discardParams = windowParams(px(DISCARD_TOUCH_DP), px(DISCARD_TOUCH_DP), WindowParams.FLAG_NOT_FOCUSABLE)
+        val discardParams = windowParams(px(DISCARD_TOUCH_DP), px(DISCARD_TOUCH_DP), WindowParams.FLAG_NOT_FOCUSABLE)
 
-        message = TextView(context).also {
+        val message = TextView(context).also {
             it.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             it.setPadding(px(16), px(10), px(16), px(10))
             it.visibility = View.GONE
             // TalkBack can't reach an untouchable window; the button announces the text instead.
             it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        messageParams = windowParams(WindowParams.WRAP_CONTENT, WindowParams.WRAP_CONTENT, UNTOUCHABLE)
+        val messageParams = windowParams(WindowParams.WRAP_CONTENT, WindowParams.WRAP_CONTENT, UNTOUCHABLE)
 
-        arc = RadialMenuView(context)
         // No limits: a fallback layout may reach past the display, and a shifted window would no
         // longer line up with the hit test.
-        arcParams = windowParams(0, 0, UNTOUCHABLE or WindowParams.FLAG_LAYOUT_NO_LIMITS)
+        val arcParams = windowParams(0, 0, UNTOUCHABLE or WindowParams.FLAG_LAYOUT_NO_LIMITS)
 
-        glows.clear()
         val depth = px(EdgeGlowView.THICKNESS_DP)
-        for (edge in EdgeGlowView.Edge.entries) {
+        val glows = EdgeGlowView.Edge.entries.map { edge ->
             val along = edge == EdgeGlowView.Edge.TOP || edge == EdgeGlowView.Edge.BOTTOM
             val params = windowParams(
                 width = if (along) WindowParams.MATCH_PARENT else depth,
@@ -552,8 +523,12 @@ internal class ButtonOverlay(
             }
             // The only windows that reach over the system bars and the cutout.
             params.layoutInDisplayCutoutMode = WindowParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            glows += EdgeGlowView(context, edge) to params
+            Win(EdgeGlowView(context, edge), params)
         }
+        return Attached(
+            button, Win(ring, ringParams), Win(discard, discardParams), cross, Win(message, messageParams),
+            Win(RadialMenuView(context), arcParams), glows,
+        )
     }
 
     /**
@@ -585,54 +560,45 @@ internal class ButtonOverlay(
 
     // --- Satellite windows ---
 
-    /** True when [view]'s window is there now (added, or already there and updated). */
-    private fun attachWindow(view: View, params: WindowParams): Boolean {
-        if (view in attached) {
-            updateAttached(view, params)
+    /**
+     * One window manager call, logged if it throws (the class only: the message may name window
+     * tokens); false then. Android may refuse a window, or one may be gone already.
+     */
+    private inline fun windowCall(what: String, call: () -> Unit): Boolean = try {
+        call()
+        true
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "$what failed: ${e.javaClass.simpleName}")
+        false
+    }
+
+    /** True when [win]'s window is there now (added, or already there and updated). */
+    private fun attachWindow(win: Win<*>): Boolean {
+        if (win.view in attached) {
+            updateAttached(win)
             return true
         }
-        return try {
-            windowManager.addView(view, params)
-            attached += view
-            true
-        } catch (e: RuntimeException) {
-            // Forgotten: the next time it shows, it is tried again.
-            Log.w(TAG, "An overlay window was refused: ${e.javaClass.simpleName}")
-            false
-        }
+        // A refused one is forgotten: the next time it shows, it is tried again.
+        if (!windowCall("Adding an overlay window") { windowManager.addView(win.view, win.params) }) return false
+        attached += win.view
+        return true
     }
 
     private fun detachWindow(view: View) {
-        if (!attached.remove(view)) return
-        try {
-            windowManager.removeView(view)
-        } catch (e: RuntimeException) {
-            Log.w(TAG, "Removing an overlay window failed: ${e.javaClass.simpleName}")
-        }
+        if (attached.remove(view)) windowCall("Removing an overlay window") { windowManager.removeView(view) }
     }
 
-    private fun updateAttached(view: View, params: WindowParams) {
-        if (view !in attached) return
-        try {
-            windowManager.updateViewLayout(view, params)
-        } catch (e: RuntimeException) {
-            Log.w(TAG, "Updating an overlay window failed: ${e.javaClass.simpleName}")
-        }
+    private fun updateAttached(win: Win<*>) {
+        if (win.view in attached) windowCall("Updating an overlay window") { windowManager.updateViewLayout(win.view, win.params) }
     }
 
-    private fun updateButtonLayout() {
-        val view = buttonWindow ?: return
-        val params = buttonParams ?: return
-        try {
-            windowManager.updateViewLayout(view, params)
-        } catch (e: RuntimeException) {
-            Log.w(TAG, "Updating the button failed: ${e.javaClass.simpleName}")
-        }
+    private fun updateButtonLayout(ui: Attached) {
+        windowCall("Updating the button") { windowManager.updateViewLayout(ui.button.view, ui.button.params) }
     }
 
     // --- Placement ---
 
-    private fun buttonSpot(): Spot? = buttonParams?.let { Spot(it.x, it.y) }
+    private fun buttonSpot(ui: Attached): Spot = Spot(ui.button.params.x, ui.button.params.y)
 
     /** The centre of the button window at [spot]. */
     private fun buttonCentre(spot: Spot): Spot {
@@ -657,24 +623,21 @@ internal class ButtonOverlay(
 
     /** Moves the button to [spot] (one IPC, only if it moved) and the shown satellites with it. */
     private fun moveButton(spot: Spot) {
-        val params = buttonParams ?: return
+        val ui = ui ?: return
+        val params = ui.button.params
         if (params.x != spot.x || params.y != spot.y) {
             params.moveTo(spot)
-            updateButtonLayout()
+            updateButtonLayout(ui)
         }
-        val ringView = ring
-        val ringAt = ringParams
-        if (ringView != null && ringAt != null && ringView in attached) {
-            ringAt.moveTo(ringSpot(spot, ringAt))
-            updateAttached(ringView, ringAt)
+        if (ui.ring.view in attached) {
+            ui.ring.params.moveTo(ringSpot(spot, ui.ring.params))
+            updateAttached(ui.ring)
         }
-        val cross = discard
-        val crossAt = discardParams
-        if (cross != null && crossAt != null && cross in attached) {
-            crossAt.moveTo(crossSpot(spot, crossAt))
-            updateAttached(cross, crossAt)
+        if (ui.discard.view in attached) {
+            ui.discard.params.moveTo(crossSpot(spot, ui.discard.params))
+            updateAttached(ui.discard)
         }
-        message?.let { if (it in attached) positionMessage(it, measure = false) }
+        if (ui.message.view in attached) positionMessage(ui, newText = false)
     }
 
     // --- Rendering ---
@@ -693,12 +656,12 @@ internal class ButtonOverlay(
         ButtonTone.RECORDING, ButtonTone.CLEANUP, ButtonTone.RETRY -> SignalColors.ON_SIGNAL
     }
 
-    private fun renderBudgie(mode: BudgieView.Mode?, glyph: Int) {
+    private fun renderBudgie(ui: Attached, mode: BudgieView.Mode?, glyph: Int) {
         if (mode == null) {
-            budgie?.visibility = View.GONE
+            ui.budgie?.visibility = View.GONE
             return
         }
-        val bird = budgie ?: createBudgie() ?: return
+        val bird = ui.budgie ?: createBudgie(ui)
         val appearing = !bird.isVisible
         val changed = bird.mode != mode
         bird.mode = mode
@@ -708,39 +671,36 @@ internal class ButtonOverlay(
     }
 
     /** Made when a state first needs it, between the button and the badge. */
-    private fun createBudgie(): BudgieView? {
-        val frame = buttonWindow ?: return null
+    private fun createBudgie(ui: Attached): BudgieView {
         val bird = BudgieView(service).also {
             it.inset = px(BUTTON_PADDING_DP).toFloat()
             it.elevation = px(4f)
             it.visibility = View.GONE
             it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        frame.addView(bird, 1, FrameLayout.LayoutParams(px(BUTTON_DP), px(BUTTON_DP), Gravity.CENTER))
-        budgie = bird
+        ui.button.view.addView(bird, 1, FrameLayout.LayoutParams(px(BUTTON_DP), px(BUTTON_DP), Gravity.CENTER))
+        ui.budgie = bird
         return bird
     }
 
-    private fun setKeepScreenOn(on: Boolean) {
-        val params = buttonParams ?: return
+    private fun setKeepScreenOn(ui: Attached, on: Boolean) {
+        val params = ui.button.params
         if (on == keepScreenOn) return
         keepScreenOn = on
         params.flags = if (on) params.flags or WindowParams.FLAG_KEEP_SCREEN_ON
             else params.flags and WindowParams.FLAG_KEEP_SCREEN_ON.inv()
-        updateButtonLayout()
+        updateButtonLayout(ui)
     }
 
     /** The ✕: attached, visible and touchable only in Retry while the button shows. */
-    private fun updateDiscard() {
-        val view = discard ?: return
-        val params = discardParams ?: return
+    private fun updateDiscard(ui: Attached) {
+        val (view, params) = ui.discard
         val state = host.state
-        val spot = buttonSpot()
-        if (state is Dictation.Retry && isShown && spot != null) {
+        if (state is Dictation.Retry && shown) {
             view.contentDescription = if (state.payload is RetryPayload.Text) "Discard the text" else "Discard the recording"
             view.visibility = View.VISIBLE
-            params.moveTo(crossSpot(spot, params))
-            attachWindow(view, params)
+            params.moveTo(crossSpot(buttonSpot(ui), params))
+            attachWindow(ui.discard)
         } else {
             view.visibility = View.GONE
             detachWindow(view)
@@ -748,15 +708,15 @@ internal class ButtonOverlay(
     }
 
     /** The four edge strips, attached only while recording with the glow on. */
-    private fun updateGlow() {
+    private fun updateGlow(ui: Attached) {
         val want = host.state is Dictation.Recording && Prefs.of(service)[Prefs.EDGE_GLOW]
         val color = recordingColor(host.cleanupThisDictation)
-        for ((glow, _) in glows) glow.setColor(color)
+        for (glow in ui.glows) glow.view.setColor(color)
         if (want == glowing) return
         glowing = want
-        for ((glow, params) in glows) {
-            glow.setLevel(0f)
-            if (want) attachWindow(glow, params) else detachWindow(glow)
+        for (glow in ui.glows) {
+            glow.view.setLevel(0f)
+            if (want) attachWindow(glow) else detachWindow(glow.view)
         }
     }
 
@@ -798,10 +758,10 @@ internal class ButtonOverlay(
 
     /** Reads [text] out through the button window, or once it shows again: a hidden view drops it. */
     private fun announce(text: String) {
-        val button = buttonWindow
-        if (button != null && shown) {
+        val ui = ui
+        if (ui != null && shown) {
             @Suppress("DEPRECATION")
-            button.announceForAccessibility(text)
+            ui.button.view.announceForAccessibility(text)
             return
         }
         if (waitingAnnouncements.size >= MAX_WAITING_ANNOUNCEMENTS) waitingAnnouncements.removeFirst()
@@ -809,7 +769,7 @@ internal class ButtonOverlay(
     }
 
     private fun flushAnnouncements() {
-        val button = buttonWindow ?: return
+        val ui = ui ?: return
         if (!shown) return
         val now = SystemClock.uptimeMillis()
         // Old news is left out; the rest goes as one announcement, so none cuts off another.
@@ -817,7 +777,7 @@ internal class ButtonOverlay(
         waitingAnnouncements.clear()
         if (fresh.isEmpty()) return
         @Suppress("DEPRECATION")
-        button.announceForAccessibility(fresh)
+        ui.button.view.announceForAccessibility(fresh)
     }
 
     // --- Touch ---
@@ -831,9 +791,9 @@ internal class ButtonOverlay(
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val i = event.findPointerIndex(pointerId)
-                    if (pressing && i >= 0) pressMove(event.getRawX(i), event.getRawY(i))
+                    if (gesture.isActive && i >= 0) pressMove(event.getRawX(i), event.getRawY(i))
                 }
-                MotionEvent.ACTION_UP -> if (pressing) {
+                MotionEvent.ACTION_UP -> if (gesture.isActive) {
                     // The last finger up: ours, unless it lifted before (then the press is over).
                     val i = event.findPointerIndex(pointerId).coerceAtLeast(0)
                     // A tap goes through performClick, as TalkBack's double tap does.
@@ -842,10 +802,10 @@ internal class ButtonOverlay(
                 // The first finger lifting ends the press, wherever the others are.
                 MotionEvent.ACTION_POINTER_UP -> {
                     val i = event.actionIndex
-                    if (!pressing || event.getPointerId(i) != pointerId) return false
+                    if (!gesture.isActive || event.getPointerId(i) != pointerId) return false
                     if (pressUp(event.getRawX(i), event.getRawY(i))) view.performClick()
                 }
-                MotionEvent.ACTION_CANCEL -> if (pressing) pressCancel()
+                MotionEvent.ACTION_CANCEL -> if (gesture.isActive) pressCancel()
                 // Only the first finger counts.
                 else -> return false
             }
@@ -854,17 +814,16 @@ internal class ButtonOverlay(
     }
 
     private fun pressDown(x: Float, y: Float) {
-        val params = buttonParams ?: return
+        val ui = ui ?: return
         handler.removeCallbacks(holdFired)
         // The safe area once per press, never per move: it is an IPC.
         pressScreen = readScreen()
-        pressSpot = Spot(params.x, params.y)
+        pressSpot = buttonSpot(ui)
         val centre = buttonCentre(pressSpot)
         pressFromCentreX = x - centre.x
         pressFromCentreY = y - centre.y
         val state = host.state
         gesture.down(x, y, state::class)
-        pressing = true
         handler.postDelayed(holdFired, HOLD_MS)
         startRing(holdRingColor(state, host.cleanupMode))
     }
@@ -909,7 +868,6 @@ internal class ButtonOverlay(
 
     /** Up and cancel: the scheduled hold goes, the ring stops, a placement held back runs. */
     private fun endPress() {
-        pressing = false
         pointerId = MotionEvent.INVALID_POINTER_ID
         handler.removeCallbacks(holdFired)
         stopRing()
@@ -921,9 +879,8 @@ internal class ButtonOverlay(
      * when the press was a drag, which left the window off its edge.
      */
     private fun abandonPress(): Boolean {
-        val dragged = pressing && gesture.isDragging
-        if (pressing) stopRing()
-        pressing = false
+        val dragged = gesture.isDragging
+        if (gesture.isActive) stopRing()
         pointerId = MotionEvent.INVALID_POINTER_ID
         gesture.abandon()
         handler.removeCallbacks(holdFired)
@@ -953,14 +910,14 @@ internal class ButtonOverlay(
 
     private fun trackArc(dx: Float, dy: Float) {
         val layout = arcLayout ?: return
-        val view = arc ?: return
+        val view = ui?.arc?.view ?: return
         val index = RadialMenu.hit(dx, dy, layout)
         if (index == view.highlighted) return
         view.highlighted = index
         if (index < 0) return
         haptics.play(Haptic.TICK)
         // The arc's window is untouchable, so Android doesn't report it to TalkBack: the button speaks.
-        if (accessibility.isTouchExplorationEnabled) arcChoices.getOrNull(index)?.let { announce(RadialMenu.chipDescription(it)) }
+        if (accessibility.isTouchExplorationEnabled) view.choices.getOrNull(index)?.let { announce(RadialMenu.chipDescription(it)) }
     }
 
     /** At the up event's offset from the down point, or with no choice (null) for a cancel. */
@@ -968,7 +925,7 @@ internal class ButtonOverlay(
         // Closed already (the recording ended by itself): a late release does nothing.
         val layout = arcLayout ?: return
         val index = if (dx != null && dy != null) RadialMenu.hit(pressFromCentreX + dx, pressFromCentreY + dy, layout) else -1
-        val choice = arcChoices.getOrNull(index)
+        val choice = ui?.arc?.view?.choices?.getOrNull(index)
         dismissArc()
         host.onArcRelease(choice)
     }
@@ -976,7 +933,7 @@ internal class ButtonOverlay(
     // --- The hold ring ---
 
     private fun startRing(color: Int?) {
-        val view = ring ?: return
+        val view = ui?.ring?.view ?: return
         // A quick second press ends the first one's fade, which would otherwise hide this ring.
         if (ringFading) {
             view.animate().cancel()
@@ -994,14 +951,13 @@ internal class ButtonOverlay(
     }
 
     private fun revealRing() {
-        val view = ring ?: return
-        val params = ringParams ?: return
-        val spot = buttonSpot() ?: return
-        params.moveTo(ringSpot(spot, params))
+        val ui = ui ?: return
+        val (view, params) = ui.ring
+        params.moveTo(ringSpot(buttonSpot(ui), params))
         view.alpha = 1f
         view.progress = 0f
         view.visibility = View.VISIBLE
-        attachWindow(view, params)
+        attachWindow(ui.ring)
         // The animator's own easing, which the ring always had: slow at both ends.
         ringFill = ValueAnimator.ofFloat(0f, 1f).also {
             it.duration = HOLD_MS - HOLD_RING_DELAY_MS
@@ -1012,7 +968,7 @@ internal class ButtonOverlay(
 
     private fun stopRing() {
         handler.removeCallbacks(showRing)
-        val view = ring ?: return
+        val view = ui?.ring?.view ?: return
         if (ringFading) return
         ringFill?.cancel()
         ringFill = null
@@ -1031,7 +987,7 @@ internal class ButtonOverlay(
 
     private fun finishRing() {
         ringFading = false
-        val view = ring ?: return
+        val view = ui?.ring?.view ?: return
         view.visibility = View.INVISIBLE
         view.alpha = 1f
         view.progress = 0f
@@ -1042,15 +998,15 @@ internal class ButtonOverlay(
 
     /** [speak]: read it out too; a message shown again after a rebuild was read already. */
     private fun presentMessage(text: String, durationMs: Long, speak: Boolean) {
-        val view = message ?: return
-        val params = messageParams ?: return
+        val ui = ui ?: return
+        val view = ui.message.view
         view.text = text
         view.animate().cancel()
         handler.removeCallbacks(hideMessage)
         if (view !in attached) view.alpha = 0f
         view.visibility = View.VISIBLE
-        positionMessage(view, measure = true)
-        attachWindow(view, params)
+        positionMessage(ui, newText = true)
+        attachWindow(ui.message)
         view.animate().alpha(1f).setDuration(MESSAGE_FADE_IN_MS).start()
         messageText = text
         messageEndsAt = SystemClock.uptimeMillis() + durationMs
@@ -1061,14 +1017,15 @@ internal class ButtonOverlay(
 
     /**
      * Puts the message above the ring, or below it near the top, in the safe area of the press
-     * while one is in progress. [measure]: the text is new; a move only places it.
+     * while one is in progress. It is measured again for new text, or when the screen's width
+     * changed (a turn); otherwise a move only places it.
      */
-    private fun positionMessage(view: TextView, measure: Boolean) {
-        val params = messageParams ?: return
-        val spot = buttonSpot() ?: return
-        val safe = (pressScreen?.takeIf { pressing } ?: placedScreen ?: readScreen().also { placedScreen = it }).safe
+    private fun positionMessage(ui: Attached, newText: Boolean) {
+        val (view, params) = ui.message
+        val safe = (pressScreen?.takeIf { gesture.isActive } ?: placedScreen ?: readScreen().also { placedScreen = it }).safe
         val margin = px(EDGE_MARGIN_DP)
-        if (measure) {
+        if (newText || safe.width != messageMeasuredFor) {
+            messageMeasuredFor = safe.width
             view.maxWidth = (safe.width * MESSAGE_MAX_WIDTH).toInt()
             view.measure(
                 View.MeasureSpec.makeMeasureSpec((safe.width - 2 * margin).coerceAtLeast(0), View.MeasureSpec.AT_MOST),
@@ -1076,7 +1033,7 @@ internal class ButtonOverlay(
             )
         }
         val at = OverlayGeometry.feedbackSpot(
-            buttonCentreY = buttonCentre(spot).y,
+            buttonCentreY = buttonCentre(buttonSpot(ui)).y,
             ringPx = px(RING_DP),
             gapPx = px(MESSAGE_GAP_DP),
             marginPx = margin,
@@ -1086,11 +1043,11 @@ internal class ButtonOverlay(
             height = view.measuredHeight,
         )
         params.moveTo(at)
-        updateAttached(view, params)
+        updateAttached(ui.message)
     }
 
     private fun fadeOutMessage() {
-        val view = message ?: return
+        val view = ui?.message?.view ?: return
         messageText = null
         view.animate().alpha(0f).setDuration(MESSAGE_FADE_OUT_MS).withEndAction {
             view.visibility = View.GONE
@@ -1159,8 +1116,15 @@ internal class ButtonOverlay(
     }
 }
 
-/** The button's window. Lint wants a view with a touch listener to override [performClick]. */
+/**
+ * The button's window, holding its [face] and language [badge]. Lint wants a view with a touch
+ * listener to override [performClick].
+ */
 private class OverlayButton(context: Context) : FrameLayout(context) {
+    // Set by buildButton: a constructor taking them would trip Lint's ViewConstructor check.
+    lateinit var face: ImageView
+    lateinit var badge: TextView
+
     // The touch listener calls it for a tap; TalkBack's double tap arrives here too.
     override fun performClick(): Boolean {
         return super.performClick()

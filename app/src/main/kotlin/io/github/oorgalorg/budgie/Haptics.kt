@@ -18,17 +18,19 @@ enum class Haptic { CLICK, CLEANUP, DISCARD, TICK, WARNING }
  */
 class Haptics(private val context: Context, private val enabled: () -> Boolean) {
 
+    /** Null on a phone without one; asked once, not on every vibration. */
     private val vibrator: Vibrator? by lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val found = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             context.getSystemService(VibratorManager::class.java)?.defaultVibrator
         } else {
             context.getSystemService(Vibrator::class.java)
         }
+        found?.takeIf { it.hasVibrator() }
     }
 
     fun play(kind: Haptic) {
         if (!enabled()) return
-        val target = vibrator?.takeIf { it.hasVibrator() } ?: return
+        val target = vibrator ?: return
         val effect = when (kind) {
             Haptic.CLICK -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
             Haptic.CLEANUP -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)

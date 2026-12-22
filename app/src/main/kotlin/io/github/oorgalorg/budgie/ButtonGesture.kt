@@ -9,8 +9,6 @@ import kotlin.math.abs
 sealed interface GestureStep {
     /** Nothing to do. */
     data object None : GestureStep
-    /** A press began: schedule the hold and start the ring. */
-    data object StartPress : GestureStep
     /** Move the window by this offset from where it was at the press; [started] only on the crossing event. */
     data class DragTo(val dx: Float, val dy: Float, val started: Boolean) : GestureStep
     /** After the hold: the thumb's offset, for the arc. */
@@ -51,13 +49,13 @@ class ButtonGesture(private val slopPx: Float) {
     private var originY = 0f
     private var pressState: Any? = null
 
-    fun down(x: Float, y: Float, state: Any): GestureStep {
+    /** A press begins in [state]; the overlay schedules the hold and starts the ring. */
+    fun down(x: Float, y: Float, state: Any) {
         // A down while a press is open replaces it: a lost up or cancel can't leave a stale one.
         phase = Phase.PRESSED
         originX = x
         originY = y
         pressState = state
-        return GestureStep.StartPress
     }
 
     fun move(x: Float, y: Float): GestureStep {
@@ -106,6 +104,9 @@ class ButtonGesture(private val slopPx: Float) {
         abandon()
         return step
     }
+
+    /** A press is open: down came, and no up, cancel or [abandon] since. */
+    val isActive: Boolean get() = phase != Phase.NONE
 
     /** The press moved the button: one abandoned now leaves it off its edge, so the overlay puts it back. */
     val isDragging: Boolean get() = phase == Phase.DRAGGING
