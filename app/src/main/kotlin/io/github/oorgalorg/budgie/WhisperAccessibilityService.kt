@@ -9,8 +9,6 @@ import android.app.AlarmManager
 import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.ComponentCallbacks2
 import android.content.ComponentName
 import android.content.Context
@@ -30,11 +28,8 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
-import android.os.Bundle
 import android.os.Handler
-import android.os.HandlerThread
 import android.os.Looper
-import android.os.PersistableBundle
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
@@ -43,7 +38,6 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
-import android.text.InputType
 import android.util.Log
 import android.view.Display
 import android.view.Gravity
@@ -53,7 +47,6 @@ import android.view.ViewOutlineProvider
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
@@ -450,7 +443,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private var evaluatePosted = false
     private val evaluateVisibility = Runnable { evaluatePosted = false; updateOverlayVisibility() }
     /** Hides after [HIDE_GRACE_MS] if nothing brought the button back meanwhile. */
-    private val hideAfterGrace = Runnable { updateOverlayVisibility(graceOver = true) }
+    private val hideAfterGrace = Runnable { updateOverlayVisibility(graceOver = true, startLookup = false) }
 
     /** Coalesces a burst of events into one check on the next turn of the main loop. */
     private fun requestEvaluate() {
@@ -543,9 +536,10 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Android 13+: the system calls these whenever a text field gains or loses input, before the
-     * keyboard animates in, and the same input connection lets [commitText] type into the field.
-     * Needs flagInputMethodEditor in accessibility_service_config.xml.
+     * Android 13+ (flagInputMethodEditor): the system says when an editor starts and stops taking
+     * input, before the keyboard animates in, so "only while typing" needs no lookups into the
+     * foreground app. The same input method types the text in [TextInserter]. Its callbacks come
+     * on the main thread.
      */
     @RequiresApi(33)
     override fun onCreateInputMethod(): InputMethod {
@@ -553,14 +547,14 @@ class WhisperAccessibilityService : AccessibilityService() {
         return object : InputMethod(this) {
             override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
                 super.onStartInput(attribute, restarting)
-                val pkg = attribute.packageName
-                val inputType = attribute.inputType
-                handler.post { typing.onStartInput(pkg, inputType); requestEvaluate() }
+                typing.onStartInput(attribute.packageName, attribute.inputType)
+                requestEvaluate()
             }
 
             override fun onFinishInput() {
                 super.onFinishInput()
-                handler.post { typing.onFinishInput(); requestEvaluate() }
+                typing.onFinishInput()
+                requestEvaluate()
             }
         }
     }
@@ -656,15 +650,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
         dismissArc()
         val session = releaseRecorder()
-        // The insert thread may still be using the node: free it there, after a queued insert.
-        val dropTarget = Runnable {
-            recycleNode(targetField)
-            targetField = null
-        }
-        if (insertHandler?.post(dropTarget) != true) dropTarget.run()
+        // After any queued insert: frees the captured field there, then ends the thread.
+        inserter.close()
         removeOverlay()
-        insertHandler?.looper?.quitSafely()
-        insertHandler = null
         try {
             modelExecutor.execute {
                 // Not through submitModelTask (it refuses work once destroyed), so guard here:
@@ -1309,7 +1297,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      * window is made untouchable, or it would swallow taps meant for the app below. Driven by
      * events, with no polling.
      */
-    private fun updateOverlayVisibility(graceOver: Boolean = false) {
+    private fun updateOverlayVisibility(graceOver: Boolean = false, startLookup: Boolean = true) {
         val view = overlayView ?: return
         val params = layoutParams ?: return
         val onlyWhileTyping = prefs().overlayKeyboardOnly()
@@ -1318,13 +1306,13 @@ class WhisperAccessibilityService : AccessibilityService() {
         // is an IPC: it is asked only when the button would show otherwise. Before 13 the typing
         // check asks the foreground app, so there the keyguard still goes first.
         val hooks = onlyWhileTyping && typing.hooksActive
-        val typingByHooks = hooks && !busy && isTyping()
+        val typingByHooks = hooks && !busy && isTyping(startLookup)
         val locked = !busy && (!hooks || typingByHooks) && isLocked()
         val show = shouldShowButton(
             onlyWhileTyping = onlyWhileTyping,
             busy = busy,
             locked = locked,
-            typing = if (hooks) typingByHooks && !locked else !busy && !locked && onlyWhileTyping && isTyping(),
+            typing = if (hooks) typingByHooks && !locked else !busy && !locked && onlyWhileTyping && isTyping(startLookup),
         )
         if (show) {
             handler.removeCallbacks(hideAfterGrace)
@@ -1342,8 +1330,13 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun isTyping(): Boolean {
-        if (!typing.hooksActive) updateLegacyFocus()
+    /**
+     * [startLookup]: before Android 13, whether this check asks for the focused field again.
+     * Events and the button's own checks do; the check a lookup's result triggers doesn't, or
+     * every changed result would cost one more lookup that only confirms it.
+     */
+    private fun isTyping(startLookup: Boolean = true): Boolean {
+        if (!typing.hooksActive && startLookup) requestLegacyFocus()
         if (typing.needsImeVisibility(packageName) && imeDirty) {
             imeDirty = false
             typing.imeVisible = queryImeVisible()
@@ -1351,16 +1344,29 @@ class WhisperAccessibilityService : AccessibilityService() {
         return typing.isTyping(packageName)
     }
 
-    /** Before Android 13 there are no input-method hooks: the focused field stands in for them. */
-    private fun updateLegacyFocus() {
-        val focus = focusedField()
-        if (focus != null && focus.isEditable) {
-            val inputType = focus.inputType.takeIf { it != InputType.TYPE_NULL } ?: InputType.TYPE_CLASS_TEXT
-            typing.onStartInput(focus.packageName?.toString(), inputType, focus.isPassword || InputTypes.isPassword(inputType))
-        } else {
-            typing.onFinishInput()
+    /** At most one Android 11–12 focus lookup is queued; a burst of focus events shares it. */
+    private val legacyFocusLookup = CoalescedRequest()
+    /** Main thread only: the last lookup's result, so only a change evaluates the button again. */
+    private var legacyFocus: FocusedInput? = null
+
+    /**
+     * Android 11–12 has no input-method callbacks: the input-focused field stands in for them.
+     * Asking for it waits for the foreground app's UI thread, so it runs on the insert thread and
+     * its result comes back here; until then the last known state holds, and [HIDE_GRACE_MS]
+     * covers the short delay.
+     */
+    private fun requestLegacyFocus() {
+        if (!legacyFocusLookup.request()) return
+        inserter.lookupFocusedInput(onStart = legacyFocusLookup::begin) { found ->
+            handler.post { applyLegacyFocus(found) }
         }
-        recycleNode(focus)
+    }
+
+    private fun applyLegacyFocus(found: FocusedInput?) {
+        if (destroyed || found == legacyFocus) return
+        legacyFocus = found
+        if (found == null) typing.onFinishInput() else typing.onStartInput(found.app, found.inputType, found.password)
+        updateOverlayVisibility(startLookup = false)
     }
 
     private fun isLocked() = (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
@@ -1872,7 +1878,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         captureSession = session
         cleanupThisDictation = cleanup
         translateTo = null
-        captureTargetField()
+        captureTarget()
         val sessionId = advanceSession()
         enter(Dictation.Recording(sessionId), sessionId)
         vibrate(if (held && cleanup) Haptic.CLEANUP else Haptic.CLICK)
@@ -2103,7 +2109,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val payload = (dictation as? Dictation.Retry)?.payload ?: run { enter(Dictation.Idle); return }
         val sessionId = advanceSession()
         // A retry is tapped where the text should go now.
-        captureTargetField()
+        captureTarget()
         when (payload) {
             is RetryPayload.Text -> {
                 enter(Dictation.Transcribing(sessionId, payload), sessionId)
@@ -2533,296 +2539,72 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    // --- Text injection ---
+    // --- Where the text goes (docs/specs/01-text-insertion.md) ---
 
     /**
-     * The app the dictation started in: the text goes there or only to the clipboard. Written by
-     * [captureTargetField] and read by the insert, both on [insertHandler].
+     * Owns the insert thread, the captured field and every accessibility call into the target app.
+     * An insert reads the hooks' state (Android 13+) on the insert thread when it runs.
      */
-    @Volatile private var targetPackage: String? = null
-
-    /** Created on first use, on the main thread; quit in [onDestroy]. */
-    private var insertHandler: Handler? = null
-
-    private fun insertHandler(): Handler =
-        insertHandler ?: Handler(HandlerThread("Budgie:insert").apply { start() }.looper).also { insertHandler = it }
-
-    /** On [insertHandler]: without a field that has input, this asks the foreground app and waits for it. */
-    private fun currentInputPackage(): String? = typing.activeInputPackage ?: activeWindowPackage()
-
-    private fun activeWindowPackage(): String? = try {
-        rootInActiveWindow?.let { root -> root.packageName?.toString().also { recycleNode(root) } }
-    } catch (_: Exception) { null }
+    private val inserter = TextInserter(this, ::hooksInput)
 
     /**
-     * Any thread. Insert [text] into the focused field and end the dictation. [insert] runs on
-     * [insertHandler]: finding the field and writing to it wait for the target app, so an app whose
-     * UI thread hangs can't freeze the button. [feedback] replaces the default message after a
-     * successful insert.
+     * The hooks' (app, password) now, from one snapshot, or (null, false) without the hooks: before
+     * Android 13 the typing state comes from the last focus lookup, which stops while the button is
+     * busy, so the inserter asks for the focused field instead.
+     */
+    private fun hooksInput(): Pair<String?, Boolean> =
+        if (typing.hooksActive) typing.inputSnapshot() else null to false
+
+    /**
+     * Main thread, when a recording starts or a retry is tapped (the user taps where the text
+     * should go now). The hooks' state is taken here, not when the capture runs on the insert
+     * thread: behind an insert to an app that hangs, input may have moved to another field by then.
+     */
+    private fun captureTarget() {
+        inserter.captureTarget(hooksInput())
+    }
+
+    /**
+     * Inserts [text] where the dictation started. Any thread. [Dictation.Inserting] is entered
+     * before the insert is posted and has no retry payload, so a hold during the insert can't
+     * offer the text for a retry and insert it twice; a hold only frees the button
+     * ([stopInserting]). The result is reported even then, since the text did go somewhere.
+     * [feedback] replaces the message of an insert that went in.
      */
     @AnyThread
     private fun deliver(text: String, sessionId: Long, feedback: String? = null) {
         runOnMain {
             if (!isSessionActive(sessionId)) return@runOnMain
-            // The text is on its way: a hold now ends without a retry (that could insert it twice),
-            // and the watchdog has nothing left to wait for (enter drops it and the call).
             enter(Dictation.Inserting(sessionId), sessionId)
-            insertHandler().post {
-                val method = try {
-                    insert(text)
-                } catch (t: Throwable) {
-                    Log.e(TAG, "Insert failed", t)
-                    try { copyToClipboard(text) } catch (_: Exception) {}
-                    InsertResult.FAILED
-                }
+            if (dictation != Dictation.Inserting(sessionId)) {
+                // A failure already posted (Retry still holds the text) or the dictation finished:
+                // a second insert could double the text. Only the kind: the payload is the dictation.
+                Log.w(TAG, "Insert skipped: the dictation is ${dictationKind(dictation)}")
+                return@runOnMain
+            }
+            inserter.insert(text) { result ->
                 handler.post {
-                    if (destroyed) return@post
-                    // Shown even if a hold ended the dictation meanwhile: the text did go somewhere.
-                    reportInsert(method, feedback)
+                    if (!destroyed) reportInsert(result, feedback)
                     finish(sessionId = sessionId)
                 }
             }
         }
     }
 
-    /** Main thread. */
-    private fun reportInsert(method: InsertResult, feedback: String?) {
-        Log.i(TAG, "Insert: $method")
-        val message = when (method) {
-            InsertResult.COMMITTED, InsertResult.SET_TEXT -> feedback
-            InsertResult.PASTED -> feedback ?: "Pasted (also on the clipboard)"
-            InsertResult.OTHER_APP -> "You switched apps: copied to the clipboard"
-            InsertResult.NO_FIELD -> "No text field focused: copied to the clipboard"
-            InsertResult.PASSWORD -> "Not typed into a password field"
-            InsertResult.FIELD_CHANGED -> "You switched to another field: copied to the clipboard"
-            InsertResult.UNCONFIRMED -> "Couldn't confirm the text went in: also copied to the clipboard"
-            InsertResult.FAILED -> "Couldn't insert: copied to the clipboard"
-        }
-        message?.let { showFeedback(it, if (method.inserted && feedback == null) 2000 else 3500) }
+    /** A fixed name per state: class names don't survive R8, and the payload must never be logged. */
+    private fun dictationKind(state: Dictation): String = when (state) {
+        Dictation.Idle -> "Idle"
+        is Dictation.Recording -> "Recording"
+        is Dictation.Transcribing -> "Transcribing"
+        is Dictation.Inserting -> "Inserting"
+        is Dictation.Retry -> "Retry"
     }
 
-    private enum class InsertResult(val inserted: Boolean) {
-        COMMITTED(true), SET_TEXT(true), PASTED(true),
-        OTHER_APP(false), FIELD_CHANGED(false), NO_FIELD(false), PASSWORD(false), UNCONFIRMED(false), FAILED(false),
+    private fun reportInsert(result: InsertResult, feedback: String?) {
+        val (message, durationMs) = insertMessage(result, feedback)
+        message?.let { showFeedback(it, durationMs) }
     }
 
-    /**
-     * The input-focused field when the dictation started (or a retry was tapped). Read and written
-     * on [insertHandler] only, so the capture always comes before the insert that checks it.
-     */
-    private var targetField: AccessibilityNodeInfo? = null
-
-    /**
-     * Main thread. Notes the app and the field the text should go to. The app with input is read
-     * here, at the tap; only when no field has input (always so before Android 13 in "always"
-     * mode) is the foreground app asked, on [insertHandler], since that call waits for the app.
-     */
-    private fun captureTargetField() {
-        val inputPackage = typing.activeInputPackage
-        insertHandler().post {
-            targetPackage = inputPackage ?: activeWindowPackage()
-            recycleNode(targetField)
-            targetField = focusedField()
-        }
-    }
-
-    private fun focusedField(): AccessibilityNodeInfo? =
-        try { findFocus(AccessibilityNodeInfo.FOCUS_INPUT) } catch (_: Exception) { null }
-
-    /**
-     * On [insertHandler]. In this order:
-     * 1. The text goes only to the app the dictation started in, and only to the same field: two
-     *    nodes are equal only when they are the same view in the same window, so moving to another
-     *    chat of the same app (a new screen, a new field) only copies the text.
-     * 2. Android 13+: commit it through the input connection the system gives the service, like a
-     *    keyboard does ([commitViaInputMethod]). Formatting, cursor and undo stay intact.
-     * 3. Write it at the caret with `ACTION_SET_TEXT`, only where the caret is known, and read the
-     *    field back to confirm ([setTextAtCaret]).
-     * 4. Copy it to the clipboard and paste.
-     * Never into a password field, and never onto the clipboard for one either.
-     */
-    private fun insert(text: String): InsertResult {
-        if (!sameTargetApp(targetPackage, currentInputPackage())) {
-            copyToClipboard(text); return InsertResult.OTHER_APP
-        }
-        val started = targetField
-        val now = focusedField()
-        val held = mutableListOf<AccessibilityNodeInfo>()
-        try {
-            // Nothing focused now (or the app didn't answer) is no proof of a change: the steps below check.
-            if (started != null && now != null && started != now) {
-                if (isPasswordNode(now)) return InsertResult.PASSWORD
-                copyToClipboard(text); return InsertResult.FIELD_CHANGED
-            }
-            // Before the keyboard commit, which only knows the editor's input type: an app can
-            // flag a field as a password for accessibility and still report a plain text type.
-            if (now != null && isPasswordNode(now)) return InsertResult.PASSWORD
-            // A missing focused node cannot prove the field is not a password. Skip the commit.
-            if (mayCommitViaInputMethod(now != null) && commitViaInputMethod(text)) return InsertResult.COMMITTED
-
-            // Reuse the node from this insert() call. Do not write with targetField from dictation start.
-            val walked = now == null
-            val found = reuseFocusedField(now) { findInjectionCandidates() }
-            if (walked) held.addAll(found)
-            val all = if (walked) found else found.filter(::isTextTarget)
-            Log.i(TAG, "Focused text fields: ${all.size}")
-            val candidates = all.filterNot(::isPasswordNode)
-            if (candidates.isEmpty()) {
-                if (all.isNotEmpty()) return InsertResult.PASSWORD
-                copyToClipboard(text)
-                return InsertResult.NO_FIELD
-            }
-            for (node in candidates) {
-                when (setTextAtCaret(node, text)) {
-                    SetText.CONFIRMED -> return InsertResult.SET_TEXT
-                    // The app took the action but shows something else: pasting now could double the text.
-                    SetText.UNCONFIRMED -> { copyToClipboard(text); return InsertResult.UNCONFIRMED }
-                    SetText.NOT_DONE -> {}
-                }
-            }
-            copyToClipboard(text)
-            return if (candidates.any { pasteInto(it) }) InsertResult.PASTED else InsertResult.FAILED
-        } finally {
-            if (now !== started) recycleNode(now)
-            held.forEach { if (it !== started && it !== now) recycleNode(it) }
-        }
-    }
-
-    /**
-     * On [insertHandler]; the connection's calls are one-way, so any thread will do.
-     * Android 13+: type [text] like a keyboard through the input connection of the field that has
-     * input. The system wraps the commit in a batch edit and finishes any half-typed word first.
-     * The call reports nothing back, so it counts as done once the checks before it pass: the field
-     * belongs to the app the dictation started in, takes text, and isn't a password field.
-     */
-    private fun commitViaInputMethod(text: String): Boolean {
-        if (Build.VERSION.SDK_INT < 33) return false
-        val ime = inputMethod ?: return false
-        if (!ime.currentInputStarted) return false
-        val info = ime.currentInputEditorInfo ?: return false
-        val pkg = info.packageName
-        if (pkg == null || pkg == packageName || !sameTargetApp(targetPackage, pkg)) return false
-        if (!InputTypes.acceptsText(info.inputType) || InputTypes.isPassword(info.inputType)) return false
-        val connection = ime.currentInputConnection ?: return false
-        return try {
-            connection.commitText(text, 1, null)
-            true
-        } catch (e: Exception) {
-            Log.w(TAG, "commitText failed: ${e.javaClass.simpleName}")
-            false
-        }
-    }
-
-    /** Copy the transcript, marked sensitive so Android hides it in the clipboard preview. */
-    private fun copyToClipboard(text: String) {
-        val clip = ClipData.newPlainText("budgie", text)
-        clip.description.extras = PersistableBundle().apply {
-            // ClipDescription.EXTRA_IS_SENSITIVE, a constant since API 33; older versions read the same key.
-            putBoolean("android.content.extra.IS_SENSITIVE", true)
-        }
-        (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
-    }
-
-    /**
-     * Only the field with input focus is a target, in the active or focused window. Trying other
-     * text fields could put the text into an unrelated one (a search bar, say).
-     */
-    private fun findInjectionCandidates(): List<AccessibilityNodeInfo> {
-        val roots = buildList {
-            rootInActiveWindow?.let { add(it) }
-            windows?.filter { it.isActive || it.isFocused }?.forEach { window -> window.root?.let { add(it) } }
-        }
-        val candidates = mutableListOf<AccessibilityNodeInfo>()
-        for (root in roots) {
-            val node = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT).also { recycleNode(root) } ?: continue
-            // A node that isn't used (no text target, or the same field found twice) goes back too.
-            if (isTextTarget(node) && node !in candidates) candidates += node else recycleNode(node)
-        }
-        return candidates.sortedByDescending(::candidateScore)
-    }
-
-    /** The node says so, or its input type does (some apps only set the latter). */
-    private fun isPasswordNode(node: AccessibilityNodeInfo) = node.isPassword || InputTypes.isPassword(node.inputType)
-
-    /** Before Android 13 nodes come from a pool and should go back; since 13 this does nothing. */
-    private fun recycleNode(node: AccessibilityNodeInfo?) {
-        @Suppress("DEPRECATION")
-        if (Build.VERSION.SDK_INT < 33) node?.recycle()
-    }
-
-    private fun isTextTarget(node: AccessibilityNodeInfo): Boolean {
-        val className = node.className?.toString().orEmpty()
-        return node.isEditable ||
-            className.contains("EditText") ||
-            className.contains("TerminalView") ||
-            findCustomPasteAction(node) != null
-    }
-
-    private fun candidateScore(node: AccessibilityNodeInfo): Int {
-        val className = node.className?.toString().orEmpty()
-        var score = 0
-        if (findCustomPasteAction(node) != null) score += 100
-        if (className.contains("TerminalView")) score += 80
-        if (node.isEditable) score += 60
-        if (className.contains("EditText")) score += 20
-        return score
-    }
-
-    private fun pasteInto(node: AccessibilityNodeInfo): Boolean {
-        logNode("Paste into", node)
-        findCustomPasteAction(node)?.let { action ->
-            val ok = node.performAction(action.id)
-            Log.i(TAG, "Custom action '${action.label}' (${action.id}) => $ok")
-            if (ok) return true
-        }
-        val ok = node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-        Log.i(TAG, "ACTION_PASTE => $ok")
-        return ok
-    }
-
-    private enum class SetText { CONFIRMED, UNCONFIRMED, NOT_DONE }
-
-    /**
-     * Write the field's new text directly, only when the caret position is known (see
-     * [insertAtCaret]), then put the caret after the inserted text and read the field back.
-     */
-    private fun setTextAtCaret(node: AccessibilityNodeInfo, text: String): SetText {
-        if (!node.isEditable && node.className?.toString()?.contains("EditText") != true) return SetText.NOT_DONE
-        logNode("Set text in", node)
-        val insertion = insertAtCaret(
-            node.text?.toString().orEmpty(), node.hintText?.toString(), node.isShowingHintText,
-            node.textSelectionStart, node.textSelectionEnd, text
-        ) ?: return SetText.NOT_DONE
-        val args = Bundle().apply {
-            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, insertion.text)
-        }
-        val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        Log.i(TAG, "ACTION_SET_TEXT => $ok")
-        if (!ok) return SetText.NOT_DONE
-        node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
-            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, insertion.caret)
-            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, insertion.caret)
-        })
-        val confirmed = try { node.refresh() && node.text?.toString()?.contains(text) == true } catch (_: Exception) { false }
-        Log.i(TAG, "Set text read back: $confirmed")
-        return if (confirmed) SetText.CONFIRMED else SetText.UNCONFIRMED
-    }
-
-    private fun findCustomPasteAction(node: AccessibilityNodeInfo): AccessibilityNodeInfo.AccessibilityAction? =
-        node.actionList.firstOrNull { action ->
-            action.label?.toString()?.contains("paste", ignoreCase = true) == true
-        }
-
-    /** Logs the field's shape, never its content: the text belongs to other apps. */
-    private fun logNode(prefix: String, node: AccessibilityNodeInfo) {
-        val actions = node.actionList.joinToString { action ->
-            action.label?.toString() ?: action.id.toString()
-        }
-        Log.i(
-            TAG,
-            "$prefix package=${node.packageName} class=${node.className} focused=${node.isFocused} editable=${node.isEditable} textLength=${node.text?.length ?: 0} actions=[$actions]"
-        )
-    }
 
     private fun prefs() = Prefs.of(this)
 }
@@ -2850,16 +2632,6 @@ internal fun shouldTrimModels(level: Int): Boolean =
     level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
         level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
         level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
-
-/** Use the node already fetched in this insert. Walk windows only when that fetch found none. */
-internal fun <T> reuseFocusedField(focused: T?, find: () -> List<T>): List<T> =
-    if (focused != null) listOf(focused) else find()
-
-/**
- * The keyboard commit cannot read the accessibility password flag. Allow it only when
- * the focused node was found, so that flag was checked.
- */
-internal fun mayCommitViaInputMethod(focusedNodeFound: Boolean): Boolean = focusedNodeFound
 
 /** Button window. It overrides [performClick] because a touch listener handles taps. */
 private class OverlayButton(context: Context) : FrameLayout(context) {

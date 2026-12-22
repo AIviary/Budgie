@@ -6,8 +6,7 @@ import java.util.regex.Pattern
 /**
  * Your own words and names: a term, and optionally what the recognizer writes instead.
  * Stored in the `vocabulary` pref, one entry per line: `Term = heard1, heard2` or just `Term`.
- * The data model follows SGudbrandsson/phone-whisper; the single-pass replacement follows
- * saltchang/phone-whisper, so one replacement never feeds another.
+ * All spellings are replaced in a single pass, so one replacement never feeds another.
  */
 data class VocabularyEntry(val term: String, val heard: List<String> = emptyList())
 

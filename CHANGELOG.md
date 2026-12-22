@@ -2,6 +2,15 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## Unreleased
+
+### Changed
+- Text dictated into a password field is never typed elsewhere or put on the clipboard, also when you move to another field or app before it is ready. A focused password field anywhere stops the insert.
+- When the text can't be typed directly, it only goes to the field where the dictation started. Other apps' fields and other fields of the same app are no longer tried; the text is copied instead.
+- A custom paste action is used only when it is labelled exactly "Paste", never "Paste and send" or similar.
+- Android 11 and 12: with "Only while typing in a text field", the button no longer freezes while the app in front is busy.
+- The text-insertion and typing-detection code was rewritten from a written description, with new tests.
+
 ## 1.12.1 – 2026-12-21
 
 ### Added

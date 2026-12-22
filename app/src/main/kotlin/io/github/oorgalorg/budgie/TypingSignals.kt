@@ -2,86 +2,95 @@ package io.github.oorgalorg.budgie
 
 import android.text.InputType
 
+/** Input-type checks shared by typing detection and the insert. */
+internal object InputTypes {
+    /**
+     * A text or number field with a password variation. The variation bits mean other things in
+     * the other classes (a date field), so the class is checked first; flags on top don't matter.
+     */
+    fun isPassword(inputType: Int): Boolean {
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        return when (inputType and InputType.TYPE_MASK_CLASS) {
+            InputType.TYPE_CLASS_TEXT ->
+                variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                    variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                    variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+            InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            else -> false
+        }
+    }
+
+    /**
+     * False only for exactly `TYPE_NULL`: an editor that takes no text (a terminal), which Android
+     * also reports for windows without any field. Any other value takes text, even without an
+     * input class: Termux with "enforce char-based input" reports only a variation and a flag.
+     */
+    fun acceptsText(inputType: Int): Boolean = inputType != InputType.TYPE_NULL
+}
+
 /**
- * Whether the button should offer dictation right now, from the Android 13+ input-method
- * callbacks and the keyboard window. Plain state with no Android calls, so it can be unit tested.
- * The input-method hooks come from SGudbrandsson/phone-whisper; unlike there, a field that keeps
- * input focus keeps the button after the keyboard closes (isaacweber613/phone-whisper's rule).
+ * Whether a text field in another app is taking input, for "Show the button: only while typing
+ * in a text field". Main thread: the input-method callbacks, the focus lookup's results and the
+ * button's checks all arrive there.
  *
- * - A text field taking input shows the button, keyboard open or not.
- * - The button never shows for a password field, for this app's own screens, or for an editor
- *   that takes no text (`TYPE_NULL`, which Android also reports for windows without a field)
- *   unless a keyboard is open for it, as in a terminal app.
- * - With the hooks active, input ending hides the button even while the keyboard window is still
- *   listed during its slide-out animation.
+ * On Android 13+ ([hooksActive]) the system reports input start and end, with the editor's app and
+ * input type, before the keyboard animates in. Before 13 the service's focus lookup feeds the same
+ * [onStartInput] and [onFinishInput] with the input-focused field, and without such a field the
+ * keyboard window ([imeVisible]) decides.
  */
-class TypingSignals {
-    /** A keyboard window is on screen. */
+internal class TypingSignals {
+    /** True once the input-method callbacks are set up (Android 13+). The insert thread reads it too. */
+    @Volatile var hooksActive = false
+
+    /** Whether a keyboard window is on screen; asked only when [needsImeVisibility] says it matters. */
     var imeVisible = false
 
-    /** Set once the system gives the service input-method callbacks (Android 13+). */
-    var hooksActive = false
+    /** The editor taking input now. One value, so its app and flags are always read together. */
+    private class Input(val app: String?, val acceptsText: Boolean, val password: Boolean)
 
-    /** Volatile: the service also reads [activeInputPackage] on its insert thread. */
-    @Volatile private var input: ActiveInput? = null
+    @Volatile private var input: Input? = null
 
-    private data class ActiveInput(val packageName: String?, val inputType: Int, val password: Boolean)
+    /**
+     * The app and password flag of the field taking input, read together from one value: the
+     * capture takes it on the main thread, the insert on the insert thread. (null, false) without
+     * input.
+     */
+    fun inputSnapshot(): Pair<String?, Boolean> {
+        val current = input
+        return current?.app to (current?.password == true)
+    }
 
-    /** Package of the app whose field has input, if any. */
-    val activeInputPackage: String? get() = input?.packageName
-
-    /** [password]: from the input type, or from the field itself where the caller knows more. */
-    fun onStartInput(packageName: String?, inputType: Int, password: Boolean = InputTypes.isPassword(inputType)) {
-        input = ActiveInput(packageName, inputType, password)
+    /** [password]: the caller knows the field is a password field whatever its input type says. */
+    fun onStartInput(app: String?, inputType: Int, password: Boolean = false) {
+        input = Input(app, InputTypes.acceptsText(inputType), password || InputTypes.isPassword(inputType))
     }
 
     fun onFinishInput() {
         input = null
     }
 
-    /** Return true if [imeVisible] can change the result of [isTyping]. */
-    fun needsImeVisibility(ownPackage: String): Boolean {
-        val active = input
-        if (active != null) {
-            if (active.packageName == ownPackage || active.password) return false
-            if (InputTypes.acceptsText(active.inputType)) return false
-        } else if (hooksActive) {
-            return false
-        }
-        return true
+    /**
+     * A password field never counts, and neither do Budgie's own screens. An editor that takes no
+     * text counts only with a keyboard on screen (a terminal). Once input ends nothing counts with
+     * the hooks, even while the keyboard window is still listed as it slides out.
+     */
+    fun isTyping(ownApp: String): Boolean {
+        val current = input ?: return !hooksActive && imeVisible
+        if (current.app == ownApp || current.password) return false
+        return current.acceptsText || imeVisible
     }
 
-    fun isTyping(ownPackage: String): Boolean {
-        val active = input
-        if (active != null) {
-            if (active.packageName == ownPackage || active.password) return false
-            if (InputTypes.acceptsText(active.inputType)) return true
-        } else if (hooksActive) {
-            return false
-        }
-        return imeVisible
-    }
-}
-
-/** Reading an `EditorInfo.inputType` / `AccessibilityNodeInfo.inputType`. */
-object InputTypes {
-    fun acceptsText(inputType: Int) = inputType != InputType.TYPE_NULL
-
-    fun isPassword(inputType: Int): Boolean {
-        val variation = inputType and InputType.TYPE_MASK_VARIATION
-        return when (inputType and InputType.TYPE_MASK_CLASS) {
-            InputType.TYPE_CLASS_TEXT -> variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
-            InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            else -> false
-        }
+    /** True exactly when [imeVisible] can change [isTyping], so the window list is asked only then. */
+    fun needsImeVisibility(ownApp: String): Boolean {
+        val current = input ?: return !hooksActive
+        if (current.app == ownApp || current.password) return false
+        return !current.acceptsText
     }
 }
 
 /**
- * The button shows while it records, transcribes or offers a retry ([busy]). Otherwise never on
- * the lock screen, and in "only while typing" mode only while [typing].
+ * A busy dictation always shows the button, even on the lock screen. Otherwise it never shows on
+ * the lock screen, and in "only while typing" mode only while a field is taking input.
  */
-fun shouldShowButton(onlyWhileTyping: Boolean, busy: Boolean, locked: Boolean, typing: Boolean): Boolean =
+internal fun shouldShowButton(onlyWhileTyping: Boolean, busy: Boolean, locked: Boolean, typing: Boolean): Boolean =
     busy || (!locked && (!onlyWhileTyping || typing))

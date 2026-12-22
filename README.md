@@ -94,11 +94,11 @@ If a server does not answer in time, Budgie stops waiting and offers a retry.
 
 ## Insert text
 
-Budgie puts text only into the field and the app where you started. It never writes into a password field.
+Budgie puts text only into the field and the app where you started. It never writes into a password field, and text you started dictating in a password field is never typed elsewhere or copied.
 
 1. On Android 13 and later, type through the field's input connection, like a keyboard.
 2. Else, write at a known cursor, then read the field back.
-3. Else, copy to the clipboard (marked sensitive) and paste.
+3. Else, copy to the clipboard (marked sensitive) and paste, with the app's standard paste or an action labelled exactly "Paste".
 
 If you switch apps or fields while Budgie transcribes, the text goes to the clipboard.
 
@@ -245,7 +245,6 @@ Budgie grew from [Phone Whisper](https://github.com/kafkasl/phone-whisper) by Po
 
 - **Pol Alvarez** ([@kafkasl](https://github.com/kafkasl)) created Phone Whisper: the floating button, insertion through the accessibility service, local transcription with sherpa-onnx, and cleanup with prompt presets. [Sponsor him](https://github.com/sponsors/kafkasl) if the app helps you.
 - **evilknivel** ([@evilknivel](https://github.com/evilknivel)) built the 1.x fork: OpenRouter and custom servers, more models, the setup assistant, hold-to-clean-up, and translation on the arc. [Buy him a coffee](https://buymeacoffee.com/fmholzo).
-- Ideas from pull requests to the original repo (Renat, Maxime Borges, ArtificialTruth, Luc Brinkman) and from later forks were reimplemented here.
 - **JagerSprinkles** ([pull requests](https://github.com/Oorgalorg/Budgie/pulls?q=is%3Apr+author%3AJagerSprinkles)) contributed dictation sessions, capture and download fixes, Gemini cleanup, and the size and idle-work reductions.
 
 **Software and models**
