@@ -305,7 +305,7 @@ The PR replaces the whole text-insertion section of the service, `InsertText.kt`
 ### PR 9 — Remaining service code, last tests, final check
 
 - **Inherited code:**
-  - the rest of the service: `onServiceConnected`, `onDestroy`, `isEnabled`, `setPending`, `handleTranscriptionResult`, `transcribe`/`transcribeApi`/`translate`/`translateWithWhisper`/`fail`, `unloadModel`, `queueLoad`, `loadSelectedModel`, `screenLayout` and `onReceive`;
+  - the rest of the service: `onServiceConnected`, `onDestroy`, `isEnabled`, `setPending`, `handleTranscriptionResult`, `transcribe`/`transcribeApi`/`translate`/`translateWithWhisper`/`fail`, `unloadModel`, `queueLoad`, `loadSelectedModel` and `onReceive` (`screenLayout` went to PR 5, which owns the overlay: see docs/specs/05-button-and-arc.md);
   - `WavWriter.putShort`, `Http`, `Vocabulary.kt` (see "Code from other forks"), and any test file not yet rewritten;
   - the Makefile's Termux install target.
 - **Fixes:** §8.7 (`onDestroy` writes outside the lock).
