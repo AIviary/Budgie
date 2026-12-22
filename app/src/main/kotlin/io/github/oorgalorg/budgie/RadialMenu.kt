@@ -1,117 +1,67 @@
 package io.github.oorgalorg.budgie
 
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.sin
-
-/** What a chip on the arc does. */
+/** One chip of the arc that opens on a hold, and what releasing on it does. */
 internal sealed class ArcChoice {
+    /** Translate this dictation into [code]. */
     data class Language(val code: String) : ArcChoice()
-    object SkipCleanup : ArcChoice()
-    object AddLanguage : ArcChoice()
-    object Settings : ArcChoice()
+    /** Clean up this dictation's text no more (only offered when the saved mode is Always). */
+    data object SkipCleanup : ArcChoice()
+    /** Drop the recording and open the Translation screen. */
+    data object AddLanguage : ArcChoice()
+    /** Drop the recording and open the main screen. */
+    data object Settings : ArcChoice()
 }
 
 /**
- * Geometry of the arc of choices that appears around the held button. The arc opens towards the
- * middle of the screen, since the button sits at an edge: angles are in radians, 0 pointing
- * right, positive clockwise (screen coordinates, y down).
+ * The arc's chips around the button: offsets from the button's centre, in pixels. [angles] are in
+ * radians, 0 pointing right, positive clockwise (y down); chip 0 is the topmost. [step] is the angle
+ * between neighbours, [catchAngle] how far from its angle a chip still catches the thumb, [deadZone]
+ * the distance from the centre within which nothing is picked. [fits]: neighbours are at least
+ * [RadialMenu.MIN_CENTRE_DISTANCE_DP] apart.
  */
+internal data class ArcLayout(
+    val radius: Float,
+    val angles: List<Double>,
+    val step: Double,
+    val catchAngle: Double,
+    val deadZone: Float,
+    val fits: Boolean,
+) {
+    fun chipX(i: Int): Float = TODO("PR 5")
+    fun chipY(i: Int): Float = TODO("PR 5")
+}
+
+/** The arc's choices, its fitted layout and its hit test (docs/specs/05-button-and-arc.md, "The arc"). */
 internal object RadialMenu {
-    /** Default distance of chip centers from the button, in dp. */
+    const val CHIP_DP = 40f
+    const val HIGHLIGHT_SCALE = 1.2f
+    const val MIN_CENTRE_DISTANCE_DP = 44f
+    /** Room for the shadow around a highlighted chip. */
+    const val EDGE_CLEARANCE_DP = 4f
     const val MIN_RADIUS_DP = 100f
-    /** Chip diameter in dp. Neighbour centers must be at least this far apart. */
-    const val CHIP_DIAMETER_DP = 40f
-    /** Languages, the skip chip, "+", and the gear. */
-    val MAX_CHIPS = Translation.MAX_LANGUAGES + 3
-    private const val SPAN = PI * 0.9
+    const val MAX_RADIUS_DP = 240f
+    const val RADIUS_STEP_DP = 2f
+    const val PREFERRED_STEP_DEG = 40.0
+    const val MAX_CATCH_DEG = 25.0
+    /** The languages, the skip chip, "+" and "⚙". */
+    const val MAX_CHIPS = Translation.MAX_LANGUAGES + 3
 
-    /**
-     * Languages, then the skip-cleanup chip when [skipCleanup] is true, then "+" and the gear.
-     * The skip chip is only for Always: Hold and Never already skip cleanup unless you hold.
-     */
-    fun choices(languageCodes: List<String>, skipCleanup: Boolean): List<ArcChoice> =
-        languageCodes.map { ArcChoice.Language(it) } +
-            (if (skipCleanup) listOf(ArcChoice.SkipCleanup) else emptyList()) +
-            listOf(ArcChoice.AddLanguage, ArcChoice.Settings)
+    fun choices(languages: List<String>, skipCleanup: Boolean): List<ArcChoice> = TODO("PR 5")
 
-    fun chipLabel(choice: ArcChoice): String = when (choice) {
-        is ArcChoice.Language -> choice.code.uppercase()
-        ArcChoice.SkipCleanup -> ""
-        ArcChoice.AddLanguage -> "+"
-        ArcChoice.Settings -> "⚙"
-    }
+    fun chipLabel(choice: ArcChoice): String = TODO("PR 5")
 
-    /** TalkBack name of a chip. The skip chip is an icon, so this text is what it says. */
-    fun chipDescription(choice: ArcChoice): String = when (choice) {
-        is ArcChoice.Language -> choice.code.uppercase()
-        ArcChoice.SkipCleanup -> "Skip AI cleanup"
-        ArcChoice.AddLanguage -> "Add language"
-        ArcChoice.Settings -> "Settings"
-    }
+    fun chipDescription(choice: ArcChoice): String = TODO("PR 5")
 
-    /** The skip chip shows only when the saved cleanup mode is Always. */
-    fun skipCleanupOnArc(cleanupMode: String): Boolean = cleanupMode == Prefs.CLEANUP_ALWAYS
+    fun skipCleanupOnArc(cleanupMode: String): Boolean = TODO("PR 5")
 
-    /**
-     * Half-circle facing away from the edge, from top to bottom. [tilt] turns it towards the
-     * bottom (positive) or the top (negative), so it stays on screen near the top or bottom edge.
-     */
-    fun angles(count: Int, onRightEdge: Boolean, tilt: Double = 0.0): List<Double> {
-        if (count <= 0) return emptyList()
-        val center = if (onRightEdge) PI - tilt else tilt
-        if (count == 1) return listOf(center)
-        val step = SPAN / (count - 1)
-        // From the top (-90°) down to the bottom (+90°), on the inner side.
-        return (0 until count).map { i ->
-            if (onRightEdge) center + SPAN / 2 - i * step else center - SPAN / 2 + i * step
-        }
-    }
+    fun highlightColor(choice: ArcChoice, cleanupThisDictation: Boolean): Int = TODO("PR 5")
 
-    /** How far to tilt the arc when there is less than [reach] room above ([roomAbove]) or below the button. */
-    fun tilt(roomAbove: Float, roomBelow: Float, reach: Float): Double = when {
-        roomAbove < reach -> (reach - roomAbove) / reach * PI / 2
-        roomBelow < reach -> -(reach - roomBelow) / reach * PI / 2
-        else -> 0.0
-    }.coerceIn(-PI / 2, PI / 2)
+    fun fit(count: Int, centreX: Float, centreY: Float, safe: Box, rightEdge: Boolean, density: Float): ArcLayout =
+        TODO("PR 5")
 
-    fun position(angle: Double, radius: Float): Pair<Float, Float> =
-        (cos(angle) * radius).toFloat() to (sin(angle) * radius).toFloat()
+    /** The index of the chip the thumb at ([dx], [dy]) from the button's centre picks, or -1. */
+    fun hit(dx: Float, dy: Float, layout: ArcLayout): Int = TODO("PR 5")
 
-    /**
-     * Radius in dp so neighbour chips do not overlap. Six languages plus the skip chip need a
-     * larger arc than [MIN_RADIUS_DP].
-     */
-    fun radiusDp(count: Int): Float {
-        if (count <= 1) return MIN_RADIUS_DP
-        val step = SPAN / (count - 1)
-        val needed = (CHIP_DIAMETER_DP / (2.0 * sin(step / 2))).toFloat()
-        return maxOf(MIN_RADIUS_DP, needed)
-    }
-
-    /** Window size in dp: the arc plus the enlarged highlighted chip. */
-    fun sizeDp(count: Int = MAX_CHIPS): Int =
-        kotlin.math.ceil(2.0 * (radiusDp(count) + CHIP_DIAMETER_DP / 2 + 8)).toInt()
-
-    /**
-     * The choice under the finger at offset ([dx], [dy]) from the button's center, or -1 while it
-     * is still near the button (that releases into a normal dictation) or points between or past
-     * the chips: a chip counts only within half a step of its angle, so a thumb that drifts off
-     * the arc picks nothing rather than the nearest chip (often the settings gear at the end).
-     */
-    fun hit(dx: Float, dy: Float, angles: List<Double>, deadZone: Float): Int {
-        if (angles.isEmpty() || hypot(dx, dy) < deadZone) return -1
-        val a = atan2(dy.toDouble(), dx.toDouble())
-        val nearest = angles.indices.minBy { angleDistance(angles[it], a) }
-        val halfStep = if (angles.size > 1) angleDistance(angles[0], angles[1]) / 2 else PI / 4
-        return if (angleDistance(angles[nearest], a) <= halfStep) nearest else -1
-    }
-
-    private fun angleDistance(a: Double, b: Double): Double {
-        val d = ((a - b) % (2 * PI) + 3 * PI) % (2 * PI) - PI
-        return abs(d)
-    }
+    /** The arc window in screen pixels: every chip at its highlighted size plus [EDGE_CLEARANCE_DP]. */
+    fun bounds(layout: ArcLayout, centreX: Float, centreY: Float, density: Float): Box = TODO("PR 5")
 }

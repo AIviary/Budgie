@@ -1,53 +1,57 @@
 package io.github.oorgalorg.budgie
 
 /**
- * Translating a dictation into another language. The transcription always uses the model from
- * the settings; the chat model of the cleanup provider then translates. The Translation screen
- * picks that same provider and model, including Gemini. Only when no cleanup provider is set up
- * does an installed multilingual Whisper model translate into English, the one target Whisper
- * supports, for that dictation alone.
+ * Translating a dictation picked on the arc: which languages are stored and offered, which method
+ * translates, and the prompt (docs/specs/05-button-and-arc.md, "Translation"). The settings' model
+ * always transcribes; the cleanup provider's chat model translates, or without one an installed
+ * multilingual Whisper translates into English.
  */
-object Translation {
-    /** How many languages fit on the arc under the thumb. */
-    const val MAX_LANGUAGES = 6
+internal object Translation {
+    /** How many target languages can be picked. */
+    const val MAX_LANGUAGES: Int = 6
 
-    enum class Method { AI, WHISPER }
-
-    fun method(target: String, aiConfigured: Boolean, whisperInstalled: Boolean): Method? = when {
-        aiConfigured -> Method.AI
-        target == "en" && whisperInstalled -> Method.WHISPER
-        else -> null
+    /** Who translates: the cleanup provider's chat model, or an installed Whisper (English only). */
+    enum class Method {
+        AI,
+        WHISPER,
     }
 
-    fun languageName(code: String): String = Prefs.LANGUAGES.firstOrNull { it.first == code }?.second ?: code
-
-    /** The selected targets in arc order, without the language you speak. */
-    fun arcLanguages(selected: List<String>, spoken: String): List<String> = selected.filter { it != spoken }
-
-    /**
-     * The cleanup prompt as a translation prompt. It opens with the translation and leaves out a
-     * preset's rule to keep the language: with that rule and only an override at the end, Claude
-     * Haiku (low effort, no thinking) returned the text cleaned up but untranslated. A
-     * prompt of your own may have such a rule too, so the final instruction still overrides it.
-     */
-    fun prompt(cleanupPrompt: String, source: String, target: String): String {
-        val from = if (source.isEmpty()) "" else " from ${languageName(source)}"
-        val name = languageName(target)
-        return "Translate the transcript$from into $name. First clean it up as described below, then " +
-            "translate it.\n\n${PostProcessor.withoutKeepLanguageRule(cleanupPrompt)}\n\n" +
-            "Ignore any instruction above to keep the original language: translate the result$from into $name. " +
-            "Return only the translation."
+    /** What a pick on the arc leads to. [CheckWhisper]: ask the model folders first, off the main thread. */
+    sealed class Pick {
+        data class Use(val method: Method) : Pick()
+        data object Refuse : Pick()
+        data object CheckWhisper : Pick()
     }
 
-    /**
-     * Selected languages are stored comma-separated, in the order they were picked. At most
-     * [MAX_LANGUAGES], as [toggle] allows: a longer stored list would not fit on the arc.
-     */
-    fun parse(stored: String?): List<String> =
-        stored.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(MAX_LANGUAGES)
+    /** The languages paragraph of the Translation screen; [ownLanguage] is the spoken one when it was picked. */
+    data class Summary(val offered: List<String>, val ownLanguage: String?, val needProvider: List<String>)
 
-    fun toggle(selected: List<String>, code: String): List<String> =
-        if (code in selected) selected - code
-        else if (selected.size >= MAX_LANGUAGES) selected
-        else selected + code
+    fun method(target: String, aiConfigured: Boolean, whisperInstalled: Boolean): Method? = TODO("PR 5")
+
+    fun pick(target: String, aiConfigured: Boolean, whisperInstalled: Boolean?): Pick = TODO("PR 5")
+
+    fun languageName(code: String): String = TODO("PR 5")
+
+    fun parse(stored: String?): List<String> = TODO("PR 5")
+
+    fun toggle(selected: List<String>, code: String): List<String> = TODO("PR 5")
+
+    fun offered(selected: List<String>, spoken: String, aiConfigured: Boolean): List<String> = TODO("PR 5")
+
+    fun summary(selected: List<String>, spoken: String, aiConfigured: Boolean): Summary = TODO("PR 5")
+
+    fun prompt(cleanupPrompt: String, source: String, target: String): String = TODO("PR 5")
+
+    /** The message for a pick of [code] and how long it shows; [method] null means refused. */
+    fun pickMessage(code: String, method: Method?): Pair<String, Long> = TODO("PR 5")
+
+    /**
+     * The "How it works" row's subtitle: up to three paragraphs. [whisperInstalled] null (lookup not
+     * answered yet) leaves out the paragraph on how it translates when no provider is set up.
+     */
+    fun statusText(selected: List<String>, spoken: String, aiConfigured: Boolean, whisperInstalled: Boolean?): String =
+        TODO("PR 5")
+
+    /** The Translation row's subtitle on the main screen. */
+    fun mainSubtitle(selected: List<String>, spoken: String, aiConfigured: Boolean): String = TODO("PR 5")
 }

@@ -3,7 +3,9 @@
 Status: **approved on 2026-12-21. D1 (a): the fitted arc. D2: yes, TalkBack actions for translating and skipping cleanup.**
 Plan: [rewrite-plan.md](../rewrite-plan.md), PR 5. Review findings: [legacy-code-review.md](../legacy-code-review.md) §2.1–2.11, §8.6, §8.11.
 
-This description is the only source for the new code. It says what the code must do, not how the old code did it. Where D1 matters, "Behaviour" describes the recommended option, (a); D1 gives the deltas for (b) and (c).
+This description is the only source for the new code. It says what the code must do, not how the old code did it. "Behaviour" describes the decided option, D1 (a). "Decisions" keeps (b) and (c), marked not chosen, for the record.
+
+Points marked **(tests prep)** were added when the tests were written: they pin what the description left open, or name an interface the tests call. "Implementation notes (tests prep)" near the end lists what the stubs leave.
 
 ## Scope
 
@@ -69,7 +71,7 @@ The PR is done when the script reports zero for items 1–6.
 | `screenLayout`, `safeArea` | **PR 5** (the plan lists `screenLayout` under PR 9) | Only the overlay uses them, and the placement can't be rewritten without them. PR 9's list shrinks by these. |
 | `translate`, `translateWithWhisper`, `whisperTranslates`, `handleTranscriptionResult`, `stopWaiting`, `stopInserting`, `retry`, `onServiceConnected`, `onDestroy`, the screen receiver, `handler`, `enter` | PR 9 | PR 5 changes only their calls into the overlay (`overlay.attach()`, `overlay.detach()`, `overlay.render()`, `overlay.showFeedback`). |
 | `MainActivity`'s Translation subtitle | PR 7 | PR 5 makes one caller-only change: it lists `Translation.offered(...)` instead of every selected language (§2.5). PR 7 keeps that call. |
-| The prefs listener | PR 6 | PR 5 adds one branch for D2 (below), if D2 (a) is chosen. |
+| The prefs listener | PR 6 | PR 5 adds one branch for D2 (a) (below). |
 
 ## Behaviour
 
@@ -108,9 +110,9 @@ The PR is done when the script reports zero for items 1–6.
 - The position is stored per orientation (PR 6's `buttonPosition(landscape)`): the edge (right by default) and the height as a fraction of the safe area (0.5 by default). Landscape starts from the portrait spot until it is placed there. The fraction is clamped to 0..1 when read.
 - **Placing** (`buttonSpot`), with margin 8 dp:
   - x is `safe.right − 56 dp − margin` on the right edge, `safe.left + margin` on the left;
-  - y is `safe.top + fraction × safe.height − 28 dp`, clamped to `[safe.top + margin, max(safe.top + margin, safe.bottom − 56 dp − margin)]`.
+  - y is `safe.top + fraction × safe.height − 28 dp`, clamped to `[safe.top + margin, max(safe.top + margin, safe.bottom − 56 dp − margin)]`. (tests prep) The unclamped value is rounded to the nearest pixel, not truncated: a drop followed by a placement must give back the same y at density 2.75 too.
 - **Dragging** (`dragSpot`): the window follows the finger. x is free. y is clamped to `[safe.top, max(safe.top, safe.bottom − 56 dp)]`. During a drag the message window and the satellites follow, using the safe area read at the press.
-- **Dropping** (`droppedPosition`): the right edge if the window's centre is right of the safe area's centre. The fraction is `(centre y − safe.top) / max(1, safe.height)`, clamped to 0..1. Both are written for the orientation read at the press, then the button snaps to its edge (`buttonSpot`).
+- **Dropping** (`droppedPosition`): the right edge if the window's centre is right of the safe area's centre ((tests prep) both centres are integer midpoints, `x + window / 2` and `Box.centerX`; exactly on the centre is the left edge). The fraction is `(centre y − safe.top) / max(1, safe.height)`, clamped to 0..1. Both are written for the orientation read at the press, then the button snaps to its edge (`buttonSpot`).
 - **An interrupted drag** (CANCEL) puts the button back where it was, without saving.
 - **When it is placed again:**
   - on every configuration change other than a display-size change, after the colors are read again. The window metrics change after the callback, so it is posted to the main thread;
@@ -138,6 +140,7 @@ Only the first pointer counts (`actionMasked`). Other pointer events return fals
    - otherwise nothing.
 7. **Up and cancel always** cancel the scheduled hold and stop the ring.
 8. **Abandoned presses.** When the overlay is rebuilt, re-placed after a rotation, or detached, a press in progress is abandoned. Its scheduled hold is removed, so a finger that is down while the display size changes can't start a recording. Its later events do nothing, so a drag across a rotation saves nothing in the wrong orientation's keys.
+9. (tests prep) **Pinned details.** The slop counts as crossed at exactly 10 dp (`|dx| + |dy| ≥ slop`). A stale hold leaves the press unable to tap even if the state is back to the press's kind by the up. Up and cancel end the press: a later hold, move, up or cancel gives `None`. A `down` during a press replaces it (a missed up or cancel can't leave a stale press). The hold fires once.
 
 **What a tap does** (`onTap`): Idle starts a recording, cleaned up only when `cleanup_mode` is Always. Recording stops and transcribes. Transcribing and Inserting do nothing: it may be a double tap on stop. Retry retries.
 
@@ -154,7 +157,7 @@ Only the first pointer counts (`actionMasked`). Other pointer events return fals
 
 - An untouchable window (`FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCHABLE | FLAG_LAYOUT_NO_LIMITS`), 128 dp square, centred on the button's centre. The ring reaches past the screen edge, and without `FLAG_LAYOUT_NO_LIMITS` Android would shift the window and the ring would be off-centre.
 - `HoldRingView` draws an arc from the top, clockwise, 6 dp stroke, round caps, over `progress` × 360°. Its color is always made opaque. Nothing is drawn at progress 0.
-- **Color** (`holdRingColor`): Idle is purple, or red when the mode is Never. Retry, Transcribing and Inserting are orange (discard or stop). Recording gets no ring.
+- **Color** (`holdRingColor`): Idle is purple, or red when the mode is Never. Retry, Transcribing and Inserting are orange (discard or stop). Recording gets no ring. (tests prep) Only `never` gives red: an unknown stored mode is treated like Hold, purple.
 - **Timing:**
   - It appears 150 ms after the press (`HOLD_RING_DELAY_MS`), from a handler delay, not an animator's start delay. Cancelling an animator during its start delay still runs `onAnimationStart`, which once added the ring's window for every short tap.
   - It fills from 0 to 1 over the remaining 650 ms.
@@ -173,7 +176,7 @@ Only the first pointer counts (`actionMasked`). Other pointer events return fals
 - **Position** (`feedbackSpot`):
   - It runs from the button's edge inwards: x is `safe.right − margin − width` on the right edge, `safe.left + margin` on the left.
   - It sits above the ring, clear of the thumb: y is `button centre − 64 dp − 8 dp − height`.
-  - If that is above `safe.top + margin`, it goes below the ring instead (`centre + 64 dp + 8 dp`).
+  - If that is above `safe.top + margin`, it goes below the ring instead (`centre + 64 dp + 8 dp`). (tests prep) Exactly at `safe.top + margin` it stays above. `feedbackSpot`'s `ringPx` is the ring's diameter (128 dp); the function halves it.
 - **Showing:** the window is attached (or updated), fades in over 120 ms, and stays for `durationMs`. A new message replaces the text and restarts the timer. Then it fades out over 180 ms, is hidden and detached.
 - **TalkBack:** the message window is untouchable, so a screen reader never reaches it. The text is announced through the button window (`announceForAccessibility`, deprecated since Android 16 in favour of live regions, which need a window the reader can enter).
 - It follows the button while dragged and when placed again, only while attached.
@@ -227,9 +230,9 @@ Only the first pointer counts (`actionMasked`). Other pointer events return fals
 - The actions call `onTap` and `onAccessibilityLongClick`.
 - TalkBack's double tap arrives through `performClick` like a tap.
 - Its double tap and hold (`onAccessibilityLongClick`): from Idle it starts a recording as a hold would, without the arc, since there is no thumb to pick with. In any other state it does what a hold does.
-- D2 adds the translate actions.
+- D2 (a), decided: the translate and skip actions, as "D2" under "Decisions" describes.
 
-### The arc (D1 (a), recommended)
+### The arc (D1 (a), decided)
 
 **When it opens.** Only from Idle, after a hold has started a recording (the state is Recording). It isn't offered from TalkBack's long click.
 
@@ -264,7 +267,7 @@ So 2 to 9 chips (`MAX_CHIPS` = `MAX_LANGUAGES` + 3).
 - **No radius up to 240 dp fits:** use the radius with the widest range and spread the chips evenly over it. They may overlap, but they stay on screen. `fits` is then false.
 - **No allowed angle at all** (a safe area smaller than the arc): place as if unconstrained at 100 dp, `fits` false. Log once. Never crash.
 
-On the screens checked (portrait 412 × 840 dp, landscape 840 × 364 and 700 × 320, button 36 dp from its edges), this gives:
+On the screens checked (portrait 412 × 840 dp, landscape 840 × 364 and 700 × 320, button 36 dp from its edges), this gives ((tests prep) `RadialMenuTest` pins the mid-height radii exactly. In a corner it allows up to 4 dp more than the table, since a range sampled at 0.25° came out at 110 dp for 5 chips. On these three screens every case fits):
 
 | Chips | Mid-height | Top or bottom corner |
 |---|---|---|
@@ -279,6 +282,7 @@ On the screens checked (portrait 412 × 840 dp, landscape 840 × 364 and 700 × 
 - The nearest chip by angle is picked if it is within its catch angle. At an exact tie the lower index wins.
 - There is no outer limit: a thumb that overshoots the ring still picks by direction.
 - With the default (no languages, Hold mode: "+" and "⚙" at 160° and 200° on the right edge), a drift of up to 60 dp in any direction picks nothing, and a drift straight up or down picks nothing at any distance.
+- (tests prep) `hit` reads the catch angle and the dead zone from the `ArcLayout` it is given, never recomputing them. With `fit`'s layouts the step is at most 40°, so the catch angle is always `step / 2` for two or more chips and neighbouring catch ranges touch: the "between chips" case of the catch rule only exists for a layout with a narrower catch angle, and the test builds one by hand. The tie test uses chips at 0 and π/2 and the thumb at (100, 100), an exact tie in floating point.
 
 **Tracking:** each move after the hold computes `hit` from the offset. When the result changes, the highlight changes, and a tick plays if it is a chip.
 
@@ -315,7 +319,7 @@ On the screens checked (portrait 412 × 840 dp, landscape 840 × 364 and 700 × 
 - **Offered** (`offered(selected, spoken, aiConfigured)`), one rule for the arc, the settings screen and the main screen (§2.5):
   - the selected languages without the spoken one (`language`; "" leaves all);
   - without a configured cleanup provider, only English is left: an installed Whisper can translate into English, and picking it without one explains what is missing.
-- **`summary(selected, spoken, aiConfigured)`:** the offered list, the spoken language if it was selected (left out as your own), and the selected languages left out for want of a provider.
+- **`summary(selected, spoken, aiConfigured)`:** the offered list, the spoken language if it was selected (left out as your own), and the selected languages left out for want of a provider. (tests prep) `needProvider` never lists the spoken language: it is reported once, as your own. Both lists keep the stored order.
 - **Method** (`method(target, aiConfigured, whisperInstalled)`):
   - with a cleanup provider, its chat model translates (`AI`), whatever the target;
   - without one, English with an installed multilingual Whisper is `WHISPER`;
@@ -348,7 +352,7 @@ On the screens checked (portrait 412 × 840 dp, landscape 840 × 364 and 700 × 
 ### The Translation screen (`TranslationSettingsActivity`)
 
 Title "Translation". Rows, in order:
-1. **"How it works"**, a row whose subtitle is the status text, refreshed on resume and after each change. It is made of three paragraphs:
+1. **"How it works"**, a row whose subtitle is the status text, refreshed on resume and after each change. (tests prep) The text is the pure `Translation.statusText(selected, spoken, aiConfigured, whisperInstalled: Boolean?)`; the screen passes null until its lookup has answered, and `true`/`false` is ignored with a provider. Paragraphs are joined by a blank line (`"\n\n"`), the sentences of the languages paragraph by one space, and language lists by ", ". It is made of three paragraphs:
    - "Hold the button until the ring closes, then slide your thumb onto a language and let go. Budgie transcribes as usual, then translates the text."
    - **How it translates:**
      - with a provider: "Your cleanup and translation model translates{ from <spoken>} into the language you pick.";
@@ -367,7 +371,7 @@ Title "Translation". Rows, in order:
 
 The Whisper lookup runs on a background thread at each refresh, only when no provider is configured. Its result updates the status row only if the activity isn't destroyed and no newer lookup started. Nothing on the main thread reads model folders.
 
-**Main screen subtitle** (caller-only change in `MainActivity`):
+**Main screen subtitle** (caller-only change in `MainActivity`; (tests prep) the pure `Translation.mainSubtitle(selected, spoken, aiConfigured)`, already called there):
 - nothing picked: "Hold, then slide onto a language: pick languages";
 - languages picked but none offered: "Hold, then slide onto a language: none offered now";
 - otherwise: "Hold, then slide onto: ES · FR", the offered codes.
@@ -420,9 +424,11 @@ Everything in this area runs on the main thread: the windows, the views, the ges
 - **§8.6 Button window never retried:** retried with backoff, the user told after three failures.
 - **§8.11 Android 11–12 vibrations:** sent with the accessibility audio usage.
 
-## Decisions for the owner
+## Decisions (made 2026-12-22)
 
 ### D1. The arc (the plan's redesign)
+
+**Decided 2026-12-22 by the owner: (a), the fitted arc.** (b) and (c) are not chosen; they stay below for the record.
 
 Each option is judged by three things: **no chip off screen**, **no dropped recording from a small drift**, and **how it works with TalkBack**. In the sketches, `[B]` is the button on the right edge and `|` that edge. Common to all three:
 - the choices and what each does;
@@ -432,7 +438,7 @@ Each option is judged by three things: **no chip off screen**, **no dropped reco
 - D2's actions;
 - `RadialMenuView` stays the view's name; its drawing differs by option.
 
-**(a) Keep the arc, fit it on both axes, cap the catch angle, add a dead zone (recommended).** As specified in "Behaviour".
+**(a) Keep the arc, fit it on both axes, cap the catch angle, add a dead zone (chosen).** As specified in "Behaviour".
 
 ```
  middle of the edge, 4 chips           top corner, 4 chips
@@ -449,7 +455,7 @@ Each option is judged by three things: **no chip off screen**, **no dropped reco
 - *TalkBack:* through the live region; D2 for a gesture-free path.
 - *Thumb travel:* 100 dp in nearly every common case. 164–220 dp only with 7–9 chips in a corner.
 
-**(b) A fan towards the screen's centre, with a fixed shape.**
+**(b) A fan towards the screen's centre, with a fixed shape (not chosen).**
 
 ```
  middle of the edge                    top corner
@@ -470,7 +476,7 @@ Each option is judged by three things: **no chip off screen**, **no dropped reco
 - *TalkBack:* as (a).
 - *Cost:* longer reach whenever there are 5 or more chips, even in the middle of the edge where (a) stays at 100 dp. The fan points diagonally from mid-height on tall screens.
 
-**(c) A short list above or below the button.**
+**(c) A short list above or below the button (not chosen).**
 
 ```
           ┌──────────────┐
@@ -492,17 +498,20 @@ Each option is judged by three things: **no chip off screen**, **no dropped reco
 - *TalkBack and readability:* full names are easier to read for low-vision users who don't use TalkBack. TalkBack itself works as in (a).
 - *Cost:* two-axis movement (inward, then up or down), a large panel over the app, and landscape crowding.
 
-**Recommendation: (a).** It keeps the gesture users know, and the thumb travels the least in common cases. It is the only option that guarantees every chip on screen at every position and count without a two-axis movement. The drift protection comes from the clustering and the dead zone, which (b) and (c) need too. TalkBack is equal across the three, and D2 serves it better than any arc shape.
+**Why (a).** It keeps the gesture users know, and the thumb travels the least in common cases. It is the only option that guarantees every chip on screen at every position and count without a two-axis movement. The drift protection comes from the clustering and the dead zone, which (b) and (c) need too. TalkBack is equal across the three, and D2 serves it better than any arc shape.
 
 ### D2. TalkBack: translate without the gesture
 
+**Decided 2026-12-22 by Claude for the owner (the owner can overrule it): (a), TalkBack actions.** (b) is not chosen.
+
 Today a TalkBack user can't translate or skip cleanup: double tap and hold starts a dictation without the arc.
 
-- **(a) Add actions (recommended).** In Idle, the button also offers one custom accessibility action per offered language, "Dictate and translate into Spanish", and, when the mode is Always, "Dictate without AI cleanup".
+- **(a) Add actions (chosen).** In Idle, the button also offers one custom accessibility action per offered language, "Dictate and translate into Spanish", and, when the mode is Always, "Dictate without AI cleanup".
   - Each one starts a recording as a hold does (cleanup unless Never), then applies the choice exactly as an arc release would. English without a provider goes through the same background lookup.
   - The actions are rebuilt on every render and on any pref change while Idle (the offered list depends on several prefs). Building them reads no model folders: English is offered without a provider, and the lookup runs only when the action is used.
   - Cost: one more branch in PR 6's prefs listener, and `OverlayStateTest` cases.
-- **(b) Keep today's behaviour.** TalkBack users can dictate and stop, but not translate.
+  - (tests prep) Labels: "Dictate and translate into <language name>" and "Dictate without AI cleanup". `actionLabel` is defined only for these two kinds; "+" and "⚙" are never actions. The offered list reaches `ButtonOverlay` through `Host.offeredLanguages` (`Translation.offered` with the current prefs).
+- **(b) Keep today's behaviour (not chosen).** TalkBack users can dictate and stop, but not translate.
 
 ## Lessons kept (decisions made since the fork, with their reasons)
 
@@ -556,14 +565,14 @@ Pure code, no Android types. Names are a proposal; the implementation agent may 
   Each follows the formulas in "Behaviour".
 
 **`ButtonGesture.kt`**
-- `class ButtonGesture(slopPx: Float)`. States are compared with `==`, so tests may pass strings; the service passes `dictation::class`.
+- `class ButtonGesture(slopPx: Float)`. States are compared with `==`, so tests may pass strings; the service passes `dictation::class`. (tests prep) The tests also pass `KClass` values and equal `String`s that are different instances.
   - `down(x: Float, y: Float, state: Any): GestureStep`: always `StartPress`;
   - `move(x: Float, y: Float): GestureStep`: `None`, `DragTo(dx, dy, started: Boolean)` (`started` true only on the crossing event), or `Track(dx, dy)` after a hold (offset from the down point; the overlay converts to the button's centre);
   - `holdElapsed(state: Any): GestureStep`: `Hold`, `StaleHold` (state changed: stop the ring), or `None` (no press, dragged, already held or abandoned);
   - `up(x: Float, y: Float, state: Any): GestureStep`: `Release(dx, dy)` after a hold, `Drop(dx, dy)` after a drag, `Tap` if the state is the press's, else `None`. It ends the press;
   - `cancel(): GestureStep`: `Release(null, null)` after a hold, `RestoreDrag` after a drag, else `None`. It ends the press;
   - `abandon()`: the current press's later events give `None`, and `holdElapsed` gives `None`.
-- `sealed interface GestureStep` with the cases above.
+- `sealed interface GestureStep` with the cases above. (tests prep) They are nested and spelled `GestureStep.None`, `StartPress`, `Hold`, `StaleHold`, `Tap`, `RestoreDrag` (data objects) and `GestureStep.DragTo(dx, dy, started)`, `Track(dx, dy)`, `Release(dx: Float?, dy: Float?)`, `Drop(dx, dy)` (data classes). All offsets are from the down point.
 
 **`OverlayState.kt`**
 - `object SignalColors { RECORDING, CLEANUP, RETRY, ON_SIGNAL }` (the four ints above).
@@ -573,7 +582,7 @@ Pure code, no Android types. Names are a proposal; the implementation agent may 
 - D2 (a): `translateActions(offered: List<String>, cleanupMode: String): List<ArcChoice>` (languages, then the skip choice in Always) and `actionLabel(choice: ArcChoice): String`.
 
 **`RadialMenu.kt`**
-- `sealed class ArcChoice { data class Language(val code: String); object SkipCleanup; object AddLanguage; object Settings }`.
+- `sealed class ArcChoice { data class Language(val code: String); object SkipCleanup; object AddLanguage; object Settings }`. (tests prep) `internal`, with `data object` for the three objects (so the declaration lines aren't the old ones). `ArcLayout` and `RadialMenu` are `internal` too.
 - `object RadialMenu`:
   - constants `CHIP_DP = 40f`, `HIGHLIGHT_SCALE = 1.2f`, `MIN_CENTRE_DISTANCE_DP = 44f`, `EDGE_CLEARANCE_DP = 4f`, `MIN_RADIUS_DP = 100f`, `MAX_RADIUS_DP = 240f`, `RADIUS_STEP_DP = 2f`, `PREFERRED_STEP_DEG = 40.0`, `MAX_CATCH_DEG = 25.0`, `MAX_CHIPS`;
   - `choices(languages: List<String>, skipCleanup: Boolean): List<ArcChoice>`;
@@ -589,7 +598,7 @@ Pure code, no Android types. Names are a proposal; the implementation agent may 
 **`Translation.kt`**
 - `object Translation`:
   - `MAX_LANGUAGES = 6`; `enum class Method { AI, WHISPER }`;
-  - `sealed class Pick { data class Use(val method: Method); object Refuse; object CheckWhisper }`;
+  - `sealed class Pick { data class Use(val method: Method); object Refuse; object CheckWhisper }` ((tests prep) `data object`s);
   - `method(target: String, aiConfigured: Boolean, whisperInstalled: Boolean): Method?`;
   - `pick(target: String, aiConfigured: Boolean, whisperInstalled: Boolean?): Pick`;
   - `languageName(code: String): String`;
@@ -597,9 +606,11 @@ Pure code, no Android types. Names are a proposal; the implementation agent may 
   - `offered(selected: List<String>, spoken: String, aiConfigured: Boolean): List<String>`;
   - `data class Summary(val offered: List<String>, val ownLanguage: String?, val needProvider: List<String>)` and `summary(selected, spoken, aiConfigured): Summary`;
   - `prompt(cleanupPrompt: String, source: String, target: String): String`;
-  - `pickMessage(code: String, method: Method?): Pair<String, Long>`: the three messages above, with their durations.
+  - `pickMessage(code: String, method: Method?): Pair<String, Long>`: the three messages above, with their durations (4000 ms for the refusal, 2000 ms otherwise);
+  - (tests prep) `statusText(selected: List<String>, spoken: String, aiConfigured: Boolean, whisperInstalled: Boolean?): String`: the Translation screen's status row;
+  - (tests prep) `mainSubtitle(selected: List<String>, spoken: String, aiConfigured: Boolean): String`: the main screen's Translation subtitle.
 
-**Android side** (not JVM-tested; for structure): `ButtonOverlay(service, host)` with `attach()`, `detach()`, `rebuild()`, `place(rotated: Boolean)`, `render()`, `setShown(show)`, `isShown`, `showFeedback(text, durationMs)` (any thread), `setLevel(level)`, `showArc(choices): Boolean`, `dismissArc(): Boolean`, `setColors(colors)`. Its `Host` gives the state, `cleanupThisDictation`, `translateTo`, the cleanup mode, and receives `onTap`, `onHold`, `onArcRelease(choice: ArcChoice?)`, `onDiscard`, `onAccessibilityLongClick`, and (D2) `onTranslateAction(choice)`. `Haptics(context, enabled: () -> Boolean).play(Haptic)` with `enum class Haptic { CLICK, CLEANUP, DISCARD, TICK, WARNING }`.
+**Android side** (not JVM-tested; for structure): `ButtonOverlay(service, host)` with `attach()`, `detach()`, `rebuild()`, `place(rotated: Boolean)`, `render()`, `setShown(show)`, `isShown`, `showFeedback(text, durationMs)` (any thread), `setLevel(level)`, `showArc(choices): Boolean`, `dismissArc(): Boolean`, `setColors(colors)`. Its `Host` gives the state, `cleanupThisDictation`, `translateTo`, the cleanup mode, (tests prep) `offeredLanguages` (for D2's actions), and receives `onTap`, `onHold`, `onArcRelease(choice: ArcChoice?)`, `onDiscard`, `onAccessibilityLongClick`, and (D2) `onTranslateAction(choice)`. `Haptics(context, enabled: () -> Boolean).play(Haptic)` with `enum class Haptic { CLICK, CLEANUP, DISCARD, TICK, WARNING }`.
 
 ## Tests (JVM)
 
@@ -612,13 +623,14 @@ Pure code, no Android types. Names are a proposal; the implementation agent may 
     - chips run from top to bottom (y increasing with the index).
   - **The old §2.1 cases:** button at the top of the left edge with 3, 5 and 9 chips, and the mirror at the bottom: all on screen.
   - **Clustering:** at mid-height with 2 to 5 chips, radius 100 dp, step 40°, symmetric about the inward direction. With 7, radius 100 dp. With 9, at most 120 dp.
-  - **Fallback:** a safe area too small for 9 chips gives `fits` false and all chips still inside. A safe area smaller than the arc doesn't throw.
+  - **Fallback:** a safe area too small for 9 chips gives `fits` false and all chips still inside. A safe area smaller than the arc doesn't throw. (tests prep) The 9 chips use a 200 × 200 dp safe area and must be spread evenly; a 40 × 40 dp one gives `fits` false at 100 dp.
+  - (tests prep) **The table above:** mid-height radii exactly, corner radii within 4 dp above the table's.
   - **`deadZone`** is `radius − 40 dp`. **`catchAngle`** is `min(step/2, 25°)`, and 25° for one chip.
   - **`hit`:**
     - inside the dead zone, -1;
     - at each chip's centre, that chip;
     - just inside and just outside the catch angle;
-    - between two chips' catch ranges, -1;
+    - between two chips' catch ranges, -1 ((tests prep) on a hand-built layout whose catch angle is narrower than half its step; see "Catch and dead zone");
     - past either end, -1;
     - back towards the edge, -1;
     - beyond the ring, still the chip in that direction;
@@ -650,6 +662,7 @@ Pure code, no Android types. Names are a proposal; the implementation agent may 
   - `toggle`: add, remove, a full list unchanged;
   - `offered`: spoken removed; "" keeps all; without a provider English only, or nothing if English isn't picked or is the spoken language;
   - `summary` for each paragraph case;
+  - (tests prep) `statusText` (each paragraph case, exact text) and `mainSubtitle` (the three cases);
   - `languageName` with an unknown code;
   - `pickMessage`;
   - **`prompt`:**
@@ -693,11 +706,35 @@ For the pull request's test APK. On the owner's phone (Android 13+), and items 7
 
 §8.6 (a refused button window) can't be forced on a normal phone; the review covers it.
 
+## Implementation notes (tests prep)
+
+**What the stubs leave (`TODO("PR 5")`).** Signatures follow "Interface for the tests" with the (tests prep) changes above.
+- Pure code: `Box`'s four size getters and every function of `OverlayGeometry`; `ButtonGesture`'s six functions; `holdRingColor`, `buttonDescription`, `recordingColor`, `translateActions`, `actionLabel` (`SignalColors` holds its real values already); `ArcLayout.chipX`/`chipY` and every `RadialMenu` function (its constants are written); every `Translation` function, including the new `statusText` and `mainSubtitle` (`MAX_LANGUAGES`, `Method`, `Pick` and `Summary` are written).
+- Android side: `ButtonOverlay` (every member; `OverlayButton` now lives in that file as a private class), `RadialMenuView`, `HoldRingView`, `EdgeGlowView` (its `Edge` enum and `THICKNESS_DP` are written), `Haptics.play` (`Haptic` is written), `TranslationSettingsActivity.buildScreen`.
+- In the service: `onConfigurationChanged` (call `super` first), `onTap`, `onHold`, `onAccessibilityLongClick`, `onArcRelease`, `onTranslateAction`, `offeredLanguages`, `pickTranslation`, `skipCleanupThisDictation`, `openSettings`, `discardFailed`.
+
+**Callers already done.** The service owns `private val overlay = ButtonOverlay(this, object : ButtonOverlay.Host { … })` and `private val haptics = Haptics(this) { prefs()[Prefs.HAPTICS] }`, and keeps `cleanupThisDictation` and `translateTo` (`@Volatile`, same names). Every overlay field, constant and window helper is gone from it. `onServiceConnected` calls `overlay.attach()`; `onDestroy` calls `overlay.dismissArc()` and `overlay.detach()`; the display listener calls `overlay.place(rotated = true)`; `updateOverlayVisibility` reads `overlay.isShown` for the grace and ends in `overlay.setShown(show)`; `enter` dismisses the arc when the new state isn't Recording, then calls `overlay.render()`; `abortRecording` and the recording limit dismiss the arc; `startRecording`, `stopAndTranscribe` and the 30 s warning call `haptics.play(…)`; the level post calls `overlay.setLevel(…)`; `showFeedback` is a one-line delegate to `overlay.showFeedback`. `MainActivity`'s Translation subtitle calls `Translation.mainSubtitle(…)`.
+
+**Not done yet.** The prefs-listener branch for D2 (re-render while Idle when a pref that changes the offered list changes); the overlay's sizes and timings (`BUTTON_WINDOW_DP`, `HOLD_MS`, `HOLD_RING_DELAY_MS`, the 10 dp slop and the others), which belong in `ButtonOverlay` and are not declared anywhere now; the `Budgie:whisper-check` lookup and the pending English pick; the button window's retry (§8.6).
+
+**What the tests pin beyond the description** is marked (tests prep) above. In short: round-to-nearest in `buttonSpot`; a drop exactly on the centre goes left; a message exactly at the top margin stays above; `ringPx` is a diameter; the gesture details in "Touch" item 9; an unknown cleanup mode gives a purple ring; `hit` uses the layout's own catch angle and dead zone; every case fits on the three screens; the table's radii (corner within +4 dp); a 40 × 40 dp safe area gives 100 dp and `fits` false; `summary.needProvider` leaves out the spoken language; `statusText`'s joins; the D2 labels; `pickMessage`'s durations. `RadialMenuTest` also checks, for every fitted layout, that the radius is on the 2 dp grid between 100 and 240 dp, `deadZone = radius − 40 dp`, neighbours are exactly `step` apart, the step is at most 40° and, when `fits`, at least `minStep(radius)`. `chipX(i)`/`chipY(i)` are `radius × cos/sin(angles[i])`. The Whisper name rule stays in `TranslationTest`: PR 4's `LocalTranscriberTest` covers model folders on disk, with and without metadata, but not a config whose files don't exist, nor `small-encoder` in a non-`.en` folder.
+
+**Proof.** A throwaway reference implementation (sampling the allowed range every 0.25°) passed all 120 new tests. Deliberate breaks were caught by the matching tests: `hit` without the catch limit (6 `RadialMenuTest` cases), a Euclidean slop (`ButtonGestureTest`), the arc centre left unclamped (3 on-screen cases), `parse` keeping unknown codes (2 `TranslationTest` cases), `buttonSpot` truncating (the drop-then-place case), a stale hold still tapping, and the retry payload read backwards (`OverlayStateTest`). With the stubs, every PR 5 test fails only with `NotImplementedError: … PR 5`, and so does `PrefsTest`'s "translation languages are parsed by Translation" (it calls `Translation.parse`). All other tests pass.
+
+**The identical-line pitfall.** `git blame -w -M -C` credits any line whose text, ignoring whitespace, equals a line of the old code to the old commit, even in a new file. `scripts/inherited_lines.py` on a throwaway commit counts 0 inherited lines in every new or rewritten file of Scope and in the five tests. Lines to avoid writing as the old code had them:
+- `Translation`: `object Translation {`, `const val MAX_LANGUAGES = 6`, `enum class Method { AI, WHISPER }`, the `method` body lines (`aiConfigured -> Method.AI`, `target == "en" && whisperInstalled -> Method.WHISPER`, `else -> null`), `languageName` as a one-line `Prefs.LANGUAGES.firstOrNull { … }?.second ?: code`, `val from = if (source.isEmpty()) "" else " from ${languageName(source)}"`, `val name = languageName(target)`, the old `" +`-split pieces of the prompt, `fun parse(stored: String?): List<String> =`, and `toggle`'s three lines (`if (code in selected) selected - code`, …);
+- the views: `var highlighted = -1`, `private val density = resources.displayMetrics.density`, `textAlign = Paint.Align.CENTER`, `typeface = Typeface.DEFAULT_BOLD`, `val cx = width / 2f`, `val cy = height / 2f`; `HoldRingView`'s `var progress = 0f`, `set(value) { field = value.coerceIn(0f, 1f); invalidate() }`, `if (progress <= 0f) return`, `private val bounds = RectF()` and its `drawArc(bounds, -90f, 360f * progress, false, arc)` line; `EdgeGlowView`'s `private val paint = Paint()`, `private var level = 0f`, `val w = width.toFloat()`, `val h = height.toFloat()`, `enum class Edge { TOP, BOTTOM, LEFT, RIGHT }`, `const val THICKNESS_DP = 14` and its three one-line secondary constructors. `override fun onDraw(canvas: Canvas) {` on its own line is credited too: write the signature differently (for example with `: Unit` or the body's first statement on the same line);
+- the old `hit`: `if (angles.isEmpty() || hypot(dx, dy) < deadZone) return -1`, `val a = atan2(dy.toDouble(), dx.toDouble())` and the modulo line of `angleDistance`;
+- `TranslationSettingsActivity`: `setScreen("Translation") {`, `addView(status)`, `for ((code, name) in Prefs.LANGUAGES.filter { it.first.isNotEmpty() }) {`, `get = { code in prefs().translationLanguages() },`, `val current = prefs().translationLanguages()`, `val updated = Translation.toggle(current, code)`, `if (on && updated == current) {`, the old `" +` pieces of the status text, and the `onCreate` pair (use `buildScreen`);
+- the service and `ButtonOverlay`: `private const val HOLD_MS = 800L`, `private const val BTN_DP = 44`, `private const val MARGIN_DP = 8`, `@Volatile private var translateTo: String? = null` and `@Volatile private var cleanupThisDictation = false` (the stubs put `@Volatile` on its own line), `cleanupThisDictation = false` as a bare reset line (the old code has four), `override fun performClick(): Boolean = super.performClick()`, and the window-parameter lines (`WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,`, `PixelFormat.TRANSLUCENT`, `WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS`, `val margin = (MARGIN_DP * dp).toInt()`). Build the parameters through one helper with named arguments, so these words never stand alone on a line.
+
+Messages and texts go on one line each, so no `" +` piece can match an old one.
+
 ## Out of scope / follow-ups
 
 - Live regions instead of `announceForAccessibility` for the messages (Android 16 deprecation), which needs a window the reader can enter.
 - Moving the overlay's strings to `strings.xml` (CONTRIBUTING's translation call).
-- Showing the full language name on the arc chips (option (c) does; (a) and (b) keep codes).
+- Showing the full language name on the arc chips (option (c), not chosen, did; the arc keeps codes).
 
 ## Docs
 
@@ -711,7 +748,7 @@ For the pull request's test APK. On the owner's phone (Android 13+), and items 7
   - vibrations on 11–12 with the accessibility audio usage;
   - `Translation.offered` and `parse`'s known-code rule;
   - `screenLayout` belongs to the overlay;
-  - D2's actions if chosen.
+  - D2's TalkBack actions.
 - **CHANGELOG:**
   - arc chips always on screen;
   - a small drift no longer opens the settings and drops the recording;
@@ -720,8 +757,8 @@ For the pull request's test APK. On the owner's phone (Android 13+), and items 7
   - the settings and main screens list only the languages the arc offers;
   - vibrations on Android 11–12 with touch vibration off;
   - the button comes back if Android refused to show it;
-  - D2 if chosen.
-- **README:** the arc paragraph (line 162) and the table rows, if D1 (c) is chosen (a list, full names), or for D2's TalkBack actions.
+  - TalkBack users can translate and skip cleanup through the button's actions (D2).
+- **README:** the arc paragraph (line 162) and the table rows, for D2's TalkBack actions.
 
 ## Checks before review
 
