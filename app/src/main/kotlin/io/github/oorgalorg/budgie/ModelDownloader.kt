@@ -593,7 +593,7 @@ object ModelDownloader {
     private fun selectInstalled(prefs: SharedPreferences, archive: String) = synchronized(lock) {
         if (pending != archive) return@synchronized
         try {
-            prefs.edit { putString(Prefs.MODEL_NAME, archive) }
+            prefs.edit { put(Prefs.MODEL_NAME, archive) }
         } catch (t: Throwable) {
             Log.e(TAG, "$archive: selecting it failed", t)
         }

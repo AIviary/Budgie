@@ -13,7 +13,6 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
-import io.github.oorgalorg.budgie.Prefs.modelName
 
 // docs/specs/04-models-and-downloads.md, "Starting a download" and "The service".
 
@@ -191,7 +190,7 @@ class DownloadService : Service() {
         if (state == DownloadState.Done || state is DownloadState.Error || state == DownloadState.Cancelled) handled -= model.archive
         // Picked to be used: load it now, not at the service's next start.
         val service = WhisperAccessibilityService.instance
-        if (state == DownloadState.Done && Prefs.of(this).modelName() == model.archive) service?.reloadModel()
+        if (state == DownloadState.Done && Prefs.of(this)[Prefs.MODEL_NAME] == model.archive) service?.loadSelectedModelNow()
         if (SystemClock.elapsedRealtime() - lastRenewal > RENEW_AFTER_MS) renewWakeLock()
         val summary = summarizeDownloads(ModelDownloader.activeDownloads())
         when {

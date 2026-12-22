@@ -206,7 +206,7 @@ internal class ModelDownloaderTest {
         fake.files.remove(tokensUrl)
         assertTrue(runDownload() is DownloadState.Error)
         assertNull(ModelDownloader.pendingSelection())
-        assertNull(prefs.getString(Prefs.MODEL_NAME, null))
+        assertNull(prefs.getString(Prefs.MODEL_NAME.key, null))
     }
 
     @Test fun `a continued download checks the files it kept and fetches a wrong one again`() {
@@ -351,12 +351,12 @@ internal class ModelDownloaderTest {
     @Test fun `Done selects the model before any listener hears of it`() {
         // The setUp listener hears the end first, so runDownload can return before this one has run.
         val seen = AtomicReference<String?>()
-        ModelDownloader.addListener { _, state -> if (state == DownloadState.Done) seen.set(prefs.getString(Prefs.MODEL_NAME, null)) }
+        ModelDownloader.addListener { _, state -> if (state == DownloadState.Done) seen.set(prefs.getString(Prefs.MODEL_NAME.key, null)) }
         ModelDownloader.selectWhenDone(whisper)
         assertEquals(DownloadState.Done, runDownload())
         assertTrue(eventually { seen.get() != null })
         assertEquals(WHISPER, seen.get())
-        assertEquals(WHISPER, prefs.getString(Prefs.MODEL_NAME, null))
+        assertEquals(WHISPER, prefs.getString(Prefs.MODEL_NAME.key, null))
         assertNull(ModelDownloader.pendingSelection())
     }
 
@@ -385,14 +385,14 @@ internal class ModelDownloaderTest {
         assertTrue(ModelDownloader.download(watchingEnv, whisper))
         assertEquals(DownloadState.Done, awaitEnd())
         assertEquals(WHISPER, pendingDuringWrite)
-        assertEquals(WHISPER, stored.getString(Prefs.MODEL_NAME, null))
+        assertEquals(WHISPER, stored.getString(Prefs.MODEL_NAME.key, null))
         assertNull(ModelDownloader.pendingSelection())
     }
 
     @Test fun `a download that isn't the pending selection doesn't select itself`() {
         ModelDownloader.selectWhenDone(MODEL_CATALOG.first())
         assertEquals(DownloadState.Done, runDownload())
-        assertNull(prefs.getString(Prefs.MODEL_NAME, null))
+        assertNull(prefs.getString(Prefs.MODEL_NAME.key, null))
         assertEquals(MODEL_CATALOG.first().archive, ModelDownloader.pendingSelection())
     }
 
