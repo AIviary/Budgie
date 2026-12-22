@@ -634,11 +634,13 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /**
      * Runs [load] on the model thread and counts it as a pending load until it ends, so an idle
-     * release waits for it ([modelLoading]). When [load] returns true (a model was loaded), the
-     * idle countdown starts again afterwards; a sync that changed nothing leaves it running.
+     * release waits for it ([modelLoading]). Afterwards the idle countdown starts again when
+     * [restartIdle] is set, even if [load] threw (the caller cancelled the countdown before), or
+     * when [load] returned true. [syncModel]'s task returns true only when it loaded a model, so a
+     * sync that changed nothing leaves the countdown running.
      */
     @AnyThread
-    private fun submitCountedLoad(load: () -> Boolean) {
+    private fun submitCountedLoad(restartIdle: Boolean = false, load: () -> Boolean) {
         if (destroyed) return
         pendingLoads.getAndIncrement()
         val queued = submitModelTask {
@@ -647,7 +649,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                 loadedOne = load()
             } finally {
                 pendingLoads.getAndDecrement()
-                if (loadedOne && !destroyed) runOnMain { if (!destroyed) scheduleIdleRelease() }
+                if ((restartIdle || loadedOne) && !destroyed) runOnMain { if (!destroyed) scheduleIdleRelease() }
             }
         }
         if (!queued) pendingLoads.getAndDecrement()
@@ -662,11 +664,11 @@ class WhisperAccessibilityService : AccessibilityService() {
         queueLoad()
     }
 
-    /** On the model thread: load the selected model if none is loaded; the idle countdown restarts after it. */
-    private fun queueLoad() = submitCountedLoad {
-        loadIfMissing()
-        true
-    }
+    /**
+     * On the model thread: load the selected model if none is loaded. The idle countdown restarts
+     * after it whatever happened, even after a load that threw: [ensureModelLoaded] cancelled it.
+     */
+    private fun queueLoad() = submitCountedLoad(restartIdle = true) { loadIfMissing() }
 
     /**
      * Model thread: in local mode, loads the wanted model unless one is loaded. True when it loaded
@@ -737,7 +739,8 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /**
      * Loads [attempt]'s model, or null. A load that failed isn't tried again with the same settings
-     * until the next dictation or retry ([advanceSession]): it can take seconds to fail, and the
+     * until the next dictation or retry ([advanceSession]), [loadSelectedModelNow], or a sync whose
+     * wanted key differs from the failed one ([syncModel]): it can take seconds to fail, and the
      * start and the end of a recording would both try it.
      */
     private fun loadModel(attempt: ModelLoadKey): LocalTranscriber? {

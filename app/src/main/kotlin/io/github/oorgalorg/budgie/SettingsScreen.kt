@@ -533,7 +533,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     }
 
     /**
-     * Undoes [markCheckable]: the row reports itself as a plain button again, and the switches and
+     * Undoes [markCheckable]: the row reports itself as a plain clickable row again, and the switches and
      * radios inside it are visible to accessibility again (still not focusable: the row takes the
      * taps). For a row whose check goes away, such as a model row while its radio is hidden.
      * Does nothing to a row that was never marked.
@@ -628,14 +628,16 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             adapter.clear()
             adapter.addAll(matching)
         }
-        val ids = ListView(this).apply {
+        // 300 dp where the dialog has the room, less in landscape or split screen (or with the
+        // keyboard up), so the field and the buttons stay on screen.
+        val ids = FittedList(this, dp(PICKER_LIST_DP)).apply {
             this.adapter = adapter
             setOnItemClickListener { _, _, position, _ ->
                 val id = adapter.getItem(position) ?: return@setOnItemClickListener
                 idField.input.setText(id)
                 idField.input.setSelection(id.length)
             }
-            layoutParams = LinearLayout.LayoutParams(LP_MATCH, dp(300))
+            layoutParams = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP)
         }
         // Only an edit filters, so the whole list shows when the dialog opens.
         idField.input.doAfterTextChanged {
@@ -831,6 +833,13 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
 
     protected fun prefs(): SharedPreferences = Prefs.of(this)
 
+    /**
+     * Asks for the microphone with [requestCode], one of the `REQUEST_MIC_*` codes: the result
+     * handler tells a tap on a row ([REQUEST_MIC_ROW]) from the request a screen makes by itself.
+     */
+    protected fun requestMicrophone(requestCode: Int) =
+        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), requestCode)
+
     protected fun toast(msg: String) {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
     }
@@ -865,6 +874,18 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_LOCAL_NETWORK), REQUEST_LOCAL_NETWORK)
     }
 
+    /**
+     * A list [tallest] pixels tall, or less when its parent offers less (a dialog in landscape or split
+     * screen): it keeps its height while a filter shortens it, and never pushes the dialog off screen.
+     */
+    private class FittedList(context: Context, private val tallest: Int) : ListView(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val offered = MeasureSpec.getSize(heightMeasureSpec)
+            val fitted = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) tallest else minOf(tallest, offered)
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(fitted, MeasureSpec.EXACTLY))
+        }
+    }
+
     companion object Layout {
         const val LP_MATCH: Int = LinearLayout.LayoutParams.MATCH_PARENT
         const val LP_WRAP: Int = LinearLayout.LayoutParams.WRAP_CONTENT
@@ -876,6 +897,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         const val REQUEST_MIC_ROW: Int = 4
 
         private const val NOT_SET = "Not set"
+        private const val PICKER_LIST_DP = 300
         private const val CANCEL = "Cancel"
     }
 }

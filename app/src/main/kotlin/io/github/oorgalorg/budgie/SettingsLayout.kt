@@ -1,8 +1,9 @@
 package io.github.oorgalorg.budgie
 
 // The pure parts of the settings screens (docs/specs/06-settings-and-prefs.md): row shapes,
-// dialog tags and saved-state keys, and when a Gemini thinking level goes stale. The tag and key strings are in the saved state of earlier
-// versions, so a screen recreated after an update still reopens its dialog; SettingsLayoutTest pins them.
+// dialog tags and saved-state keys, and when a Gemini thinking level goes stale. The tag and
+// key strings are in the saved state of earlier versions, so a screen recreated after an update
+// still reopens its dialog; SettingsLayoutTest pins them.
 
 /** A row's place in its group: rounder outer corners at the [first] and [last] row. */
 data class RowShape(val first: Boolean, val last: Boolean)

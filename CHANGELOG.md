@@ -39,7 +39,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Changing the model, threads, CPU cores or language in the settings no longer loads a model that isn't loaded; it loads at the next dictation. A loaded model is reloaded only when the change affects it (a language change reloads only a Whisper model). Switching to offline with "Load the model at the first dictation" on no longer loads the model at once. Turning "Load the model at the first dictation" off loads the model at once in offline mode.
 - A restore from backup skips a setting whose stored type doesn't match (a damaged backup) instead of writing it, so it can't make the app crash at every start.
 - The Quick Settings tile always opens the settings at their main screen, also while a model download notification is showing.
-- The text of a built-in cleanup prompt fits the dialog in landscape and split screen.
+- The text of a built-in cleanup prompt, and the model picker's list, fit their dialogs in landscape and split screen.
 - Local transcription never runs more threads than the phone has cores, even if a backup or an older version stored more.
 - The note under AI cleanup now describes the mode that is chosen.
 - "Button & insertion": the screen's summary and the Insertion note say what the screen holds and how text gets into the field. The Vibrate text switches to its Battery Saver explanation as soon as Battery Saver turns on or off.

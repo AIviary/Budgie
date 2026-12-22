@@ -52,7 +52,7 @@ class MainActivity : SettingsScreen() {
             addView(sectionHeader("Setup"))
             val audioRow = settingsRow("Microphone", "Checking…", icon = R.drawable.ic_sym_mic) {
                 if (!hasPerm(Manifest.permission.RECORD_AUDIO)) {
-                    ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.RECORD_AUDIO), MIC_ROW_REQUEST)
+                    requestMicrophone(REQUEST_MIC_ROW)
                 }
             }
             audioRowSub = audioRow.subtitle()
@@ -168,7 +168,7 @@ class MainActivity : SettingsScreen() {
         // microphone twice, or start a second assistant on top of the first. On first run the
         // assistant asks for the microphone in its own step.
         if (savedInstanceState == null && !startSetupOnFirstRun() && !hasPerm(Manifest.permission.RECORD_AUDIO)) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+            requestMicrophone(REQUEST_MIC_ON_LAUNCH)
         }
         // Only on a fresh launch: a restore after process death, or a relaunch from recents,
         // still carries the extra (removeExtra changes only this process's copy).
@@ -221,7 +221,7 @@ class MainActivity : SettingsScreen() {
         // app info is where the permission can still be given. Only for a tap on the row, not for
         // the request this screen makes when it opens.
         val mic = p.indexOf(Manifest.permission.RECORD_AUDIO)
-        if (c == MIC_ROW_REQUEST && mic >= 0 && r.getOrNull(mic) == PackageManager.PERMISSION_DENIED &&
+        if (c == REQUEST_MIC_ROW && mic >= 0 && r.getOrNull(mic) == PackageManager.PERMISSION_DENIED &&
             !ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.RECORD_AUDIO)
         ) {
             toast("Allow the microphone under Permissions")
@@ -448,8 +448,6 @@ class MainActivity : SettingsScreen() {
         packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
 
     companion object {
-        /** The request code of a tap on the Audio permission row (1 is the request on launch). */
-        private const val MIC_ROW_REQUEST = 4
         private const val REPO_URL = "https://github.com/Oorgalorg/Budgie"
     }
 }

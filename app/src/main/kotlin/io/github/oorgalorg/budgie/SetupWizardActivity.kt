@@ -323,7 +323,7 @@ class SetupWizardActivity : SettingsScreen() {
     private fun microphone() = page("Microphone") {
         addView(text("Budgie records only while you dictate: from your tap until your second tap."))
         val status = settingsRow("Allow microphone", "", icon = R.drawable.ic_sym_mic) {
-            ActivityCompat.requestPermissions(this@SetupWizardActivity, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+            requestMicrophone(REQUEST_MIC_ON_LAUNCH)
         }
         val sub = status.subtitle()
         onRefresh {
