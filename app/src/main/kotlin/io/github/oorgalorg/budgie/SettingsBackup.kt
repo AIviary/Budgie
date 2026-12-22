@@ -30,13 +30,14 @@ object SettingsBackup {
     private const val FORMAT = 1
     private const val TAG = "Budgie"
 
-    /** Never leaves the phone. */
-    val NOT_BACKED_UP: Set<String> =
-        CloudProvider.entries.map { it.keyPref }.toSet() +
-            setOf(Prefs.SETUP_DONE, AccessibilityDisclosure.CONSENT_PREF)
+    /** Never leaves the phone: the prefs declared [BackupRule.NEVER] (API keys, setup and consent flags). */
+    val NOT_BACKED_UP: Set<String> = keysWith(BackupRule.NEVER)
 
-    /** Backed up, restored only when [samePhone] holds. */
-    val PHONE_SPECIFIC: Set<String> = setOf(Prefs.NUM_THREADS, Prefs.INSTALL_THREAD_DEFAULT, Prefs.CPU_CLUSTER)
+    /** Backed up, restored only when [samePhone] holds: the prefs declared [BackupRule.SAME_PHONE]. */
+    val PHONE_SPECIFIC: Set<String> = keysWith(BackupRule.SAME_PHONE)
+
+    private fun keysWith(rule: BackupRule): Set<String> =
+        Prefs.declared.filter { it.backup == rule }.mapTo(LinkedHashSet()) { it.key }
 
     class Backup(val model: String, val cores: Int, val entries: Map<String, Any>)
 
@@ -113,20 +114,23 @@ object SettingsBackup {
      * lacks stay. Keys in [NOT_BACKED_UP] are never written, even if a payload holds them. On the
      * same phone the [PHONE_SPECIFIC] keys become what the backup had (a key it lacked is removed,
      * so its default applies as it did there), with the thread count capped to [cores]; on another
-     * phone this install keeps its own.
+     * phone this install keeps its own. A value whose type differs from its pref's declaration
+     * (a damaged or foreign payload) is skipped and this install keeps its own: a typed read of it
+     * would throw at every start.
      */
     fun restore(backup: Backup, model: String, cores: Int): Restore {
         val put = linkedMapOf<String, Any>()
         val remove = linkedSetOf<String>()
         for ((key, value) in backup.entries) {
-            if (key !in NOT_BACKED_UP && key !in PHONE_SPECIFIC) put[key] = value
+            if (key !in NOT_BACKED_UP && key !in PHONE_SPECIFIC && Prefs.fitsDeclaredType(key, value)) put[key] = value
         }
         if (samePhone(backup, model, cores)) {
             for (key in PHONE_SPECIFIC) {
                 val value = backup.entries[key]
                 when {
                     value == null -> remove += key
-                    key == Prefs.NUM_THREADS && value is Int -> put[key] = value.coerceIn(1, cores.coerceAtLeast(1))
+                    !Prefs.fitsDeclaredType(key, value) -> Unit
+                    key == Prefs.NUM_THREADS.key && value is Int -> put[key] = value.coerceIn(1, cores.coerceAtLeast(1))
                     else -> put[key] = value
                 }
             }

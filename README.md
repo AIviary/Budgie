@@ -58,16 +58,18 @@ RELEASE_KEY_ALIAS=... RELEASE_KEY_PASSWORD=... ./gradlew assembleRelease
 
 The setup assistant walks through:
 
-1. Microphone permission
-2. Offline or online transcription
-3. A local model, or a cloud provider and API key
-4. AI cleanup: hold, always, or never
+1. Welcome
+2. Microphone permission
+3. Offline or online transcription
+4. A local model, or a cloud provider and API key
 5. Accessibility service, after an explanation and your agreement
-6. Keep running: the battery settings of your phone maker
+6. A last page that lists anything still to do
+
+Two optional pages open from the last page: **AI cleanup** (hold, always, or never, and its provider and key) and **Keep running** (the battery settings of your phone maker).
 
 Skip the assistant if you prefer. Run it again under **More settings → Setup assistant**.
 
-The status card at the top names what is still missing. When it says **Ready**, open an app, tap a text field, and tap the button.
+The status card at the top of the settings says whether Budgie is ready. While something is missing, **Next steps** below it lists each item; tap one to fix it. When the card says **Ready**, open an app, tap a text field, and tap the button.
 
 ## Dictate
 
@@ -76,7 +78,7 @@ The status card at the top names what is still missing. When it says **Ready**, 
 | Tap | Record. Tap again to stop. The button is red while you record. |
 | Hold | Record with AI cleanup. The button is purple. |
 | Hold, then slide onto the crossed-out sparkle | Skip AI cleanup for this dictation. Cleanup must be Always. The button turns red. The next dictation uses Always again. |
-| Hold, then slide onto a language | Dictate and translate. The button shows the language code, for example **ES**. |
+| Hold, then slide onto a language | Dictate and translate. The button shows the language code, for example **ES**. The chips always fit on the screen, also in a corner. |
 | Orange button | Transcription failed. Tap to retry. Tap **✕** to discard. |
 | Hold while it transcribes | Stop waiting. The recording or transcript stays for a retry. |
 
@@ -84,9 +86,9 @@ The button shows while a text field has focus, including after you close the key
 
 The budgie on the button sings while you speak, nods while it transcribes, and flaps a wing during cleanup.
 
-A ring grows around the button while you hold it (0.8 s). A click, a double pulse, or a long buzz marks start, cleanup, and discard. Power saving mode mutes these vibrations.
+A ring grows around the button while you hold it (0.8 s). A click, a double pulse, or a long buzz marks start, cleanup, and discard; a tick marks each chip on the arc. These vibrations also work with touch vibration turned off in Android's settings. Power saving mode mutes them.
 
-TalkBack names the button action in each state.
+TalkBack names the button action in each state and reads the language names on the arc. While the button is idle, TalkBack's actions menu also offers "Dictate and translate into …" for each language on the arc and, when cleanup is Always, "Dictate without AI cleanup".
 
 Add the **Budgie** Quick Settings tile to open settings from the notification shade.
 
@@ -94,11 +96,11 @@ If a server does not answer in time, Budgie stops waiting and offers a retry.
 
 ## Insert text
 
-Budgie puts text only into the field and the app where you started. It never writes into a password field.
+Budgie puts text only into the field and the app where you started. It never writes into a password field, and text you started dictating in a password field is never typed elsewhere or copied.
 
 1. On Android 13 and later, type through the field's input connection, like a keyboard.
 2. Else, write at a known cursor, then read the field back.
-3. Else, copy to the clipboard (marked sensitive) and paste.
+3. Else, copy to the clipboard (marked sensitive) and paste, with the app's standard paste or an action labelled exactly "Paste".
 
 If you switch apps or fields while Budgie transcribes, the text goes to the clipboard.
 
@@ -119,7 +121,7 @@ Some apps use custom text surfaces or block paste. Then paste the transcript you
 | Parakeet 0.6B | 671 MB | 25 European languages | Best quality |
 | Parakeet Ultra | 630 MB | 25 European languages | Most accurate |
 
-Tap a model to download it. Tap again to select it. Use the bin icon to delete it. **✕** cancels a download. Every file is checked against a pinned SHA-256.
+Tap a model to download it. Tap again to select it. Use the bin icon to delete it. **✕** cancels a download and throws away what it fetched. A download that is interrupted (lost connection, Android stopping it, a full phone) keeps what it fetched, so it can continue: the row shows what went wrong with "Tap to continue", or "Paused at N%" after Budgie restarts, and a tap continues from there. If a damaged file is found, only that file is thrown away and the files already checked stay; the row then says "The download was damaged. Try again." Budgie keeps an unfinished download until 7 days have passed since the last attempt (checked when Budgie starts or its settings open), or until you delete it from the row with the bin icon. Before a download starts, Budgie checks that the phone has room for it. Every file is checked against a pinned SHA-256.
 
 Parakeet detects the spoken language. Whisper and cloud transcription use **Your language** (default: detect).
 
@@ -145,7 +147,7 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 **Transcribe while you speak** (on by default, local models) transcribes each pause while you keep talking. Needs silence trim.
 
-**Vocabulary** on the main screen: each row is the spelling you want. You can add several heard spellings for that one word, for example `cloud code` and `clawed code` for `Claude Code`. **Edit as text** pastes a whole list. Replacements run as whole words in one pass, before and after cleanup. Cleanup also gets the spellings. A term whose capitals carry meaning (`iPhone`, `GPT4`) is also fixed when it is only spelled differently.
+**Vocabulary** on the main screen: each row is the spelling you want. You can add several heard spellings for that one word, for example `cloud code` and `clawed code` for `Claude Code`. **Edit as text** pastes a whole list. Replacements run as whole words in one pass, before and after cleanup. Cleanup also gets the spellings. A term whose capitals carry meaning (`iPhone`, `GPT4`) is also fixed when it is only spelled differently. A short all-capitals term such as `US` or `IT` is not, since "us" and "it" are words: give it heard spellings.
 
 ## AI cleanup and translation
 
@@ -159,7 +161,7 @@ Hold the button for cleanup (default). You can set cleanup to always or never.
 
 If cleanup fails or exceeds 8 s plus 1 s per 100 characters, Budgie inserts the raw text. Custom servers keep their own timeouts.
 
-**Translation:** pick up to 6 languages under **AI cleanup → Translation**. The main screen and the Translation screen both pick the cleanup and translation provider and model, including Gemini. A change on one screen changes the other. Hold the button until the ring is full, then slide onto a language. The cleanup and translation model translates. A cleanup and translation key is enough even if cleanup is **Never**. When cleanup is **Always**, the arc also shows a crossed-out sparkle. Slide onto that chip to skip cleanup for that dictation. The next dictation uses Always again. Letting go on **+** or **⚙** drops the recording and opens languages or settings.
+**Translation:** pick up to 6 languages under **AI cleanup → Translation**. The main screen and the Translation screen both pick the cleanup and translation provider and model, including Gemini. A change on one screen changes the other. Hold the button until the ring is full, then slide onto a language. Only languages Budgie can translate into are offered: your own language is left out, and without a cleanup provider only English is, which a multilingual Whisper model translates on the phone. Without a provider and without such a model, picking English shows a message saying what is missing, and the dictation goes on untranslated. The cleanup and translation model translates. A cleanup and translation key is enough even if cleanup is **Never**. When cleanup is **Always**, the arc also shows a crossed-out sparkle. Slide onto that chip to skip cleanup for that dictation. The next dictation uses Always again. Letting go on **+** or **⚙** drops the recording and opens languages or settings.
 
 Without a cleanup and translation provider, only English is offered. An installed Whisper Base or Small translates that dictation offline. Whisper Small is more accurate than Base.
 
@@ -192,14 +194,15 @@ Many phone makers stop background apps. After **clear all** in recent apps, Andr
 | Maker | Allow |
 |---|---|
 | Xiaomi, Redmi, POCO | Autostart; battery "No restrictions"; lock in recent apps |
-| Samsung | Battery "Unrestricted"; Never sleeping apps |
-| Huawei, Honor | Manual app launch; battery optimization off |
-| OPPO, realme, OnePlus | Auto launch; background activity; lock in recent apps |
+| Samsung | Battery "Unrestricted"; Never auto sleeping apps; keep open in recent apps |
+| Huawei, Honor | Manual app launch; battery optimization off; lock in recent apps |
+| OPPO, OnePlus, realme | Auto launch; background activity; lock in recent apps |
 | vivo, iQOO | Auto start; high background power; lock in recent apps |
-| ASUS, Meizu, Tecno, Infinix, itel | Auto start or background; battery "Unrestricted" |
+| ASUS | Auto start; battery "Unrestricted" |
+| Meizu, Tecno, Infinix, itel | Background or auto start; battery "Unrestricted"; lock in recent apps |
 | Other | Battery "Unrestricted" |
 
-Maker screens change between versions. If one does not open, Budgie opens app info. [dontkillmyapp.com](https://dontkillmyapp.com) has details.
+Maker screens change between versions. If one does not open, Budgie tries the next screen it knows, ending at app info. If a screen opens without the setting, search the phone's settings for its name. [dontkillmyapp.com](https://dontkillmyapp.com) has details.
 
 ## Accessibility
 
@@ -228,7 +231,7 @@ There is no backend. Full policy: [PRIVACY.md](PRIVACY.md).
 ```bash
 make build             # debug APK
 make test              # unit tests
-make integration-test MODELS=/dir WAV=en.wav [WAV_DE=de.wav]
+make integration-test MODELS=/dir WAV=en.wav [WAV_DE=de.wav] [DOWNLOAD=1]
 make adb-install       # build + install via ADB
 make clean
 ```
@@ -241,11 +244,10 @@ Architecture: [CLAUDE.md](CLAUDE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Hel
 
 ## Credits
 
-Budgie grew from [Phone Whisper](https://github.com/kafkasl/phone-whisper) by Pol Alvarez, through [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0.
+Budgie started as a fork of [Phone Whisper](https://github.com/kafkasl/phone-whisper) by Pol Alvarez, through [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0. The code that came from those projects has since been rewritten from descriptions of what the app does ([docs/rewrite-plan.md](docs/rewrite-plan.md)). The ideas and the design they started are theirs, and are credited here.
 
 - **Pol Alvarez** ([@kafkasl](https://github.com/kafkasl)) created Phone Whisper: the floating button, insertion through the accessibility service, local transcription with sherpa-onnx, and cleanup with prompt presets. [Sponsor him](https://github.com/sponsors/kafkasl) if the app helps you.
 - **evilknivel** ([@evilknivel](https://github.com/evilknivel)) built the 1.x fork: OpenRouter and custom servers, more models, the setup assistant, hold-to-clean-up, and translation on the arc. [Buy him a coffee](https://buymeacoffee.com/fmholzo).
-- Ideas from pull requests to the original repo (Renat, Maxime Borges, ArtificialTruth, Luc Brinkman) and from later forks were reimplemented here.
 - **JagerSprinkles** ([pull requests](https://github.com/Oorgalorg/Budgie/pulls?q=is%3Apr+author%3AJagerSprinkles)) contributed dictation sessions, capture and download fixes, Gemini cleanup, and the size and idle-work reductions.
 
 **Software and models**
@@ -271,4 +273,4 @@ Models download from their publishers when you ask. They are not in this reposit
 
 ## License
 
-Apache License 2.0, see [LICENSE](LICENSE). Copyright of the original code: Pol Alvarez. The Phone Whisper name and logo belong to the original author. The Apache license does not grant trademark rights, so Budgie does not use them.
+Apache License 2.0, see [LICENSE](LICENSE). Versions up to 1.12.1 contain code from Phone Whisper (copyright Pol Alvarez) and from evilknivel/phone-whisper, under the same license. The Phone Whisper name and logo belong to the original author. The Apache license does not grant trademark rights, so Budgie does not use them.

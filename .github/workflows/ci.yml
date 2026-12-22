@@ -1,10 +1,11 @@
 name: CI
 
 # Pushes to main, and pull requests: a branch with an open PR is built once, not once per event.
-# Changes to documentation or store metadata alone don't need a build.
+# Changes to documentation or store metadata alone don't need a build. Pushes to beta, where the
+# rewrite pull requests are merged before main, run only the inherited-lines check.
 on:
   push:
-    branches: [main]
+    branches: [main, beta]
     paths-ignore: ["**.md", "docs/**", "fastlane/**", "LICENSE", ".env.example"]
   pull_request:
     paths-ignore: ["**.md", "docs/**", "fastlane/**", "LICENSE", ".env.example"]
@@ -12,14 +13,39 @@ on:
 permissions:
   contents: read
 
-# A new push cancels the build still running for the same PR, or for main: the newer commit
-# includes the older one (a merge followed by its release commit, say).
+# A new push cancels the run (both jobs) still going for the same PR, or for the same branch
+# (main or beta): the newer commit includes the older one (a merge followed by its release
+# commit, say).
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # No line of code from the projects Budgie forked from may come back (docs/rewrite-plan.md).
+  # Its own job, beside the build: it needs the full history but none of the submodules, and
+  # reports within a minute.
+  inherited-lines:
+    runs-on: ubuntu-latest
+    # The check takes seconds; stop a hung one early.
+    timeout-minutes: 5
+    steps:
+      # Blame needs the whole history (the script stops on a shallow clone). No submodules: their
+      # full histories are large, and the check reads only app/. On a pull request this is
+      # GitHub's merge of the PR into its base branch, whose history holds the PR's own commits.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          # The check only reads the history; no token is left in the checkout's git config.
+          persist-credentials: false
+      # Fails on any inherited line in the app code and tests that isn't allowlisted. The
+      # allowlist (scripts/inherited_allowlist.txt) holds only lines kept for compatibility.
+      # Standard library only: the runner's Python 3 is enough.
+      - run: python3 scripts/inherited_lines.py --check
+
   build:
+    # Not on a push to beta: a push build signs with the release key and saves the Gradle cache,
+    # both meant for main only.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Stop a hung job after 20 minutes. Successful jobs finish in about 8 minutes (the native
     # build is most of it; app/.cxx isn't cached, since checkout makes every source look newer).

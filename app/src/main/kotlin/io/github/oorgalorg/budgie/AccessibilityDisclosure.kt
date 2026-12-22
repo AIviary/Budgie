@@ -1,76 +1,90 @@
 package io.github.oorgalorg.budgie
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
+import android.net.Uri
 import android.provider.Settings
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
-import androidx.core.net.toUri
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
  * The prominent disclosure Google Play requires before an app that isn't an accessibility tool
- * sends the user to enable its accessibility service: what the service accesses and why, and an
- * explicit agreement. The agreement is remembered; [open] shows the disclosure until then.
+ * sends the user to turn its accessibility service on (docs/specs/06-settings-and-prefs.md). The
+ * consent is never backed up, so a restored install shows the disclosure again.
  */
-object AccessibilityDisclosure {
-    const val CONSENT_PREF = "accessibility_consent"
+internal object AccessibilityDisclosure {
+    /** The approved wording (D2): the parts are separated by one blank line. */
+    val TEXT: String = listOf(
+        "Budgie uses Android's accessibility service for two things:",
+        listOf(
+            "• to put your dictation into the text field you are typing in, after you use the button",
+            "• to notice when a text field takes input or a keyboard is open, so the button can appear " +
+                "only then and never over a password field",
+        ).joinToString("\n"),
+        "Apart from noticing text fields and the keyboard, it does nothing until you use the button. " +
+            "To place your text at the cursor and check that it arrived, it reads the text of that one " +
+            "field, in memory only. It never logs, saves or sends what your text fields or your screen " +
+            "contain. Your recording goes only where you chose: nowhere in offline mode, to your chosen " +
+            "provider in online mode. AI cleanup and translation send the text, not the recording, to " +
+            "your chosen provider.",
+    ).joinToString("\n\n")
 
-    const val TEXT =
-        "Budgie uses Android's Accessibility Service for two things:\n\n" +
-            "• to insert your dictated text into the text field that has focus, after you tap the button\n" +
-            "• to know when a text field takes input or a keyboard is open, so the button can be shown " +
-            "only then and never over password fields\n\n" +
-            "It does nothing until you tap the button. To put your text at the cursor and check that " +
-            "it went in, it reads the current text of that one field, in memory only. It never logs, " +
-            "stores or sends what is in your text fields or on your screen. Your audio goes only where " +
-            "you chose: nowhere in offline mode, to your chosen provider in online mode."
+    // The consent pref is read and written only here, so its meaning has one home.
 
-    fun hasConsent(activity: Activity) = Prefs.of(activity).getBoolean(CONSENT_PREF, false)
+    fun hasConsent(context: Context): Boolean = hasConsent(Prefs.of(context))
 
-    fun giveConsent(activity: Activity) = Prefs.of(activity).edit { putBoolean(CONSENT_PREF, true) }
+    /** For callers that already hold the prefs (the update receiver), and for tests. */
+    fun hasConsent(prefs: SharedPreferences): Boolean = prefs[Prefs.ACCESSIBILITY_CONSENT]
+
+    fun giveConsent(context: Context) = storeConsent(Prefs.of(context), true)
+
+    /** Unticking the assistant's "I agree" box takes the consent back, so the disclosure shows again. */
+    fun revokeConsent(context: Context) = storeConsent(Prefs.of(context), false)
+
+    internal fun storeConsent(prefs: SharedPreferences, agreed: Boolean) {
+        prefs.edit { put(Prefs.ACCESSIBILITY_CONSENT, agreed) }
+    }
 
     /**
-     * Open the system's accessibility settings, after showing the disclosure if not agreed yet.
-     * A settings screen passes its `showDialog` as [show], so the dialog goes away with the screen.
+     * With consent, straight to the accessibility settings. Otherwise the disclosure goes to [show]:
+     * a settings screen passes `{ showDialog(it, DialogTags.DISCLOSURE) }`, so the dialog closes
+     * with the screen and comes back after a rotation.
      */
-    fun open(activity: Activity, show: (AlertDialog) -> Unit = { it.show() }) {
+    fun open(activity: Activity, show: (AlertDialog) -> Unit) {
         if (hasConsent(activity)) {
             openSettings(activity)
             return
         }
-        MaterialAlertDialogBuilder(activity)
-            .setTitle("Accessibility permission")
-            .setMessage(TEXT)
-            .setPositiveButton("Agree and continue") { _, _ ->
+        val disclosure = MaterialAlertDialogBuilder(activity).apply {
+            setTitle("Accessibility permission")
+            setMessage(TEXT)
+            setPositiveButton("Agree and continue") { _, _ ->
                 giveConsent(activity)
                 openSettings(activity)
             }
-            .setNegativeButton("Not now", null)
-            .create().let(show)
+            setNegativeButton("Not now") { _, _ -> }
+        }.create()
+        show(disclosure)
     }
 
-    fun openSettings(activity: Activity) =
-        start(activity, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "Can't open the accessibility settings on this phone")
+    fun openSettings(activity: Activity) {
+        // Back from the settings, the service may connect a moment later: "Starting" again then.
+        ServiceWatch.noteSettingsOpened()
+        activity.startFirst(
+            listOf(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)),
+            "Can't open the accessibility settings on this phone",
+        )
+    }
 
     /**
-     * App info, where "Allow restricted settings" lives (⋮ menu). Android blocks the accessibility
-     * permission for apps installed from a file until that is allowed.
+     * This app's details screen. Android blocks the accessibility permission for apps installed
+     * from a file until "Allow restricted settings" in its ⋮ menu is used.
      */
-    fun openAppInfo(activity: Activity) = start(
-        activity,
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${activity.packageName}".toUri()),
-        "Can't open the app info screen on this phone",
-    )
-
-    /** Some phones have no activity for a settings intent; say so instead of crashing. */
-    private fun start(activity: Activity, intent: Intent, failure: String) {
-        try {
-            activity.startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(activity, failure, Toast.LENGTH_LONG).show()
-        }
+    fun openAppInfo(activity: Activity) {
+        val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null))
+        activity.startFirst(listOf(details), "Can't open the app info screen on this phone")
     }
 }

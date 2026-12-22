@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
 import android.view.ContextThemeWrapper
-import io.github.oorgalorg.budgie.Prefs.seedInstallThreads
 import com.google.android.material.R as MR
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
@@ -14,15 +13,22 @@ class BudgieApp : Application() {
     override fun onCreate() {
         super.onCreate()
         DynamicColors.applyToActivitiesIfAvailable(this)
-        // First: it tells a fresh install by its empty prefs, and migratePrefs below writes some.
-        // A restore from backup comes after this (SettingsBackupAgent) and overwrites what applies.
+        // Seeds a fresh install, then runs the upgrades. A restore from backup comes after this
+        // (SettingsBackupAgent) and overwrites what applies.
         val prefs = Prefs.of(this)
-        prefs.seedInstallThreads()
-        CleanupPrompts.migratePrefs(prefs)
+        Prefs.startUp(prefs, Runtime.getRuntime().availableProcessors())
         // Ask for a backup once per start too, so an install that never changes a setting after
         // the update still gets one. Android skips the upload when nothing changed.
         prefs.registerOnSharedPreferenceChangeListener(backupListener)
         SettingsBackup.requestBackup(this)
+        // The 7 days of unfinished downloads are checked here and when the settings open.
+        Thread({
+            try {
+                ModelDownloader.pruneInstalled(this)
+            } catch (t: Throwable) {
+                android.util.Log.w("BudgieApp", "Cleaning up model folders failed", t)
+            }
+        }, "Budgie:prune").start()
     }
 
     // A field: SharedPreferences holds its listeners weakly.

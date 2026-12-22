@@ -18,6 +18,11 @@ object Audio {
     const val PAD_S = 0.3f
     /** The pause put between speech segments that are joined. */
     const val GAP_S = 0.2f
+    /**
+     * The pause that ends a speech segment, for the live parts and for trimming alike: a little
+     * longer than the pause between words.
+     */
+    const val PAUSE_S = 0.6f
 
     /** Below the voice: rumble, handling thumps, wind pops and DC offset. */
     const val HIGH_PASS_HZ = 80f
@@ -48,26 +53,34 @@ object Audio {
         offset: Int = 0,
     ): FloatArray {
         val count = length / 2
-        val samples = dest?.takeIf { it.size >= count } ?: FloatArray(count)
+        val out = if (dest != null && dest.size >= count) dest else FloatArray(count)
+        var at = offset
         for (i in 0 until count) {
-            val j = offset + i * 2
-            val lo = pcm[j].toInt() and 0xFF
-            val hi = pcm[j + 1].toInt()
-            samples[i] = ((hi shl 8) or lo).toShort().toFloat() / 32768f
-        }
-        return samples
-    }
-
-    /** Floats back to little-endian PCM16, clipped to its range. */
-    fun floatsToPcm(samples: FloatArray): ByteArray {
-        val out = ByteArray(samples.size * 2)
-        for (i in samples.indices) {
-            val v = (samples[i] * 32768f).toInt().coerceIn(-32768, 32767)
-            out[i * 2] = (v and 0xFF).toByte()
-            out[i * 2 + 1] = (v shr 8 and 0xFF).toByte()
+            val word = (pcm[at + 1].toInt() shl 8) or (pcm[at].toInt() and 0xFF)
+            out[i] = word.toShort() * PCM_STEP
+            at += 2
         }
         return out
     }
+
+    /**
+     * Floats back to little-endian PCM16, clipped to its range. Values are cut toward zero, as
+     * uploads always were, so a round trip of [pcmToFloats] output gives the same bytes.
+     */
+    fun floatsToPcm(samples: FloatArray): ByteArray {
+        val out = ByteArray(samples.size * 2)
+        var at = 0
+        for (sample in samples) {
+            val word = (sample * 32768f).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            out[at] = word.toByte()
+            out[at + 1] = (word shr 8).toByte()
+            at += 2
+        }
+        return out
+    }
+
+    /** One step of PCM16 as a float: dividing by 32768 and multiplying by this are exact alike. */
+    private const val PCM_STEP = 1f / 32768f
 
     /**
      * Brings the speech in [samples] to [TARGET_RMS], in place, and returns the gain applied. The

@@ -18,13 +18,13 @@ class PackageReplacedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val prefs = Prefs.of(context)
-        val alreadyHandled = prefs.getBoolean(Prefs.RENAME_NOTICE_DONE, false)
+        val alreadyHandled = prefs[Prefs.RENAME_NOTICE_DONE]
         // Handled once, whether or not a notice is posted: later updates don't nag a user who
         // turned the service off on purpose.
-        if (!alreadyHandled) prefs.edit { putBoolean(Prefs.RENAME_NOTICE_DONE, true) }
+        if (!alreadyHandled) prefs.edit { put(Prefs.RENAME_NOTICE_DONE, true) }
         if (!UpdateNotice.shouldNotify(
-                setupDone = prefs.getBoolean(Prefs.SETUP_DONE, false),
-                accessibilityConsent = prefs.getBoolean(AccessibilityDisclosure.CONSENT_PREF, false),
+                setupDone = prefs[Prefs.SETUP_DONE],
+                accessibilityConsent = AccessibilityDisclosure.hasConsent(prefs),
                 serviceEnabled = WhisperAccessibilityService.isEnabled(context),
                 notificationPermissionGranted = notificationsAllowed(context),
                 alreadyHandled = alreadyHandled,
@@ -49,8 +49,8 @@ class PackageReplacedReceiver : BroadcastReceiver() {
         )
         val open = PendingIntent.getActivity(
             context,
-            // Not 0: the Quick Settings tile's PendingIntent has an equal Intent (extras don't
-            // count), and with the same request code its update would drop the extra below.
+            // The tile's PendingIntent carries its own action, so the two never match; a request
+            // code other than the tile's 0 is extra safety for the extra below.
             UpdateNotice.REQUEST_CODE,
             Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

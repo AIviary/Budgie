@@ -1,253 +1,327 @@
 package io.github.oorgalorg.budgie
 
-import com.k2fsa.sherpa.onnx.Vad
+import android.util.Log
+import java.util.concurrent.CancellationException
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Future
 
 /**
- * Transcribes a local dictation in parts while it is still being recorded: once Silero VAD sees a
- * pause and the speech since the last part spans at least [MIN_PART_S] (pauses included), that
- * part is handed to [transcribe] (which queues it on the model thread) while the user keeps
- * talking. After stopping, only the last part is left, so the wait no longer grows with the length
- * of the dictation. Each part is cut down to its speech, like [SilenceTrimmer] does for a whole
- * recording, and starts after the audio the part before it used, so no word is transcribed twice.
+ * Cuts a local dictation into parts while it is recorded, and decodes them through [decode]
+ * (docs/specs/03-live-transcription.md, "Live transcription while recording").
  *
- * [feed] runs on the live segmenter thread, [finish] or [cancel] once afterwards. The [vad] is reused
- * across dictations: [finish] and [cancel] reset it and do not release it. [onClosed] runs once
- * after that reset, so the owner can hand the VAD to the next dictation.
+ * Positions are absolute: sample 0 is the first sample of the recording, whatever was let go
+ * since. The [detector] must come reset; it is reset again, and [onClosed] runs, when this closes.
  */
 internal class LiveSegmenter(
-    private val vad: Vad,
+    private val detector: VoiceDetector,
     private val onClosed: () -> Unit = {},
-    private val transcribe: (FloatArray) -> Future<String?>,
-) {
-    sealed class Result {
-        data class Text(val text: String, val parts: Int) : Result()
-        object NoSpeech : Result()
-        /** A part could not be transcribed; the caller transcribes the whole recording instead. */
-        object Failed : Result()
+    private val decode: (FloatArray) -> Future<String?>,
+) : LiveSink {
+    sealed interface Result {
+        data class Text(val text: String, val parts: Int) : Result
+        data object NoSpeech : Result
+        data object Failed : Result
     }
 
+    // Only the sink's owner calls feed, finish and cancel (the segmenter thread, or the transcribe
+    // worker after the handover), so they never overlap and a cancel never waits on a feed.
     private val lock = Any()
-    /** The recording from sample [base] on; what went into a part before it is no longer kept. */
-    private var audio = FloatArray(Audio.SAMPLE_RATE * 4)
-    private var base = 0
-    private var size = 0
-    /**
-     * Scratch for the VAD: [Vad.acceptWaveform] reads the whole array it is given, so a chunk
-     * can't be passed with a length. The VAD works in windows of this size anyway.
-     */
-    private val vadBuf = FloatArray(SilenceTrimmer.WINDOW)
-    /** The next sample the VAD has not been given; less than a window behind [base] + [size]. */
-    private var vadFed = 0
+
     private val planner = PartPlanner(Audio.samples(MIN_PART_S))
-    /**
-     * The last sample a part has used or [silenceToDrop] has let go; padding never reaches back
-     * before it.
-     */
-    private var submittedEnd = -1
-    private val parts = mutableListOf<Future<String?>>()
-    private var closed = false
+    private val padding = Audio.samples(Audio.PAD_S)
+    private val gap = Audio.samples(Audio.GAP_S)
+    private val silenceKept = Audio.samples(SILENCE_KEEP_S)
+    private val lonePause = Audio.samples(LONE_PHRASE_PAUSE_S)
 
-    /** Number of parts handed to the model so far. */
-    val partCount get() = synchronized(lock) { parts.size }
+    // Guarded by [lock].
+    private var audio = FloatArray(Audio.samples(2 * SILENCE_KEEP_S) + Audio.SAMPLE_RATE)
+    /** Absolute position of audio[0]. */
+    private var origin = 0
+    private var held = 0
+    /** Samples handed to the detector so far: always whole windows. */
+    private var givenToDetector = 0
+    /** The last sample a part used or that was let go; no later part reaches back past it. */
+    private var usedThrough = -1
+    private val parts = ArrayList<Future<String?>>()
+    /** Parts before this index are known to have given text. */
+    private var confirmed = 0
+    /** Written under [lock]; read without it by the feeding thread through [LiveSink.closed]. */
+    @Volatile private var isClosed = false
 
-    fun feed(samples: FloatArray, length: Int = samples.size) {
+    override val closed: Boolean get() = isClosed
+
+    val partCount: Int get() = synchronized(lock) { parts.size }
+
+    val heldSamples: Int get() = synchronized(lock) { held }
+
+    override fun feed(samples: FloatArray, length: Int) {
         synchronized(lock) {
-            if (closed || length <= 0) return
-            if (size + length > audio.size) audio = audio.copyOf(maxOf(audio.size * 2, size + length))
-            samples.copyInto(audio, size, 0, length)
-            size += length
-            // Whole windows only, so one scratch array serves chunks of any length. The VAD holds
-            // back an incomplete window itself, so it reports the same either way.
-            while (vadFed + vadBuf.size <= base + size) {
-                audio.copyInto(vadBuf, 0, vadFed - base, vadFed - base + vadBuf.size)
-                vad.acceptWaveform(vadBuf)
-                vadFed += vadBuf.size
+            if (isClosed || stopAtFailedPart()) return
+            store(samples, length)
+            val window = detector.windowSize
+            while (givenToDetector + window <= origin + held) {
+                detector.acceptWindow(audio, givenToDetector - origin)
+                givenToDetector += window
             }
-            drain()
-            if (planner.isEmpty && !vad.isSpeechDetected()) dropSilence()
+            collectSegments()
+            sendLonePhrase()
+            letSilenceGo()
         }
     }
 
-    /**
-     * Nobody is speaking and no phrase waits for more: let go of the silence so far, so a long
-     * quiet recording doesn't hold all of it (it used to reach about 65 MB in 10 minutes).
-     */
-    private fun dropSilence() {
-        val drop = silenceToDrop(size)
-        if (drop == 0) return
-        audio.copyInto(audio, 0, drop, size)
-        size -= drop
-        base += drop
-        // What is gone counts as used, so a later part's padding stops at [base] (see [startAfter]).
-        submittedEnd = maxOf(submittedEnd, base - 1)
-    }
-
-    /** Transcribe the rest, wait for all parts and join them. Blocks: not on the model thread. */
     fun finish(): Result {
-        val pending = synchronized(lock) {
-            if (closed) return Result.Failed
-            // The last incomplete window, as before: the VAD got every sample.
-            if (vadFed < base + size) vad.acceptWaveform(audio.copyOfRange(vadFed - base, size))
-            vad.flush()
-            drain()
-            planner.rest()?.let(::submit)
-            close()
-            parts.toList()
+        val submitted: List<Future<String?>> = synchronized(lock) {
+            if (isClosed) return Result.Failed
+            try {
+                if (stopAtFailedPart()) return Result.Failed
+                // The last incomplete window is not fed: the native VAD never classifies fewer
+                // than a whole window, not even on flush, and the padding of the last segment
+                // already reaches the end of the audio.
+                detector.flush()
+                collectSegments()
+                planner.rest()?.let(::submit)
+            } catch (t: Throwable) {
+                Log.w(TAG, "Live transcription could not finish: ${describe(t)}")
+                cancelParts(0)
+                return Result.Failed
+            } finally {
+                close()
+            }
+            ArrayList(parts)
         }
-        if (pending.isEmpty()) return Result.NoSpeech
-        val texts = try {
-            pending.map { it.get() ?: return failed(pending) }
-        } catch (_: ExecutionException) {
-            return failed(pending)
+        if (submitted.isEmpty()) return Result.NoSpeech
+        // Waited for outside the lock.
+        val texts = ArrayList<String>(submitted.size)
+        for ((index, part) in submitted.withIndex()) {
+            val text = try {
+                textOf(index, part)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                Log.w(TAG, "Interrupted while waiting for live part ${index + 1}")
+                // Nobody waits for this part any more either.
+                part.cancel(false)
+                null
+            }
+            if (text == null) {
+                for (later in index + 1 until submitted.size) submitted[later].cancel(false)
+                return Result.Failed
+            }
+            texts += text
         }
-        return Result.Text(joinParts(texts), pending.size)
+        return Result.Text(joinParts(texts), submitted.size)
     }
 
-    /** The caller transcribes the whole recording next: the parts still queued would only delay that. */
-    private fun failed(pending: List<Future<String?>>): Result {
-        pending.forEach { it.cancel(false) }
-        return Result.Failed
-    }
-
-    /** Drop the dictation; parts that haven't started yet are skipped. */
-    fun cancel() {
+    override fun cancel() {
         synchronized(lock) {
-            if (closed) return
+            cancelParts(0)
             close()
-            parts.forEach { it.cancel(false) }
         }
     }
 
-    private fun close() {
-        closed = true
-        audio = FloatArray(0)
-        size = 0
-        vad.reset()
-        onClosed()
+    private fun store(samples: FloatArray, length: Int) {
+        if (held + length > audio.size) audio = audio.copyOf(maxOf(audio.size * 2, held + length))
+        System.arraycopy(samples, 0, audio, held, length)
+        held += length
     }
 
-    private fun drain() {
-        while (!vad.empty()) {
-            val segment = vad.front()
-            vad.pop()
-            planner.add(segment.start until segment.start + segment.samples.size)?.let(::submit)
+    private fun collectSegments() {
+        while (!isClosed) {
+            val segment = detector.poll() ?: return
+            planner.add(segment)?.let(::submit)
         }
     }
 
-    private fun submit(speech: List<IntRange>) {
-        val ranges = startAfter(SilenceTrimmer.speechRanges(speech, base + size, Audio.samples(Audio.PAD_S)), submittedEnd)
+    /** Pads [group], leaves out what earlier parts used, and hands the rest to the decoder. */
+    private fun submit(group: List<IntRange>) {
+        val received = origin + held
+        val ranges = startAfter(SilenceTrimmer.speechRanges(group, received, padding), usedThrough)
         if (ranges.isEmpty()) return
-        submittedEnd = ranges.last().last
-        val held = ranges.map { (it.first - base)..(it.last - base) }
-        parts += transcribe(SilenceTrimmer.joinRanges(audio, held, Audio.samples(Audio.GAP_S)))
-        // Nothing before the end of this part is used again (see [startAfter]), except by the
-        // VAD, which may not have been given the last padding yet.
-        val drop = (minOf(submittedEnd + 1, vadFed) - base).coerceIn(0, size)
-        audio.copyInto(audio, 0, drop, size)
-        size -= drop
-        base += drop
+        val part = SilenceTrimmer.joinRanges(audio, ranges, gap, origin)
+        val last = ranges.last().last
+        usedThrough = last
+        parts += decode(part)
+        // The detector still needs the samples it hasn't been given.
+        letGoBefore(minOf(last + 1, givenToDetector))
+    }
+
+    /** D1: a short phrase still held after [LONE_PHRASE_PAUSE_S] of silence goes out alone. */
+    private fun sendLonePhrase() {
+        val end = planner.pendingEnd ?: return
+        if (givenToDetector - 1 - end < lonePause || detector.inSpeech()) return
+        planner.rest()?.let(::submit)
+    }
+
+    private fun letSilenceGo() {
+        if (!planner.isEmpty || detector.inSpeech()) return
+        val surplus = silenceToDrop(held, silenceKept)
+        if (surplus > 0) letGoBefore(minOf(origin + surplus, givenToDetector))
+    }
+
+    /** Forgets every sample before absolute position [position]; they count as used. */
+    private fun letGoBefore(position: Int) {
+        val count = position - origin
+        if (count <= 0) return
+        System.arraycopy(audio, count, audio, 0, held - count)
+        held -= count
+        origin = position
+        usedThrough = maxOf(usedThrough, position - 1)
     }
 
     /**
-     * Groups the speech segments the VAD reports (each ends at a pause) into parts that span at
-     * least [minSamples] from the first segment's start to the last one's end, so short phrases
-     * aren't transcribed alone without context.
+     * Checks the parts that finished, oldest first, without waiting. At the first failure the
+     * rest are cancelled and the segmenter closes. True if it did.
      */
-    class PartPlanner(private val minSamples: Int) {
-        private val pending = mutableListOf<IntRange>()
+    private fun stopAtFailedPart(): Boolean {
+        while (confirmed < parts.size) {
+            val part = parts[confirmed]
+            if (!part.isDone) return false
+            if (textOf(confirmed, part) == null) {
+                cancelParts(confirmed + 1)
+                close()
+                return true
+            }
+            confirmed++
+        }
+        return false
+    }
 
-        /** The part to transcribe now, or null to wait for more speech. */
+    /** The text of part [index], waiting for it if needed; null (logged) if it failed. */
+    private fun textOf(index: Int, part: Future<String?>): String? {
+        val cause: Throwable? = try {
+            val text = part.get()
+            if (text != null) return text
+            null
+        } catch (e: CancellationException) {
+            e
+        } catch (e: ExecutionException) {
+            e.cause ?: e
+        }
+        Log.w(TAG, "Live part ${index + 1} failed: ${cause?.let(::describe) ?: "no text"}")
+        return null
+    }
+
+    private fun cancelParts(from: Int) {
+        for (i in from until parts.size) parts[i].cancel(false)
+    }
+
+    /** Once only: frees the buffer, resets the detector and gives it back through [onClosed]. */
+    private fun close() {
+        if (isClosed) return
+        isClosed = true
+        audio = FloatArray(0)
+        held = 0
+        try {
+            detector.reset()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Resetting the VAD failed: ${describe(t)}")
+        } finally {
+            try {
+                onClosed()
+            } catch (t: Throwable) {
+                Log.w(TAG, "Giving the VAD back failed: ${describe(t)}")
+            }
+        }
+    }
+
+    /** Groups speech segments into parts whose speech, pauses included, spans at least [minSamples]. */
+    class PartPlanner(private val minSamples: Int) {
+        private val waiting = ArrayList<IntRange>()
+
         fun add(segment: IntRange): List<IntRange>? {
             if (segment.isEmpty()) return null
-            pending += segment
-            return if (pending.last().last - pending.first().first + 1 >= minSamples) take() else null
+            waiting += segment
+            val span = waiting.last().last - waiting.first().first + 1
+            return if (span >= minSamples) handOver() else null
         }
 
-        /** Whatever is left when the recording stops. */
-        fun rest(): List<IntRange>? = if (pending.isEmpty()) null else take()
+        /** What is still held, at the stop or for a lone phrase. */
+        fun rest(): List<IntRange>? = if (waiting.isEmpty()) null else handOver()
 
-        /** True when no segment waits for more speech. */
-        val isEmpty get() = pending.isEmpty()
+        val isEmpty: Boolean get() = waiting.isEmpty()
 
-        private fun take() = pending.toList().also { pending.clear() }
+        val pendingEnd: Int? get() = waiting.lastOrNull()?.last
+
+        private fun handOver(): List<IntRange> {
+            val group = waiting.toList()
+            waiting.clear()
+            return group
+        }
     }
 
     companion object {
-        /** A part's speech must span this long, pauses included, before a pause ends it. */
-        const val MIN_PART_S = 3f
-        /** The pause that ends a part, a little longer than between words. */
-        const val PAUSE_S = 0.6f
+        private const val TAG = "Budgie"
 
-        /**
-         * The newest audio kept while nobody speaks. A later part needs the start of its first
-         * speech segment less [Audio.PAD_S] (4800 samples). When the VAD first reports speech it
-         * puts the start two windows plus its minimum speech length (1024 + 1600 samples) before
-         * the end of the windows it has seen, and up to one window less one sample has not been
-         * given to it yet: 7935 samples before "now", about half a second. Two seconds leave a wide
-         * margin; a segment that started earlier still would begin at the kept audio, not fail.
-         */
-        const val SILENCE_KEEP_S = 2f
+        const val MIN_PART_S: Float = 3f
+        const val SILENCE_KEEP_S: Float = 2f
+        /** D1 (b): how long a phrase shorter than [MIN_PART_S] waits for more speech. */
+        const val LONE_PHRASE_PAUSE_S: Float = 5f
 
-        /**
-         * How many of the [held] oldest samples to let go while nobody speaks, keeping the newest
-         * [keep]. Nothing until twice [keep] is held, so the kept audio isn't moved for every chunk.
-         */
-        fun silenceToDrop(held: Int, keep: Int = Audio.samples(SILENCE_KEEP_S)): Int =
-            if (held >= 2 * keep) held - keep else 0
-
-        private const val SENTENCE_END = ".?!…。？！"
-        private val LEADING_WORD = Regex("^\\p{L}+")
+        private const val SENTENCE_ENDS = ".?!…。？！"
         private val WORD = Regex("\\p{L}+")
 
-        /**
-         * [ranges] (sorted, as [SilenceTrimmer.speechRanges] returns them) without the samples up to
-         * [end], which an earlier part already used: a part's padding reaches into the pause
-         * before it, and after 30 s of speech the VAD ends segments at shorter pauses.
-         */
-        fun startAfter(ranges: List<IntRange>, end: Int): List<IntRange> =
-            ranges.mapNotNull { r -> if (r.last <= end) null else maxOf(r.first, end + 1)..r.last }
+        /** How much silence to let go of: nothing until twice [keep] is held, then all but [keep]. */
+        fun silenceToDrop(held: Int, keep: Int = Audio.samples(SILENCE_KEEP_S)): Int =
+            if (held < 2 * keep) 0 else held - keep
 
-        /**
-         * Join the parts' texts. Each part was transcribed as if it began an utterance, so:
-         * - after a sentence end, a lower-case start is capitalized;
-         * - otherwise a capitalized first word is lower-cased, but only if the dictation also has
-         *   it in lower case somewhere (so names, "I" and German nouns keep their capital);
-         * - Chinese and Japanese text is joined without a space.
-         */
-        fun joinParts(texts: List<String>): String {
-            val parts = texts.map { it.trim() }.filter { it.isNotEmpty() }
-            val lowerWords by lazy {
-                parts.flatMap { part -> WORD.findAll(part).map { it.value }.filter { it[0].isLowerCase() } }.toSet()
+        /** [ranges] without anything at or before [end], so no audio goes into two parts. */
+        fun startAfter(ranges: List<IntRange>, end: Int): List<IntRange> = ranges.mapNotNull { range ->
+            when {
+                range.last <= end -> null
+                range.first > end -> range
+                else -> end + 1..range.last
             }
-            val sb = StringBuilder()
-            for (part in parts) {
-                var next = part
-                if (sb.isNotEmpty()) {
-                    if (sb.last() in SENTENCE_END) {
-                        if (next[0].isLowerCase()) next = next[0].uppercase() + next.substring(1)
-                    } else {
-                        val word = LEADING_WORD.find(next)?.value
-                        if (word != null && word != "I" && word[0].isUpperCase() && word.drop(1).none { it.isUpperCase() } &&
-                            word.lowercase() in lowerWords
-                        ) next = word.lowercase() + next.substring(word.length)
-                    }
-                    if (!(isCjk(sb.codePointBefore(sb.length)) && isCjk(next.codePointAt(0)))) sb.append(' ')
-                }
-                sb.append(next)
-            }
-            return sb.toString()
         }
 
-        /** Scripts written without spaces between words (Korean uses spaces). */
-        private fun isCjk(codePoint: Int): Boolean {
-            val script = Character.UnicodeScript.of(codePoint)
-            if (script == Character.UnicodeScript.HAN || script == Character.UnicodeScript.HIRAGANA ||
-                script == Character.UnicodeScript.KATAKANA) return true
+        /** The texts of consecutive parts as one dictation. Also joins Whisper's pieces. */
+        fun joinParts(texts: List<String>): String {
+            val pieces = texts.map(String::trim).filter(String::isNotEmpty)
+            if (pieces.isEmpty()) return ""
+            val lowerCaseWords = HashSet<String>()
+            for (piece in pieces) {
+                for (match in WORD.findAll(piece)) {
+                    if (match.value == match.value.lowercase()) lowerCaseWords += match.value
+                }
+            }
+            val joined = StringBuilder(pieces[0])
+            for (piece in pieces.subList(1, pieces.size)) {
+                val before = joined.codePointBefore(joined.length)
+                val endsSentence = before < 0x10000 && before.toChar() in SENTENCE_ENDS
+                val next = if (endsSentence) capitalized(piece) else lowerLeadingWord(piece, lowerCaseWords)
+                if (!(joinsTight(before) && joinsTight(next.codePointAt(0)))) joined.append(' ')
+                joined.append(next)
+            }
+            return joined.toString()
+        }
+
+        /** Upper case as a string, so "ß" becomes "SS". */
+        private fun capitalized(text: String): String =
+            if (text[0].isLowerCase()) text[0].uppercase() + text.substring(1) else text
+
+        /**
+         * A part's first word keeps its capital unless the dictation also has it in lower case:
+         * then the capital most likely came only from the model starting a new sentence. Names,
+         * "I", acronyms and German nouns keep theirs.
+         */
+        private fun lowerLeadingWord(text: String, lowerCaseWords: Set<String>): String {
+            val word = WORD.find(text)?.takeIf { it.range.first == 0 }?.value ?: return text
+            if (word == "I" || !word[0].isUpperCase() || word.drop(1).any(Char::isUpperCase)) return text
+            if (word.lowercase() !in lowerCaseWords) return text
+            return text[0].lowercaseChar() + text.substring(1)
+        }
+
+        /** Chinese and Japanese characters and punctuation: no space between two of them. */
+        private fun joinsTight(codePoint: Int): Boolean {
+            when (Character.UnicodeScript.of(codePoint)) {
+                Character.UnicodeScript.HAN,
+                Character.UnicodeScript.HIRAGANA,
+                Character.UnicodeScript.KATAKANA -> return true
+                else -> {}
+            }
             val block = Character.UnicodeBlock.of(codePoint)
             return block == Character.UnicodeBlock.CJK_SYMBOLS_AND_PUNCTUATION ||
                 block == Character.UnicodeBlock.HALFWIDTH_AND_FULLWIDTH_FORMS
         }
+
+        private fun describe(t: Throwable) = "${t.javaClass.simpleName}: ${t.message}"
     }
 }

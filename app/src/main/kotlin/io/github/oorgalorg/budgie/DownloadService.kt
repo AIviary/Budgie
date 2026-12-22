@@ -8,214 +8,244 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
-import io.github.oorgalorg.budgie.Prefs.modelName
 
+// docs/specs/04-models-and-downloads.md, "Starting a download" and "The service".
+
+/** What the one download notification shows. */
 internal data class DownloadNotification(val title: String, val percent: Int, val indeterminate: Boolean)
 
-/**
- * A refused foreground start drops only [model]'s unstarted reservation.
- * Downloads that were already running stay.
- */
-internal fun cancelRefusedForegroundStart(model: Model?) {
-    model?.let { ModelDownloader.cancelReservation(it) }
-}
+/** How [DownloadService.start] went. */
+enum class StartResult { STARTED, ALREADY_RUNNING, NO_SPACE, REFUSED }
 
+/** One notification for all running downloads, or null when none runs. */
 internal fun summarizeDownloads(
     active: Map<String, DownloadState>,
     catalog: List<Model> = MODEL_CATALOG,
 ): DownloadNotification? {
     if (active.isEmpty()) return null
-    if (active.size == 1) {
-        val (archive, state) = active.entries.first()
-        val name = catalog.firstOrNull { it.archive == archive }?.name ?: archive
-        return when (state) {
-            is DownloadState.Downloading -> DownloadNotification("Downloading $name", (state.progress * 100).toInt().coerceIn(0, 100), false)
-            is DownloadState.Extracting -> DownloadNotification("Installing $name", 0, true)
-            else -> null
-        }
+    val single = active.entries.singleOrNull()
+    if (single != null) {
+        val name = catalog.firstOrNull { it.archive == single.key }?.name ?: single.key
+        val state = single.value
+        return if (state is DownloadState.Downloading) DownloadNotification("Downloading $name", wholePercent(state.progress), false)
+        else DownloadNotification("Installing $name", 0, true)
     }
-    if (active.values.all { it is DownloadState.Extracting }) {
-        return DownloadNotification("Installing ${active.size} models", 0, true)
-    }
-    val totalPercent = active.values.sumOf {
-        when (it) {
-            is DownloadState.Downloading -> (it.progress * 100).toInt().coerceIn(0, 100)
-            is DownloadState.Extracting -> 100
-            else -> 0
-        }
-    }
-    return DownloadNotification("Downloading ${active.size} models", totalPercent / active.size, false)
+    if (active.values.none { it is DownloadState.Downloading }) return DownloadNotification("Installing ${active.size} models", 0, true)
+    // One that is already installing has all its bytes.
+    val percents = active.values.map { if (it is DownloadState.Downloading) wholePercent(it.progress) else 100 }
+    return DownloadNotification("Downloading ${active.size} models", percents.sum() / percents.size, false)
 }
 
-/**
- * Runs model downloads as a foreground service, so a several-hundred-MB download keeps going when
- * the screen turns off or the user leaves the app. The work itself is done by [ModelDownloader];
- * this service only keeps the process alive, holds a wake lock and shows progress.
- */
+/** Keeps the process alive while downloads run; [ModelDownloader] does the work. */
 class DownloadService : Service() {
 
-    companion object {
+    companion object Starter {
         private const val TAG = "DownloadService"
         private const val CHANNEL_ID = "downloads"
+        /** No other notification of Budgie uses this ID. */
         private const val NOTIFICATION_ID = 1
         private const val EXTRA_ARCHIVE = "archive"
         private const val ACTION_CANCEL = "io.github.oorgalorg.budgie.CANCEL_DOWNLOADS"
+
+        /** The notification's tap; also keeps its PendingIntent apart from the tile's (request code 0 too). */
+        const val ACTION_OPEN_FROM_DOWNLOAD: String = "io.github.oorgalorg.budgie.action.OPEN_FROM_DOWNLOAD"
         private const val WAKE_LOCK_MS = 60 * 60 * 1000L
-        /** Renew the wake lock at most this often while progress comes in. */
-        private const val WAKE_LOCK_RENEW_MS = 60 * 1000L
+        private const val RENEW_AFTER_MS = 60 * 1000L
 
-        private const val CANT_START = "Downloads can't start right now. Try again later."
-
-        /**
-         * Start downloading [model]. Returns false only if it is already downloading. When Android
-         * refuses to start the service, this shows a message itself and returns true: the callers
-         * have nothing more to say.
-         */
-        fun start(ctx: Context, model: Model): Boolean {
-            if (!ModelDownloader.reserve(model)) return false
-            try {
-                ctx.startForegroundService(Intent(ctx, DownloadService::class.java).putExtra(EXTRA_ARCHIVE, model.archive))
-            } catch (e: Exception) {
-                Log.w(TAG, "Can't start the download service: $e")
-                ModelDownloader.cancelReservation(model)
-                Toast.makeText(ctx, CANT_START, Toast.LENGTH_LONG).show()
+        /** The only way a screen starts a download (main thread). */
+        fun start(ctx: Context, model: Model, select: Boolean): StartResult {
+            val app = ctx.applicationContext
+            when (val prepared = ModelDownloader.prepareStart(app.filesDir, model, select) { it.usableSpace }) {
+                StartResult.STARTED -> Unit
+                StartResult.NO_SPACE -> {
+                    ModelDownloader.lastError(model)?.let { toast(app, it) }
+                    return prepared
+                }
+                else -> return prepared
             }
-            return true
+            val intent = Intent(app, DownloadService::class.java).putExtra(EXTRA_ARCHIVE, model.archive)
+            try {
+                app.startForegroundService(intent)
+            } catch (e: Exception) {
+                // Android 15+ refuses once the day's dataSync time is used up, and from the background.
+                Log.w(TAG, "Service start refused for ${model.archive}: ${e.javaClass.simpleName}")
+                ModelDownloader.refuseStart(model, DownloadFailure.CantStart)
+                toast(app, ErrorMessages.download(DownloadFailure.CantStart, kept = true), long = true)
+                return StartResult.REFUSED
+            }
+            return StartResult.STARTED
         }
+
+        /** A refused start is the one message that is read long after the tap: a long toast. */
+        private fun toast(ctx: Context, text: String, long: Boolean = false) =
+            Toast.makeText(ctx, text, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
-    private var wakeLockRenewedAt = 0L
+    private var lastRenewal = 0L
     private var lastStartId = 0
-    private var destroyed = false
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private val listener: (Model, DownloadState) -> Unit = { model, state -> onState(model, state) }
+    private var shown: DownloadNotification? = null
+    /** Set by onTimeout: the service is no longer in the foreground, so a notify would leave a notification behind. */
+    private var stopping = false
+    /** Models this service took on: their errors are toasted here; a refused tap was already toasted. */
+    private val handled = HashSet<String>()
+
+    private val listener: (Model, DownloadState) -> Unit = { model, state -> onDownloadEvent(model, state) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Model downloads", NotificationManager.IMPORTANCE_LOW)
-        )
+        val channel = NotificationChannel(CHANNEL_ID, "Model downloads", NotificationManager.IMPORTANCE_LOW)
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         ModelDownloader.addListener(listener)
-        wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
+        wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Budgie:download")
             .apply { setReferenceCounted(false) }
         renewWakeLock()
     }
 
-    /**
-     * Hold the wake lock for another hour from now. Acquired once, it ran out after an hour even
-     * when downloads were still going (several large ones on a slow connection), and the CPU could
-     * then sleep with the screen off. Not reference counted, so acquiring again only moves the timeout.
-     */
-    private fun renewWakeLock() {
-        wakeLockRenewedAt = SystemClock.elapsedRealtime()
-        wakeLock?.acquire(WAKE_LOCK_MS)
-    }
-
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
         if (intent?.action == ACTION_CANCEL) {
-            // Only sent by the notification, so the service is already in the foreground.
             ModelDownloader.cancelAll()
-            if (ModelDownloader.activeCount() == 0 && stopSelfResult(startId)) stopForeground(STOP_FOREGROUND_REMOVE)
+            if (ModelDownloader.activeCount() == 0 && stopSelfResult(startId)) removeNotification()
             return START_NOT_STICKY
         }
         renewWakeLock()
-        val model = MODEL_CATALOG.firstOrNull { it.archive == intent?.getStringExtra(EXTRA_ARCHIVE) }
-        val initial = summarizeDownloads(ModelDownloader.activeDownloads())
-            ?: DownloadNotification(model?.let { "Downloading ${it.name}" } ?: "Downloading model", 0, indeterminate = true)
+        val archive = intent?.getStringExtra(EXTRA_ARCHIVE)
+        val model = MODEL_CATALOG.firstOrNull { it.archive == archive }
+        val summary = summarizeDownloads(ModelDownloader.activeDownloads())
+            ?: DownloadNotification("Downloading ${model?.name ?: "a model"}", 0, true)
         try {
-            startForeground(
-                NOTIFICATION_ID,
-                notification(initial.title, initial.percent, initial.indeterminate),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        } catch (e: RuntimeException) {
-            // Android 15+: ForegroundServiceStartNotAllowedException once the day's dataSync time
-            // is used up. Uncaught it would end the process, and the accessibility service with it.
-            Log.w(TAG, "Can't run in the foreground: $e")
-            // Drop only this start's reservation. Downloads that were already running stay.
-            cancelRefusedForegroundStart(model)
-            Toast.makeText(this, CANT_START, Toast.LENGTH_LONG).show()
-            if (ModelDownloader.activeCount() == 0) stopSelf()
+            startForeground(NOTIFICATION_ID, notification(summary), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            shown = summary
+            stopping = false
+        } catch (e: Exception) {
+            // Uncaught, this would end the process, and the accessibility service with it.
+            Log.w(TAG, "startForeground refused: ${e.javaClass.simpleName}")
+            // Only this start's reservation; running downloads stay. One that stopAll already
+            // ended was told to the rows then: no second error, no second toast.
+            if (model != null && ModelDownloader.refuseStart(model, DownloadFailure.CantStart)) {
+                toast(this, ErrorMessages.download(DownloadFailure.CantStart, kept = true), long = true)
+            }
+            if (ModelDownloader.activeCount() == 0) stopSelf(startId)
             return START_NOT_STICKY
         }
         if (model != null) {
-            ModelDownloader.download(this, model)
+            handled += model.archive
+            // Read first: a reserved model whose start fails (a cancel before the thread, a thread
+            // that won't start) posts its own end event, and the listener toasts it and lets go.
+            val wasReserved = ModelDownloader.state(model) != null
+            if (!ModelDownloader.download(this, model)) {
+                // A start whose reservation is gone (or whose model runs already) has no thread
+                // of its own; with nothing else running, the notification and wake lock go now.
+                if (!wasReserved) handled -= model.archive
+                if (ModelDownloader.activeCount() == 0) stopIdle(startId)
+            }
         } else if (ModelDownloader.activeCount() == 0 && stopSelfResult(startId)) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            removeNotification()
         }
-        // A killed download is not resumed automatically; the user can tap it again.
+        // A killed download is not restarted by Android; its data stays for a tap.
         return START_NOT_STICKY
     }
 
-    /**
-     * Android 15+ gives a dataSync service six hours a day. When they run out, stop cleanly
-     * instead of being ended with an error; the downloads are cancelled and leave nothing behind.
-     */
     override fun onTimeout(startId: Int, fgsType: Int) {
-        ModelDownloader.cancelAll()
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        Log.w(TAG, "The daily dataSync time is used up")
+        stopping = true
+        ModelDownloader.stopAll(DownloadFailure.TimeLimit)
+        removeNotification()
         stopSelf()
     }
 
     override fun onDestroy() {
-        destroyed = true
         ModelDownloader.removeListener(listener)
-        mainHandler.removeCallbacksAndMessages(null)
+        cancelNotification()
         wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
         super.onDestroy()
     }
 
-    private fun onState(model: Model, state: DownloadState) {
-        mainHandler.post {
-            if (destroyed) return@post
-            val message = when (state) {
-                is DownloadState.Done -> "${model.name} ready"
-                is DownloadState.Error -> "${model.name}: ${state.message}"
-                is DownloadState.Cancelled -> "${model.name}: download cancelled"
-                else -> null
+    /** Stops the service if [startId] is its latest start, and lets go of what it held. */
+    private fun stopIdle(startId: Int) {
+        if (!stopSelfResult(startId)) return
+        removeNotification()
+        cancelNotification()
+        wakeLock?.let { if (it.isHeld) it.release() }
+    }
+
+    /** Called on the main thread for every model's events. */
+    private fun onDownloadEvent(model: Model, state: DownloadState) {
+        // A paused download found by the cleanup is the rows' business: nothing runs for it.
+        if (state is DownloadState.Paused) return
+        val ours = model.archive in handled
+        when (state) {
+            DownloadState.Done -> toast(this, "${model.name} ready")
+            is DownloadState.Error -> if (ours) toast(this, "${model.name}: ${state.message}")
+            DownloadState.Cancelled -> if (ours) toast(this, "${model.name}: download cancelled")
+            else -> Unit
+        }
+        if (state == DownloadState.Done || state is DownloadState.Error || state == DownloadState.Cancelled) handled -= model.archive
+        // Picked to be used: load it now, not at the service's next start.
+        val service = WhisperAccessibilityService.instance
+        if (state == DownloadState.Done && Prefs.of(this)[Prefs.MODEL_NAME] == model.archive) service?.loadSelectedModelNow()
+        if (SystemClock.elapsedRealtime() - lastRenewal > RENEW_AFTER_MS) renewWakeLock()
+        val summary = summarizeDownloads(ModelDownloader.activeDownloads())
+        when {
+            summary == null -> {
+                if (stopSelfResult(lastStartId)) removeNotification()
+                cancelNotification()
             }
-            message?.let { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
-            // ModelDownloader has selected the model if its download was started to use it (see
-            // selectWhenDone): load it now, not only after the next restart of the service.
-            if (state is DownloadState.Done && Prefs.of(this).modelName() == model.archive) {
-                WhisperAccessibilityService.instance?.reloadModel()
-            }
-            if (SystemClock.elapsedRealtime() - wakeLockRenewedAt > WAKE_LOCK_RENEW_MS) renewWakeLock()
-            val summary = summarizeDownloads(ModelDownloader.activeDownloads())
-            if (summary != null) {
-                val nm = getSystemService(NotificationManager::class.java)
-                nm.notify(NOTIFICATION_ID, notification(summary.title, summary.percent, summary.indeterminate))
-            } else if (stopSelfResult(lastStartId)) {
-                stopForeground(STOP_FOREGROUND_REMOVE)
+            stopping -> Unit
+            summary != shown -> {
+                shown = summary
+                try {
+                    getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(summary))
+                } catch (e: SecurityException) {
+                    Log.w(TAG, "Notification not updated: ${e.message}")
+                }
             }
         }
     }
 
-    private fun notification(title: String, percent: Int, indeterminate: Boolean): Notification {
-        val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
-        )
+    /** One hour from now; downloads that take longer renew it while progress comes in. */
+    private fun renewWakeLock() {
+        wakeLock?.acquire(WAKE_LOCK_MS)
+        lastRenewal = SystemClock.elapsedRealtime()
+    }
+
+    private fun removeNotification() {
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        shown = null
+    }
+
+    /** Also for a notification posted after the service left the foreground, which stopForeground doesn't touch. */
+    private fun cancelNotification() {
+        getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+        shown = null
+    }
+
+    private fun notification(summary: DownloadNotification): Notification {
+        // Back to the screen in use, never a second one on top: with the assistant open on the
+        // first run, a plain start would stack a new main screen that opens another assistant.
+        // The action tells MainActivity the tap returns to a running app (`entryKind`).
+        val settings = Intent(this, MainActivity::class.java)
+            .setAction(ACTION_OPEN_FROM_DOWNLOAD)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val open = PendingIntent.getActivity(this, 0, settings, PendingIntent.FLAG_IMMUTABLE)
         val cancel = PendingIntent.getService(
-            this, 1, Intent(this, DownloadService::class.java).setAction(ACTION_CANCEL), PendingIntent.FLAG_IMMUTABLE
+            this, 1, Intent(this, DownloadService::class.java).setAction(ACTION_CANCEL), PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(title)
-            .setContentText(if (indeterminate) "" else "$percent%")
-            .setProgress(100, percent, indeterminate)
+            .setContentTitle(summary.title)
+            .setContentText(if (summary.indeterminate) "" else "${summary.percent}%")
+            .setProgress(100, summary.percent, summary.indeterminate)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)

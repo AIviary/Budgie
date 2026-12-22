@@ -14,13 +14,15 @@ In local mode, audio is processed on-device using local speech recognition model
 
 Silence is trimmed from recordings on the device before transcription (Silero VAD, bundled with the app).
 
-Models are downloaded only when you choose to download them, from GitHub (sherpa-onnx releases) or Hugging Face. These downloads contain no audio or text.
+Models are downloaded only when you choose to download them, from GitHub (sherpa-onnx releases) or Hugging Face. These downloads contain no audio or text. An unfinished download stays in app storage on the phone so it can continue where it stopped. Budgie deletes it once 7 days have passed since the last attempt (checked when Budgie starts or its settings open), or when you delete it from the row with the bin icon.
 
 ### Cloud mode
 
 In cloud mode, recorded audio is sent directly from the device to the transcription API of the provider you select: OpenAI, OpenRouter, Google Gemini, or a custom OpenAI-compatible server whose address you enter. Budgie only connects over https. If you set a fixed language, it is sent along. With silence trimming on (the default), only the parts of the recording with speech are sent. A recording with no detected speech is not sent unless you tap the retry button.
 
 Gemini transcription uses the Interactions API. A short recording goes in that request. A recording whose request would pass 20 MB is uploaded first with the Gemini Files API. Google stores an uploaded file for up to 48 hours. Budgie asks Google to delete the file after the transcript returns.
+
+Budgie sends no user name or password from a custom server address: an address that contains them is refused, and one saved that way by an earlier version keeps only the address. The custom server's API key is sent only to that server. When you change the address to another host, Budgie asks whether to remove the saved key before the new address is saved.
 
 On Android 17, a custom server on your home network needs the local-network permission. Budgie asks for it when you save that address. Without it, the server cannot be reached.
 
@@ -44,7 +46,7 @@ Before you are sent to the system's accessibility settings, the app explains wha
 
 Budgie uses Android Accessibility Service only to identify the currently focused text field and insert dictated text after you explicitly interact with the floating overlay button, and to know when a text field takes input or a keyboard is open so the button can be shown only then. Android tells it the app and the field type (for example, that a field is a password field, where the button stays hidden). To insert the text at the cursor, and to check afterwards that it arrived, it reads the current text of the focused field, in memory only and only while inserting; it never logs, stores or sends the contents of text fields. Budgie never types into a password field.
 
-On Android 13 and later the text is typed into the field like a keyboard would, without the clipboard. Only where that and writing the text into the field both fail, or when you switched apps or fields while it was transcribed, is it copied to the clipboard. A password field never receives the text, and Budgie does not copy it then. Copied transcripts are marked as sensitive: Android then hides their content in the clipboard preview, and keyboards that honor the flag don't show them as suggestions.
+On Android 13 and later the text is typed into the field like a keyboard would, without the clipboard. Only where that and writing the text into the field both fail, or when you switched apps or fields while it was transcribed, is it copied to the clipboard. A password field never receives the text, and Budgie does not copy it then: not when a password field has focus, and not when the dictation was started in one, wherever you are when it is ready. Copied transcripts are marked as sensitive: Android then hides their content in the clipboard preview, and keyboards that honor the flag don't show them as suggestions.
 
 Budgie is not designed to monitor browsing, collect screen content for analytics, or perform background automation.
 
