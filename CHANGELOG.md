@@ -57,7 +57,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - In right-to-left languages the button may move once to its stored edge, as the button is now always placed in screen coordinates.
 - Tapping the button plays no system click sound, which a recording started by the tap could pick up, and TalkBack's long click on it vibrates once, with Budgie's own pattern.
 - The button, its ring, messages and arc, and the Translation screen were rewritten from a written description, with new tests.
-- A pick of English without a cleanup provider is never dropped without a word: if the recording ends before Budgie has checked for a Whisper model, a message says it wasn't translated.
+- A pick of English without a cleanup provider is never dropped without a word: if the recording ends before Budgie has checked for a Whisper model, a message says why it wasn't translated.
 - Keep running, OPPO, OnePlus and realme: the general permissions screen no longer opens; app info opens instead, and the step says auto launch is under Battery usage there. The label names OxygenOS and realme UI.
 - Keep running, vivo and OPPO: the battery step no longer shows "Done" from Android's battery setting, which doesn't reflect the maker's own toggle.
 - Keep running: a step that is done still shows what to do ("Done · …"), so it can be checked again after a system update.

@@ -120,7 +120,7 @@ The PR is done when the script reports zero for items 1–6.
   - on every configuration change other than a display-size change, after the colors are read again. The window metrics change after the callback, so it is posted to the main thread;
   - on a 180° turn. That changes no configuration, but moves the navigation bar and the cutout to the other side. A `DisplayManager.DisplayListener` on the default display compares the rotation with the last one (the one placed at attach) and posts a placement when it changed;
   - when a drag ends (snap).
-- **A display-size change** (`densityDpi`) rebuilds the overlay: the arc is dismissed, everything is detached, the colors are read again and the overlay is attached anew, since every size was computed in dp. (review round 1) The rebuild is posted, so the new metrics apply, and runs only once the service has attached the overlay (never before `onServiceConnected`, never after destroy). A message on screen stays for the rest of its time, and messages posted just before are shown after it.
+- **A display-size change** (`densityDpi`) rebuilds the overlay: the arc is dismissed, everything is detached, the colors are read again and the overlay is attached anew, since every size was computed in dp. (review round 1) The rebuild is posted, so the new metrics apply, and runs only once the service has attached the overlay (never before `onServiceConnected`, never after destroy; (review round 2) the overlay's own record of `attach`/`detach` decides, with no flag in the service). A message on screen stays for the rest of its time, and messages posted just before are shown after it.
 - (review round 1) **A placement during a press** (a configuration change that isn't a turn) is held back and runs when the press ends, after a drop's snap.
 
 ### Touch: tap, drag, hold
@@ -181,7 +181,7 @@ Only the first pointer counts (`actionMasked`). Other pointer events return fals
   - It sits above the ring, clear of the thumb: y is `button centre − 64 dp − 8 dp − height`.
   - If that is above `safe.top + margin`, it goes below the ring instead (`centre + 64 dp + 8 dp`). (tests prep) Exactly at `safe.top + margin` it stays above. `feedbackSpot`'s `ringPx` is the ring's diameter (128 dp); the function halves it.
 - **Showing:** the window is attached (or updated), fades in over 120 ms, and stays for `durationMs`. A new message replaces the text and restarts the timer. Then it fades out over 180 ms, is hidden and detached.
-- **TalkBack:** the message window is untouchable, so a screen reader never reaches it. The text is announced through the button window (`announceForAccessibility`, deprecated since Android 16 in favour of live regions, which need a window the reader can enter). (review round 1) A hidden view drops the event, so an announcement made while the button is hidden waits (at most 3) and is read, joined into one, when the button shows again, unless it is older than 30 s. A message shown again after a rebuild isn't read twice.
+- **TalkBack:** the message window is untouchable, so a screen reader never reaches it. The text is announced through the button window (`announceForAccessibility`, deprecated since Android 16 in favour of live regions, which need a window the reader can enter). (review round 1) A hidden view drops the event, so an announcement made while the button is hidden waits (at most 3) and is read, joined into one ((review round 2) with spaces, each text ending in a full stop unless it ends in punctuation already), when the button shows again, unless it is older than 30 s. A message shown again after a rebuild isn't read twice.
 - (review round 1) **While dragged** it is placed in the safe area read at the press, and measured only when its text changes, not on every move.
 - It follows the button while dragged and when placed again, only while attached.
 
@@ -301,7 +301,7 @@ On the screens checked (portrait 412 × 840 dp, landscape 840 × 364 and 700 × 
 
 **The arc window:**
 - Untouchable and not focusable, in screen coordinates.
-- Sized and placed for each opening to the chips' bounding box: every chip at its highlighted size plus 4 dp for the shadow (`RadialMenu.bounds`). The layout keeps every chip inside the safe area, so the window is on screen and needs no `FLAG_LAYOUT_NO_LIMITS`.
+- Sized and placed for each opening to the chips' bounding box: every chip at its highlighted size plus 4 dp for the shadow (`RadialMenu.bounds`). The layout keeps every chip inside the safe area, so the window is on screen. (review round 2) It still carries `FLAG_LAYOUT_NO_LIMITS`: when `fit` falls back (`fits` false), `bounds` can reach past the display, and Android would shift a limited window, so the drawn chips would no longer line up with `hit`.
 - It is attached when the arc opens, fades in over 120 ms, and is detached when dismissed. (review round 1) If Android refuses its window, `showArc` returns false and keeps no layout, so nothing invisible can be picked and no Whisper lookup starts.
 
 **`RadialMenuView`** draws from a layout and a list of chips given **together**, in one call (§2.4). Chip centres relative to the window are computed once in that call.

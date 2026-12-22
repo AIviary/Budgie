@@ -530,7 +530,9 @@ internal class ButtonOverlay(
         messageParams = windowParams(WindowParams.WRAP_CONTENT, WindowParams.WRAP_CONTENT, UNTOUCHABLE)
 
         arc = RadialMenuView(context)
-        arcParams = windowParams(0, 0, UNTOUCHABLE)
+        // No limits: a fallback layout may reach past the display, and a shifted window would no
+        // longer line up with the hit test.
+        arcParams = windowParams(0, 0, UNTOUCHABLE or WindowParams.FLAG_LAYOUT_NO_LIMITS)
 
         glows.clear()
         val depth = px(EdgeGlowView.THICKNESS_DP)
@@ -811,7 +813,7 @@ internal class ButtonOverlay(
         if (!shown) return
         val now = SystemClock.uptimeMillis()
         // Old news is left out; the rest goes as one announcement, so none cuts off another.
-        val fresh = waitingAnnouncements.filter { now - it.second <= ANNOUNCEMENT_KEEP_MS }.joinToString(". ") { it.first }
+        val fresh = waitingAnnouncements.filter { now - it.second <= ANNOUNCEMENT_KEEP_MS }.joinToString(" ") { sentence(it.first) }
         waitingAnnouncements.clear()
         if (fresh.isEmpty()) return
         @Suppress("DEPRECATION")
@@ -1101,6 +1103,9 @@ internal class ButtonOverlay(
         it.setColor(color)
     }
 
+    /** [text] ending in a full stop unless it ends in punctuation already, so joined texts read as sentences. */
+    private fun sentence(text: String): String = if (text.trimEnd().lastOrNull() in SENTENCE_ENDS) text.trimEnd() else "${text.trimEnd()}."
+
     private fun circle(color: Int) = GradientDrawable().also {
         it.shape = GradientDrawable.OVAL
         it.setColor(color)
@@ -1140,6 +1145,7 @@ internal class ButtonOverlay(
         /** Announcements kept while the button is hidden, and how long they stay worth reading. */
         const val MAX_WAITING_ANNOUNCEMENTS = 3
         const val ANNOUNCEMENT_KEEP_MS: Long = 30_000
+        val SENTENCE_ENDS = setOf('.', '!', '?', '…', ':')
 
         const val UNTOUCHABLE = WindowParams.FLAG_NOT_FOCUSABLE or WindowParams.FLAG_NOT_TOUCHABLE
 

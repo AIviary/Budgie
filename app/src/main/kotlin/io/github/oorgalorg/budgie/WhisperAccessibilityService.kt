@@ -302,7 +302,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         onRunningChanged?.invoke()
         configureEvents()
         overlay.attach()
-        overlayAttached = true
         ContextCompat.registerReceiver(
             this, screenReceiver,
             IntentFilter().apply {
@@ -410,9 +409,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (destroyed) return
         if (newConfig.densityDpi != densityDpi) {
             // Every size was computed in dp: build the overlay anew (it reads the colors again),
-            // once the new metrics apply, and only for an overlay that was attached.
+            // once the new metrics apply; the overlay ignores it unless it was attached.
             densityDpi = newConfig.densityDpi
-            handler.post { if (!destroyed && overlayAttached) overlay.rebuild() }
+            handler.post { if (!destroyed) overlay.rebuild() }
             return
         }
         // Dark mode or a new wallpaper; the arc, if open, is recolored and stays.
@@ -459,8 +458,6 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     private var densityDpi = 0
-    /** Main thread: [onServiceConnected] attached the overlay, so a display-size change may rebuild it. */
-    private var overlayAttached = false
 
     /**
      * A 180° turn (landscape to the other landscape) changes no configuration, but moves the
