@@ -64,6 +64,15 @@ internal class ModelFetchTest {
         assertEquals(reported.sorted(), reported)
     }
 
+    @Test fun `any read error in the middle of a body resumes like a dropped connection`() {
+        fake.script(URL, Reply(cutAfter = 70_000, cutWith = java.io.IOException("stream was reset: PROTOCOL_ERROR")))
+        val control = InstantControl()
+        fetch(control = control)
+        assertFetched()
+        assertEquals(listOf(0L, 70_000L), fake.fromsOf(URL))
+        assertEquals(listOf(2_000L), control.waits)
+    }
+
     @Test fun `a cut body is retried with Range from exactly the byte written`() {
         fake.script(URL, Reply(cutAfter = 70_000))
         val control = InstantControl()
@@ -137,6 +146,27 @@ internal class ModelFetchTest {
         assertEquals(remote.sha256, counter.hex())
     }
 
+    @Test fun `a full-size part from an earlier attempt that fails its hash is fetched once more from 0`() {
+        part.writeBytes(testBytes(data.size, seed = 4))
+        fetch()
+        assertFetched()
+        assertEquals(listOf(0L), fake.fromsOf(URL))
+    }
+
+    @Test fun `a finished file is trusted by its size unless it is checked`() {
+        done.writeBytes(testBytes(data.size, seed = 4))
+        fetch()
+        assertEquals("trusted", emptyList<Long>(), fake.fromsOf(URL))
+
+        fetchFile(fake, remote, dir, Sha256Counter(), InstantControl(), checkFinished = true) {}
+        assertFetched()
+        assertEquals("checked, found wrong and fetched again", listOf(0L), fake.fromsOf(URL))
+
+        fake.requests.clear()
+        fetchFile(fake, remote, dir, Sha256Counter(), InstantControl(), checkFinished = true) {}
+        assertEquals("checked and right: no request", emptyList<Long>(), fake.fromsOf(URL))
+    }
+
     @Test fun `a 416 for a short part refetches from 0`() {
         part.writeBytes(data.copyOf(70_000))
         fake.script(URL, Reply(code = 416, replaceRange = true, contentRange = "bytes */200000", body = ByteArray(0)))
@@ -153,6 +183,25 @@ internal class ModelFetchTest {
         assertTrue("nothing written", !part.exists() || part.length() == 0L)
         assertFalse(done.exists())
         assertEquals("not retried", listOf(0L), fake.fromsOf(URL))
+    }
+
+    @Test fun `a 200 of the wrong length is Damaged but keeps the part an earlier attempt left`() {
+        part.writeBytes(data.copyOf(70_000))
+        fake.ignoresRange += URL
+        fake.script(URL, Reply(contentLength = 199_999))
+        assertEquals(DownloadFailure.Damaged, failureOf())
+        // Nothing of that response was written, and nothing showed the part's bytes to be bad.
+        assertArrayEquals(data.copyOf(70_000), part.readBytes())
+        assertEquals(listOf(70_000L), fake.fromsOf(URL))
+    }
+
+    @Test fun `a body that runs past the file on a resumed part deletes the part`() {
+        part.writeBytes(data.copyOf(70_000))
+        val tooLong = data.copyOfRange(70_000, data.size) + testBytes(500, seed = 6)
+        fake.script(URL, Reply(body = tooLong, contentLength = -1))
+        assertEquals(DownloadFailure.Damaged, failureOf())
+        assertFalse("bytes written from a bad body go with their part", part.exists())
+        assertEquals(listOf(70_000L), fake.fromsOf(URL))
     }
 
     @Test fun `a body longer than the file stops at its size and is Damaged`() {
@@ -235,6 +284,37 @@ internal class ModelFetchTest {
         fetch(control = control, file = file)
         assertArrayEquals(big, done.readBytes())
         assertEquals(listOf(2_000L, 5_000L, 2_000L, 5_000L), control.waits)
+    }
+
+    @Test fun `restarts from 0 that never get further than before run out of retries`() {
+        // A server or proxy that ignores Range, on a connection that drops at the same place each time.
+        val big = testBytes(3 shl 20, seed = 3)
+        val file = RemoteFile(URL, "a.bin", big.size.toLong(), sha256Hex(big))
+        fake.serve(URL, big)
+        fake.ignoresRange += URL
+        fake.always[URL] = Reply(cutAfter = 3L shl 19)
+        // Instead of looping for ever if the count kept resetting, a tenth request ends the test.
+        fake.onOpen = { _, _ -> if (fake.requests.size > 10) throw IllegalStateException("still retrying") }
+        val control = InstantControl()
+        assertEquals(DownloadFailure.ConnectionLost, failureOf(control) { fetch(control = control, file = file) })
+        assertEquals("the first cut got further, then three that didn't", listOf(2_000L, 5_000L, 15_000L), control.waits)
+        assertEquals(listOf(0L, 3L shl 19, 3L shl 19, 3L shl 19), fake.fromsOf(URL))
+    }
+
+    @Test fun `a deliberate start from 0 counts progress from 0 again`() {
+        // A full-size part that fails its hash is fetched once more from 0. Each attempt then gets
+        // more than 1 MiB further, which is progress even though none reaches the old part's end.
+        val big = testBytes(5 shl 20, seed = 7)
+        val file = RemoteFile(URL, "a.bin", big.size.toLong(), sha256Hex(big))
+        fake.serve(URL, big)
+        part.writeBytes(testBytes(big.size, seed = 8))
+        val step = (1L shl 20) + 100_000
+        fake.script(URL, Reply(cutAfter = step), Reply(cutAfter = step), Reply(cutAfter = step), Reply(cutAfter = step))
+        val control = InstantControl()
+        fetch(control = control, file = file)
+        assertArrayEquals(big, done.readBytes())
+        assertEquals(listOf(2_000L, 2_000L, 2_000L, 2_000L), control.waits)
+        assertEquals(listOf(0L, step, 2 * step, 3 * step, 4 * step), fake.fromsOf(URL))
     }
 
     // --- Cancel and stop ---

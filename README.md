@@ -119,7 +119,7 @@ Some apps use custom text surfaces or block paste. Then paste the transcript you
 | Parakeet 0.6B | 671 MB | 25 European languages | Best quality |
 | Parakeet Ultra | 630 MB | 25 European languages | Most accurate |
 
-Tap a model to download it. Tap again to select it. Use the bin icon to delete it. **✕** cancels a download and throws away what it fetched. A download that is interrupted (lost connection, Android stopping it, a full phone) keeps what it fetched: the row says how far it got, and a tap continues from there. An unfinished download is deleted after 7 days, or with the bin icon. Before a download starts, Budgie checks that the phone has room for it. Every file is checked against a pinned SHA-256.
+Tap a model to download it. Tap again to select it. Use the bin icon to delete it. **✕** cancels a download and throws away what it fetched. A download that is interrupted (lost connection, Android stopping it, a full phone) keeps what it fetched, so it can continue: the row shows what went wrong with "Tap to continue", or "Paused at N%" after Budgie restarts, and a tap continues from there. If a damaged file is found, only that file is thrown away and the files already checked stay; the row then says "The download was damaged. Try again." Budgie keeps an unfinished download until 7 days have passed since the last attempt (checked when Budgie starts or its settings open), or until you delete it from the row with the bin icon. Before a download starts, Budgie checks that the phone has room for it. Every file is checked against a pinned SHA-256.
 
 Parakeet detects the spoken language. Whisper and cloud transcription use **Your language** (default: detect).
 

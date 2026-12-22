@@ -12,6 +12,9 @@ import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
+import okhttp3.internal.http2.ConnectionShutdownException
+import okhttp3.internal.http2.ErrorCode
+import okhttp3.internal.http2.StreamResetException
 
 /** Failure kinds and their messages (docs/specs/04-models-and-downloads.md, "Error messages"). */
 internal class DownloadFailureTest {
@@ -33,6 +36,19 @@ internal class DownloadFailureTest {
             IOException("something else") to DownloadFailure.Unknown,
         )
         for ((thrown, kind) in cases) assertEquals("$thrown", kind, DownloadFailure.of(thrown))
+    }
+
+    @Test fun `HTTP-2 stream resets and shutdowns are a lost connection`() {
+        assertEquals(DownloadFailure.ConnectionLost, DownloadFailure.of(StreamResetException(ErrorCode.CANCEL)))
+        assertEquals(DownloadFailure.ConnectionLost, DownloadFailure.of(StreamResetException(ErrorCode.INTERNAL_ERROR)))
+        assertEquals(DownloadFailure.ConnectionLost, DownloadFailure.of(ConnectionShutdownException()))
+        assertEquals(DownloadFailure.ConnectionLost, DownloadFailure.of(IOException("wrapped", StreamResetException(ErrorCode.REFUSED_STREAM))))
+    }
+
+    @Test fun `only an I-O error's text says the disk is full`() {
+        assertEquals(DownloadFailure.Unknown, DownloadFailure.of(IllegalStateException("ENOSPC in a file name")))
+        assertEquals(DownloadFailure.Unknown, DownloadFailure.of(RuntimeException("No space left on device")))
+        assertEquals(DownloadFailure.DiskFull, DownloadFailure.of(RuntimeException("wrapped", IOException("write failed: ENOSPC"))))
     }
 
     @Test fun `a DownloadException carries its kind`() {

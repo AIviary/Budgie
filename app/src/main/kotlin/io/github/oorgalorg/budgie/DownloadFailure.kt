@@ -8,6 +8,8 @@ import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
+import okhttp3.internal.http2.ConnectionShutdownException
+import okhttp3.internal.http2.StreamResetException
 
 // docs/specs/04-models-and-downloads.md, "Error messages".
 
@@ -41,11 +43,16 @@ sealed interface DownloadFailure {
             return when {
                 e is DownloadException -> e.failure
                 e is UnsafeArchiveEntry -> DownloadFailure.Damaged
-                "ENOSPC" in text || text.contains("No space left on device", ignoreCase = true) -> DownloadFailure.DiskFull
+                // Only an I/O error's text: any other exception may quote a file name or a server's words.
+                e is IOException && ("ENOSPC" in text || text.contains("No space left on device", ignoreCase = true)) ->
+                    DownloadFailure.DiskFull
                 // ConnectException and NoRouteToHostException are SocketExceptions too: these first.
                 e is UnknownHostException || e is ConnectException || e is NoRouteToHostException -> DownloadFailure.Offline
                 e is SocketTimeoutException || e is SocketException || e is EOFException || e is SSLException ->
                     DownloadFailure.ConnectionLost
+                // A reset HTTP/2 stream or a closing connection; the CDNs behind Hugging Face and GitHub speak HTTP/2.
+                // By type, not by name: R8 renames these classes in release builds.
+                e is StreamResetException || e is ConnectionShutdownException -> DownloadFailure.ConnectionLost
                 // OkHttp's words for a connection that closed in the middle of a response.
                 e is IOException && text.contains("unexpected end of stream", ignoreCase = true) -> DownloadFailure.ConnectionLost
                 else -> null

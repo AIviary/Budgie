@@ -30,6 +30,8 @@ internal data class Reply(
     val stall: Boolean = false,
     /** Thrown by open itself, before any response. */
     val failOpen: IOException? = null,
+    /** At [cutAfter], the body throws this instead of a SocketException. */
+    val cutWith: IOException? = null,
 )
 
 /**
@@ -100,7 +102,7 @@ internal class FakeFetcher : RangeFetcher {
                     throw SocketException("stalled for 5 s and nobody cancelled it")
                 }
                 if (reply.cutCleanly) return -1
-                throw SocketException("Connection reset")
+                throw reply.cutWith ?: SocketException("Connection reset")
             }
             if (position >= data.size) return -1
             val limit = if (cut != null) minOf(cut, data.size.toLong()).toInt() else data.size

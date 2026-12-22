@@ -27,8 +27,9 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
     /** Blocking. Whisper audio is decoded in [WhisperChunks] pieces. */
     fun transcribe(samples: FloatArray, sampleRate: Int = Audio.SAMPLE_RATE, translateToEnglish: Boolean = false): String {
         val translating = translateToEnglish && canTranslateToEnglish
-        if (translating) recognizer.setConfig(withWhisperTask(config, "translate"))
         try {
+            // Inside the try: a switch that throws half-way is still switched back below.
+            if (translating) recognizer.setConfig(withWhisperTask(config, "translate"))
             val ranges = if (isWhisper) WhisperChunks.pieces(samples, sampleRate) else listOf(samples.indices)
             val whole = ranges.singleOrNull()?.let { it.first == 0 && it.last == samples.lastIndex } == true
             if (whole) return decode(samples, sampleRate)

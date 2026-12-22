@@ -3,6 +3,7 @@ package io.github.oorgalorg.budgie
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import android.view.View
 import android.widget.CompoundButton
 import android.widget.TextView
@@ -204,6 +205,23 @@ internal class ModelRowBinder(
         show(bound, state)
     }
 
+    /**
+     * Cleans up model folders off the main thread, then refreshes the screen: the cleanup is what
+     * finds paused downloads from an earlier run, and the rows were drawn before it finished.
+     */
+    fun pruneThenRefresh() {
+        val app = screen.applicationContext
+        Thread({
+            try {
+                ModelDownloader.pruneInstalled(app)
+            } catch (t: Throwable) {
+                // Uncaught on this thread it would end the process; the screen still refreshes.
+                Log.w(TAG, "Cleaning up model folders failed", t)
+            }
+            screen.runOnUiThread { if (!screen.isDestroyed) screen.refresh() }
+        }, "Budgie:prune").start()
+    }
+
     /** Start listening to download events (the host's onResume). */
     fun resume() {
         if (listening) return
@@ -231,8 +249,14 @@ internal class ModelRowBinder(
             bound.shown = shown.copy(progress = progress, subtitle = subtitle)
             return
         }
-        update(model)
-        // The downloader may have selected it.
+        val ended = state == DownloadState.Done || state is DownloadState.Error || state == DownloadState.Cancelled
+        if (!ended) {
+            update(model)
+            return
+        }
+        // An end can move the selection or the pending one, which other rows' radios show.
+        rows.values.forEach { update(it.model) }
+        // A model was installed and maybe selected: the rest of the screen depends on that.
         if (state == DownloadState.Done) screen.refresh()
     }
 
@@ -276,7 +300,12 @@ internal class ModelRowBinder(
     private fun discard(model: Model) {
         val app = screen.applicationContext
         Thread({
-            ModelDownloader.discardPartial(app, model)
+            try {
+                ModelDownloader.discardPartial(app, model)
+            } catch (t: Throwable) {
+                // As for the cleanup: uncaught here it would end the process (review round 3).
+                Log.w(TAG, "Discarding the paused download failed", t)
+            }
             screen.runOnUiThread { if (!screen.isDestroyed) screen.refresh() }
         }, "Budgie:discard").start()
     }
@@ -328,5 +357,9 @@ internal class ModelRowBinder(
         }
         val color = if (subtitle is RowSubtitle.Failed) androidx.appcompat.R.attr.colorError else MR.attr.colorOnSurfaceVariant
         view.setTextColor(MaterialColors.getColor(view, color))
+    }
+
+    private companion object {
+        const val TAG = "ModelRows"
     }
 }
