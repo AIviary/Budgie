@@ -156,7 +156,8 @@ internal class ModelDownloaderTest {
         assertTrue(states.dropLast(2).all { it is DownloadState.Downloading })
         assertEquals(setOf("model.int8.onnx", "tokens.txt", INSTALLED_MARKER), installed(ctc).list()!!.toSet())
         assertFalse(staging(ctc).exists())
-        assertTrue("no archive is left", root.walk().none { it.name.contains(".tar.bz2") })
+        // The staging folder, archive included, is deleted after the listeners hear of the end.
+        assertTrue("no archive is left", eventually { root.walk().none { it.name.contains(".tar.bz2") } })
     }
 
     // --- Failures and resuming (D1 (b)) ---
