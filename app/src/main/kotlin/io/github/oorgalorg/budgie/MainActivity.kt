@@ -387,8 +387,6 @@ class MainActivity :
         }
     }
 
-    /** Rows that open or do something read to TalkBack as buttons. */
-    private fun pressable(row: LinearLayout): LinearLayout = row.also { reportAsButton(it) }
 
     private fun installedVersion(): String {
         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

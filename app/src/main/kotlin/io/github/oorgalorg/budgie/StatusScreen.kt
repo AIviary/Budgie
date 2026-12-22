@@ -1,6 +1,7 @@
 package io.github.oorgalorg.budgie
 
 import android.os.Bundle
+import android.widget.LinearLayout
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
 
 /**
@@ -72,6 +73,9 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
             downloading = ModelDownloader.activeDownloads().isNotEmpty(),
         )
     }
+
+    /** Rows that open or do something read to TalkBack as buttons. */
+    internal fun pressable(row: LinearLayout): LinearLayout = row.also { reportAsButton(it) }
 
     /** The main screen's next steps; the assistant's last page lists their titles. */
     internal fun nextStepsFor(now: SetupReading): List<NextStep> = nextSteps(

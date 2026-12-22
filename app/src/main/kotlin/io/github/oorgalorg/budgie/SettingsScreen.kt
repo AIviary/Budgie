@@ -927,13 +927,13 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
      * Asks before the custom key goes to another server ([customKeyNeedsConfirmation] decides
      * when): [decided] gets true for "Remove key", false for "Keep key". Back or a tap outside
      * calls nothing, so nothing is saved. No tag: a recreated screen shows the address again,
-     * not this question.
+     * not this question. Returns the dialog, so a caller can tell whether it is still open.
      */
-    protected fun askAboutCustomKey(oldAddress: String, newAddress: String, decided: (removeKey: Boolean) -> Unit) {
+    protected fun askAboutCustomKey(oldAddress: String, newAddress: String, decided: (removeKey: Boolean) -> Unit): AlertDialog {
         val oldHost = customAddressHost(oldAddress).orEmpty()
         val newHost = customAddressHost(newAddress)
         val keepIf = if (newHost == null) "you'll use it with this server again" else "$newHost should receive it"
-        showDialog(MaterialAlertDialogBuilder(this)
+        return showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("Remove the saved API key?")
             .setMessage("The custom server key was saved for $oldHost. Keep it only if $keepIf.")
             .setPositiveButton("Remove key") { _, _ -> decided(true) }

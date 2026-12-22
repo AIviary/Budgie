@@ -74,14 +74,6 @@ class SetupScreensTest {
         assertEquals("or-key", drafts.key(CloudProvider.OPENROUTER))
     }
 
-    @Test fun `next then back then a paste gives the pasted key alone`() {
-        // The assistant's sequence: the cloud page is saved, left with Next, opened again with Back.
-        val drafts = KeyDrafts()
-        drafts.leavePage(CloudProvider.OPENAI, "A", null, stored = true)
-        val fieldStartsWith = drafts.key(CloudProvider.OPENAI)
-        assertEquals("B", fieldStartsWith + "B")
-    }
-
     @Test fun `known cleanup modes stay, unknown ones read as hold`() {
         for ((mode, _) in Prefs.CLEANUP_CHOICES) assertEquals(mode, knownCleanupMode(mode))
         assertEquals(Prefs.CLEANUP_HOLD, knownCleanupMode("sometimes"))

@@ -15,6 +15,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Space
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.activity.addCallback
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
@@ -66,6 +67,9 @@ class SetupWizardActivity :
 
     /** The answer to the custom key question, for the Next that asked it. */
     private var keyAnswer: Boolean? = null
+
+    /** The custom key question on screen, if any: a second Next doesn't ask it twice. */
+    private var keyQuestion: AlertDialog? = null
 
     /** A rebuild of the last page for a new title is waiting to run. */
     private var titleRebuildPosted = false
@@ -406,8 +410,6 @@ class SetupWizardActivity :
     private fun toDoTitles(): List<String> =
         nextStepsFor(readSetup(LocalTranscriber.availableModels(this))).map { it.title }
 
-    /** Rows that open or do something read to TalkBack as buttons. */
-    private fun pressable(row: LinearLayout): LinearLayout = row.also { reportAsButton(it) }
 
     private fun cleanupPage(page: LinearLayout) {
         page.addView(body(CLEANUP_TEXT))
@@ -565,9 +567,15 @@ class SetupWizardActivity :
             if (typedKey.isEmpty() && customKeyNeedsConfirmation(oldAddress, typedAddress, keySaved)) {
                 val answer = keyAnswer
                 if (answer == null) {
-                    askAboutCustomKey(oldAddress, typedAddress) { remove ->
-                        keyAnswer = remove
-                        next()
+                    if (keyQuestion?.isShowing != true) {
+                        val askedOn = step
+                        keyQuestion = askAboutCustomKey(oldAddress, typedAddress) { remove ->
+                            // An answer counts only on the page that asked: nothing else may move on.
+                            if (step == askedOn) {
+                                keyAnswer = remove
+                                next()
+                            }
+                        }
                     }
                     return CloudSave.REFUSED
                 }

@@ -2,7 +2,7 @@ package io.github.oorgalorg.budgie
 
 // The setup assistant's pure rules (docs/specs/07-main-screen-and-setup.md, D1 (b)): its steps and
 // navigation, when it starts and where, the key drafts, the cleanup page and the last page's texts.
-// No Android types; SetupFlowTest pins them.
+// No Android types at runtime (constants only); SetupFlowTest pins them.
 
 /** The numbered steps first, then the two optional pages reached from [DONE]. */
 internal enum class SetupStep { WELCOME, MICROPHONE, MODE, LOCAL_MODEL, CLOUD, ACCESSIBILITY, DONE, CLEANUP, BACKGROUND }
