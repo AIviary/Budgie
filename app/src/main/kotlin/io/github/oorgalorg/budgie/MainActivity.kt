@@ -124,10 +124,10 @@ class MainActivity : SettingsScreen() {
             val translationRow = navRow("Translation", "", TranslationSettingsActivity::class.java, R.drawable.ic_sym_translate)
             val translationSub = translationRow.subtitle()
             onRefresh {
-                val selected = prefs().translationLanguages()
                 translationSub.visibility = View.VISIBLE
-                translationSub.text = if (selected.isEmpty()) "Hold, then slide onto a language: pick languages"
-                    else "Hold, then slide onto: " + selected.joinToString(" · ") { it.uppercase() }
+                // Only what the arc offers now, the same rule as the arc and the Translation screen.
+                val aiReady = prefs().postProcessingTarget().isConfigured
+                translationSub.text = Translation.mainSubtitle(prefs().translationLanguages(), prefs()[Prefs.LANGUAGE], aiReady)
             }
             addView(translationRow)
             promptContainer = vertical(0).apply {

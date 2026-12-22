@@ -1,73 +1,94 @@
 package io.github.oorgalorg.budgie
 
 import android.os.Bundle
-import android.view.View
+import android.util.Log
+import android.widget.TextView
 import androidx.core.content.edit
+import androidx.core.view.isVisible
 import io.github.oorgalorg.budgie.Prefs.translationLanguages
+import kotlin.concurrent.thread
 
 /**
- * The target languages offered on the arc when the button is held, in the order they were picked,
- * and the provider and model that translate (the ones AI cleanup uses).
+ * The Translation screen: how it works, the cleanup and translation provider and model, and the
+ * target languages in the order the arc offers them (docs/specs/05-button-and-arc.md).
  */
-class TranslationSettingsActivity : SettingsScreen() {
+class TranslationSettingsActivity :
+    SettingsScreen() {
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setScreen("Translation") {
-            val status = settingsRow("How it works", "")
-            val statusSub = status.subtitle()
+    /** The last answer of the Whisper lookup; null until one came. */
+    private var whisperFound: Boolean? = null
+    /** Main thread: only the newest lookup may write its answer. */
+    private var lookupGeneration = 0
+    private var statusText: TextView? = null
+
+    override fun buildScreen(savedInstanceState: Bundle?) {
+        setScreen(title = "Translation") {
+            val howItWorks = settingsRow("How it works", "", icon = R.drawable.ic_sym_info)
+            statusText = howItWorks.subtitle()
+            // The row is built with an empty subtitle, which it hides: fill it at once.
+            showStatus()
             onRefresh {
-                statusSub.visibility = View.VISIBLE
-                statusSub.text = statusText()
+                showStatus()
+                // Each refresh asks again (a model may have been installed meanwhile), only without a provider.
+                if (!prefs().postProcessingTarget().isConfigured) lookUpWhisper()
             }
-            addView(status)
+            addView(howItWorks)
 
             addView(sectionHeader("Provider and model"))
             addView(providerRow(CloudTask.POST_PROCESSING, "Cleanup and translation provider"))
             addView(modelRow(CloudTask.POST_PROCESSING, "Cleanup and translation model"))
             addView(geminiThinkingRow())
-            addView(note(
-                "AI cleanup uses the same provider and model. Google Gemini, Claude and the other " +
-                    "providers clean up and translate with the model you pick here. Add the API key " +
-                    "under More settings, then API keys."
-            ))
+            addView(note("AI cleanup uses the same provider and model. Google Gemini, Claude and the other providers clean up and translate with the model you pick here. Add the API key under More settings, then API keys."))
 
-            addView(sectionHeader("Languages on the arc"))
-            addView(note(
-                "Pick up to ${Translation.MAX_LANGUAGES}. They appear in this order around the button. " +
-                    "Your own language (set on the main screen) is left out."
-            ))
-            for ((code, name) in Prefs.LANGUAGES.filter { it.first.isNotEmpty() }) {
-                addView(toggleRow(
-                    name, "",
-                    get = { code in prefs().translationLanguages() },
-                ) { on ->
-                    val current = prefs().translationLanguages()
-                    val updated = Translation.toggle(current, code)
-                    if (on && updated == current) {
-                        toast("At most ${Translation.MAX_LANGUAGES} languages fit on the arc")
-                    }
-                    prefs().edit { put(Prefs.TRANSLATION_LANGUAGES, updated.joinToString(",")) }
-                })
+            addView(sectionHeader("Languages"))
+            addView(note("Pick up to 6. Budgie offers them in this order when you hold the button. Your own language (set on the main screen) is left out."))
+            Prefs.LANGUAGES.forEach { (code, name) ->
+                // The list's "" entry means detection, which is no target.
+                if (code.isEmpty()) return@forEach
+                addView(toggleRow(name, "", get = { prefs().translationLanguages().contains(code) }) { on -> switchLanguage(code, on) })
             }
         }
     }
 
-    private fun statusText(): String {
-        val selected = prefs().translationLanguages()
-        val order = if (selected.isEmpty()) "No languages picked yet."
-            else "On the arc: " + selected.joinToString(", ") { Translation.languageName(it) } + "."
-        val spoken = prefs()[Prefs.LANGUAGE].takeIf { it.isNotEmpty() }?.let { " from ${Translation.languageName(it)}" }.orEmpty()
-        val method = when {
-            prefs().postProcessingTarget().isConfigured ->
-                "The cleanup and translation model translates$spoken into the language you pick."
-            LocalTranscriber.whisperTranslators(this).isNotEmpty() ->
-                "No cleanup and translation provider is set up, so only English is offered: an installed Whisper model " +
-                    "translates offline. Add an API key to translate into other languages."
-            else ->
-                "Needs a cleanup and translation provider (API key), or Whisper Base or Small for English only."
+    /** Writes the toggled list (which also drops codes this version doesn't know); a full list refuses one more. */
+    private fun switchLanguage(code: String, on: Boolean) {
+        val before = prefs().translationLanguages()
+        val after = Translation.toggle(before, code)
+        if (after == before) {
+            // The row reads the pref again on refresh, so it stays off.
+            if (on) toast("Only ${Translation.MAX_LANGUAGES} languages fit: switch one off first")
+            return
         }
-        return "Hold the button until the ring is full, slide your thumb onto a language and let go. " +
-            "Your dictation is transcribed as usual, then translated.\n\n$method\n\n$order"
+        prefs().edit { put(Prefs.TRANSLATION_LANGUAGES, after.joinToString(",")) }
+    }
+
+    private fun showStatus() {
+        val view = statusText ?: return
+        val prefs = prefs()
+        val aiConfigured = prefs.postProcessingTarget().isConfigured
+        view.text = Translation.statusText(
+            prefs.translationLanguages(), prefs[Prefs.LANGUAGE], aiConfigured, whisperFound.takeUnless { aiConfigured },
+        )
+        // A row hides an empty subtitle when it is built; the status always has text.
+        view.isVisible = view.text.isNotEmpty()
+    }
+
+    /** Reads the model folders on a background thread; nothing on the main thread does. */
+    private fun lookUpWhisper() {
+        val generation = ++lookupGeneration
+        val context = applicationContext
+        thread(name = "Budgie:whisper-lookup") {
+            val found = try {
+                LocalTranscriber.whisperTranslators(context).isNotEmpty()
+            } catch (t: Throwable) {
+                Log.w("Budgie", "Looking for a Whisper model failed", t)
+                false
+            }
+            runOnUiThread {
+                if (isDestroyed || generation != lookupGeneration) return@runOnUiThread
+                whisperFound = found
+                showStatus()
+            }
+        }
     }
 }

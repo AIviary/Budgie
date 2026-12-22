@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.InputMethod
-import android.animation.ValueAnimator
 import android.app.AlarmManager
 import android.app.KeyguardManager
 import android.app.NotificationManager
@@ -16,13 +15,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.content.res.Configuration
-import android.graphics.PixelFormat
-import android.graphics.Rect
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.hardware.display.DisplayManager
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -33,40 +26,20 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
-import android.os.VibrationAttributes
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.provider.Settings
 import android.util.Log
 import android.view.Display
-import android.view.Gravity
-import android.view.MotionEvent
-import android.view.View
-import android.view.ViewOutlineProvider
-import android.view.WindowInsets
-import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.EditorInfo
-import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.TextView
 import androidx.annotation.AnyThread
 import androidx.annotation.MainThread
 import androidx.annotation.RequiresApi
 import androidx.annotation.WorkerThread
 import androidx.core.content.ContextCompat
-import androidx.core.content.edit
-import androidx.core.view.ViewCompat
-import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
-import androidx.core.view.accessibility.AccessibilityViewCommand
-import androidx.core.view.isVisible
-import io.github.oorgalorg.budgie.Prefs.buttonPosition
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
 import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
 import io.github.oorgalorg.budgie.Prefs.overlayKeyboardOnly
-import io.github.oorgalorg.budgie.Prefs.putButtonPosition
 import io.github.oorgalorg.budgie.Prefs.translationLanguages
 import java.io.File
 import java.util.concurrent.CompletableFuture
@@ -79,7 +52,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
-import kotlin.math.abs
 import kotlin.math.log10
 
 class WhisperAccessibilityService : AccessibilityService() {
@@ -101,24 +73,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val TAG = "Budgie"
         /** Ends the message of a failure that left something to retry. */
         private const val RETRY_HINT = "\nTap to retry, ✕ to discard"
-        private const val BTN_DP = 44
-        private const val PAD_DP = 8
-        private const val MARGIN_DP = 8
-        private const val TAP_THRESHOLD_DP = 10
-        /** The window of the button: the button plus room for its shadow. */
-        private const val BUTTON_WINDOW_DP = 56
-        private const val FEEDBACK_GAP_DP = 8
-        private const val HOLD_RING_DP = 128
-        private const val DISCARD_DP = 36
-        /** The window of the ✕: 48 dp, the minimum touch target, around the 36 dp circle. */
-        private const val DISCARD_TOUCH_DP = 48
-        /** Taps are shorter than this, so the hold ring doesn't flash on every tap. */
-        private const val HOLD_RING_DELAY_MS = 150L
-        /**
-         * How long the button must be held. Longer than Android's long-press timeout (~0.4 s), so
-         * the ring visibly fills before the hold triggers.
-         */
-        private const val HOLD_MS = 800L
         /** Moving from one field to the next ends input and starts it again; don't flicker in between. */
         private const val HIDE_GRACE_MS = 150L
         private const val LEVEL_UPDATE_MS = 50L
@@ -133,12 +87,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         /** Reads without audio in a row (a second of them) after which the recording counts as ended. */
         private const val MAX_EMPTY_READS = 100
         private const val EMPTY_READ_WAIT_MS = 10L
+        /** An English pick whose Whisper lookup answered after its recording had ended. */
+        private const val WHISPER_CHECK_TOO_LATE = "Not translated: the recording ended before Budgie had checked for a Whisper model"
 
-        // Fixed, because they carry meaning; everything else comes from [OverlayColors].
-        internal const val COLOR_RECORDING = 0xFFE5484D.toInt()
-        internal const val COLOR_RECORDING_CLEANUP = 0xFF8B5CF6.toInt()
-        private const val COLOR_RETRY = 0xFFF59E0B.toInt()
-        private const val COLOR_ON_FIXED = 0xFFFFFFFF.toInt()
     }
 
     /**
@@ -171,26 +122,6 @@ class WhisperAccessibilityService : AccessibilityService() {
     @Volatile private var activeCall: Http.CallHandle? = null
     /** Main thread only: stops waiting if a network step outlives its deadline. */
     private var watchdog: Runnable? = null
-    private var overlayView: FrameLayout? = null
-    /** The pending hold of the current button window, so [removeOverlay] can cancel it. */
-    private var overlayLongPress: Runnable? = null
-    private var button: ImageView? = null
-    /** The animated budgie on the button while recording and transcribing; the [button] shows it otherwise. */
-    private var budgie: BudgieView? = null
-    private var languageBadge: TextView? = null
-    /** Wallpaper or Budgie colors; read in [onServiceConnected] and on every configuration change. */
-    private lateinit var colors: OverlayColors
-    private var feedbackView: TextView? = null
-    private var layoutParams: WindowManager.LayoutParams? = null
-    private var feedbackLayoutParams: WindowManager.LayoutParams? = null
-    private var holdRing: HoldRingView? = null
-    private var holdRingParams: WindowManager.LayoutParams? = null
-    private var holdRingAnimator: ValueAnimator? = null
-    private var holdRingFading = false
-    private var discardView: TextView? = null
-    private var discardParams: WindowManager.LayoutParams? = null
-    /** One per screen edge; see [EdgeGlowView]. */
-    private var edgeGlows: List<EdgeGlowView> = emptyList()
 
     /**
      * One recording: the recorder, its reader thread and the latest level. The PCM buffer and the
@@ -205,33 +136,37 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     private var captureSession: CaptureSession? = null
-    private var edgeGlowParams: List<WindowManager.LayoutParams> = emptyList()
-    /** Tracks satellite overlay windows currently attached to WindowManager. */
-    private val attachedWindows = HashSet<View>()
     private val handler = Handler(Looper.getMainLooper())
-    private val hideFeedback = Runnable {
-        feedbackView?.animate()?.alpha(0f)?.setDuration(180)?.withEndAction {
-            feedbackView?.visibility = View.GONE
-            detachWindow(feedbackView)
-        }?.start()
-    }
-
-    // Edge and height of the button in the current orientation, read from [Prefs.buttonPosition].
-    private var onRightEdge = true
-    private var yFraction = 0.5f
 
     /**
-     * Whether the current dictation (and its retry) is cleaned up by the chat model: always in
-     * "always" mode, and in "hold" mode when the recording was started by holding the button.
+     * This dictation's text goes through the cleanup model: set when it starts (Always, or a hold
+     * outside Never), cleared by the skip chip, kept for its retry.
      */
-    @Volatile private var cleanupThisDictation = false
+    @Volatile
+    private var cleanupThisDictation: Boolean = false
 
-    /** Target language of the current dictation (and its retry), picked on the arc; null = no translation. */
-    @Volatile private var translateTo: String? = null
+    /** The language picked on the arc for this dictation and its retry; null leaves the text as spoken. */
+    @Volatile
+    private var translateTo: String? = null
 
-    private var radialMenu: RadialMenuView? = null
-    private var radialParams: WindowManager.LayoutParams? = null
-    private var arcChoices: List<ArcChoice> = emptyList()
+    // Declared before the overlay, which shares it.
+    private val haptics = Haptics(this) { prefs()[Prefs.HAPTICS] }
+
+    /** The button and its satellite windows (docs/specs/05-button-and-arc.md). */
+    private val overlay = ButtonOverlay(this, haptics, object : ButtonOverlay.Host {
+        override val state: Dictation get() = dictation
+        override val cleanupThisDictation: Boolean get() = this@WhisperAccessibilityService.cleanupThisDictation
+        override val translateTo: String? get() = this@WhisperAccessibilityService.translateTo
+        override val cleanupMode: String get() = prefs().cleanupMode()
+        override val offeredLanguages: List<String> get() = offeredLanguages()
+        override fun onTap() = this@WhisperAccessibilityService.onTap()
+        override fun onHold() = this@WhisperAccessibilityService.onHold()
+        override fun onArcRelease(choice: ArcChoice?) = this@WhisperAccessibilityService.onArcRelease(choice)
+        override fun onDiscard() = discardFailed()
+        override fun onAccessibilityLongClick() = this@WhisperAccessibilityService.onAccessibilityLongClick()
+        override fun onTranslateAction(choice: ArcChoice): Boolean = this@WhisperAccessibilityService.onTranslateAction(choice)
+        override fun evaluateVisibility() = requestEvaluate()
+    })
 
     // Single worker thread with idle timeout; prevents holding a thread when idle.
     private val modelExecutor: ExecutorService = ThreadPoolExecutor(
@@ -333,6 +268,10 @@ class WhisperAccessibilityService : AccessibilityService() {
             Prefs.IDLE_RELEASE_MINUTES.key -> handler.post { scheduleIdleRelease() }
             Prefs.TRIM_SILENCE.key -> vadPool.retryLoad()
         }
+        // The keep-screen-on flag and the glow apply at once, mid-dictation too; D2's actions follow
+        // the offered languages and the cleanup mode, and exist only while Idle.
+        if (key == null || key in BUTTON_LOOK_KEYS) handler.post { if (!destroyed) overlay.render() }
+        else if (key in BUTTON_ACTION_KEYS) handler.post { if (!destroyed && dictation is Dictation.Idle) overlay.render() }
         // Screens only write the model settings; the service decides what that means for the model.
         modelSyncRequest(key, prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD])?.let(::requestModelSync)
     }
@@ -353,44 +292,13 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (first) handler.post(postedSync)
     }
 
-    private val dp get() = resources.displayMetrics.density
-
-    /**
-     * The screen without the status bar, the navigation bar (wherever it sits: at the bottom, or
-     * at the side in landscape) and display cutouts. The button and its messages stay inside it,
-     * so they never cover the system's back, home and recents buttons.
-     */
-    private val safeArea: Rect get() = screenLayout().safe
-
-    /** [safe]: see [safeArea]. One read of the window metrics (an IPC) gives both. */
-    private class ScreenLayout(val safe: Rect, val landscape: Boolean)
-
-    private fun screenLayout(): ScreenLayout {
-        val metrics = windowManager().currentWindowMetrics
-        val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
-            WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
-        )
-        val bounds = metrics.bounds
-        val safe = Rect(bounds).apply {
-            left += insets.left; top += insets.top; right -= insets.right; bottom -= insets.bottom
-        }
-        return ScreenLayout(safe, bounds.width() > bounds.height())
-    }
-
-    /** Overlay windows are placed in screen coordinates, the same ones [safeArea] uses. */
-    private fun WindowManager.LayoutParams.inScreenCoordinates() = apply {
-        flags = flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-        setFitInsetsTypes(0)
-    }
-
     override fun onServiceConnected() {
         instance = this
         // The service is on again: the update notice asking for that is done.
         getSystemService(NotificationManager::class.java)?.cancel(UpdateNotice.NOTIFICATION_ID)
         onRunningChanged?.invoke()
         configureEvents()
-        colors = OverlayColors.from(this)
-        showOverlay()
+        overlay.attach()
         ContextCompat.registerReceiver(
             this, screenReceiver,
             IntentFilter().apply {
@@ -492,21 +400,21 @@ class WhisperAccessibilityService : AccessibilityService() {
         handler.post { releaseIdleResources(reason) }
     }
 
+    /** Places or rebuilds the overlay and reads its colors again; calls super first. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        // Display size changed: every window size was computed in dp, so build the overlay anew.
+        if (destroyed) return
         if (newConfig.densityDpi != densityDpi) {
+            // Every size was computed in dp: build the overlay anew (it reads the colors again),
+            // once the new metrics apply; the overlay ignores it unless it was attached.
             densityDpi = newConfig.densityDpi
-            handler.post { rebuildOverlay() }
+            handler.post { if (!destroyed) overlay.rebuild() }
             return
         }
-        // Window metrics are updated after the configuration callback.
-        handler.post {
-            // Dark mode or a new wallpaper changes the colors.
-            colors = OverlayColors.from(this)
-            applyColors()
-            placeOverlay()
-        }
+        // Dark mode or a new wallpaper; the arc, if open, is recolored and stays.
+        overlay.setColors(OverlayColors.from(this))
+        // The window metrics follow the new configuration a moment later.
+        handler.post { if (!destroyed) overlay.place(rotated = false) }
     }
 
     override fun onDestroy() {
@@ -523,11 +431,10 @@ class WhisperAccessibilityService : AccessibilityService() {
         prefs().unregisterOnSharedPreferenceChangeListener(prefsListener)
         try { unregisterReceiver(screenReceiver) } catch (_: IllegalArgumentException) {}
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
-        dismissArc()
         releaseRecorder()?.live?.cancelLive()
         // After any queued insert: frees the captured field there, then ends the thread.
         inserter.close()
-        removeOverlay()
+        overlay.detach()
         try {
             modelExecutor.execute {
                 // Not through submitModelTask (it refuses work once destroyed), so guard here:
@@ -548,14 +455,6 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private var densityDpi = 0
 
-    private fun rebuildOverlay() {
-        if (destroyed || overlayView == null) return
-        dismissArc()
-        removeOverlay()
-        colors = OverlayColors.from(this)
-        showOverlay()
-    }
-
     /**
      * A 180° turn (landscape to the other landscape) changes no configuration, but moves the
      * navigation bar and the cutout to the other side.
@@ -570,7 +469,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             if (rotation == displayRotation) return
             displayRotation = rotation
             // The window metrics follow the rotation a moment later.
-            handler.post { if (!destroyed) placeOverlay() }
+            handler.post { if (!destroyed) overlay.place(rotated = true) }
         }
     }
 
@@ -795,386 +694,6 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private fun isInteractive(): Boolean = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
 
-    // --- Overlay ---
-
-    private fun windowManager(): WindowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-
-    private fun attachWindow(view: View, params: WindowManager.LayoutParams): Boolean {
-        if (!attachedWindows.add(view)) return false
-        return try {
-            windowManager().addView(view, params)
-            true
-        } catch (e: Exception) {
-            attachedWindows.remove(view)
-            Log.w(TAG, "addView failed: ${e.javaClass.simpleName}")
-            false
-        }
-    }
-
-    private fun detachWindow(view: View?) {
-        if (view != null && attachedWindows.remove(view)) {
-            try { windowManager().removeView(view) } catch (_: Exception) {}
-        }
-    }
-
-    private fun updateAttachedLayout(view: View?, params: WindowManager.LayoutParams?) {
-        if (view != null && params != null && view in attachedWindows) {
-            windowManager().updateViewLayout(view, params)
-        }
-    }
-
-    private fun ensureBudgie(): BudgieView? {
-        budgie?.let { return it }
-        val overlay = overlayView ?: return null
-        val buttonSize = (BTN_DP * dp).toInt()
-        val pad = (PAD_DP * dp).toInt()
-        val bird = BudgieView(this).apply { visibility = View.GONE; elevation = 4 * dp; inset = pad.toFloat() }
-        // Place between the static button and the language badge.
-        overlay.addView(bird, 1, FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.CENTER))
-        budgie = bird
-        return bird
-    }
-
-    private fun showOverlay() {
-        val wm = windowManager()
-        val buttonSize = (BTN_DP * dp).toInt()
-        val ringSize = (BUTTON_WINDOW_DP * dp).toInt()
-        val pad = (PAD_DP * dp).toInt()
-
-        val img = ImageView(this).apply {
-            setImageResource(R.drawable.ic_budgie)
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
-            setPadding(pad, pad, pad, pad)
-            elevation = 3 * dp
-            outlineProvider = ViewOutlineProvider.BACKGROUND
-        }
-
-        // The target language of a translating dictation, at the bottom of the button.
-        val badge = TextView(this).apply {
-            textSize = 9f
-            setTypeface(typeface, Typeface.BOLD)
-            setPadding((4 * dp).toInt(), 0, (4 * dp).toInt(), 0)
-            elevation = 4 * dp
-            visibility = View.GONE
-        }
-
-        val overlay = OverlayButton(this).apply {
-            addView(img, FrameLayout.LayoutParams(buttonSize, buttonSize, Gravity.CENTER))
-            addView(badge, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            ))
-        }
-
-        val params = WindowManager.LayoutParams(
-            ringSize, ringSize,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-        }.inScreenCoordinates()
-
-        var startX = 0; var startY = 0
-        var touchX = 0f; var touchY = 0f
-        // The long press fires while the finger is still down, so holding gives immediate feedback.
-        var longPressed = false
-        var dragged = false
-        // What the press started on: if a transcription ends while the finger is down, the press
-        // was meant for the old state and does nothing (no new recording, no arc).
-        var pressState: Dictation = Dictation.Idle
-        // Read once per press: the window metrics are an IPC, too slow for every move.
-        var screen = ScreenLayout(Rect(), false)
-        val longPress = Runnable {
-            if (dictation::class != pressState::class) { stopHoldRing(); return@Runnable }
-            longPressed = true
-            onLongPress()
-        }
-        overlayLongPress = longPress
-
-        overlay.setOnTouchListener { v, ev ->
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    startX = params.x; startY = params.y
-                    touchX = ev.rawX; touchY = ev.rawY
-                    longPressed = false
-                    dragged = false
-                    pressState = dictation
-                    screen = screenLayout()
-                    handler.postDelayed(longPress, HOLD_MS)
-                    startHoldRing()
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val moved = abs(ev.rawX - touchX) + abs(ev.rawY - touchY)
-                    if (!dragged && !longPressed && moved >= TAP_THRESHOLD_DP * dp) {
-                        dragged = true
-                        handler.removeCallbacks(longPress)
-                        stopHoldRing()
-                    }
-                    if (longPressed) {
-                        // From the button's center, where the arc is drawn, not from where the thumb landed.
-                        trackArc(ev.rawX - (params.x + ringSize / 2f), ev.rawY - (params.y + ringSize / 2f))
-                        return@setOnTouchListener true
-                    }
-                    if (dragged) {
-                        val safe = screen.safe
-                        params.x = startX + (ev.rawX - touchX).toInt()
-                        params.y = (startY + (ev.rawY - touchY).toInt()).coerceIn(safe.top, maxOf(safe.top, safe.bottom - ringSize))
-                        wm.updateViewLayout(v, params)
-                        updateFeedbackPosition(safe)
-                        updateSatellitePositions()
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    val up = ev.actionMasked == MotionEvent.ACTION_UP
-                    handler.removeCallbacks(longPress)
-                    stopHoldRing()
-                    if (longPressed) {
-                        releaseArc(if (up) radialMenu?.highlighted ?: -1 else -1)
-                    } else if (dragged && !up) {
-                        placeOverlay()
-                    } else if (dragged) {
-                        val safe = screen.safe
-                        val position = Prefs.ButtonPosition(
-                            rightEdge = params.x + ringSize / 2 > safe.centerX(),
-                            yFraction = (params.y + ringSize / 2f - safe.top) / maxOf(1, safe.height()),
-                        )
-                        prefs().edit { putButtonPosition(screen.landscape, position) }
-                        placeOverlay()
-                    } else if (up && dictation::class == pressState::class) {
-                        v.performClick()
-                    }
-                    true
-                }
-                else -> false
-            }
-        }
-        // performClick above, and TalkBack's double tap, both arrive here.
-        overlay.setOnClickListener { onTap() }
-        overlay.setOnLongClickListener { onAccessibilityLongClick(); true }
-
-        val feedback = TextView(this).apply {
-            textSize = 14f
-            setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt())
-            alpha = 0f
-            visibility = View.GONE
-        }
-
-        val feedbackParams = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-        }.inScreenCoordinates()
-
-        positionOverlay(params)
-        // The fields are set only once the window exists: an overlayView that was never added
-        // would make every later updateViewLayout and removeView throw.
-        try {
-            wm.addView(overlay, params)
-        } catch (e: Exception) {
-            Log.e(TAG, "Could not add the button window", e)
-            return
-        }
-        overlayView = overlay
-        button = img
-        budgie = null
-        languageBadge = badge
-        feedbackView = feedback
-        layoutParams = params
-        feedbackLayoutParams = feedbackParams
-
-        initSatellites()
-        applyColors()
-        updateOverlayVisibility()
-    }
-
-    /** Create satellite windows without attaching them; each attaches only while visible. */
-    private fun initSatellites() {
-        val untouchable = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-            // The ring may reach past the screen edge; without this Android would shift it off-center.
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-
-        val ringSize = (HOLD_RING_DP * dp).toInt()
-        val ring = HoldRingView(this).apply { visibility = View.GONE }
-        val ringParams = WindowManager.LayoutParams(
-            ringSize, ringSize, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, untouchable, PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START }.inScreenCoordinates()
-
-        val discardSize = (DISCARD_TOUCH_DP * dp).toInt()
-        val discard = TextView(this).apply {
-            text = "✕"
-            textSize = 16f
-            gravity = Gravity.CENTER
-            contentDescription = "Discard recording"
-            visibility = View.GONE
-            setOnClickListener { discardFailed() }
-        }
-        val discardLp = WindowManager.LayoutParams(
-            discardSize, discardSize, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            // Starts hidden, so untouchable; setDiscardVisible switches both.
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
-            PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START }.inScreenCoordinates()
-
-        val thickness = (EdgeGlowView.THICKNESS_DP * dp).toInt()
-        val full = WindowManager.LayoutParams.MATCH_PARENT
-        val glows = EdgeGlowView.Edge.entries.map { EdgeGlowView(this, it).apply { visibility = View.GONE } }
-        val glowParams = glows.map { glow ->
-            val horizontal = glow.edge == EdgeGlowView.Edge.TOP || glow.edge == EdgeGlowView.Edge.BOTTOM
-            WindowManager.LayoutParams(
-                if (horizontal) full else thickness, if (horizontal) thickness else full,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                untouchable or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT
-            ).apply {
-                gravity = when (glow.edge) {
-                    EdgeGlowView.Edge.TOP, EdgeGlowView.Edge.LEFT -> Gravity.TOP or Gravity.START
-                    EdgeGlowView.Edge.BOTTOM -> Gravity.BOTTOM or Gravity.START
-                    EdgeGlowView.Edge.RIGHT -> Gravity.TOP or Gravity.END
-                }
-                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                setFitInsetsTypes(0)
-            }
-        }
-
-        val menuSize = (RadialMenuView.SIZE_DP * dp).toInt()
-        val menu = RadialMenuView(this).apply {
-            highlightColor = COLOR_RECORDING_CLEANUP
-            visibility = View.GONE
-        }
-        val menuParams = WindowManager.LayoutParams(
-            menuSize, menuSize, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, untouchable, PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START }.inScreenCoordinates()
-
-        holdRing = ring; holdRingParams = ringParams
-        discardView = discard; discardParams = discardLp
-        edgeGlows = glows; edgeGlowParams = glowParams
-        radialMenu = menu; radialParams = menuParams
-        positionSatellites()
-    }
-
-    /** Center the hold ring on the button and put the discard button on its inner side. */
-    private fun positionSatellites() {
-        val bubble = layoutParams ?: return
-        val buttonSize = (BUTTON_WINDOW_DP * dp).toInt()
-        val cx = bubble.x + buttonSize / 2
-        val cy = bubble.y + buttonSize / 2
-        for (p in listOfNotNull(holdRingParams, radialParams)) {
-            p.x = cx - p.width / 2
-            p.y = cy - p.height / 2
-        }
-        discardParams?.let { p ->
-            // The circle is inset in its window, so the windows can touch.
-            p.x = if (onRightEdge) bubble.x - p.width else bubble.x + buttonSize
-            p.y = cy - p.height / 2
-        }
-    }
-
-    private fun updateSatellitePositions() {
-        val ringAttached = holdRing?.let { it in attachedWindows } == true
-        val menuAttached = radialMenu?.let { it in attachedWindows } == true
-        val discardAttached = discardView?.let { it in attachedWindows } == true
-        if (!ringAttached && !menuAttached && !discardAttached) return
-        positionSatellites()
-        if (ringAttached) updateAttachedLayout(holdRing, holdRingParams)
-        if (menuAttached) updateAttachedLayout(radialMenu, radialParams)
-        if (discardAttached) updateAttachedLayout(discardView, discardParams)
-    }
-
-    /**
-     * Grow the ring while the button is held, in the color of what the hold will do: purple for a
-     * dictation with AI cleanup (red without), orange for discarding a failed recording or for
-     * no longer waiting while it transcribes or inserts. Nothing while recording. It starts after a short
-     * delay so taps don't flash it.
-     */
-    private fun startHoldRing() {
-        val ring = holdRing ?: return
-        if (holdRingParams == null) return
-        ring.color = when (dictation) {
-            Dictation.Idle -> if (prefs().cleanupMode() != Prefs.CLEANUP_NEVER) COLOR_RECORDING_CLEANUP else COLOR_RECORDING
-            is Dictation.Retry, is Dictation.Transcribing, is Dictation.Inserting -> COLOR_RETRY
-            else -> return
-        }
-        holdRingAnimator?.cancel()
-        ring.animate().cancel()
-        holdRingFading = false
-        ring.visibility = View.GONE
-        ring.alpha = 1f
-        // A handler delay, not the animator's start delay: cancelling an animator during its start
-        // delay still runs onAnimationStart, which added the ring's window for every short tap.
-        handler.removeCallbacks(showHoldRing)
-        handler.postDelayed(showHoldRing, HOLD_RING_DELAY_MS)
-    }
-
-    private val showHoldRing = Runnable {
-        val ring = holdRing ?: return@Runnable
-        val params = holdRingParams ?: return@Runnable
-        positionSatellites()
-        ring.progress = 0f
-        ring.alpha = 1f
-        ring.visibility = View.VISIBLE
-        if (!attachWindow(ring, params)) updateAttachedLayout(ring, params)
-        holdRingAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = (HOLD_MS - HOLD_RING_DELAY_MS).coerceAtLeast(100)
-            addUpdateListener { ring.progress = it.animatedValue as Float }
-            start()
-        }
-    }
-
-    /** The screen must not time out while the user dictates or waits for the text. */
-    private fun setKeepScreenOn(on: Boolean) {
-        val view = overlayView ?: return
-        val params = layoutParams ?: return
-        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-        if ((params.flags and flag != 0) == on) return
-        params.flags = if (on) params.flags or flag else params.flags and flag.inv()
-        windowManager().updateViewLayout(view, params)
-    }
-
-    /** Attach the discard window while visible and detach it when hidden. */
-    private fun setDiscardVisible(visible: Boolean) {
-        val view = discardView ?: return
-        val params = discardParams ?: return
-        if (visible) {
-            positionSatellites()
-            view.visibility = View.VISIBLE
-            params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-            if (!attachWindow(view, params)) updateAttachedLayout(view, params)
-        } else {
-            view.visibility = View.GONE
-            params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            detachWindow(view)
-        }
-    }
-
-    /** Hide the ring; after a completed hold it stays full for a moment as confirmation. */
-    private fun stopHoldRing() {
-        handler.removeCallbacks(showHoldRing)
-        val ring = holdRing ?: return
-        holdRingAnimator?.cancel()
-        holdRingAnimator = null
-        if (ring.visibility != View.VISIBLE) {
-            detachWindow(ring)
-            return
-        }
-        if (holdRingFading) return
-        holdRingFading = true
-        val delay = if (ring.progress >= 1f) 400L else 0L
-        ring.animate().alpha(0f).setStartDelay(delay).setDuration(150).withEndAction {
-            holdRingFading = false
-            ring.visibility = View.GONE
-            ring.alpha = 1f
-            detachWindow(ring)
-        }.start()
-    }
-
     /**
      * Shows the button per [shouldShowButton]: while recording, transcribing or offering a retry;
      * otherwise never on the lock screen, and in "only while typing" mode only while a text field
@@ -1183,36 +702,21 @@ class WhisperAccessibilityService : AccessibilityService() {
      * events, with no polling.
      */
     private fun updateOverlayVisibility(graceOver: Boolean = false, startLookup: Boolean = true) {
-        val view = overlayView ?: return
-        val params = layoutParams ?: return
         val onlyWhileTyping = prefs().overlayKeyboardOnly()
         val busy = dictation.overlayBusy
-        // With the input-method hooks (Android 13+) the typing state is in memory, and the keyguard
-        // is an IPC: it is asked only when the button would show otherwise. Before 13 the typing
-        // check asks the foreground app, so there the keyguard still goes first.
-        val hooks = onlyWhileTyping && typing.hooksActive
-        val typingByHooks = hooks && !busy && isTyping(startLookup)
-        val locked = !busy && (!hooks || typingByHooks) && isLocked()
-        val show = shouldShowButton(
-            onlyWhileTyping = onlyWhileTyping,
-            busy = busy,
-            locked = locked,
-            typing = if (hooks) typingByHooks && !locked else !busy && !locked && onlyWhileTyping && isTyping(startLookup),
-        )
+        // The typing state is in memory (before 13 a lookup refreshes it on the insert thread),
+        // and the keyguard is an IPC: it is asked only when the button would show otherwise.
+        val typingNow = onlyWhileTyping && !busy && isTyping(startLookup)
+        val locked = !busy && (!onlyWhileTyping || typingNow) && isLocked()
+        val show = shouldShowButton(onlyWhileTyping = onlyWhileTyping, busy = busy, locked = locked, typing = typingNow)
         if (show) {
             handler.removeCallbacks(hideAfterGrace)
-        } else if (view.isVisible && !graceOver) {
+        } else if (overlay.isShown && !graceOver) {
             // Started once: re-posting on every event could put the hide off for as long as events come.
             if (!handler.hasCallbacks(hideAfterGrace)) handler.postDelayed(hideAfterGrace, HIDE_GRACE_MS)
             return
         }
-        val visibility = if (show) View.VISIBLE else View.GONE
-        if (view.visibility != visibility) {
-            view.visibility = visibility
-            params.flags = if (show) params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-                else params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            windowManager().updateViewLayout(view, params)
-        }
+        overlay.setShown(show)
     }
 
     /**
@@ -1261,150 +765,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         windows?.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } == true
     } catch (_: Exception) { false }
 
-    /**
-     * Snap the button to its edge at its relative height, inside the [safeArea]: in landscape the
-     * navigation bar sits at the side, and the button stays clear of it. Edge and height are
-     * stored per orientation (see [Prefs.buttonPosition]).
-     */
-    private fun positionOverlay(params: WindowManager.LayoutParams) {
-        val screen = screenLayout()
-        prefs().buttonPosition(screen.landscape).let { onRightEdge = it.rightEdge; yFraction = it.yFraction }
-        val safe = screen.safe
-        val ringSize = (BUTTON_WINDOW_DP * dp).toInt()
-        val margin = (MARGIN_DP * dp).toInt()
-        params.x = if (onRightEdge) safe.right - ringSize - margin else safe.left + margin
-        params.y = (safe.top + yFraction * safe.height() - ringSize / 2f).toInt()
-            .coerceIn(safe.top + margin, maxOf(safe.top + margin, safe.bottom - ringSize - margin))
-    }
-
-    private fun placeOverlay() {
-        val view = overlayView ?: return
-        val params = layoutParams ?: return
-        positionOverlay(params)
-        windowManager().updateViewLayout(view, params)
-        updateFeedbackPosition()
-        updateSatellitePositions()
-    }
-
-    /** [safe]: the [safeArea] if the caller has it (a drag calls this for every move); read here otherwise. */
-    private fun updateFeedbackPosition(safe: Rect? = null) {
-        val view = feedbackView?.takeIf { it in attachedWindows } ?: return
-        val params = feedbackLayoutParams ?: return
-        val bubble = layoutParams ?: return
-        positionFeedback(params, bubble, safe ?: safeArea)
-        updateAttachedLayout(view, params)
-    }
-
-    private fun removeOverlay() {
-        val wm = windowManager()
-        overlayView?.let {
-            // A throw here (the window is already gone) must not skip the rest of the cleanup.
-            try {
-                wm.removeView(it)
-            } catch (e: Exception) {
-                Log.w(TAG, "removeView failed: ${e.javaClass.simpleName}")
-            } finally {
-                overlayView = null
-            }
-        }
-        holdRingAnimator?.cancel()
-        holdRingAnimator = null
-        // A finger that is down while the overlay is rebuilt must not fire the old window's hold.
-        overlayLongPress?.let(handler::removeCallbacks)
-        overlayLongPress = null
-        feedbackView?.animate()?.cancel()
-        holdRing?.animate()?.cancel()
-        radialMenu?.animate()?.cancel()
-        holdRingFading = false
-        (listOf(feedbackView, holdRing, radialMenu, discardView) + edgeGlows).forEach(::detachWindow)
-        attachedWindows.clear()
-        feedbackView = null
-        holdRing = null; holdRingParams = null
-        radialMenu = null; radialParams = null
-        languageBadge = null
-        discardView = null; discardParams = null
-        edgeGlows = emptyList(); edgeGlowParams = emptyList()
-        button = null
-        budgie = null
-        layoutParams = null
-        feedbackLayoutParams = null
-    }
-
-    /** Colors of everything but the button itself, which [applyAppearance] colors per state. */
-    private fun applyColors() {
-        feedbackView?.apply { background = pill(colors.bubble); setTextColor(colors.onBubble) }
-        languageBadge?.apply { background = pill(colors.bubble); setTextColor(colors.onBubble) }
-        discardView?.apply {
-            background = InsetDrawable(circle(colors.bubble), ((DISCARD_TOUCH_DP - DISCARD_DP) / 2 * dp).toInt())
-            setTextColor(colors.onBubble)
-        }
-        radialMenu?.apply {
-            chipColor = colors.chip
-            onChipColor = colors.onChip
-            if (this in attachedWindows) invalidate()
-        }
-        applyAppearance()
-    }
-
-    private fun circle(color: Int) = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL; setColor(color)
-    }
-
-    private fun pill(color: Int) = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = 16 * dp
-        setColor(color)
-    }
-
-    /**
-     * Messages go above the hold ring, clear of the thumb that holds the button (below it if the
-     * button sits at the top), and run from the button's screen edge inwards.
-     */
-    private fun positionFeedback(
-        feedbackParams: WindowManager.LayoutParams,
-        bubbleParams: WindowManager.LayoutParams,
-        safe: Rect = safeArea,
-    ) {
-        val view = feedbackView ?: return
-        val margin = (MARGIN_DP * dp).toInt()
-        view.maxWidth = (safe.width() * 0.8f).toInt()
-        view.measure(
-            View.MeasureSpec.makeMeasureSpec(safe.width() - 2 * margin, View.MeasureSpec.AT_MOST),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        )
-        val buttonCenterY = bubbleParams.y + (BUTTON_WINDOW_DP * dp).toInt() / 2
-        val ringRadius = (HOLD_RING_DP * dp).toInt() / 2
-        val gap = (FEEDBACK_GAP_DP * dp).toInt()
-        val above = buttonCenterY - ringRadius - gap - view.measuredHeight
-        feedbackParams.x = if (onRightEdge) safe.right - margin - view.measuredWidth else safe.left + margin
-        // Near the top of the screen there is no room above: show it below the ring instead.
-        feedbackParams.y = if (above >= safe.top + margin) above else buttonCenterY + ringRadius + gap
-    }
-
+    /** Messages go through the overlay; any thread. */
     @AnyThread
-    private fun showFeedback(text: String, durationMs: Long = 2000) {
-        handler.post {
-            if (destroyed) return@post
-            val view = feedbackView ?: return@post
-            val params = feedbackLayoutParams ?: return@post
-            val bubble = layoutParams ?: return@post
-            view.text = text
-            // The message window is untouchable, so a screen reader never reaches its text; the
-            // button's window says it instead. Deprecated since Android 16 in favour of live
-            // regions, which need a window the reader can enter.
-            @Suppress("DEPRECATION")
-            overlayView?.announceForAccessibility(text)
-            positionFeedback(params, bubble)
-            if (!attachWindow(view, params)) updateAttachedLayout(view, params)
-
-            handler.removeCallbacks(hideFeedback)
-            view.animate().cancel()
-            view.visibility = View.VISIBLE
-            view.alpha = 0f
-            view.animate().alpha(1f).setDuration(120).start()
-            handler.postDelayed(hideFeedback, durationMs)
-        }
-    }
+    private fun showFeedback(text: String, durationMs: Long = 2000L) = overlay.showFeedback(text, durationMs)
 
     // --- State machine ---
 
@@ -1448,8 +811,9 @@ class WhisperAccessibilityService : AccessibilityService() {
                 watchdog?.let(handler::removeCallbacks)
                 watchdog = null
             }
-            applyAppearance()
-            updateOverlayVisibility()
+            // The arc belongs to a recording: one that ended by itself takes its arc along.
+            if (next !is Dictation.Recording) overlay.dismissArc()
+            showStateOnButton()
             if (next is Dictation.Idle || next is Dictation.Retry) {
                 val deferred = releaseAfterDictation
                 releaseAfterDictation = null
@@ -1460,198 +824,72 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun applyAppearance() {
-        val img = button ?: return
-        overlayView?.let(::describeForAccessibility)
-        val current = dictation
-        val (color, icon) = when (current) {
-            Dictation.Idle -> colors.button to R.drawable.ic_budgie
-            is Dictation.Recording -> (if (cleanupThisDictation) COLOR_RECORDING_CLEANUP else COLOR_RECORDING) to null
-            is Dictation.Transcribing, is Dictation.Inserting -> colors.busy to null
-            is Dictation.Retry -> COLOR_RETRY to R.drawable.ic_retry
-        }
-        val glyph = when (current) {
-            Dictation.Idle -> colors.onButton
-            is Dictation.Transcribing, is Dictation.Inserting -> colors.onBusy
-            else -> COLOR_ON_FIXED
-        }
-        img.background = circle(color)
-        if (icon != null) img.setImageResource(icon) else img.setImageDrawable(null)
-        img.imageTintList = ColorStateList.valueOf(glyph)
-        val animated = current.holdsNative
-        val bird = if (animated) ensureBudgie() else budgie
-        bird?.apply {
-            val newMode = when {
-                current.recording -> BudgieView.Mode.SING
-                current.polishing -> BudgieView.Mode.FLAP
-                else -> BudgieView.Mode.BOB
-            }
-            if (animated && (visibility != View.VISIBLE || mode != newMode)) reset()
-            mode = newMode
-            glyphColor = glyph
-            visibility = if (animated) View.VISIBLE else View.GONE
-        }
-        setKeepScreenOn(current.holdsNative && prefs()[Prefs.KEEP_SCREEN_ON])
-        languageBadge?.apply {
-            val target = translateTo
-            visibility = if (target != null && current.overlayBusy) View.VISIBLE else View.GONE
-            text = target?.uppercase().orEmpty()
-        }
-        setDiscardVisible(current.retrying && overlayView?.isVisible == true)
-        val showGlow = current.recording && prefs()[Prefs.EDGE_GLOW]
-        edgeGlows.forEachIndexed { i, glow ->
-            if (showGlow) {
-                glow.setColor(if (cleanupThisDictation) COLOR_RECORDING_CLEANUP else COLOR_RECORDING)
-                glow.setLevel(0f)
-                glow.visibility = View.VISIBLE
-                edgeGlowParams.getOrNull(i)?.let { attachWindow(glow, it) }
-            } else {
-                glow.visibility = View.GONE
-                glow.setLevel(0f)
-                detachWindow(glow)
-            }
-        }
+    // --- Taps, holds and the arc (docs/specs/05-button-and-arc.md) ---
+
+    /** The button shows the new state first; the visibility rule then decides whether it shows at all. */
+    @MainThread
+    private fun showStateOnButton() {
+        overlay.render()
+        updateOverlayVisibility(graceOver = false)
     }
 
+    /** Idle starts a recording (cleaned up in Always), Recording stops it, Retry retries. */
+    @MainThread
     private fun onTap() {
         when (dictation) {
             Dictation.Idle -> startRecording(cleanup = prefs().cleanupMode() == Prefs.CLEANUP_ALWAYS)
             is Dictation.Recording -> stopAndTranscribe()
-            is Dictation.Transcribing, is Dictation.Inserting -> {}
+            // Perhaps the second tap of a double tap on stop: nothing to do.
+            is Dictation.Transcribing, is Dictation.Inserting -> Unit
             is Dictation.Retry -> retry()
         }
     }
 
-    /**
-     * Holding the button starts a dictation with AI cleanup (unless cleanup is set to "never") and
-     * opens the arc: sliding the thumb onto a language translates the dictation. When cleanup is
-     * Always, the crossed-out sparkle chip skips cleanup for this dictation. "+" and the gear open the settings.
-     */
-    private fun onLongPress() {
+    /** The hold fired for the state the press began in; from Idle it opens the arc. */
+    @MainThread
+    private fun onHold() {
         when (dictation) {
             Dictation.Idle -> {
-                val cleanup = prefs().cleanupMode() != Prefs.CLEANUP_NEVER
-                startRecording(cleanup, held = true)
-                if (dictation.recording) showArc()
+                startHeldRecording()
+                val recording = dictation as? Dictation.Recording ?: return
+                val offered = offeredLanguages()
+                val choices = RadialMenu.choices(offered, RadialMenu.skipCleanupOnArc(prefs().cleanupMode()))
+                if (!overlay.showArc(choices)) return
+                // English may be picked without a provider: ask the model folders now, off the main thread.
+                if ("en" in offered && !prefs().postProcessingTarget().isConfigured) checkWhisper(recording.sessionId)
             }
-            // Kept as a shortcut; the visible way is the ✕ next to the button.
             is Dictation.Retry -> discardFailed()
-            // A tap is ignored here (it could be a double tap on stop), a hold is meant.
-            is Dictation.Transcribing -> { vibrate(Haptic.DISCARD); stopWaiting("Stopped waiting") }
-            // A hung target app can hold the insert for a long time: a hold frees the button.
-            // There is no payload, so nothing can be inserted twice; the insert itself may still land.
-            is Dictation.Inserting -> { vibrate(Haptic.DISCARD); stopInserting() }
-            // A hold that started on a recording stops it, as a tap does.
-            is Dictation.Recording -> onTap()
+            is Dictation.Transcribing -> {
+                haptics.play(Haptic.DISCARD)
+                stopWaiting("Stopped waiting")
+            }
+            is Dictation.Inserting -> {
+                // A hung app may hold the insert; there is no payload, so nothing is inserted twice.
+                haptics.play(Haptic.DISCARD)
+                stopInserting()
+            }
+            is Dictation.Recording -> stopAndTranscribe()
         }
     }
 
-    /**
-     * TalkBack's double tap and hold. There is no thumb to pick from the arc, so from IDLE it
-     * starts a dictation like a hold would, without the arc.
-     */
+    /** A recording started by a hold: cleaned up unless the mode is Never. */
+    @MainThread
+    private fun startHeldRecording() {
+        startRecording(cleanup = prefs().cleanupMode() != Prefs.CLEANUP_NEVER, held = true)
+    }
+
+    /** TalkBack's double tap and hold: a hold without the arc. */
+    @MainThread
     private fun onAccessibilityLongClick() {
-        if (dictation is Dictation.Idle) startRecording(cleanup = prefs().cleanupMode() != Prefs.CLEANUP_NEVER, held = true)
-        else onLongPress()
+        // No thumb to pick a chip with, so Idle records without the arc (D2's actions translate).
+        if (dictation is Dictation.Idle) startHeldRecording() else onHold()
     }
 
-    /** What TalkBack reads for the button and offers as its tap and hold actions in each state. */
-    private fun describeForAccessibility(view: View) {
-        val cleanupOnHold = prefs().cleanupMode() != Prefs.CLEANUP_NEVER
-        // In Retry the kept payload says which step did not finish.
-        val keptText = (dictation as? Dictation.Retry)?.payload is RetryPayload.Text
-        view.contentDescription = when (dictation) {
-            Dictation.Idle -> "Budgie dictation"
-            is Dictation.Recording -> "Budgie, recording"
-            is Dictation.Transcribing -> "Budgie, transcribing"
-            is Dictation.Inserting -> "Budgie, inserting the text"
-            is Dictation.Retry -> if (keptText) "Budgie, cleanup or translation failed" else "Budgie, transcription failed"
-        }
-        val click = when (dictation) {
-            Dictation.Idle -> "start dictation"
-            is Dictation.Recording -> "stop and transcribe"
-            is Dictation.Transcribing, is Dictation.Inserting -> null
-            is Dictation.Retry -> "retry"
-        }
-        val longClick = when (dictation) {
-            Dictation.Idle -> if (cleanupOnHold) "dictate with AI cleanup" else null
-            is Dictation.Recording -> null
-            is Dictation.Transcribing, is Dictation.Inserting -> "stop waiting"
-            is Dictation.Retry -> if (keptText) "discard the text" else "discard the recording"
-        }
-        ViewCompat.replaceAccessibilityAction(
-            view, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK, click,
-            click?.let { AccessibilityViewCommand { _, _ -> onTap(); true } },
-        )
-        ViewCompat.replaceAccessibilityAction(
-            view, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK, longClick,
-            longClick?.let { AccessibilityViewCommand { _, _ -> onAccessibilityLongClick(); true } },
-        )
-    }
-
-    // --- Arc of choices around the held button ---
-
-    /**
-     * Languages that can be offered: all selected ones with a cleanup provider, otherwise only
-     * English (an installed Whisper translates it; without one, picking it explains what is missing).
-     */
-    private fun showArc() {
-        val menu = radialMenu ?: return
-        val aiConfigured = prefs().postProcessingTarget().isConfigured
-        val languages = Translation.arcLanguages(prefs().translationLanguages(), prefs()[Prefs.LANGUAGE])
-            .filter { aiConfigured || it == "en" }
-        val skipCleanup = RadialMenu.skipCleanupOnArc(prefs().cleanupMode())
-        arcChoices = RadialMenu.choices(languages, skipCleanup)
-        menu.labels = arcChoices.map(RadialMenu::chipLabel)
-        menu.descriptions = arcChoices.map(RadialMenu::chipDescription)
-        menu.skipCleanupIndex = arcChoices.indexOf(ArcChoice.SkipCleanup)
-        val bubble = layoutParams ?: return
-        val safe = safeArea
-        val cy = bubble.y + (BUTTON_WINDOW_DP * dp) / 2
-        val reach = menu.radius + RadialMenuView.CHIP_DP * dp
-        val tilt = RadialMenu.tilt(roomAbove = cy - safe.top, roomBelow = safe.bottom - cy, reach = reach)
-        menu.angles = RadialMenu.angles(arcChoices.size, onRightEdge, tilt)
-        menu.highlighted = -1
-        positionSatellites()
-        radialParams?.let { params ->
-            if (!attachWindow(menu, params)) updateAttachedLayout(menu, params)
-        }
-        menu.alpha = 0f
-        menu.visibility = View.VISIBLE
-        menu.animate().alpha(1f).setDuration(120).start()
-    }
-
-    /** Highlight the chip under the thumb; ([dx], [dy]) is the thumb's offset from the button's centre. */
-    private fun trackArc(dx: Float, dy: Float) {
-        val menu = radialMenu?.takeIf { it.isVisible } ?: return
-        val index = RadialMenu.hit(dx, dy, menu.angles, deadZone = menu.radius * 0.5f)
-        if (index != menu.highlighted) {
-            menu.highlighted = index
-            if (index >= 0) vibrate(Haptic.TICK)
-        }
-    }
-
-    /** Hide the radial menu and clear its choices. Returns the prior choices if it was visible. */
-    private fun dismissArc(): List<ArcChoice>? {
-        val menu = radialMenu
-        val wasVisible = menu?.isVisible == true
-        menu?.animate()?.cancel()
-        menu?.visibility = View.GONE
-        menu?.highlighted = -1
-        menu?.skipCleanupIndex = -1
-        menu?.descriptions = emptyList()
-        detachWindow(menu)
-        val choices = arcChoices
-        arcChoices = emptyList()
-        return if (wasVisible) choices else null
-    }
-
-    /** The thumb was lifted over chip [index] (-1: near the button, a dictation without translation). */
-    private fun releaseArc(index: Int) {
-        val choices = dismissArc() ?: return
-        val choice = choices.getOrNull(index)
+    /** The arc was released over [choice], or over none. */
+    @MainThread
+    private fun onArcRelease(choice: ArcChoice?) {
         when (choice) {
-            null -> if (cleanupThisDictation && dictation.recording) showFeedback("Recording with AI cleanup", 1500)
+            null -> if (cleanupThisDictation && dictation is Dictation.Recording) showFeedback("Recording with AI cleanup", 1500)
             is ArcChoice.Language -> pickTranslation(choice.code)
             ArcChoice.SkipCleanup -> skipCleanupThisDictation()
             ArcChoice.AddLanguage -> openSettings(TranslationSettingsActivity::class.java)
@@ -1660,40 +898,132 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Skip AI cleanup for this dictation only. The saved cleanup mode stays Always, so the next
-     * dictation uses cleanup again. A language chip still translates, with or without cleanup.
+     * D2: start a recording as a hold does, then apply [choice] as a release would. False when
+     * nothing happened (not Idle, or the microphone refused), so TalkBack reports the action failed.
      */
-    private fun skipCleanupThisDictation() {
-        if (!dictation.recording) return
-        cleanupThisDictation = false
-        applyAppearance()
-        showFeedback("Recording without AI cleanup", 1500)
+    @MainThread
+    private fun onTranslateAction(choice: ArcChoice): Boolean {
+        if (dictation !is Dictation.Idle) return false
+        when (choice) {
+            is ArcChoice.Language -> startHeldRecording()
+            // Without cleanup from the start, so the cleanup double pulse doesn't come first.
+            ArcChoice.SkipCleanup -> startRecording(cleanup = false, held = true)
+            // Never offered as actions.
+            ArcChoice.AddLanguage, ArcChoice.Settings -> return false
+        }
+        if (dictation !is Dictation.Recording) return false
+        if (choice is ArcChoice.Language) pickTranslation(choice.code) else skipCleanupThisDictation()
+        return true
     }
 
-    private fun pickTranslation(code: String) {
-        if (!dictation.recording) return
-        val method = Translation.method(
-            code,
-            aiConfigured = prefs().postProcessingTarget().isConfigured,
-            whisperInstalled = LocalTranscriber.whisperTranslators(this).isNotEmpty(),
-        )
-        if (method == null) {
-            showFeedback("Translation needs an AI cleanup provider, or Whisper Base or Small for English", 4000)
+    /** [Translation.offered] for the current prefs. */
+    private fun offeredLanguages(): List<String> {
+        val prefs = prefs()
+        return Translation.offered(prefs.translationLanguages(), prefs[Prefs.LANGUAGE], prefs.postProcessingTarget().isConfigured)
+    }
+
+    /**
+     * Main thread only: the answer of the `Budgie:whisper-check` lookup for one session, and an
+     * English pick that waits for it.
+     */
+    private class WhisperCheck(val sessionId: Long) {
+        var installed: Boolean? = null
+        var waitingPick: String? = null
+    }
+    private var whisperCheck: WhisperCheck? = null
+
+    /** Looks for an installed multilingual Whisper on a short-lived thread; the answer comes back here. */
+    @MainThread
+    private fun checkWhisper(sessionId: Long): WhisperCheck {
+        whisperCheck?.takeIf { it.sessionId == sessionId }?.let { return it }
+        val check = WhisperCheck(sessionId)
+        whisperCheck = check
+        try {
+            thread(name = "Budgie:whisper-check") {
+                val found = try {
+                    LocalTranscriber.whisperTranslators(this).isNotEmpty()
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Looking for a Whisper model failed", t)
+                    false
+                }
+                handler.post { whisperChecked(check, found) }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Couldn't start the Whisper lookup", t)
+            check.installed = false
+        }
+        return check
+    }
+
+    @MainThread
+    private fun whisperChecked(check: WhisperCheck, found: Boolean) {
+        check.installed = found
+        val code = check.waitingPick ?: return
+        check.waitingPick = null
+        if (destroyed) return
+        val current = dictation as? Dictation.Recording
+        if (current != null && current.sessionId == check.sessionId && isSessionActive(check.sessionId)) {
+            pickTranslation(code)
             return
         }
-        translateTo = code
-        // Whisper translates the whole recording after the stop, so the live parts are not needed.
-        if (method == Translation.Method.WHISPER) captureSession?.live?.cancelLive()
-        applyAppearance()
-        val via = if (method == Translation.Method.WHISPER) " (Whisper, offline)" else ""
-        showFeedback("Translating into ${Translation.languageName(code)}$via", 2000)
+        // A newer dictation is under way: a message about the old one would land in it.
+        val now = when (val state = dictation) {
+            is Dictation.Recording -> state.sessionId
+            is Dictation.Transcribing -> state.sessionId
+            is Dictation.Inserting -> state.sessionId
+            Dictation.Idle, is Dictation.Retry -> null
+        }
+        if (now != null && now > check.sessionId) return
+        // The recording that asked has ended: its text went out untranslated, and the user hears why.
+        if (!found) {
+            val (text, duration) = Translation.pickMessage(code, null)
+            showFeedback(text, duration)
+        } else {
+            showFeedback(WHISPER_CHECK_TOO_LATE, 4000)
+        }
+    }
+
+    /** Decides a language pick while recording; English without a provider asks the model folders off the main thread. */
+    @MainThread
+    private fun pickTranslation(code: String) {
+        val recording = dictation as? Dictation.Recording ?: return
+        val aiConfigured = prefs().postProcessingTarget().isConfigured
+        val known = whisperCheck?.takeIf { it.sessionId == recording.sessionId }?.installed
+        when (val pick = Translation.pick(code, aiConfigured, known)) {
+            Translation.Pick.CheckWhisper -> {
+                val check = checkWhisper(recording.sessionId)
+                // A lookup that couldn't start has answered already: decide now rather than wait for nothing.
+                if (check.installed != null) pickTranslation(code) else check.waitingPick = code
+            }
+            Translation.Pick.Refuse -> {
+                // The dictation goes on untranslated.
+                val (text, duration) = Translation.pickMessage(code, null)
+                showFeedback(text, duration)
+            }
+            is Translation.Pick.Use -> {
+                translateTo = code
+                overlay.render()
+                // Whisper translates the whole recording after the stop: the live parts aren't needed.
+                if (pick.method == Translation.Method.WHISPER) captureSession?.live?.cancelLive()
+                val (text, duration) = Translation.pickMessage(code, pick.method)
+                showFeedback(text, duration)
+            }
+        }
+    }
+
+    /** This dictation only: the saved mode stays Always, and the next dictation is cleaned up again. */
+    @MainThread
+    private fun skipCleanupThisDictation() {
+        if (dictation !is Dictation.Recording) return
+        cleanupThisDictation = false
+        overlay.render()
+        showFeedback("Recording without AI cleanup", 1500)
     }
 
     /** Drop an active recording without starting transcription. Must run on the main thread. */
     private fun abortRecording(): Boolean {
         if (!dictation.recording) return false
         val sessionId = advanceSession()
-        dismissArc()
         translateTo = null
         cleanupThisDictation = false
         enter(Dictation.Idle, sessionId)
@@ -1701,20 +1031,24 @@ class WhisperAccessibilityService : AccessibilityService() {
         return true
     }
 
-    /** Opening the settings from the arc drops the recording that the hold started. */
+    /** Drops the recording, then opens [screen] ("+" and "⚙" on the arc). */
+    @MainThread
     private fun openSettings(screen: Class<*>) {
         abortRecording()
         startActivity(Intent(this, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
     }
 
+    /** The ✕ (or a hold in Retry): drop what was kept for the retry. */
+    @MainThread
     private fun discardFailed() {
-        if (!dictation.retrying) return
-        advanceSession()
+        val kept = (dictation as? Dictation.Retry)?.payload ?: return
+        val sessionId = advanceSession()
         translateTo = null
         cleanupThisDictation = false
-        vibrate(Haptic.DISCARD)
-        enter(Dictation.Idle)
-        showFeedback("Recording discarded")
+        haptics.play(Haptic.DISCARD)
+        enter(Dictation.Idle, sessionId) {
+            showFeedback(if (kept is RetryPayload.Text) "Text discarded" else "Recording discarded")
+        }
     }
 
     /**
@@ -1772,7 +1106,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         captureTarget()
         val sessionId = advanceSession()
         enter(Dictation.Recording(sessionId), sessionId)
-        vibrate(if (held && cleanup) Haptic.CLEANUP else Haptic.CLICK)
+        haptics.play(if (held && cleanup) Haptic.CLEANUP else Haptic.CLICK)
         if (limitMs != null) {
             handler.postDelayed(recordingLimit, limitMs)
             recordingWarningMs(limitMs)?.let { handler.postDelayed(recordingWarning, it) }
@@ -1783,9 +1117,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val showLevel = Runnable {
             session.levelPosted.set(false)
             if (captureSession !== session || !isSessionActive(sessionId)) return@Runnable
-            val level = session.latestLevel
-            budgie?.setLevel(level)
-            for (glow in edgeGlows) glow.setLevel(level)
+            overlay.setLevel(session.latestLevel)
         }
         try {
             session.thread = thread(name = "Budgie:recorder") {
@@ -1929,14 +1261,13 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Main thread; removed by [enter] when the state leaves RECORDING. */
     private val recordingWarning = Runnable {
         if (!dictation.recording) return@Runnable
-        vibrate(Haptic.WARNING)
+        haptics.play(Haptic.WARNING)
         showFeedback("${RECORDING_WARNING_MS / 1000} seconds left", 3000)
     }
 
     /** The recording limit (`max_recording_minutes`): stop and transcribe what was said so far. */
     private val recordingLimit = Runnable {
         if (!dictation.recording) return@Runnable
-        dismissArc()
         stopAndTranscribe()
         showFeedback("Recording limit reached", 2500)
     }
@@ -1961,7 +1292,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val sessionId = activeSessionId
         enter(Dictation.Transcribing(sessionId), sessionId)
         val session = releaseRecorder()
-        vibrate()
+        haptics.play(Haptic.CLICK)
         val trim = prefs()[Prefs.TRIM_SILENCE]
         try {
             thread(name = "Budgie:transcribe") { transcribeCapture(session, trim, sessionId) }
@@ -2468,33 +1799,6 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private fun vocabulary() = Vocabulary.parse(prefs()[Prefs.VOCABULARY])
 
-    /** Distinct patterns, so the thumb that covers the button still feels what happened. */
-    private enum class Haptic { CLICK, CLEANUP, DISCARD, TICK, WARNING }
-
-    private fun vibrate(kind: Haptic = Haptic.CLICK) {
-        if (!prefs()[Prefs.HAPTICS]) return
-        val vibrator = if (Build.VERSION.SDK_INT >= 31) {
-            (getSystemService(VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION") getSystemService(VIBRATOR_SERVICE) as? Vibrator
-        } ?: return
-        val effect = when (kind) {
-            Haptic.CLICK -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
-            Haptic.CLEANUP -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
-            Haptic.DISCARD -> VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE)
-            Haptic.TICK -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
-            Haptic.WARNING -> VibrationEffect.createWaveform(longArrayOf(0, 70, 90, 70, 90, 70), -1)
-        }
-        // Without a usage, Android files short effects like these under touch feedback, which the
-        // system's touch vibration setting (often off, e.g. Samsung's "Touch interaction") silences.
-        // Accessibility feedback isn't turned off by any haptic feedback setting; it needs 13+.
-        if (Build.VERSION.SDK_INT >= 33) {
-            vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ACCESSIBILITY))
-        } else {
-            vibrator.vibrate(effect)
-        }
-    }
-
     // --- Where the text goes (docs/specs/01-text-insertion.md) ---
 
     /**
@@ -2588,8 +1892,3 @@ internal fun shouldTrimModels(level: Int): Boolean =
     level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
         level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
         level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
-
-/** Button window. It overrides [performClick] because a touch listener handles taps. */
-private class OverlayButton(context: Context) : FrameLayout(context) {
-    override fun performClick(): Boolean = super.performClick()
-}

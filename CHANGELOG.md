@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## Unreleased
 
+### Added
+- TalkBack users can translate and skip cleanup: the button's actions menu offers "Dictate and translate into …" for each language on the arc and, when cleanup is Always, "Dictate without AI cleanup".
+
 ### Changed
 - Text dictated into a password field is never typed elsewhere or put on the clipboard, also when you move to another field or app before it is ready. A focused password field anywhere stops the insert.
 - When the text can't be typed directly, it only goes to the field where the dictation started. Other apps' fields and other fields of the same app are no longer tried; the text is copied instead.
@@ -43,6 +46,18 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Local transcription never runs more threads than the phone has cores, even if a backup or an older version stored more.
 - The note under AI cleanup now describes the mode that is chosen.
 - Keep running, Samsung: the step names One UI 6.1's "Never auto sleeping apps", opens Android's battery screen when Device care's screen is missing, and a note explains how to "Keep open" Budgie in the recent apps.
+- The language chips on the arc always fit on the screen, also when the button sits in a corner or the screen is small; with many languages the arc grows instead of running off the edge.
+- Holding the button and moving it slightly no longer opens the settings and drops the recording: only letting go on a chip counts, and nothing is picked near the button.
+- The arc closes when the recording stops by itself (time limit, microphone taken away) or when the phone turns; the recording goes on after a turn.
+- TalkBack reads the language names on the arc ("Spanish", not "ES").
+- The arc, the Translation screen and the main screen list only the languages Budgie can translate into: your own language is left out, and without a cleanup provider only English, which a multilingual Whisper model translates.
+- Vibrations now also work on Android 11 and 12 with touch vibration turned off, as they already did on 13 and newer.
+- If Android refuses to show the button, Budgie tries again by itself and tells you when it keeps failing, instead of leaving no button until the service is restarted.
+- TalkBack reads the button as a button, offers only the actions its current state has, and reads the name of the arc chip under your thumb.
+- In right-to-left languages the button may move once to its stored edge, as the button is now always placed in screen coordinates.
+- Tapping the button plays no system click sound, which a recording started by the tap could pick up, and TalkBack's long click on it vibrates once, with Budgie's own pattern.
+- The button, its ring, messages and arc, and the Translation screen were rewritten from a written description, with new tests.
+- A pick of English without a cleanup provider is never dropped without a word: if the recording ends before Budgie has checked for a Whisper model, a message says why it wasn't translated.
 - Keep running, OPPO, OnePlus and realme: the general permissions screen no longer opens; app info opens instead, and the step says auto launch is under Battery usage there. The label names OxygenOS and realme UI.
 - Keep running, vivo and OPPO: the battery step no longer shows "Done" from Android's battery setting, which doesn't reflect the maker's own toggle.
 - Keep running: a step that is done still shows what to do ("Done · …"), so it can be checked again after a system update.
