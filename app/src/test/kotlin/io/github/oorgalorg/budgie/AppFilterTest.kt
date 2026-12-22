@@ -1,0 +1,114 @@
+package io.github.oorgalorg.budgie
+
+import android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED
+import android.view.accessibility.AccessibilityEvent.TYPE_WINDOWS_CHANGED
+import android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+import android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_ACTIVE
+import android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_ADDED
+import android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_BOUNDS
+import android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_FOCUSED
+import android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_REMOVED
+import android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_TITLE
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The app list: where the button may show, and what the service follows for it. */
+class AppFilterTest {
+    private val none = AppFilter(onlyListed = false, apps = emptySet())
+    private val hidden = AppFilter(onlyListed = false, apps = setOf("com.bank", "com.game"))
+    private val only = AppFilter(onlyListed = true, apps = setOf("com.chat"))
+
+    @Test fun `an empty list allows every app in both modes`() {
+        for (filter in listOf(none, none.copy(onlyListed = true))) {
+            assertFalse(filter.isActive)
+            assertTrue(filter.allows("com.chat"))
+            assertTrue(filter.allows(null))
+        }
+    }
+
+    @Test fun `hide mode refuses only the listed apps`() {
+        assertFalse(hidden.allows("com.bank"))
+        assertTrue(hidden.allows("com.chat"))
+        assertTrue("an app not known yet", hidden.allows(null))
+    }
+
+    @Test fun `show-only mode allows only the listed apps`() {
+        assertTrue(only.allows("com.chat"))
+        assertFalse(only.allows("com.bank"))
+        assertFalse("an app not known yet", only.allows(null))
+    }
+
+    @Test fun `package names are compared whole`() {
+        assertTrue(hidden.allows("com.bank.notes"))
+        assertTrue(hidden.allows("com.Bank"))
+    }
+
+    @Test fun `the stored list round-trips and skips blank lines`() {
+        val apps = setOf("com.b", "com.a")
+        assertEquals("com.a\ncom.b", AppFilter.format(apps))
+        assertEquals(apps, AppFilter.parse(AppFilter.format(apps)))
+        assertEquals(setOf("com.a", "com.b"), AppFilter.parse(" com.a \r\n\n com.b\n"))
+        assertEquals(emptySet<String>(), AppFilter.parse(AppFilter.format(emptySet())))
+    }
+
+    @Test fun `the prefs give the filter, and an unknown mode hides`() {
+        assertEquals(none, AppFilter.from(FakePrefs()))
+        assertEquals(hidden, AppFilter.from(FakePrefs(Prefs.APP_LIST to "com.bank\ncom.game")))
+        assertEquals(only, AppFilter.from(FakePrefs(Prefs.APP_LIST to "com.chat", Prefs.APP_LIST_MODE to "show")))
+        assertFalse(AppFilter.from(FakePrefs(Prefs.APP_LIST to "com.chat", Prefs.APP_LIST_MODE to "later")).onlyListed)
+        assertEquals(setOf("app_list", "app_list_mode"), AppFilter.KEYS)
+    }
+
+    @Test fun `the summary counts the apps`() {
+        assertEquals("The button can show in every app", none.summary())
+        assertEquals("The button can show in every app", none.copy(onlyListed = true).summary())
+        assertEquals("Hidden in 2 apps", hidden.summary())
+        assertEquals("Shown only in 1 app", only.summary())
+    }
+
+    @Test fun `listed apps come first, by name, and one no longer installed stays`() {
+        val installed = listOf(
+            AppEntry("com.z", "zebra"), AppEntry("com.a", "Apple"), AppEntry("com.m", "Mail"),
+            // Two launcher icons of one app.
+            AppEntry("com.a", "Apple"),
+        )
+        assertEquals(
+            listOf(AppEntry("com.gone", "com.gone", installed = false), AppEntry("com.z", "zebra"), AppEntry("com.a", "Apple"), AppEntry("com.m", "Mail")),
+            appEntries(installed, setOf("com.z", "com.gone")),
+        )
+    }
+
+    @Test fun `the app in front is followed only when the answer needs it`() {
+        for (hooks in listOf(true, false)) for (typing in listOf(true, false)) {
+            assertFalse(followsFrontApp(typing, hooks, none))
+        }
+        assertFalse("the input names its app", followsFrontApp(onlyWhileTyping = true, hasHooks = true, filter = hidden))
+        assertTrue(followsFrontApp(onlyWhileTyping = true, hasHooks = false, filter = hidden))
+        assertTrue(followsFrontApp(onlyWhileTyping = false, hasHooks = true, filter = hidden))
+        assertTrue(followsFrontApp(onlyWhileTyping = false, hasHooks = false, filter = only))
+    }
+
+    @Test fun `Android is asked for no more events than needed`() {
+        assertEquals(0, wantedEvents(onlyWhileTyping = false, hasHooks = true, followsApp = false))
+        assertEquals(0, wantedEvents(onlyWhileTyping = false, hasHooks = false, followsApp = false))
+        assertEquals(TYPE_WINDOWS_CHANGED, wantedEvents(onlyWhileTyping = true, hasHooks = true, followsApp = false))
+        val legacy = TYPE_WINDOWS_CHANGED or TYPE_WINDOW_STATE_CHANGED or TYPE_VIEW_FOCUSED
+        assertEquals(legacy, wantedEvents(onlyWhileTyping = true, hasHooks = false, followsApp = false))
+        assertEquals(legacy, wantedEvents(onlyWhileTyping = true, hasHooks = false, followsApp = true))
+        val apps = TYPE_WINDOWS_CHANGED or TYPE_WINDOW_STATE_CHANGED
+        assertEquals(apps, wantedEvents(onlyWhileTyping = false, hasHooks = true, followsApp = true))
+        assertEquals(apps, wantedEvents(onlyWhileTyping = false, hasHooks = false, followsApp = true))
+    }
+
+    @Test fun `which window changes matter`() {
+        for (change in listOf(0, WINDOWS_CHANGE_ADDED, WINDOWS_CHANGE_REMOVED, WINDOWS_CHANGE_ADDED or WINDOWS_CHANGE_BOUNDS)) {
+            assertTrue("$change", changesKeyboard(change))
+            assertTrue("$change", changesFrontApp(change))
+        }
+        assertFalse(changesKeyboard(WINDOWS_CHANGE_FOCUSED))
+        assertTrue(changesFrontApp(WINDOWS_CHANGE_FOCUSED or WINDOWS_CHANGE_ACTIVE))
+        for (change in listOf(WINDOWS_CHANGE_BOUNDS, WINDOWS_CHANGE_TITLE)) assertFalse("$change", changesFrontApp(change))
+    }
+}

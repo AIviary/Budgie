@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.view.isVisible
 import io.github.oorgalorg.budgie.Prefs.overlayKeyboardOnly
 
 /** "Button & insertion": when the button shows, its feedback, and how the text gets into the field. */
@@ -36,6 +37,11 @@ internal class ButtonSettingsActivity : SettingsScreen() {
                     "over password fields or on the lock screen. While recording, transcribing or offering a " +
                     "retry, it stays visible. If it never shows in an app, choose \"Always\"."
             ))
+            val apps = navRow("Apps", "", AppListActivity::class.java, R.drawable.ic_sym_tune)
+            val appsSummary = apps.subtitle()
+            appsSummary.isVisible = true
+            onRefresh { appsSummary.text = AppFilter.from(prefs()).summary() }
+            addView(apps)
 
             val vibrate = switchRow("Vibrate", VIBRATE_NOTE, Prefs.HAPTICS, R.drawable.ic_sym_vibration)
             val vibrateNote = vibrate.subtitle()

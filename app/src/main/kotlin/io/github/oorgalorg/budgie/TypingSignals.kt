@@ -29,7 +29,7 @@ internal object InputTypes {
 }
 
 /**
- * Whether a text field in another app is taking input, for "Show the button: only while typing
+ * Whether a text field is taking input, for "Show the button: only while typing
  * in a text field". Main thread: the input-method callbacks, the focus lookup's results and the
  * button's checks all arrive there.
  *
@@ -70,27 +70,28 @@ internal class TypingSignals {
     }
 
     /**
-     * A password field never counts, and neither do Budgie's own screens. An editor that takes no
-     * text counts only with a keyboard on screen (a terminal). Once input ends nothing counts with
-     * the hooks, even while the keyboard window is still listed as it slides out.
+     * A password field never counts. Budgie's own fields count like any other app's, so a cleanup
+     * prompt can be dictated; its API key fields are password fields. An editor that takes no text
+     * counts only with a keyboard on screen (a terminal). Once input ends nothing counts with the
+     * hooks, even while the keyboard window is still listed as it slides out.
      */
-    fun isTyping(ownApp: String): Boolean {
+    fun isTyping(): Boolean {
         val current = input ?: return !hooksActive && imeVisible
-        if (current.app == ownApp || current.password) return false
-        return current.acceptsText || imeVisible
+        return !current.password && (current.acceptsText || imeVisible)
     }
 
     /** True exactly when [imeVisible] can change [isTyping], so the window list is asked only then. */
-    fun needsImeVisibility(ownApp: String): Boolean {
+    fun needsImeVisibility(): Boolean {
         val current = input ?: return !hooksActive
-        if (current.app == ownApp || current.password) return false
-        return !current.acceptsText
+        return !current.password && !current.acceptsText
     }
 }
 
 /**
- * A busy dictation always shows the button, even on the lock screen. Otherwise it never shows on
- * the lock screen, and in "only while typing" mode only while a field is taking input.
+ * A busy dictation always shows the button, even on the lock screen and in an app the app list
+ * hides it in. Otherwise it never shows on the lock screen or in such an app ([allowedInApp]), and
+ * in "only while typing" mode only while a field is taking input.
  */
-internal fun shouldShowButton(onlyWhileTyping: Boolean, busy: Boolean, locked: Boolean, typing: Boolean): Boolean =
-    busy || (!locked && (!onlyWhileTyping || typing))
+internal fun shouldShowButton(
+    onlyWhileTyping: Boolean, busy: Boolean, locked: Boolean, typing: Boolean, allowedInApp: Boolean,
+): Boolean = busy || (!locked && allowedInApp && (!onlyWhileTyping || typing))

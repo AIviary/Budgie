@@ -1,0 +1,81 @@
+package io.github.oorgalorg.budgie
+
+import android.content.SharedPreferences
+import android.view.accessibility.AccessibilityEvent
+
+/**
+ * The app list of "Button & insertion": the button is hidden in the listed apps, or shown only in
+ * them. An empty list changes nothing, in either mode, so turning the mode first can't make the
+ * button vanish everywhere.
+ */
+internal data class AppFilter(val onlyListed: Boolean, val apps: Set<String>) {
+
+    /** Whether the service has to know which app is in front at all. */
+    val isActive: Boolean get() = apps.isNotEmpty()
+
+    /** An app that isn't known yet (null) counts as not listed. */
+    fun allows(app: String?): Boolean = !isActive || (app in apps) == onlyListed
+
+    /** One line for the settings row that opens the list. */
+    fun summary(): String {
+        if (!isActive) return "The button can show in every app"
+        val count = if (apps.size == 1) "1 app" else "${apps.size} apps"
+        return if (onlyListed) "Shown only in $count" else "Hidden in $count"
+    }
+
+    companion object {
+        fun from(prefs: SharedPreferences): AppFilter =
+            AppFilter(prefs[Prefs.APP_LIST_MODE] == Prefs.APPS_SHOW_ONLY, parse(prefs[Prefs.APP_LIST]))
+
+        /** Package names, one per line; blank lines are skipped. */
+        fun parse(stored: String): Set<String> =
+            stored.lineSequence().map(String::trim).filter(String::isNotEmpty).toSet()
+
+        fun format(apps: Set<String>): String = apps.sorted().joinToString("\n")
+
+        /** The prefs behind the filter: a change applies at once. */
+        val KEYS: Set<String> = setOf(Prefs.APP_LIST.key, Prefs.APP_LIST_MODE.key)
+    }
+}
+
+/** One row of the app list screen. */
+internal data class AppEntry(val app: String, val label: String, val installed: Boolean = true)
+
+/**
+ * The rows of the app list: the listed apps first, then the others, each by name. A listed app that
+ * isn't installed (a restored backup, an app since removed) stays, or it couldn't be taken off.
+ */
+internal fun appEntries(installed: List<AppEntry>, listed: Set<String>): List<AppEntry> {
+    val known = installed.distinctBy { it.app }
+    val missing = (listed - known.map { it.app }.toSet()).map { AppEntry(it, it, installed = false) }
+    return (known + missing).sortedWith(compareBy<AppEntry> { it.app !in listed }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+}
+
+/**
+ * The accessibility events the service asks Android for. With the hooks (Android 13+, [hasHooks])
+ * typing needs only window changes, for the keyboard; before, focus changes stand in for the
+ * hooks. The app in front ([followsApp]) needs window changes, and window state changes for an app
+ * whose window wasn't ready when it got focus. "Always" without an app list needs nothing.
+ */
+internal fun wantedEvents(onlyWhileTyping: Boolean, hasHooks: Boolean, followsApp: Boolean): Int {
+    var events = 0
+    if (onlyWhileTyping || followsApp) events = events or AccessibilityEvent.TYPE_WINDOWS_CHANGED
+    if (followsApp || (onlyWhileTyping && !hasHooks)) events = events or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+    if (onlyWhileTyping && !hasHooks) events = events or AccessibilityEvent.TYPE_VIEW_FOCUSED
+    return events
+}
+
+/**
+ * Whether the app in front has to be looked up. With the hooks, "only while typing" doesn't need
+ * it: the field that takes input names its app.
+ */
+internal fun followsFrontApp(onlyWhileTyping: Boolean, hasHooks: Boolean, filter: AppFilter): Boolean =
+    filter.isActive && !(onlyWhileTyping && hasHooks)
+
+/** Whether a window event with these [changes] (0: not said) can bring or take the keyboard. */
+internal fun changesKeyboard(changes: Int): Boolean =
+    changes == 0 || changes and (AccessibilityEvent.WINDOWS_CHANGE_ADDED or AccessibilityEvent.WINDOWS_CHANGE_REMOVED) != 0
+
+/** Whether it can put another app in front: the same, or the focus moved. */
+internal fun changesFrontApp(changes: Int): Boolean =
+    changesKeyboard(changes) || changes and AccessibilityEvent.WINDOWS_CHANGE_FOCUSED != 0
