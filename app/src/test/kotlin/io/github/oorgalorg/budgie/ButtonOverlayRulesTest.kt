@@ -196,8 +196,8 @@ class ButtonOverlayRulesTest {
             val scale = layout.deadZone / hypot(dx, dy)
             assertEquals(-1, RadialMenu.hit(dx * scale, dy * scale, layout))
         }
-        assertEquals(-1, RadialMenu.hit(-60f, 0f, ArcLayout(100f, listOf(PI), PI / 4, PI / 8, 60f, true)))
-        assertEquals(0, RadialMenu.hit(-61f, 0f, ArcLayout(100f, listOf(PI), PI / 4, PI / 8, 60f, true)))
+        assertEquals(-1, RadialMenu.hit(-60f, 0f, ArcLayout(100f, listOf(PI), PI / 8, 60f, true)))
+        assertEquals(0, RadialMenu.hit(-61f, 0f, ArcLayout(100f, listOf(PI), PI / 8, 60f, true)))
     }
 
     // --- The gesture ---
@@ -214,5 +214,23 @@ class ButtonOverlayRulesTest {
         assertTrue(gesture.isDragging)
         gesture.abandon()
         assertFalse(gesture.isDragging)
+    }
+
+    @Test
+    fun `a press is open from down until up, cancel or abandon, even after a stale hold`() {
+        val gesture = ButtonGesture(10f)
+        assertFalse(gesture.isActive)
+        gesture.down(0f, 0f, "idle")
+        assertTrue(gesture.isActive)
+        gesture.holdElapsed("recording")
+        assertTrue(gesture.isActive)
+        gesture.up(0f, 0f, "recording")
+        assertFalse(gesture.isActive)
+        gesture.down(0f, 0f, "idle")
+        gesture.cancel()
+        assertFalse(gesture.isActive)
+        gesture.down(0f, 0f, "idle")
+        gesture.abandon()
+        assertFalse(gesture.isActive)
     }
 }

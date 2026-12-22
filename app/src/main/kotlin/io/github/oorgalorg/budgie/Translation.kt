@@ -40,12 +40,10 @@ internal object Translation {
     }
 
     /** Decides a pick without reading model folders: [whisperInstalled] null means not looked up yet. */
-    fun pick(target: String, aiConfigured: Boolean, whisperInstalled: Boolean?): Pick = when {
-        aiConfigured -> Pick.Use(Method.AI)
-        target != ENGLISH -> Pick.Refuse
-        whisperInstalled == null -> Pick.CheckWhisper
-        whisperInstalled -> Pick.Use(Method.WHISPER)
-        else -> Pick.Refuse
+    fun pick(target: String, aiConfigured: Boolean, whisperInstalled: Boolean?): Pick {
+        // Only English without a provider depends on Whisper; everything else is decided now.
+        if (whisperInstalled == null && !aiConfigured && target == ENGLISH) return Pick.CheckWhisper
+        return method(target, aiConfigured, whisperInstalled == true)?.let { Pick.Use(it) } ?: Pick.Refuse
     }
 
     /** The language's name in the settings' list, or the code itself for one the list lacks. */

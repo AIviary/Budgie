@@ -7,7 +7,6 @@ import io.github.oorgalorg.budgie.GestureStep.None
 import io.github.oorgalorg.budgie.GestureStep.Release
 import io.github.oorgalorg.budgie.GestureStep.RestoreDrag
 import io.github.oorgalorg.budgie.GestureStep.StaleHold
-import io.github.oorgalorg.budgie.GestureStep.StartPress
 import io.github.oorgalorg.budgie.GestureStep.Tap
 import io.github.oorgalorg.budgie.GestureStep.Track
 import org.junit.Assert.assertEquals
@@ -23,7 +22,7 @@ internal class ButtonGestureTest {
     private val recording = "Recording"
 
     private fun pressed(state: Any = idle): ButtonGesture =
-        ButtonGesture(slopPx = 10f).also { assertEquals(StartPress, it.down(x0, y0, state)) }
+        ButtonGesture(slopPx = 10f).also { it.down(x0, y0, state) }
 
     private fun dragged(): ButtonGesture = pressed().also {
         assertEquals(DragTo(30f, 0f, started = true), it.move(x0 + 30f, y0))
@@ -223,21 +222,21 @@ internal class ButtonGestureTest {
             val gesture = pressed()
             end(gesture)
             // The new press starts elsewhere and in another state.
-            assertEquals("ending $i", StartPress, gesture.down(100f, 200f, recording))
+            gesture.down(100f, 200f, recording)
             assertEquals("ending $i", None, gesture.move(105f, 203f))
             assertEquals("ending $i", DragTo(-20f, 0f, started = true), gesture.move(80f, 200f))
             assertEquals("ending $i", Drop(-20f, 0f), gesture.up(80f, 200f, recording))
-            assertEquals("ending $i", StartPress, gesture.down(100f, 200f, recording))
+            gesture.down(100f, 200f, recording)
             assertEquals("ending $i", Hold, gesture.holdElapsed(recording))
             assertEquals("ending $i", Release(5f, 5f), gesture.up(105f, 205f, recording))
-            assertEquals("ending $i", StartPress, gesture.down(100f, 200f, idle))
+            gesture.down(100f, 200f, idle)
             assertEquals("ending $i", Tap, gesture.up(100f, 200f, idle))
         }
     }
 
     @Test fun `a down during a press replaces it`() {
         val gesture = held()
-        assertEquals(StartPress, gesture.down(x0, y0, idle))
+        gesture.down(x0, y0, idle)
         assertEquals(None, gesture.move(x0 + 2f, y0))
         assertEquals(Tap, gesture.up(x0, y0, idle))
     }

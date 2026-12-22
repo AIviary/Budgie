@@ -28,15 +28,14 @@ internal sealed class ArcChoice {
 
 /**
  * The arc's chips around the button: offsets from the button's centre, in pixels. [angles] are in
- * radians, 0 pointing right, positive clockwise (y down); chip 0 is the topmost. [step] is the angle
- * between neighbours, [catchAngle] how far from its angle a chip still catches the thumb, [deadZone]
+ * radians, 0 pointing right, positive clockwise (y down); chip 0 is the topmost, and neighbours are
+ * the same angle apart. [catchAngle] is how far from its angle a chip still catches the thumb, [deadZone]
  * the distance from the centre within which nothing is picked. [fits]: neighbours are at least
  * [RadialMenu.MIN_CENTRE_DISTANCE_DP] apart.
  */
 internal data class ArcLayout(
     val radius: Float,
     val angles: List<Double>,
-    val step: Double,
     val catchAngle: Double,
     val deadZone: Float,
     val fits: Boolean,
@@ -195,7 +194,6 @@ internal object RadialMenu {
         return ArcLayout(
             radius = r,
             angles = phis.map { toScreenAngle(it, rightEdge) },
-            step = step,
             catchAngle = catch,
             deadZone = r - CHIP_DP * density,
             fits = fits,

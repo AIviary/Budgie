@@ -182,7 +182,7 @@ Only the first pointer counts (`actionMasked`). Other pointer events return fals
   - If that is above `safe.top + margin`, it goes below the ring instead (`centre + 64 dp + 8 dp`). (tests prep) Exactly at `safe.top + margin` it stays above. `feedbackSpot`'s `ringPx` is the ring's diameter (128 dp); the function halves it.
 - **Showing:** the window is attached (or updated), fades in over 120 ms, and stays for `durationMs`. A new message replaces the text and restarts the timer. Then it fades out over 180 ms, is hidden and detached.
 - **TalkBack:** the message window is untouchable, so a screen reader never reaches it. The text is announced through the button window (`announceForAccessibility`, deprecated since Android 16 in favour of live regions, which need a window the reader can enter). (review round 1) A hidden view drops the event, so an announcement made while the button is hidden waits (at most 3) and is read, joined into one ((review round 2) with spaces, each text ending in a full stop unless it ends in punctuation already), when the button shows again, unless it is older than 30 s. A message shown again after a rebuild isn't read twice.
-- (review round 1) **While dragged** it is placed in the safe area read at the press, and measured only when its text changes, not on every move.
+- (review round 1) **While dragged** it is placed in the safe area read at the press, and measured only when its text changes, not on every move. (deep review) It is also measured again when the safe width it is placed in changed, so a message on screen during a turn takes the new width.
 - It follows the button while dragged and when placed again, only while attached.
 
 ### The ✕ (discard)
@@ -213,7 +213,7 @@ Only the first pointer counts (`actionMasked`). Other pointer events return fals
   - **discard**: a 180 ms buzz at the default amplitude (discard, stop waiting, stop inserting);
   - **tick**: the predefined tick, when the arc's highlight moves onto a chip;
   - **warning**: off 0, then on 70, off 90, on 70, off 90, on 70 ms, no repeat, 30 s before the recording limit.
-- The vibrator is `VibratorManager`'s default on Android 12+, else the old service. None means nothing happens.
+- The vibrator is `VibratorManager`'s default on Android 12+, else the old service. None means nothing happens. (deep review) Whether it has a vibrator is asked once, with the vibrator, not on every vibration.
 - **They are sent as accessibility feedback.** Without a usage, Android files short effects under touch feedback, which the system's touch vibration setting (often off, for example Samsung's *Touch interactions*) silences.
   - Android 13+: `VibrationAttributes` with `USAGE_ACCESSIBILITY`.
   - **Android 11–12 (new, §8.11):** `AudioAttributes` with `USAGE_ASSISTANCE_ACCESSIBILITY`, through the older `vibrate(effect, audioAttributes)`.
@@ -331,10 +331,10 @@ On the screens checked (portrait 412 × 840 dp, landscape 840 × 364 and 700 × 
   - without one, English with an installed multilingual Whisper is `WHISPER`;
   - anything else is null.
 - **Picking without blocking (§2.11):**
-  - `pick(target, aiConfigured, whisperInstalled: Boolean?)` is `Use(AI)` with a provider. Otherwise a non-English target is `Refuse`. English is `Use(WHISPER)` or `Refuse` once `whisperInstalled` is known, and `CheckWhisper` while it is null.
+  - `pick(target, aiConfigured, whisperInstalled: Boolean?)` is `Use(AI)` with a provider. Otherwise a non-English target is `Refuse`. English is `Use(WHISPER)` or `Refuse` once `whisperInstalled` is known, and `CheckWhisper` while it is null. (deep review) Apart from `CheckWhisper` it is `method`'s answer, so the two can't disagree.
   - `LocalTranscriber.whisperTranslators` reads the model folders. It is never called on the main thread.
   - When the arc opens with English offered and no provider, a lookup starts on a short-lived background thread (`Budgie:whisper-check`), tagged with the session. Its result (false if it throws, logged) is posted back.
-  - A pick of English before the answer is kept as pending. When the answer comes, it is decided, but only if that session is still active and still recording. (review round 1) If that recording has ended by then, the pick is not dropped without a word: without a Whisper the refusal message shows, with one "Not translated: the recording ended before Budgie had checked for a Whisper model" (4 s). Nothing is shown after destroy.
+  - A pick of English before the answer is kept as pending. When the answer comes, it is decided, but only if that session is still active and still recording. (review round 1) If that recording has ended by then, the pick is not dropped without a word: without a Whisper the refusal message shows, with one "Not translated: the recording ended before Budgie had checked for a Whisper model" (4 s). Nothing is shown after destroy. (deep review) Nor while a newer session's dictation is recording, transcribing or inserting: the message would land in it.
   - (review round 1) D2's English action starts the lookup at the pick (there is no arc). An answer known already, including a lookup thread that couldn't start (false), decides the pick at once.
   - With a provider, nothing is looked up.
 - **`pickTranslation(code)`**, only while recording:
@@ -387,7 +387,7 @@ The Whisper lookup runs on a background thread at each refresh, only when no pro
 
 - **`attach()`** (`onServiceConnected`, rebuild):
   - It builds the button window and adds it.
-  - The overlay's fields are set only once the window exists. A window that was never added would make every later `updateViewLayout` and `removeView` throw.
+  - The overlay's fields are set only once the window exists. A window that was never added would make every later `updateViewLayout` and `removeView` throw. (deep review) The button window, its views and the satellites' views and parameters are one holder (`Attached`), made once the button's window was added and dropped by `detach()`; "no button window" is that holder being null. Every window manager call goes through one helper that logs the exception's class and carries on.
   - It creates the satellite views (ring, ✕, glows, arc) without attaching them, applies the colors, renders, and evaluates visibility.
   - The budgie is created on first use.
 - **A button window that fails to add (§8.6):** the failure is logged (exception class only) and retried after 1 s, then 2, 4, 8 and 16 s, then every 30 s, while the service runs.
@@ -400,7 +400,7 @@ The Whisper lookup runs on a background thread at each refresh, only when no pro
   - cancels the ring's animation, the pending hold (§8 lesson), the pending ring show (§2.10, new), the message timer and its fade, and the retry;
   - detaches every satellite, clears the attached set, and drops every view and params reference;
   - abandons the press.
-- **`onDestroy`** (PR 9's) dismisses the arc and calls `detach()`.
+- **`onDestroy`** (PR 9's) calls `detach()`, which also dismisses the arc. (deep review) Neither `onDestroy`, `rebuild()`, `abortRecording` nor the recording limit dismisses the arc itself any more: `detach()`, and `enter` leaving Recording, already do.
 
 ### Threads
 
@@ -573,13 +573,14 @@ Pure code, no Android types. Names are a proposal; the implementation agent may 
 
 **`ButtonGesture.kt`**
 - `class ButtonGesture(slopPx: Float)`. States are compared with `==`, so tests may pass strings; the service passes `dictation::class`. (tests prep) The tests also pass `KClass` values and equal `String`s that are different instances.
-  - `down(x: Float, y: Float, state: Any): GestureStep`: always `StartPress`;
+  - `down(x: Float, y: Float, state: Any)`: starts a press ((deep review) it returns nothing; it returned `StartPress`, which only the tests read);
+  - (deep review) `isActive`: a press is open, from `down` until `up`, `cancel` or `abandon`, a stale hold included. The overlay reads it instead of a `pressing` flag of its own;
   - `move(x: Float, y: Float): GestureStep`: `None`, `DragTo(dx, dy, started: Boolean)` (`started` true only on the crossing event), or `Track(dx, dy)` after a hold (offset from the down point; the overlay converts to the button's centre);
   - `holdElapsed(state: Any): GestureStep`: `Hold`, `StaleHold` (state changed: stop the ring), or `None` (no press, dragged, already held or abandoned);
   - `up(x: Float, y: Float, state: Any): GestureStep`: `Release(dx, dy)` after a hold, `Drop(dx, dy)` after a drag, `Tap` if the state is the press's, else `None`. It ends the press;
   - `cancel(): GestureStep`: `Release(null, null)` after a hold, `RestoreDrag` after a drag, else `None`. It ends the press;
   - `abandon()`: the current press's later events give `None`, and `holdElapsed` gives `None`.
-- `sealed interface GestureStep` with the cases above. (tests prep) They are nested and spelled `GestureStep.None`, `StartPress`, `Hold`, `StaleHold`, `Tap`, `RestoreDrag` (data objects) and `GestureStep.DragTo(dx, dy, started)`, `Track(dx, dy)`, `Release(dx: Float?, dy: Float?)`, `Drop(dx, dy)` (data classes). All offsets are from the down point.
+- `sealed interface GestureStep` with the cases above. (tests prep) They are nested and spelled `GestureStep.None`, `Hold`, `StaleHold`, `Tap`, `RestoreDrag` (data objects; (deep review) `StartPress` is gone) and `GestureStep.DragTo(dx, dy, started)`, `Track(dx, dy)`, `Release(dx: Float?, dy: Float?)`, `Drop(dx, dy)` (data classes). All offsets are from the down point.
 
 **`OverlayState.kt`**
 - `object SignalColors { RECORDING, CLEANUP, RETRY, ON_SIGNAL }` (the four ints above).
@@ -600,7 +601,7 @@ Pure code, no Android types. Names are a proposal; the implementation agent may 
   - `fit(count: Int, centreX: Float, centreY: Float, safe: Box, rightEdge: Boolean, density: Float): ArcLayout`;
   - `hit(dx: Float, dy: Float, layout: ArcLayout): Int` (-1 for none);
   - `bounds(layout: ArcLayout, centreX: Float, centreY: Float, density: Float): Box` (the arc window).
-- `data class ArcLayout(val radius: Float, val angles: List<Double>, val step: Double, val catchAngle: Double, val deadZone: Float, val fits: Boolean)` with `chipX(i)`/`chipY(i)`, the offsets from the button's centre.
+- `data class ArcLayout(val radius: Float, val angles: List<Double>, val catchAngle: Double, val deadZone: Float, val fits: Boolean)` with `chipX(i)`/`chipY(i)`, the offsets from the button's centre. (deep review) The `step` field is gone: only the tests read it, and they take the step from the first two angles.
 
 **`Translation.kt`**
 - `object Translation`:
@@ -722,7 +723,7 @@ For the pull request's test APK. On the owner's phone (Android 13+), and items 7
 
 (review round 1) **State.** PR 5 is implemented: every `TODO("PR 5")` stub, the service's PR 5 functions, D2's prefs-listener branch (`BUTTON_ACTION_KEYS`, plus `BUTTON_LOOK_KEYS` for any state), the overlay's sizes and timings (private constants of `ButtonOverlay`), the `Budgie:whisper-check` lookup with the pending English pick, and the button window's retry (§8.6). The service owns `ButtonOverlay(this, haptics, host)`; `enter` dismisses the arc when the state isn't Recording and then calls `showStateOnButton()` (render, then the visibility rule). The stubs' notes that stood here are history.
 
-**What the tests pin beyond the description** is marked (tests prep) above. In short: round-to-nearest in `buttonSpot`; a drop exactly on the centre goes left; a message exactly at the top margin stays above; `ringPx` is a diameter; the gesture details in "Touch" item 9; an unknown cleanup mode gives a purple ring; `hit` uses the layout's own catch angle and dead zone; every case fits on the three screens; the table's radii (corner within +4 dp); a 40 × 40 dp safe area gives 100 dp and `fits` false; `summary.needProvider` leaves out the spoken language; `statusText`'s joins; the D2 labels; `pickMessage`'s durations. `RadialMenuTest` also checks, for every fitted layout, that the radius is on the 2 dp grid between 100 and 240 dp, `deadZone = radius − 40 dp`, neighbours are exactly `step` apart, the step is at most 40° and, when `fits`, at least `minStep(radius)`. `chipX(i)`/`chipY(i)` are `radius × cos/sin(angles[i])`. The Whisper name rule stays in `TranslationTest`: PR 4's `LocalTranscriberTest` covers model folders on disk, with and without metadata, but not a config whose files don't exist, nor `small-encoder` in a non-`.en` folder.
+**What the tests pin beyond the description** is marked (tests prep) above. In short: round-to-nearest in `buttonSpot`; a drop exactly on the centre goes left; a message exactly at the top margin stays above; `ringPx` is a diameter; the gesture details in "Touch" item 9; an unknown cleanup mode gives a purple ring; `hit` uses the layout's own catch angle and dead zone; every case fits on the three screens; the table's radii (corner within +4 dp); a 40 × 40 dp safe area gives 100 dp and `fits` false; `summary.needProvider` leaves out the spoken language; `statusText`'s joins; the D2 labels; `pickMessage`'s durations. `RadialMenuTest` also checks, for every fitted layout, that the radius is on the 2 dp grid between 100 and 240 dp, `deadZone = radius − 40 dp`, neighbours are exactly `step` apart ((deep review) the angle between the first two chips), the step is at most 40° and, when `fits`, at least `minStep(radius)`. `chipX(i)`/`chipY(i)` are `radius × cos/sin(angles[i])`. The Whisper name rule stays in `TranslationTest`: PR 4's `LocalTranscriberTest` covers model folders on disk, with and without metadata, but not a config whose files don't exist, nor `small-encoder` in a non-`.en` folder.
 
 **Proof.** A throwaway reference implementation (sampling the allowed range every 0.25°) passed all 120 new tests. Deliberate breaks were caught by the matching tests: `hit` without the catch limit (6 `RadialMenuTest` cases), a Euclidean slop (`ButtonGestureTest`), the arc centre left unclamped (3 on-screen cases), `parse` keeping unknown codes (2 `TranslationTest` cases), `buttonSpot` truncating (the drop-then-place case), a stale hold still tapping, and the retry payload read backwards (`OverlayStateTest`). With the stubs, every PR 5 test fails only with `NotImplementedError: … PR 5`, and so does `PrefsTest`'s "translation languages are parsed by Translation" (it calls `Translation.parse`). All other tests pass.
 

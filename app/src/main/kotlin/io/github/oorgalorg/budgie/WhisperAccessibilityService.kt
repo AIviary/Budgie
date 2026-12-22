@@ -434,7 +434,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         prefs().unregisterOnSharedPreferenceChangeListener(prefsListener)
         try { unregisterReceiver(screenReceiver) } catch (_: IllegalArgumentException) {}
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
-        overlay.dismissArc()
         releaseRecorder()?.live?.cancelLive()
         // After any queued insert: frees the captured field there, then ends the thread.
         inserter.close()
@@ -708,18 +707,11 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun updateOverlayVisibility(graceOver: Boolean = false, startLookup: Boolean = true) {
         val onlyWhileTyping = prefs().overlayKeyboardOnly()
         val busy = dictation.overlayBusy
-        // With the input-method hooks (Android 13+) the typing state is in memory, and the keyguard
-        // is an IPC: it is asked only when the button would show otherwise. Before 13 the typing
-        // check asks the foreground app, so there the keyguard still goes first.
-        val hooks = onlyWhileTyping && typing.hooksActive
-        val typingByHooks = hooks && !busy && isTyping(startLookup)
-        val locked = !busy && (!hooks || typingByHooks) && isLocked()
-        val show = shouldShowButton(
-            onlyWhileTyping = onlyWhileTyping,
-            busy = busy,
-            locked = locked,
-            typing = if (hooks) typingByHooks && !locked else !busy && !locked && onlyWhileTyping && isTyping(startLookup),
-        )
+        // The typing state is in memory (before 13 a lookup refreshes it on the insert thread),
+        // and the keyguard is an IPC: it is asked only when the button would show otherwise.
+        val typingNow = onlyWhileTyping && !busy && isTyping(startLookup)
+        val locked = !busy && (!onlyWhileTyping || typingNow) && isLocked()
+        val show = shouldShowButton(onlyWhileTyping = onlyWhileTyping, busy = busy, locked = locked, typing = typingNow)
         if (show) {
             handler.removeCallbacks(hideAfterGrace)
         } else if (overlay.isShown && !graceOver) {
@@ -977,6 +969,14 @@ class WhisperAccessibilityService : AccessibilityService() {
             pickTranslation(code)
             return
         }
+        // A newer dictation is under way: a message about the old one would land in it.
+        val now = when (val state = dictation) {
+            is Dictation.Recording -> state.sessionId
+            is Dictation.Transcribing -> state.sessionId
+            is Dictation.Inserting -> state.sessionId
+            Dictation.Idle, is Dictation.Retry -> null
+        }
+        if (now != null && now > check.sessionId) return
         // The recording that asked has ended: its text went out untranslated, and the user hears why.
         if (!found) {
             val (text, duration) = Translation.pickMessage(code, null)
@@ -1027,7 +1027,6 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun abortRecording(): Boolean {
         if (!dictation.recording) return false
         val sessionId = advanceSession()
-        overlay.dismissArc()
         translateTo = null
         cleanupThisDictation = false
         enter(Dictation.Idle, sessionId)
@@ -1275,7 +1274,6 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** The recording limit (`max_recording_minutes`): stop and transcribe what was said so far. */
     private val recordingLimit = Runnable {
         if (!dictation.recording) return@Runnable
-        overlay.dismissArc()
         stopAndTranscribe()
         showFeedback("Recording limit reached", 2500)
     }
