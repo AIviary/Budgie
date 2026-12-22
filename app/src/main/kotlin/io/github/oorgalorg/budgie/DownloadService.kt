@@ -51,6 +51,9 @@ class DownloadService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val EXTRA_ARCHIVE = "archive"
         private const val ACTION_CANCEL = "io.github.oorgalorg.budgie.CANCEL_DOWNLOADS"
+
+        /** The notification's tap; also keeps its PendingIntent apart from the tile's (request code 0 too). */
+        const val ACTION_OPEN_FROM_DOWNLOAD: String = "io.github.oorgalorg.budgie.action.OPEN_FROM_DOWNLOAD"
         private const val WAKE_LOCK_MS = 60 * 60 * 1000L
         private const val RENEW_AFTER_MS = 60 * 1000L
 
@@ -228,9 +231,13 @@ class DownloadService : Service() {
     }
 
     private fun notification(summary: DownloadNotification): Notification {
-        val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
-        )
+        // Back to the screen in use, never a second one on top: with the assistant open on the
+        // first run, a plain start would stack a new main screen that opens another assistant.
+        // The action tells MainActivity the tap returns to a running app (`entryKind`).
+        val settings = Intent(this, MainActivity::class.java)
+            .setAction(ACTION_OPEN_FROM_DOWNLOAD)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val open = PendingIntent.getActivity(this, 0, settings, PendingIntent.FLAG_IMMUTABLE)
         val cancel = PendingIntent.getService(
             this, 1, Intent(this, DownloadService::class.java).setAction(ACTION_CANCEL), PendingIntent.FLAG_IMMUTABLE,
         )

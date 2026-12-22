@@ -20,6 +20,7 @@ import android.view.ViewTreeObserver
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ArrayAdapter
+import android.widget.Button
 import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.ImageView
@@ -40,6 +41,7 @@ import androidx.core.os.bundleOf
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
 import androidx.core.widget.doAfterTextChanged
@@ -47,9 +49,12 @@ import com.google.android.material.R as MR
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.CollapsingToolbarLayout
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
@@ -77,6 +82,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     private var page: LinearLayout? = null
     private var scroller: NestedScrollView? = null
     private var titleBar: AppBarLayout? = null
+    private var titleText: CollapsingToolbarLayout? = null
     private var titleExpanded = true
     private var keyboardOpen = false
     private var layoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
@@ -244,10 +250,20 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         page = column
         scroller = scroll
         titleBar = bar
+        titleText = collapsing
         titleExpanded = expandTitle
         bar.setExpanded(expandTitle, false)
         if (keepPosition) scroll.post { scroll.scrollTo(0, oldScrollY) }
         watchTree(frame)
+    }
+
+    /** Changes the page's title in place: no rebuild, so TalkBack's focus stays where it is. */
+    protected fun retitle(title: String) {
+        titleText?.title = title
+        // The pane title too, where a page set one, or TalkBack keeps the old one (round-2 review).
+        // Android announces it only when it changes.
+        val root = findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0)
+        if (root != null && root.accessibilityPaneTitle != null) ViewCompat.setAccessibilityPaneTitle(root, title)
     }
 
     /**
@@ -761,6 +777,82 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         return row
     }
 
+    // --- The model row of the main screen's list and the assistant's model step ---
+
+    /**
+     * Builds [model]'s row and hands its parts to [rows], which keeps them current and takes their
+     * taps (docs/specs/07-main-screen-and-setup.md, "The model row"). Only the binder's
+     * [RowStyle.LIST] has a delete button. While the radio shows, the row reads as a radio button
+     * with its state, in one stop; otherwise as a plain button.
+     */
+    internal fun modelRowView(rows: ModelRowBinder, model: Model, recommended: Boolean = false): LinearLayout {
+        // Icon buttons keep a touch target of at least 48 dp.
+        fun iconButton(styleAttr: Int) = MaterialButton(this, null, styleAttr).also {
+            it.minWidth = dp(48)
+            it.minHeight = dp(48)
+        }
+        val radio = MaterialRadioButton(this).also {
+            // The row takes the taps; the radio only shows the state.
+            it.isClickable = false
+            it.isFocusable = false
+            it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val action = iconButton(MR.attr.materialIconButtonFilledTonalStyle)
+        val delete = if (rows.style != RowStyle.LIST) null else iconButton(MR.attr.materialIconButtonStyle).also {
+            it.setIconResource(R.drawable.ic_sym_delete)
+            it.iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
+        }
+        val title = if (recommended) "${model.name} (recommended)" else model.name
+        // The buttons and the radio side by side at the row's end, centred vertically.
+        val ends = LinearLayout(this).also { box ->
+            box.gravity = android.view.Gravity.CENTER_VERTICAL
+            listOfNotNull(action, delete, radio).forEach(box::addView)
+        }
+        val row = settingsRow(title, "", ends)
+        row.isFocusable = true
+        val progress = LinearProgressIndicator(this).also {
+            it.trackThickness = dp(4)
+            it.visibility = View.GONE
+            // The subtitle says "Downloading: N%" already.
+            it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        row.textColumn().addView(progress, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { topMargin = dp(8) })
+
+        fun reportCheck() {
+            if (radio.isVisible) {
+                markCheckable(row, CheckableKind.RADIO, radio.isChecked)
+            } else {
+                clearCheckable(row)
+                radio.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                reportAsButton(row)
+            }
+        }
+        // A download's end can check another row without a refresh of the screen.
+        radio.setOnCheckedChangeListener { _, _ -> reportCheck() }
+        rows.bind(model, ModelRowBinder.Views(row, row.subtitle(), progress, radio, action, delete))
+        reportCheck()
+        onRefresh {
+            rows.update(model)
+            reportCheck()
+        }
+        return row
+    }
+
+    /**
+     * TalkBack reads [row] as a button. For the rows of the main screen and the assistant that
+     * open or do something; [markCheckable] replaces it on a row that gains a check. Returns [row].
+     */
+    protected fun <V : View> reportAsButton(row: V): V = row.apply {
+        if (accessibilityDelegate !== ButtonRole) accessibilityDelegate = ButtonRole
+    }
+
+    private object ButtonRole : View.AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.className = Button::class.java.name
+        }
+    }
+
     // --- Keep running ---
 
     /**
@@ -867,13 +959,13 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
      * Asks before the custom key goes to another server ([customKeyNeedsConfirmation] decides
      * when): [decided] gets true for "Remove key", false for "Keep key". Back or a tap outside
      * calls nothing, so nothing is saved. No tag: a recreated screen shows the address again,
-     * not this question.
+     * not this question. Returns the dialog, so a caller can tell whether it is still open.
      */
-    protected fun askAboutCustomKey(oldAddress: String, newAddress: String, decided: (removeKey: Boolean) -> Unit) {
+    protected fun askAboutCustomKey(oldAddress: String, newAddress: String, decided: (removeKey: Boolean) -> Unit): AlertDialog {
         val oldHost = customAddressHost(oldAddress).orEmpty()
         val newHost = customAddressHost(newAddress)
         val keepIf = if (newHost == null) "you'll use it with this server again" else "$newHost should receive it"
-        showDialog(MaterialAlertDialogBuilder(this)
+        return showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("Remove the saved API key?")
             .setMessage("The custom server key was saved for $oldHost. Keep it only if $keepIf.")
             .setPositiveButton("Remove key") { _, _ -> decided(true) }

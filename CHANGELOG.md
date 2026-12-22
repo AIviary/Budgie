@@ -72,6 +72,20 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - The Dev prompt's subtitle reads "For coding: technical names, symbols and commands".
 - The retry button shows the Material "refresh" symbol.
 - The settings screens and stored settings code were rewritten from a written description, with new tests. Stored settings keep their names and values, and upgrades read the older ones as before.
+- **Shorter setup assistant**: six steps (welcome, microphone, offline or online, model or provider and key, accessibility service, a last page). AI cleanup and Keep running are optional pages opened from the last page, which lists what is still to do and says what happens to held dictations in the chosen cleanup mode.
+- **Next steps on the main screen**: under the status card, one row per missing item (microphone, accessibility service, model, provider or key); a tap opens the right screen or scrolls to the right setting. A model download shows as a step only while it runs. The microphone, accessibility service and Keep running rows are together under "Phone settings".
+- Opening the assistant's AI cleanup page no longer changes the cleanup provider. The cleanup mode and provider you pick there, and a proposed provider, are saved only when you tap Done and the page lets you go on (Always needs a working key); Back keeps the old ones.
+- The "Allow restricted settings" row shows only on Android 13 and later, and only while the service isn't running.
+- The Quick Settings tile, the update notice and the download notification no longer end, cover or duplicate a setup assistant that is still running on first use (two quick taps open one assistant): the tile and the download notification reopen it at the first step that isn't done yet, the notice at its accessibility step.
+- Tapping the download notification opens the main screen, as the tile does, instead of stacking another one on top: other settings screens that are open close, and during setup the assistant reopens at the first step that isn't done yet.
+- The assistant says when the accessibility service is on but not running, and right after you come back from the accessibility settings both screens say "Starting" instead of "Not running". Coming back to a screen that already said "Not running" no longer shows "Starting" again first, so the rows don't move under your finger.
+- Dismissing the microphone prompt once no longer opens app info; that happens only after Android has blocked the request.
+- Back in the assistant keeps an API key you typed but haven't saved yet, until you leave the assistant. Keys are still never saved with the screen.
+- Unchecking "I agree" in the assistant withdraws your agreement to the accessibility disclosure.
+- TalkBack reads the assistant's options and the model rows as radio buttons with their state, and the rows that open or do something on the main screen and in the assistant as buttons.
+- A model delete that is still running when the screen rotates keeps its row locked, and the screen refreshes when it ends. A delete that fails keeps the model selected.
+- The main screen's status card has a colored badge, a title and a line in the colors of its state; the assistant's Back is a text button on a tinted bar; the main screen's rows have icons; the Translation row shows no subtitle while it has nothing to say.
+- The main screen and setup assistant code was rewritten from a written description, with new tests.
 
 ## 1.12.1 – 2026-12-21
 

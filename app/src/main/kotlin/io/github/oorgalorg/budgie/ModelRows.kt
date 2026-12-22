@@ -141,7 +141,8 @@ fun modelRowState(input: ModelRowInput): ModelRowState {
  */
 internal class ModelRowBinder(
     private val screen: SettingsScreen,
-    private val style: RowStyle,
+    /** Read by the row view too: only [RowStyle.LIST] has a delete button. */
+    val style: RowStyle,
     /** The host is deleting this model (MainActivity's `deleting`). */
     private val isDeleting: (Model) -> Boolean = { false },
     /** Delete `INSTALLED`: the host's confirm dialog. */
