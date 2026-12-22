@@ -327,23 +327,88 @@ object KeepRunning {
         ),
     )
 
-    fun entry(maker: Maker): MakerEntry = TODO("PR 8")
+    fun entry(maker: Maker): MakerEntry = TABLE.first { it.maker == maker }
 
     /** Manufacturer first, then brand; whole lowercase tokens; [Maker.OTHER] when nothing matches. */
-    fun detect(manufacturer: String, brand: String): Maker = TODO("PR 8")
+    fun detect(manufacturer: String, brand: String): Maker =
+        matchTokens(manufacturer) ?: matchTokens(brand) ?: Maker.OTHER
+
+    // lowercase() is locale-independent, so a Turkish phone still reads "ITEL" as "itel".
+    private fun tokensOf(name: String): Set<String> =
+        name.lowercase().split(NOT_TOKEN).filterTo(HashSet()) { it.isNotEmpty() }
+
+    private val NOT_TOKEN = Regex("[^a-z0-9]+")
+
+    private fun matchTokens(name: String): Maker? {
+        val tokens = tokensOf(name)
+        if (tokens.isEmpty()) return null
+        return TABLE.firstOrNull { maker -> maker.names.any { it in tokens } }?.maker
+    }
 
     /** The step's maker screens with their extras resolved, then its fallbacks; app info last. */
-    fun candidates(step: KeepRunningStep, packageName: String): List<OpenTarget> = TODO("PR 8")
+    fun candidates(step: KeepRunningStep, packageName: String): List<OpenTarget> {
+        val resolvedExtras = step.extras.mapValues { (_, value) ->
+            when (value) {
+                ExtraValue.PACKAGE_NAME -> packageName
+                // The same literal in test builds: it only helps the maker's screen find the row.
+                ExtraValue.APP_LABEL -> APP_LABEL
+            }
+        }
+        val screens = step.screens.map { component ->
+            val slash = component.indexOf('/')
+            OpenTarget.Screen(component.substring(0, slash), component.substring(slash + 1), resolvedExtras)
+        }
+        val actions = step.fallbacks.map { fallback ->
+            when (fallback) {
+                Fallback.BATTERY_LIST -> OpenTarget.Action(ACTION_BATTERY_LIST, null)
+                Fallback.POWER_USAGE -> OpenTarget.Action(ACTION_POWER_USAGE, null)
+                Fallback.APP_INFO -> OpenTarget.Action(ACTION_APP_INFO, "package:$packageName")
+            }
+        }
+        return screens + actions
+    }
 
     /** Calls only the reader [source] needs; [StatusSource.NONE] calls neither. */
     fun status(source: StatusSource, allowlisted: () -> Boolean?, autostartMode: () -> Int?): StepStatus =
-        TODO("PR 8")
+        when (source) {
+            StatusSource.NONE -> StepStatus.UNKNOWN
+            StatusSource.BATTERY_ALLOWLIST -> when (allowlisted()) {
+                true -> StepStatus.DONE
+                false -> StepStatus.TODO
+                null -> StepStatus.UNKNOWN
+            }
+            StatusSource.XIAOMI_AUTOSTART -> when (autostartMode()) {
+                null -> StepStatus.UNKNOWN
+                MODE_ALLOWED -> StepStatus.DONE
+                else -> StepStatus.TODO
+            }
+        }
 
     /** D1 (a): "Done · <how-to>" once done, else the how-to alone. */
-    fun subtitle(status: StepStatus, howTo: String): String = TODO("PR 8")
+    fun subtitle(status: StepStatus, howTo: String): String =
+        if (status == StepStatus.DONE) "Done \u00B7 $howTo" else howTo
 
     /** Null for [RecentsLock.NONE]. */
-    fun recentsNote(lock: RecentsLock): String? = TODO("PR 8")
+    fun recentsNote(lock: RecentsLock): String? = when (lock) {
+        RecentsLock.NONE -> null
+        RecentsLock.LOCK -> LOCK_NOTE
+        RecentsLock.KEEP_OPEN -> KEEP_OPEN_NOTE
+    }
 
-    fun closingNote(label: String): String = TODO("PR 8")
+    fun closingNote(label: String): String =
+        "Settings for $label. If a step's screen doesn't exist on this phone, Budgie's app info opens instead. Makers move these settings between versions: if the screen that opens doesn't have it, search the phone's settings for its name."
+
+    private const val LOCK_NOTE = "Also lock Budgie in the recent apps: open this screen, open the recent apps, then long-press (or swipe down on) Budgie and tap the lock. \"Clear all\" then leaves it running."
+
+    private const val KEEP_OPEN_NOTE = "Also keep Budgie open in the recent apps: open this screen, open the recent apps, tap Budgie's icon above its preview and choose \"Keep open\". \"Close all\" then leaves it running."
+
+    private const val APP_LABEL = "Budgie"
+
+    /** AppOpsManager.MODE_ALLOWED, written out so this file stays free of Android types. */
+    private const val MODE_ALLOWED = 0
+
+    // Android's own constants as literals, so the JVM tests never need android.jar.
+    private const val ACTION_APP_INFO = "android.settings.APPLICATION_DETAILS_SETTINGS"
+    private const val ACTION_BATTERY_LIST = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS"
+    private const val ACTION_POWER_USAGE = "android.intent.action.POWER_USAGE_SUMMARY"
 }

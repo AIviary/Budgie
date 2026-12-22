@@ -722,9 +722,22 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     /**
      * The detected maker's steps, numbered, each subtitle set on every refresh from its status;
      * then the maker's recents note, if any, and the closing note (docs/specs/08-phone-makers.md).
-     * PR 8 (tests prep): the implementer's.
      */
-    protected fun LinearLayout.addKeepRunningSteps(): Unit = TODO("PR 8")
+    protected fun LinearLayout.addKeepRunningSteps() {
+        val entry = KeepRunningScreens.current()
+        entry.steps.forEachIndexed { index, step ->
+            // Starts with the how-to, so the subtitle is visible before the first refresh.
+            val stepRow = settingsRow(title = "${index + 1}. ${step.title}", subtitle = step.howTo) {
+                KeepRunningScreens.open(this@SettingsScreen, step)
+            }
+            val howToLine = stepRow.subtitle()
+            // Read on every refresh, so coming back from the system screen shows the new state.
+            onRefresh { howToLine.text = KeepRunning.subtitle(KeepRunningScreens.status(this@SettingsScreen, step), step.howTo) }
+            addView(stepRow)
+        }
+        KeepRunning.recentsNote(entry.recentsLock)?.let { addView(note(it)) }
+        addView(note(KeepRunning.closingNote(entry.label)))
+    }
 
     // --- Views and helpers ---
 

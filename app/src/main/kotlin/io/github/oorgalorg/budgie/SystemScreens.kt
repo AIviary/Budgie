@@ -1,11 +1,38 @@
 package io.github.oorgalorg.budgie
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.util.Log
+import android.widget.Toast
+
+private const val SCREENS_TAG = "Budgie"
 
 /**
  * Starts the first of [intents] that opens; `ActivityNotFoundException` and `SecurityException`
  * move on to the next. If none opens, shows [failure] as a long toast and returns false. Adds no
- * flags (docs/specs/08-phone-makers.md, "startFirst"). PR 8 (tests prep): the implementer's.
+ * flags (docs/specs/08-phone-makers.md, "startFirst").
  */
-fun Activity.startFirst(intents: List<Intent>, failure: String): Boolean = TODO("PR 8")
+fun Activity.startFirst(intents: List<Intent>, failure: String): Boolean {
+    for (intent in intents) {
+        val target = describeTarget(intent)
+        val refusal: Exception = try {
+            startActivity(intent)
+            Log.i(SCREENS_TAG, "Opened $target")
+            return true
+        } catch (missing: ActivityNotFoundException) {
+            // Not on this system version.
+            missing
+        } catch (denied: SecurityException) {
+            // Present but not exported, or guarded by a permission Budgie lacks.
+            denied
+        }
+        Log.i(SCREENS_TAG, "Refused $target: ${refusal.javaClass.simpleName}")
+    }
+    Toast.makeText(this, failure, Toast.LENGTH_LONG).show()
+    return false
+}
+
+/** `package/class` for an explicit intent, else its action; never the data. */
+private fun describeTarget(intent: Intent): String =
+    intent.component?.flattenToString() ?: intent.action ?: "(no target)"

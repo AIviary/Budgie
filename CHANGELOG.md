@@ -38,6 +38,14 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Changing the model, threads, CPU cores or language in the settings no longer loads a model that isn't loaded; it loads at the next dictation. A loaded model is reloaded only when the change affects it (a language change reloads only a Whisper model). Turning "Load the model at the first dictation" off loads the model at once.
 - The thread count used never exceeds the phone's cores. With a CPU core group picked, Advanced shows the count that runs and says when it is lower than the saved one.
 - The note under AI cleanup now describes the mode that is chosen.
+- Keep running, Samsung: the step names One UI 6.1's "Never auto sleeping apps", opens Android's battery screen when Device care's screen is missing, and a note explains how to "Keep open" Budgie in the recent apps.
+- Keep running, OPPO, OnePlus and realme: the general permissions screen no longer opens; app info opens instead, and the step says auto launch is under Battery usage there. The label names OxygenOS and realme UI.
+- Keep running, vivo and OPPO: the battery step no longer shows "Done" from Android's battery setting, which doesn't reflect the maker's own toggle.
+- Keep running: a step that is done still shows what to do ("Done · …"), so it can be checked again after a system update.
+- Keep running: Honor phones made by Huawei open Huawei's screens. The phone maker is matched by whole words, so a name that only contains a maker's name no longer counts.
+- Keep running: screens from systems older than Android 11 are no longer tried. Other phones get the Android 14 and 15 wording ("App battery usage"), and the closing note says what to do when a screen without the setting opens.
+- "Can't open this setting on this phone" also appears when a system screen exists but refuses to open. Opening the accessibility settings and app info handles that case too.
+- The Keep running code was rewritten from a written description, with new tests.
 - "Button & insertion": the screen's summary and the Insertion note say what the screen holds and how text gets into the field. The Vibrate text switches to its Battery Saver explanation as soon as Battery Saver turns on or off.
 - TalkBack reads a switch row, and a row in the cleanup prompt list, as one item with its state.
 - The accessibility disclosure is reworded: it also says that typing detection runs before you tap, and that AI cleanup and translation send the text, not the recording, to your provider.
