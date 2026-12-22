@@ -44,7 +44,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Keep running: a step that is done still shows what to do ("Done · …"), so it can be checked again after a system update.
 - Keep running: Honor phones made by Huawei open Huawei's screens. The phone maker is matched by whole words, so a name that only contains a maker's name no longer counts.
 - Keep running: screens from systems older than Android 11 are no longer tried. Other phones get the Android 14 and 15 wording ("App battery usage"), and the closing note says what to do when a screen without the setting opens.
-- "Can't open this setting on this phone" also appears when a system screen exists but refuses to open. Opening the accessibility settings and app info handles that case too.
+- Opening the accessibility settings or app info no longer closes the app when the system refuses to open the screen; a message says so instead.
+- Keep running: a maker's screen that fails to open in an unexpected way no longer closes the app; the next screen is tried instead.
 - The Keep running code was rewritten from a written description, with new tests.
 - "Button & insertion": the screen's summary and the Insertion note say what the screen holds and how text gets into the field. The Vibrate text switches to its Battery Saver explanation as soon as Battery Saver turns on or off.
 - TalkBack reads a switch row, and a row in the cleanup prompt list, as one item with its state.

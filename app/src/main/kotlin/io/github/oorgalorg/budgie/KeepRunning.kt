@@ -5,9 +5,8 @@ package io.github.oorgalorg.budgie
  * "clear all" and the maker's battery saving (docs/specs/08-phone-makers.md). Pure Kotlin, no
  * Android types: the Android side is [KeepRunningScreens].
  *
- * PR 8 (tests prep): the types and [KeepRunning.TABLE] are written out as data from the
- * description; every function body is the implementer's. KeepRunningTableTest pins the table,
- * KeepRunningTest the rules and the functions.
+ * KeepRunningTableTest pins [KeepRunning.TABLE]; KeepRunningTest pins the table's rules and the
+ * functions.
  */
 enum class Maker { XIAOMI, SAMSUNG, HONOR, HUAWEI, OPPO, VIVO, ASUS, MEIZU, TRANSSION, OTHER }
 
@@ -333,11 +332,11 @@ object KeepRunning {
     fun detect(manufacturer: String, brand: String): Maker =
         matchTokens(manufacturer) ?: matchTokens(brand) ?: Maker.OTHER
 
+    private val NOT_TOKEN = Regex("[^a-z0-9]+")
+
     // lowercase() is locale-independent, so a Turkish phone still reads "ITEL" as "itel".
     private fun tokensOf(name: String): Set<String> =
         name.lowercase().split(NOT_TOKEN).filterTo(HashSet()) { it.isNotEmpty() }
-
-    private val NOT_TOKEN = Regex("[^a-z0-9]+")
 
     private fun matchTokens(name: String): Maker? {
         val tokens = tokensOf(name)
@@ -396,7 +395,7 @@ object KeepRunning {
     }
 
     fun closingNote(label: String): String =
-        "Settings for $label. If a step's screen doesn't exist on this phone, Budgie's app info opens instead. Makers move these settings between versions: if the screen that opens doesn't have it, search the phone's settings for its name."
+        "Settings for $label. If a step's screen doesn't exist on this phone, the next screen Budgie knows opens instead, ending at Budgie's app info. Makers move these settings between versions: if the screen that opens doesn't have it, search the phone's settings for its name."
 
     private const val LOCK_NOTE = "Also lock Budgie in the recent apps: open this screen, open the recent apps, then long-press (or swipe down on) Budgie and tap the lock. \"Clear all\" then leaves it running."
 

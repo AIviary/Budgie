@@ -9,9 +9,9 @@ import android.widget.Toast
 private const val SCREENS_TAG = "Budgie"
 
 /**
- * Starts the first of [intents] that opens; `ActivityNotFoundException` and `SecurityException`
- * move on to the next. If none opens, shows [failure] as a long toast and returns false. Adds no
- * flags (docs/specs/08-phone-makers.md, "startFirst").
+ * Starts the first of [intents] that opens; `ActivityNotFoundException`, `SecurityException` and
+ * any other `RuntimeException` move on to the next. If none opens, shows [failure] as a long toast
+ * and returns false. Adds no flags (docs/specs/08-phone-makers.md, "startFirst").
  */
 fun Activity.startFirst(intents: List<Intent>, failure: String): Boolean {
     for (intent in intents) {
@@ -26,6 +26,10 @@ fun Activity.startFirst(intents: List<Intent>, failure: String): Boolean {
         } catch (denied: SecurityException) {
             // Present but not exported, or guarded by a permission Budgie lacks.
             denied
+        } catch (odd: RuntimeException) {
+            // A maker's ROM throwing something else from a non-public screen: a tap must never crash.
+            Log.w(SCREENS_TAG, "Refused $target unexpectedly: ${odd.javaClass.simpleName}")
+            continue
         }
         Log.i(SCREENS_TAG, "Refused $target: ${refusal.javaClass.simpleName}")
     }

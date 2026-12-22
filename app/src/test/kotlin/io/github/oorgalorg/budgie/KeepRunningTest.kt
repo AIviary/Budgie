@@ -220,6 +220,12 @@ class KeepRunningTest {
     }
 
     @Test
+    fun `within one name, table order decides between two makers`() {
+        assertEquals(Maker.HONOR, KeepRunning.detect("Huawei Honor", ""))
+        assertEquals(Maker.XIAOMI, KeepRunning.detect("Poco Samsung", ""))
+    }
+
+    @Test
     fun `empty names give OTHER`() {
         assertEquals(Maker.OTHER, KeepRunning.detect("", ""))
         assertEquals(Maker.OTHER, KeepRunning.detect(" ", "-"))
@@ -396,7 +402,7 @@ class KeepRunningTest {
     @Test
     fun `the closing note names the maker and says what to do when the wrong screen opens`() {
         assertEquals(
-            "Settings for Samsung (One UI). If a step's screen doesn't exist on this phone, Budgie's app info opens instead. Makers move these settings between versions: if the screen that opens doesn't have it, search the phone's settings for its name.",
+            "Settings for Samsung (One UI). If a step's screen doesn't exist on this phone, the next screen Budgie knows opens instead, ending at Budgie's app info. Makers move these settings between versions: if the screen that opens doesn't have it, search the phone's settings for its name.",
             KeepRunning.closingNote("Samsung (One UI)"),
         )
         for (entry in table) {

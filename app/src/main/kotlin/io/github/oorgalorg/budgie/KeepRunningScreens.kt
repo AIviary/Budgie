@@ -10,6 +10,7 @@ import android.os.Process
 import android.util.Log
 import androidx.core.net.toUri
 import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Method
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -71,17 +72,27 @@ object KeepRunningScreens {
         context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName)
 
     /**
-     * Xiaomi's Autostart mode through the hidden `checkOpNoThrow(op, uid, package)`. Hidden API, so
-     * anything going wrong (missing method, a hidden-API refusal, a throw inside) is a failed read.
+     * The hidden `checkOpNoThrow(op, uid, package)`, looked up once per process; null when the
+     * lookup failed (no such method, or a hidden-API refusal), which is then logged once.
      */
-    private fun readXiaomiAutostart(context: Context): Int? {
-        val result = try {
-            val appOps = context.getSystemService(AppOpsManager::class.java)
-                ?: return noteAutostartFailure("no AppOpsManager")
+    private val checkOp: Method? by lazy {
+        try {
             val primitiveInt = Integer.TYPE
-            val check = AppOpsManager::class.java.getMethod("checkOpNoThrow", primitiveInt, primitiveInt, String::class.java)
+            AppOpsManager::class.java.getMethod("checkOpNoThrow", primitiveInt, primitiveInt, String::class.java)
+        } catch (e: Exception) {
+            noteAutostartFailure(e.javaClass.simpleName)
+            null
+        }
+    }
+
+    /** Xiaomi's Autostart mode. Hidden API, so anything going wrong is a failed read (null). */
+    private fun readXiaomiAutostart(context: Context): Int? {
+        val method = checkOp ?: return null
+        val appOps = context.getSystemService(AppOpsManager::class.java)
+            ?: return noteAutostartFailure("no AppOpsManager")
+        val result = try {
             val ownUid = Process.myUid()
-            check.invoke(appOps, OP_XIAOMI_AUTOSTART, ownUid, context.packageName)
+            method.invoke(appOps, OP_XIAOMI_AUTOSTART, ownUid, context.packageName)
         } catch (e: Exception) {
             val cause = (e as? InvocationTargetException)?.targetException ?: e
             return noteAutostartFailure(cause.javaClass.simpleName)

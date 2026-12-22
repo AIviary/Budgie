@@ -717,7 +717,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         return row
     }
 
-    // --- Keep running (PR 8) ---
+    // --- Keep running ---
 
     /**
      * The detected maker's steps, numbered, each subtitle set on every refresh from its status;

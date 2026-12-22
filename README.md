@@ -193,13 +193,14 @@ Many phone makers stop background apps. After **clear all** in recent apps, Andr
 |---|---|
 | Xiaomi, Redmi, POCO | Autostart; battery "No restrictions"; lock in recent apps |
 | Samsung | Battery "Unrestricted"; Never auto sleeping apps; keep open in recent apps |
-| Huawei, Honor | Manual app launch; battery optimization off |
+| Huawei, Honor | Manual app launch; battery optimization off; lock in recent apps |
 | OPPO, OnePlus, realme | Auto launch; background activity; lock in recent apps |
 | vivo, iQOO | Auto start; high background power; lock in recent apps |
-| ASUS, Meizu, Tecno, Infinix, itel | Auto start or background; battery "Unrestricted" |
+| ASUS | Auto start; battery "Unrestricted" |
+| Meizu, Tecno, Infinix, itel | Background or auto start; battery "Unrestricted"; lock in recent apps |
 | Other | Battery "Unrestricted" |
 
-Maker screens change between versions. If one does not open, Budgie opens app info. If a screen opens without the setting, search the phone's settings for its name. [dontkillmyapp.com](https://dontkillmyapp.com) has details.
+Maker screens change between versions. If one does not open, Budgie tries the next screen it knows, ending at app info. If a screen opens without the setting, search the phone's settings for its name. [dontkillmyapp.com](https://dontkillmyapp.com) has details.
 
 ## Accessibility
 

@@ -66,7 +66,7 @@ Each step has a **status source** in the table:
 | `BATTERY_ALLOWLIST` | `PowerManager.isIgnoringBatteryOptimizations(packageName)` | true: `DONE`; false: `TODO`; no `PowerManager`: `UNKNOWN` |
 | `XIAOMI_AUTOSTART` | Xiaomi's Autostart app op (below) | mode 0 (`MODE_ALLOWED`): `DONE`; any other mode: `TODO`; the read failed: `UNKNOWN` |
 
-- **Xiaomi Autostart.** Xiaomi stores Autostart as its own app op, code `10008`. The read calls the hidden `AppOpsManager.checkOpNoThrow(int op, int uid, String packageName)` through reflection, with this app's uid (`Process.myUid()`) and package. It is not public API: any exception (no such method, hidden-API refusal, an exception inside the call) or a non-integer result is a failed read. The first failure in a process is logged at warn level with the exception's class name; later ones are not logged. The method is a framework method, so R8 needs no keep rule.
+- **Xiaomi Autostart.** Xiaomi stores Autostart as its own app op, code `10008`. The read calls the hidden `AppOpsManager.checkOpNoThrow(int op, int uid, String packageName)` through reflection, with this app's uid (`Process.myUid()`) and package. It is not public API: any exception (no such method, hidden-API refusal, an exception inside the call) or a non-integer result is a failed read. The first failure in a process is logged at warn level; later ones are not logged. *(review round 1)* The log names the class of the exception the call threw (for the reflective call, the exception thrown inside it, unwrapped from `InvocationTargetException`), or gives a short reason for a missing `AppOpsManager` or a non-integer result. *(review round 1)* The method is looked up once per process; a failed lookup is remembered (and logged once), so each refresh only invokes it. The method is a framework method, so R8 needs no keep rule.
 - **`UNKNOWN` where Android's allowlist doesn't reflect the maker's setting (§1.6).** On vivo and on ColorOS (OPPO, OnePlus, realme), the maker's "background activity" toggle is separate from Android's battery optimization allowlist. Android could say the app is exempt while the maker's toggle is off, or the reverse. Those steps now use `NONE`, so their rows never claim "Done".
 - **Row subtitle** (D1, recommended option): `DONE` shows "Done · <how-to>"; `TODO` and `UNKNOWN` show the how-to alone.
 - A status read never throws to the screen: every exception becomes `UNKNOWN`.
@@ -87,16 +87,17 @@ Rules the table must keep (tests pin them):
 
 Opening (`KeepRunningScreens.open(activity, step)`):
 - Each candidate becomes an intent: a screen becomes an explicit component with its extras as string extras; an action gets its data URI, if any. Every intent gets `FLAG_ACTIVITY_NEW_TASK`, as today, so the maker's screen opens in its own task and Budgie's task stays as it was in the recent apps (the recents-lock note relies on that).
-- `startFirst` tries them in order: the first that starts ends the search. `ActivityNotFoundException` (not on this system version) and `SecurityException` (some makers' screens exist but aren't exported) move on to the next. If none starts, a long toast says "Can't open this setting on this phone".
+- `startFirst` tries them in order: the first that starts ends the search. `ActivityNotFoundException` (not on this system version) and `SecurityException` (some makers' screens exist but aren't exported) move on to the next, and so does any other `RuntimeException` *(review round 1)*. If none starts, a long toast says "Can't open this setting on this phone".
 - No `<queries>` entry is needed: explicit components and these actions don't depend on package visibility.
 - Budgie doesn't use `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, which Google Play restricts. The user changes the setting on the system screen.
 
 ### `startFirst` (§1.3)
 
-`fun Activity.startFirst(intents: List<Intent>, failure: String): Boolean`, in `SystemScreens.kt`. It tries `startActivity` on each intent in order and returns true at the first that starts. `ActivityNotFoundException` and `SecurityException` move on to the next intent; other exceptions are not caught. If none starts, it shows `failure` as a long toast and returns false. It adds no flags of its own.
+`fun Activity.startFirst(intents: List<Intent>, failure: String): Boolean`, in `SystemScreens.kt`. It tries `startActivity` on each intent in order and returns true at the first that starts. `ActivityNotFoundException` and `SecurityException` move on to the next intent. *(review round 1, owner's decision)* Any other `RuntimeException` from `startActivity` moves on too: an unknown maker's ROM could throw something else from a non-public screen, and a tap must never crash. Checked exceptions can't come from `startActivity`, and `Error`s are not caught. If none starts, it shows `failure` as a long toast and returns false. It adds no flags of its own.
 
 It logs at info level, tag "Budgie":
 - each intent refused, with its target and the exception's class name;
+- *(review round 1)* at warn level instead, an intent refused with any other `RuntimeException`, with its target and the class name;
 - the one that opened.
 
 The target is the component as `package/class`, else the action. Only Budgie's own package appears in the data, so nothing private is logged.
@@ -234,9 +235,9 @@ Every screen string kept above is byte-identical to today's `ComponentName` pack
 
 #### Closing note (§1.9)
 
-"Settings for <label>. If a step's screen doesn't exist on this phone, Budgie's app info opens instead. Makers move these settings between versions: if the screen that opens doesn't have it, search the phone's settings for its name."
+"Settings for <label>. If a step's screen doesn't exist on this phone, the next screen Budgie knows opens instead, ending at Budgie's app info. Makers move these settings between versions: if the screen that opens doesn't have it, search the phone's settings for its name."
 
-Today's note claimed that app info opens whenever a screen doesn't. That isn't true when a *wrong* screen opens (§1.4, §1.5), so the new note also says what to do then.
+Today's note claimed that app info opens whenever a screen doesn't. That isn't true when a *wrong* screen opens (§1.4, §1.5), so the new note also says what to do then. *(review round 1)* "the next screen Budgie knows opens instead, ending at Budgie's app info" replaces "Budgie's app info opens instead": on Samsung's step 2, Android's battery screen comes before app info, and on Huawei and Honor's step 2 the battery optimization list does.
 
 #### Questions about the table (kept, not changed)
 
@@ -277,7 +278,7 @@ These may no longer exist on Android 11+. Each stays until it is checked on that
 - **Why the screen exists.** After "clear all", a maker's cleaner that doesn't allow a restart leaves the service in Android's "crashed" list. On HyperOS, Autostart fixes this: the service was rebound within 5 s (`b3b2d7e`). "On, but not running" on the main screen points here.
 - **Fallback order.** Maker screens first, the newest system version first, then public Android screens, app info last. App info always opens, so it must be last.
 - **`batteryListFirst`** (now `BATTERY_LIST` as the first fallback). Only where the how-to describes the battery optimization list, which is Huawei and Honor's "All apps" step (`24aa749`). The other battery steps describe app info's Battery entry and keep app info.
-- **Both exceptions are caught.** `ActivityNotFoundException` for screens missing on this version; `SecurityException` for screens that exist but aren't exported.
+- **Both exceptions are caught.** `ActivityNotFoundException` for screens missing on this version; `SecurityException` for screens that exist but aren't exported. *(review round 1)* Any other `RuntimeException` is caught too, logged at warn level.
 - **A toast when nothing opens** (`3e2fff4`): "Can't open this setting on this phone". Before that, a failed tap did nothing.
 - **No `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.** It is policy-sensitive on Google Play. The user changes the setting on the system screen.
 - **No `<queries>`** for explicit components.
@@ -356,6 +357,7 @@ The tests that pin these names are `KeepRunningTest` and `KeepRunningTableTest`.
   - new: ("HUAWEI", "HONOR") Huawei (§1.8); ("asus", "asus") and ("ASUSTeK Computer Inc.", "") ASUS; ("Meizu", "meizu") Meizu; ("INFINIX MOBILITY LIMITED", "Infinix") and ("itel", "itel") Transsion; ("OPPO", "OPPO") OPPO;
   - whole words: ("Kitel", "Kitel"), ("Vivolink", "Vivolink") and ("Samsungite", "x") give `OTHER`;
   - the manufacturer decides first: ("Xiaomi", "HONOR") Xiaomi; the brand decides when the manufacturer matches nothing: ("Unknown Ltd", "realme") OPPO;
+  - *(review round 1)* within one name, table order decides: ("Huawei Honor", "") Honor; ("Poco Samsung", "") Xiaomi;
   - empty names give `OTHER`;
   - with the default locale set to Turkish (restored afterwards), ("ITEL", "ITEL") is still Transsion.
 - **`candidates`:**
@@ -381,6 +383,7 @@ For the pull request's test APK. In logcat (tag "Budgie"), `startFirst` logs whi
 3. **Accessibility settings and app info** from the main screen and the assistant still open (they now go through `startFirst`).
 4. **A phone or emulator from another maker (`OTHER`)**, if available: one step, which opens app info; the how-to matches Android's wording there.
 5. **If a Xiaomi with HyperOS is available:** the Autostart row reads Done after allowing it; "clear all" in the recent apps; the accessibility service is running again within a few seconds.
+   - *(review round 1)* The hidden `AppOpsManager.checkOpNoThrow(int, int, String)` may be blocked for apps that target new SDKs. If logcat shows "Can't read Xiaomi Autostart: NoSuchMethodException" (or a similar class name), that block is the reason. The step then always shows its how-to, never a false "Done". The old code used the same call.
 6. **If a Samsung is available:** step 2 opens a screen with Background usage limits; the "Keep open" note matches the recent apps menu.
 7. **If a Huawei or Honor is available:** step 2 opens the battery optimization list.
 8. **TalkBack:** each step row reads its number, title and subtitle in one stop.
@@ -395,7 +398,7 @@ For the pull request's test APK. In logcat (tag "Budgie"), `startFirst` logs whi
 - **Screens as `"package/class"` strings, one per line**, for example `"com.miui.securitycenter/com.miui.permcenter.autostart.AutoStartManagementActivity",`. That keeps every package and class byte-identical while the line has a new shape, so **no allowlist entry is needed**. Today each component is a `ComponentName("pkg", "cls")` call; the table must not use that shape.
 - **Fallback allowlist entry**, only if some screen line still counts after this: in `scripts/inherited_allowlist.txt`, `app/src/main/kotlin/io/github/oorgalorg/budgie/KeepRunning.kt<TAB>^\s*"[a-z][\w.]*/[\w.]+",\s*$`. It matches only a line that is one screen string, nothing else. The reason: the strings are the makers' activity names, data the app needs exactly, like the prefs file name. Add a comment saying so.
 - Kotlin inlines Android's `String` constants, but the pure file uses the literal action strings, so the JVM tests never touch `android.jar`.
-- `KeepRunningScreens.open` builds each intent from an `OpenTarget` (tests prep: was `Candidate`): `Intent().setClassName(pkg, cls)` plus `putExtra` per extra, or `Intent(action)` with `Uri.parse(data)` when data is present. Then `addFlags(FLAG_ACTIVITY_NEW_TASK)`.
+- `KeepRunningScreens.open` builds each intent from an `OpenTarget` (tests prep: was `Candidate`): `Intent().setClassName(pkg, cls)` plus `putExtra` per extra, or `Intent(action)` with the data as a URI when data is present (*(review round 1)*: `toUri()`, which Lint's `UseKtx` prefers to `Uri.parse`). Then `addFlags(FLAG_ACTIVITY_NEW_TASK)`.
 - Check each file of this PR with the script before review: `KeepRunning.kt`, `KeepRunningScreens.kt`, `SystemScreens.kt`, `KeepRunningActivity.kt`, `SettingsScreen.kt` (the new function), and the two tests.
 
 ## Implementation notes (tests prep)
