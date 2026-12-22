@@ -40,6 +40,7 @@ import androidx.core.content.ContextCompat
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
 import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
 import io.github.oorgalorg.budgie.Prefs.overlayKeyboardOnly
+import io.github.oorgalorg.budgie.Prefs.translationLanguages
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutorService
@@ -162,6 +163,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         override fun onDiscard() = discardFailed()
         override fun onAccessibilityLongClick() = this@WhisperAccessibilityService.onAccessibilityLongClick()
         override fun onTranslateAction(choice: ArcChoice) = this@WhisperAccessibilityService.onTranslateAction(choice)
+        override fun evaluateVisibility() = requestEvaluate()
     })
 
     private val haptics = Haptics(this) { prefs()[Prefs.HAPTICS] }
@@ -266,8 +268,21 @@ class WhisperAccessibilityService : AccessibilityService() {
             Prefs.IDLE_RELEASE_MINUTES.key -> handler.post { scheduleIdleRelease() }
             Prefs.TRIM_SILENCE.key -> vadPool.retryLoad()
         }
+        // D2: the button's TalkBack actions follow the offered languages and the cleanup mode.
+        if (key == null || key in buttonActionKeys) handler.post { if (dictation is Dictation.Idle) overlay.render() }
         // Screens only write the model settings; the service decides what that means for the model.
         modelSyncRequest(key, prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD])?.let(::requestModelSync)
+    }
+
+    /**
+     * D2: the keys behind the offered languages (picked, spoken, whether a cleanup provider is set
+     * up) and the cleanup mode, which decide the button's TalkBack actions while Idle.
+     */
+    private val buttonActionKeys: Set<String> by lazy {
+        setOf(
+            Prefs.TRANSLATION_LANGUAGES.key, Prefs.LANGUAGE.key, Prefs.CLEANUP_MODE.key, Prefs.USE_POST_PROCESSING.key,
+            CloudTask.POST_PROCESSING.providerPref, CUSTOM_BASE_URL_PREF,
+        ) + CloudProvider.entries.map { it.keyPref }
     }
 
     /** Main thread only: the model sync asked for in this turn of the main loop, merged. */
@@ -395,7 +410,20 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /** Places or rebuilds the overlay and reads its colors again; calls super first. */
-    override fun onConfigurationChanged(newConfig: Configuration): Unit = TODO("PR 5")
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (destroyed) return
+        if (newConfig.densityDpi != densityDpi) {
+            // Every size was computed in dp: build the overlay anew (it reads the colors again).
+            densityDpi = newConfig.densityDpi
+            overlay.rebuild()
+            return
+        }
+        // Dark mode or a new wallpaper; the arc, if open, is recolored and stays.
+        overlay.setColors(OverlayColors.from(this))
+        // The window metrics follow the new configuration a moment later.
+        handler.post { if (!destroyed) overlay.place(rotated = false) }
+    }
 
     override fun onDestroy() {
         destroyed = true
@@ -817,33 +845,164 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Idle starts a recording (cleaned up in Always), Recording stops it, Retry retries. */
     @MainThread
-    private fun onTap(): Unit = TODO("PR 5")
+    private fun onTap() {
+        when (dictation) {
+            Dictation.Idle -> startRecording(cleanup = prefs().cleanupMode() == Prefs.CLEANUP_ALWAYS)
+            is Dictation.Recording -> stopAndTranscribe()
+            // Perhaps the second tap of a double tap on stop: nothing to do.
+            is Dictation.Transcribing, is Dictation.Inserting -> Unit
+            is Dictation.Retry -> retry()
+        }
+    }
 
     /** The hold fired for the state the press began in; from Idle it opens the arc. */
     @MainThread
-    private fun onHold(): Unit = TODO("PR 5")
+    private fun onHold() {
+        when (dictation) {
+            Dictation.Idle -> {
+                startHeldRecording()
+                val recording = dictation as? Dictation.Recording ?: return
+                val offered = offeredLanguages()
+                val choices = RadialMenu.choices(offered, RadialMenu.skipCleanupOnArc(prefs().cleanupMode()))
+                if (!overlay.showArc(choices)) return
+                // English may be picked without a provider: ask the model folders now, off the main thread.
+                if ("en" in offered && !prefs().postProcessingTarget().isConfigured) checkWhisper(recording.sessionId)
+            }
+            is Dictation.Retry -> discardFailed()
+            is Dictation.Transcribing -> {
+                haptics.play(Haptic.DISCARD)
+                stopWaiting("Stopped waiting")
+            }
+            is Dictation.Inserting -> {
+                // A hung app may hold the insert; there is no payload, so nothing is inserted twice.
+                haptics.play(Haptic.DISCARD)
+                stopInserting()
+            }
+            is Dictation.Recording -> stopAndTranscribe()
+        }
+    }
+
+    /** A recording started by a hold: cleaned up unless the mode is Never. */
+    @MainThread
+    private fun startHeldRecording() {
+        startRecording(cleanup = prefs().cleanupMode() != Prefs.CLEANUP_NEVER, held = true)
+    }
 
     /** TalkBack's double tap and hold: a hold without the arc. */
     @MainThread
-    private fun onAccessibilityLongClick(): Unit = TODO("PR 5")
+    private fun onAccessibilityLongClick() {
+        // No thumb to pick a chip with, so Idle records without the arc (D2's actions translate).
+        if (dictation is Dictation.Idle) startHeldRecording() else onHold()
+    }
 
     /** The arc was released over [choice], or over none. */
     @MainThread
-    private fun onArcRelease(choice: ArcChoice?): Unit = TODO("PR 5")
+    private fun onArcRelease(choice: ArcChoice?) {
+        when (choice) {
+            null -> if (cleanupThisDictation && dictation is Dictation.Recording) showFeedback("Recording with AI cleanup", 1500)
+            is ArcChoice.Language -> pickTranslation(choice.code)
+            ArcChoice.SkipCleanup -> skipCleanupThisDictation()
+            ArcChoice.AddLanguage -> openSettings(TranslationSettingsActivity::class.java)
+            ArcChoice.Settings -> openSettings(MainActivity::class.java)
+        }
+    }
 
     /** D2: start a recording as a hold does, then apply [choice] as a release would. */
     @MainThread
-    private fun onTranslateAction(choice: ArcChoice): Unit = TODO("PR 5")
+    private fun onTranslateAction(choice: ArcChoice) {
+        if (dictation !is Dictation.Idle) return
+        startHeldRecording()
+        if (dictation !is Dictation.Recording) return
+        when (choice) {
+            is ArcChoice.Language -> pickTranslation(choice.code)
+            ArcChoice.SkipCleanup -> skipCleanupThisDictation()
+            // Never offered as actions.
+            ArcChoice.AddLanguage, ArcChoice.Settings -> Unit
+        }
+    }
 
     /** [Translation.offered] for the current prefs. */
-    private fun offeredLanguages(): List<String> = TODO("PR 5")
+    private fun offeredLanguages(): List<String> {
+        val prefs = prefs()
+        return Translation.offered(prefs.translationLanguages(), prefs[Prefs.LANGUAGE], prefs.postProcessingTarget().isConfigured)
+    }
+
+    /**
+     * Main thread only: the answer of the `Budgie:whisper-check` lookup for one session, and an
+     * English pick that waits for it.
+     */
+    private class WhisperCheck(val sessionId: Long) {
+        var installed: Boolean? = null
+        var waitingPick: String? = null
+    }
+    private var whisperCheck: WhisperCheck? = null
+
+    /** Looks for an installed multilingual Whisper on a short-lived thread; the answer comes back here. */
+    @MainThread
+    private fun checkWhisper(sessionId: Long): WhisperCheck {
+        whisperCheck?.takeIf { it.sessionId == sessionId }?.let { return it }
+        val check = WhisperCheck(sessionId)
+        whisperCheck = check
+        try {
+            thread(name = "Budgie:whisper-check") {
+                val found = try {
+                    LocalTranscriber.whisperTranslators(this).isNotEmpty()
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Looking for a Whisper model failed", t)
+                    false
+                }
+                handler.post { whisperChecked(check, found) }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Couldn't start the Whisper lookup", t)
+            check.installed = false
+        }
+        return check
+    }
+
+    @MainThread
+    private fun whisperChecked(check: WhisperCheck, found: Boolean) {
+        check.installed = found
+        val code = check.waitingPick ?: return
+        check.waitingPick = null
+        // Decided only for the recording that asked; a later one, or none, drops it.
+        val current = dictation as? Dictation.Recording ?: return
+        if (whisperCheck !== check || current.sessionId != check.sessionId || !isSessionActive(check.sessionId)) return
+        pickTranslation(code)
+    }
 
     /** Decides a language pick while recording; English without a provider asks the model folders off the main thread. */
     @MainThread
-    private fun pickTranslation(code: String): Unit = TODO("PR 5")
+    private fun pickTranslation(code: String) {
+        val recording = dictation as? Dictation.Recording ?: return
+        val aiConfigured = prefs().postProcessingTarget().isConfigured
+        val known = whisperCheck?.takeIf { it.sessionId == recording.sessionId }?.installed
+        when (val pick = Translation.pick(code, aiConfigured, known)) {
+            Translation.Pick.CheckWhisper -> checkWhisper(recording.sessionId).waitingPick = code
+            Translation.Pick.Refuse -> {
+                // The dictation goes on untranslated.
+                val (text, duration) = Translation.pickMessage(code, null)
+                showFeedback(text, duration)
+            }
+            is Translation.Pick.Use -> {
+                translateTo = code
+                overlay.render()
+                // Whisper translates the whole recording after the stop: the live parts aren't needed.
+                if (pick.method == Translation.Method.WHISPER) captureSession?.live?.cancelLive()
+                val (text, duration) = Translation.pickMessage(code, pick.method)
+                showFeedback(text, duration)
+            }
+        }
+    }
 
+    /** This dictation only: the saved mode stays Always, and the next dictation is cleaned up again. */
     @MainThread
-    private fun skipCleanupThisDictation(): Unit = TODO("PR 5")
+    private fun skipCleanupThisDictation() {
+        if (dictation !is Dictation.Recording) return
+        cleanupThisDictation = false
+        overlay.render()
+        showFeedback("Recording without AI cleanup", 1500)
+    }
 
     /** Drop an active recording without starting transcription. Must run on the main thread. */
     private fun abortRecording(): Boolean {
@@ -859,11 +1018,23 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Drops the recording, then opens [screen] ("+" and "⚙" on the arc). */
     @MainThread
-    private fun openSettings(screen: Class<*>): Unit = TODO("PR 5")
+    private fun openSettings(screen: Class<*>) {
+        abortRecording()
+        startActivity(Intent(this, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+    }
 
     /** The ✕ (or a hold in Retry): drop what was kept for the retry. */
     @MainThread
-    private fun discardFailed(): Unit = TODO("PR 5")
+    private fun discardFailed() {
+        val kept = (dictation as? Dictation.Retry)?.payload ?: return
+        val sessionId = advanceSession()
+        translateTo = null
+        cleanupThisDictation = false
+        haptics.play(Haptic.DISCARD)
+        enter(Dictation.Idle, sessionId) {
+            showFeedback(if (kept is RetryPayload.Text) "Text discarded" else "Recording discarded")
+        }
+    }
 
     /**
      * Opens the microphone and starts a dictation. [cleanup]: this dictation is cleaned up;
