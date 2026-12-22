@@ -21,7 +21,11 @@ internal class SettingsTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
+        // An action of its own: PendingIntents match by Intent.filterEquals, which ignores flags, so
+        // without it the download notification's MainActivity intent (also request code 0) could
+        // stand in for this one and drop CLEAR_TOP. MainActivity doesn't look at the action.
         val settings = Intent(this, MainActivity::class.java)
+            .setAction(ACTION_OPEN_FROM_TILE)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         if (Build.VERSION.SDK_INT >= 34) {
             // Request code 0 is the tile's: the update notice has its own (UpdateNotice.REQUEST_CODE),
@@ -40,7 +44,9 @@ internal class SettingsTileService : TileService() {
     @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openBeforeAndroid14(intent: Intent) = startActivityAndCollapse(intent)
 
-    private companion object {
-        const val TILE_REQUEST_CODE = 0
+    companion object {
+        private const val TILE_REQUEST_CODE = 0
+        /** Only tells the tile's PendingIntent apart from other ones that open [MainActivity]. */
+        const val ACTION_OPEN_FROM_TILE: String = "io.github.oorgalorg.budgie.action.OPEN_FROM_TILE"
     }
 }

@@ -1,6 +1,8 @@
 package io.github.oorgalorg.budgie
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AccessibilityDisclosureTest {
@@ -20,5 +22,15 @@ class AccessibilityDisclosureTest {
                 "your chosen provider.",
         )
         assertEquals(parts.joinToString("\n\n"), AccessibilityDisclosure.TEXT)
+    }
+
+    @Test fun `consent is the stored pref, absent means none (review round 1)`() {
+        val prefs = FakePrefs()
+        assertFalse(AccessibilityDisclosure.hasConsent(prefs))
+        AccessibilityDisclosure.storeConsent(prefs, true)
+        assertTrue(AccessibilityDisclosure.hasConsent(prefs))
+        assertEquals(true, prefs.getBoolean(Prefs.ACCESSIBILITY_CONSENT.key, false))
+        AccessibilityDisclosure.storeConsent(prefs, false)
+        assertFalse(AccessibilityDisclosure.hasConsent(prefs))
     }
 }

@@ -111,6 +111,26 @@ class SettingsBackupTest {
         assertEquals(mapOf<String, Any>(Prefs.VOCABULARY.key to "X = y"), restore.put.filterKeys { it !in SettingsBackup.PHONE_SPECIFIC })
     }
 
+    @Test fun `restore skips values whose type differs from the declaration (review round 1)`() {
+        // A typed read of such a value would throw at every start of the app.
+        val damaged = """{"format":1,"model":"Pixel 8","cores":8,"prefs":{
+            "haptics":["s","yes"],"max_recording_minutes":["s","10"],"button_y_portrait":["i",1],
+            "language":["b",true],"num_threads":["s","4"],"cpu_cluster":["i",1],
+            "edge_glow":["b",true],"made_up_key":["i",7]}}"""
+        val restore = SettingsBackup.restore(SettingsBackup.decode(damaged.toByteArray())!!, "Pixel 8", 8)
+        assertEquals(mapOf<String, Any>(Prefs.EDGE_GLOW.key to true, "made_up_key" to 7), restore.put)
+        // A same-phone key with a wrong type is neither written nor removed: this install keeps its own.
+        assertEquals(setOf(Prefs.INSTALL_THREAD_DEFAULT.key), restore.remove)
+    }
+
+    @Test fun `applyRestore of a wrong type leaves typed reads working (review round 1)`() {
+        val prefs = FakePrefs(Prefs.HAPTICS to false)
+        val damaged = """{"format":1,"model":"Pixel 8","cores":8,"prefs":{"haptics":["i",1],"edge_glow":["b",true]}}"""
+        SettingsBackup.applyRestore(prefs, damaged.toByteArray(), model = "Pixel 8", cores = 8)
+        assertEquals(false, prefs[Prefs.HAPTICS])
+        assertEquals(true, prefs[Prefs.EDGE_GLOW])
+    }
+
     @Test fun `applyRestore overlays the backup and keeps this install's keys`() {
         val prefs = FakePrefs(
             "api_key" to "sk-local",

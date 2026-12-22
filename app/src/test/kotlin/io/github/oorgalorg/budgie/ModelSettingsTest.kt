@@ -163,4 +163,22 @@ class ModelSettingsTest {
         val wanted = parakeet.copy(threads = CpuClusters.cappedThreads(6, cores = 6, clusterSize = null))
         assertEquals(NONE, modelSyncAction(true, loaded, false, wanted, allowLoad = false))
     }
+
+    // --- Building the key (review round 1) ---
+
+    @Test fun `the key holds the stored threads within the cores (review round 1)`() {
+        assertEquals(parakeet, modelLoadKey("parakeet-0.6b", storedThreads = 4, cores = 8, cluster = "auto", language = ""))
+        assertEquals(6, modelLoadKey("m", storedThreads = 8, cores = 6, cluster = "auto", language = "").threads)
+        assertEquals(1, modelLoadKey("m", storedThreads = 0, cores = 6, cluster = "auto", language = "").threads)
+    }
+
+    @Test fun `a cluster pin does not shrink the key, so a language change keeps Parakeet (review round 1)`() {
+        // The usable cores of a cluster depend on the cgroup Android has put the app in; the load
+        // applies that cap, the key doesn't, so a key built in another cgroup still matches.
+        val loaded = modelLoadKey("parakeet-0.6b", storedThreads = 4, cores = 8, cluster = "1", language = "")
+        val wanted = modelLoadKey("parakeet-0.6b", storedThreads = 4, cores = 8, cluster = "1", language = "de")
+        assertEquals(4, wanted.threads)
+        assertEquals(NONE, modelSyncAction(true, loaded, loadedIsWhisper = false, wanted = wanted, allowLoad = false))
+        assertEquals(RELOAD, modelSyncAction(true, loaded, loadedIsWhisper = true, wanted = wanted, allowLoad = false))
+    }
 }

@@ -106,23 +106,30 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         super.onDestroy()
     }
 
+    /** The dialog the last [showDialog] call added; lets [onPostCreate] find the one it reopened. */
+    private var lastShown: ShownDialog? = null
+
     /** Saves the last tagged dialog that shows: its tag, arguments and draft texts. */
     override fun onSaveInstanceState(state: Bundle) {
         super.onSaveInstanceState(state)
         val open = dialogs.lastOrNull { it.tag != null && it.dialog.isShowing } ?: return
+        val texts = open.drafts.map { it.text.toString() }
+        // Saved state has a size limit. Past it no dialog is saved at all: reopening it with its
+        // stored values would quietly drop what was typed or pasted.
+        if (!DialogState.draftsFit(texts)) return
         state.putString(DialogState.KEY_TAG, open.tag)
         open.args?.let { state.putBundle(DialogState.KEY_ARGS, it) }
-        val texts = open.drafts.map { it.text.toString() }
-        // Saved state has a size limit; a text that long comes back as it was stored instead.
-        if (DialogState.draftsFit(texts)) state.putStringArrayList(DialogState.KEY_DRAFTS, ArrayList(texts))
+        state.putStringArrayList(DialogState.KEY_DRAFTS, ArrayList(texts))
     }
 
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
         val tag = savedInstanceState?.getString(DialogState.KEY_TAG) ?: return
-        val before = dialogs.size
+        lastShown = null
         reopenDialog(tag, savedInstanceState.getBundle(DialogState.KEY_ARGS) ?: Bundle())
-        val reopened = dialogs.drop(before).lastOrNull { it.tag == tag } ?: return
+        // The dialog object itself, not a position in the list: showDialog prunes closed dialogs first.
+        val reopened = lastShown?.takeIf { it.tag == tag } ?: return
+        lastShown = null
         val texts = savedInstanceState.getStringArrayList(DialogState.KEY_DRAFTS) ?: return
         for ((field, text) in reopened.drafts.zip(texts)) {
             // An equal text is left alone, so the field's watchers don't see an edit.
@@ -145,7 +152,9 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         dialogs.removeAll { !it.dialog.isShowing }
         // A model list that arrives after the screen closed has nowhere to show.
         if (isFinishing || isDestroyed) return dialog
-        dialogs += ShownDialog(dialog, tag, args, drafts.toList())
+        val shown = ShownDialog(dialog, tag, args, drafts.toList())
+        dialogs += shown
+        lastShown = shown
         dialog.show()
         return dialog
     }
@@ -257,7 +266,8 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             val opened = insets.isVisible(WindowInsetsCompat.Type.ime())
             if (opened && !keyboardOpen) view.post { revealFocusedField() }
             keyboardOpen = opened
-            insets
+            // Applied here in full, so nothing below pads for the same bars again.
+            WindowInsetsCompat.CONSUMED
         }
     }
 
@@ -519,16 +529,29 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             return
         }
         row.accessibilityDelegate = CheckableDelegate(kind, checked)
-        (row as? ViewGroup)?.let(::hideInnerChecks)
+        (row as? ViewGroup)?.let { setInnerChecksHidden(it, hidden = true) }
     }
 
-    private fun hideInnerChecks(group: ViewGroup) {
+    /**
+     * Undoes [markCheckable]: the row reports itself as a plain button again, and the switches and
+     * radios inside it are visible to accessibility again (still not focusable: the row takes the
+     * taps). For a row whose check goes away, such as a model row while its radio is hidden.
+     * Does nothing to a row that was never marked.
+     */
+    protected fun clearCheckable(row: View) {
+        if (row.accessibilityDelegate !is CheckableDelegate) return
+        row.accessibilityDelegate = null
+        (row as? ViewGroup)?.let { setInnerChecksHidden(it, hidden = false) }
+    }
+
+    private fun setInnerChecksHidden(group: ViewGroup, hidden: Boolean) {
         for (child in group.children) {
             if (child is CompoundButton) {
-                child.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                child.importantForAccessibility =
+                    if (hidden) View.IMPORTANT_FOR_ACCESSIBILITY_NO else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
                 child.isFocusable = false
             } else if (child is ViewGroup) {
-                hideInnerChecks(child)
+                setInnerChecksHidden(child, hidden)
             }
         }
     }
@@ -673,15 +696,13 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     )
 
     /**
-     * Runs [change], a write of the provider or model of [task]. A Gemini thinking level picked for
-     * one cleanup model must not carry over to another, so it is forgotten when either changed.
+     * Runs [change], a write of the provider or model of [task], and forgets the picked Gemini
+     * thinking level when [thinkingLevelGoesStale] says the cleanup model changed.
      */
     protected fun forgettingStaleThinkingLevel(task: CloudTask, change: () -> Unit) {
-        if (task != CloudTask.POST_PROCESSING) return change()
         val before = prefs().postProcessingTarget()
         change()
-        val after = prefs().postProcessingTarget()
-        if (before.provider != after.provider || before.model != after.model) {
+        if (thinkingLevelGoesStale(task, before, prefs().postProcessingTarget())) {
             prefs().edit { remove(Prefs.GEMINI_THINKING_LEVEL) }
         }
     }
@@ -717,7 +738,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         return row
     }
 
-    // --- Kept: PR 8 rewrites it ---
+    // --- The phone maker's background settings ---
 
     /**
      * The settings this phone's maker needs so the service survives "clear all" and battery
@@ -814,7 +835,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
     }
 
-    // --- Kept: PR 2's and Budgie's ---
+    // --- Custom server: its key and the local-network permission ---
 
     /**
      * Asks before the custom key goes to another server ([customKeyNeedsConfirmation] decides
@@ -848,7 +869,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         const val LP_MATCH: Int = LinearLayout.LayoutParams.MATCH_PARENT
         const val LP_WRAP: Int = LinearLayout.LayoutParams.WRAP_CONTENT
 
-        /** Permission request codes: the same values as before, now named (review §7, Minor). */
+        /** Permission request codes, one per request, so each result is matched to the request that asked. */
         const val REQUEST_MIC_ON_LAUNCH: Int = 1
         const val REQUEST_NOTIFICATIONS: Int = 2
         const val REQUEST_LOCAL_NETWORK: Int = 3

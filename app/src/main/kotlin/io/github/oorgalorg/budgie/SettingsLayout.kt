@@ -1,7 +1,7 @@
 package io.github.oorgalorg.budgie
 
 // The pure parts of the settings screens (docs/specs/06-settings-and-prefs.md): row shapes,
-// dialog tags and saved-state keys. The tag and key strings are in the saved state of earlier
+// dialog tags and saved-state keys, and when a Gemini thinking level goes stale. The tag and key strings are in the saved state of earlier
 // versions, so a screen recreated after an update still reopens its dialog; SettingsLayoutTest pins them.
 
 /** A row's place in its group: rounder outer corners at the [first] and [last] row. */
@@ -46,3 +46,11 @@ object DialogState {
     /** True when the drafts together are at most [MAX_DRAFT_CHARS] characters. */
     fun draftsFit(texts: List<String>): Boolean = texts.sumOf { it.length.toLong() } <= MAX_DRAFT_CHARS
 }
+
+/**
+ * True when a write of [task]'s provider or model changed the cleanup provider or model from
+ * [before] to [after]: a Gemini thinking level picked for one cleanup model must not carry over to
+ * another. Transcription choices never make it stale.
+ */
+fun thinkingLevelGoesStale(task: CloudTask, before: CloudTarget, after: CloudTarget): Boolean =
+    task == CloudTask.POST_PROCESSING && (before.provider != after.provider || before.model != after.model)

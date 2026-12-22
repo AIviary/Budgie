@@ -269,7 +269,7 @@ internal class ModelRowBinder(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val permission = Manifest.permission.POST_NOTIFICATIONS
         if (ContextCompat.checkSelfPermission(screen, permission) == PackageManager.PERMISSION_GRANTED) return
-        ActivityCompat.requestPermissions(screen, arrayOf(permission), NOTIFICATION_REQUEST)
+        ActivityCompat.requestPermissions(screen, arrayOf(permission), SettingsScreen.REQUEST_NOTIFICATIONS)
     }
 
     /** Throws the paused download away, off the main thread: it can be hundreds of MB. */
@@ -328,10 +328,5 @@ internal class ModelRowBinder(
         }
         val color = if (subtitle is RowSubtitle.Failed) androidx.appcompat.R.attr.colorError else MR.attr.colorOnSurfaceVariant
         view.setTextColor(MaterialColors.getColor(view, color))
-    }
-
-    private companion object {
-        /** The request code the screens have always used for this permission. */
-        const val NOTIFICATION_REQUEST = 2
     }
 }
