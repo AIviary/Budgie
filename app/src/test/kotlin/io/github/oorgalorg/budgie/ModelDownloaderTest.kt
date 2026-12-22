@@ -21,6 +21,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The registry and the download thread, through [DownloadEnv] with a fake fetcher and a direct
@@ -340,11 +341,13 @@ internal class ModelDownloaderTest {
     }
 
     @Test fun `Done selects the model before any listener hears of it`() {
-        var seen: String? = null
-        ModelDownloader.addListener { _, state -> if (state == DownloadState.Done) seen = prefs.getString(Prefs.MODEL_NAME, null) }
+        // The setUp listener hears the end first, so runDownload can return before this one has run.
+        val seen = AtomicReference<String?>()
+        ModelDownloader.addListener { _, state -> if (state == DownloadState.Done) seen.set(prefs.getString(Prefs.MODEL_NAME, null)) }
         ModelDownloader.selectWhenDone(whisper)
         assertEquals(DownloadState.Done, runDownload())
-        assertEquals(WHISPER, seen)
+        assertTrue(eventually { seen.get() != null })
+        assertEquals(WHISPER, seen.get())
         assertEquals(WHISPER, prefs.getString(Prefs.MODEL_NAME, null))
         assertNull(ModelDownloader.pendingSelection())
     }
