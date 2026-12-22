@@ -76,7 +76,7 @@ class GeminiTranscribeTest {
             "quota exceeded",
             GeminiTranscribe.parseInteraction("""{"status":"failed","error":{"message":"quota exceeded"}}""").error,
         )
-        assertNotNull(GeminiTranscribe.parseInteraction("not json").error)
+        assertEquals(TranscriberClient.Result(null, UNEXPECTED_RESPONSE), GeminiTranscribe.parseInteraction("not json"))
     }
 
     @Test fun `reads an uploaded file name, uri and state`() {

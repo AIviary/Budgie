@@ -1,27 +1,30 @@
 package io.github.oorgalorg.budgie
 
-/** Whether the accessibility service is switched on in system settings, and whether it actually runs. */
-enum class AccessibilityState { OFF, ENABLED_NOT_RUNNING, RUNNING }
+/**
+ * The accessibility service as the status card sees it: switched off in system settings, switched
+ * on but not running (Android stopped it, or a cleaner app killed it), or running.
+ */
+enum class AccessibilityState {
+    OFF, ENABLED_NOT_RUNNING, RUNNING
+}
 
 /**
- * What is still missing before dictation works, in the order the settings screen lists it.
- * Shown after "Missing:" in the status line ([setupStatusLine]), so the user sees *what* is
- * missing instead of just "Setup required". A service that is switched on but not running is
- * not in this list: it isn't missing, and [setupStatusLine] gives it a sentence of its own.
+ * What is still missing before a dictation works, in the order the status line names it. Cleanup
+ * counts only when it is part of every dictation ([usePostProcessing], "always"): with "hold", a
+ * missing cleanup key or provider just leaves held dictations raw.
  */
-fun missingSetup(
-    audioGranted: Boolean,
-    accessibility: AccessibilityState,
-    useLocal: Boolean,
-    hasLocalModel: Boolean,
-    transcription: CloudTarget,
-    usePostProcessing: Boolean,
-    postProcessing: CloudTarget,
+internal fun missingSetup(
+    audioGranted: Boolean, accessibility: AccessibilityState, useLocal: Boolean, hasLocalModel: Boolean,
+    transcription: CloudTarget, usePostProcessing: Boolean, postProcessing: CloudTarget,
 ): List<String> = buildList {
     if (!audioGranted) add("microphone permission")
+    // On but not running isn't missing: setupStatusLine gives it a sentence of its own.
     if (accessibility == AccessibilityState.OFF) add("accessibility service")
-    if (useLocal && !hasLocalModel) add("a local model (download one below)")
-    if (!useLocal) transcription.missingSetup?.let { add(it) }
+    if (useLocal) {
+        if (!hasLocalModel) add("a local model (download one below)")
+    } else {
+        transcription.missingSetup?.let(::add)
+    }
     if (usePostProcessing) postProcessing.missingSetup?.let { add("$it for cleanup") }
 }
 

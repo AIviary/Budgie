@@ -1,206 +1,240 @@
 package io.github.oorgalorg.budgie
 
-import java.util.Locale
 import java.util.regex.Pattern
 
-/**
- * Your own words and names: a term, and optionally what the recognizer writes instead.
- * Stored in the `vocabulary` pref, one entry per line: `Term = heard1, heard2` or just `Term`.
- * The data model follows SGudbrandsson/phone-whisper; the single-pass replacement follows
- * saltchang/phone-whisper, so one replacement never feeds another.
- */
+// Your own words and names, stored in the `vocabulary` pref
+// (docs/specs/09-service-and-final-check.md, "Vocabulary").
+
+/** One stored line: the [term] as it should be written, and how the recognizer tends to hear it. */
 data class VocabularyEntry(val term: String, val heard: List<String> = emptyList())
 
+/**
+ * The parsed list. [apply] replaces heard spellings with their terms in one left-to-right pass:
+ * longest spelling first, whole words only (in any script), case-insensitive, and a replacement
+ * is never matched again.
+ *
+ * Case is handled by Budgie, not by the regex engine: the pattern is built from the folded keys
+ * and runs, case-sensitive, over a folded copy of the text ([fold]). Android's regex (ICU) and
+ * the JVM's fold case differently with `CASE_INSENSITIVE` ("İ", "ß"); this way both match alike.
+ */
 class Vocabulary(val entries: List<VocabularyEntry>) {
 
-    /** Lowercased spelling with collapsed spaces → term. */
-    private val replacements: Map<String, String>
-    private val pattern: Pattern?
+    /** The key of each spelling, mapped to the term it becomes; the first entry to claim it wins. */
+    private val replacements = LinkedHashMap<String, String>()
 
     init {
-        val map = LinkedHashMap<String, String>()
         for (entry in entries) {
-            for (heard in entry.heard) map.putIfAbsent(key(heard), entry.term)
-            // The bare term is matched too when its casing carries meaning ("iPhone", "GPT4"), so
-            // "iphone" becomes "iPhone". A term like "Will" is left alone: "will" is a word.
-            if (enforcesCase(entry.term)) map.putIfAbsent(key(entry.term), entry.term)
-        }
-        map.keys.removeAll { it.isEmpty() }
-        replacements = map
-        pattern = if (map.isEmpty()) null else {
-            // Longest first, so "Claude Code" wins over "Claude".
-            val alternatives = map.keys.sortedByDescending { it.length }.joinToString("|") { spelling ->
-                spelling.split(' ').joinToString("\\s+") { Pattern.quote(it) }
+            // The bare term is matched too where its casing carries meaning ("iphone" -> "iPhone").
+            val spellings = if (enforcesCase(entry.term)) entry.heard + entry.term else entry.heard
+            for (spelling in spellings) {
+                val key = keyOf(spelling)
+                if (key.isNotEmpty()) replacements.putIfAbsent(key, entry.term)
             }
-            Pattern.compile(
-                "(?<![\\p{L}\\p{N}])(?:$alternatives)(?![\\p{L}\\p{N}])",
-                Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE,
-            )
         }
     }
 
-    /** Replaces every heard spelling with its term in one pass over [text]. */
+    /** Compiled once per list; null without anything to match. */
+    private val matcher: Pattern? by lazy {
+        if (replacements.isEmpty()) return@lazy null
+        // Keys are folded already, so no case flag: the engine compares code points as they are.
+        val choices = replacements.keys
+            .sortedByDescending { it.length }
+            .joinToString("|") { key -> key.split(' ').joinToString("$WHITESPACE+") { word -> Pattern.quote(word) } }
+        Pattern.compile("$NOT_AFTER_WORD(?:$choices)$NOT_BEFORE_WORD")
+    }
+
     fun apply(text: String): String {
-        val p = pattern ?: return text
-        val matcher = p.matcher(text)
-        val out = StringBuilder()
-        var last = 0
-        while (matcher.find()) {
-            out.append(text, last, matcher.start())
-            out.append(replacements[key(matcher.group())] ?: matcher.group())
-            last = matcher.end()
+        val pattern = matcher ?: return text
+        // Same length as the text, index for index, so a match's bounds hold for both.
+        val folded = fold(text)
+        val found = pattern.matcher(folded)
+        var out: StringBuilder? = null
+        var copied = 0
+        var from = 0
+        while (found.find(from)) {
+            val start = found.start()
+            // The JVM's lookbehind sees one UTF-16 unit, so a letter outside the BMP (a surrogate
+            // pair) right before the match is checked here, by code point (deep review).
+            if (start > 0 && isWordChar(Character.codePointBefore(folded, start))) {
+                from = start + 1
+                continue
+            }
+            val built = out ?: StringBuilder(text.length).also { out = it }
+            built.append(text, copied, start)
+            // The match is folded text: with its spaces collapsed it is exactly one of the keys.
+            val key = found.group().replace(SPACES, " ")
+            built.append(replacements[key] ?: text.substring(start, found.end()))
+            copied = found.end()
+            from = copied
         }
-        out.append(text, last, text.length)
-        return out.toString()
+        return out?.append(text, copied, text.length)?.toString() ?: text
     }
 
-    /** Appended to the cleanup and translation prompt, or null without entries. */
+    /** For the cleanup prompt; only the parsed entries. */
     fun promptHint(): String? {
         if (entries.isEmpty()) return null
-        return "Spell these words and names exactly as written here: " +
-            entries.joinToString(", ") { it.term } + "."
+        return "Spell these words and names exactly as written here: " + entries.joinToString(", ") { it.term } + "."
     }
 
     companion object {
         const val MAX_ENTRIES = 500
 
+        /** The longest all-capitals term that isn't matched by itself. */
+        private const val SHORT_CAPITALS = 3
+
         val EMPTY = Vocabulary(emptyList())
 
-        private val WHITESPACE = Regex("\\s+")
-        @Volatile private var cached: Pair<String, Vocabulary>? = null
-
-        /** One line per entry: `Term` or `Term = heard1, heard2`. */
-        fun format(entries: List<VocabularyEntry>): String =
-            entries.joinToString("\n") { entry ->
-                if (entry.heard.isEmpty()) entry.term
-                else entry.term + " = " + entry.heard.joinToString(", ")
-            }
-
         /**
-         * Why this term and heard list cannot be saved, or null when they can.
-         * [editingIndex] is the entry being changed, or null when adding.
+         * No letter, combining mark or digit, in any script, right before or after a match: a
+         * vowel sign (Devanagari, Thai), an Arabic haraka or a decomposed accent is part of its word.
          */
-        fun editorError(
-            existing: List<VocabularyEntry>,
-            editingIndex: Int?,
-            term: String,
-            heard: List<String>,
-        ): String? {
-            val spelling = term.trim()
-            if (spelling.isEmpty()) return "Enter the correct spelling"
-            if ('=' in spelling) return "The correct spelling can't contain ="
-            if (',' in spelling) return "The correct spelling can't contain a comma"
-            // A line starting with # is a comment: the word would vanish from the list.
-            if (spelling.startsWith("#")) return "The correct spelling can't start with #"
-            if (editingIndex == null && existing.size >= MAX_ENTRIES) {
-                return "At most $MAX_ENTRIES words fit in the vocabulary"
-            }
-            val duplicateTerm = existing.withIndex().any { (i, entry) ->
-                i != editingIndex && entry.term.equals(spelling, ignoreCase = true)
-            }
-            if (duplicateTerm) return "That spelling is already in the list"
+        private const val NOT_AFTER_WORD = "(?<![\\p{L}\\p{M}\\p{N}])"
+        private const val NOT_BEFORE_WORD = "(?![\\p{L}\\p{M}\\p{N}])"
+        private val LINE_BREAK = Regex("\r\n|\r|\n")
+        /**
+         * Unicode's White_Space, spelt out: `\\s` is ASCII-only on the JVM and Unicode-wide on
+         * Android, and the two must agree.
+         */
+        private const val WHITESPACE =
+            "[\\t\\n\\u000B\\f\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]"
+        private val SPACES = Regex("$WHITESPACE+")
 
-            val seen = mutableSetOf<String>()
-            for (raw in heard) {
-                val heardSpelling = raw.trim()
-                if (heardSpelling.isEmpty()) continue
-                if (',' in heardSpelling) return "A heard spelling can't contain a comma"
-                // The same key the replacement uses: "a  b" and "a b" are one heard spelling.
-                if (!seen.add(key(heardSpelling))) return "Each heard spelling can appear only once"
+        /** The last raw text and its parse: the service parses on every dictation. */
+        @Volatile private var last: Pair<String, Vocabulary>? = null
+
+        fun format(entries: List<VocabularyEntry>): String = entries.joinToString("\n", transform = ::lineFor)
+
+        /** Why the editor can't save this entry, or null. */
+        fun editorError(existing: List<VocabularyEntry>, editingIndex: Int?, term: String, heard: List<String>): String? {
+            val name = term.trim()
+            when {
+                name.isEmpty() -> return "Enter the correct spelling"
+                '=' in name -> return "The correct spelling can't contain ="
+                ',' in name -> return "The correct spelling can't contain a comma"
+                // The line would read as a comment.
+                name.startsWith('#') -> return "The correct spelling can't start with #"
+                editingIndex == null && existing.size >= MAX_ENTRIES -> return "At most $MAX_ENTRIES words fit in the vocabulary"
+            }
+            val taken = existing.withIndex().any { (index, entry) -> index != editingIndex && entry.term.equals(name, ignoreCase = true) }
+            if (taken) return "That spelling is already in the list"
+            val keys = HashSet<String>()
+            for (spelling in heard.map(String::trim).filter(String::isNotEmpty)) {
+                if (',' in spelling) return "A heard spelling can't contain a comma"
+                if (!keys.add(keyOf(spelling))) return "Each heard spelling can appear only once"
             }
             return null
         }
 
-        /** Trim the term and drop blank or repeated heard spellings. */
+        /** The entry as the editor stores it: trimmed, without empty, repeated or redundant spellings. */
         fun normalizeEntry(term: String, heard: List<String>): VocabularyEntry {
-            val spelling = term.trim()
-            val cleaned = mutableListOf<String>()
-            val seen = mutableSetOf<String>()
-            for (raw in heard) {
-                val heardSpelling = raw.trim()
-                if (heardSpelling.isEmpty()) continue
-                if (heardSpelling == spelling) continue
-                if (!seen.add(key(heardSpelling))) continue
-                cleaned += heardSpelling
-            }
-            return VocabularyEntry(spelling, cleaned)
+            val name = term.trim()
+            val keys = HashSet<String>()
+            val spellings = heard.map(String::trim).filter { it.isNotEmpty() && it != name && keys.add(keyOf(it)) }
+            return VocabularyEntry(name, spellings)
         }
 
+        /** The first [MAX_ENTRIES] entries of [text]. */
         fun parse(text: String?): Vocabulary {
             if (text.isNullOrBlank()) return EMPTY
-            cached?.let { if (it.first == text) return it.second }
-            val entries = acceptedEntries(text).take(MAX_ENTRIES)
-            return Vocabulary(entries).also { cached = text to it }
+            last?.let { (raw, parsed) -> if (raw == text) return parsed }
+            val parsed = Vocabulary(acceptedEntries(text).take(MAX_ENTRIES))
+            last = text to parsed
+            return parsed
         }
 
-        /** Every parsed entry, including those past [MAX_ENTRIES]. Comments and blank lines are skipped. */
-        fun acceptedEntries(text: String?): List<VocabularyEntry> {
-            if (text.isNullOrBlank()) return emptyList()
-            return text.lineSequence().mapNotNull { parseLine(it) }.toList()
+        /** Every entry in [text], past [MAX_ENTRIES] too. */
+        fun acceptedEntries(text: String?): List<VocabularyEntry> =
+            if (text.isNullOrBlank()) emptyList() else text.split(LINE_BREAK).mapNotNull(::parseLine)
+
+        /** The [entryIndex]-th entry's line becomes [entry]; every other line stays as typed. */
+        fun replaceEntry(text: String?, entryIndex: Int, entry: VocabularyEntry): String {
+            val lines = linesOf(text)
+            val at = lineOfEntry(lines, entryIndex) ?: return appendEntry(text, entry)
+            lines[at] = lineFor(entry)
+            return lines.joinToString("\n")
+        }
+
+        fun removeEntry(text: String?, entryIndex: Int): String {
+            val lines = linesOf(text)
+            val at = lineOfEntry(lines, entryIndex) ?: return text.orEmpty()
+            lines.removeAt(at)
+            return lines.joinToString("\n")
+        }
+
+        fun appendEntry(text: String?, entry: VocabularyEntry): String {
+            val before = text.orEmpty().trimEnd()
+            return if (before.isEmpty()) lineFor(entry) else before + "\n" + lineFor(entry)
         }
 
         /**
-         * Replace the [entryIndex]-th parsed entry and keep every other stored line as typed.
-         * Comment lines, blank lines, and entries past [MAX_ENTRIES] stay in the pref.
+         * A capital after the first character, or a digit: then the bare term's casing carries
+         * meaning. Not for a short word in capitals only ("US", "IT", "AM"): its lower case is an
+         * everyday word, so only its heard spellings are matched (deep review).
          */
-        fun replaceEntry(text: String?, entryIndex: Int, entry: VocabularyEntry): String {
-            val lines = storedLines(text)
-            val lineIndex = lineIndexOfEntry(lines, entryIndex)
-                ?: return appendEntry(text, entry)
-            lines[lineIndex] = format(listOf(entry))
-            return lines.joinToString("\n")
+        fun enforcesCase(term: String): Boolean {
+            if (term.length <= SHORT_CAPITALS && term.all(Char::isUpperCase)) return false
+            return term.drop(1).any(Char::isUpperCase) || term.any(Char::isDigit)
         }
 
-        /** Remove the [entryIndex]-th parsed entry and keep every other stored line. */
-        fun removeEntry(text: String?, entryIndex: Int): String {
-            val lines = storedLines(text)
-            val lineIndex = lineIndexOfEntry(lines, entryIndex) ?: return text.orEmpty()
-            lines.removeAt(lineIndex)
-            return lines.joinToString("\n")
-        }
-
-        /** Add one entry at the end and keep the lines already stored. */
-        fun appendEntry(text: String?, entry: VocabularyEntry): String {
-            val line = format(listOf(entry))
-            val raw = text.orEmpty().trimEnd()
-            return if (raw.isEmpty()) line else "$raw\n$line"
-        }
-
+        /** `Term`, or `Term = a, b`; a comment, a blank line or an empty term gives null. */
         private fun parseLine(line: String): VocabularyEntry? {
             val trimmed = line.trim()
-            if (trimmed.isEmpty() || trimmed.startsWith("#")) return null
-            val term = trimmed.substringBefore('=').trim()
-            if (term.isEmpty()) return null
-            val heard = if ('=' in trimmed) {
-                trimmed.substringAfter('=').split(',').map { it.trim() }
-                    .filter { it.isNotEmpty() && it != term }
-            } else emptyList()
-            return VocabularyEntry(term, heard)
+            if (trimmed.isEmpty() || trimmed.startsWith('#')) return null
+            val equals = trimmed.indexOf('=')
+            if (equals < 0) return VocabularyEntry(trimmed)
+            val name = trimmed.substring(0, equals).trim()
+            if (name.isEmpty()) return null
+            val heard = trimmed.substring(equals + 1).split(',').map(String::trim).filter { it.isNotEmpty() && it != name }
+            return VocabularyEntry(name, heard)
         }
 
-        private fun storedLines(text: String?): MutableList<String> {
-            if (text.isNullOrEmpty()) return mutableListOf()
-            // Split as [acceptedEntries] does (\n, \r\n or a lone \r), so an entry's index finds its line.
-            return text.lines().toMutableList()
-        }
+        private fun lineFor(entry: VocabularyEntry): String =
+            if (entry.heard.isEmpty()) entry.term else entry.term + " = " + entry.heard.joinToString(", ")
 
-        private fun lineIndexOfEntry(lines: List<String>, entryIndex: Int): Int? {
+        private fun linesOf(text: String?): MutableList<String> = text.orEmpty().split(LINE_BREAK).toMutableList()
+
+        private fun lineOfEntry(lines: List<String>, entryIndex: Int): Int? {
+            if (entryIndex < 0) return null
             var seen = 0
-            for ((i, line) in lines.withIndex()) {
+            for ((at, line) in lines.withIndex()) {
                 if (parseLine(line) == null) continue
-                if (seen == entryIndex) return i
+                if (seen == entryIndex) return at
                 seen++
             }
             return null
         }
 
-        /**
-         * A term whose casing a plain "first letter capitalized" can't produce: a capital after
-         * the first letter, or a digit.
-         */
-        fun enforcesCase(term: String): Boolean =
-            term.drop(1).any { it.isUpperCase() } || term.any { it.isDigit() }
+        /** Trimmed, inner whitespace runs as one space, then [fold]ed: how spellings are compared. */
+        private fun keyOf(spelling: String): String = fold(spelling.trim().replace(SPACES, " "))
 
-        private fun key(spelling: String) = spelling.trim().split(WHITESPACE).joinToString(" ").lowercase(Locale.ROOT)
+        /**
+         * Each code point to the lower case of its upper case (simple, one-to-one mappings), so
+         * "İzmir", "IZMIR" and "izmir" all become "izmir", while "ß" stays "ß" (no "ss"). A
+         * mapping that would change the UTF-16 length, or turn a word character (letter, mark,
+         * digit) into a non-word one or back, is skipped: the folded text then has the same
+         * length as the original, index for index, and the whole-word checks see what the
+         * original has.
+         */
+        internal fun fold(text: String): String {
+            val out = StringBuilder(text.length)
+            var at = 0
+            while (at < text.length) {
+                val point = text.codePointAt(at)
+                val mapped = Character.toLowerCase(Character.toUpperCase(point))
+                val keep = Character.charCount(mapped) != Character.charCount(point) || isWordChar(mapped) != isWordChar(point)
+                out.appendCodePoint(if (keep) point else mapped)
+                at += Character.charCount(point)
+            }
+            return out.toString()
+        }
+
+        /** The classes of [NOT_AFTER_WORD]: letters (L), marks (M) and numbers (N). */
+        private fun isWordChar(point: Int): Boolean = when (Character.getType(point).toByte()) {
+            Character.UPPERCASE_LETTER, Character.LOWERCASE_LETTER, Character.TITLECASE_LETTER,
+            Character.MODIFIER_LETTER, Character.OTHER_LETTER,
+            Character.NON_SPACING_MARK, Character.ENCLOSING_MARK, Character.COMBINING_SPACING_MARK,
+            Character.DECIMAL_DIGIT_NUMBER, Character.LETTER_NUMBER, Character.OTHER_NUMBER -> true
+            else -> false
+        }
     }
 }

@@ -83,30 +83,30 @@ class CleanupPromptsTest {
     @Test fun `select and delete change the stored prompt choice`() {
         val prefs = FakePrefs()
         CleanupPrompts.migratePrefs(prefs)
-        assertEquals(CleanupPrompts.SIMPLE, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
+        assertEquals(CleanupPrompts.SIMPLE, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT.key, null))
         assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.selectedText(prefs))
 
         val prompt = SavedCleanupPrompt("p1", "Mail", "Write as an email.")
         CleanupPrompts.upsert(prefs, prompt)
-        assertEquals("p1", prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
+        assertEquals("p1", prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT.key, null))
         assertEquals("Write as an email.", CleanupPrompts.selectedText(prefs))
         assertEquals(listOf(prompt), CleanupPrompts.load(prefs).custom)
 
         CleanupPrompts.select(prefs, CleanupPrompts.DEV)
-        assertEquals(CleanupPrompts.DEV, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
+        assertEquals(CleanupPrompts.DEV, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT.key, null))
         assertEquals(PostProcessor.DEV_PROMPT, CleanupPrompts.selectedText(prefs))
 
         CleanupPrompts.select(prefs, "p1")
         CleanupPrompts.delete(prefs, "p1")
-        assertEquals(CleanupPrompts.SIMPLE, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
+        assertEquals(CleanupPrompts.SIMPLE, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT.key, null))
         assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.selectedText(prefs))
         assertTrue(CleanupPrompts.load(prefs).custom.isEmpty())
     }
 
     @Test fun `selectedText follows the stored choice and ignores a stale copy`() {
         val prefs = FakePrefs(
-            Prefs.SELECTED_CLEANUP_PROMPT to CleanupPrompts.DEV,
-            Prefs.POST_PROCESSING_PROMPT to PostProcessor.SIMPLE_PROMPT,
+            Prefs.SELECTED_CLEANUP_PROMPT.key to CleanupPrompts.DEV,
+            Prefs.POST_PROCESSING_PROMPT.key to PostProcessor.SIMPLE_PROMPT,
         )
         assertEquals(PostProcessor.DEV_PROMPT, CleanupPrompts.selectedText(prefs))
     }
@@ -125,21 +125,21 @@ class CleanupPromptsTest {
         CleanupPrompts.migratePrefs(prefs)
         val copied = SavedCleanupPrompt("copy", "Simple cleanup copy", PostProcessor.SIMPLE_PROMPT)
         CleanupPrompts.upsert(prefs, copied)
-        assertEquals("copy", prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
+        assertEquals("copy", prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT.key, null))
         assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.selectedText(prefs))
         assertEquals("Simple cleanup copy", CleanupPrompts.load(prefs).selectedName())
     }
 
     @Test fun `migratePrefs keeps an old custom prompt from the string keys`() {
         val prefs = FakePrefs(
-            Prefs.POST_PROCESSING_PROMPT to "Use short sentences.",
-            Prefs.CUSTOM_POST_PROCESSING_PROMPT to "Use short sentences.",
+            Prefs.POST_PROCESSING_PROMPT.key to "Use short sentences.",
+            Prefs.CUSTOM_POST_PROCESSING_PROMPT.key to "Use short sentences.",
         )
         CleanupPrompts.migratePrefs(prefs)
         val store = CleanupPrompts.load(prefs)
         assertEquals("Use short sentences.", store.selectedText())
         assertEquals("Custom", store.selectedName())
-        assertEquals("Use short sentences.", prefs.getString(Prefs.POST_PROCESSING_PROMPT, null))
+        assertEquals("Use short sentences.", prefs.getString(Prefs.POST_PROCESSING_PROMPT.key, null))
         // A second call does not add another copy.
         CleanupPrompts.migratePrefs(prefs)
         assertEquals(1, CleanupPrompts.load(prefs).custom.size)
@@ -152,7 +152,7 @@ class CleanupPromptsTest {
         CleanupPrompts.upsert(prefs, mail)
         CleanupPrompts.select(prefs, CleanupPrompts.DEV)
         CleanupPrompts.upsert(prefs, mail.copy(text = "Write as a short email."))
-        assertEquals(CleanupPrompts.DEV, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
+        assertEquals(CleanupPrompts.DEV, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT.key, null))
         assertEquals("Write as a short email.", CleanupPrompts.load(prefs).custom.single().text)
     }
 
@@ -180,10 +180,10 @@ class CleanupPromptsTest {
 
     @Test fun `migratePrefs does not overwrite saved prompts when the selection is missing`() {
         val saved = listOf(SavedCleanupPrompt("a", "Notes", "Keep names."))
-        val prefs = FakePrefs(Prefs.CUSTOM_CLEANUP_PROMPTS to CleanupPrompts.formatCustom(saved))
+        val prefs = FakePrefs(Prefs.CUSTOM_CLEANUP_PROMPTS.key to CleanupPrompts.formatCustom(saved))
         CleanupPrompts.migratePrefs(prefs)
         assertEquals(saved, CleanupPrompts.load(prefs).custom)
-        assertEquals(CleanupPrompts.SIMPLE, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null))
+        assertEquals(CleanupPrompts.SIMPLE, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT.key, null))
         assertFalse(prefs.contains(CleanupPrompts.UNREADABLE_BACKUP))
     }
 
@@ -198,17 +198,17 @@ class CleanupPromptsTest {
         assertFalse(CleanupPrompts.losesData(CleanupPrompts.formatCustom(listOf(SavedCleanupPrompt("a", "Notes", "Keep names.")))))
 
         val prefs = FakePrefs(
-            Prefs.SELECTED_CLEANUP_PROMPT to CleanupPrompts.SIMPLE,
-            Prefs.CUSTOM_CLEANUP_PROMPTS to broken,
+            Prefs.SELECTED_CLEANUP_PROMPT.key to CleanupPrompts.SIMPLE,
+            Prefs.CUSTOM_CLEANUP_PROMPTS.key to broken,
         )
         // Reading alone changes nothing.
         CleanupPrompts.migratePrefs(prefs)
         assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.selectedText(prefs))
-        assertEquals(broken, prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null))
+        assertEquals(broken, prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS.key, null))
         assertFalse(prefs.contains(CleanupPrompts.UNREADABLE_BACKUP))
 
         CleanupPrompts.select(prefs, CleanupPrompts.DEV)
-        assertEquals("[]", prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null))
+        assertEquals("[]", prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS.key, null))
         assertEquals(broken, prefs.getString(CleanupPrompts.UNREADABLE_BACKUP, null))
 
         // Only the first unreadable value is kept; a readable list never touches the backup.
@@ -222,13 +222,13 @@ class CleanupPromptsTest {
         val broken = """[{"id":"a","name":"Notes","text":"Keep names."}"""
         val backup = CleanupPrompts.formatCustom(saved)
         val prefs = FakePrefs(
-            Prefs.SELECTED_CLEANUP_PROMPT to "a",
-            Prefs.CUSTOM_CLEANUP_PROMPTS to broken,
+            Prefs.SELECTED_CLEANUP_PROMPT.key to "a",
+            Prefs.CUSTOM_CLEANUP_PROMPTS.key to broken,
             CleanupPrompts.UNREADABLE_BACKUP to backup,
         )
         assertEquals(saved, CleanupPrompts.load(prefs).custom)
         assertEquals("Keep names.", CleanupPrompts.selectedText(prefs))
-        assertEquals(broken, prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null))
+        assertEquals(broken, prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS.key, null))
         assertEquals(backup, prefs.getString(CleanupPrompts.UNREADABLE_BACKUP, null))
     }
 
@@ -250,24 +250,74 @@ class CleanupPromptsTest {
         assertTrue(store.custom.isEmpty())
     }
 
-    @Test fun `old preset versions become the current presets`() {
-        val oldDev = javaClass.classLoader!!.getResource("legacy_dev_prompt.txt")!!.readText()
-        assertEquals(PostProcessor.DEV_PROMPT, PostProcessor.migratePrompt(oldDev))
-        assertEquals(
-            PostProcessor.SIMPLE_PROMPT,
-            PostProcessor.migratePrompt("Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. Keep the original meaning. Return only the cleaned text.")
+    /**
+     * Earlier versions of the built-in Simple prompt. An install that picked Simple then stored
+     * exactly one of these texts, so each must stay byte for byte as it was: [PostProcessor.migratePrompt]
+     * knows them by their SHA-256. Built from their shared sentences; the joins add single spaces.
+     */
+    private val oldSimplePrompts: List<String> = run {
+        val opening = listOf(
+            "Clean up this speech-to-text transcript.",
+            "Fix punctuation, capitalization, and obvious speech-to-text errors.",
         )
-        assertEquals(
-            PostProcessor.SIMPLE_PROMPT,
-            PostProcessor.migratePrompt("Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. Keep the original meaning and the original language: never translate. Return only the cleaned text.")
-        )
-        assertEquals(PostProcessor.SIMPLE_PROMPT, PostProcessor.migratePrompt("Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. When the speaker corrects themselves (for example \"at five, no wait, six\" or \"Tuesday, I mean Wednesday\"), keep only the correction: \"at six\", \"Wednesday\". When the speaker lists three or more items, steps or options, put each on its own line: numbered (1., 2., 3.) when the order matters or the speaker counts them, otherwise bulleted with \"- \". Keep everything else as ordinary sentences. Keep the original meaning and the original language: never translate. Return only the cleaned text."))
-        assertEquals(PostProcessor.SIMPLE_PROMPT, PostProcessor.migratePrompt("Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. The recognizer's own punctuation is often wrong: a sentence that asks something ends with a question mark, even a casual or trailing question such as \"anything else I'm missing\". When the speaker corrects themselves (for example \"at five, no wait, six\" or \"Tuesday, I mean Wednesday\"), keep only the correction: \"at six\", \"Wednesday\". When the speaker lists three or more items, steps or options, put each on its own line: numbered (1., 2., 3.) when the order matters or the speaker counts them, otherwise bulleted with \"- \". A list that is part of a sentence or a question stays in it, separated by commas. Keep everything else as ordinary sentences. Keep the original meaning and the original language: never translate. Return only the cleaned text."))
-        assertTrue("restarts a phrase" in PostProcessor.SIMPLE_PROMPT)
-        assertTrue("question mark" in PostProcessor.SIMPLE_PROMPT)
-        assertTrue("corrects themselves" in PostProcessor.SIMPLE_PROMPT)
-        assertTrue("numbered" in PostProcessor.SIMPLE_PROMPT && "bulleted" in PostProcessor.SIMPLE_PROMPT)
-        assertEquals("my own prompt", PostProcessor.migratePrompt("my own prompt"))
-        assertNull(PostProcessor.migratePrompt(null))
+        val closing = "Return only the cleaned text."
+        val keepMeaning = "Keep the original meaning."
+        val keepLanguage = "Keep the original meaning and the original language: never translate."
+        val questions = "The recognizer's own punctuation is often wrong: a sentence that asks something ends " +
+            "with a question mark, even a casual or trailing question such as \"anything else I'm missing\"."
+        val corrections = "When the speaker corrects themselves (for example \"at five, no wait, six\" or " +
+            "\"Tuesday, I mean Wednesday\"), keep only the correction: \"at six\", \"Wednesday\"."
+        val lists = "When the speaker lists three or more items, steps or options, put each on its own line: " +
+            "numbered (1., 2., 3.) when the order matters or the speaker counts them, otherwise bulleted with \"- \"."
+        val inlineLists = "A list that is part of a sentence or a question stays in it, separated by commas."
+        val plainRest = "Keep everything else as ordinary sentences."
+        listOf(
+            // The original (1.3.0 and before).
+            opening + keepMeaning + closing,
+            // "Never translate" added.
+            opening + keepLanguage + closing,
+            // Self-corrections and lists.
+            opening + listOf(corrections, lists, plainRest, keepLanguage) + closing,
+            // The question-mark sentence and lists inside a sentence.
+            opening + listOf(questions, corrections, lists, inlineLists, plainRest, keepLanguage) + closing,
+        ).map { it.joinToString(" ") }
+    }
+
+    @Test fun `every old Simple text becomes the current Simple prompt`() {
+        assertEquals(4, oldSimplePrompts.size)
+        assertEquals(4, oldSimplePrompts.toSet().size)
+        for (old in oldSimplePrompts) {
+            assertNotEquals(PostProcessor.SIMPLE_PROMPT, old)
+            assertEquals(old.take(40), PostProcessor.SIMPLE_PROMPT, PostProcessor.migratePrompt(old))
+        }
+    }
+
+    @Test fun `both old Dev texts become the current Dev prompt`() {
+        for (file in listOf("legacy_dev_prompt.txt", "legacy_dev_prompt_rule0.txt")) {
+            val old = javaClass.classLoader!!.getResource(file)!!.readText()
+            assertNotEquals(PostProcessor.DEV_PROMPT, old)
+            assertEquals(file, PostProcessor.DEV_PROMPT, PostProcessor.migratePrompt(old))
+        }
+    }
+
+    @Test fun `a prompt of your own, the current presets and null pass through`() {
+        assertEquals("A prompt I wrote.", PostProcessor.migratePrompt("A prompt I wrote."))
+        // One character more than an old text is a prompt of your own.
+        val edited = oldSimplePrompts.first() + "!"
+        assertEquals(edited, PostProcessor.migratePrompt(edited))
+        assertEquals(PostProcessor.SIMPLE_PROMPT, PostProcessor.migratePrompt(PostProcessor.SIMPLE_PROMPT))
+        assertEquals(PostProcessor.DEV_PROMPT, PostProcessor.migratePrompt(PostProcessor.DEV_PROMPT))
+        assertEquals(null, PostProcessor.migratePrompt(null))
+        assertEquals("", PostProcessor.migratePrompt(""))
+    }
+
+    @Test fun `the current Simple prompt still covers what the old ones added`() {
+        for (phrase in listOf("restarts a phrase", "question mark", "corrects themselves", "numbered", "bulleted")) {
+            assertTrue(phrase, phrase in PostProcessor.SIMPLE_PROMPT)
+        }
+    }
+
+    @Test fun `the Dev subtitle names what the Dev prompt is for`() {
+        assertEquals("For coding: technical names, symbols and commands", CleanupPrompts.DEV_SUBTITLE)
     }
 }

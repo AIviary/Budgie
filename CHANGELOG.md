@@ -2,6 +2,97 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## 1.13.0 – 2026-12-22
+
+### Added
+- TalkBack users can translate and skip cleanup: the button's actions menu offers "Dictate and translate into …" for each language on the arc and, when cleanup is Always, "Dictate without AI cleanup".
+
+### Changed
+- Text dictated into a password field is never typed elsewhere or put on the clipboard, also when you move to another field or app before it is ready. A focused password field anywhere stops the insert.
+- When the text can't be typed directly, it only goes to the field where the dictation started. Other apps' fields and other fields of the same app are no longer tried; the text is copied instead.
+- A custom paste action is used only when it is labelled exactly "Paste", never "Paste and send" or similar.
+- Android 11 and 12: with "Only while typing in a text field", the button no longer freezes while the app in front is busy.
+- The text-insertion and typing-detection code was rewritten from a written description, with new tests.
+- **New Dev cleanup prompt**: the built-in Dev prompt is new, with worked examples for technical names, spoken symbols, questions, explicit shell commands and a dictation that isn't English. It no longer lists the original author's project names: put your own names under Vocabulary. Anyone with Dev selected gets the new text at once, and an old Dev or Simple text kept from before saved prompts existed moves to the current one. A prompt you saved with "Copy to your prompts" stays as it is; a translation now drops the old Dev text's "keep the language" rule from such a copy, so it translates.
+- A chat-completions reply that was cut off by the token limit or blocked by a content filter is now an error ("cut off" or "Blocked by the provider's content filter") instead of being inserted as if complete. An error that OpenRouter reports inside a reply is shown too.
+- A custom server address with a user name and password (`https://user:pw@host`) is refused with an explanation; an address saved that way before keeps only the address at the next start. An address that isn't a valid URL is refused with "Not a valid address" instead of being saved silently.
+- Changing the custom server address to another host asks whether to remove the saved custom API key, so the key isn't sent to a new server without asking. Back keeps everything as it was.
+- A transcription or cleanup provider stored by a newer version (for example after a restore) shows "Not set" and sends nothing, instead of switching to OpenAI.
+- The model picker says what is missing (a provider, an OpenAI key, a server address, an https address) instead of trying to load a list it can't, and its errors read like the button's ("API key rejected", "No connection"). OpenAI models that only work with the Responses API (`-pro`, `deep-research`, `codex`) are no longer offered for cleanup.
+- A reply that can't be read now says "Unexpected response from the server" instead of the parser's message.
+- Requests to Anthropic and Google Gemini no longer follow a redirect, so their API key headers can't follow one to another server; a redirect is reported as an error (`HTTP 307`).
+- A reply that makes reading fail in any way now ends the dictation with "Unexpected response from the server" at once, instead of leaving the button waiting.
+- A Claude cleanup that is repeated without its tuning is no longer stopped early: the button waits for the first request's deadline plus the repeat's doubled one.
+- An API key typed in the setup assistant shows as dots again.
+- A local transcription error without a message or class name says "unknown error".
+- The cloud request, API key and error message code was rewritten from a written description, with new tests.
+- Transcribe while you speak: a short phrase followed by a long silence no longer makes a long recording grow in memory. A phrase shorter than 3 s that is still waiting for more speech after 5 s of silence is now transcribed on its own; a pause under 5 s behaves as before.
+- Transcribe while you speak: a failure in the live parts can no longer close the app. A failed part is noticed during the recording, no further parts are decoded, and the whole recording is transcribed after the stop as before.
+- Trimming silence and the live parts share one voice detector with one pause length (0.6 s; trimming used 0.5 s). A detector that fails to load is not tried again on every dictation, only after "Trim silence" is switched. A trim that fails leaves the recording untrimmed instead of ending the dictation with "Something went wrong".
+- A transcription thread that can't be started (out of memory) now ends the dictation with a message instead of closing the app.
+- The recording, live transcription and silence-trimming code was rewritten from a written description, with new tests.
+- Model downloads continue after a dropped connection instead of starting again: Budgie retries by itself a few times, and a download that still fails, or that Android stopped, keeps what it fetched. The row shows the error with "Tap to continue.", or "Paused at N%. Tap to continue." after Budgie restarts, and a tap continues from there; the files it kept are checked again first. A damaged file no longer throws away the files already downloaded and checked. An unfinished download is kept so it can continue; Budgie deletes it once 7 days have passed since the last attempt (checked when Budgie starts or its settings open), or when you delete it from the row with the bin icon.
+- Download errors say what went wrong and what to do ("No connection. Tap to continue.", "Not enough storage: 120 MB needed, 80 MB free.", "The download was damaged. Try again.", "Android's daily time for downloads is used up."), instead of the technical message.
+- A download checks the free space before it starts, so it no longer starts only to fail when the phone fills up. The space other downloads still need counts too, so two large downloads can't both start and fill the phone.
+- The setup assistant shows download errors and has a button to cancel a download.
+- A download that Android refuses to start no longer leaves that model picked.
+- A tap on a model that is downloading now picks it on the main screen too, as the setup assistant already did: it is selected when the download finishes.
+- Deleting a model is instant and safe during a dictation: the model is moved out of the way first, so a dictation never loads half of it.
+- Stopping a dictation while its cleanup starts now always keeps the transcript for a retry.
+- Vocabulary: a heard spelling no longer replaces part of a word that goes on with a vowel sign (Hindi, Bengali, Tamil, Thai) or a decomposed accent, and spellings with the Turkish İ match in any case.
+- Vocabulary: a word of up to three capital letters, such as "US", "IT" or "AM", no longer replaces every "us", "it" or "am" by itself; it is matched through the heard spellings you list (`US = u s`). Longer terms in capitals and terms like iPhone or GPT4 are fixed on their own as before.
+- Vocabulary: a heard spelling right after a letter or digit outside the Basic Multilingual Plane (such as Adlam or rarer CJK ideographs) no longer replaces part of that word.
+- `make install` no longer has a default phone: set `PHONE_HOST` in `.env` (see `.env.example`) or on the command line.
+- The code inherited from Phone Whisper and its fork has been rewritten; Budgie's credits to both stay. The About row now reads "started from Phone Whisper and evilknivel's fork", and CI checks that no inherited line comes back.
+- The model download, install and loading code was rewritten from a written description, with new tests.
+- Changing the model, threads, CPU cores or language in the settings no longer loads a model that isn't loaded; it loads at the next dictation. A loaded model is reloaded only when the change affects it (a language change reloads only a Whisper model). Switching to offline with "Load the model at the first dictation" on no longer loads the model at once. Turning "Load the model at the first dictation" off loads the model at once in offline mode.
+- A restore from backup skips a setting whose stored type doesn't match (a damaged backup) instead of writing it, so it can't make the app crash at every start.
+- The Quick Settings tile always opens the settings at their main screen, also while a model download notification is showing.
+- The text of a built-in cleanup prompt, and the model picker's list, fit their dialogs in landscape and split screen.
+- Local transcription never runs more threads than the phone has cores, even if a backup or an older version stored more.
+- The note under AI cleanup now describes the mode that is chosen.
+- Keep running, Samsung: the step names One UI 6.1's "Never auto sleeping apps", opens Android's battery screen when Device care's screen is missing, and a note explains how to "Keep open" Budgie in the recent apps.
+- The language chips on the arc always fit on the screen, also when the button sits in a corner or the screen is small; with many languages the arc grows instead of running off the edge.
+- Holding the button and moving it slightly no longer opens the settings and drops the recording: only letting go on a chip counts, and nothing is picked near the button.
+- The arc closes when the recording stops by itself (time limit, microphone taken away) or when the phone turns; the recording goes on after a turn.
+- TalkBack reads the language names on the arc ("Spanish", not "ES").
+- The arc, the Translation screen and the main screen list only the languages Budgie can translate into: your own language is left out, and without a cleanup provider only English, which a multilingual Whisper model translates.
+- Vibrations now also work on Android 11 and 12 with touch vibration turned off, as they already did on 13 and newer.
+- If Android refuses to show the button, Budgie tries again by itself and tells you when it keeps failing, instead of leaving no button until the service is restarted.
+- TalkBack reads the button as a button, offers only the actions its current state has, and reads the name of the arc chip under your thumb.
+- In right-to-left languages the button may move once to its stored edge, as the button is now always placed in screen coordinates.
+- Tapping the button plays no system click sound, which a recording started by the tap could pick up, and TalkBack's long click on it vibrates once, with Budgie's own pattern.
+- The button, its ring, messages and arc, and the Translation screen were rewritten from a written description, with new tests.
+- A pick of English without a cleanup provider is never dropped without a word: if the recording ends before Budgie has checked for a Whisper model, a message says why it wasn't translated.
+- Keep running, OPPO, OnePlus and realme: the general permissions screen no longer opens; app info opens instead, and the step says auto launch is under Battery usage there. The label names OxygenOS and realme UI.
+- Keep running, vivo and OPPO: the battery step no longer shows "Done" from Android's battery setting, which doesn't reflect the maker's own toggle.
+- Keep running: a step that is done still shows what to do ("Done · …"), so it can be checked again after a system update.
+- Keep running: Honor phones made by Huawei open Huawei's screens. The phone maker is matched by whole words, so a name that only contains a maker's name no longer counts.
+- Keep running: screens from systems older than Android 11 are no longer tried. Other phones get the Android 14 and 15 wording ("App battery usage"), and the closing note says what to do when a screen without the setting opens.
+- Opening the accessibility settings or app info no longer closes the app when the system refuses to open the screen; a message says so instead.
+- Keep running: a maker's screen that fails to open in an unexpected way no longer closes the app; the next screen is tried instead.
+- The Keep running code was rewritten from a written description, with new tests.
+- "Button & insertion": the screen's summary and the Insertion note say what the screen holds and how text gets into the field. The Vibrate text switches to its Battery Saver explanation as soon as Battery Saver turns on or off.
+- TalkBack reads a switch row, and a row in the cleanup prompt list, as one item with its state.
+- The accessibility disclosure is reworded: it also says that typing detection runs before you tap, and that AI cleanup and translation send the text, not the recording, to your provider.
+- The Dev prompt's subtitle reads "For coding: technical names, symbols and commands".
+- The retry button shows the Material "refresh" symbol.
+- The settings screens and stored settings code were rewritten from a written description, with new tests. Stored settings keep their names and values, and upgrades read the older ones as before.
+- **Shorter setup assistant**: six steps (welcome, microphone, offline or online, model or provider and key, accessibility service, a last page). AI cleanup and Keep running are optional pages opened from the last page, which lists what is still to do and says what happens to held dictations in the chosen cleanup mode.
+- **Next steps on the main screen**: under the status card, one row per missing item (microphone, accessibility service, model, provider or key); a tap opens the right screen or scrolls to the right setting. A model download shows as a step only while it runs. The microphone, accessibility service and Keep running rows are together under "Phone settings".
+- Opening the assistant's AI cleanup page no longer changes the cleanup provider. The cleanup mode and provider you pick there, and a proposed provider, are saved only when you tap Done and the page lets you go on (Always needs a working key); Back keeps the old ones.
+- The "Allow restricted settings" row shows only on Android 13 and later, and only while the service isn't running.
+- The Quick Settings tile, the update notice and the download notification no longer end, cover or duplicate a setup assistant that is still running on first use (two quick taps open one assistant): the tile and the download notification reopen it at the first step that isn't done yet, the notice at its accessibility step.
+- Tapping the download notification opens the main screen, as the tile does, instead of stacking another one on top: other settings screens that are open close, and during setup the assistant reopens at the first step that isn't done yet.
+- The assistant says when the accessibility service is on but not running, and right after you come back from the accessibility settings both screens say "Starting" instead of "Not running". Coming back to a screen that already said "Not running" no longer shows "Starting" again first, so the rows don't move under your finger.
+- Dismissing the microphone prompt once no longer opens app info; that happens only after Android has blocked the request.
+- Back in the assistant keeps an API key you typed but haven't saved yet, until you leave the assistant. Keys are still never saved with the screen.
+- Unchecking "I agree" in the assistant withdraws your agreement to the accessibility disclosure.
+- TalkBack reads the assistant's options and the model rows as radio buttons with their state, and the rows that open or do something on the main screen and in the assistant as buttons.
+- A model delete that is still running when the screen rotates keeps its row locked, and the screen refreshes when it ends. A delete that fails keeps the model selected.
+- The main screen's status card has a colored badge, a title and a line in the colors of its state; the assistant's Back is a text button on a tinted bar; the main screen's rows have icons; the Translation row shows no subtitle while it has nothing to say.
+- The main screen and setup assistant code was rewritten from a written description, with new tests.
+
 ## 1.12.1 – 2026-12-21
 
 ### Added

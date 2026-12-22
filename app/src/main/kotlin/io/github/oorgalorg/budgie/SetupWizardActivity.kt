@@ -1,606 +1,643 @@
 package io.github.oorgalorg.budgie
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
-import android.text.InputType
-import android.view.Gravity
+import android.text.InputType.TYPE_CLASS_TEXT
+import android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+import android.text.InputType.TYPE_TEXT_VARIATION_URI
 import android.view.View
-import android.view.WindowManager
-import android.view.inputmethod.EditorInfo
-import android.widget.FrameLayout
+import android.view.ViewGroup
+import android.view.WindowManager.LayoutParams.FLAG_SECURE
+import android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.Space
 import android.widget.TextView
-import androidx.activity.OnBackPressedCallback
-import androidx.core.app.ActivityCompat
+import androidx.appcompat.app.AlertDialog
+import androidx.activity.addCallback
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
-import io.github.oorgalorg.budgie.Prefs.cleanupMode
-import io.github.oorgalorg.budgie.Prefs.modelName
-import io.github.oorgalorg.budgie.Prefs.useLocal
+import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
+import io.github.oorgalorg.budgie.Prefs.cleanupMode
 import java.util.Locale
 
-internal enum class SetupStep { WELCOME, MICROPHONE, MODE, LOCAL_MODEL, CLOUD, CLEANUP, ACCESSIBILITY, BACKGROUND, DONE }
-
-internal fun parseSetupStep(name: String?): SetupStep =
-    SetupStep.entries.firstOrNull { it.name == name } ?: SetupStep.WELCOME
-
-internal fun visibleSetupSteps(useLocal: Boolean): List<SetupStep> = SetupStep.entries.filter {
-    when (it) {
-        SetupStep.LOCAL_MODEL -> useLocal
-        SetupStep.CLOUD -> !useLocal
-        else -> true
-    }
-}
-
-internal fun resolveSetupStep(current: SetupStep, useLocal: Boolean): SetupStep = when {
-    current == SetupStep.LOCAL_MODEL && !useLocal -> SetupStep.CLOUD
-    current == SetupStep.CLOUD && useLocal -> SetupStep.LOCAL_MODEL
-    else -> current
-}
-
-internal fun nextSetupStep(current: SetupStep, useLocal: Boolean): SetupStep? {
-    val steps = visibleSetupSteps(useLocal)
-    return steps.getOrNull(steps.indexOf(resolveSetupStep(current, useLocal)) + 1)
-}
-
-internal fun previousSetupStep(current: SetupStep, useLocal: Boolean): SetupStep? {
-    val steps = visibleSetupSteps(useLocal)
-    return steps.getOrNull(steps.indexOf(resolveSetupStep(current, useLocal)) - 1)
-}
-
-internal fun setupStepNumber(current: SetupStep, useLocal: Boolean): Int {
-    val steps = visibleSetupSteps(useLocal)
-    return steps.indexOf(resolveSetupStep(current, useLocal)) + 1
-}
-
 /**
- * The model the assistant marks "(recommended)": the small English model on a phone set to
- * English, else the multilingual Parakeet. A test checks that the catalog has both names.
+ * The first-run setup assistant: six steps, then AI cleanup and Keep running as optional pages
+ * reached from the last one (docs/specs/07-main-screen-and-setup.md, D1 (b)).
  */
-internal fun recommendedModelName(language: String): String =
-    if (language == "en") "Parakeet 110M" else "Parakeet 0.6B"
+class SetupWizardActivity :
+    StatusScreen() {
 
-/** The sizes of the smallest and the largest model the assistant offers, as "min–max" in MB. */
-internal fun downloadSizeRangeMb(): String {
-    val sizes = MODEL_CATALOG.filter { !it.legacy }.map { it.sizeMb }
-    return "${sizes.min()}–${sizes.max()}"
-}
+    override val modelRows = ModelRowBinder(this, RowStyle.SETUP)
 
-/**
- * Holds a typed cleanup key across a setup-wizard rebuild.
- * A cleanup-mode change calls [capture], then rebuilds, then [restoredKey].
- * A provider change calls [discard], so the typed key does not move to the new provider.
- * Leaving the cleanup step also discards the draft.
- * [capture] with a null field leaves that draft as it is, so Never keeps a typed key.
- */
-internal class SetupWizardKeyDraft {
-    var key: String? = null
-        private set
-    var address: String? = null
-        private set
-    var restore: Boolean = false
-        private set
+    /** Typed keys and the typed address, per provider, for as long as the assistant lives. */
+    private val drafts = KeyDrafts()
 
-    fun capture(keyText: String?, addressText: String?) {
-        keyText?.let { key = it }
-        addressText?.let { address = it }
-        restore = true
-    }
-
-    fun discard() {
-        key = null
-        address = null
-        restore = false
-    }
-
-    fun leaveStep(step: SetupStep) {
-        if (step != SetupStep.CLEANUP) discard()
-    }
-
-    fun restoredKey(): String = if (restore) key.orEmpty() else ""
-
-    fun restoredAddress(): String = if (restore) address.orEmpty() else ""
-}
-
-/**
- * First-run setup: explains the app, then walks through the microphone permission, offline or
- * online transcription, a model or a provider with its key, AI cleanup, the accessibility
- * service (with the disclosure Google Play requires), and the phone maker's settings that keep it
- * running. Every choice is written to the same prefs
- * the settings screens use, so the assistant can be run again at any time.
- */
-class SetupWizardActivity : SettingsScreen() {
-
+    /** The page on screen. */
     private var step = SetupStep.WELCOME
-    /** Where the progress bar stood on the previous step, so it can move from there. */
-    private var shownProgress = 0
 
-    private val useLocal get() = prefs().useLocal()
-
-    /** Download progress arrives once per percent; only the model step shows it. */
-    private val downloadListener: (Model, DownloadState) -> Unit = { _, _ ->
-        runOnUiThread { if (step == SetupStep.LOCAL_MODEL) refresh() }
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        step = resolveSetupStep(parseSetupStep(savedInstanceState?.getString("step")), useLocal)
-        restoredAddress = savedInstanceState?.getString("address")
-        restoredAgree = savedInstanceState?.takeIf { it.containsKey("agree") }?.getBoolean("agree")
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                val previous = previousStep()
-                if (previous == null) finish() else show(previous)
-            }
-        })
-        show(step)
-        // Only for the step that was on screen; a later visit shows the stored values.
-        restoredAddress = null
-        restoredAgree = null
-    }
+    /** Where the progress bar stood on the page before, so the next one moves on from there. */
+    private var barPosition = 0
 
     /**
-     * What was typed on the step when the screen was recreated (rotation, dark mode): the server
-     * address and "I agree". Never the API key, which must not be written to saved state.
+     * The key fields of the page on screen and the provider they were built for; null on a page
+     * without them. [stored]: a save stored what they hold since the page was built, so leaving
+     * drops it from the drafts.
      */
-    private var restoredAddress: String? = null
-    private var restoredAgree: Boolean? = null
-    private var agreeBox: MaterialCheckBox? = null
+    private class PageFields(val provider: CloudProvider?, val key: EditText, val address: EditText?, var stored: Boolean = false)
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putString("step", step.name)
-        // Null unless the step on screen has the field: show clears it for each page.
-        addressInput?.text?.toString()?.let { outState.putString("address", it) }
-        if (step == SetupStep.ACCESSIBILITY) agreeBox?.let { outState.putBoolean("agree", it.isChecked) }
+    private var fields: PageFields? = null
+
+    /**
+     * The cleanup page's choices, held there until Done accepts them; null: not changed on the
+     * page. Back leaves the stored mode and provider as they were.
+     */
+    private var pickedMode: String? = null
+    private var pickedProvider: CloudProvider? = null
+
+    /** The address field's text from before a recreate; only the page that had the field takes it. */
+    private var restoredAddress: String? = null
+
+    /** The answer to the custom key question, for the Next that asked it. */
+    private var keyAnswer: Boolean? = null
+
+    /** The custom key question on screen, if any: a second Next doesn't ask it twice. */
+    private var keyQuestion: AlertDialog? = null
+
+    override fun buildScreen(savedInstanceState: Bundle?) {
+        restoredAddress = savedInstanceState?.getString(STATE_ADDRESS)
+        pickedMode = savedInstanceState?.getString(STATE_PICKED_MODE)
+        pickedProvider = CloudProvider.fromPrefValue(savedInstanceState?.getString(STATE_PICKED_PROVIDER))
+        val named = savedInstanceState?.getString(STATE_STEP) ?: intent.getStringExtra(EXTRA_STEP)
+        val first = resolveSetupStep(parseSetupStep(named), useLocal())
+        val number = setupStepNumber(first, useLocal())
+        // A fresh start moves the bar onto its step; a recreated page shows it where it was. The
+        // optional pages are reached from the last step, so Back from one moves on from there.
+        barPosition = when {
+            number == null -> setupSteps(useLocal()).size
+            savedInstanceState == null -> number - 1
+            else -> number
+        }
+        onBackPressedDispatcher.addCallback(this) { back() }
+        // On every creation, a rotation too: a prune cut short would leave paused rows unshown.
+        modelRows.pruneThenRefresh()
+        openStep(first)
     }
 
+    // --- Lifecycle ---
+
     override fun onResume() {
-        ModelDownloader.addListener(downloadListener)
-        // Coming back from the accessibility settings: show whether the service now runs.
-        WhisperAccessibilityService.onRunningChanged = { refresh() }
-        val resolved = resolveSetupStep(step, useLocal)
-        if (resolved != step) show(resolved)
+        // The mode may have changed on the main screen meanwhile.
+        val fitting = resolveSetupStep(step, useLocal())
+        if (fitting != step) openStep(fitting)
+        // The base class attaches the rows and the service, then refreshes.
         super.onResume()
     }
 
-    override fun onPause() {
-        ModelDownloader.removeListener(downloadListener)
-        WhisperAccessibilityService.onRunningChanged = null
-        super.onPause()
+    /**
+     * The step, the address field's text and the cleanup page's choices (the base class adds the
+     * microphone memory); never a typed key.
+     */
+    override fun onSaveInstanceState(state: Bundle) {
+        super.onSaveInstanceState(state)
+        state.putString(STATE_STEP, step.name)
+        fields?.address?.let { state.putString(STATE_ADDRESS, it.text.toString()) }
+        pickedMode?.let { state.putString(STATE_PICKED_MODE, it) }
+        pickedProvider?.let { state.putString(STATE_PICKED_PROVIDER, it.prefValue) }
     }
 
-    override fun onRequestPermissionsResult(c: Int, p: Array<String>, r: IntArray) {
-        super.onRequestPermissionsResult(c, p, r); refresh()
-        // After two denials Android answers "denied" without a prompt, and the row would do nothing:
-        // app info is where the permission can still be given.
-        val mic = p.indexOf(Manifest.permission.RECORD_AUDIO)
-        if (c == 1 && mic >= 0 && r.getOrNull(mic) == PackageManager.PERMISSION_DENIED &&
-            !ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.RECORD_AUDIO)
-        ) {
-            toast("Allow the microphone under Permissions")
-            AccessibilityDisclosure.openAppInfo(this)
-        }
+    private fun useLocal(): Boolean = prefs()[Prefs.USE_LOCAL]
+
+    // --- Moving between pages ---
+
+    /** A page: its title, the label of its Next button, and what fills it. */
+    private class Page(val title: String, val nextLabel: String, val fill: (LinearLayout) -> Unit)
+
+    private fun pageFor(target: SetupStep): Page = when (target) {
+        SetupStep.WELCOME -> Page("Welcome", "Start setup", ::welcomePage)
+        SetupStep.MICROPHONE -> Page("Microphone", NEXT, ::microphonePage)
+        SetupStep.MODE -> Page("Offline or online?", NEXT, ::modePage)
+        SetupStep.LOCAL_MODEL -> Page("Choose a model", NEXT, ::modelPage)
+        SetupStep.CLOUD -> Page("Cloud provider", NEXT, ::cloudPage)
+        SetupStep.ACCESSIBILITY -> Page("Insert text into apps", NEXT, ::accessibilityPage)
+        SetupStep.DONE -> Page(doneTitle(toDoTitles()), "Finish", ::donePage)
+        SetupStep.CLEANUP -> Page("AI cleanup", "Done", ::cleanupPage)
+        SetupStep.BACKGROUND -> Page("Keep running", "Done", ::keepRunningPage)
     }
 
-    // --- Navigation ---
-
-    /** Local mode skips the cloud step and vice versa. */
-    private fun visibleSteps() = visibleSetupSteps(useLocal)
-
-    private fun nextStep() = nextSetupStep(step, useLocal)
-    private fun previousStep() = previousSetupStep(step, useLocal)
-
-    private fun show(newStep: SetupStep) {
-        step = resolveSetupStep(newStep, useLocal)
-        // The page about to be built sets its own fields; the previous page's are gone.
-        keyInput = null
-        addressInput = null
-        cleanupDraft.leaveStep(step)
-        // API keys are typed on the cloud and cleanup steps: keep them out of screenshots.
-        if (step == SetupStep.CLOUD || step == SetupStep.CLEANUP) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        when (step) {
-            SetupStep.WELCOME -> welcome()
-            SetupStep.MICROPHONE -> microphone()
-            SetupStep.MODE -> mode()
-            SetupStep.LOCAL_MODEL -> localModel()
-            SetupStep.CLOUD -> cloud()
-            SetupStep.CLEANUP -> cleanup()
-            SetupStep.ACCESSIBILITY -> accessibility()
-            SetupStep.BACKGROUND -> background()
-            SetupStep.DONE -> done()
+    /**
+     * Shows [target]. What the page on screen had typed goes into the drafts first. [keepPosition]
+     * rebuilds the same page where it was, after a choice that changes its fields.
+     */
+    private fun openStep(target: SetupStep, keepPosition: Boolean = false) {
+        keepDrafts()
+        fields = null
+        keyAnswer = null
+        // Choices not accepted by Done are dropped with the cleanup page; its rebuilds keep them.
+        if (target != SetupStep.CLEANUP) {
+            pickedMode = null
+            pickedProvider = null
         }
+        step = target
+        // Key fields: kept out of screenshots and the recent apps' previews.
+        if (securesWindow(target)) window.addFlags(FLAG_SECURE) else window.clearFlags(FLAG_SECURE)
+        val page = pageFor(target)
+        setScreen(page.title, bottomBar(target, page.nextLabel), keepPosition) {
+            stepHeader(this, target)
+            page.fill(this)
+        }
+        // Only the page that was on screen before a recreate gets its address back.
+        restoredAddress = null
         refresh()
-        // A new page shows its choices as they are, without the radio buttons' check animation.
-        window.decorView.jumpDrawablesToCurrentState()
-        shownStep = step
+        val root = findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+        // A new page is announced by its title; a rebuilt one isn't announced again.
+        if (!keepPosition) ViewCompat.setAccessibilityPaneTitle(root, page.title)
+        // Checked options show checked at once, without the check animation.
+        root.jumpDrawablesToCurrentState()
     }
 
-    /** The step on screen; a choice on a page shows the same step again, scrolled where it was. */
-    private var shownStep: SetupStep? = null
+    private fun back() {
+        val earlier = previousSetupStep(step, useLocal())
+        // Back on the welcome page leaves without setup_done: the next launch starts the assistant again.
+        if (earlier == null) finish() else openStep(earlier)
+    }
 
-    private fun finishSetup() {
-        prefs().edit { putBoolean(Prefs.SETUP_DONE, true) }
+    private fun next() {
+        val stays = when (step) {
+            SetupStep.LOCAL_MODEL -> !catalogModelChosen().also { chosen ->
+                if (!chosen) toast("Download a model first, or go back and choose online")
+            }
+            SetupStep.CLOUD -> saveCloud(shownProvider(CloudTask.TRANSCRIPTION), quiet = false) != CloudSave.SAVED
+            SetupStep.CLEANUP -> !leaveCleanup()
+            else -> false
+        }
+        if (stays) {
+            // Something was stored all the same: the page shows it as stored, under "Key saved…".
+            if (fields?.stored == true) openStep(step, keepPosition = true)
+            return
+        }
+        val following = nextSetupStep(step, useLocal())
+        if (following == null) complete() else openStep(following)
+    }
+
+    /** Finish and Skip: the only ways out that mark setup done. */
+    private fun complete() {
+        prefs().edit { put(Prefs.SETUP_DONE, true) }
         finish()
     }
 
-    /** Progress at the top, the step's content, and Back / Next in a bar at the bottom. */
-    private fun page(title: String, nextLabel: String = "Next", onNext: () -> Boolean = { true }, content: LinearLayout.() -> Unit) {
-        val steps = visibleSteps()
-        val number = setupStepNumber(step, useLocal)
-        val buttons = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(24), dp(12), dp(24), dp(16))
-            if (previousStep() != null) {
-                addView(MaterialButton(this@SetupWizardActivity, null, MR.attr.materialButtonOutlinedStyle).apply {
-                    text = getString(R.string.back)
-                    setOnClickListener { previousStep()?.let { show(it) } }
-                })
-            }
-            addView(View(this@SetupWizardActivity), LinearLayout.LayoutParams(0, 0, 1f))
-            addView(MaterialButton(this@SetupWizardActivity).apply {
-                text = nextLabel
-                setOnClickListener {
-                    if (!onNext()) return@setOnClickListener
-                    val next = nextStep()
-                    if (next == null) finishSetup() else show(next)
-                }
-            })
+    private fun bottomBar(target: SetupStep, nextLabel: String): View {
+        val bar = LinearLayout(this).apply {
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(12))
+            setBackgroundColor(attrColor(MR.attr.colorSurfaceContainer))
         }
-        setScreen(title, bottomBar = buttons, keepPosition = step == shownStep) {
-            addView(LinearProgressIndicator(this@SetupWizardActivity).apply {
-                max = steps.size
-                progress = shownProgress.coerceIn(0, steps.size)
-                post { setProgressCompat(number, true) }
-                // The note below says the same in words; TalkBack would read it twice.
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { setMargins(dp(32), dp(4), dp(32), dp(4)) })
-            addView(note("Step $number of ${steps.size}"))
-            content()
+        if (target != SetupStep.WELCOME) {
+            val backButton = MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle)
+            backButton.setText(R.string.back)
+            backButton.setOnClickListener { back() }
+            bar.addView(backButton)
         }
-        shownProgress = number
+        bar.addView(Space(this), LinearLayout.LayoutParams(0, 0, 1f))
+        val forward = MaterialButton(this)
+        forward.text = nextLabel
+        forward.setOnClickListener { next() }
+        bar.addView(forward)
+        return bar
     }
 
-    private fun text(body: String) = TextView(this).apply {
-        text = body
-        setTextAppearance(MR.style.TextAppearance_Material3_BodyLarge)
-        setTextColor(attrColor(MR.attr.colorOnSurface))
-        setPadding(dp(32), dp(8), dp(32), dp(8))
-        setLineSpacing(0f, 1.15f)
-    }
-
-    /** The app icon, large, at the top of the first and last step. */
-    private fun budgie() = FrameLayout(this).apply {
-        addView(ImageView(this@SetupWizardActivity).apply {
-            setImageResource(R.drawable.ic_launcher_foreground)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(getColor(R.color.budgie_navy))
-            }
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, FrameLayout.LayoutParams(dp(120), dp(120), Gravity.CENTER))
-        setPadding(0, dp(16), 0, dp(16))
-    }
-
-    /** A radio option row; [selected] is re-read on every refresh. */
-    private fun option(title: String, subtitle: String, selected: () -> Boolean, onSelect: () -> Unit): LinearLayout {
-        val radio = MaterialRadioButton(this).apply {
-            isClickable = false
+    /** "Step n of m" under a progress bar that moves on from the step before; "Optional" on the extra pages. */
+    private fun stepHeader(page: LinearLayout, target: SetupStep) {
+        val number = setupStepNumber(target, useLocal())
+        if (number == null) {
+            page.addView(note("Optional"))
+            return
         }
-        onRefresh { radio.isChecked = selected() }
-        return settingsRow(title, subtitle, radio) { onSelect(); refresh() }
-    }
-
-    // --- Steps ---
-
-    private fun welcome() = page("Welcome", nextLabel = "Start setup") {
-        addView(budgie())
-        addView(text(
-            "Budgie lets you dictate into almost any app, without changing your keyboard.\n\n" +
-                "• A small button appears while you type in a text field.\n" +
-                "• Tap it, speak, tap again: your words appear in the text field.\n" +
-                "• Hold it instead to have AI clean up punctuation and grammar.\n\n" +
-                "This assistant sets up the microphone, where your speech is turned into text, " +
-                "optional AI cleanup, the permission to insert text, and your phone's settings that keep " +
-                "Budgie running. It takes about two minutes."
-        ))
-        addView(settingsRow("Skip setup", "Set everything up yourself in the settings", icon = R.drawable.ic_sym_tune) { finishSetup() })
-    }
-
-    private fun microphone() = page("Microphone") {
-        addView(text("Budgie records only while you dictate: from your tap until your second tap."))
-        val status = settingsRow("Allow microphone", "", icon = R.drawable.ic_sym_mic) {
-            ActivityCompat.requestPermissions(this@SetupWizardActivity, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+        val total = setupSteps(useLocal()).size
+        val progress = LinearProgressIndicator(this).also {
+            it.max = total
+            it.progress = barPosition.coerceIn(0, total)
+            // "Step n of m" says the same in words; TalkBack read both.
+            it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        val sub = status.subtitle()
+        page.addView(progress, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { setMargins(dp(32), dp(8), dp(32), 0) })
+        page.addView(note("Step $number of $total"))
+        barPosition = number
+        progress.post { progress.setProgressCompat(number, true) }
+    }
+
+    // --- Page parts ---
+
+    private fun body(words: String): TextView = TextView(this).also {
+        it.setTextAppearance(MR.style.TextAppearance_Material3_BodyLarge)
+        it.setTextColor(attrColor(MR.attr.colorOnSurface))
+        it.setPadding(dp(32), dp(8), dp(32), dp(8))
+        it.setLineSpacing(0f, 1.15f)
+        it.text = words
+    }
+
+    /** The app icon, large, in a circle. */
+    private fun appIcon(): View {
+        val icon = ImageView(this)
+        icon.setImageResource(R.drawable.ic_launcher_foreground)
+        // A fixed color, not a theme one: the navy circle is part of the icon's artwork.
+        icon.background = rounded(ContextCompat.getColor(this, R.color.budgie_navy), 60)
+        icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        icon.layoutParams = LinearLayout.LayoutParams(dp(120), dp(120)).apply {
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            setMargins(0, dp(16), 0, dp(8))
+        }
+        return icon
+    }
+
+    /**
+     * An option: a row with a radio that takes no touches. The row reports itself as a radio button
+     * with its state on every refresh, so TalkBack reads it in one stop. [pick] refreshes the page
+     * (most picks rebuild it, which refreshes).
+     */
+    private fun option(title: String, subtitle: String, checked: () -> Boolean, pick: () -> Unit): LinearLayout {
+        val dot = MaterialRadioButton(this).also {
+            it.isClickable = false
+            it.isFocusable = false
+        }
+        val row = settingsRow(title, subtitle, dot) { pick() }
         onRefresh {
-            sub.visibility = View.VISIBLE
-            sub.text = if (hasPerm(Manifest.permission.RECORD_AUDIO)) "Allowed" else "Tap to allow"
-        }
-        addView(status)
-    }
-
-    private fun mode() = page("Offline or online?") {
-        addView(text("Where should your speech be turned into text?"))
-        addView(option(
-            "Offline, on this phone",
-            "Private and free. Needs a one-time download of ${downloadSizeRangeMb()} MB. Very good for English and other European languages.",
-            selected = { useLocal },
-        ) { setLocal(true) })
-        addView(option(
-            "Online, with a cloud provider",
-            "Highest accuracy for many languages and no download. Needs an API key (OpenAI, OpenRouter, Gemini or your own server) and costs a little per minute.",
-            selected = { !useLocal },
-        ) { setLocal(false) })
-        addView(note("You can change this any time in the settings."))
-    }
-
-    private fun setLocal(local: Boolean) {
-        if (local == useLocal) return // a reload frees and loads the model again
-        prefs().edit { putBoolean(Prefs.USE_LOCAL, local) }
-        WhisperAccessibilityService.instance?.reloadModel()
-    }
-
-    private fun localModel() = page("Choose a model", onNext = {
-        val installed = MODEL_CATALOG.any { ModelDownloader.isInstalled(this, it) || ModelDownloader.state(it) != null }
-        if (!installed) toast("Download a model first, or go back and choose online")
-        installed
-    }) {
-        addView(text("Tap a model to download and use it. The download continues if you go on."))
-        val recommended = recommendedModelName(Locale.getDefault().language)
-        for (model in MODEL_CATALOG.filter { !it.legacy }) addView(modelOption(model, model.name == recommended))
-        addView(note("Parakeet 0.6B and Ultra understand English and 24 more European languages; Whisper 99 languages; Parakeet 110M and Moonshine English only."))
-    }
-
-    private fun modelOption(model: Model, recommended: Boolean): LinearLayout {
-        val progress = LinearProgressIndicator(this).apply {
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(LP_MATCH, dp(4)).apply { topMargin = dp(8) }
-        }
-        val title = if (recommended) "${model.name} (recommended)" else model.name
-        // A model that is still downloading shows as picked; it is selected once it is installed
-        // (ModelDownloader.selectWhenDone), and the current model stays in use until then.
-        val row = option(title, "", selected = { (ModelDownloader.pendingSelection() ?: prefs().modelName()) == model.archive }) {
-            if (ModelDownloader.isInstalled(this, model)) {
-                ModelDownloader.clearPendingSelection()
-                if (prefs().modelName() != model.archive) {
-                    prefs().edit { putString(Prefs.MODEL_NAME, model.archive) }
-                    WhisperAccessibilityService.instance?.reloadModel()
-                }
-            } else {
-                if (Build.VERSION.SDK_INT >= 33 && !hasPerm(Manifest.permission.POST_NOTIFICATIONS)) {
-                    ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
-                }
-                // False if it is already downloading: picking it again still asks for it.
-                DownloadService.start(this, model)
-                ModelDownloader.selectWhenDone(model)
-            }
-        }
-        row.textColumn().addView(progress)
-        val sub = row.subtitle()
-        onRefresh {
-            sub.visibility = View.VISIBLE
-            val download = ModelDownloader.state(model)
-            progress.visibility = if (download != null) View.VISIBLE else View.GONE
-            sub.text = when {
-                download is DownloadState.Downloading -> {
-                    progress.isIndeterminate = false
-                    progress.progress = (download.progress * 100).toInt()
-                    "Downloading: ${(download.progress * 100).toInt()}%"
-                }
-                download is DownloadState.Extracting -> { progress.isIndeterminate = true; "Installing…" }
-                ModelDownloader.isInstalled(this, model) -> "Installed · ${model.languages}"
-                else -> "${model.sizeMb} MB · ${model.languages}"
-            }
+            val on = checked()
+            dot.isChecked = on
+            markCheckable(row, CheckableKind.RADIO, on)
         }
         return row
     }
 
-    private fun cloud() = page("Cloud provider", onNext = { saveCloud(CloudTask.TRANSCRIPTION) == CloudSave.SAVED }) {
-        addView(text("Pick the provider that turns your speech into text and paste its API key. Your key stays on this phone."))
-        providerOptions(CloudTask.TRANSCRIPTION)
-        keyFields(CloudTask.TRANSCRIPTION)
-        addView(note(
-            "OpenAI: platform.openai.com → API keys. OpenRouter: openrouter.ai → Keys (many models, one key). " +
-                "Gemini: aistudio.google.com (the same key as for cleanup). " +
-                "Custom: any OpenAI-compatible server, e.g. Groq or a Whisper server on your computer.\n\n" +
-                "Claude (Anthropic) is for AI cleanup and translation only. " +
-                "Select Claude for AI cleanup in the next step, or later under AI cleanup, then Translation."
-        ))
+    // --- The pages ---
+
+    private fun welcomePage(page: LinearLayout) {
+        page.addView(appIcon())
+        page.addView(body(WELCOME_TEXT))
+        page.addView(reportAsButton(settingsRow("Skip setup", "Set everything up yourself in the settings", icon = R.drawable.ic_sym_tune) { complete() }))
     }
 
-    private fun cleanup() = page("AI cleanup", onNext = {
-        when (prefs().cleanupMode()) {
-            Prefs.CLEANUP_NEVER -> true
-            Prefs.CLEANUP_ALWAYS -> saveCloud(CloudTask.POST_PROCESSING) == CloudSave.SAVED
-            // Holding without a key just inserts the raw text, so a key can be added later.
-            else -> when (saveCloud(CloudTask.POST_PROCESSING, quiet = true)) {
-                CloudSave.SAVED -> true
-                // What was typed was not saved: stay, so it can be corrected.
-                CloudSave.REFUSED -> false
-                CloudSave.INCOMPLETE -> {
-                    val missing = prefs().postProcessingTarget().missingSetup
-                    toast("No $missing yet: held dictations are not cleaned up until you add it under API keys")
-                    true
-                }
-            }
-        }
-    }) {
-        addView(text(
-            "A language model can clean up your dictation: punctuation, capitalization, grammar and " +
-                "misheard words. It keeps your language. This sends the text (not the audio) to a cloud provider."
-        ))
-        for ((mode, label) in Prefs.CLEANUP_CHOICES) {
-            val subtitle = when (mode) {
-                Prefs.CLEANUP_HOLD -> "Tap the button for a plain dictation, hold it for one with cleanup (recommended)"
-                Prefs.CLEANUP_ALWAYS -> "Every dictation is cleaned up"
-                else -> "Dictations are inserted as recognized"
-            }
-            addView(option(label, subtitle, selected = { prefs().cleanupMode() == mode }) {
-                // Rebuild the page, but keep a typed key. The mode change does not change the provider.
-                cleanupDraft.capture(keyInput?.text?.toString(), addressInput?.text?.toString())
-                prefs().edit { putString(Prefs.CLEANUP_MODE, mode) }
-                // The provider and key fields below only matter with cleanup.
-                show(SetupStep.CLEANUP)
-            })
-        }
-        if (prefs().cleanupMode() != Prefs.CLEANUP_NEVER) {
-            if (!useLocal && !prefs().contains(CloudTask.POST_PROCESSING.providerPref)) {
-                // Online users most likely want the same service for cleanup.
-                forgettingStaleThinkingLevel(CloudTask.POST_PROCESSING) {
-                    prefs().edit {
-                        putString(CloudTask.POST_PROCESSING.providerPref, prefs().transcriptionTarget().provider.prefValue)
-                    }
-                }
-            }
-            addView(sectionHeader("Cleanup provider"))
-            providerOptions(CloudTask.POST_PROCESSING)
-            keyFields(CloudTask.POST_PROCESSING)
-        }
-    }
-
-    private fun accessibility() = page("Insert text into apps") {
-        addView(text(AccessibilityDisclosure.TEXT))
-        val agree = MaterialCheckBox(this@SetupWizardActivity).apply {
-            text = getString(R.string.i_agree)
-            isChecked = restoredAgree ?: AccessibilityDisclosure.hasConsent(this@SetupWizardActivity)
-            layoutParams = LinearLayout.LayoutParams(LP_WRAP, LP_WRAP).apply { marginStart = dp(24); bottomMargin = dp(8) }
-        }
-        agreeBox = agree
-        addView(agree)
-        // Apps installed from a file need "Allow restricted settings" before Android lets the
-        // service be switched on, so that comes first.
-        addView(settingsRow("1. Allow restricted settings", "Open App info, tap ⋮ in the top right, choose \"Allow restricted settings\"") {
-            AccessibilityDisclosure.openAppInfo(this@SetupWizardActivity)
-        })
-        addView(note(
-            "Only needed if you installed the APK yourself. If the ⋮ menu doesn't offer it, go on with step 2: " +
-                "some Android versions show it only after Android has refused once (\"App was denied access\")."
-        ))
-        val open = settingsRow("2. Turn on Budgie", "") {
-            if (!agree.isChecked) { toast("Please read and agree first"); return@settingsRow }
-            AccessibilityDisclosure.giveConsent(this@SetupWizardActivity)
-            AccessibilityDisclosure.openSettings(this@SetupWizardActivity)
-        }
-        val sub = open.subtitle()
+    private fun microphonePage(page: LinearLayout) {
+        page.addView(body("Budgie records only while you dictate: from your tap until your second tap."))
+        val allow = reportAsButton(settingsRow("Allow microphone", "", icon = R.drawable.ic_sym_mic) { mic.tap() })
+        val state = allow.subtitle()
         onRefresh {
-            sub.visibility = View.VISIBLE
-            sub.text = if (WhisperAccessibilityService.instance != null) "On"
-                else "Opens the accessibility settings: find \"Budgie\" under installed apps and turn it on"
+            state.text = micRowSubtitle(mic.granted, mic.memory == MicMemory.BLOCKED)
+            state.isVisible = true
         }
-        addView(open)
+        page.addView(allow)
     }
 
-    private fun background() = page("Keep running") {
-        addView(text(BackgroundSettingsActivity.BACKGROUND_INTRO))
-        addBackgroundSteps()
+    private fun modePage(page: LinearLayout) {
+        page.addView(body("Where should your speech be turned into text?"))
+        val offline = "Private and free. Needs a one-time download of ${downloadSizeRangeMb()} MB. Very good for English and other European languages."
+        page.addView(option("Offline, on this phone", offline, checked = { useLocal() }) { chooseMode(local = true) })
+        val online = "Highest accuracy for many languages and no download. Needs an API key (OpenAI, OpenRouter, Gemini or your own server) and costs a little per minute."
+        page.addView(option("Online, with a cloud provider", online, checked = { !useLocal() }) { chooseMode(local = false) })
+        page.addView(note("You can change this any time in the settings."))
     }
 
-    private fun done() = page("All set", nextLabel = "Finish") {
-        addView(budgie())
-        addView(text(
-            "Open any app and tap into a text field. The Budgie button appears next to the keyboard.\n\n" +
-                "• Tap: dictate. Tap again to stop.\n" +
-                "• Hold: dictate with AI cleanup (the button turns purple).\n" +
-                "• Orange button: something went wrong. Tap to retry, or tap the ✕ next to it to discard.\n\n" +
-                "The status at the top of the settings tells you if anything is still missing. " +
-                "You can run this assistant again from the settings."
-        ))
+    /** Writes the mode only when it changes; the service loads or frees the model itself. */
+    private fun chooseMode(local: Boolean) {
+        if (useLocal() != local) prefs().edit { put(Prefs.USE_LOCAL, local) }
+        refresh()
     }
 
-    // --- Cloud helpers ---
+    private fun modelPage(page: LinearLayout) {
+        page.addView(body("Tap a model to download and use it. The download continues if you go on."))
+        val recommended = recommendedModelName(Locale.getDefault().language)
+        for (model in MODEL_CATALOG) page.addView(modelRowView(modelRows, model, model.name == recommended))
+        page.addView(note(MODELS_NOTE))
+    }
 
-    private fun LinearLayout.providerOptions(task: CloudTask) {
+    /** Next on the model page: a catalog model installed, or one on its way. */
+    private fun catalogModelChosen(): Boolean {
+        val running = ModelDownloader.activeDownloads().keys
+        return MODEL_CATALOG.any { it.archive in running || ModelDownloader.isInstalled(this, it) }
+    }
+
+    private fun cloudPage(page: LinearLayout) {
+        page.addView(body("Pick the provider that turns your speech into text and paste its API key. Your key stays on this phone."))
+        providerChoice(page, CloudTask.TRANSCRIPTION)
+        page.addView(note(CLOUD_NOTE))
+    }
+
+    private fun accessibilityPage(page: LinearLayout) {
+        page.addView(body(AccessibilityDisclosure.TEXT))
+        val agree = MaterialCheckBox(this)
+        agree.setText(R.string.i_agree)
+        // Ticking gives consent and unticking takes it back, right on the page that shows the disclosure.
+        agree.setOnCheckedChangeListener { _, ticked -> followAgreement(ticked) }
+        page.addView(agree, LinearLayout.LayoutParams(LP_WRAP, LP_WRAP).apply {
+            marginStart = dp(24)
+            bottomMargin = dp(8)
+        })
+
+        val restricted = reportAsButton(settingsRow(
+            "1. Allow restricted settings", "Open App info, tap ⋮ in the top right, choose \"Allow restricted settings\"",
+            icon = R.drawable.ic_sym_lock,
+        ) { AccessibilityDisclosure.openAppInfo(this) })
+        val restrictedNote = note(RESTRICTED_NOTE)
+        val turnOn = reportAsButton(settingsRow(turnOnTitle(false), "", icon = R.drawable.ic_sym_accessibility_new) { openServiceSettings() })
+        val turnOnHeading = turnOn.textColumn().getChildAt(0) as TextView
+        val turnOnState = turnOn.subtitle()
+        page.addView(restricted)
+        page.addView(restrictedNote)
+        page.addView(turnOn)
+        onRefresh {
+            agree.isChecked = AccessibilityDisclosure.hasConsent(this)
+            val shown = service.shown(service.state())
+            val withRestricted = showsRestrictedSettings(Build.VERSION.SDK_INT, shown)
+            restricted.isVisible = withRestricted
+            restrictedNote.isVisible = withRestricted
+            turnOnHeading.text = turnOnTitle(withRestricted)
+            turnOnState.text = assistantServiceSubtitle(shown)
+            turnOnState.isVisible = true
+        }
+    }
+
+    private fun followAgreement(ticked: Boolean) {
+        // A refresh sets the box to the stored consent; that writes nothing.
+        if (ticked == AccessibilityDisclosure.hasConsent(this)) return
+        if (ticked) AccessibilityDisclosure.giveConsent(this) else AccessibilityDisclosure.revokeConsent(this)
+    }
+
+    /** Google Play wants the disclosure agreed to before the accessibility settings open. */
+    private fun openServiceSettings() {
+        if (!AccessibilityDisclosure.hasConsent(this)) {
+            toast("Please read and agree first")
+            return
+        }
+        AccessibilityDisclosure.openSettings(this)
+    }
+
+    private fun donePage(page: LinearLayout) {
+        page.addView(appIcon())
+        val text = body("")
+        page.addView(text)
+        page.addView(sectionHeader("Optional"))
+        val cleanup = reportAsButton(settingsRow("AI cleanup", "", icon = R.drawable.ic_sym_auto_awesome) { openStep(SetupStep.CLEANUP) })
+        val cleanupState = cleanup.subtitle()
+        page.addView(cleanup)
+        val maker = KeepRunningScreens.current()
+        val keepRunning = keepRunningSummary(maker.label, maker.maker != Maker.OTHER)
+        page.addView(reportAsButton(settingsRow("Keep running", keepRunning, icon = R.drawable.ic_sym_battery_full) { openStep(SetupStep.BACKGROUND) }))
+        onRefresh {
+            val prefs = prefs()
+            val mode = prefs.cleanupMode()
+            val target = prefs.postProcessingTarget()
+            val toDo = toDoTitles()
+            text.text = donePageText(mode, target.isConfigured, toDo)
+            cleanupState.text = cleanupSummary(mode, target.provider?.label, target.isConfigured)
+            cleanupState.isVisible = true
+            retitle(doneTitle(toDo))
+        }
+    }
+
+    /** The titles of the main screen's next steps, so both screens say the same. */
+    private fun toDoTitles(): List<String> = nextSteps(readSetup()).map { it.title }
+
+    private fun cleanupPage(page: LinearLayout) {
+        page.addView(body(CLEANUP_TEXT))
+        for ((mode, label) in Prefs.CLEANUP_CHOICES) {
+            val title = if (mode == Prefs.CLEANUP_HOLD) "$label (recommended)" else label
+            page.addView(option(title, Prefs.cleanupHint(mode), checked = { knownCleanupMode(shownCleanupMode()) == mode }) { pickCleanupMode(mode) })
+        }
+        if (shownCleanupMode() == Prefs.CLEANUP_NEVER) return
+        page.addView(sectionHeader("Cleanup provider"))
+        providerChoice(page, CloudTask.POST_PROCESSING)
+    }
+
+    /** The mode the cleanup page shows: its own pick, else the stored one. */
+    private fun shownCleanupMode(): String = pickedMode ?: prefs().cleanupMode()
+
+    /** Held until Done. The fields change with the mode (none for Never): typed keys go into the drafts, the page is rebuilt. */
+    private fun pickCleanupMode(mode: String) {
+        pickedMode = mode
+        openStep(SetupStep.CLEANUP, keepPosition = true)
+    }
+
+    /**
+     * Done on the cleanup page: saves the typed key for the provider shown, and only once that
+     * lets the assistant go on writes the page's mode and provider (the proposal included).
+     */
+    private fun leaveCleanup(): Boolean {
+        val mode = shownCleanupMode()
+        val task = CloudTask.POST_PROCESSING
+        // In Hold a missing key only leaves held dictations raw: no message for it.
+        val saved = if (mode == Prefs.CLEANUP_NEVER) null else saveCloud(shownProvider(task), quiet = mode != Prefs.CLEANUP_ALWAYS)
+        val verdict = cleanupNext(mode, saved)
+        if (verdict == CleanupNext.STAY) return false
+        val (proposal, prefSet) = cleanupProposal()
+        val provider = cleanupProviderOnDone(mode, pickedProvider, prefSet, proposal)
+        forgettingStaleThinkingLevel(task) {
+            prefs().edit {
+                pickedMode?.let { put(Prefs.CLEANUP_MODE, it) }
+                provider?.let { putString(task.providerPref, it.prefValue) }
+            }
+        }
+        if (verdict == CleanupNext.PROCEED_WITH_NOTE) {
+            val missing = prefs().postProcessingTarget().missingSetup ?: "API key"
+            toast("No $missing yet: held dictations are not cleaned up until you add it under API keys")
+        }
+        return true
+    }
+
+    private fun keepRunningPage(page: LinearLayout) {
+        page.addView(body(KeepRunning.INTRO))
+        page.addKeepRunningSteps()
+    }
+
+    // --- Providers and keys ---
+
+    /** The cleanup provider the page shows (viewing it writes nothing), and whether the pref is set. */
+    private fun cleanupProposal(): Pair<CloudProvider?, Boolean> {
+        val task = CloudTask.POST_PROCESSING
+        val raw = prefs().getString(task.providerPref, null)
+        val prefSet = !raw.isNullOrBlank()
+        val stored = CloudProvider.fromPrefValue(raw)?.takeIf { it in task.providers }
+        return Pair(proposedCleanupProvider(stored, prefSet, useLocal(), prefs().transcriptionTarget().provider), prefSet)
+    }
+
+    private fun shownProvider(task: CloudTask): CloudProvider? = when (task) {
+        CloudTask.TRANSCRIPTION -> prefs().transcriptionTarget().provider
+        CloudTask.POST_PROCESSING -> pickedProvider ?: cleanupProposal().first
+    }
+
+    /** One option per provider of [task], then the address field (custom only) and the key field. */
+    private fun providerChoice(page: LinearLayout, task: CloudTask) {
         for (provider in task.providers) {
-            addView(option(provider.label, "", selected = { prefs().cloudTarget(task).provider == provider }) {
-                // Each provider has its own saved key. Do not keep a key typed for the previous one.
-                cleanupDraft.discard()
-                forgettingStaleThinkingLevel(task) { prefs().edit { putString(task.providerPref, provider.prefValue) } }
-                show(step)
-            })
+            page.addView(option(provider.label, "", checked = { shownProvider(task) == provider }) { pickProvider(task, provider) })
         }
-    }
-
-    private var keyInput: TextInputEditText? = null
-    private var addressInput: TextInputEditText? = null
-    private val cleanupDraft = SetupWizardKeyDraft()
-
-    /** Key field (masked, never prefilled) and, for a custom server, the address. */
-    private fun LinearLayout.keyFields(task: CloudTask) {
-        val target = prefs().cloudTarget(task)
-        addressInput = if (target.provider == CloudProvider.CUSTOM) textField("Server address", placeholder = "https://api.groq.com/openai/v1") {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            isSingleLine = true
-            setText(restoredAddress ?: prefs().getString(CUSTOM_BASE_URL_PREF, ""))
-        }.also { addView(it, fieldParams()) }.input else null
-        keyInput = textField(when {
-            target.apiKey.isNotBlank() -> "Key saved: paste a new one to replace it"
-            target.provider == CloudProvider.CUSTOM -> "API key (optional)"
-            else -> "${target.provider.label} API key"
-        }) {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            typeface = Typeface.DEFAULT // a password field would otherwise switch to monospace
-            imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-            isSingleLine = true
-        }.also { addView(it, fieldParams()) }.input
-        if (task == CloudTask.POST_PROCESSING) {
-            val typed = cleanupDraft.restoredKey()
-            if (typed.isNotEmpty()) {
-                keyInput?.setText(typed)
-                keyInput?.setSelection(typed.length)
-            }
-            val address = cleanupDraft.restoredAddress()
-            if (address.isNotEmpty()) {
-                addressInput?.setText(address)
-                addressInput?.setSelection(address.length)
+        val provider = shownProvider(task)
+        val address = if (provider != CloudProvider.CUSTOM) null else {
+            val start = restoredAddress ?: drafts.address() ?: storedAddress()
+            textField("Server address", placeholder = "https://api.groq.com/openai/v1") { asAddressField(start) }.also {
+                // An answer to the key question was about the address it asked for.
+                it.input.doAfterTextChanged { keyAnswer = null }
+                addField(page, it)
             }
         }
+        val key = textField(keyLabel(provider)) { asKeyField(drafts.key(provider)) }
+        addField(page, key)
+        fields = PageFields(provider, key.input, address?.input)
     }
 
-    private fun fieldParams() = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply {
-        marginStart = dp(16); marginEnd = dp(16); topMargin = dp(12)
+    /**
+     * The fields follow the provider. On the cloud page it is written at once, as on every
+     * settings page; the cleanup page holds it until Done.
+     */
+    private fun pickProvider(task: CloudTask, provider: CloudProvider) {
+        if (task == CloudTask.POST_PROCESSING) pickedProvider = provider
+        else forgettingStaleThinkingLevel(task) { prefs().edit { putString(task.providerPref, provider.prefValue) } }
+        openStep(step, keepPosition = true)
     }
 
-    /** How [saveCloud] ended. */
-    private enum class CloudSave {
-        /** Stored, and the provider is ready. */
-        SAVED,
-        /** Stored, but something is still missing (`CloudTarget.missingSetup` says what). */
-        INCOMPLETE,
-        /** An http:// address: nothing was stored, and a message said why. */
-        REFUSED,
+    private fun keyLabel(provider: CloudProvider?): String = when {
+        provider == null -> "Pick a provider"
+        savedKey(provider).isNotEmpty() -> "Key saved: paste a new one to replace it"
+        provider == CloudProvider.CUSTOM -> "API key (optional)"
+        else -> "${provider.label} API key"
     }
 
-    /** Store what was typed. Anything but [CloudSave.SAVED] means the provider isn't usable yet. */
-    private fun saveCloud(task: CloudTask, quiet: Boolean = false): CloudSave {
-        val provider = prefs().cloudTarget(task).provider
-        val address = addressInput?.text?.toString()?.trim()
-        if (address != null && normalizeBaseUrl(address).startsWith("http://", ignoreCase = true)) {
-            toast(CLEARTEXT_ADDRESS_MESSAGE) // even when quiet: what was typed is not saved
-            return CloudSave.REFUSED
-        }
-        prefs().edit {
-            keyInput?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { putString(provider.keyPref, it) }
-            address?.let { putString(CUSTOM_BASE_URL_PREF, it); requestLocalNetworkFor(it) }
-        }
-        val target = prefs().cloudTarget(task)
-        if (!target.isConfigured) {
-            if (!quiet) toast(if (target.baseUrl.isBlank()) "Enter the server address" else "Paste your ${provider.label} API key")
+    private fun addField(page: LinearLayout, field: TextInputLayout) {
+        page.addView(field, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { setMargins(dp(16), dp(12), dp(16), 0) })
+    }
+
+    /** Masked, kept out of the keyboard's memory and autofill; starts with the draft, never with the saved key. */
+    private fun TextInputEditText.asKeyField(draft: String) {
+        imeOptions = IME_FLAG_NO_PERSONALIZED_LEARNING
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        // Masking last, and no setSingleLine after it, which would show the key. A password field is one line.
+        inputType = TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD
+        // Not the monospace a password field would switch to.
+        typeface = Typeface.DEFAULT
+        setText(draft)
+        setSelection(draft.length)
+    }
+
+    private fun TextInputEditText.asAddressField(start: String) {
+        inputType = TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_URI
+        setSingleLine()
+        setText(start)
+        setSelection(start.length)
+    }
+
+    /** What the page on screen had typed, into the drafts, unless it was stored; a page without key fields leaves them. */
+    private fun keepDrafts() {
+        val shown = fields ?: return
+        drafts.leavePage(shown.provider, shown.key.text.toString(), shown.address?.text?.toString(), shown.stored)
+    }
+
+    private fun storedAddress(): String = prefs().getString(CUSTOM_BASE_URL_PREF, null).orEmpty()
+
+    private fun savedKey(provider: CloudProvider): String = cleanApiKey(prefs().getString(provider.keyPref, null).orEmpty())
+
+    /**
+     * [provider]'s target as far as setup goes (the model doesn't count there), whatever the
+     * provider pref says: the cleanup page checks a provider it hasn't written yet.
+     */
+    private fun setupOf(provider: CloudProvider): CloudTarget =
+        CloudTarget(provider, savedKey(provider), model = "", baseUrl = provider.fixedBaseUrl ?: normalizeBaseUrl(storedAddress()))
+
+    /**
+     * Stores what the page typed for [provider], the one it shows (docs/specs/02-cloud-requests.md):
+     * a refused address stays, the custom key question is asked when no new key was typed (Next
+     * runs again once it is answered), else key and address are saved in one edit. [quiet] leaves
+     * out the messages about what is still missing. The provider pref isn't written here.
+     */
+    private fun saveCloud(provider: CloudProvider?, quiet: Boolean): CloudSave {
+        if (provider == null) {
+            if (!quiet) toast("Pick a provider")
             return CloudSave.INCOMPLETE
         }
-        return CloudSave.SAVED
+        val own = fields?.takeIf { it.provider == provider }
+        val typedKey = own?.key?.text?.toString()?.trim().orEmpty()
+        val typedAddress = if (provider == CloudProvider.CUSTOM) own?.address?.text?.toString()?.trim() else null
+        var removeKey = false
+        if (typedAddress != null) {
+            customAddressError(typedAddress)?.let { reason ->
+                toast(reason)
+                return CloudSave.REFUSED
+            }
+            val oldAddress = storedAddress()
+            val keySaved = savedKey(CloudProvider.CUSTOM).isNotEmpty()
+            // A typed key replaces the saved one anyway: no question then.
+            if (typedKey.isEmpty() && customKeyNeedsConfirmation(oldAddress, typedAddress, keySaved)) {
+                val answer = keyAnswer
+                if (answer == null) {
+                    if (keyQuestion?.isShowing != true) {
+                        val askedOn = step
+                        keyQuestion = askAboutCustomKey(oldAddress, typedAddress) { remove ->
+                            // An answer counts only on the page that asked: nothing else may move on.
+                            if (step == askedOn) {
+                                keyAnswer = remove
+                                next()
+                            }
+                        }
+                    }
+                    return CloudSave.REFUSED
+                }
+                removeKey = answer
+            }
+        }
+        prefs().edit {
+            if (typedKey.isNotEmpty()) putString(provider.keyPref, typedKey)
+            if (typedAddress != null) {
+                if (typedAddress.isEmpty()) remove(CUSTOM_BASE_URL_PREF) else putString(CUSTOM_BASE_URL_PREF, typedAddress)
+            }
+            if (removeKey) remove(CloudProvider.CUSTOM.keyPref)
+        }
+        keyAnswer = null
+        // The drafts let go of it when the page is left or rebuilt: the fields still show it.
+        own?.stored = true
+        // Outside the edit: the permission dialog can pause this screen.
+        typedAddress?.let { requestLocalNetworkFor(it) }
+        val target = setupOf(provider)
+        if (target.isConfigured) return CloudSave.SAVED
+        if (!quiet) {
+            val keyMissing = target.missingSetup == "${provider.label} API key"
+            toast(if (keyMissing) "Paste your ${provider.label} API key" else "Enter the server address")
+        }
+        return CloudSave.INCOMPLETE
+    }
+
+    companion object Extras {
+        /** The intent extra with the name of the step to start at; read only without saved state. */
+        const val EXTRA_STEP: String = "setup_step"
+
+        private const val STATE_STEP = "step"
+        private const val STATE_ADDRESS = "address"
+        private const val STATE_PICKED_MODE = "picked_cleanup_mode"
+        private const val STATE_PICKED_PROVIDER = "picked_cleanup_provider"
+        private const val NEXT = "Next"
+
+        private val WELCOME_TEXT = listOf(
+            "Budgie lets you dictate into almost any app, without changing your keyboard.",
+            "• A small button appears while you type in a text field.\n• Tap it, speak, and tap again: your words appear in the field.",
+            "This assistant sets up the microphone, where your speech is turned into text, and the permission to insert text. AI cleanup and the settings that keep Budgie running come at the end, if you want them. It takes about two minutes.",
+        ).joinToString("\n\n")
+
+        private const val MODELS_NOTE = "Parakeet 0.6B and Ultra understand English and 24 more European languages; Whisper 99 languages; Parakeet 110M and Moonshine English only."
+
+        private val CLOUD_NOTE = listOf(
+            "OpenAI: platform.openai.com → API keys. OpenRouter: openrouter.ai → Keys (many models, one key). Gemini: aistudio.google.com (the same key as for cleanup). Custom: any OpenAI-compatible server, e.g. Groq or a Whisper server on your computer.",
+            "Claude (Anthropic) is for AI cleanup and translation only. Pick it for AI cleanup on the last page of this assistant, or later under AI cleanup.",
+        ).joinToString("\n\n")
+
+        private const val RESTRICTED_NOTE = "Only needed if you installed the APK yourself. If the ⋮ menu doesn't offer it, go on with step 2: some Android versions show it only after Android has refused once (\"App was denied access\")."
+
+        private const val CLEANUP_TEXT = "A language model can clean up your dictation: punctuation, capitalization, grammar and misheard words. It keeps your language. This sends the text (not the audio) to a cloud provider."
     }
 }

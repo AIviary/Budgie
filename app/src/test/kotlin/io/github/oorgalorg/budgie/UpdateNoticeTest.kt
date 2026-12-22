@@ -21,9 +21,9 @@ class UpdateNoticeTest {
         // What PackageReplacedReceiver reads at the first update after setup, with the service off.
         fun notifies(prefs: FakePrefs) = UpdateNotice.shouldNotify(
             setupDone = true, accessibilityConsent = true, serviceEnabled = false, notificationPermissionGranted = true,
-            alreadyHandled = prefs.getBoolean(Prefs.RENAME_NOTICE_DONE, false),
+            alreadyHandled = prefs.getBoolean(Prefs.RENAME_NOTICE_DONE.key, false),
         )
         assertFalse(notifies(FakePrefs().apply { seedInstallThreads(cores = 8) }))
-        assertTrue(notifies(FakePrefs(Prefs.SETUP_DONE to true).apply { seedInstallThreads(cores = 8) }))
+        assertTrue(notifies(FakePrefs(Prefs.SETUP_DONE.key to true).apply { seedInstallThreads(cores = 8) }))
     }
 }

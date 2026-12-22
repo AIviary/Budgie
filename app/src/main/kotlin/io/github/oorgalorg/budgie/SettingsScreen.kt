@@ -8,384 +8,481 @@ import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
-import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.RadioButton
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
 import androidx.coordinatorlayout.widget.CoordinatorLayout
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.os.bundleOf
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.doOnLayout
-import androidx.core.view.doOnNextLayout
+import androidx.core.view.children
+import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
 import androidx.core.widget.doAfterTextChanged
-import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
 import com.google.android.material.R as MR
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.CollapsingToolbarLayout
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
-import com.google.android.material.shape.CornerFamily
-import com.google.android.material.shape.MaterialShapeDrawable
-import com.google.android.material.shape.ShapeAppearanceModel
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
 
 /**
- * Base for the settings screens, built in code like the rest of the UI. A screen calls
- * [setScreen] in onCreate; rows that show a current value register an updater with [onRefresh],
- * and all of them run in [refresh] (on resume and after every change).
- *
- * The look is Material 3 Expressive: a large title that shrinks as the page scrolls, and rows
- * drawn as rounded cards. Consecutive visible rows form one group (rounder outer corners, small
- * gaps); a header, a note or any other view between them starts a new group. Groups are worked
- * out after every layout pass, so rows that are added, shown or hidden later regroup by themselves.
+ * Base of the settings screens (docs/specs/06-settings-and-prefs.md, "Settings screens: the
+ * shared base"): the page with its collapsing title, the rows and their grouping into cards, the
+ * refreshers, and the dialogs, which close with the screen and, when tagged, come back after it is
+ * recreated. A screen builds its page in [buildScreen].
  */
-abstract class SettingsScreen : AppCompatActivity() {
+abstract class SettingsScreen protected constructor() : AppCompatActivity() {
 
+    /** False on the main screen, the app's root. */
+    protected open val showsBackArrow: Boolean get() = true
+
+    /** Run by [refresh]: each keeps one row (or a few views) current. Cleared when a page is rebuilt. */
     private val refreshers = mutableListOf<() -> Unit>()
+
+    /** A dialog shown through [showDialog]; with a [tag] it is put in the saved state while it shows. */
+    private class ShownDialog(val dialog: AlertDialog, val tag: String?, val args: Bundle?, val drafts: List<TextView>)
+
+    private val dialogs = mutableListOf<ShownDialog>()
+
+    // The current page's views, and what the page registered on the window's tree observer.
     private var page: LinearLayout? = null
-    private var pageScroll: NestedScrollView? = null
+    private var scroller: NestedScrollView? = null
+    private var titleBar: AppBarLayout? = null
+    private var titleText: CollapsingToolbarLayout? = null
     private var titleExpanded = true
-    private var groups: List<View?> = emptyList()
-    private var observedRoot: View? = null
+    private var keyboardOpen = false
     private var layoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
-    private var focusChangeListener: ViewTreeObserver.OnGlobalFocusChangeListener? = null
+    private var focusListener: ViewTreeObserver.OnGlobalFocusChangeListener? = null
+    /** The rows and group breaks the last [regroup] shaped; shapes change only when this does. */
+    private var groupedRows: List<Row?> = emptyList()
 
-    /** The main screen is the app's root and has no back arrow. */
-    protected open val showsBackArrow = true
-
-    override fun onCreate(savedInstanceState: Bundle?) {
+    override fun onCreate(state: Bundle?) {
+        // Before super: the window draws behind the system bars, and the page pads itself.
         enableEdgeToEdge()
-        super.onCreate(savedInstanceState)
+        super.onCreate(state)
+        buildScreen(state)
     }
 
-    override fun onDestroy() {
-        detachTreeListeners()
-        // A dialog still open when its screen goes away would leak its window.
-        openDialogs.forEach { it.dialog.dismiss() }
-        openDialogs.clear()
-        super.onDestroy()
-    }
-
-    // --- Dialogs ---
-
-    /** A dialog shown by [showDialog]; with a [tag] it comes back after the screen is recreated. */
-    private class OpenDialog(val dialog: AlertDialog, val tag: String?, val args: Bundle?, val drafts: List<TextView>)
-    private val openDialogs = mutableListOf<OpenDialog>()
-
-    /**
-     * Show [dialog]; every dialog of a settings screen goes through here. Android destroys the
-     * screen and builds it again on a rotation, a dark mode switch or a resize, and a dialog does
-     * not survive that by itself: left open it leaks its window, and what was typed is lost. So:
-     *
-     * - Every dialog is dismissed in onDestroy.
-     * - A dialog with a [tag] is also written to the saved instance state while it is open: the
-     *   tag, its [args] (what it edits, e.g. a list index) and the text of its [drafts]. The new
-     *   screen passes tag and args to [reopenDialog], which shows the dialog the usual way, and
-     *   the saved texts are then put back into the new dialog's [drafts], in the same order.
-     *
-     * A dialog without a tag is only dismissed, which is enough for a choice or a confirmation.
-     * The API key dialog has to stay without one: a typed key must not end up in saved state.
-     */
-    protected fun showDialog(
-        dialog: AlertDialog, tag: String? = null, args: Bundle? = null, vararg drafts: TextView,
-    ): AlertDialog {
-        // E.g. a model list that arrives late: a finished screen can't show a dialog.
-        if (isFinishing || isDestroyed) return dialog
-        openDialogs.removeAll { !it.dialog.isShowing }
-        openDialogs += OpenDialog(dialog, tag, args, drafts.toList())
-        dialog.show()
-        return dialog
-    }
-
-    /**
-     * Show the dialog that was saved as [tag] with [args] again, through [showDialog] with the same
-     * tag. A screen with tagged dialogs overrides this and calls super for the tags it doesn't know.
-     */
-    protected open fun reopenDialog(tag: String, args: Bundle) {
-        if (tag != DIALOG_MODEL) return
-        val task = CloudTask.entries.firstOrNull { it.name == args.getString("task") } ?: return
-        pickModel(task, args.getString("title").orEmpty())
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        val open = openDialogs.lastOrNull { it.tag != null && it.dialog.isShowing } ?: return
-        val texts = open.drafts.map { it.text.toString() }
-        // Saved state has a size limit (about 1 MB for the whole app); a huge draft is given up.
-        if (texts.sumOf { it.length } > MAX_DRAFT_CHARS) return
-        outState.putString(STATE_DIALOG, open.tag)
-        outState.putBundle(STATE_DIALOG_ARGS, open.args)
-        outState.putStringArrayList(STATE_DIALOG_DRAFTS, ArrayList(texts))
-    }
-
-    /** After onCreate has built the screen: bring back the dialog that was open, with its drafts. */
-    override fun onPostCreate(savedInstanceState: Bundle?) {
-        super.onPostCreate(savedInstanceState)
-        val tag = savedInstanceState?.getString(STATE_DIALOG) ?: return
-        val shownBefore = openDialogs.size
-        reopenDialog(tag, savedInstanceState.getBundle(STATE_DIALOG_ARGS) ?: Bundle.EMPTY)
-        // Nothing was shown if what the dialog edited is gone.
-        val reopened = openDialogs.getOrNull(shownBefore)?.takeIf { it.tag == tag } ?: return
-        val texts = savedInstanceState.getStringArrayList(STATE_DIALOG_DRAFTS).orEmpty()
-        for ((field, text) in reopened.drafts.zip(texts)) {
-            // Unchanged text is left alone, so the field's text watchers don't see an edit.
-            if (field.text.toString() == text) continue
-            field.text = text
-            (field as? EditText)?.setSelection(field.length())
-        }
-    }
-
-    private fun detachTreeListeners() {
-        val observer = observedRoot?.viewTreeObserver?.takeIf { it.isAlive }
-            ?: window?.decorView?.viewTreeObserver?.takeIf { it.isAlive }
-        if (observer != null) {
-            layoutListener?.let { observer.removeOnGlobalLayoutListener(it) }
-            focusChangeListener?.let { observer.removeOnGlobalFocusChangeListener(it) }
-        }
-        observedRoot = null
-        layoutListener = null
-        focusChangeListener = null
-    }
-
-    /**
-     * Build the screen. Calling it again (the setup assistant does, once per step) replaces it.
-     * A [bottomBar] stays at the bottom, outside the scrolling page. With [keepPosition] the new
-     * screen opens scrolled where the old one was, for a page rebuilt after a choice on it.
-     */
-    protected fun setScreen(
-        title: String, bottomBar: View? = null, keepPosition: Boolean = false, content: LinearLayout.() -> Unit,
-    ) {
-        detachTreeListeners()
-        refreshers.clear()
-        val keptScroll = if (keepPosition) pageScroll?.scrollY ?: 0 else 0
-        val keptExpanded = !keepPosition || titleExpanded
-        val surface = attrColor(MR.attr.colorSurfaceContainer)
-
-        val root = vertical(0, 0).apply { setPadding(0, dp(4), 0, dp(32)) }
-        root.content()
-        page = root
-        groups = emptyList()
-        // After a layout pass, not before every draw: adding, removing, showing or hiding (GONE) a
-        // row asks for a layout, while scrolling and ripples only draw. The listener runs before
-        // the frame is drawn, so new shapes show at once.
-        val onLayout = ViewTreeObserver.OnGlobalLayoutListener { regroup() }
-        observedRoot = root
-        layoutListener = onLayout
-        root.viewTreeObserver.addOnGlobalLayoutListener(onLayout)
-
-        val scroll = NestedScrollView(this).apply {
-            clipToPadding = false
-            addView(root)
-            layoutParams = CoordinatorLayout.LayoutParams(LP_MATCH, LP_MATCH).apply {
-                behavior = AppBarLayout.ScrollingViewBehavior()
-            }
-        }
-        val toolbar = MaterialToolbar(this).apply {
-            if (showsBackArrow) {
-                setNavigationIcon(R.drawable.ic_sym_arrow_back)
-                navigationContentDescription = "Back"
-                setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
-            }
-            layoutParams = CollapsingToolbarLayout.LayoutParams(LP_MATCH, attrSize(androidx.appcompat.R.attr.actionBarSize)).apply {
-                collapseMode = CollapsingToolbarLayout.LayoutParams.COLLAPSE_MODE_PIN
-            }
-        }
-        val collapsing = CollapsingToolbarLayout(this, null, MR.attr.collapsingToolbarLayoutLargeStyle).apply {
-            this.title = title
-            setContentScrimColor(surface)
-            setStatusBarScrimColor(surface)
-            addView(toolbar)
-            layoutParams = AppBarLayout.LayoutParams(LP_MATCH, attrSize(MR.attr.collapsingToolbarLayoutLargeSize)).apply {
-                scrollFlags = AppBarLayout.LayoutParams.SCROLL_FLAG_SCROLL or
-                    AppBarLayout.LayoutParams.SCROLL_FLAG_EXIT_UNTIL_COLLAPSED or
-                    AppBarLayout.LayoutParams.SCROLL_FLAG_SNAP
-            }
-        }
-        val appBar = AppBarLayout(this).apply {
-            setBackgroundColor(surface)
-            addView(collapsing)
-            layoutParams = CoordinatorLayout.LayoutParams(LP_MATCH, LP_WRAP)
-            setExpanded(keptExpanded, false)
-            titleExpanded = keptExpanded
-            addOnOffsetChangedListener { bar, offset -> titleExpanded = -offset < bar.totalScrollRange }
-        }
-        pageScroll = scroll
-        if (keptScroll > 0) scroll.doOnLayout { scroll.scrollTo(0, keptScroll) }
-        val coordinator = CoordinatorLayout(this).apply {
-            addView(appBar)
-            addView(scroll)
-            layoutParams = LinearLayout.LayoutParams(LP_MATCH, 0, 1f)
-        }
-        val frame = vertical(0, 0).apply {
-            setBackgroundColor(surface)
-            addView(coordinator)
-            if (bottomBar != null) addView(bottomBar, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP))
-        }
-
-        // targetSdk 35+ draws edge-to-edge: the title bar takes the status bar's height, and the
-        // page (or the bottom bar) ends above the navigation bar and the keyboard.
-        val barPadding = bottomBar?.paddingBottom ?: 0
-        var keyboardOpen = false
-        ViewCompat.setOnApplyWindowInsetsListener(frame) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            val ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-            val bottom = maxOf(bars.bottom, ime)
-            if (ime > 0 && !keyboardOpen) scroll.doOnNextLayout { revealFocusedField(appBar, scroll) }
-            keyboardOpen = ime > 0
-            v.setPadding(bars.left, 0, bars.right, 0)
-            appBar.setPadding(0, bars.top, 0, 0)
-            if (bottomBar != null) {
-                bottomBar.setPadding(bottomBar.paddingLeft, bottomBar.paddingTop, bottomBar.paddingRight, barPadding + bottom)
-            } else {
-                scroll.setPadding(0, 0, 0, bottom)
-            }
-            WindowInsetsCompat.CONSUMED
-        }
-        // Move the focused field above the keyboard when focus changes.
-        val onFocus = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
-            if (keyboardOpen) scroll.post { revealFocusedField(appBar, scroll) }
-        }
-        focusChangeListener = onFocus
-        root.viewTreeObserver.addOnGlobalFocusChangeListener(onFocus)
-        setContentView(frame)
-    }
-
-    /**
-     * Scroll the focused text field (with its label) above the keyboard. The large title bar
-     * collapses first: while expanded it pushes the bottom of the page off screen, so the page
-     * itself would think the field is visible.
-     */
-    private fun revealFocusedField(appBar: AppBarLayout, scroll: NestedScrollView) {
-        val focused = scroll.findFocus() as? EditText ?: return
-        appBar.setExpanded(false, true)
-        val target = (focused.parentOfType<TextInputLayout>() ?: focused)
-        val rect = Rect(0, 0, target.width, target.height)
-        scroll.offsetDescendantRectToMyCoords(target, rect)
-        val margin = dp(16)
-        // While the title bar is (still) expanded, the page reaches below the screen: count only
-        // what is on screen, so the field ends up visible however far the bar has collapsed.
-        val visible = minOf(scroll.height, (scroll.parent as View).height - scroll.top) - scroll.paddingBottom
-        val y = when {
-            rect.bottom + margin > scroll.scrollY + visible -> rect.bottom + margin - visible
-            rect.top - margin < scroll.scrollY -> rect.top - margin
-            else -> return
-        }
-        scroll.smoothScrollTo(0, y.coerceAtLeast(0))
-    }
-
-    private inline fun <reified T : View> View.parentOfType(): T? {
-        var p = parent
-        while (p is View) { if (p is T) return p; p = p.parent }
-        return null
-    }
+    /** Called last by [onCreate]: a screen builds its page here. */
+    protected open fun buildScreen(savedInstanceState: Bundle?) {}
 
     override fun onResume() {
         super.onResume()
         refresh()
     }
 
-    /** Re-read prefs into every row. Subclasses add their own updates and call super. */
-    open fun refresh() = refreshers.forEach { it() }
+    override fun onDestroy() {
+        dropTreeListeners()
+        // A dialog left open would leak its window (rotation, dark mode, a resize).
+        for (shown in dialogs) shown.dialog.dismiss()
+        dialogs.clear()
+        super.onDestroy()
+    }
 
-    protected fun onRefresh(update: () -> Unit) { refreshers += update }
+    /** The dialog the last [showDialog] call added; lets [onPostCreate] find the one it reopened. */
+    private var lastShown: ShownDialog? = null
 
-    // --- Rows ---
+    /** Saves the last tagged dialog that shows: its tag, arguments and draft texts. */
+    override fun onSaveInstanceState(state: Bundle) {
+        super.onSaveInstanceState(state)
+        val open = dialogs.lastOrNull { it.tag != null && it.dialog.isShowing } ?: return
+        val texts = open.drafts.map { it.text.toString() }
+        // Saved state has a size limit. Past it no dialog is saved at all: reopening it with its
+        // stored values would quietly drop what was typed or pasted.
+        if (!DialogState.draftsFit(texts)) return
+        state.putString(DialogState.KEY_TAG, open.tag)
+        open.args?.let { state.putBundle(DialogState.KEY_ARGS, it) }
+        state.putStringArrayList(DialogState.KEY_DRAFTS, ArrayList(texts))
+    }
 
-    /** A settings row; [regroup] gives it its card shape. */
-    private class Row(context: Context) : LinearLayout(context)
+    override fun onPostCreate(savedInstanceState: Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        val tag = savedInstanceState?.getString(DialogState.KEY_TAG) ?: return
+        lastShown = null
+        reopenDialog(tag, savedInstanceState.getBundle(DialogState.KEY_ARGS) ?: Bundle())
+        // The dialog object itself, not a position in the list: showDialog prunes closed dialogs first.
+        val reopened = lastShown?.takeIf { it.tag == tag } ?: return
+        lastShown = null
+        val texts = savedInstanceState.getStringArrayList(DialogState.KEY_DRAFTS) ?: return
+        for ((field, text) in reopened.drafts.zip(texts)) {
+            // An equal text is left alone, so the field's watchers don't see an edit.
+            if (field.text.toString() == text) continue
+            field.text = text
+            (field as? EditText)?.setSelection(text.length)
+        }
+    }
 
+    // --- Dialogs ---
+
+    /**
+     * Every dialog of a settings screen is shown here, so it is dismissed in [onDestroy]. With a
+     * [tag] it comes back after the screen is recreated ([reopenDialog]), with the texts of
+     * [drafts] restored. Window flags are left alone: a FLAG_SECURE dialog stays secure.
+     */
+    protected fun showDialog(
+        dialog: AlertDialog, tag: String? = null, args: Bundle? = null, vararg drafts: TextView,
+    ): AlertDialog {
+        dialogs.removeAll { !it.dialog.isShowing }
+        // A model list that arrives after the screen closed has nowhere to show.
+        if (isFinishing || isDestroyed) return dialog
+        val shown = ShownDialog(dialog, tag, args, drafts.toList())
+        dialogs += shown
+        lastShown = shown
+        dialog.show()
+        return dialog
+    }
+
+    /** Shows the dialog saved under [tag] again; screens handle their own tags and pass the rest on. */
+    protected open fun reopenDialog(tag: String, args: Bundle) {
+        if (tag != DialogTags.MODEL) return
+        val taskName = args.getString(DialogTags.ARG_TASK)
+        val task = CloudTask.entries.firstOrNull { it.name == taskName } ?: return
+        pickModel(task, args.getString(DialogTags.ARG_TITLE).orEmpty())
+    }
+
+    /** A single-choice dialog: a pick calls [picked] with its index, closes and refreshes. */
+    protected fun chooseOne(title: String, labels: List<String>, checked: Int, picked: (Int) -> Unit) {
+        val choices = MaterialAlertDialogBuilder(this).setTitle(title)
+        choices.setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
+            picked(which)
+            dialog.dismiss()
+            refresh()
+        }
+        choices.setNegativeButton(CANCEL) { _, _ -> }
+        showDialog(choices.create())
+    }
+
+    // --- Page ---
+
+    /**
+     * Builds or replaces the page: [content] fills a scrolling column under a large collapsing
+     * title; [bottomBar], if any, stays below it. [keepPosition] reopens a rebuilt page where it
+     * was, title bar included; otherwise it starts at the top with the title expanded.
+     */
+    protected fun setScreen(
+        title: String, bottomBar: View? = null, keepPosition: Boolean = false, content: LinearLayout.() -> Unit,
+    ) {
+        val oldScrollY = scroller?.scrollY ?: 0
+        val expandTitle = !keepPosition || titleExpanded
+        dropTreeListeners()
+        refreshers.clear()
+        groupedRows = emptyList()
+
+        val column = vertical(0).apply {
+            updatePadding(top = dp(4), bottom = dp(32))
+            content()
+        }
+        val scroll = NestedScrollView(this).apply {
+            clipToPadding = false
+            addView(column, ViewGroup.LayoutParams(LP_MATCH, LP_WRAP))
+        }
+        val surface = attrColor(MR.attr.colorSurfaceContainer)
+        val toolbar = MaterialToolbar(this)
+        if (showsBackArrow) {
+            toolbar.setNavigationIcon(R.drawable.ic_sym_arrow_back)
+            toolbar.navigationContentDescription = "Back"
+            toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        }
+        val collapsing = CollapsingToolbarLayout(this, null, MR.attr.collapsingToolbarLayoutLargeStyle).apply {
+            this.title = title
+            setContentScrimColor(surface)
+            setStatusBarScrimColor(surface)
+            setBackgroundColor(surface)
+            addView(toolbar, CollapsingToolbarLayout.LayoutParams(LP_MATCH, themeSize(androidx.appcompat.R.attr.actionBarSize)).apply {
+                collapseMode = CollapsingToolbarLayout.LayoutParams.COLLAPSE_MODE_PIN
+            })
+        }
+        val bar = AppBarLayout(this).apply {
+            setBackgroundColor(surface)
+            addView(collapsing, AppBarLayout.LayoutParams(LP_MATCH, themeSize(MR.attr.collapsingToolbarLayoutLargeSize)).apply {
+                scrollFlags = AppBarLayout.LayoutParams.SCROLL_FLAG_SCROLL or
+                    AppBarLayout.LayoutParams.SCROLL_FLAG_EXIT_UNTIL_COLLAPSED or
+                    AppBarLayout.LayoutParams.SCROLL_FLAG_SNAP
+            })
+            addOnOffsetChangedListener { appBar, offset -> titleExpanded = -offset < appBar.totalScrollRange / 2 }
+        }
+        val coordinator = CoordinatorLayout(this).apply {
+            addView(bar, CoordinatorLayout.LayoutParams(LP_MATCH, LP_WRAP))
+            addView(scroll, CoordinatorLayout.LayoutParams(LP_MATCH, LP_MATCH).apply {
+                behavior = AppBarLayout.ScrollingViewBehavior()
+            })
+        }
+        val frame = vertical(0).apply {
+            addView(coordinator, LinearLayout.LayoutParams(LP_MATCH, 0, 1f))
+            bottomBar?.let { addView(it, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP)) }
+        }
+        padForInsets(frame, bar, scroll, bottomBar)
+        setContentView(frame)
+        page = column
+        scroller = scroll
+        titleBar = bar
+        titleText = collapsing
+        titleExpanded = expandTitle
+        bar.setExpanded(expandTitle, false)
+        if (keepPosition) scroll.post { scroll.scrollTo(0, oldScrollY) }
+        watchTree(frame)
+    }
+
+    /** Changes the page's title in place: no rebuild, so TalkBack's focus stays where it is. */
+    protected fun retitle(title: String) {
+        titleText?.title = title
+        // The pane title too, where a page set one, or TalkBack keeps the old one (round-2 review).
+        // Android announces it only when it changes.
+        val root = findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0)
+        if (root != null && root.accessibilityPaneTitle != null) ViewCompat.setAccessibilityPaneTitle(root, title)
+    }
+
+    /**
+     * System bars and cutouts pad the sides and the title bar's top; the larger of the navigation
+     * bar and the keyboard pads the bottom bar, or else the page.
+     */
+    private fun padForInsets(frame: View, bar: View, scroll: View, bottomBar: View?) {
+        val barBottom = bottomBar?.paddingBottom ?: 0
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.updatePadding(left = bars.left, right = bars.right)
+            bar.updatePadding(top = bars.top)
+            val bottom = maxOf(bars.bottom, keyboard.bottom)
+            if (bottomBar != null) bottomBar.updatePadding(bottom = barBottom + bottom)
+            else scroll.updatePadding(bottom = bottom)
+            val opened = insets.isVisible(WindowInsetsCompat.Type.ime())
+            if (opened && !keyboardOpen) view.post { revealFocusedField() }
+            keyboardOpen = opened
+            // Applied here in full, so nothing below pads for the same bars again.
+            WindowInsetsCompat.CONSUMED
+        }
+    }
+
+    /** Groups rows after each layout pass, and keeps a focused field above the keyboard. */
+    private fun watchTree(root: View) {
+        val observer = root.viewTreeObserver
+        val layout = ViewTreeObserver.OnGlobalLayoutListener { regroup() }
+        val focus = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
+            if (keyboardOpen) root.post { revealFocusedField() }
+        }
+        observer.addOnGlobalLayoutListener(layout)
+        observer.addOnGlobalFocusChangeListener(focus)
+        layoutListener = layout
+        focusListener = focus
+    }
+
+    /** The window's observer outlives a page, so a rebuilt page must take its listeners off. */
+    private fun dropTreeListeners() {
+        val observer = window?.decorView?.viewTreeObserver
+        if (observer != null && observer.isAlive) {
+            layoutListener?.let { observer.removeOnGlobalLayoutListener(it) }
+            focusListener?.let { observer.removeOnGlobalFocusChangeListener(it) }
+        }
+        layoutListener = null
+        focusListener = null
+    }
+
+    /**
+     * Scrolls the focused field of the page, with its label, above the keyboard (16 dp to spare).
+     * The title collapses first: expanded, it pushes the page's end off screen, and the field
+     * would seem to be in view when it isn't.
+     */
+    private fun revealFocusedField() {
+        val scroll = scroller ?: return
+        val column = page ?: return
+        val focused = currentFocus as? EditText ?: return
+        if (!column.contains(focused)) return
+        titleBar?.setExpanded(false, false)
+        scroll.post {
+            val target = generateSequence(focused.parent) { it.parent }.filterIsInstance<TextInputLayout>().firstOrNull() ?: focused
+            val shown = Rect()
+            if (!scroll.getGlobalVisibleRect(shown)) return@post
+            val window = Rect().also { scroll.getWindowVisibleDisplayFrame(it) }
+            val visibleTop = maxOf(shown.top, window.top)
+            val visibleBottom = minOf(shown.bottom - scroll.paddingBottom, window.bottom)
+            val at = IntArray(2).also { target.getLocationOnScreen(it) }
+            val margin = dp(16)
+            val top = at[1] - margin
+            val bottom = at[1] + target.height + margin
+            val dy = when {
+                bottom > visibleBottom -> minOf(bottom - visibleBottom, top - visibleTop)
+                top < visibleTop -> top - visibleTop
+                else -> 0
+            }
+            if (dy != 0) scroll.smoothScrollBy(0, dy)
+        }
+    }
+
+    private fun ViewGroup.contains(view: View): Boolean =
+        generateSequence(view.parent) { it.parent }.any { it === this }
+
+    /**
+     * Gives each visible row its card shape: rounder corners where its group starts and ends.
+     * Plain LinearLayouts are looked through (the model list, the prompt container); any other
+     * visible view ends a group. Runs after a layout pass, not before each draw.
+     */
+    private fun regroup() {
+        val column = page ?: return
+        val items = ArrayList<Row?>()
+        collectRows(column, items)
+        if (items == groupedRows) return
+        groupedRows = items
+        // Read once per regroup, and only when some row's card changes.
+        val surface by lazy(LazyThreadSafetyMode.NONE) { attrColor(MR.attr.colorSurfaceBright) }
+        val highlight by lazy(LazyThreadSafetyMode.NONE) {
+            ColorStateList.valueOf(attrColor(androidx.appcompat.R.attr.colorControlHighlight))
+        }
+        rowShapes(items).forEachIndexed { i, shape ->
+            val row = items[i]
+            if (shape == null || row == null) return@forEachIndexed
+            val look = CardLook(shape, row.isClickable)
+            if (row.cardLook == look) return@forEachIndexed
+            row.background = cardFor(look, surface) { highlight }
+            row.cardLook = look
+        }
+    }
+
+    private fun collectRows(parent: ViewGroup, into: MutableList<Row?>) {
+        for (child in parent.children) {
+            if (child.visibility != View.VISIBLE) continue
+            when {
+                child is Row -> into += child
+                child.javaClass == LinearLayout::class.java -> collectRows(child as LinearLayout, into)
+                else -> into += null
+            }
+        }
+    }
+
+    /** A row's card: [look]'s corners filled with [surface], with a ripple of [highlight] when clickable. */
+    private fun cardFor(look: CardLook, surface: Int, highlight: () -> ColorStateList): Drawable {
+        val outer = dp(20).toFloat()
+        val inner = dp(4).toFloat()
+        val top = if (look.shape.first) outer else inner
+        val bottom = if (look.shape.last) outer else inner
+        val corners = floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom)
+        fun fill() = GradientDrawable().apply {
+            cornerRadii = corners
+            setColor(surface)
+        }
+        if (!look.clickable) return fill()
+        return RippleDrawable(highlight(), fill(), fill())
+    }
+
+    /** What [cardFor] built a row's background from; a row whose look is unchanged keeps its drawable. */
+    private data class CardLook(val shape: RowShape, val clickable: Boolean)
+
+    /** Runs every refresher: on resume and after each change. Screens add their own work and call super. */
+    open fun refresh() {
+        for (update in refreshers) update()
+    }
+
+    /** Registers [update] with [refresh]; a value costly to read is read once per refresh, not per row. */
+    protected fun onRefresh(update: () -> Unit) {
+        refreshers += update
+    }
+
+    // Rows: each returns the row; the caller adds it.
+
+    /**
+     * A row of the page; [regroup] recognises rows by this class. A switch row takes every touch
+     * itself ([takesAllTouches]), so dragging the switch's thumb can't change it behind the row's back.
+     */
+    private class Row(context: Context) : LinearLayout(context) {
+        lateinit var texts: LinearLayout
+        lateinit var subtitleView: TextView
+        var takesAllTouches = false
+        /** The look of the card [regroup] last gave this row. */
+        var cardLook: CardLook? = null
+
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = takesAllTouches || super.onInterceptTouchEvent(ev)
+    }
+
+    /**
+     * Title, subtitle (hidden while empty), an optional [icon] before them and [widget] after them.
+     * Clickable and focusable only with [onClick].
+     */
     protected fun settingsRow(
         title: String, subtitle: String, widget: View? = null, icon: Int? = null, onClick: (() -> Unit)? = null,
     ): LinearLayout {
-        val row = Row(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(64)
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            layoutParams = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply {
-                setMargins(dp(16), dp(1), dp(16), dp(1))
-            }
-            isClickable = onClick != null
-            isFocusable = onClick != null
-            if (onClick != null) setOnClickListener { onClick() }
+        val row = Row(this)
+        row.gravity = android.view.Gravity.CENTER_VERTICAL
+        row.minimumHeight = dp(64)
+        row.setPadding(dp(16), dp(14), dp(16), dp(14))
+        row.layoutParams = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply {
+            setMargins(dp(16), dp(1), dp(16), dp(1))
         }
-
         if (icon != null) {
-            row.addView(ImageView(this).apply {
+            val glyph = ImageView(this).apply {
                 setImageResource(icon)
                 imageTintList = ColorStateList.valueOf(attrColor(androidx.appcompat.R.attr.colorPrimary))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(16) })
+            }
+            row.addView(glyph, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(16) })
         }
-
-        val textContainer = vertical(0).apply {
-            tag = "text"
-            layoutParams = LinearLayout.LayoutParams(0, LP_WRAP, 1f)
-        }
-
-        textContainer.addView(TextView(this).apply {
-            text = title
+        val heading = TextView(this).apply {
             setTextAppearance(MR.style.TextAppearance_Material3_BodyLarge)
             setTextColor(attrColor(MR.attr.colorOnSurface))
-        })
-
-        textContainer.addView(TextView(this).apply {
-            tag = "subtitle"
-            text = subtitle
+            text = title
+        }
+        val detail = TextView(this).apply {
             setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
             setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
-            setPadding(0, dp(2), 0, 0)
+            updatePadding(top = dp(2))
+            text = subtitle
             visibility = if (subtitle.isEmpty()) View.GONE else View.VISIBLE
-        })
-
-        row.addView(textContainer)
-        if (widget != null) {
-            row.addView(widget, LinearLayout.LayoutParams(LP_WRAP, LP_WRAP).apply { marginStart = dp(12) })
         }
-
+        row.texts = vertical(0).apply {
+            addView(heading)
+            addView(detail)
+        }
+        row.subtitleView = detail
+        row.addView(row.texts, LinearLayout.LayoutParams(0, LP_WRAP, 1f))
+        widget?.let { row.addView(it, LinearLayout.LayoutParams(LP_WRAP, LP_WRAP).apply { marginStart = dp(12) }) }
+        if (onClick != null) {
+            row.isClickable = true
+            row.isFocusable = true
+            row.setOnClickListener { onClick() }
+        }
         return row
     }
 
-    protected fun LinearLayout.subtitle(): TextView = findViewWithTag("subtitle")
+    /** The subtitle view of a row made by [settingsRow]. */
+    protected fun LinearLayout.subtitle(): TextView = (this as Row).subtitleView
 
-    /** The column with a row's title and subtitle, for adding a progress bar under them. */
-    protected fun LinearLayout.textColumn(): LinearLayout = findViewWithTag("text")
+    /** The column holding a row's title and subtitle (the model rows add a progress bar there). */
+    protected fun LinearLayout.textColumn(): LinearLayout = (this as Row).texts
 
-    /**
-     * A switch for the boolean pref [key]. [read] is its accessor in [Prefs] (`{ haptics() }`), so
-     * the default lives in one place and the switch can't show another one than the service uses. [onChange] runs after the pref is written.
-     */
-    protected fun switchRow(
-        title: String, subtitle: String, key: String, read: SharedPreferences.() -> Boolean, icon: Int? = null,
-        onChange: (Boolean) -> Unit = {},
-    ): LinearLayout = toggleRow(title, subtitle, icon, get = { prefs().read() }) {
-        prefs().edit { putBoolean(key, it) }
-        onChange(it)
-    }
-
-    /** A switch row for a value that isn't stored as a plain boolean pref. */
+    /** A row with a switch: a tap sets the opposite of [get], then refreshes. */
     protected fun toggleRow(
         title: String, subtitle: String, icon: Int? = null, get: () -> Boolean, set: (Boolean) -> Unit,
     ): LinearLayout {
@@ -397,329 +494,484 @@ abstract class SettingsScreen : AppCompatActivity() {
             set(!get())
             refresh()
         }
-        onRefresh { switch.isChecked = get() }
-        return row
-    }
-
-    /** A row whose subtitle shows the current choice; tapping it offers [options] (pref value to label). */
-    protected fun <T> choiceRow(
-        title: String, options: List<Pair<T, String>>, icon: Int? = null, current: () -> T, onPick: (T) -> Unit
-    ): LinearLayout {
-        val row = settingsRow(title, "", icon = icon) {
-            val value = current()
-            val index = options.indexOfFirst { it.first == value }
-            showDialog(MaterialAlertDialogBuilder(this)
-                .setTitle(title)
-                .setSingleChoiceItems(options.map { it.second }.toTypedArray(), index) { dialog, which ->
-                    onPick(options[which].first)
-                    dialog.dismiss()
-                    refresh()
-                }
-                .setNegativeButton("Cancel", null)
-                .create())
-        }
-        val sub = row.subtitle()
+        (row as Row).takesAllTouches = true
         onRefresh {
-            val value = current()
-            sub.text = options.firstOrNull { it.first == value }?.second.orEmpty()
-            sub.visibility = View.VISIBLE
+            val on = get()
+            switch.isChecked = on
+            markCheckable(row, CheckableKind.SWITCH, on)
         }
         return row
     }
 
-    /** A row that picks the provider of [task] and stores it in that task's provider pref. */
-    protected fun providerRow(task: CloudTask, title: String) =
-        choiceRow(
-            title,
-            task.providers.map { it to it.label },
-            R.drawable.ic_sym_dns,
-            current = { prefs().cloudTarget(task).provider },
-            onPick = { picked ->
-                forgettingStaleThinkingLevel(task) { prefs().edit { putString(task.providerPref, picked.prefValue) } }
-            },
-        )
+    /** A [toggleRow] for a Boolean pref, with the pref's declared default. */
+    protected fun switchRow(title: String, subtitle: String, pref: BooleanPref, icon: Int? = null): LinearLayout =
+        toggleRow(title, subtitle, icon, get = { prefs()[pref] }) { on -> prefs().edit { put(pref, on) } }
 
     /**
-     * Run [change], then forget a picked Gemini thinking level if the cleanup provider or model
-     * changed: a level picked for one model would otherwise carry over to another.
+     * The subtitle names the current choice ([unknownLabel] for a value that isn't offered); a tap
+     * opens a single-choice dialog. [current] is read once per refresh and once per tap.
+     */
+    protected fun <T> choiceRow(title: String,
+        options: List<Pair<T, String>>, icon: Int? = null, current: () -> T, onPick: (T) -> Unit,
+        unknownLabel: String = "",
+    ): LinearLayout {
+        val row = settingsRow(title, "", icon = icon) {
+            val now = current()
+            chooseOne(title, options.map { it.second }, options.indexOfFirst { it.first == now }) { index ->
+                onPick(options[index].first)
+            }
+        }
+        val label = row.subtitle()
+        onRefresh {
+            val now = current()
+            label.text = options.firstOrNull { it.first == now }?.second ?: unknownLabel
+            label.visibility = if (label.text.isEmpty()) View.GONE else View.VISIBLE
+        }
+        return row
+    }
+
+    /** [choiceRow] bound to [pref]: reads it for the subtitle and writes a pick. */
+    protected fun <T> choiceRow(title: String, options: List<Pair<T, String>>, icon: Int?, pref: Pref<T>): LinearLayout =
+        choiceRow(title, options, icon, current = { prefs()[pref] }, onPick = { picked -> prefs().edit { put(pref, picked) } })
+
+    /** A row with a trailing chevron that opens [screen]. */
+    protected fun navRow(title: String, subtitle: String, screen: Class<out SettingsScreen>, icon: Int? = null): LinearLayout {
+        val chevron = ImageView(this).apply {
+            setImageResource(R.drawable.ic_sym_chevron_right)
+            imageTintList = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        return settingsRow(title, subtitle, chevron, icon) { startActivity(Intent(this, screen)) }
+    }
+
+    /**
+     * The row reports itself to accessibility as a switch or a radio button, checked or not, so
+     * TalkBack reads it in one stop; the switch or radio inside it is hidden from accessibility.
+     */
+    protected fun markCheckable(row: View, kind: CheckableKind, checked: Boolean) {
+        val existing = row.accessibilityDelegate as? CheckableDelegate
+        if (existing != null) {
+            existing.kind = kind
+            existing.checked = checked
+            return
+        }
+        row.accessibilityDelegate = CheckableDelegate(kind, checked)
+        (row as? ViewGroup)?.let { setInnerChecksHidden(it, hidden = true) }
+    }
+
+    /**
+     * Undoes [markCheckable]: the row reports itself as a plain clickable row again, and the switches and
+     * radios inside it are visible to accessibility again (still not focusable: the row takes the
+     * taps). For a row whose check goes away, such as a model row while its radio is hidden.
+     * Does nothing to a row that was never marked.
+     */
+    protected fun clearCheckable(row: View) {
+        if (row.accessibilityDelegate !is CheckableDelegate) return
+        row.accessibilityDelegate = null
+        (row as? ViewGroup)?.let { setInnerChecksHidden(it, hidden = false) }
+    }
+
+    private fun setInnerChecksHidden(group: ViewGroup, hidden: Boolean) {
+        for (child in group.children) {
+            if (child is CompoundButton) {
+                child.importantForAccessibility =
+                    if (hidden) View.IMPORTANT_FOR_ACCESSIBILITY_NO else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                child.isFocusable = false
+            } else if (child is ViewGroup) {
+                setInnerChecksHidden(child, hidden)
+            }
+        }
+    }
+
+    private class CheckableDelegate(var kind: CheckableKind, var checked: Boolean) : View.AccessibilityDelegate() {
+        private val className: String
+            get() = when (kind) {
+                CheckableKind.SWITCH -> Switch::class.java.name
+                CheckableKind.RADIO -> RadioButton::class.java.name
+            }
+
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.className = className
+            info.isCheckable = true
+            setNodeChecked(info, checked)
+        }
+
+        /** The click event carries the new state too, so TalkBack announces it after a double tap. */
+        override fun onInitializeAccessibilityEvent(host: View, event: AccessibilityEvent) {
+            super.onInitializeAccessibilityEvent(host, event)
+            event.className = className
+            event.isChecked = checked
+        }
+    }
+
+    // --- Cloud rows ---
+
+    /** The providers of [task]; with none stored that offers it, nothing is checked and it says "Not set". */
+    protected fun providerRow(task: CloudTask, title: String): LinearLayout = choiceRow(
+        title, task.providers.map { Pair(it, it.label) }, R.drawable.ic_sym_dns,
+        current = { prefs().cloudTarget(task).provider },
+        // Only offered providers can be picked; the type allows null for the "Not set" state.
+        onPick = { provider ->
+            if (provider != null) forgettingStaleThinkingLevel(task) { prefs().edit { putString(task.providerPref, provider.prefValue) } }
+        },
+        unknownLabel = NOT_SET,
+    )
+
+    protected fun modelRow(task: CloudTask, title: String): LinearLayout {
+        val row = settingsRow(title, "", icon = R.drawable.ic_sym_memory) { pickModel(task, title) }
+        val model = row.subtitle()
+        onRefresh {
+            val target = prefs().cloudTarget(task)
+            model.text = if (target.provider == null) NOT_SET else target.model
+            model.visibility = View.VISIBLE
+        }
+        return row
+    }
+
+    /**
+     * The model picker: a field with the current model, a status line and the list of model IDs,
+     * which starts with the presets and, where [modelListSource] says so, is replaced by the
+     * provider's own list. Tagged, so it comes back with the typed ID after a rotation.
+     */
+    protected fun pickModel(task: CloudTask, title: String) {
+        val target = prefs().cloudTarget(task)
+        val provider = target.provider ?: return toast(getString(R.string.pick_provider_first))
+        val placeholder = if (provider == CloudProvider.OPENROUTER) "provider/model" else "model"
+        val idField = textField("Model ID", placeholder) {
+            isSingleLine = true
+            setText(target.model)
+        }
+        val status = TextView(this).apply {
+            setTextAppearance(MR.style.TextAppearance_Material3_BodySmall)
+            setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
+            updatePadding(top = dp(8), bottom = dp(4))
+            // TalkBack announces "Loading…" and then how it went.
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            visibility = View.GONE
+        }
+        fun say(message: String?) {
+            status.text = message.orEmpty()
+            status.visibility = if (message == null) View.GONE else View.VISIBLE
+        }
+
+        var allIds = task.presets(provider)
+        var edited = false
+        val adapter = ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, allIds.toMutableList())
+        fun showIds() {
+            val query = idField.input.text.toString().trim()
+            val matching = if (!edited || query.isEmpty()) allIds
+                else allIds.filter { it.contains(query, ignoreCase = true) }.ifEmpty { allIds }
+            adapter.clear()
+            adapter.addAll(matching)
+        }
+        // 300 dp where the dialog has the room, less in landscape or split screen (or with the
+        // keyboard up), so the field and the buttons stay on screen.
+        val ids = FittedList(this, dp(PICKER_LIST_DP)).apply {
+            this.adapter = adapter
+            setOnItemClickListener { _, _, position, _ ->
+                val id = adapter.getItem(position) ?: return@setOnItemClickListener
+                idField.input.setText(id)
+                idField.input.setSelection(id.length)
+            }
+            layoutParams = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP)
+        }
+        // Only an edit filters, so the whole list shows when the dialog opens.
+        idField.input.doAfterTextChanged {
+            edited = true
+            showIds()
+        }
+
+        when (val source = modelListSource(target, task)) {
+            ModelListSource.PresetsOnly -> say(null)
+            is ModelListSource.Unavailable -> say(unavailableMessage(source.reason))
+            is ModelListSource.Fetch -> {
+                say(getString(R.string.loading_models, provider.label))
+                val arrived: (List<String>?, String?) -> Unit = { models, error ->
+                    runOnUiThread {
+                        if (isDestroyed) return@runOnUiThread
+                        when {
+                            models.isNullOrEmpty() -> say(getString(
+                                R.string.model_list_load_failed, error ?: getString(R.string.model_list_empty),
+                            ))
+                            else -> {
+                                allIds = models
+                                say(null)
+                                showIds()
+                            }
+                        }
+                    }
+                }
+                if (source.kind == ModelListKind.OPENROUTER_PUBLIC) OpenRouter.listModels(task.outputModality, callback = arrived)
+                else OpenAiModels.listModels(target, task, callback = arrived)
+            }
+        }
+
+        val picker = MaterialAlertDialogBuilder(this).setTitle("$title (${provider.label})")
+        picker.setView(dialogContent(idField, status, ids))
+        picker.setPositiveButton("Save") { _, _ ->
+            val typed = idField.input.text.toString().trim()
+            forgettingStaleThinkingLevel(task) {
+                prefs().edit { putString(task.modelPref(provider), typed.ifEmpty { task.defaultModel(provider) }) }
+            }
+            refresh()
+        }
+        picker.setNeutralButton("Default") { _, _ ->
+            forgettingStaleThinkingLevel(task) { prefs().edit { remove(task.modelPref(provider)) } }
+            refresh()
+        }
+        picker.setNegativeButton(CANCEL) { _, _ -> }
+        val args = bundleOf(DialogTags.ARG_TASK to task.name, DialogTags.ARG_TITLE to title)
+        showDialog(picker.create(), DialogTags.MODEL, args, idField.input)
+    }
+
+    private fun unavailableMessage(reason: ModelListBlock): String = getString(
+        when (reason) {
+            ModelListBlock.NO_PROVIDER -> R.string.pick_provider_first
+            ModelListBlock.NEEDS_KEY -> R.string.set_openai_key_for_models
+            ModelListBlock.NEEDS_ADDRESS -> R.string.set_server_address
+            ModelListBlock.NEEDS_HTTPS -> R.string.set_https_server_address
+        }
+    )
+
+    /**
+     * Runs [change], a write of the provider or model of [task], and forgets the picked Gemini
+     * thinking level when [thinkingLevelGoesStale] says the cleanup model changed.
      */
     protected fun forgettingStaleThinkingLevel(task: CloudTask, change: () -> Unit) {
-        val before = if (task == CloudTask.POST_PROCESSING) prefs().postProcessingTarget() else null
+        val before = prefs().postProcessingTarget()
         change()
-        if (before == null) return
-        val after = prefs().postProcessingTarget()
-        if (after.provider != before.provider || after.model != before.model) {
+        if (thinkingLevelGoesStale(task, before, prefs().postProcessingTarget())) {
             prefs().edit { remove(Prefs.GEMINI_THINKING_LEVEL) }
         }
     }
 
-    /** A row whose subtitle is the current model of [task]; a tap opens [pickModel]. */
-    protected fun modelRow(task: CloudTask, title: String) =
-        settingsRow(title, "", icon = R.drawable.ic_sym_memory) { pickModel(task, title) }.also { row ->
-            val sub = row.subtitle()
-            onRefresh { sub.visibility = View.VISIBLE; sub.text = prefs().cloudTarget(task).model }
-        }
-
     /**
-     * Gemini thinking level. The row shows only when Gemini is the cleanup and
-     * translation provider and the selected model lists thinking levels. The dialog
-     * offers only the levels that model accepts.
+     * "Gemini thinking", shown while the cleanup model is a Gemini one with thinking levels. The
+     * model's lowest level is its default, so picking it stores nothing.
      */
     protected fun geminiThinkingRow(): LinearLayout {
-        val title = "Gemini thinking"
-        val row = settingsRow(title, "", icon = R.drawable.ic_sym_auto_awesome) {
+        fun levelsNow(): Pair<String, List<String>> {
             val target = prefs().postProcessingTarget()
-            val levels = PostProcessor.geminiThinkingLevels(target.model)
-            if (target.provider != CloudProvider.GEMINI || levels.isEmpty()) return@settingsRow
-            val options = levels.map { it to PostProcessor.geminiThinkingLabel(it, target.model) }
-            val current = PostProcessor.resolveGeminiThinkingLevel(
-                target.model, prefs().geminiThinkingLevel(),
-            )
-            val index = options.indexOfFirst { it.first == current }
-            showDialog(MaterialAlertDialogBuilder(this)
-                .setTitle(title)
-                .setSingleChoiceItems(options.map { it.second }.toTypedArray(), index) { dialog, which ->
-                    // The model's lowest level is the default: store nothing for it.
-                    val picked = options[which].first
-                    prefs().edit {
-                        if (picked == levels.first()) remove(Prefs.GEMINI_THINKING_LEVEL)
-                        else putString(Prefs.GEMINI_THINKING_LEVEL, picked)
-                    }
-                    dialog.dismiss()
-                    refresh()
-                }
-                .setNegativeButton("Cancel", null)
-                .create())
+            val levels = if (target.provider == CloudProvider.GEMINI) PostProcessor.geminiThinkingLevels(target.model) else emptyList()
+            return Pair(target.model, levels)
         }
-        val sub = row.subtitle()
-        onRefresh {
-            val target = prefs().postProcessingTarget()
-            val levels = PostProcessor.geminiThinkingLevels(target.model)
-            val show = target.provider == CloudProvider.GEMINI && levels.isNotEmpty()
-            row.visibility = if (show) View.VISIBLE else View.GONE
-            if (show) {
-                val level = PostProcessor.resolveGeminiThinkingLevel(
-                    target.model, prefs().geminiThinkingLevel(),
-                ).orEmpty()
-                sub.text = PostProcessor.geminiThinkingLabel(level, target.model)
-                sub.visibility = View.VISIBLE
+        val row = settingsRow("Gemini thinking", "", icon = R.drawable.ic_sym_auto_awesome) {
+            val (model, levels) = levelsNow()
+            if (levels.isEmpty()) return@settingsRow
+            val resolved = PostProcessor.resolveGeminiThinkingLevel(model, prefs().geminiThinkingLevel())
+            chooseOne("Gemini thinking", levels.map { PostProcessor.geminiThinkingLabel(it, model) }, levels.indexOf(resolved)) { i ->
+                prefs().edit {
+                    if (i == 0) remove(Prefs.GEMINI_THINKING_LEVEL) else put(Prefs.GEMINI_THINKING_LEVEL, levels[i])
+                }
             }
+        }
+        val level = row.subtitle()
+        onRefresh {
+            val (model, levels) = levelsNow()
+            row.visibility = if (levels.isEmpty()) View.GONE else View.VISIBLE
+            val resolved = PostProcessor.resolveGeminiThinkingLevel(model, prefs().geminiThinkingLevel())
+            level.text = resolved?.let { PostProcessor.geminiThinkingLabel(it, model) }.orEmpty()
+            level.visibility = if (level.text.isEmpty()) View.GONE else View.VISIBLE
+        }
+        return row
+    }
+
+    // --- The model row of the main screen's list and the assistant's model step ---
+
+    /**
+     * Builds [model]'s row and hands its parts to [rows], which keeps them current and takes their
+     * taps (docs/specs/07-main-screen-and-setup.md, "The model row"). Only the binder's
+     * [RowStyle.LIST] has a delete button. While the radio shows, the row reads as a radio button
+     * with its state, in one stop; otherwise as a plain button.
+     */
+    internal fun modelRowView(rows: ModelRowBinder, model: Model, recommended: Boolean = false): LinearLayout {
+        // Icon buttons keep a touch target of at least 48 dp.
+        fun iconButton(styleAttr: Int) = MaterialButton(this, null, styleAttr).also {
+            it.minWidth = dp(48)
+            it.minHeight = dp(48)
+        }
+        val radio = MaterialRadioButton(this).also {
+            // The row takes the taps; the radio only shows the state.
+            it.isClickable = false
+            it.isFocusable = false
+            it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val action = iconButton(MR.attr.materialIconButtonFilledTonalStyle)
+        val delete = if (rows.style != RowStyle.LIST) null else iconButton(MR.attr.materialIconButtonStyle).also {
+            it.setIconResource(R.drawable.ic_sym_delete)
+            it.iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
+        }
+        val title = if (recommended) "${model.name} (recommended)" else model.name
+        // The buttons and the radio side by side at the row's end, centred vertically.
+        val ends = LinearLayout(this).also { box ->
+            box.gravity = android.view.Gravity.CENTER_VERTICAL
+            listOfNotNull(action, delete, radio).forEach(box::addView)
+        }
+        val row = settingsRow(title, "", ends)
+        row.isFocusable = true
+        val progress = LinearProgressIndicator(this).also {
+            it.trackThickness = dp(4)
+            it.visibility = View.GONE
+            // The subtitle says "Downloading: N%" already.
+            it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        row.textColumn().addView(progress, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { topMargin = dp(8) })
+
+        fun reportCheck() {
+            if (radio.isVisible) {
+                markCheckable(row, CheckableKind.RADIO, radio.isChecked)
+            } else {
+                clearCheckable(row)
+                radio.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                reportAsButton(row)
+            }
+        }
+        // A download's end can check another row without a refresh of the screen.
+        radio.setOnCheckedChangeListener { _, _ -> reportCheck() }
+        rows.bind(model, ModelRowBinder.Views(row, row.subtitle(), progress, radio, action, delete))
+        reportCheck()
+        onRefresh {
+            rows.update(model)
+            reportCheck()
         }
         return row
     }
 
     /**
-     * Free-text model ID with a filterable list: presets first, replaced by the provider's live
-     * model list once loaded (OpenRouter's is public; OpenAI's and a custom server's use the key).
+     * TalkBack reads [row] as a button. For the rows of the main screen and the assistant that
+     * open or do something; [markCheckable] replaces it on a row that gains a check. Returns [row].
      */
-    protected fun pickModel(task: CloudTask, title: String) {
-        val target = prefs().cloudTarget(task)
-        val provider = target.provider
-        val presets = task.presets(provider)
-        val default = task.defaultModel(provider)
-        val prefKey = task.modelPref(provider)
-        var allModels = presets
-        val field = textField("Model ID", placeholder = if (provider == CloudProvider.OPENROUTER) "provider/model" else "model") {
-            isSingleLine = true
-            setText(target.model)
-        }
-        val input = field.input
-        val status = TextView(this).apply {
-            text = getString(R.string.loading_models, provider.label)
-            setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
-            setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
-            setPadding(0, dp(8), 0, dp(8))
-        }
-        val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, presets.toMutableList())
-        val list = ListView(this).apply {
-            this.adapter = adapter
-            layoutParams = LinearLayout.LayoutParams(LP_MATCH, dp(300))
-        }
-
-        // Only filter once the user edits the field, so the full list shows when the dialog opens.
-        var edited = false
-        fun applyFilter() {
-            val query = if (edited) input.text.toString().trim() else ""
-            val matches = allModels.filter { it.contains(query, ignoreCase = true) }
-            adapter.clear()
-            adapter.addAll(matches.ifEmpty { allModels })
-        }
-
-        list.setOnItemClickListener { _, _, pos, _ ->
-            input.setText(adapter.getItem(pos))
-            input.setSelection(input.length())
-        }
-        input.doAfterTextChanged { edited = true; applyFilter() }
-
-        val onModels: (List<String>?, String?) -> Unit = { models, error ->
-            runOnUiThread {
-                // The list can arrive after the screen (and its dialog) is gone.
-                if (isDestroyed) return@runOnUiThread
-                if (!models.isNullOrEmpty()) {
-                    allModels = models
-                    status.visibility = View.GONE
-                    applyFilter()
-                } else {
-                    status.text = getString(R.string.model_list_load_failed, error ?: getString(R.string.model_list_empty))
-                }
-            }
-        }
-        when {
-            provider == CloudProvider.OPENROUTER -> OpenRouter.listModels(task.outputModality, onModels)
-            // Show preset models for Anthropic and Gemini; users can enter any model ID.
-            provider == CloudProvider.ANTHROPIC || provider == CloudProvider.GEMINI -> onModels(task.presets(provider), null)
-            target.baseUrl.isBlank() -> status.text = getString(R.string.set_server_address)
-            provider == CloudProvider.OPENAI && target.apiKey.isBlank() ->
-                status.text = getString(R.string.set_openai_key_for_models)
-            else -> OpenAiModels.listModels(target, task, onModels)
-        }
-
-        showDialog(MaterialAlertDialogBuilder(this)
-            .setTitle("$title (${provider.label})")
-            .setView(dialogContent(field, status).apply { addView(list) })
-            .setPositiveButton("Save") { _, _ ->
-                val model = input.text.toString().trim().ifBlank { default }
-                forgettingStaleThinkingLevel(task) { prefs().edit { putString(prefKey, model) } }
-                refresh()
-            }
-            .setNeutralButton("Default") { _, _ ->
-                forgettingStaleThinkingLevel(task) { prefs().edit { remove(prefKey) } }
-                refresh()
-            }
-            .setNegativeButton("Cancel", null)
-            .create(), DIALOG_MODEL, bundleOf("task" to task.name, "title" to title), input)
+    protected fun <V : View> reportAsButton(row: V): V = row.apply {
+        if (accessibilityDelegate !== ButtonRole) accessibilityDelegate = ButtonRole
     }
 
-    /** A row that opens another settings screen. */
-    protected fun navRow(title: String, subtitle: String, screen: Class<out SettingsScreen>, icon: Int? = null): LinearLayout =
-        settingsRow(title, subtitle, ImageView(this).apply {
-            setImageResource(R.drawable.ic_sym_chevron_right)
-            imageTintList = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, icon) { startActivity(Intent(this, screen)) }
+    private object ButtonRole : View.AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.className = Button::class.java.name
+        }
+    }
+
+    // --- Keep running ---
 
     /**
-     * The settings this phone's maker needs so the service survives "clear all" and battery
-     * saving (see [BackgroundSettings]), numbered, with a ✓ where the state can be read.
+     * The detected maker's steps, numbered, each subtitle set on every refresh from its status;
+     * then the maker's recents note, if any, and the closing note (docs/specs/08-phone-makers.md).
      */
-    protected fun LinearLayout.addBackgroundSteps() {
-        val vendor = BackgroundSettings.vendor()
-        BackgroundSettings.steps(vendor, packageName).forEachIndexed { i, step ->
-            val row = settingsRow("${i + 1}. ${step.title}", "") { BackgroundSettings.open(this@SettingsScreen, step) }
-            val sub = row.subtitle()
-            onRefresh {
-                sub.visibility = View.VISIBLE
-                sub.text = if (step.status(this@SettingsScreen) == BackgroundSettings.Status.DONE) "Done" else step.howTo
+    protected fun LinearLayout.addKeepRunningSteps() {
+        val entry = KeepRunningScreens.current()
+        entry.steps.forEachIndexed { index, step ->
+            // Starts with the how-to, so the subtitle is visible before the first refresh.
+            val stepRow = settingsRow(title = "${index + 1}. ${step.title}", subtitle = step.howTo) {
+                KeepRunningScreens.open(this@SettingsScreen, step)
             }
-            addView(row)
+            val howToLine = stepRow.subtitle()
+            // Read on every refresh, so coming back from the system screen shows the new state.
+            onRefresh { howToLine.text = KeepRunning.subtitle(KeepRunningScreens.status(this@SettingsScreen, step), step.howTo) }
+            addView(stepRow)
         }
-        if (BackgroundSettings.hasRecentsLock(vendor)) {
-            addView(note(
-                "Also lock Budgie in the recent apps: open this screen, open the recent apps, then " +
-                    "long-press (or swipe down on) Budgie and tap the lock. \"Clear all\" then leaves it running."
-            ))
-        }
-        addView(note("Settings for ${vendor.label}. If a screen doesn't open, Budgie's app info opens instead."))
+        KeepRunning.recentsNote(entry.recentsLock)?.let { addView(note(it)) }
+        addView(note(KeepRunning.closingNote(entry.label)))
     }
 
-    /** A short explanation under a group of rows. */
-    protected fun note(text: String) = TextView(this).apply {
-        this.text = text
+    // --- Views and helpers ---
+
+    protected fun note(text: String): TextView = TextView(this).apply {
         setTextAppearance(MR.style.TextAppearance_Material3_BodySmall)
         setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
         setPadding(dp(32), dp(8), dp(32), dp(8))
+        this.text = text
     }
 
-    protected fun sectionHeader(title: String) = TextView(this).apply {
-        text = title
+    protected fun sectionHeader(title: String): TextView = TextView(this).apply {
         setTextAppearance(MR.style.TextAppearance_Material3_TitleSmall)
         setTextColor(attrColor(androidx.appcompat.R.attr.colorPrimary))
         setPadding(dp(32), dp(24), dp(32), dp(8))
-        isAccessibilityHeading = true
+        text = title
+        ViewCompat.setAccessibilityHeading(this, true)
     }
 
     /**
-     * An outlined text field. [label] is the floating label; an example goes in [placeholder],
-     * shown once the label has moved up (an EditText hint would be drawn over the label).
+     * An outlined field: [label] floats above it, [placeholder] shows while it is empty. (A hint
+     * on the EditText itself would be drawn over the label.)
      */
     protected fun textField(
         label: String, placeholder: String? = null, field: TextInputEditText.() -> Unit = {},
-    ): TextInputLayout =
-        TextInputLayout(this, null, MR.attr.textInputOutlinedStyle).apply {
-            hint = label
-            placeholderText = placeholder
-            addView(TextInputEditText(context).apply(field))
-        }
+    ): TextInputLayout {
+        val outlined = TextInputLayout(this, null, MR.attr.textInputOutlinedStyle)
+        outlined.hint = label
+        outlined.placeholderText = placeholder
+        // The layout's context carries the outlined style's theme overlay.
+        val editor = TextInputEditText(outlined.context).apply(field)
+        outlined.addView(editor, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP))
+        return outlined
+    }
 
     protected val TextInputLayout.input: TextInputEditText get() = editText as TextInputEditText
 
-    /** A view for a dialog, with the dialog's side margins. */
-    protected fun dialogContent(vararg views: View) = vertical(dp(24), dp(8)).apply {
-        for (v in views) addView(v, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP))
+    /** A dialog's custom view: [views] stacked with the dialog's side padding. */
+    protected fun dialogContent(vararg views: View): LinearLayout =
+        vertical(dp(24), dp(8)).apply { views.forEach(::addView) }
+
+    /** A rounded fill, for cards that aren't rows. */
+    protected fun rounded(color: Int, radiusDp: Int): Drawable = GradientDrawable().apply {
+        cornerRadius = dp(radiusDp).toFloat()
+        setColor(color)
     }
 
-    /** Rounded background in [color] with [radiusDp] corners, for cards that aren't rows. */
-    protected fun rounded(color: Int, radiusDp: Int): Drawable = MaterialShapeDrawable(
-        ShapeAppearanceModel.builder().setAllCorners(CornerFamily.ROUNDED, dp(radiusDp).toFloat()).build()
-    ).apply { fillColor = ColorStateList.valueOf(color) }
-
-    // --- Groups ---
-
-    /** Give every visible row the shape of its place in its group; only when the order changed. */
-    private fun regroup() {
-        val root = page ?: return
-        val items = mutableListOf<View?>()
-        fun walk(group: ViewGroup) {
-            for (i in 0 until group.childCount) {
-                val child = group.getChildAt(i)
-                if (child.visibility != View.VISIBLE) continue
-                when {
-                    child is Row -> items += child
-                    // Plain containers (e.g. the model list) are looked through; anything else separates groups.
-                    child.javaClass == LinearLayout::class.java -> walk(child as ViewGroup)
-                    else -> if (items.lastOrNull() != null) items += null
-                }
-            }
-        }
-        walk(root)
-        if (items.size == groups.size && items.indices.all { items[it] === groups[it] }) return
-        groups = items
-        items.forEachIndexed { i, view ->
-            if (view == null) return@forEachIndexed
-            view.background = rowBackground(
-                first = items.getOrNull(i - 1) == null,
-                last = items.getOrNull(i + 1) == null,
-                clickable = view.isClickable,
-            )
-        }
-    }
-
-    private fun rowBackground(first: Boolean, last: Boolean, clickable: Boolean): Drawable {
-        val outer = dp(20).toFloat()
-        val inner = dp(4).toFloat()
-        val top = if (first) outer else inner
-        val bottom = if (last) outer else inner
-        val shape = ShapeAppearanceModel.builder()
-            .setTopLeftCorner(CornerFamily.ROUNDED, top).setTopRightCorner(CornerFamily.ROUNDED, top)
-            .setBottomLeftCorner(CornerFamily.ROUNDED, bottom).setBottomRightCorner(CornerFamily.ROUNDED, bottom)
-            .build()
-        val fill = MaterialShapeDrawable(shape).apply {
-            fillColor = ColorStateList.valueOf(attrColor(MR.attr.colorSurfaceBright))
-        }
-        if (!clickable) return fill
-        val ripple = ColorStateList.valueOf(attrColor(androidx.appcompat.R.attr.colorControlHighlight))
-        return RippleDrawable(ripple, fill, MaterialShapeDrawable(shape))
-    }
-
-    // --- Helpers ---
-
-    protected fun vertical(padH: Int, padV: Int = padH) = LinearLayout(this).apply {
+    protected fun vertical(padH: Int, padV: Int = padH): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(padH, padV, padH, padV)
     }
 
-    protected fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
-    protected fun hasPerm(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+    protected fun dp(n: Int): Int = (n * resources.displayMetrics.density + 0.5f).toInt()
+
+    protected fun hasPerm(p: String): Boolean =
+        ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    /** A color of the theme (wallpaper colors where the phone has them); never a fixed value. */
+    protected fun attrColor(attr: Int): Int = MaterialColors.getColor(this, attr, javaClass.simpleName)
+
+    /** A dimension of the theme, such as the toolbar's height. */
+    private fun themeSize(attr: Int): Int {
+        val value = TypedValue()
+        theme.resolveAttribute(attr, value, true)
+        return value.getDimension(resources.displayMetrics).toInt()
+    }
+
+    protected fun prefs(): SharedPreferences = Prefs.of(this)
+
+    /**
+     * Asks for the microphone with [requestCode], one of the `REQUEST_MIC_*` codes: the result
+     * handler tells a tap on a row ([REQUEST_MIC_ROW]) from the request a screen makes by itself.
+     */
+    protected fun requestMicrophone(requestCode: Int) =
+        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), requestCode)
+
+    protected fun toast(msg: String) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    // --- Custom server: its key and the local-network permission ---
+
+    /**
+     * Asks before the custom key goes to another server ([customKeyNeedsConfirmation] decides
+     * when): [decided] gets true for "Remove key", false for "Keep key". Back or a tap outside
+     * calls nothing, so nothing is saved. No tag: a recreated screen shows the address again,
+     * not this question. Returns the dialog, so a caller can tell whether it is still open.
+     */
+    protected fun askAboutCustomKey(oldAddress: String, newAddress: String, decided: (removeKey: Boolean) -> Unit): AlertDialog {
+        val oldHost = customAddressHost(oldAddress).orEmpty()
+        val newHost = customAddressHost(newAddress)
+        val keepIf = if (newHost == null) "you'll use it with this server again" else "$newHost should receive it"
+        return showDialog(MaterialAlertDialogBuilder(this)
+            .setTitle("Remove the saved API key?")
+            .setMessage("The custom server key was saved for $oldHost. Keep it only if $keepIf.")
+            .setPositiveButton("Remove key") { _, _ -> decided(true) }
+            .setNegativeButton("Keep key") { _, _ -> decided(false) }
+            .create())
+    }
 
     /**
      * Android 17 blocks connections into the local network without `ACCESS_LOCAL_NETWORK`. Asked
@@ -728,25 +980,50 @@ abstract class SettingsScreen : AppCompatActivity() {
     protected fun requestLocalNetworkFor(rawAddress: String) {
         if (Build.VERSION.SDK_INT < 37 || !looksLikeLocalNetwork(normalizeBaseUrl(rawAddress))) return
         if (hasPerm(Manifest.permission.ACCESS_LOCAL_NETWORK)) return
-        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_LOCAL_NETWORK), 3)
+        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_LOCAL_NETWORK), REQUEST_LOCAL_NETWORK)
     }
-    protected fun attrColor(attr: Int): Int = MaterialColors.getColor(this, attr, 0)
-    private fun attrSize(attr: Int): Int {
-        val value = TypedValue()
-        theme.resolveAttribute(attr, value, true)
-        return TypedValue.complexToDimensionPixelSize(value.data, resources.displayMetrics)
-    }
-    protected fun prefs(): SharedPreferences = Prefs.of(this)
-    protected fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
-    companion object {
-        const val LP_MATCH = LinearLayout.LayoutParams.MATCH_PARENT
-        const val LP_WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
-        private const val DIALOG_MODEL = "model"
-        private const val STATE_DIALOG = "dialog"
-        private const val STATE_DIALOG_ARGS = "dialog_args"
-        private const val STATE_DIALOG_DRAFTS = "dialog_drafts"
-        /** Longest drafts (in characters, two bytes each) that are saved with an open dialog. */
-        private const val MAX_DRAFT_CHARS = 100_000
+    /**
+     * A list [tallest] pixels tall, or less when its parent offers less (a dialog in landscape or split
+     * screen): it keeps its height while a filter shortens it, and never pushes the dialog off screen.
+     */
+    private class FittedList(context: Context, private val tallest: Int) : ListView(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(cappedHeight(heightMeasureSpec, tallest), MeasureSpec.EXACTLY))
+        }
+    }
+
+    companion object Layout {
+        const val LP_MATCH: Int = LinearLayout.LayoutParams.MATCH_PARENT
+        const val LP_WRAP: Int = LinearLayout.LayoutParams.WRAP_CONTENT
+
+        /** Permission request codes, one per request, so each result is matched to the request that asked. */
+        const val REQUEST_MIC_ON_LAUNCH: Int = 1
+        const val REQUEST_NOTIFICATIONS: Int = 2
+        const val REQUEST_LOCAL_NETWORK: Int = 3
+        const val REQUEST_MIC_ROW: Int = 4
+
+        private const val NOT_SET = "Not set"
+        private const val PICKER_LIST_DP = 300
+        private const val CANCEL = "Cancel"
+    }
+}
+
+/**
+ * The height a view at most [cap] pixels tall takes from [heightSpec]: [cap] when the parent sets no
+ * limit, else the smaller of [cap] and what the parent offers, so a dialog never runs off screen.
+ */
+internal fun cappedHeight(heightSpec: Int, cap: Int): Int {
+    val offered = View.MeasureSpec.getSize(heightSpec)
+    return if (View.MeasureSpec.getMode(heightSpec) == View.MeasureSpec.UNSPECIFIED) cap else minOf(cap, offered)
+}
+
+/** Android 16 replaced the boolean checked state with a three-state one; older versions have only the boolean. */
+private fun setNodeChecked(info: AccessibilityNodeInfo, checked: Boolean) {
+    if (Build.VERSION.SDK_INT >= 36) {
+        info.setChecked(if (checked) AccessibilityNodeInfo.CHECKED_STATE_TRUE else AccessibilityNodeInfo.CHECKED_STATE_FALSE)
+    } else {
+        @Suppress("DEPRECATION")
+        info.isChecked = checked
     }
 }
