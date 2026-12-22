@@ -57,6 +57,17 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - The Dev prompt's subtitle reads "For coding: technical names, symbols and commands".
 - The retry button shows the Material "refresh" symbol.
 - The settings screens and stored settings code were rewritten from a written description, with new tests. Stored settings keep their names and values, and upgrades read the older ones as before.
+- **Shorter setup assistant**: six steps (welcome, microphone, offline or online, model or provider and key, accessibility service, a last page). AI cleanup and Keep running are optional pages opened from the last page, which lists what is still to do and says what happens to held dictations in the chosen cleanup mode.
+- **Next steps on the main screen**: under the status card, one row per missing item (microphone, accessibility service, model, provider or key); a tap opens the right screen or scrolls to the right setting. The microphone, accessibility service and Keep running rows are together under "Phone settings".
+- Opening the assistant's AI cleanup page no longer changes the cleanup provider; a proposed provider is saved only when you tap Done.
+- The "Allow restricted settings" row shows only on Android 13 and later, and only while the service isn't running.
+- The Quick Settings tile and the update notice no longer end or cover a setup assistant that is still running on first use: the tile returns to the step you were on, the notice opens its accessibility step.
+- The assistant says when the accessibility service is on but not running, and right after you come back from the accessibility settings both screens say "Starting" instead of "Not running".
+- Dismissing the microphone prompt once no longer opens app info; that happens only after Android has blocked the request.
+- Back in the assistant keeps an API key you typed but haven't saved yet, until you leave the assistant. Keys are still never saved with the screen.
+- Unchecking "I agree" in the assistant withdraws your agreement to the accessibility disclosure.
+- TalkBack reads the assistant's options and the model rows as radio buttons with their state.
+- The main screen and setup assistant code was rewritten from a written description, with new tests.
 
 ## 1.12.1 – 2026-12-21
 

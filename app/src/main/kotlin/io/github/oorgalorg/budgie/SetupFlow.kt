@@ -2,34 +2,51 @@ package io.github.oorgalorg.budgie
 
 // The setup assistant's pure rules (docs/specs/07-main-screen-and-setup.md, D1 (b)): its steps and
 // navigation, when it starts and where, the key drafts, the cleanup page and the last page's texts.
-// No Android types; SetupFlowTest pins them. The bodies are PR 7's to write.
+// No Android types; SetupFlowTest pins them.
 
 /** The numbered steps first, then the two optional pages reached from [DONE]. */
 internal enum class SetupStep { WELCOME, MICROPHONE, MODE, LOCAL_MODEL, CLOUD, ACCESSIBILITY, DONE, CLEANUP, BACKGROUND }
 
 /** A saved or passed step name; unknown, empty or null gives [SetupStep.WELCOME]. */
-internal fun parseSetupStep(name: String?): SetupStep = TODO("PR 7")
+internal fun parseSetupStep(name: String?): SetupStep =
+    SetupStep.entries.firstOrNull { it.name == name } ?: SetupStep.WELCOME
 
 /** The numbered sequence: the model step in local mode, the cloud step in cloud mode. */
-internal fun setupSteps(useLocal: Boolean): List<SetupStep> = TODO("PR 7")
+internal fun setupSteps(useLocal: Boolean): List<SetupStep> = listOf(
+    SetupStep.WELCOME, SetupStep.MICROPHONE, SetupStep.MODE,
+    if (useLocal) SetupStep.LOCAL_MODEL else SetupStep.CLOUD,
+    SetupStep.ACCESSIBILITY, SetupStep.DONE,
+)
 
 /** [SetupStep.CLEANUP] and [SetupStep.BACKGROUND]. */
-internal fun isOptionalStep(step: SetupStep): Boolean = TODO("PR 7")
+internal fun isOptionalStep(step: SetupStep): Boolean = step == SetupStep.CLEANUP || step == SetupStep.BACKGROUND
 
 /** The model and cloud steps follow the mode; every other step is itself. */
-internal fun resolveSetupStep(step: SetupStep, useLocal: Boolean): SetupStep = TODO("PR 7")
+internal fun resolveSetupStep(step: SetupStep, useLocal: Boolean): SetupStep = when (step) {
+    SetupStep.LOCAL_MODEL, SetupStep.CLOUD -> if (useLocal) SetupStep.LOCAL_MODEL else SetupStep.CLOUD
+    else -> step
+}
+
+/** Where [step] sits in the numbered sequence; -1 for an optional page. */
+private fun sequenceIndex(step: SetupStep, useLocal: Boolean): Int =
+    setupSteps(useLocal).indexOf(resolveSetupStep(step, useLocal))
 
 /** Null after the last step; an optional page leads to [SetupStep.DONE]. */
-internal fun nextSetupStep(step: SetupStep, useLocal: Boolean): SetupStep? = TODO("PR 7")
+internal fun nextSetupStep(step: SetupStep, useLocal: Boolean): SetupStep? =
+    if (isOptionalStep(step)) SetupStep.DONE
+    else setupSteps(useLocal).getOrNull(sequenceIndex(step, useLocal) + 1)
 
 /** Null before the first step; an optional page leads to [SetupStep.DONE]. */
-internal fun previousSetupStep(step: SetupStep, useLocal: Boolean): SetupStep? = TODO("PR 7")
+internal fun previousSetupStep(step: SetupStep, useLocal: Boolean): SetupStep? =
+    if (isOptionalStep(step)) SetupStep.DONE
+    else setupSteps(useLocal).getOrNull(sequenceIndex(step, useLocal) - 1)
 
 /** 1-based; null for an optional page. */
-internal fun setupStepNumber(step: SetupStep, useLocal: Boolean): Int? = TODO("PR 7")
+internal fun setupStepNumber(step: SetupStep, useLocal: Boolean): Int? =
+    if (isOptionalStep(step)) null else sequenceIndex(step, useLocal) + 1
 
 /** The pages with key fields: [SetupStep.CLOUD] and [SetupStep.CLEANUP]. */
-internal fun securesWindow(step: SetupStep): Boolean = TODO("PR 7")
+internal fun securesWindow(step: SetupStep): Boolean = step == SetupStep.CLOUD || step == SetupStep.CLEANUP
 
 /** What the entry rules and the resume step look at, read once by the screen. */
 internal data class SetupFacts(
@@ -42,10 +59,22 @@ internal data class SetupFacts(
 )
 
 /** The service switched on, and the mode's transcription in place (an installed model, or the cloud target). */
-internal fun isConfigured(facts: SetupFacts): Boolean = TODO("PR 7")
+internal fun isConfigured(facts: SetupFacts): Boolean {
+    // Switched on is enough: the service may connect a moment after the screen starts.
+    val switchedOn = facts.service != AccessibilityState.OFF
+    val transcribes = if (facts.useLocal) facts.hasLocalModel else facts.transcriptionConfigured
+    return switchedOn && transcribes
+}
 
 /** The first step whose work isn't done, for a first run started again. */
-internal fun resumeSetupStep(facts: SetupFacts): SetupStep = TODO("PR 7")
+internal fun resumeSetupStep(facts: SetupFacts): SetupStep = when {
+    !facts.micGranted -> SetupStep.MICROPHONE
+    // A download that is running finishes by itself; the model step has nothing left to do.
+    facts.useLocal && !facts.hasLocalModel && !facts.modelDownloading -> SetupStep.LOCAL_MODEL
+    !facts.useLocal && !facts.transcriptionConfigured -> SetupStep.CLOUD
+    facts.service != AccessibilityState.RUNNING -> SetupStep.ACCESSIBILITY
+    else -> SetupStep.DONE
+}
 
 /** How the main screen was entered. */
 internal enum class EntryKind { FRESH, FROM_HISTORY, RECREATED, NEW_INTENT }
@@ -62,8 +91,30 @@ internal sealed interface EntryAction {
 }
 
 /** The entry rules; [disclosureAsked] is the update notice's extra. */
-internal fun entryActions(kind: EntryKind, setupDone: Boolean, facts: SetupFacts, disclosureAsked: Boolean): List<EntryAction> =
-    TODO("PR 7")
+internal fun entryActions(kind: EntryKind, setupDone: Boolean, facts: SetupFacts, disclosureAsked: Boolean): List<EntryAction> {
+    if (kind == EntryKind.RECREATED) return emptyList()
+    // A relaunch from recents carries the old intent's extras: the notice was handled back then.
+    val notice = disclosureAsked && kind != EntryKind.FROM_HISTORY
+    val actions = mutableListOf<EntryAction>()
+    if (!setupDone) {
+        if (!isConfigured(facts)) {
+            val start = when {
+                notice -> SetupStep.ACCESSIBILITY
+                kind == EntryKind.NEW_INTENT -> resumeSetupStep(facts)
+                else -> SetupStep.WELCOME
+            }
+            // The assistant asks for the microphone in its own step.
+            return listOf(EntryAction.StartAssistant(start))
+        }
+        // Installed before the assistant existed, or set up by hand: nothing to walk through.
+        actions += EntryAction.MarkSetupDone
+    }
+    when {
+        notice -> actions += EntryAction.OpenDisclosure
+        kind != EntryKind.NEW_INTENT && !facts.micGranted -> actions += EntryAction.AskMicrophone
+    }
+    return actions
+}
 
 /**
  * Typed keys and the typed custom address, per provider, in memory only for as long as the
@@ -71,25 +122,44 @@ internal fun entryActions(kind: EntryKind, setupDone: Boolean, facts: SetupFacts
  */
 internal class KeyDrafts {
     /** A null [key] or [address] is a field that isn't on the page: its draft stays. */
-    fun capture(provider: CloudProvider?, key: String?, address: String?): Unit = TODO("PR 7")
+    fun capture(provider: CloudProvider?, key: String?, address: String?) {
+        // Typed before any provider was picked: there is nowhere for it to go.
+        if (provider == null) return
+        if (key != null) typedKeys[provider] = key
+        if (address != null && provider == CloudProvider.CUSTOM) typedAddress = address
+    }
 
     /** "" when there is none. */
-    fun key(provider: CloudProvider?): String = TODO("PR 7")
+    fun key(provider: CloudProvider?): String = provider?.let { typedKeys[it] }.orEmpty()
 
     /** The custom server address draft; null when there is none. */
-    fun address(): String? = TODO("PR 7")
+    fun address(): String? = typedAddress
 
     /** After a save stored what was typed for [provider]. */
-    fun clear(provider: CloudProvider?): Unit = TODO("PR 7")
+    fun clear(provider: CloudProvider?) {
+        if (provider == null) return
+        typedKeys.remove(provider)
+        // The custom address is saved together with the custom key.
+        if (provider == CloudProvider.CUSTOM) typedAddress = null
+    }
+
+    private val typedKeys = HashMap<CloudProvider, String>()
+    private var typedAddress: String? = null
 }
 
 /** The cleanup provider the page shows as checked; it writes nothing (§6.1). */
 internal fun proposedCleanupProvider(
     stored: CloudProvider?, prefSet: Boolean, useLocal: Boolean, transcription: CloudProvider?,
-): CloudProvider? = TODO("PR 7")
+): CloudProvider? = when {
+    prefSet -> stored
+    // Online users most likely want one key for both.
+    !useLocal && transcription != null && transcription in CloudTask.POST_PROCESSING.providers -> transcription
+    else -> CloudTask.POST_PROCESSING.defaultProvider
+}
 
 /** Done writes the proposal: the pref unset, the mode not Never, and the proposal not the default. */
-internal fun writesProposal(prefSet: Boolean, mode: String, proposal: CloudProvider?): Boolean = TODO("PR 7")
+internal fun writesProposal(prefSet: Boolean, mode: String, proposal: CloudProvider?): Boolean =
+    !prefSet && mode != Prefs.CLEANUP_NEVER && proposal != null && proposal != CloudTask.POST_PROCESSING.defaultProvider
 
 /** How the assistant's save of a provider and key ended. */
 internal enum class CloudSave {
@@ -106,27 +176,59 @@ internal enum class CloudSave {
 internal enum class CleanupNext { PROCEED, STAY, PROCEED_WITH_NOTE }
 
 /** The cleanup page's Next, after `saveCloud` ([saved] is null when nothing was saved). */
-internal fun cleanupNext(mode: String, saved: CloudSave?): CleanupNext = TODO("PR 7")
+internal fun cleanupNext(mode: String, saved: CloudSave?): CleanupNext = when (mode) {
+    Prefs.CLEANUP_NEVER -> CleanupNext.PROCEED
+    // Every dictation needs the provider: no way past it without one.
+    Prefs.CLEANUP_ALWAYS -> if (saved == CloudSave.SAVED) CleanupNext.PROCEED else CleanupNext.STAY
+    // Hold, and modes this version doesn't know: a held dictation without a key is just inserted raw.
+    else -> when (saved) {
+        CloudSave.SAVED -> CleanupNext.PROCEED
+        CloudSave.REFUSED -> CleanupNext.STAY
+        CloudSave.INCOMPLETE, null -> CleanupNext.PROCEED_WITH_NOTE
+    }
+}
 
 /** "All set", or "Almost done" while [toDo] isn't empty. */
-internal fun doneTitle(toDo: List<String>): String = TODO("PR 7")
+internal fun doneTitle(toDo: List<String>): String = if (toDo.isEmpty()) "All set" else "Almost done"
 
 /** The last page's text; [toDo] holds the titles of the main screen's next steps. */
-internal fun donePageText(mode: String, cleanupReady: Boolean, toDo: List<String>): String = TODO("PR 7")
+internal fun donePageText(mode: String, cleanupReady: Boolean, toDo: List<String>): String {
+    val howTo = "Open any app and tap into a text field. The Budgie button appears next to the keyboard. " +
+        "Tap it, speak, and tap again to stop."
+    val unready = " AI cleanup isn't set up yet, so dictations are inserted as recognized until you set it up below."
+    val cleanup = Prefs.cleanupHint(mode) + if (mode != Prefs.CLEANUP_NEVER && !cleanupReady) unready else ""
+    val retry = "Orange button: something went wrong. Tap it to retry, or tap the ✕ next to it to discard."
+    val closing = if (toDo.isEmpty()) "You can run this assistant again from the settings."
+        else "Still to do:" + toDo.joinToString("") { "\n• $it" }
+    return listOf(howTo, cleanup, retry, closing).joinToString("\n\n")
+}
 
 /** The subtitle of the last page's "AI cleanup" row. */
-internal fun cleanupSummary(mode: String, providerLabel: String?, configured: Boolean): String = TODO("PR 7")
+internal fun cleanupSummary(mode: String, providerLabel: String?, configured: Boolean): String {
+    if (mode == Prefs.CLEANUP_NEVER) return "Never"
+    val choices = Prefs.CLEANUP_CHOICES
+    val modeLabel = (choices.firstOrNull { it.first == mode } ?: choices.first { it.first == Prefs.CLEANUP_HOLD }).second
+    val where = if (configured && providerLabel != null) providerLabel else "not set up yet"
+    return "$modeLabel · $where"
+}
 
 /** The subtitle of the last page's "Keep running" row. */
-internal fun keepRunningSummary(vendorLabel: String, makerHasOwnSettings: Boolean): String = TODO("PR 7")
+internal fun keepRunningSummary(vendorLabel: String, makerHasOwnSettings: Boolean): String =
+    if (makerHasOwnSettings) "Recommended for $vendorLabel" else "Battery settings for this phone"
 
 /** The restricted-settings row: Android 13+ only, and only while the service isn't running. */
-internal fun showsRestrictedSettings(sdkInt: Int, shown: ServiceShown): Boolean = TODO("PR 7")
+internal fun showsRestrictedSettings(sdkInt: Int, shown: ServiceShown): Boolean =
+    sdkInt >= 33 && (shown == ServiceShown.OFF || shown == ServiceShown.NOT_RUNNING)
 
-internal fun turnOnTitle(restrictedShown: Boolean): String = TODO("PR 7")
+internal fun turnOnTitle(restrictedShown: Boolean): String = (if (restrictedShown) "2. " else "") + "Turn on Budgie"
 
 /** The accessibility step's "Turn on Budgie" subtitle (§6.5). */
-internal fun assistantServiceSubtitle(shown: ServiceShown): String = TODO("PR 7")
+internal fun assistantServiceSubtitle(shown: ServiceShown): String = when (shown) {
+    ServiceShown.ON -> "On"
+    ServiceShown.STARTING -> "Starting…"
+    ServiceShown.NOT_RUNNING -> "On, but not running. Turn it off and on again in the accessibility settings."
+    ServiceShown.OFF -> "Opens the accessibility settings: find \"Budgie\" under installed apps and turn it on"
+}
 
 /**
  * The model the assistant marks "(recommended)": the small English model on a phone set to

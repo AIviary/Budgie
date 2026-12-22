@@ -39,6 +39,7 @@ import androidx.core.os.bundleOf
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
 import androidx.core.widget.doAfterTextChanged
@@ -46,9 +47,12 @@ import com.google.android.material.R as MR
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.CollapsingToolbarLayout
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
@@ -736,6 +740,66 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             val resolved = PostProcessor.resolveGeminiThinkingLevel(model, prefs().geminiThinkingLevel())
             level.text = resolved?.let { PostProcessor.geminiThinkingLabel(it, model) }.orEmpty()
             level.visibility = if (level.text.isEmpty()) View.GONE else View.VISIBLE
+        }
+        return row
+    }
+
+    // --- The model row of the main screen's list and the assistant's model step ---
+
+    /**
+     * Builds [model]'s row and hands its parts to [rows], which keeps them current and takes their
+     * taps (docs/specs/07-main-screen-and-setup.md, "The model row"). [style] is the one [rows] was
+     * made with: only [RowStyle.LIST] has a delete button. While the radio shows, the row reads as a
+     * radio button with its state, in one stop; otherwise as a plain button.
+     */
+    internal fun modelRowView(rows: ModelRowBinder, model: Model, style: RowStyle, recommended: Boolean = false): LinearLayout {
+        // Icon buttons keep a touch target of at least 48 dp.
+        fun iconButton(styleAttr: Int) = MaterialButton(this, null, styleAttr).also {
+            it.minWidth = dp(48)
+            it.minHeight = dp(48)
+        }
+        val radio = MaterialRadioButton(this).also {
+            // The row takes the taps; the radio only shows the state.
+            it.isClickable = false
+            it.isFocusable = false
+            it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val action = iconButton(MR.attr.materialIconButtonFilledTonalStyle)
+        val delete = if (style != RowStyle.LIST) null else iconButton(MR.attr.materialIconButtonStyle).also {
+            it.setIconResource(R.drawable.ic_sym_delete)
+            it.iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
+        }
+        val title = if (recommended) "${model.name} (recommended)" else model.name
+        // The buttons and the radio side by side at the row's end, centred vertically.
+        val ends = LinearLayout(this).also { box ->
+            box.gravity = android.view.Gravity.CENTER_VERTICAL
+            listOfNotNull(action, delete, radio).forEach(box::addView)
+        }
+        val row = settingsRow(title, "", ends)
+        row.isFocusable = true
+        val progress = LinearProgressIndicator(this).also {
+            it.trackThickness = dp(4)
+            it.visibility = View.GONE
+            // The subtitle says "Downloading: N%" already.
+            it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        row.textColumn().addView(progress, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { topMargin = dp(8) })
+
+        fun reportCheck() {
+            if (radio.isVisible) {
+                markCheckable(row, CheckableKind.RADIO, radio.isChecked)
+            } else {
+                clearCheckable(row)
+                radio.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+        }
+        // A download's end can check another row without a refresh of the screen.
+        radio.setOnCheckedChangeListener { _, _ -> reportCheck() }
+        rows.bind(model, ModelRowBinder.Views(row, row.subtitle(), progress, radio, action, delete))
+        reportCheck()
+        onRefresh {
+            rows.update(model)
+            reportCheck()
         }
         return row
     }

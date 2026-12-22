@@ -58,16 +58,18 @@ RELEASE_KEY_ALIAS=... RELEASE_KEY_PASSWORD=... ./gradlew assembleRelease
 
 The setup assistant walks through:
 
-1. Microphone permission
-2. Offline or online transcription
-3. A local model, or a cloud provider and API key
-4. AI cleanup: hold, always, or never
+1. Welcome
+2. Microphone permission
+3. Offline or online transcription
+4. A local model, or a cloud provider and API key
 5. Accessibility service, after an explanation and your agreement
-6. Keep running: the battery settings of your phone maker
+6. A last page that lists anything still to do
+
+Two optional pages open from the last page: **AI cleanup** (hold, always, or never, and its provider and key) and **Keep running** (the battery settings of your phone maker).
 
 Skip the assistant if you prefer. Run it again under **More settings → Setup assistant**.
 
-The status card at the top names what is still missing. When it says **Ready**, open an app, tap a text field, and tap the button.
+The status card at the top of the settings says whether Budgie is ready. While something is missing, **Next steps** below it lists each item; tap one to fix it. When the card says **Ready**, open an app, tap a text field, and tap the button.
 
 ## Dictate
 

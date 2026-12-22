@@ -2,7 +2,7 @@ package io.github.oorgalorg.budgie
 
 // The main screen's pure rules (docs/specs/07-main-screen-and-setup.md, D2 (b)): the service as
 // shown, the status card, the next steps, the row subtitles and the model pick. No Android types;
-// MainStatusTest pins them. The bodies are PR 7's to write.
+// MainStatusTest pins them.
 
 /** The accessibility service as the screens show it; [STARTING] is a short grace after a resume. */
 internal enum class ServiceShown { OFF, STARTING, NOT_RUNNING, ON }
@@ -10,14 +10,37 @@ internal enum class ServiceShown { OFF, STARTING, NOT_RUNNING, ON }
 /** How long a service that is switched on but not running reads as starting after the screen resumed. */
 internal const val SERVICE_START_GRACE_MS: Long = 2_000L
 
-internal fun shownService(state: AccessibilityState, msSinceResume: Long): ServiceShown = TODO("PR 7")
+internal fun shownService(state: AccessibilityState, msSinceResume: Long): ServiceShown = when (state) {
+    AccessibilityState.RUNNING -> ServiceShown.ON
+    AccessibilityState.OFF -> ServiceShown.OFF
+    // Back from the accessibility settings, the service often connects a moment later.
+    AccessibilityState.ENABLED_NOT_RUNNING ->
+        if (msSinceResume < SERVICE_START_GRACE_MS) ServiceShown.STARTING else ServiceShown.NOT_RUNNING
+}
+
+/** The state the status line is worded for: starting counts as running there. */
+private fun lineState(shown: ServiceShown): AccessibilityState = when (shown) {
+    ServiceShown.ON, ServiceShown.STARTING -> AccessibilityState.RUNNING
+    ServiceShown.NOT_RUNNING -> AccessibilityState.ENABLED_NOT_RUNNING
+    ServiceShown.OFF -> AccessibilityState.OFF
+}
 
 internal enum class StatusTone { READY, NEUTRAL, ATTENTION }
 
 internal data class StatusCard(val title: String, val line: String, val tone: StatusTone)
 
 /** [missing] is `missingSetup(...)`, with cleanup counted only in Always. */
-internal fun statusCard(missing: List<String>, shown: ServiceShown): StatusCard = TODO("PR 7")
+internal fun statusCard(missing: List<String>, shown: ServiceShown): StatusCard {
+    // A service that is off is always among the missing items; the fallback only keeps this total.
+    val items = if (missing.isEmpty() && shown == ServiceShown.OFF) listOf("accessibility service") else missing
+    val line = setupStatusLine(items, lineState(shown))
+    return when {
+        line != null && items.isNotEmpty() -> StatusCard("Setup needed", line, StatusTone.ATTENTION)
+        line != null -> StatusCard("Not running", line, StatusTone.ATTENTION)
+        shown == ServiceShown.STARTING -> StatusCard("Starting", "Budgie is starting. This takes a moment.", StatusTone.NEUTRAL)
+        else -> StatusCard("Ready", "Tap the Budgie button in any text field to dictate", StatusTone.READY)
+    }
+}
 
 internal enum class NextStepKind { MICROPHONE, TURN_ON, RESTART, KEEP_RUNNING, MODEL, TRANSCRIPTION, CLEANUP }
 
@@ -33,13 +56,68 @@ internal fun nextSteps(
     micGranted: Boolean, micBlocked: Boolean, shown: ServiceShown, useLocal: Boolean,
     hasLocalModel: Boolean, modelDownloading: Boolean, transcription: CloudTarget,
     cleanupAlways: Boolean, cleanup: CloudTarget, vendorLabel: String,
-): List<NextStep> = TODO("PR 7")
+): List<NextStep> = buildList {
+    if (!micGranted) {
+        add(NextStep(NextStepKind.MICROPHONE, "Allow the microphone", micRowSubtitle(false, micBlocked), NextStepTarget.MIC_ROW))
+    }
+    // The service's place in missingSetup's order; STARTING adds nothing.
+    when (shown) {
+        ServiceShown.OFF -> add(NextStep(
+            NextStepKind.TURN_ON, "Turn on Budgie",
+            "In the accessibility settings. Budgie needs it to insert your text.", NextStepTarget.DISCLOSURE,
+        ))
+        ServiceShown.NOT_RUNNING -> {
+            add(NextStep(
+                NextStepKind.RESTART, "Turn Budgie off and on again",
+                "Android stopped the service. Opens the accessibility settings.", NextStepTarget.DISCLOSURE,
+            ))
+            add(NextStep(
+                NextStepKind.KEEP_RUNNING, "Keep Budgie running",
+                "So Android doesn't stop it again: settings for $vendorLabel", NextStepTarget.BACKGROUND_SCREEN,
+            ))
+        }
+        ServiceShown.STARTING, ServiceShown.ON -> Unit
+    }
+    if (useLocal) {
+        if (!hasLocalModel) add(
+            if (modelDownloading) NextStep(
+                NextStepKind.MODEL, "Wait for the model download",
+                "A download is running: see Local models below", NextStepTarget.MODEL_LIST,
+            ) else NextStep(NextStepKind.MODEL, "Download a model", "Pick one under Local models below", NextStepTarget.MODEL_LIST)
+        )
+    } else {
+        transcription.missingSetup?.let { what ->
+            val target = if (transcription.provider == null) NextStepTarget.TRANSCRIPTION_PROVIDER else NextStepTarget.API_KEYS
+            add(NextStep(NextStepKind.TRANSCRIPTION, "Finish cloud transcription", "Missing: $what", target))
+        }
+    }
+    // In Hold a missing cleanup key only leaves held dictations raw: not a step.
+    if (cleanupAlways) cleanup.missingSetup?.let { what ->
+        val target = if (cleanup.provider == null) NextStepTarget.CLEANUP_PROVIDER else NextStepTarget.API_KEYS
+        add(NextStep(NextStepKind.CLEANUP, "Finish AI cleanup", "Missing: $what. Cleanup is set to Always.", target))
+    }
+}
 
-internal fun micRowSubtitle(granted: Boolean, blocked: Boolean): String = TODO("PR 7")
+internal fun micRowSubtitle(granted: Boolean, blocked: Boolean): String = when {
+    granted -> "Allowed"
+    blocked -> "Blocked: tap to allow it in app info"
+    else -> "Tap to allow"
+}
 
-internal fun serviceRowSubtitle(shown: ServiceShown): String = TODO("PR 7")
+internal fun serviceRowSubtitle(shown: ServiceShown): String = when (shown) {
+    ServiceShown.ON -> "On"
+    ServiceShown.STARTING -> "Starting…"
+    ServiceShown.NOT_RUNNING ->
+        "On, but not running. Turn it off and on again, then check \"Keep running\" so it doesn't happen again."
+    ServiceShown.OFF -> "Tap to turn on in settings"
+}
 
 /** The archive to select, or null to leave `model_name` as it is. */
 internal fun modelToSelect(
     selected: String, installed: List<String>, downloading: Set<String>, catalogOrder: List<String>,
-): String? = TODO("PR 7")
+): String? {
+    if (selected in installed) return null
+    // Installed soon: the download selects it when it is done.
+    if (selected in catalogOrder && selected in downloading) return null
+    return catalogOrder.firstOrNull { it in installed } ?: installed.firstOrNull()
+}
