@@ -58,7 +58,7 @@ internal class ApiKeysActivity : SettingsScreen() {
     }
 
     override fun reopenDialog(tag: String, args: Bundle) {
-        if (tag == DIALOG_ADDRESS) editAddress() else super.reopenDialog(tag, args)
+        if (tag == DialogTags.ADDRESS) editAddress() else super.reopenDialog(tag, args)
     }
 
     private fun storedAddress(): String = prefs().getString(CUSTOM_BASE_URL_PREF, null).orEmpty()
@@ -166,7 +166,7 @@ internal class ApiKeysActivity : SettingsScreen() {
                 }
             }
         }
-        showDialog(dialog, DIALOG_ADDRESS, null, input)
+        showDialog(dialog, DialogTags.ADDRESS, null, input)
     }
 
     private fun saveAddress(address: String, removeKey: Boolean) {
@@ -179,7 +179,6 @@ internal class ApiKeysActivity : SettingsScreen() {
     }
 
     companion object {
-        private const val DIALOG_ADDRESS = "address"
         private const val STATE_LOCAL_NETWORK_ASKED = "local_network_asked"
     }
 }

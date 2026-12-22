@@ -87,8 +87,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         /** Reads without audio in a row (a second of them) after which the recording counts as ended. */
         private const val MAX_EMPTY_READS = 100
         private const val EMPTY_READ_WAIT_MS = 10L
-        /** Room in the capture buffer past the recording limit; see [startRecording]. */
-        private const val LIMIT_SLACK_MS = 5_000L
         /** An English pick whose Whisper lookup answered after its recording had ended. */
         private const val WHISPER_CHECK_TOO_LATE = "Not translated: the recording ended before Budgie had checked for a Whisper model"
 
@@ -127,15 +125,14 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /**
      * One recording: the recorder, its reader thread and the latest level. The PCM buffer and the
-     * live-segmenter thread are [live]; [limitBytes] (0 = no limit) caps how far its buffer grows
-     * ahead of need.
+     * live-segmenter thread are [live].
      */
-    private class CaptureSession(val recorder: AudioRecord, limitBytes: Int) {
+    private class CaptureSession(val recorder: AudioRecord) {
         val active = AtomicBoolean(true)
         @Volatile var thread: Thread? = null
         @Volatile var latestLevel = 0f
         val levelPosted = AtomicBoolean(false)
-        val live = LiveCapture<LiveSegmenter>(joinTimeoutMs = SEGMENTER_JOIN_MS, capacityLimit = limitBytes)
+        val live = LiveCapture<LiveSegmenter>(joinTimeoutMs = SEGMENTER_JOIN_MS)
     }
 
     private var captureSession: CaptureSession? = null
@@ -1102,12 +1099,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
 
         val limitMs = recordingLimitMs(prefs()[Prefs.MAX_RECORDING_MINUTES])
-        // How far the capture buffer may grow ahead of need: the limit as 16 kHz PCM16, plus a few
-        // seconds for what arrives before the stop takes effect (the recorder holds a second).
-        val limitBytes = limitMs?.let { ms ->
-            ((ms + LIMIT_SLACK_MS) * Audio.SAMPLE_RATE * 2 / 1000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        } ?: 0
-        val session = CaptureSession(recorder, limitBytes)
+        val session = CaptureSession(recorder)
         captureSession = session
         cleanupThisDictation = cleanup
         translateTo = null
@@ -1131,7 +1123,9 @@ class WhisperAccessibilityService : AccessibilityService() {
             session.thread = thread(name = "Budgie:recorder") {
                 readMicrophone(session, readBytes, highPass, showLevel)
             }
-            if (wantsLiveSegmenter()) session.live.startLive { createLiveSegmenter(sessionId) }
+            if (wantsLiveSegmenter()) {
+                session.live.startLive { stillWanted -> createLiveSegmenter(sessionId, stillWanted) }
+            }
         } catch (t: Throwable) {
             // Out of memory for a thread: give the microphone back instead of crashing.
             Log.e(TAG, "Couldn't start recording", t)
@@ -1165,12 +1159,10 @@ class WhisperAccessibilityService : AccessibilityService() {
         try {
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
             val buf = ByteArray(readBytes)
-            val aligner = SampleAligner()
             var emptyReads = 0
             var levelAt = 0L
             while (session.active.get()) {
-                val start = aligner.readOffset
-                val got = recorder.read(buf, start, buf.size - start)
+                val got = recorder.read(buf, 0, buf.size)
                 if (got < 0) {
                     Log.w(TAG, "Microphone read failed ($got)")
                     break
@@ -1185,7 +1177,9 @@ class WhisperAccessibilityService : AccessibilityService() {
                     continue
                 }
                 emptyReads = 0
-                val whole = aligner.received(got)
+                // AudioRecord copies whole frames, so this drops nothing; it only keeps the filter,
+                // the level and the buffer on whole samples should a read ever end mid-sample.
+                val whole = got and 1.inv()
                 if (whole > 0) {
                     highPass?.process(buf, whole)
                     session.live.append(buf, whole)
@@ -1197,16 +1191,11 @@ class WhisperAccessibilityService : AccessibilityService() {
                         if (session.levelPosted.compareAndSet(false, true)) handler.post(showLevel)
                     }
                 }
-                aligner.carry(buf)
             }
         } catch (t: Throwable) {
             Log.e(TAG, "Recording thread failed", t)
         } finally {
-            try {
-                recorder.release()
-            } catch (t: Throwable) {
-                Log.w(TAG, "Releasing the microphone failed", t)
-            }
+            releaseQuietly(recorder)
             // Still active: the loop ended by itself (the microphone was taken away, say by a
             // call). What was captured is transcribed.
             if (session.active.get()) {
@@ -1222,12 +1211,16 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /**
      * On the segmenter thread. Null when the dictation ended meanwhile, no local model is
-     * installed, or the pool has no VAD (its load failed, or the service is going away).
+     * installed, the capture no longer wants it ([stillWanted]: the stop gave up waiting, or it was
+     * cancelled), or the pool has no VAD (its load failed, or the service is going away).
      */
     @WorkerThread
-    private fun createLiveSegmenter(sessionId: Long): LiveSegmenter? {
+    private fun createLiveSegmenter(sessionId: Long, stillWanted: () -> Boolean): LiveSegmenter? {
         if (!isSessionActive(sessionId)) return null
         if (LocalTranscriber.availableModels(this).isEmpty()) return null
+        // Checked last before the pool, so a late thread doesn't hold or load the kept VAD while
+        // trimming needs it.
+        if (!stillWanted()) return null
         val detector = vadPool.checkout() ?: return null
         val normalize = prefs()[Prefs.CLEAN_AUDIO]
         return try {
@@ -1809,17 +1802,25 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /**
      * Owns the insert thread, the captured field and every accessibility call into the target app.
-     * It reads the hooks' state (Android 13+) on the insert thread when a capture or insert runs,
-     * from one snapshot. Without the hooks the typing state comes from the last focus lookup,
-     * which stops while the button is busy, so the inserter asks for the focused field instead.
+     * An insert reads the hooks' state (Android 13+) on the insert thread when it runs.
      */
-    private val inserter = TextInserter(this) {
-        if (typing.hooksActive) typing.inputSnapshot() else null to false
-    }
+    private val inserter = TextInserter(this, ::hooksInput)
 
-    /** Main thread, when a recording starts or a retry is tapped (the user taps where the text should go now). */
+    /**
+     * The hooks' (app, password) now, from one snapshot, or (null, false) without the hooks: before
+     * Android 13 the typing state comes from the last focus lookup, which stops while the button is
+     * busy, so the inserter asks for the focused field instead.
+     */
+    private fun hooksInput(): Pair<String?, Boolean> =
+        if (typing.hooksActive) typing.inputSnapshot() else null to false
+
+    /**
+     * Main thread, when a recording starts or a retry is tapped (the user taps where the text
+     * should go now). The hooks' state is taken here, not when the capture runs on the insert
+     * thread: behind an insert to an app that hangs, input may have moved to another field by then.
+     */
     private fun captureTarget() {
-        inserter.captureTarget()
+        inserter.captureTarget(hooksInput())
     }
 
     /**

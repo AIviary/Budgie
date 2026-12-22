@@ -304,7 +304,7 @@ The table and every decision are pure Kotlin in `KeepRunning.kt`, with no Androi
 - `enum class StepStatus { DONE, TODO, UNKNOWN }`.
 - `enum class RecentsLock { NONE, LOCK, KEEP_OPEN }`.
 - `enum class ExtraValue { PACKAGE_NAME, APP_LABEL }`. `APP_LABEL` resolves to "Budgie".
-- `data class KeepRunningStep(val title: String, val howTo: String, val screens: List<String>, val extras: Map<String, ExtraValue>, val fallbacks: List<Fallback>, val status: StatusSource)`.
+- `data class KeepRunningStep(val title: String, val howTo: String, val status: StatusSource, val screens: List<String> = emptyList(), val extras: Map<String, ExtraValue> = emptyMap(), val fallbacks: List<Fallback> = listOf(Fallback.APP_INFO))`. *(deep review)* The last three have defaults, and the table leaves out an argument that equals its default.
   - `screens` are `package/class`, the class written in full (no leading `.`), newest first.
   - `extras` keep their order (`mapOf`).
 - `data class MakerEntry(val maker: Maker, val label: String, val names: Set<String>, val recentsLock: RecentsLock, val steps: List<KeepRunningStep>)`.
@@ -348,10 +348,7 @@ The tests that pin these names are `KeepRunningTest` and `KeepRunningTableTest`.
   - `BATTERY_LIST` appears exactly in the steps whose how-to contains "All apps", and there it is the first fallback (Huawei and Honor step 2);
   - `POWER_USAGE` appears only in Samsung step 2;
   - every screen string has exactly one `/`, a non-empty package, a class that doesn't start with `.`, and no screen appears twice within a step;
-  - the dropped screens are absent: any class ending `optimize.process.ProtectActivity`, any `com.oppo.safe/` screen, and `com.coloros.privacypermissionsentry.PermissionTopActivity`;
-  - the Huawei entry's screens all start with `com.huawei.systemmanager/`, Honor's with `com.hihonor.systemmanager/`;
-  - status sources: Xiaomi step 1 `XIAOMI_AUTOSTART`; OPPO and vivo steps all `NONE`; Huawei and Honor step 2 `BATTERY_ALLOWLIST`; `OTHER` step 1 `BATTERY_ALLOWLIST`;
-  - recents lock for every maker: `LOCK` for Xiaomi, Honor, Huawei, OPPO, vivo, Meizu and Transsion; `KEEP_OPEN` for Samsung; `NONE` for ASUS and `OTHER`.
+  - *(deep review)* The status sources, the recents lock of every maker, the absence of the dropped screens (any class ending `optimize.process.ProtectActivity`, any `com.oppo.safe/` screen, `com.coloros.privacypermissionsentry.PermissionTopActivity`) and Huawei's and Honor's own `systemmanager` packages are pinned value for value by the golden table, so `KeepRunningTest` doesn't check them again.
 - **`detect`:**
   - the old cases: ("Xiaomi", "POCO") Xiaomi; ("", "Redmi") Xiaomi; ("samsung", "samsung") Samsung; ("HONOR", "HONOR") Honor; ("HUAWEI", "HUAWEI") Huawei; ("OnePlus", "OnePlus") and ("realme", "realme") OPPO; ("vivo", "iQOO") vivo; ("TECNO MOBILE LIMITED", "TECNO") Transsion; ("Google", "google") `OTHER`;
   - new: ("HUAWEI", "HONOR") Huawei (§1.8); ("asus", "asus") and ("ASUSTeK Computer Inc.", "") ASUS; ("Meizu", "meizu") Meizu; ("INFINIX MOBILITY LIMITED", "Infinix") and ("itel", "itel") Transsion; ("OPPO", "OPPO") OPPO;
@@ -365,7 +362,7 @@ The tests that pin these names are `KeepRunningTest` and `KeepRunningTableTest`.
   - Huawei step 2: exactly [battery list, app info];
   - Samsung step 2: [lool screen, sm screen, power usage, app info];
   - `OTHER` step 1: exactly [app info];
-  - for every step of every maker: the screens come first in table order, `Action`s follow, and the last candidate is app info.
+  - for every step of every maker: the screens come first in table order, each with the step's extra keys in order, then one `Action` per fallback, and the last candidate is app info. *(deep review)* The test doesn't rebuild the expected candidates itself; the exact lists above pin the values.
 - **`status`:** each source with each reading, including null. `NONE` calls neither function, and each source calls only its own: the test functions fail if called when they shouldn't be.
 - **`subtitle`:** `DONE`, `TODO` and `UNKNOWN` under the chosen D1 option.
 - **`recentsNote` and `closingNote`:** the exact texts; `NONE` gives null; the closing note contains the label.
@@ -386,7 +383,8 @@ For the pull request's test APK. In logcat (tag "Budgie"), `startFirst` logs whi
    - *(review round 1)* The hidden `AppOpsManager.checkOpNoThrow(int, int, String)` may be blocked for apps that target new SDKs. If logcat shows "Can't read Xiaomi Autostart: NoSuchMethodException" (or a similar class name), that block is the reason. The step then always shows its how-to, never a false "Done". The old code used the same call.
 6. **If a Samsung is available:** step 2 opens a screen with Background usage limits; the "Keep open" note matches the recent apps menu.
 7. **If a Huawei or Honor is available:** step 2 opens the battery optimization list.
-8. **TalkBack:** each step row reads its number, title and subtitle in one stop.
+8. **TalkBack:** each step row reads its number, title and subtitle in one stop. *(deep review)* TalkBack may read the "·" of a "Done · …" row as "middle dot"; note it if it does.
+9. *(deep review)* **Android 15+ refusals.** A maker screen is opened by class name without an action. When that activity declares intent filters, Android 15+ may refuse such an intent: logcat shows "Refused <component>: ActivityNotFoundException" or "does not match component's intent filter". `startFirst` then moves on to the next screen and finally to the fallbacks, so app info opens. Report which screens are refused this way.
 
 ## Implementation notes
 
@@ -403,7 +401,7 @@ For the pull request's test APK. In logcat (tag "Budgie"), `startFirst` logs whi
 
 ## Implementation notes (tests prep)
 
-**Table data: written now.** `KeepRunning.kt` already holds the enums, the data classes, `OpenTarget`, `INTRO`, `OPEN_FAILED` and the whole `TABLE`, in the new shape: named arguments (`title = "…",`, `howTo = "…",`) and one `"package/class",` screen string per line. A script check confirmed the 20 screen strings are byte-identical to the old `ComponentName` values, and only the four listed drops (`ProtectActivity` ×2, `com.oppo.safe…`, `PermissionTopActivity`) are missing. `scripts/inherited_lines.py` on a throwaway commit counts 0 inherited lines in every new file, in both tests and in `SettingsScreen.kt`, so no allowlist entry is needed. Keep the table as it is. If you reformat it, keep each text on one line with its argument name, and each screen string alone on its line.
+**Table data: written now.** `KeepRunning.kt` already holds the enums, the data classes, `OpenTarget`, `INTRO`, `OPEN_FAILED` and the whole `TABLE`, in the new shape: named arguments (`title = "…",`, `howTo = "…",`) and one `"package/class",` screen string per line. A script check confirmed the 20 screen strings are byte-identical to the old `ComponentName` values, and only the four listed drops (`ProtectActivity` ×2, `com.oppo.safe…`, `PermissionTopActivity`) are missing. `scripts/inherited_lines.py` on a throwaway commit counts 0 inherited lines in every new file, in both tests and in `SettingsScreen.kt`, so no allowlist entry is needed. Keep the table as it is. If you reformat it, keep each text on one line with its argument name, and each screen string alone on its line. *(deep review)* An argument equal to its default (`screens`, `extras`, `fallbacks`) is left out.
 
 **What the stubs leave (`TODO("PR 8")`):**
 - `KeepRunning`: `entry`, `detect`, `candidates`, `status`, `subtitle`, `recentsNote`, `closingNote`;
@@ -418,7 +416,7 @@ Already done as callers: the manifest entry (`.KeepRunningActivity`, `exported="
 - the whole table, as text (`KeepRunningTableTest`). Names are compared sorted, because a set's order means nothing. Extras keep their order;
 - the table rules listed under "Tests (JVM)". The tests also check that every name is a lowercase `[a-z0-9]+` token (otherwise `detect` could never match it), that every maker but `OTHER` has names, and the how-to period rule (several sentences end with a period, one sentence doesn't);
 - `detect`: the description's cases, plus every name matched from the manufacturer and from the brand, upper-cased and joined to other tokens (`"Some Corp."`, `"<NAME>-Phone"`), separators other than spaces (`_`, `/`, `-`, a no-break space), and blank names (`" "`, `"-"`);
-- `candidates`: the exact lists for Xiaomi step 1 and step 2, Huawei and Honor step 2, Samsung step 2 and `OTHER`, and the general rule for every step. With package `io.github.oorgalorg.budgie.test`, `package_label` stays "Budgie" and app info gets `package:io.github.oorgalorg.budgie.test`;
+- `candidates`: the exact lists for Xiaomi step 1 and step 2, Huawei and Honor step 2, Samsung step 2 and `OTHER`, and the general rule for every step (order, extra keys, one action per fallback, app info last). With package `io.github.oorgalorg.budgie.test`, `package_label` stays "Budgie" and app info gets `package:io.github.oorgalorg.budgie.test`;
 - `status`: each reading, the reader of another source fails the test if called, and the step's own reader is called exactly once;
 - `subtitle` under D1 (a), with a middle dot (U+00B7) and one space on each side: `"Done · " + howTo`;
 - the texts of `recentsNote`, `closingNote`, `INTRO` and `OPEN_FAILED`, exactly.

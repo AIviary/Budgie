@@ -1,7 +1,6 @@
 package io.github.oorgalorg.budgie
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -93,54 +92,6 @@ class KeepRunningTest {
             }
             assertEquals("$maker ${step.title}", step.screens.distinct(), step.screens)
         }
-    }
-
-    @Test
-    fun `screens from before Android 11 and OPPO's permissions hub are gone`() {
-        for ((maker, step) in allSteps) {
-            for (screen in step.screens) {
-                assertFalse("$maker $screen", screen.endsWith("optimize.process.ProtectActivity"))
-                assertFalse("$maker $screen", screen.startsWith("com.oppo.safe/"))
-                assertFalse("$maker $screen", screen.endsWith("com.coloros.privacypermissionsentry.PermissionTopActivity"))
-            }
-        }
-    }
-
-    @Test
-    fun `Huawei and Honor each open their own system manager`() {
-        val huawei = stepsOf(Maker.HUAWEI).flatMap { it.screens }
-        val honor = stepsOf(Maker.HONOR).flatMap { it.screens }
-        assertTrue(huawei.isNotEmpty() && honor.isNotEmpty())
-        for (screen in huawei) assertTrue(screen, screen.startsWith("com.huawei.systemmanager/com.huawei.systemmanager."))
-        for (screen in honor) assertTrue(screen, screen.startsWith("com.hihonor.systemmanager/com.hihonor.systemmanager."))
-    }
-
-    @Test
-    fun `status sources`() {
-        assertEquals(StatusSource.XIAOMI_AUTOSTART, stepsOf(Maker.XIAOMI)[0].status)
-        for (step in stepsOf(Maker.OPPO) + stepsOf(Maker.VIVO)) assertEquals(step.title, StatusSource.NONE, step.status)
-        assertEquals(StatusSource.BATTERY_ALLOWLIST, stepsOf(Maker.HUAWEI)[1].status)
-        assertEquals(StatusSource.BATTERY_ALLOWLIST, stepsOf(Maker.HONOR)[1].status)
-        assertEquals(StatusSource.BATTERY_ALLOWLIST, stepsOf(Maker.OTHER)[0].status)
-        val autostart = allSteps.filter { (_, step) -> step.status == StatusSource.XIAOMI_AUTOSTART }
-        assertEquals(listOf(Maker.XIAOMI), autostart.map { it.first })
-    }
-
-    @Test
-    fun `recents lock for every maker`() {
-        val expected = mapOf(
-            Maker.XIAOMI to RecentsLock.LOCK,
-            Maker.SAMSUNG to RecentsLock.KEEP_OPEN,
-            Maker.HONOR to RecentsLock.LOCK,
-            Maker.HUAWEI to RecentsLock.LOCK,
-            Maker.OPPO to RecentsLock.LOCK,
-            Maker.VIVO to RecentsLock.LOCK,
-            Maker.ASUS to RecentsLock.NONE,
-            Maker.MEIZU to RecentsLock.LOCK,
-            Maker.TRANSSION to RecentsLock.LOCK,
-            Maker.OTHER to RecentsLock.NONE,
-        )
-        assertEquals(expected, table.associate { it.maker to it.recentsLock })
     }
 
     @Test
@@ -312,30 +263,15 @@ class KeepRunningTest {
     }
 
     @Test
-    fun `for every step the screens come in table order, then the actions, app info last`() {
+    fun `for every step the screens come first with the step's extras, then one action per fallback`() {
         for ((maker, step) in allSteps) {
-            val candidates = KeepRunning.candidates(step, "com.example")
             val label = "$maker ${step.title}"
-            assertEquals(label, step.screens.size + step.fallbacks.size, candidates.size)
-            val screens = candidates.take(step.screens.size)
-            assertEquals(label, step.screens, screens.map { (it as OpenTarget.Screen).let { s -> "${s.packageName}/${s.className}" } })
-            val expectedExtras = step.extras.mapValues { (_, value) ->
-                when (value) {
-                    ExtraValue.PACKAGE_NAME -> "com.example"
-                    ExtraValue.APP_LABEL -> "Budgie"
-                }
-            }
-            for (screen in screens) assertEquals(label, expectedExtras, (screen as OpenTarget.Screen).extras)
-            val actions = candidates.drop(step.screens.size)
-            assertTrue(label, actions.all { it is OpenTarget.Action })
-            val expectedActions = step.fallbacks.map {
-                when (it) {
-                    Fallback.BATTERY_LIST -> batteryList
-                    Fallback.POWER_USAGE -> powerUsage
-                    Fallback.APP_INFO -> appInfo
-                }
-            }
-            assertEquals(label, expectedActions, actions)
+            val candidates = KeepRunning.candidates(step, "com.example")
+            val screens = candidates.filterIsInstance<OpenTarget.Screen>()
+            assertEquals(label, screens, candidates.take(screens.size))
+            assertEquals(label, step.screens, screens.map { "${it.packageName}/${it.className}" })
+            for (screen in screens) assertEquals(label, step.extras.keys.toList(), screen.extras.keys.toList())
+            assertEquals(label, step.fallbacks.size, candidates.size - screens.size)
             assertEquals(label, appInfo, candidates.last())
         }
     }

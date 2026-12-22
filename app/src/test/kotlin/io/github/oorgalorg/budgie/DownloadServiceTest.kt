@@ -1,13 +1,8 @@
 package io.github.oorgalorg.budgie
 
-import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
-import java.util.concurrent.Executor
 
 /** The service's pure parts (docs/specs/04-models-and-downloads.md, "The service"). */
 internal class DownloadServiceTest {
@@ -19,13 +14,6 @@ internal class DownloadServiceTest {
     private val first = model("Model A", "a")
     private val second = model("Model B", "b")
     private val catalog = listOf(first, second)
-
-    @Before fun setUp() {
-        ModelDownloader.resetForTest()
-        ModelDownloader.callbackExecutor = Executor { it.run() }
-    }
-
-    @After fun tearDown() = ModelDownloader.resetForTest()
 
     @Test fun `nothing running means no notification`() {
         assertNull(summarizeDownloads(emptyMap(), catalog))
@@ -65,26 +53,6 @@ internal class DownloadServiceTest {
             DownloadNotification("Downloading ${parakeet.name}", 10, false),
             summarizeDownloads(mapOf(parakeet.archive to DownloadState.Downloading(0.1f))),
         )
-    }
-
-    @Test fun `a refused foreground start drops only its own reservation`() {
-        assertTrue(ModelDownloader.reserve(first))
-        assertTrue(ModelDownloader.reserve(second))
-        ModelDownloader.selectWhenDone(second)
-        val events = mutableListOf<Pair<String, DownloadState>>()
-        ModelDownloader.addListener { m, s -> events += m.archive to s }
-        cancelRefusedForegroundStart(second)
-        assertEquals(DownloadState.Downloading(0f), ModelDownloader.state(first))
-        assertNull(ModelDownloader.state(second))
-        assertTrue("a" in ModelDownloader.activeDownloads())
-        assertFalse("b" in ModelDownloader.activeDownloads())
-        assertNull(ModelDownloader.pendingSelection())
-        val cantStart = "Downloads can't start right now. Try again later."
-        assertEquals(cantStart, ModelDownloader.lastError(second))
-        assertEquals(listOf("b" to DownloadState.Error(cantStart)), events)
-        // Without a model nothing changes.
-        cancelRefusedForegroundStart(null)
-        assertEquals(DownloadState.Downloading(0f), ModelDownloader.state(first))
     }
 
     @Test fun `start results`() {
