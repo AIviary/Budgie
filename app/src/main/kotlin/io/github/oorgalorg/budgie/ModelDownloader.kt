@@ -23,6 +23,12 @@ sealed interface DownloadState {
     data object Done : DownloadState
     data class Error(val message: String) : DownloadState
     data object Cancelled : DownloadState
+
+    /**
+     * Only ever an event, never a running state: the cleanup found [progress] of this model kept
+     * from an earlier attempt, so rows that are already bound show it (review round 2).
+     */
+    data class Paused(val progress: Float) : DownloadState
 }
 
 /** What a download thread works with: the app's in the app, temporary folders and fakes in the tests. */
@@ -44,7 +50,8 @@ internal fun wholePercent(progress: Float): Int = (progress * 100f).toInt().coer
  * that started them; screens read [state], [lastError] and [pausedProgress] and listen for events.
  *
  * Everything below is guarded by [lock], which is held for map updates, renames and a few file
- * checks; a folder is deleted under it only in the rare case its rename into the trash failed.
+ * checks, never for deleting a tree: when a folder can't be renamed into the trash, its model is
+ * put in [deleting] under the lock, deleted outside it, and counts as busy until that ends.
  */
 object ModelDownloader {
     private const val TAG = "ModelDownloader"
@@ -71,6 +78,8 @@ object ModelDownloader {
     private val running = LinkedHashMap<String, Running>()
     private val lastErrors = HashMap<String, String>()
     private val paused = HashMap<String, Float>()
+    /** Models whose folder is being deleted in place: no start, delete or discard until it's gone. */
+    private val deleting = HashSet<String>()
     private var pending: String? = null
     /** Bumped by [resetForTest]: a thread of an earlier test then leaves the shared state alone. */
     private var generation = 0
@@ -110,6 +119,8 @@ object ModelDownloader {
      * Returns [StartResult.STARTED] when the caller should now start the service.
      */
     fun prepareStart(filesDir: File, model: Model, select: Boolean, freeBytes: (File) -> Long): StartResult {
+        // Its folder is going away right now; a tap a moment later starts it.
+        if (synchronized(lock) { model.archive in deleting }) return StartResult.ALREADY_RUNNING
         // A running model needs no space check: it would only put an error on a row that still downloads.
         if (state(model) == null) {
             val needed = requiredBytes(model, presentBytes(model, stagingRoot(filesDir, model)))
@@ -126,11 +137,14 @@ object ModelDownloader {
     }
 
     fun reserve(model: Model): Boolean = synchronized(lock) {
-        if (model.archive in running) return false
+        if (isBusy(model.archive)) return false
         running[model.archive] = Running(model, generation)
         lastErrors -= model.archive
         true
     }
+
+    /** With [lock] held: the model runs, or one of its folders is being deleted in place. */
+    private fun isBusy(archive: String) = archive in running || archive in deleting
 
     fun cancelReservation(model: Model): Unit = synchronized(lock) {
         if (running[model.archive]?.control == null) running -= model.archive
@@ -260,19 +274,15 @@ object ModelDownloader {
 
     fun delete(filesDir: File, model: Model): Boolean {
         val dir = installedDir(filesDir, model)
-        val trashed = synchronized(lock) {
-            if (model.archive in running) return false
+        val removal = synchronized(lock) {
+            if (isBusy(model.archive)) return false
             if (!dir.exists()) return true
             // A rename: gone for isInstalled and the next load at once, so no dictation loads half of it.
-            moveToTrash(filesDir, dir) ?: run {
-                // The marker first, so a delete cut short never leaves a folder that counts as installed.
-                File(dir, INSTALLED_MARKER).delete()
-                deleteInPlace(dir)
-                return !dir.exists()
-            }
+            // Without it, the marker goes first, so a delete cut short never leaves an installed-looking folder.
+            trashLocked(filesDir, dir, model.archive, dropMarker = true)
         }
-        trashed.deleteRecursively()
-        return true
+        removal.carryOut()
+        return !dir.exists()
     }
 
     fun discardPartial(ctx: Context, model: Model) = discardPartial(ctx.filesDir, model)
@@ -280,13 +290,13 @@ object ModelDownloader {
     /** The root-based form of [discardPartial], for callers that have no Context. */
     fun discardPartial(filesDir: File, model: Model) {
         val staging = stagingRoot(filesDir, model)
-        val trashed = synchronized(lock) {
-            if (model.archive in running) return
+        val removal = synchronized(lock) {
+            if (isBusy(model.archive)) return
             paused -= model.archive
             lastErrors -= model.archive
-            if (staging.exists()) trashLocked(filesDir, staging) else null
+            if (staging.exists()) trashLocked(filesDir, staging, model.archive) else null
         }
-        trashed?.deleteRecursively()
+        removal?.carryOut()
     }
 
     fun pruneInstalled(ctx: Context) = pruneInstalled(ctx.filesDir, ctx.cacheDir)
@@ -305,8 +315,9 @@ object ModelDownloader {
     private inline fun cleanupStep(what: String, step: () -> Unit) {
         try {
             step()
-        } catch (e: Exception) {
-            Log.w(TAG, "Cleaning up $what failed: ${e.javaClass.simpleName}: ${e.message}")
+        } catch (t: Throwable) {
+            // Errors too (a stack overflow in a deep tree, say): the next step still runs.
+            Log.w(TAG, "Cleaning up $what failed: ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 
@@ -319,7 +330,7 @@ object ModelDownloader {
             pruneUnusedFiles(dir, model.archive)
             // A tiny file, written under the lock so a delete can't take the folder in between.
             synchronized(lock) {
-                if (model.archive in running || !dir.isDirectory) return@synchronized
+                if (isBusy(model.archive) || !dir.isDirectory) return@synchronized
                 if (File(dir, INSTALLED_MARKER).exists() || !LocalTranscriber.hasModelFiles(dir, model.archive)) return@synchronized
                 // From now on isInstalled is a single file check for it.
                 writeMarker(dir)
@@ -329,45 +340,64 @@ object ModelDownloader {
 
     /** Trashes staging folders nobody needs; keeps running and recent paused ones. */
     private fun pruneLeftovers(filesDir: File) {
-        val trashed = mutableListOf<File>()
+        val removals = mutableListOf<Removal>()
+        val found = mutableListOf<Pair<Model, Float>>()
         for (folder in stagingParent(filesDir).listFiles().orEmpty()) {
             val model = MODEL_CATALOG.firstOrNull { it.archive == folder.name }
             // Decided under the lock from what is on disk now: a download may have ended a moment ago.
             synchronized(lock) {
-                if (!folder.exists()) return@synchronized
+                if (!folder.exists() || folder.name in deleting) return@synchronized
                 val isRunning = folder.name in running
                 val installed = model != null && isInstalled(filesDir, model)
                 val age = System.currentTimeMillis() - folder.walk().maxOf { it.lastModified() }
                 when (leftoverAction(model != null && folder.isDirectory, installed, isRunning, age, KEEP_PARTIALS)) {
                     LeftoverAction.KEEP -> if (!isRunning && model != null) {
                         val fraction = presentBytes(model, folder).toFloat() / totalBytes(model)
-                        if (fraction > 0f) paused[folder.name] = fraction
+                        if (fraction > 0f) {
+                            paused[folder.name] = fraction
+                            found += model to fraction
+                        }
                     }
                     LeftoverAction.TRASH -> {
                         paused -= folder.name
-                        trashLocked(filesDir, folder)?.let { trashed += it }
+                        removals += trashLocked(filesDir, folder, folder.name)
                     }
                 }
             }
         }
-        trashed.forEach { it.deleteRecursively() }
+        // A screen bound its rows before this ran (a rotation, a restore): they learn of it here.
+        for ((model, fraction) in found) post(model, DownloadState.Paused(fraction))
+        removals.forEach { it.carryOut() }
     }
+
+    /** A folder to delete after the lock is released; [inPlaceOf] is the model it keeps busy until then. */
+    private class Removal(val dir: File, val inPlaceOf: String?)
 
     /**
-     * With [lock] held and the folder's model not running: renames [dir] into the trash and returns
-     * it for deleting outside the lock. If that rename fails, deletes [dir] in place now, still
-     * under the lock, so no download of the model can start in the meantime; returns null then.
+     * With [lock] held and [archive] not busy: renames [dir] into the trash, which is enough for
+     * everyone else. If that rename fails, [dir] is deleted where it is, so [archive] is put in
+     * [deleting] until [carryOut] is done; with [dropMarker] its install marker goes first, still here.
      */
-    private fun trashLocked(filesDir: File, dir: File): File? =
-        moveToTrash(filesDir, dir) ?: run {
-            deleteInPlace(dir)
-            null
-        }
-
-    private fun deleteInPlace(dir: File) {
+    private fun trashLocked(filesDir: File, dir: File, archive: String, dropMarker: Boolean = false): Removal {
+        moveToTrash(filesDir, dir)?.let { return Removal(it, null) }
         Log.w(TAG, "Couldn't move ${dir.name} to the trash; deleting it in place")
-        dir.deleteRecursively()
+        if (dropMarker) File(dir, INSTALLED_MARKER).delete()
+        deleting += archive
+        return Removal(dir, archive)
     }
+
+    /** Outside [lock]: deletes the folder, then frees its model if it was deleted in place. */
+    private fun Removal.carryOut() {
+        try {
+            if (inPlaceOf != null) beforeInPlaceDelete?.invoke()
+            dir.deleteRecursively()
+        } finally {
+            if (inPlaceOf != null) synchronized(lock) { deleting -= inPlaceOf }
+        }
+    }
+
+    /** Tests only: runs on the deleting thread just before an in-place delete starts. */
+    @Volatile internal var beforeInPlaceDelete: (() -> Unit)? = null
 
     fun copyWithSha256(
         src: InputStream,
@@ -391,9 +421,11 @@ object ModelDownloader {
             running.clear()
             lastErrors.clear()
             paused.clear()
+            deleting.clear()
             pending = null
             all
         }
+        beforeInPlaceDelete = null
         listeners.clear()
         controls.forEach { it.cancel() }
     }
@@ -441,11 +473,14 @@ object ModelDownloader {
         val total = files.sumOf { it.size }.coerceAtLeast(1)
         var before = 0L
         Log.i(TAG, "${model.archive}: downloading ${files.size} file(s), $total bytes")
+        // What an earlier attempt left shows at once, not only after its files are hashed again
+        // (review round 2), and the bar doesn't go back below it while they are.
+        if (present > 0) progress(entry, present.toFloat() / total)
         for (file in files) {
             val offset = before
             // Files kept from an earlier attempt are hashed once before they are trusted.
             fetchFile(env.fetcher, file, staging, Sha256Counter(), control, checkFinished = present > 0) { bytes ->
-                progress(entry, (offset + bytes).toFloat() / total)
+                progress(entry, maxOf(present, offset + bytes).toFloat() / total)
             }
             before += file.size
         }
@@ -477,8 +512,8 @@ object ModelDownloader {
     }
 
     /**
-     * One block under the lock fixes the result and takes the selection; then the selection is
-     * written, the listeners hear of it, and only then are files deleted (which may take a while).
+     * One block under the lock fixes the result; then the selection is written and taken, the
+     * listeners hear of it, and only then are files deleted (which may take a while).
      */
     private fun finish(env: DownloadEnv, entry: Running, control: DownloadControl, failure: DownloadFailure?) {
         val model = entry.model
@@ -491,8 +526,7 @@ object ModelDownloader {
         val held = if (mayKeep) presentBytes(model, staging).toFloat() / totalBytes(model) else 0f
 
         val result: DownloadState
-        var select = false
-        var trashed: File? = null
+        var removal: Removal? = null
         synchronized(lock) {
             result = when {
                 // Installed is installed, whatever came in the last moment.
@@ -507,22 +541,28 @@ object ModelDownloader {
                 if (running[archive] === entry) running -= archive
                 if (result is DownloadState.Error) lastErrors[archive] = result.message
                 if (keepsFolder) paused[archive] = held else paused -= archive
-                select = pending == archive
-                if (select) pending = null
+                // A failed download's selection goes with it; an installed one's is taken below.
+                if (result != DownloadState.Done && pending == archive) pending = null
             }
             // Nothing worth keeping, an empty folder included.
-            if (!keepsFolder && staging.exists()) trashed = trashLocked(env.filesDir, staging)
+            if (!keepsFolder && staging.exists()) removal = trashLocked(env.filesDir, staging, archive)
         }
         if (entry.generation == generation) {
-            if (result == DownloadState.Done && select) {
-                // Before the events, so every listener already sees the new selection.
-                env.prefs.edit { putString(Prefs.MODEL_NAME, archive) }
+            if (result == DownloadState.Done) {
+                try {
+                    // Before the events, so every listener already sees the new selection.
+                    if (pendingSelection() == archive) env.prefs.edit { putString(Prefs.MODEL_NAME, archive) }
+                } catch (t: Throwable) {
+                    Log.e(TAG, "$archive: selecting it failed", t)
+                }
+                // Only now: until the write is done, a screen still shows the pick as pending.
+                takePendingSelection(archive)
             }
             Log.i(TAG, "$archive: ${result.javaClass.simpleName}")
             entry.resultPosted = true
             post(model, result)
         }
-        trashed?.deleteRecursively()
+        removal?.carryOut()
     }
 
     /** What must happen even when [finish] threw: the model leaves the running set and the rows hear of it. */

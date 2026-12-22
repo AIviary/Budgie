@@ -138,8 +138,8 @@ class SetupWizardActivity : SettingsScreen() {
             }
         })
         show(step)
-        // Finds downloads paused in an earlier run, once per opening, as the main screen does.
-        if (savedInstanceState == null) modelRows.pruneThenRefresh()
+        // Finds downloads paused in an earlier run, on every creation, as the main screen does.
+        modelRows.pruneThenRefresh()
         // Only for the step that was on screen; a later visit shows the stored values.
         restoredAddress = null
         restoredAgree = null

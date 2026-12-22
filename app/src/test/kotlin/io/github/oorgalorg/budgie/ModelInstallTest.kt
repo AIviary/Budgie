@@ -223,17 +223,19 @@ internal class ModelInstallTest {
         assertTrue(File(target, INSTALLED_MARKER).exists())
     }
 
-    @Test fun `an old target that can't be moved aside fails the install and stays as it was`() {
+    @Test fun `an old target that can't be moved aside is deleted in place and the install goes on`() {
         target.mkdirs()
         File(target, "stale.bin").writeText("old")
+        File(target, INSTALLED_MARKER).writeText("")
         File(root, "files/model-trash").writeText("a file where the trash folder would go")
         val staging = File(root, "files/model-downloads/$CTC/unpacked")
         File(staging, CTC).mkdirs()
         File(staging, "$CTC/model.int8.onnx").writeText("int8")
         File(staging, "$CTC/tokens.txt").writeText("tokens")
-        val e = assertThrows(IOException::class.java) { installArchive(staging, CTC, target) }
-        assertEquals(DownloadFailure.InstallFailed, DownloadFailure.of(e))
-        assertEquals("nothing deleted in place", listOf("stale.bin"), target.list()!!.toList())
+        installArchive(staging, CTC, target)
+        assertEquals("int8", File(target, "model.int8.onnx").readText())
+        assertTrue(File(target, INSTALLED_MARKER).exists())
+        assertFalse("the old folder's files are gone", File(target, "stale.bin").exists())
     }
 
     // --- pruneUnusedFiles ---

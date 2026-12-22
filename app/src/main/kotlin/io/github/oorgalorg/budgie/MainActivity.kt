@@ -171,8 +171,9 @@ class MainActivity : SettingsScreen() {
             })
         }
 
-        // Once per opening of the screen, not again for every rotation.
-        if (savedInstanceState == null) modelRows.pruneThenRefresh()
+        // On every creation, a rotation or a restore too (review round 2): a cleanup that a
+        // rotation cut short, or a process that was restarted, would leave paused rows unshown.
+        modelRows.pruneThenRefresh()
         // Not again after a rotation or when the system recreates the screen: that would ask for the
         // microphone twice, or start a second assistant on top of the first. On first run the
         // assistant asks for the microphone in its own step.

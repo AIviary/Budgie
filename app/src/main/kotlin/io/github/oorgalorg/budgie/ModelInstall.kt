@@ -157,12 +157,17 @@ internal fun installFolder(folder: File, archive: String, target: File, syncDire
     if (!models.isDirectory && !models.mkdirs()) throw DownloadException(DownloadFailure.InstallFailed, IOException("Can't create models"))
     // Under files/, model-trash is next to models.
     val filesDir = models.parentFile ?: models
-    // A broken older folder in the way: out of the way by a rename, or the install fails and leaves it.
-    val old = if (target.exists()) {
-        moveToTrash(filesDir, target)
-            ?: throw DownloadException(DownloadFailure.InstallFailed, IOException("Can't move the old ${target.name} aside"))
-    } else {
-        null
+    // A broken older folder in the way: out of the way by a rename. If even that fails, it is
+    // deleted where it is, on this download thread (review round 2), its marker first so no
+    // half-deleted folder counts as installed; what can't be deleted makes the rename below fail.
+    var old: File? = null
+    if (target.exists()) {
+        old = moveToTrash(filesDir, target)
+        if (old == null) {
+            Log.w(INSTALL_TAG, "Couldn't move the old ${target.name} to the trash; deleting it in place")
+            File(target, INSTALLED_MARKER).delete()
+            target.deleteRecursively()
+        }
     }
     if (!folder.renameTo(target)) {
         throw DownloadException(DownloadFailure.InstallFailed, IOException("Can't move ${folder.name} into place"))

@@ -8,6 +8,8 @@ import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
+import okhttp3.internal.http2.ConnectionShutdownException
+import okhttp3.internal.http2.StreamResetException
 
 // docs/specs/04-models-and-downloads.md, "Error messages".
 
@@ -36,9 +38,6 @@ sealed interface DownloadFailure {
 
         private const val MAX_CAUSES = 8
 
-        /** OkHttp's HTTP/2 exceptions, matched by name: their package is OkHttp's internal one. */
-        private val HTTP2_DROPS = setOf("StreamResetException", "ConnectionShutdownException")
-
         private fun kindOf(e: Throwable): DownloadFailure? {
             val text = e.message.orEmpty()
             return when {
@@ -52,7 +51,8 @@ sealed interface DownloadFailure {
                 e is SocketTimeoutException || e is SocketException || e is EOFException || e is SSLException ->
                     DownloadFailure.ConnectionLost
                 // A reset HTTP/2 stream or a closing connection; the CDNs behind Hugging Face and GitHub speak HTTP/2.
-                e is IOException && e.javaClass.simpleName in HTTP2_DROPS -> DownloadFailure.ConnectionLost
+                // By type, not by name: R8 renames these classes in release builds.
+                e is StreamResetException || e is ConnectionShutdownException -> DownloadFailure.ConnectionLost
                 // OkHttp's words for a connection that closed in the middle of a response.
                 e is IOException && text.contains("unexpected end of stream", ignoreCase = true) -> DownloadFailure.ConnectionLost
                 else -> null

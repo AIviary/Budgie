@@ -139,7 +139,12 @@ class DownloadService : Service() {
         }
         if (model != null) {
             handled += model.archive
-            ModelDownloader.download(this, model)
+            if (!ModelDownloader.download(this, model)) {
+                // A start whose reservation is gone (or whose model runs already) has no thread
+                // of its own; with nothing else running, the notification and wake lock go now.
+                if (ModelDownloader.state(model) == null) handled -= model.archive
+                if (ModelDownloader.activeCount() == 0) stopIdle(startId)
+            }
         } else if (ModelDownloader.activeCount() == 0 && stopSelfResult(startId)) {
             removeNotification()
         }
@@ -163,8 +168,18 @@ class DownloadService : Service() {
         super.onDestroy()
     }
 
+    /** Stops the service if [startId] is its latest start, and lets go of what it held. */
+    private fun stopIdle(startId: Int) {
+        if (!stopSelfResult(startId)) return
+        removeNotification()
+        cancelNotification()
+        wakeLock?.let { if (it.isHeld) it.release() }
+    }
+
     /** Called on the main thread for every model's events. */
     private fun onDownloadEvent(model: Model, state: DownloadState) {
+        // A paused download found by the cleanup is the rows' business: nothing runs for it.
+        if (state is DownloadState.Paused) return
         val ours = model.archive in handled
         when (state) {
             DownloadState.Done -> toast(this, "${model.name} ready")

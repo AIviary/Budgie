@@ -3,6 +3,7 @@ package io.github.oorgalorg.budgie
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import android.view.View
 import android.widget.CompoundButton
 import android.widget.TextView
@@ -212,7 +213,12 @@ internal class ModelRowBinder(
     fun pruneThenRefresh() {
         val app = screen.applicationContext
         Thread({
-            ModelDownloader.pruneInstalled(app)
+            try {
+                ModelDownloader.pruneInstalled(app)
+            } catch (t: Throwable) {
+                // Uncaught on this thread it would end the process; the screen still refreshes.
+                Log.w(TAG, "Cleaning up model folders failed", t)
+            }
             screen.runOnUiThread { if (!screen.isDestroyed) screen.refresh() }
         }, "Budgie:prune").start()
     }
@@ -356,5 +362,6 @@ internal class ModelRowBinder(
     private companion object {
         /** The request code the screens have always used for this permission. */
         const val NOTIFICATION_REQUEST = 2
+        const val TAG = "ModelRows"
     }
 }

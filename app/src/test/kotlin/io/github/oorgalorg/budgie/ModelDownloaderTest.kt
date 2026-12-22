@@ -209,6 +209,28 @@ internal class ModelDownloaderTest {
         assertTrue(encoder.contentEquals(File(installed(whisper), "base-encoder.int8.onnx").readBytes()))
     }
 
+    @Test fun `a continued download shows what it kept before hashing it, and never goes back`() {
+        staging(whisper).mkdirs()
+        File(staging(whisper), "base-encoder.int8.onnx").writeBytes(encoder)
+        File(staging(whisper), "base-decoder.int8.onnx.part").writeBytes(decoder.copyOf(40_000))
+        assertEquals(DownloadState.Done, runDownload())
+        val progress = eventsOf(whisper).filterIsInstance<DownloadState.Downloading>().map { it.progress }
+        assertEquals((encoder.size + 40_000) / total, progress.first(), 0.001f)
+        assertEquals(progress.sorted(), progress)
+    }
+
+    @Test fun `a continued download reports what it kept before hashing any of it`() {
+        staging(whisper).mkdirs()
+        // The right size but the wrong bytes: once hashed, it would be deleted and fetched again.
+        val kept = File(staging(whisper), "base-encoder.int8.onnx").apply { writeBytes(testBytes(encoder.size, seed = 7)) }
+        ModelDownloader.addListener { _, state ->
+            if (state is DownloadState.Downloading) ModelDownloader.stopAll(DownloadFailure.TimeLimit)
+        }
+        assertTrue(runDownload() is DownloadState.Error)
+        assertTrue("the first progress came before the kept file was hashed", kept.exists())
+        assertEquals(emptyList<Pair<String, Long>>(), fake.requests.toList())
+    }
+
     @Test fun `a failed install deletes the staging root`() {
         val notes = testBytes(1_000, seed = 4)
         val url = "https://example.test/whisper/notes.txt"
@@ -324,6 +346,35 @@ internal class ModelDownloaderTest {
         assertEquals(DownloadState.Done, runDownload())
         assertEquals(WHISPER, seen)
         assertEquals(WHISPER, prefs.getString(Prefs.MODEL_NAME, null))
+        assertNull(ModelDownloader.pendingSelection())
+    }
+
+    @Test fun `the pending selection stays until model_name is written`() {
+        val stored = FakePrefs()
+        var pendingDuringWrite: String? = "never written"
+        val watching = object : SharedPreferences by stored {
+            override fun edit(): SharedPreferences.Editor {
+                val editor = stored.edit()
+                return object : SharedPreferences.Editor by editor {
+                    override fun apply() {
+                        pendingDuringWrite = ModelDownloader.pendingSelection()
+                        editor.apply()
+                    }
+
+                    override fun commit(): Boolean {
+                        pendingDuringWrite = ModelDownloader.pendingSelection()
+                        return editor.commit()
+                    }
+                }
+            }
+        }
+        val watchingEnv = DownloadEnv(filesDir, watching, fake, freeBytes = { free }, syncDirectory = {}, newControl = { InstantControl() })
+        ModelDownloader.selectWhenDone(whisper)
+        assertTrue(ModelDownloader.reserve(whisper))
+        assertTrue(ModelDownloader.download(watchingEnv, whisper))
+        assertEquals(DownloadState.Done, awaitEnd())
+        assertEquals(WHISPER, pendingDuringWrite)
+        assertEquals(WHISPER, stored.getString(Prefs.MODEL_NAME, null))
         assertNull(ModelDownloader.pendingSelection())
     }
 
@@ -490,6 +541,47 @@ internal class ModelDownloaderTest {
         assertFalse(staging(whisper).exists())
     }
 
+    @Test fun `a model whose folder is deleted in place is busy until it is gone, and the lock is free`() {
+        install()
+        staging(whisper).mkdirs()
+        File(staging(whisper), "base-encoder.int8.onnx.part").writeBytes(encoder.copyOf(1_000))
+        File(filesDir, "model-trash").writeText("a file where the trash folder would go")
+        val seen = CopyOnWriteArrayList<Any>()
+        var hookRuns = 0
+        ModelDownloader.beforeInPlaceDelete = {
+            hookRuns++
+            // Another thread: one that waited for the lock would still be running after 2 s.
+            val other = Thread {
+                seen += ModelDownloader.reserve(whisper)
+                seen += ModelDownloader.prepareStart(filesDir, whisper, select = true) { Long.MAX_VALUE }
+                seen += ModelDownloader.delete(filesDir, whisper)
+                ModelDownloader.discardPartial(filesDir, whisper)
+                seen += ModelDownloader.activeCount()
+            }
+            other.start()
+            other.join(2_000)
+            seen += other.isAlive
+        }
+        assertTrue(ModelDownloader.delete(filesDir, whisper))
+        assertEquals(1, hookRuns)
+        assertEquals(listOf<Any>(false, StartResult.ALREADY_RUNNING, false, 0, false), seen.toList())
+        assertNull("a refused start doesn't take the selection", ModelDownloader.pendingSelection())
+        assertTrue("discardPartial left the paused files alone", File(staging(whisper), "base-encoder.int8.onnx.part").exists())
+        assertFalse(installed(whisper).exists())
+        // Once the folder is gone, the model is free again.
+        assertTrue(ModelDownloader.reserve(whisper))
+    }
+
+    @Test fun `the cleanup tells listeners of a paused download it finds`() {
+        staging(whisper).mkdirs()
+        File(staging(whisper), "base-encoder.int8.onnx").writeBytes(encoder)
+        ModelDownloader.pruneInstalled(filesDir, cacheDir)
+        // The cleanup measures against the catalog's entry of this name, not the test model.
+        val paused = eventsOf(whisper).single() as DownloadState.Paused
+        assertTrue(paused.progress > 0f)
+        assertEquals(paused.progress, ModelDownloader.pausedProgress(whisper)!!, 0f)
+    }
+
     @Test fun `a paused download counts its 7 days from its last attempt`() {
         staging(whisper).mkdirs()
         File(staging(whisper), "base-encoder.int8.onnx").writeBytes(encoder)
@@ -628,6 +720,7 @@ internal class ModelDownloaderTest {
         assertTrue(ModelDownloader.download(failingEnv, whisper))
         assertEquals(DownloadState.Done, awaitEnd())
         assertEquals(0, ModelDownloader.activeCount())
+        assertNull("the selection is taken even when its write fails", ModelDownloader.pendingSelection())
     }
 
     @Test fun `progress waiting for a busy main thread is one event with the latest value`() {

@@ -294,8 +294,8 @@ private class OneFileFetch(
                 if (e is DownloadCancelledException) throw e
                 val kind = DownloadFailure.of(e)
                 if (!RetryPolicy.retryable(kind)) {
-                    // Only this file's bytes are bad; the files verified before it stay.
-                    if (kind == DownloadFailure.Damaged) dropDamagedPart()
+                    // A part goes only where its own bytes were found bad (verify, append); a
+                    // response refused before writing (a 200 of the wrong length) keeps it.
                     throw e as? DownloadException ?: DownloadException(kind, e)
                 }
                 kind
@@ -316,7 +316,12 @@ private class OneFileFetch(
     /** One request, or none for a complete part. True when the file is verified and renamed. */
     private fun attempt(): Boolean {
         var from = startOffset(part.length(), size)
-        if (from == 0L && part.exists()) dropPart()
+        if (from == 0L && part.exists()) {
+            // A part longer than the file is a deliberate start from 0: progress is counted from
+            // there again. An empty part changes nothing.
+            if (part.length() > size) furthest = 0
+            dropPart()
+        }
         if (counter.count != from) {
             // A new process, or a write that failed between writing and hashing a chunk.
             counter.fillFrom(part, from) { control.isEnded }
@@ -340,6 +345,7 @@ private class OneFileFetch(
                     if (refetched) throw DownloadException(DownloadFailure.Damaged)
                     refetched = true
                     dropPart()
+                    furthest = 0
                     return false
                 }
                 is ResponsePlan.Fail -> {
@@ -357,6 +363,7 @@ private class OneFileFetch(
     /** Appends [body] to the part, which holds [from] bytes, and hashes it as it goes. */
     private fun append(body: InputStream, from: Long) {
         var length = from
+        var tooLong = false
         // Unbuffered, so the bytes on disk and the bytes hashed stay the same.
         FileOutputStream(part, true).use { out ->
             val buffer = ByteArray(FETCH_CHUNK)
@@ -373,7 +380,8 @@ private class OneFileFetch(
                 if (n == 0) continue
                 if (length + n > size) {
                     Log.w(FETCH_TAG, "${file.fileName}: the body is longer than $size bytes")
-                    throw DownloadException(DownloadFailure.Damaged)
+                    tooLong = true
+                    break
                 }
                 out.write(buffer, 0, n)
                 counter.update(buffer, 0, n)
@@ -381,6 +389,11 @@ private class OneFileFetch(
                 length += n
                 onBytes(length)
             }
+        }
+        if (tooLong) {
+            // The bytes written from this body can't be trusted either.
+            dropDamagedPart()
+            throw DownloadException(DownloadFailure.Damaged)
         }
     }
 
@@ -397,6 +410,7 @@ private class OneFileFetch(
         // A resumed part can hold bytes a power cut never wrote; one more fetch from 0 settles it.
         if (!resumed || fetchedAgainAfterMismatch) throw DownloadException(DownloadFailure.Damaged)
         fetchedAgainAfterMismatch = true
+        furthest = 0
         return false
     }
 

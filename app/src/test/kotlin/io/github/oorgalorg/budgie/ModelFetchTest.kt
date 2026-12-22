@@ -185,12 +185,22 @@ internal class ModelFetchTest {
         assertEquals("not retried", listOf(0L), fake.fromsOf(URL))
     }
 
-    @Test fun `a damaged response also deletes the part an earlier attempt left`() {
+    @Test fun `a 200 of the wrong length is Damaged but keeps the part an earlier attempt left`() {
         part.writeBytes(data.copyOf(70_000))
         fake.ignoresRange += URL
         fake.script(URL, Reply(contentLength = 199_999))
         assertEquals(DownloadFailure.Damaged, failureOf())
-        assertFalse("a part that can't be trusted any more is gone", part.exists())
+        // Nothing of that response was written, and nothing showed the part's bytes to be bad.
+        assertArrayEquals(data.copyOf(70_000), part.readBytes())
+        assertEquals(listOf(70_000L), fake.fromsOf(URL))
+    }
+
+    @Test fun `a body that runs past the file on a resumed part deletes the part`() {
+        part.writeBytes(data.copyOf(70_000))
+        val tooLong = data.copyOfRange(70_000, data.size) + testBytes(500, seed = 6)
+        fake.script(URL, Reply(body = tooLong, contentLength = -1))
+        assertEquals(DownloadFailure.Damaged, failureOf())
+        assertFalse("bytes written from a bad body go with their part", part.exists())
         assertEquals(listOf(70_000L), fake.fromsOf(URL))
     }
 
@@ -289,6 +299,22 @@ internal class ModelFetchTest {
         assertEquals(DownloadFailure.ConnectionLost, failureOf(control) { fetch(control = control, file = file) })
         assertEquals("the first cut got further, then three that didn't", listOf(2_000L, 5_000L, 15_000L), control.waits)
         assertEquals(listOf(0L, 3L shl 19, 3L shl 19, 3L shl 19), fake.fromsOf(URL))
+    }
+
+    @Test fun `a deliberate start from 0 counts progress from 0 again`() {
+        // A full-size part that fails its hash is fetched once more from 0. Each attempt then gets
+        // more than 1 MiB further, which is progress even though none reaches the old part's end.
+        val big = testBytes(5 shl 20, seed = 7)
+        val file = RemoteFile(URL, "a.bin", big.size.toLong(), sha256Hex(big))
+        fake.serve(URL, big)
+        part.writeBytes(testBytes(big.size, seed = 8))
+        val step = (1L shl 20) + 100_000
+        fake.script(URL, Reply(cutAfter = step), Reply(cutAfter = step), Reply(cutAfter = step), Reply(cutAfter = step))
+        val control = InstantControl()
+        fetch(control = control, file = file)
+        assertArrayEquals(big, done.readBytes())
+        assertEquals(listOf(2_000L, 2_000L, 2_000L, 2_000L), control.waits)
+        assertEquals(listOf(0L, step, 2 * step, 3 * step, 4 * step), fake.fromsOf(URL))
     }
 
     // --- Cancel and stop ---
