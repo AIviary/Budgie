@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -138,6 +137,8 @@ class SetupWizardActivity : SettingsScreen() {
             }
         })
         show(step)
+        // Finds downloads paused in an earlier run, on every creation, as the main screen does.
+        modelRows.pruneThenRefresh()
         // Only for the step that was on screen; a later visit shows the stored values.
         restoredAddress = null
         restoredAgree = null
@@ -322,7 +323,7 @@ class SetupWizardActivity : SettingsScreen() {
     private fun microphone() = page("Microphone") {
         addView(text("Budgie records only while you dictate: from your tap until your second tap."))
         val status = settingsRow("Allow microphone", "", icon = R.drawable.ic_sym_mic) {
-            ActivityCompat.requestPermissions(this@SetupWizardActivity, arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+            requestMicrophone(REQUEST_MIC_ON_LAUNCH)
         }
         val sub = status.subtitle()
         onRefresh {
@@ -377,7 +378,6 @@ class SetupWizardActivity : SettingsScreen() {
             setIconResource(R.drawable.ic_sym_download)
             iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
         }
-        // A LinearLayout is horizontal unless told otherwise.
         val widgets = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END }
         for (part in listOf(action, radio)) widgets.addView(part)
         val title = if (recommended) "${model.name} (recommended)" else model.name

@@ -22,10 +22,15 @@ class HttpTest {
     private fun serve(response: String): ServerSocket {
         val server = ServerSocket(0)
         thread(isDaemon = true) {
-            server.accept().use { socket ->
-                val input = socket.getInputStream().bufferedReader()
-                while (input.readLine().orEmpty().isNotEmpty()) { /* request headers */ }
-                socket.getOutputStream().apply { write(response.toByteArray()); flush() }
+            // A test that never connects closes the socket under accept(), and a client that stops
+            // reading breaks the write. Left uncaught, either lands in a later test's handler.
+            try {
+                server.accept().use { socket ->
+                    val input = socket.getInputStream().bufferedReader()
+                    while (input.readLine().orEmpty().isNotEmpty()) { /* request headers */ }
+                    socket.getOutputStream().apply { write(response.toByteArray()); flush() }
+                }
+            } catch (_: IOException) {
             }
         }
         return server
