@@ -69,6 +69,11 @@ Backup rules: **Yes** (backed up and restored), **Never** (never leaves the phon
 | `custom_cleanup_prompts_unreadable` | String | absent | Yes | copy of a list that couldn't be read in full |
 | `selected_cleanup_prompt` | String | absent | Yes | `simple`, `dev` or a saved id |
 | `overlay_mode` | String | `"keyboard"` | Yes | `keyboard` = only while typing; any other value = always |
+| `app_list` | String | `""` | Yes | (1.13.1) package names, one per line; empty = no filter |
+| `app_list_mode` | String | `"hide"` | Yes | (1.13.1) `hide` = hidden in the listed apps; `show` = shown only in them; anything else = `hide` |
+| `prompt_vocab_folder_uri` | String | absent | Never | (1.13.1) picked folder of the prompts and vocabulary file |
+| `prompt_vocab_folder_sync` | Boolean | `false` | Never | (1.13.1) "Keep in sync" |
+| `prompt_vocab_file_sha256` | String | absent | Never | (1.13.1) hash of the lists this phone and that file last had in common |
 | `cancel_on_screen_off` | Boolean | `true` | Yes | |
 | `haptics` | Boolean | `true` | Yes | |
 | `edge_glow` | Boolean | `false` | Yes | |
@@ -98,7 +103,7 @@ Backup rules: **Yes** (backed up and restored), **Never** (never leaves the phon
 
 The cloud prefs keep their keys, defaults and reads in PR 2's provider table; they are declared here too, so the backup rules and the golden test cover them: `transcription_provider` and `post_processing_provider` (String, Yes), the nine `<provider>_transcription_model` / `<provider>_post_processing_model` prefs of PR 2's table (String, Yes), `custom_base_url` (String, Yes), and the five key prefs `api_key`, `openrouter_api_key`, `anthropic_api_key`, `gemini_api_key`, `custom_api_key` (String, **Never**). They are built from PR 2's table (`CloudProvider.entries`, `CloudTask`), so a provider added there is covered without an edit here. (tests prep) Each is an `OptionalStringPref` (default null): PR 2's table keeps the real defaults, so the declaration only names the key, type and rule. In the golden table, a landscape button pref's declared `default` is the portrait default (`true`, `0.5`); the fallback itself is `buttonPosition`'s.
 
-So `NOT_BACKED_UP` stays exactly {the five key prefs, `setup_done`, `accessibility_consent`} and `PHONE_SPECIFIC` exactly {`num_threads`, `install_thread_default`, `cpu_cluster`}.
+So `NOT_BACKED_UP` stays exactly {the five key prefs, `setup_done`, `accessibility_consent`} (since 1.13.1 also the three `prompt_vocab_*` prefs) and `PHONE_SPECIFIC` exactly {`num_threads`, `install_thread_default`, `cpu_cluster`}.
 
 **Comments on the compatibility strings.** The file name line says that renaming it would wipe every user's settings. Each old key (`post_processing_prompt`, `custom_post_processing_prompt`, `use_post_processing`) says which upgrade reads it. These are the only allowed exceptions; the lines that hold them are new, so none should need the allowlist except, if it is kept as an identical line, the file name (already allowlisted).
 
@@ -336,7 +341,7 @@ Recommendation: **(a)**. One declaration per pref is the point of the redesign; 
   Budgie uses Android's accessibility service for two things:
 
   • to put your dictation into the text field you are typing in, after you use the button
-  • to notice when a text field takes input or a keyboard is open, so the button can appear only then and never over a password field
+  • to notice when a text field takes input or a keyboard is open, so the button can appear only then and never over a password field, and which app is in front, if you pick apps for the button
 
   Apart from noticing text fields and the keyboard, it does nothing until you use the button. To place your text at the cursor and check that it arrived, it reads the text of that one field, in memory only. It never logs, saves or sends what your text fields or your screen contain. Your recording goes only where you chose: nowhere in offline mode, to your chosen provider in online mode. AI cleanup and translation send the text, not the recording, to your chosen provider.
   ```

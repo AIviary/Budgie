@@ -2,6 +2,17 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## 1.13.1 – 2026-12-22
+
+### Added
+- **Apps** under Button & insertion: hide the button in the apps you pick, or show it only in them. It works in both button modes ("Only while typing in a text field" and "Always"). With no app picked nothing changes. A dictation that already runs keeps the button until it ends.
+- **Export, import and sync**, reached from Vocabulary and from Cleanup prompts: both lists in one JSON file, without API keys or other settings. Import merges the file with your lists or replaces them.
+- **Keep in sync** with a folder you pick, for two phones that share it through something like Syncthing (off by default). An edit on one phone reaches the other; if both changed, the lists are merged. It runs only while the accessibility service is on, and nothing polls.
+
+### Changed
+- The button also shows in Budgie's own text fields, so you can dictate a cleanup prompt or a vocabulary word. It stays hidden over the API key fields.
+- The accessibility explanation mentions that Budgie looks at which app is in front if you pick apps for the button.
+
 ## 1.13.0 – 2026-12-22
 
 ### Added

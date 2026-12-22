@@ -1,0 +1,1 @@
+Pick apps in which the button stays hidden, or the only apps in which it shows. Dictate into Budgie's own fields too, for example a cleanup prompt or a vocabulary word. Export and import your vocabulary and cleanup prompts as one file, or keep two phones in sync through a folder that something like Syncthing copies.

@@ -245,6 +245,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             configureEvents()
             requestEvaluate()
         }
+        promptSync.onPrefChanged(key)
         if (key == null || key == Prefs.IDLE_RELEASE_MINUTES.key) scheduleIdleRelease()
         // A VAD that failed to load is tried again.
         if (key == null || key == Prefs.TRIM_SILENCE.key) vadPool.retryLoad()
@@ -255,6 +256,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         // Screens only write the model settings; the service decides what that means for the model.
         modelSyncRequest(key, prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD])?.let(::requestModelSync)
     }
+
+    /** Keeps the prompts and the vocabulary the same as the file in the picked folder, if the user asked for it. */
+    internal val promptSync = PromptVocabularySync(this)
 
     /** Main thread only: the model sync asked for in this turn of the main loop, merged. */
     private var pendingSync: ModelSyncRequest? = null
@@ -287,6 +291,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         ContextCompat.registerReceiver(this, screenReceiver, screenEvents, ContextCompat.RECEIVER_NOT_EXPORTED)
         prefs().registerOnSharedPreferenceChangeListener(prefsListener)
+        promptSync.update()
         densityDpi = resources.configuration.densityDpi
         val displays = getSystemService(DisplayManager::class.java)
         displayRotation = displays.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: -1
@@ -407,6 +412,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         // Also drops the watchdog and the recording timers.
         handler.removeCallbacksAndMessages(null)
         prefs().unregisterOnSharedPreferenceChangeListener(prefsListener)
+        promptSync.stop()
         try {
             unregisterReceiver(screenReceiver)
         } catch (_: IllegalArgumentException) {

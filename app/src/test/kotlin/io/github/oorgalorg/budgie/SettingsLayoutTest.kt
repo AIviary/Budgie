@@ -53,10 +53,12 @@ class SettingsLayoutTest {
         assertEquals("text", DialogTags.TEXT)
         assertEquals("disclosure", DialogTags.DISCLOSURE)
         assertEquals("address", DialogTags.ADDRESS)
+        assertEquals("import", DialogTags.IMPORT)
         assertEquals("task", DialogTags.ARG_TASK)
         assertEquals("title", DialogTags.ARG_TITLE)
         assertEquals("id", DialogTags.ARG_ID)
-        assertEquals("index", DialogTags.ARG_INDEX)
+        assertEquals("line", DialogTags.ARG_LINE)
+        assertEquals("uri", DialogTags.ARG_URI)
     }
 
     @Test fun `saved-state keys and the draft limit`() {

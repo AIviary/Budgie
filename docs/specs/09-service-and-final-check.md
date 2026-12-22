@@ -124,8 +124,8 @@ Work still queued on the model thread finds the service destroyed and does nothi
 ### Events the service listens to
 
 **`onAccessibilityEvent(event)`** (main thread; PR 1's `configureEvents` decides which events arrive):
-- a null event, or any event while the overlay mode is not "only while typing" (`Prefs.overlayKeyboardOnly()` false): ignored;
-- `TYPE_WINDOWS_CHANGED` whose `windowChanges` is non-zero and has neither `WINDOWS_CHANGE_ADDED` nor `WINDOWS_CHANGE_REMOVED`: ignored (a window moved or changed focus; the keyboard can't have come or gone);
+- a null event, or any event while none was asked for (`wantedEvents` 0: "always" without an app list): ignored;
+- `TYPE_WINDOWS_CHANGED` whose `windowChanges` is non-zero and has neither `WINDOWS_CHANGE_ADDED` nor `WINDOWS_CHANGE_REMOVED`: ignored (a window moved or changed focus; the keyboard can't have come or gone), unless the app list follows the app in front and the change has `WINDOWS_CHANGE_FOCUSED` (1.13.1);
 - any other `TYPE_WINDOWS_CHANGED`: the keyboard state is stale (`imeDirty = true`);
 - then, for every event not ignored, `requestEvaluate()` (coalesced, PR 1).
 

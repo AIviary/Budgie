@@ -29,11 +29,13 @@ object DialogTags {
     const val TEXT: String = "text"
     const val DISCLOSURE: String = "disclosure"
     const val ADDRESS: String = "address"
+    const val IMPORT: String = "import"
 
     const val ARG_TASK: String = "task"
     const val ARG_TITLE: String = "title"
     const val ARG_ID: String = "id"
-    const val ARG_INDEX: String = "index"
+    const val ARG_LINE: String = "line"
+    const val ARG_URI: String = "uri"
 }
 
 /** Where an open tagged dialog is kept in the saved instance state. */

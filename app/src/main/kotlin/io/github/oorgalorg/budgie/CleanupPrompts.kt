@@ -192,9 +192,9 @@ object CleanupPrompts {
     /**
      * Write the keys the prompt screens and the service share. A stored list that could not be
      * read in full ([losesData]) is about to be replaced by what was read: the first such value
-     * is kept under [UNREADABLE_BACKUP], so it can still be recovered.
+     * is kept under [UNREADABLE_BACKUP], so it can still be recovered. [alsoWrite] adds to the same edit.
      */
-    fun save(prefs: SharedPreferences, store: CleanupPromptStore) {
+    fun save(prefs: SharedPreferences, store: CleanupPromptStore, alsoWrite: SharedPreferences.Editor.() -> Unit = {}) {
         val resolved = resolve(store.selectedId, store.custom)
         val stored = prefs[Prefs.CUSTOM_CLEANUP_PROMPTS]
         prefs.edit {
@@ -202,6 +202,7 @@ object CleanupPrompts {
             // Keep the unreadable copy. A later load reads it while the live list still loses data.
             put(Prefs.CUSTOM_CLEANUP_PROMPTS, formatCustom(resolved.custom))
             put(Prefs.SELECTED_CLEANUP_PROMPT, resolved.selectedId)
+            alsoWrite()
         }
         cache = null
     }

@@ -161,6 +161,20 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
             return lines.joinToString("\n")
         }
 
+        /**
+         * [typed] was edited from [opened] while [stored] changed too (a sync): the lines that
+         * [stored] gained are added and the ones it lost are taken out; the rest is as typed.
+         */
+        fun rebase(typed: String, opened: String, stored: String): String {
+            if (opened == stored) return typed
+            val before = opened.lines().toSet()
+            val now = stored.lines()
+            val lost = before - now.toSet()
+            val kept = typed.lines().filter { it.isBlank() || it !in lost }
+            val gained = now.filter { it.isNotBlank() && it !in before && it !in kept }
+            return (kept + gained).joinToString("\n")
+        }
+
         fun appendEntry(text: String?, entry: VocabularyEntry): String {
             val before = text.orEmpty().trimEnd()
             return if (before.isEmpty()) lineFor(entry) else before + "\n" + lineFor(entry)

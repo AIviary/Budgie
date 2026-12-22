@@ -22,7 +22,8 @@ internal object AccessibilityDisclosure {
         listOf(
             "• to put your dictation into the text field you are typing in, after you use the button",
             "• to notice when a text field takes input or a keyboard is open, so the button can appear " +
-                "only then and never over a password field",
+                "only then and never over a password field, and which app is in front, if you pick apps " +
+                "for the button",
         ).joinToString("\n"),
         "Apart from noticing text fields and the keyboard, it does nothing until you use the button. " +
             "To place your text at the cursor and check that it arrived, it reads the text of that one " +
