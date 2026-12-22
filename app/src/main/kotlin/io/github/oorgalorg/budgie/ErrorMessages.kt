@@ -60,8 +60,15 @@ object ErrorMessages {
         val suffixA = if (kept) " Tap to continue." else " Try again."
         val suffixB = if (kept) " Tap to continue later." else " Try again later."
         return when (failure) {
-            is DownloadFailure.NoSpace ->
-                "Not enough storage: ${megabytesUp(failure.neededBytes)} MB needed, ${failure.freeBytes.coerceAtLeast(0) / MEGABYTE} MB free."
+            is DownloadFailure.NoSpace -> {
+                val free = failure.freeBytes.coerceAtLeast(0) / MEGABYTE
+                val others = if (failure.promisedBytes > 0) {
+                    " Other downloads still need ${megabytesUp(failure.promisedBytes)} MB of it."
+                } else {
+                    ""
+                }
+                "Not enough storage: ${megabytesUp(failure.neededBytes)} MB needed, $free MB free.$others"
+            }
             DownloadFailure.DiskFull -> "Storage is full.$suffixA"
             DownloadFailure.Offline -> "No connection.$suffixA"
             DownloadFailure.ConnectionLost -> "The connection was lost.$suffixA"

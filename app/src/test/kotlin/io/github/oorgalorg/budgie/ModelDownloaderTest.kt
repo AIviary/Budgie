@@ -502,6 +502,18 @@ internal class ModelDownloaderTest {
         assertEquals(DownloadState.Done, runDownload())
     }
 
+    @Test fun `an archive download still to unpack counts its unpacked size for the others`() {
+        val archive = MODEL_CATALOG.first { it.source is ModelSource.Archive }
+        assertTrue(ModelDownloader.reserve(archive))
+        val promised = requiredBytes(archive, 0) - SPACE_MARGIN_BYTES
+        val needed = requiredBytes(whisper, 0)
+        assertEquals(StartResult.NO_SPACE, ModelDownloader.prepareStart(filesDir, whisper, select = false) { needed + promised - 1 })
+        assertTrue(ModelDownloader.lastError(whisper)!!.contains("Other downloads still need"))
+        assertEquals(StartResult.STARTED, ModelDownloader.prepareStart(filesDir, whisper, select = false) { needed + promised })
+        dropReservation(whisper)
+        dropReservation(archive)
+    }
+
     @Test fun `prepareStart checks the space before reserving`() {
         val other = MODEL_CATALOG.first()
         ModelDownloader.selectWhenDone(other)
