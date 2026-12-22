@@ -762,7 +762,8 @@ Also marked "(review round 3)" where the rule lives above:
 
 Also marked "(deep review)" where the rule lives above:
 
-- **Space:** both space checks subtract what the other running downloads still have to fetch.
+- **Space:** both space checks subtract what the other running downloads still need. (round-2 review) That is `requiredBytes` of each without the margin, so an archive still to unpack counts its unpacked tree; the `NoSpace` message shows the real free space and adds "Other downloads still need N MB of it." when other downloads hold some of it.
+- **Marker (round-2 review):** a marker the cleanup can't write (a delete renamed the folder away) is logged and skips only that model; the other models still get their pass.
 - **Selection at the end:** the check, the `model_name` write and taking the selection are one locked block, so a pick by hand is never overwritten.
 - **Cleanup marker:** written and synced outside the registry lock, checked again under it.
 - **Refused start:** `refuseStart` does nothing for a reservation that is already gone, and returns whether it refused; the service toasts only then.

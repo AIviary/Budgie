@@ -89,7 +89,7 @@ What the user sees doesn't change, except where D1 applies. A dictation is recor
 
 - It runs at `THREAD_PRIORITY_URGENT_AUDIO`, and loops while the capture session is active.
 - **Each read**, into one buffer of the read size made at start:
-  1. Only whole 16-bit samples go on (§5.8). Each read asks for the whole buffer, an even size, and `AudioRecord` copies whole frames, so a read never ends mid-sample. A single `and 1.inv()` on the byte count guards the filter, the level and the buffer anyway (deep review: this replaces `SampleAligner`, which carried a stray byte to the next read).
+  1. Only whole 16-bit samples go on (§5.8). Each read asks for the whole buffer, an even size, and `AudioRecord` copies whole frames, so a read never ends mid-sample. A single `and 1.inv()` on the byte count keeps a half sample out of the filter, the level and the buffer anyway; it does not realign later samples, which a read ending mid-sample would shift (round-2 review wording). (Deep review: this replaces `SampleAligner`, which carried a stray byte to the next read).
   2. The high-pass filter runs over them, in place.
   3. They are appended to the capture buffer (`LiveCapture.append`). That call returns at once: it never waits for the segmenter or the VAD.
   4. **The level**, at most every 50 ms (`LEVEL_UPDATE_MS`): `MicLevel.of` over the same bytes is stored as the latest level. If no level update is already posted, one is posted to the main thread. It reads the latest level when it runs, and only for the active session it updates the budgie and the edge glows. So at most one update is ever waiting.
@@ -313,7 +313,7 @@ Only counts, durations, sizes, gains and exception classes and messages are logg
 - **§5.5, a failed load is retried every dictation.** The pool remembers a failure for both paths until "Trim silence" is switched.
 - **§5.6, the final window.** It is no longer fed. The comments and CLAUDE.md say what the native code really does.
 - **§5.8, odd byte counts.**
-  - `AudioRecord` copies whole frames, so a read of an even size never returns an odd count. The reader masks the count to whole samples anyway, so the filter and the buffer only ever see whole samples (deep review: no `SampleAligner`).
+  - `AudioRecord` copies whole frames, so a read of an even size never returns an odd count. The reader masks the count to whole samples anyway, so the filter and the buffer never get a half sample; this guard does not realign the samples after an odd read (deep review: no `SampleAligner`).
   - The live feed advances only by whole samples.
   - The snapshot has an even length.
 - **§9, `takeSegmenter` can wait past 2 s.** It now takes no lock before or during the timed join.
