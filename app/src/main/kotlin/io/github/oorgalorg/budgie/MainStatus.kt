@@ -18,6 +18,16 @@ internal fun shownService(state: AccessibilityState, msSinceResume: Long): Servi
         if (msSinceResume < SERVICE_START_GRACE_MS) ServiceShown.STARTING else ServiceShown.NOT_RUNNING
 }
 
+/**
+ * Whether a resume starts the "starting" grace again. Not when the screen already showed "not
+ * running" before it paused and the service is still switched on but not running, unless the
+ * accessibility settings were opened from it meanwhile: the service may connect any moment then.
+ * Without this, every return to a screen whose service crashed showed "Starting", then pushed
+ * the restart rows in under the finger. [shownBeforePause] is null before anything was shown.
+ */
+internal fun graceOnResume(shownBeforePause: ServiceShown?, stateNow: AccessibilityState, settingsOpened: Boolean): Boolean =
+    settingsOpened || shownBeforePause != ServiceShown.NOT_RUNNING || stateNow != AccessibilityState.ENABLED_NOT_RUNNING
+
 /** The state the status line is worded for: starting counts as running there. */
 private fun lineState(shown: ServiceShown): AccessibilityState = when (shown) {
     ServiceShown.ON, ServiceShown.STARTING -> AccessibilityState.RUNNING
@@ -31,16 +41,20 @@ internal data class StatusCard(val title: String, val line: String, val tone: St
 
 /** [missing] is `missingSetup(...)`, with cleanup counted only in Always. */
 internal fun statusCard(missing: List<String>, shown: ServiceShown): StatusCard {
-    // A service that is off is always among the missing items; the fallback only keeps this total.
-    val items = if (missing.isEmpty() && shown == ServiceShown.OFF) listOf("accessibility service") else missing
-    val line = setupStatusLine(items, lineState(shown))
+    val line = setupStatusLine(missing, lineState(shown))
     return when {
-        line != null && items.isNotEmpty() -> StatusCard("Setup needed", line, StatusTone.ATTENTION)
+        line != null && missing.isNotEmpty() -> StatusCard("Setup needed", line, StatusTone.ATTENTION)
         line != null -> StatusCard("Not running", line, StatusTone.ATTENTION)
         shown == ServiceShown.STARTING -> StatusCard("Starting", "Budgie is starting. This takes a moment.", StatusTone.NEUTRAL)
         else -> StatusCard("Ready", "Tap the Budgie button in any text field to dictate", StatusTone.READY)
     }
 }
+
+/** The card for what [now] read. */
+internal fun statusCard(now: SetupReading): StatusCard = statusCard(
+    missingSetup(now.micGranted, lineState(now.shown), now.useLocal, now.hasLocalModel, now.transcription, now.cleanupAlways, now.cleanup),
+    now.shown,
+)
 
 internal enum class NextStepKind { MICROPHONE, TURN_ON, RESTART, KEEP_RUNNING, MODEL, TRANSCRIPTION, CLEANUP }
 
@@ -52,16 +66,12 @@ internal enum class NextStepTarget {
 internal data class NextStep(val kind: NextStepKind, val title: String, val subtitle: String, val target: NextStepTarget)
 
 /** One row per thing to do, in the order of `missingSetup`; empty when nothing is left. */
-internal fun nextSteps(
-    micGranted: Boolean, micBlocked: Boolean, shown: ServiceShown, useLocal: Boolean,
-    hasLocalModel: Boolean, modelDownloading: Boolean, transcription: CloudTarget,
-    cleanupAlways: Boolean, cleanup: CloudTarget, vendorLabel: String,
-): List<NextStep> = buildList {
-    if (!micGranted) {
-        add(NextStep(NextStepKind.MICROPHONE, "Allow the microphone", micRowSubtitle(false, micBlocked), NextStepTarget.MIC_ROW))
+internal fun nextSteps(now: SetupReading): List<NextStep> = buildList {
+    if (!now.micGranted) {
+        add(NextStep(NextStepKind.MICROPHONE, "Allow the microphone", micRowSubtitle(false, now.micBlocked), NextStepTarget.MIC_ROW))
     }
     // The service's place in missingSetup's order; STARTING adds nothing.
-    when (shown) {
+    when (now.shown) {
         ServiceShown.OFF -> add(NextStep(
             NextStepKind.TURN_ON, "Turn on Budgie",
             "In the accessibility settings. Budgie needs it to insert your text.", NextStepTarget.DISCLOSURE,
@@ -73,27 +83,27 @@ internal fun nextSteps(
             ))
             add(NextStep(
                 NextStepKind.KEEP_RUNNING, "Keep Budgie running",
-                "So Android doesn't stop it again: settings for $vendorLabel", NextStepTarget.BACKGROUND_SCREEN,
+                "So Android doesn't stop it again: settings for ${now.vendorLabel}", NextStepTarget.BACKGROUND_SCREEN,
             ))
         }
         ServiceShown.STARTING, ServiceShown.ON -> Unit
     }
-    if (useLocal) {
-        if (!hasLocalModel) add(
-            if (modelDownloading) NextStep(
+    if (now.useLocal) {
+        if (!now.hasLocalModel) add(
+            if (now.modelDownloading) NextStep(
                 NextStepKind.MODEL, "Wait for the model download",
                 "A download is running: see Local models below", NextStepTarget.MODEL_LIST,
             ) else NextStep(NextStepKind.MODEL, "Download a model", "Pick one under Local models below", NextStepTarget.MODEL_LIST)
         )
     } else {
-        transcription.missingSetup?.let { what ->
-            val target = if (transcription.provider == null) NextStepTarget.TRANSCRIPTION_PROVIDER else NextStepTarget.API_KEYS
+        now.transcription.missingSetup?.let { what ->
+            val target = if (now.transcription.provider == null) NextStepTarget.TRANSCRIPTION_PROVIDER else NextStepTarget.API_KEYS
             add(NextStep(NextStepKind.TRANSCRIPTION, "Finish cloud transcription", "Missing: $what", target))
         }
     }
     // In Hold a missing cleanup key only leaves held dictations raw: not a step.
-    if (cleanupAlways) cleanup.missingSetup?.let { what ->
-        val target = if (cleanup.provider == null) NextStepTarget.CLEANUP_PROVIDER else NextStepTarget.API_KEYS
+    if (now.cleanupAlways) now.cleanup.missingSetup?.let { what ->
+        val target = if (now.cleanup.provider == null) NextStepTarget.CLEANUP_PROVIDER else NextStepTarget.API_KEYS
         add(NextStep(NextStepKind.CLEANUP, "Finish AI cleanup", "Missing: $what. Cleanup is set to Always.", target))
     }
 }

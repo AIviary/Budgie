@@ -45,12 +45,6 @@ class MainActivity :
     /** What the last refresh read; every row shows it. */
     private lateinit var reading: SetupReading
 
-    /**
-     * The models listed by the build or by onResume, for the refresh that follows: listed once
-     * per creation and once per resume, not once per reader.
-     */
-    private var installedNow: List<String>? = null
-
     // The targets a next step scrolls to.
     private lateinit var modelsHeading: View
     private lateinit var transcriptionProvider: View
@@ -60,10 +54,8 @@ class MainActivity :
     private val versionName: String by lazy { installedVersion() }
 
     override fun buildScreen(savedInstanceState: Bundle?) {
-        val installed = LocalTranscriber.availableModels(this)
-        installedNow = installed
         // Read before the page is built, so the card opens with its real text, not a placeholder.
-        reading = readSetup(installed)
+        reading = readSetup()
         setScreen("Budgie") {
             addView(statusCardView())
             addView(nextStepsView())
@@ -83,13 +75,13 @@ class MainActivity :
         super.onNewIntent(intent)
         setIntent(intent)
         // Paused since the last refresh: what it read may be stale.
-        followEntry(EntryKind.NEW_INTENT, readSetup(LocalTranscriber.availableModels(this)))
+        followEntry(EntryKind.NEW_INTENT, readSetup())
     }
 
     /** Runs [entryActions] for this entry: the assistant, the update notice's disclosure, or the microphone. */
     private fun followEntry(kind: EntryKind, now: SetupReading) {
         val noticeTapped = intent.getBooleanExtra(UpdateNotice.EXTRA_OPEN_DISCLOSURE, false)
-        val actions = entryActions(kind, prefs()[Prefs.SETUP_DONE], now.facts(), noticeTapped)
+        val actions = entryActions(kind, prefs()[Prefs.SETUP_DONE], now, noticeTapped)
         // Handled once.
         intent.removeExtra(UpdateNotice.EXTRA_OPEN_DISCLOSURE)
         for (action in actions) {
@@ -107,9 +99,7 @@ class MainActivity :
     // --- Lifecycle ---
 
     override fun onResume() {
-        val installed = installedNow ?: LocalTranscriber.availableModels(this)
-        ensureModelSelected(installed)
-        installedNow = installed
+        ensureModelSelected(LocalTranscriber.availableModels(this))
         Deletes.onEnded = deleteEnded
         // The base class attaches the rows and the service, then refreshes.
         super.onResume()
@@ -126,8 +116,7 @@ class MainActivity :
 
     /** Reads the state once, then every row shows it. */
     override fun refresh() {
-        reading = readSetup(installedNow ?: LocalTranscriber.availableModels(this))
-        installedNow = null
+        reading = readSetup()
         super.refresh()
     }
 
@@ -190,8 +179,8 @@ class MainActivity :
             // An equal description announces nothing, so a refresh without a change stays quiet.
             card.contentDescription = "${status.title}. ${status.line}"
         }
-        fill(reading.card())
-        onRefresh { fill(reading.card()) }
+        fill(statusCard(reading))
+        onRefresh { fill(statusCard(reading)) }
         return card
     }
 
@@ -209,11 +198,11 @@ class MainActivity :
             listed = steps
             rows.removeAllViews()
             for (step in steps) {
-                rows.addView(pressable(settingsRow(step.title, step.subtitle, icon = nextStepIcon(step.kind)) { follow(step.target) }))
+                rows.addView(reportAsButton(settingsRow(step.title, step.subtitle, icon = nextStepIcon(step.kind)) { follow(step.target) }))
             }
         }
-        show(nextStepsFor(reading))
-        onRefresh { show(nextStepsFor(reading)) }
+        show(nextSteps(reading))
+        onRefresh { show(nextSteps(reading)) }
         return section
     }
 
@@ -278,7 +267,7 @@ class MainActivity :
         cloudOnly.addView(modelRow(CloudTask.TRANSCRIPTION, "Transcription model"))
         page.addView(cloudOnly)
 
-        val vocabulary = pressable(navRow("Vocabulary", "", VocabularyActivity::class.java, R.drawable.ic_sym_spellcheck))
+        val vocabulary = reportAsButton(navRow("Vocabulary", "", VocabularyActivity::class.java, R.drawable.ic_sym_spellcheck))
         val words = vocabulary.subtitle()
         onRefresh {
             words.text = when (val count = Vocabulary.parse(prefs()[Prefs.VOCABULARY]).entries.size) {
@@ -314,12 +303,13 @@ class MainActivity :
         ))
         val modeNote = note("")
         onRefresh {
+            // Not inlined: a template written straight into setText draws Lint's SetTextI18n warnings.
             val explained = "A language model fixes punctuation, grammar and recognition errors. ${Prefs.cleanupHint(reading.cleanupMode)}"
             modeNote.text = explained
         }
         page.addView(modeNote)
 
-        val translation = pressable(navRow("Translation", "", TranslationSettingsActivity::class.java, R.drawable.ic_sym_translate))
+        val translation = reportAsButton(navRow("Translation", "", TranslationSettingsActivity::class.java, R.drawable.ic_sym_translate))
         val languages = translation.subtitle()
         page.addView(translation)
 
@@ -329,7 +319,7 @@ class MainActivity :
         aiRows.addView(cleanupProvider)
         aiRows.addView(modelRow(CloudTask.POST_PROCESSING, "Cleanup and translation model"))
         aiRows.addView(geminiThinkingRow())
-        val prompt = pressable(navRow("Cleanup prompt", "", CleanupPromptsActivity::class.java, R.drawable.ic_sym_edit_note))
+        val prompt = reportAsButton(navRow("Cleanup prompt", "", CleanupPromptsActivity::class.java, R.drawable.ic_sym_edit_note))
         val promptName = prompt.subtitle()
         aiRows.addView(prompt)
         page.addView(aiRows)
@@ -346,20 +336,20 @@ class MainActivity :
 
     private fun phoneSection(page: LinearLayout) {
         page.addView(sectionHeader("Phone settings"))
-        val microphone = pressable(settingsRow("Microphone", "", icon = R.drawable.ic_sym_mic) { mic.tap() })
+        val microphone = reportAsButton(settingsRow("Microphone", "", icon = R.drawable.ic_sym_mic) { mic.tap() })
         val micState = microphone.subtitle()
         page.addView(microphone)
-        val accessibility = pressable(settingsRow("Accessibility service", "", icon = R.drawable.ic_sym_accessibility_new) { openDisclosure() })
+        val accessibility = reportAsButton(settingsRow("Accessibility service", "", icon = R.drawable.ic_sym_accessibility_new) { openDisclosure() })
         val serviceState = accessibility.subtitle()
         page.addView(accessibility)
         onRefresh {
-            micState.text = micRowSubtitle(reading.micGranted, mic.memory.blocked)
+            micState.text = micRowSubtitle(reading.micGranted, reading.micBlocked)
             micState.isVisible = true
             serviceState.text = serviceRowSubtitle(reading.shown)
             serviceState.isVisible = true
         }
         val vendor = KeepRunningScreens.current().label
-        page.addView(pressable(navRow(
+        page.addView(reportAsButton(navRow(
             "Keep running", "Background and battery settings for $vendor", KeepRunningActivity::class.java, R.drawable.ic_sym_battery_full,
         )))
     }
@@ -376,7 +366,7 @@ class MainActivity :
             navRow("Advanced", "CPU threads, memory, silence trimming, microphone", AdvancedSettingsActivity::class.java, R.drawable.ic_sym_tune),
             settingsRow("About", "Budgie $versionName · based on evilknivel/phone-whisper", icon = R.drawable.ic_sym_info) { openRepo() },
         )
-        for (row in links) page.addView(pressable(row))
+        for (row in links) page.addView(reportAsButton(row))
     }
 
     private fun openRepo() {
@@ -386,7 +376,6 @@ class MainActivity :
             toast("No browser installed")
         }
     }
-
 
     private fun installedVersion(): String {
         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -398,7 +387,11 @@ class MainActivity :
         return info.versionName.orEmpty()
     }
 
-    private fun openDisclosure() = AccessibilityDisclosure.open(this) { showDialog(it, DialogTags.DISCLOSURE) }
+    private fun openDisclosure() {
+        // Back from the settings, the service may connect a moment later: "Starting" again then.
+        service.openingSettings()
+        AccessibilityDisclosure.open(this) { showDialog(it, DialogTags.DISCLOSURE) }
+    }
 
     // --- Models: the selection and deletes ---
 

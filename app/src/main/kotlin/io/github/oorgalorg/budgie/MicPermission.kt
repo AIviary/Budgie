@@ -24,14 +24,17 @@ internal fun micAnswer(granted: Boolean, rationaleBefore: Boolean, rationaleAfte
     else -> MicAnswer.UNCLEAR
 }
 
-/** What a screen remembers between requests; kept in its saved state, never in prefs. */
-internal data class MicMemory(val blocked: Boolean = false, val unclear: Boolean = false)
+/**
+ * What a screen remembers between requests; kept in its saved state, never in prefs. [UNCLEAR]:
+ * one answer came without a visible choice. [BLOCKED]: Android won't ask any more.
+ */
+internal enum class MicMemory { NONE, UNCLEAR, BLOCKED }
 
 internal enum class MicTap { NOTHING, REQUEST, OPEN_APP_INFO }
 
 internal fun micTap(granted: Boolean, memory: MicMemory): MicTap = when {
     granted -> MicTap.NOTHING
-    memory.blocked -> MicTap.OPEN_APP_INFO
+    memory == MicMemory.BLOCKED -> MicTap.OPEN_APP_INFO
     else -> MicTap.REQUEST
 }
 
@@ -40,15 +43,16 @@ internal data class MicOutcome(val memory: MicMemory, val openAppInfo: Boolean, 
 
 /** [fromTap]: the request came from a tap on the row, not from the screen's own request on launch. */
 internal fun micResult(answer: MicAnswer, memory: MicMemory, fromTap: Boolean): MicOutcome = when (answer) {
-    MicAnswer.GRANTED, MicAnswer.DENIED -> MicOutcome(MicMemory(), openAppInfo = false, message = null)
+    MicAnswer.GRANTED, MicAnswer.DENIED -> MicOutcome(MicMemory.NONE, openAppInfo = false, message = null)
     // App info doesn't open now: the user has just said no.
-    MicAnswer.BLOCKED -> MicOutcome(MicMemory(blocked = true), openAppInfo = false, message = if (fromTap) MIC_BLOCKED else null)
+    MicAnswer.BLOCKED -> MicOutcome(MicMemory.BLOCKED, openAppInfo = false, message = if (fromTap) MIC_BLOCKED else null)
     MicAnswer.UNCLEAR -> when {
         // The screen's own request on launch never leads to app info.
         !fromTap -> MicOutcome(memory, openAppInfo = false, message = null)
         // No prompt twice in a row: Android isn't showing one any more.
-        memory.unclear -> MicOutcome(MicMemory(blocked = true), openAppInfo = true, message = MIC_IN_APP_INFO)
-        else -> MicOutcome(memory.copy(unclear = true), openAppInfo = false, message = MIC_UNCLEAR)
+        memory == MicMemory.UNCLEAR -> MicOutcome(MicMemory.BLOCKED, openAppInfo = true, message = MIC_IN_APP_INFO)
+        // Noted as unclear; a blocked memory (whose tap opens app info without asking) stays blocked.
+        else -> MicOutcome(maxOf(memory, MicMemory.UNCLEAR), openAppInfo = false, message = MIC_UNCLEAR)
     }
 }
 
@@ -80,7 +84,7 @@ private const val MIC_IN_APP_INFO = "Allow the microphone under Permissions"
  * screen passes [request] (its `requestMicrophone`) and forwards its permission results to [onResult].
  */
 internal class MicPermissionAsker(private val activity: Activity, private val request: (Int) -> Unit) {
-    var memory: MicMemory = MicMemory()
+    var memory: MicMemory = MicMemory.NONE
         private set
 
     /** Noted before each request; the answer is read against it. */
@@ -92,13 +96,12 @@ internal class MicPermissionAsker(private val activity: Activity, private val re
     /** The screen can be recreated under the permission dialog, so the noted rationale is kept too. */
     fun restore(saved: Bundle?) {
         if (saved == null) return
-        memory = MicMemory(blocked = saved.getBoolean(KEY_BLOCKED), unclear = saved.getBoolean(KEY_UNCLEAR))
+        memory = MicMemory.entries.firstOrNull { it.name == saved.getString(KEY_MEMORY) } ?: MicMemory.NONE
         rationaleBefore = saved.getBoolean(KEY_RATIONALE)
     }
 
     fun save(into: Bundle) {
-        into.putBoolean(KEY_BLOCKED, memory.blocked)
-        into.putBoolean(KEY_UNCLEAR, memory.unclear)
+        into.putString(KEY_MEMORY, memory.name)
         into.putBoolean(KEY_RATIONALE, rationaleBefore)
     }
 
@@ -144,8 +147,7 @@ internal class MicPermissionAsker(private val activity: Activity, private val re
     }
 
     private companion object Keys {
-        const val KEY_BLOCKED = "mic_blocked"
-        const val KEY_UNCLEAR = "mic_unclear"
+        const val KEY_MEMORY = "mic_memory"
         const val KEY_RATIONALE = "mic_rationale_before"
     }
 }

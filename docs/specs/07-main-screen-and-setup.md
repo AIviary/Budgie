@@ -23,6 +23,7 @@ The two screens a user meets first: the main settings screen (`MainActivity`) an
    (review round 1) As built: `internal fun modelRowView(rows: ModelRowBinder, model, recommended = false)`. It is `internal` because `ModelRowBinder` is internal, and it reads the style from the binder (`ModelRowBinder.style`, now readable: PR 4's one-line change). `SettingsScreen` also gains `reportAsButton(row)`, which gives a row the button role for TalkBack (`modelRowView` uses it while the radio is hidden).
    (review round 1) Shared by both screens: `StatusScreen` (`StatusScreen.kt`, between `SettingsScreen` and the two activities) holds the `ServiceWatch`, the `MicPermissionAsker`, the model rows' resume and pause, the permission results, the microphone's saved state, and `readSetup`/`nextStepsFor`, the one reading of the setup state both screens turn into next steps. `ServiceWatch` (`ServiceWatch.kt`) reads the service state, posts the grace refresh (only while the screen is resumed) and sets and clears `onRunningChanged`.
    (review round 1) Outside PR 7's files: `DownloadService`'s notification intent (see "The entry rules").
+   (deep review) `readSetup()` returns one `SetupReading` (pure, in `SetupFlow.kt`), which replaces `SetupFacts` and `nextStepsFor`: `entryActions`, `isConfigured`, `resumeSetupStep`, `statusCard(reading)` and `nextSteps(reading)` all take it. It holds the service as shown (`ServiceShown`), not the raw state: switched on means not `OFF`, running means `ON`. `StatusScreen.pressable` is gone: `reportAsButton` returns its row. `SettingsScreen` also gains `retitle(title)`, which changes the page's title in place (see `DONE`). The manifest gives `SetupWizardActivity` `launchMode="singleTop"` (see "The entry rules").
 5. **Tests.** `SetupWizardStepTest` (Budgie's) is replaced by `SetupFlowTest`, since the steps change. New: `MainStatusTest`, `MicPermissionTest`. `SetupStatusTest` (PR 2's) and `UpdateNoticeTest` stay as they are.
 
 The PR is done when the script reports zero for `MainActivity.kt`, `SetupWizardActivity.kt` and the new files.
@@ -43,7 +44,7 @@ The PR is done when the script reports zero for `MainActivity.kt`, `SetupWizardA
 | The cleanup note on the main screen | PR 6 (`cleanupHint`) | Kept. PR 7 uses `cleanupHint` for the assistant's mode choices and its last page too (§6.3), so the wording is shared. |
 | `reloadModel()` calls in these files | PR 6 removed them | PR 7's code makes none. Model choices, the mode, a delete and `ensureModelSelected` only write prefs; the service follows (PR 6). |
 | Model row logic, tap, download start | PR 4 | Used as is. PR 7 builds the one view both screens use. |
-| `saveCloud`, the key question, address rules | PR 2 | Rules kept exactly. The §6.1 proposal is written before `saveCloud` runs (see "The cleanup page"). `CloudSave` moves to `SetupFlow.kt` (internal, same three values) so `cleanupNext` can be tested. |
+| `saveCloud`, the key question, address rules | PR 2 | Rules kept exactly. The §6.1 proposal is written before `saveCloud` runs (see "The cleanup page"; (deep review) now after it, only when Done goes on). `CloudSave` moves to `SetupFlow.kt` (internal, same three values) so `cleanupNext` can be tested. |
 | The tile | PR 6 | Unchanged (`NEW_TASK | CLEAR_TOP`, request code 0). §6.4 is fixed in `MainActivity`'s entry rules. |
 | The update notice | Budgie's | Unchanged. §7.6 is fixed in the entry rules. |
 | `AccessibilityState` | PR 2 | Unchanged. The short "starting" grace is a display mapping here (`ServiceShown`). |
@@ -63,6 +64,7 @@ What the user sees stays as today, except where the fixes and the chosen redesig
 - **`RECREATED`**: `onCreate` with saved state (rotation, dark mode, process restore).
 - **`NEW_INTENT`**: `onNewIntent`. `MainActivity` is `singleTop`, and the tile and the update notice start it with `NEW_TASK | CLEAR_TOP`. `CLEAR_TOP` finishes any screen above it, the assistant included.
 - (review round 1) **The download notification** starts `MainActivity` with `NEW_TASK | CLEAR_TOP | SINGLE_TOP` and its own action, `DownloadService.ACTION_OPEN_FROM_DOWNLOAD` (before, it had neither, so a tap during the first run stacked a new main screen that opened a second assistant). A tap that creates the screen counts as `NEW_INTENT` too: it returns to an app in use, so a first run resumes at `resumeSetupStep` instead of the welcome page, and no microphone prompt comes with it. `entryKind(hasSavedState, flags, action)` (pure) decides: saved state → `RECREATED`; `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY` → `FROM_HISTORY` (checked before the action, which a relaunch from recents repeats); the notification's action → `NEW_INTENT`; else `FRESH`. A `RECREATED` entry reads nothing at all.
+  (deep review) `SetupWizardActivity` is `singleTop`: a double tap on the tile or a notification can deliver two new intents to the main screen before the first assistant is on screen, and each starts the assistant; the second start now reaches the assistant already on top (which keeps its page) instead of stacking another.
   (review round 2) Like the tile's, the notification's `CLEAR_TOP` closes every screen above the main screen, not only a first-run assistant: a tap opens the main screen; with setup done, open settings screens (API keys, Advanced, …) close, and a rerun of the assistant ends and loses its typed key drafts; during the first run the assistant reopens at the first step not done yet (`resumeSetupStep`). Accepted as for the tile: bringing an open assistant forward unchanged would need the activity stack, which `CLEAR_TOP` doesn't offer.
 
 "Configured" (`isConfigured(facts)`) means: the accessibility service is not `OFF` (switched on is enough: the service may connect a moment after the screen starts), and in local mode an installed model exists, in cloud mode the transcription target is configured. This is today's rule. (tests prep) The microphone is not part of it, and a model that is still downloading doesn't count as installed.
@@ -140,7 +142,8 @@ When everything is in place the card says "Ready", "Next steps" is hidden, and T
 
 Colors come from the theme only: `READY` the primary container and primary badge, `ATTENTION` the error container and error badge, `NEUTRAL` the secondary container and secondary badge. The badge is the budgie glyph (`ic_budgie`) in a 48 dp circle, hidden from accessibility. The card is one accessibility node that reads "title. line", and is a polite live region, so TalkBack announces a change (for example after coming back from the accessibility settings). It is filled when the screen is built, not with a "Checking…" placeholder, so opening the screen announces nothing extra.
 
-**`ServiceShown`** (`shownService(state, msSinceResume)`, pure): `RUNNING` → `ON`; `OFF` → `OFF`; `ENABLED_NOT_RUNNING` → `STARTING` during the first `SERVICE_START_GRACE_MS` (2 000 ms) after the screen resumed, `NOT_RUNNING` after it. The service often connects a moment after the user comes back from the accessibility settings; today the card flashed "on but not running" then. While `STARTING` is shown, the screen posts one refresh at the end of the grace period (removed in `onPause`); `onRunningChanged` refreshes as soon as the service connects. The service state is read as today: `instance != null` → `RUNNING`; `isEnabled(context)` → `ENABLED_NOT_RUNNING`; else `OFF`.
+**`ServiceShown`** (`shownService(state, msSinceResume)`, pure): `RUNNING` → `ON`; `OFF` → `OFF`; `ENABLED_NOT_RUNNING` → `STARTING` during the first `SERVICE_START_GRACE_MS` (2 000 ms) after the screen resumed, `NOT_RUNNING` after it. The service often connects a moment after the user comes back from the accessibility settings; today the card flashed "on but not running" then. While `STARTING` is shown, the screen posts one refresh at the end of the grace period (removed in `onPause`); `onRunningChanged` refreshes as soon as the service connects.
+(deep review) A resume doesn't start the grace again when the screen already showed `NOT_RUNNING` before it paused and the service is still switched on but not running, unless the accessibility settings were opened from the screen since (its accessibility rows, the next steps that open them, the update notice's disclosure): `graceOnResume(shownBeforePause, stateNow, settingsOpened)`, pure. Before, with the service crashed, every return showed "Starting", then the `RESTART` and `KEEP_RUNNING` rows appeared near the top and pushed the rows down under the finger. A changed state (for example `ON` before the pause) starts the grace as before, and so does a screen that hasn't shown anything yet (a new or recreated screen). The mark is set when such a row is tapped, so a disclosure that is cancelled still gives the next resume one grace. The service state is read as today: `instance != null` → `RUNNING`; `isEnabled(context)` → `ENABLED_NOT_RUNNING`; else `OFF`.
 
 **Next steps** (`nextSteps(...)`, pure): one row per thing to do, in the order of `missingSetup`. The section header "Next steps" and its rows show only while the list isn't empty.
 
@@ -177,7 +180,7 @@ Colors come from the theme only: `READY` the primary container and primary badge
 - `micRowSubtitle(granted, blocked)`: "Allowed"; "Tap to allow"; blocked: "Blocked: tap to allow it in app info".
 - `serviceRowSubtitle(shown)`: `ON` "On"; `STARTING` "Starting…"; `NOT_RUNNING` "On, but not running. Turn it off and on again, then check \"Keep running\" so it doesn't happen again."; `OFF` "Tap to turn on in settings".
 
-**Refresh.** `refresh()` (on resume, after every change, and from `onRunningChanged`) reads the microphone permission, the service state, the mode, the cleanup mode, both cloud targets and the installed models once, then sets the card, the next steps, the subtitles and which containers show, then runs the row refreshers. The installed models are listed once per resume (`onResume` lists them for `ensureModelSelected` and hands that list to the refresh that follows); later refreshes list them again (PR 4's scan is cached). (review round 1) The build lists them once too, and that list serves the card at build, the entry rules and the first resume; a `NEW_INTENT` lists them again, since the screen was paused.
+**Refresh.** `refresh()` (on resume, after every change, and from `onRunningChanged`) reads the microphone permission, the service state, the mode, the cleanup mode, both cloud targets and the installed models once, then sets the card, the next steps, the subtitles and which containers show, then runs the row refreshers. (deep review) Each reading lists the installed models through `LocalTranscriber.availableModels` (PR 4's scan is cached: a call lists the models folder and scans again only when it changed), and `onResume` lists them for `ensureModelSelected`. Before, the build and `onResume` handed their list to the next refresh (`installedNow`), which saved one folder listing per resume.
 
 **Resume and pause.** `onResume`: list the installed models, run `ensureModelSelected`, attach the model rows' binder, set `WhisperAccessibilityService.onRunningChanged` to `refresh`, then the base refresh. `onPause`: detach the binder, clear `onRunningChanged`, remove the grace refresh.
 
@@ -214,7 +217,7 @@ The rule (`MicPermission.kt`, pure):
   - not granted, rationale now true: `DENIED` (denied once; Android will ask again);
   - not granted, rationale true before and false now: `BLOCKED` (denied a second time; Android won't ask again);
   - not granted, rationale false before and after: `UNCLEAR` (dismissed, or blocked earlier).
-- **What the screen remembers** (`MicMemory(blocked, unclear)`, in its fields and its saved state as `mic_blocked` and `mic_unclear`; never in prefs). Granted resets it.
+- **What the screen remembers** (`MicMemory`, in its fields and its saved state; never in prefs). Granted resets it. (deep review) One of three values, `NONE`, `UNCLEAR` or `BLOCKED` (before: two booleans, `MicMemory(blocked, unclear)`, saved as `mic_blocked` and `mic_unclear`; blocked and unclear together meant blocked), saved as its name under `mic_memory`.
 - **A tap on the row** (`micTap(granted, memory)`): granted: nothing (as today). Blocked: open app info at once, with the toast "Allow the microphone under Permissions". Otherwise: request, with `REQUEST_MIC_ROW` (4).
 - **A result** (`micResult(answer, memory, fromTap)`):
 
@@ -228,7 +231,7 @@ The rule (`MicPermission.kt`, pure):
 
 So one dismissal never opens app info, a permission blocked from before opens it on the second tap, and the request this screen makes on launch never opens it (lesson from 1.11: it would open app info on every start). On resume the row reads the permission again, so a permission given in app info shows "Allowed" at once.
 
-(tests prep) The memory values: `BLOCKED`, from a tap or the launch request, gives exactly `MicMemory(blocked = true)`; a second `UNCLEAR` from a tap gives `MicMemory(blocked = true)` too (`unclear` cleared), with `openAppInfo` true and the message "Allow the microphone under Permissions"; `GRANTED` and `DENIED` give `MicMemory()` whatever was remembered. A tap with `blocked` set opens app info whether or not `unclear` is set. `micRowSubtitle` says "Allowed" when granted, even if `blocked` is still set.
+(tests prep, deep review: the enum values) The memory values: `BLOCKED`, from a tap or the launch request, gives exactly `MicMemory.BLOCKED`; a second `UNCLEAR` from a tap gives `MicMemory.BLOCKED` too, with `openAppInfo` true and the message "Allow the microphone under Permissions"; `GRANTED` and `DENIED` give `MicMemory.NONE` whatever was remembered. A tap with `BLOCKED` remembered opens app info. An `UNCLEAR` answer from a tap never lowers a `BLOCKED` memory (not reached: that tap opens app info without asking). `micRowSubtitle` says "Allowed" when granted, even if `BLOCKED` is still remembered.
 
 `MicPermissionAsker` (Android-facing, not unit-tested) holds the memory and `rationaleBefore`, saves and restores them, makes the request, and runs `micResult`; both screens own one and forward `onRequestPermissionsResult` to it, then refresh.
 
@@ -254,13 +257,13 @@ Each step is one page built with `setScreen` (title, the page, and a bottom bar 
 
 **Window security.** `FLAG_SECURE` is set while `CLOUD` or `CLEANUP` is shown (key fields; `securesWindow(step)`) and cleared on every other page.
 
-**Saved state.** `step` (the step's name; an unknown name gives `WELCOME`, then `resolveSetupStep`), `address` (the custom server address field's text, only while that field is on screen; it comes back only on the step that was on screen), and the microphone memory. **Never a typed key.** The "I agree" box needs no saved state any more: it writes the consent at once (below).
+**Saved state.** `step` (the step's name; an unknown name gives `WELCOME`, then `resolveSetupStep`), `address` (the custom server address field's text, only while that field is on screen; it comes back only on the step that was on screen), and the microphone memory. (deep review) Also the cleanup page's choices that Done hasn't accepted yet (`picked_cleanup_mode`, `picked_cleanup_provider` as the provider's pref value; only while set), so a recreated cleanup page shows them again. **Never a typed key.** The "I agree" box needs no saved state any more: it writes the consent at once (below).
 
 **Lifecycle.** `onResume`: attach the model rows' binder, set `onRunningChanged` to `refresh`, show `resolveSetupStep(step)` if the mode changed it, then refresh. `onPause`: detach, clear. Download progress updates the one row that changed (PR 4's binder); today the whole page refreshed for every percent (§6.7).
 
 #### The pages
 
-Body text is `BodyLarge` in `colorOnSurface`, padding 32/8 dp, line spacing 1.15; option rows are `settingsRow`s with a radio that takes no touches and is hidden from accessibility, reported on the row with `markCheckable(row, RADIO, checked)` on every refresh (**§6.9**). A tap on an option runs its action and refreshes.
+Body text is `BodyLarge` in `colorOnSurface`, padding 32/8 dp, line spacing 1.15; option rows are `settingsRow`s with a radio that takes no touches and is hidden from accessibility, reported on the row with `markCheckable(row, RADIO, checked)` on every refresh (**§6.9**). A tap on an option runs its action and refreshes. (deep review) The action refreshes: a provider or cleanup mode pick rebuilds the page, which refreshes, so the option no longer refreshes a second time; the mode pick on `MODE` refreshes itself.
 
 1. **`WELCOME`** "Welcome", Next "Start setup". The app icon (`ic_launcher_foreground`) large in a 120 dp navy circle, hidden from accessibility; the fixed navy is the icon's artwork, which a comment says (§6.7). Text:
    > Budgie lets you dictate into almost any app, without changing your keyboard.
@@ -290,7 +293,7 @@ Body text is `BodyLarge` in `colorOnSurface`, padding 32/8 dp, line spacing 1.15
    - **"2. Turn on Budgie"**, or "Turn on Budgie" without the restricted row. Subtitle `assistantServiceSubtitle(shown)` (**§6.5**: today only `instance != null` was checked): `ON` "On"; `STARTING` "Starting…"; `NOT_RUNNING` "On, but not running. Turn it off and on again in the accessibility settings."; `OFF` "Opens the accessibility settings: find \"Budgie\" under installed apps and turn it on". Tap: without consent, the toast "Please read and agree first"; with it, open the accessibility settings.
 
    Next always passes (the main screen's status says what is left).
-7. **`DONE`** "All set", or "Almost done" when something is still to do (`doneTitle(toDo)`); Next "Finish". The app icon as on `WELCOME`. Text (`donePageText(mode, cleanupReady, toDo)`, **§6.3**), paragraphs separated by a blank line:
+7. **`DONE`** "All set", or "Almost done" when something is still to do (`doneTitle(toDo)`); Next "Finish". (deep review) Every refresh sets the title in place (`retitle`, on the collapsing title bar `setScreen` built), so a change of the to-do list no longer rebuilds the whole page, which lost TalkBack's focus. The app icon as on `WELCOME`. Text (`donePageText(mode, cleanupReady, toDo)`, **§6.3**), paragraphs separated by a blank line:
    1. "Open any app and tap into a text field. The Budgie button appears next to the keyboard. Tap it, speak, and tap again to stop."
    2. `Prefs.cleanupHint(mode)`; for Hold or Always with the cleanup target not configured, followed by " AI cleanup isn't set up yet, so dictations are inserted as recognized until you set it up below."
    3. "Orange button: something went wrong. Tap it to retry, or tap the ✕ next to it to discard."
@@ -299,12 +302,12 @@ Body text is `BodyLarge` in `colorOnSurface`, padding 32/8 dp, line spacing 1.15
    Then a header "Optional" and two rows:
    - "AI cleanup" (sparkle icon), subtitle `cleanupSummary(mode, providerLabel, configured)`: Never: "Never"; otherwise the mode's label from `CLEANUP_CHOICES` (an unknown stored mode reads as Hold's) followed by " · `<provider label>`" when the cleanup target is configured, or " · not set up yet". Opens `CLEANUP`. (tests prep) The separator is " · " (U+00B7 between spaces), as in the main screen's rows; with Never the provider is ignored.
    - "Keep running" (battery icon), subtitle `keepRunningSummary(vendorLabel, makerHasOwnSettings)`: "Recommended for `<vendor label>`" when the maker has settings of its own (PR 8's maker isn't `Maker.OTHER`; tests prep), else "Battery settings for this phone". Opens `BACKGROUND`.
-8. **`CLEANUP`** (optional) "AI cleanup" (secure), Next "Done". Text: "A language model can clean up your dictation: punctuation, capitalization, grammar and misheard words. It keeps your language. This sends the text (not the audio) to a cloud provider." Mode options from `CLEANUP_CHOICES`, each with `cleanupHint(mode)` as subtitle, Hold's title followed by " (recommended)". A mode pick captures the fields into the drafts, writes `cleanup_mode`, and rebuilds the page. Unless the mode is Never: header "Cleanup provider", provider options and key fields for `POST_PROCESSING`. See "The cleanup page".
+8. **`CLEANUP`** (optional) "AI cleanup" (secure), Next "Done". Text: "A language model can clean up your dictation: punctuation, capitalization, grammar and misheard words. It keeps your language. This sends the text (not the audio) to a cloud provider." Mode options from `CLEANUP_CHOICES`, each with `cleanupHint(mode)` as subtitle, Hold's title followed by " (recommended)". A mode pick captures the fields into the drafts, writes `cleanup_mode`, and rebuilds the page. (deep review) The pick is held on the page and written only by Done (see "The cleanup page"). Unless the mode shown is Never: header "Cleanup provider", provider options and key fields for `POST_PROCESSING`. See "The cleanup page".
 9. **`BACKGROUND`** (optional) "Keep running", Next "Done". `KeepRunning.INTRO` as body text, then `addKeepRunningSteps()` (PR 8's; tests prep: the names PR 8 gave them).
 
 #### Provider options and key fields
 
-- **Provider options:** one option per `task.providers`, by label, checked for the provider the page shows (`CLOUD`: the stored transcription provider; `CLEANUP`: the proposal, below). A pick captures the fields into the drafts, writes `task.providerPref` inside `forgettingStaleThinkingLevel(task)`, and rebuilds the page. No provider (an unknown stored value): none checked.
+- **Provider options:** one option per `task.providers`, by label, checked for the provider the page shows (`CLOUD`: the stored transcription provider; `CLEANUP`: the proposal, below). A pick captures the fields into the drafts, writes `task.providerPref` inside `forgettingStaleThinkingLevel(task)`, and rebuilds the page. (deep review) On `CLEANUP` the pick is held on the page instead, shown checked, and written only by Done. No provider (an unknown stored value): none checked.
 - **Address field** (custom provider only): `textField("Server address", placeholder = "https://api.groq.com/openai/v1")`, URI keyboard, one line. Its text: the saved-state address after a recreate, else the custom draft, else the stored `custom_base_url`.
 - **Key field:** a password field (masked, default typeface instead of monospace), no personalized learning, not offered to autofill, one line, **never prefilled from prefs**. Its label (PR 2's): "Key saved: paste a new one to replace it" when a key is stored; "Pick a provider" with no provider; "API key (optional)" for Custom; else "`<label>` API key". Its text: the draft for this provider, caret at the end.
 - Both fields: full width with 16 dp side margins and 12 dp above.
@@ -317,7 +320,7 @@ Body text is `BodyLarge` in `colorOnSurface`, padding 32/8 dp, line spacing 1.15
   - (tests prep) capturing an empty field replaces the draft (the user erased the text); with no provider (an unknown stored value) no key is kept and `key(null)` is ""; `clear(CUSTOM)` also clears the address draft, clearing another provider leaves it; `address()` is null while there is no address draft, and `clear(null)` does nothing.
 
   Keys are per provider in prefs (`custom_api_key` serves both tasks), so the drafts are per provider, not per task.
-- **`saveCloud(task, quiet)`**: PR 2's, unchanged in behaviour: no provider → `INCOMPLETE` ("Pick a provider" unless quiet); an address refused by `customAddressError` → `REFUSED` with its message even when quiet; the custom key question when no new key was typed and `customKeyNeedsConfirmation` holds → `REFUSED` until answered, then Next runs again; otherwise store the typed key and the address in one edit, then `requestLocalNetworkFor(address)` outside it; `SAVED` when the target is configured, else `INCOMPLETE` with "Enter the server address" or "Paste your `<label>` API key" unless quiet.
+- **`saveCloud(task, quiet)`** ((deep review) as built: `saveCloud(provider, quiet)`, the provider the page shows; it writes no provider pref, and checks "configured" for that provider whatever the pref says, so the cleanup page can save a key before its provider pick is written): PR 2's, unchanged in behaviour: no provider → `INCOMPLETE` ("Pick a provider" unless quiet); an address refused by `customAddressError` → `REFUSED` with its message even when quiet; the custom key question when no new key was typed and `customKeyNeedsConfirmation` holds → `REFUSED` until answered, then Next runs again; otherwise store the typed key and the address in one edit, then `requestLocalNetworkFor(address)` outside it; `SAVED` when the target is configured, else `INCOMPLETE` with "Enter the server address" or "Paste your `<label>` API key" unless quiet.
   (review round 2) The question is asked once at a time (a second Next while it is open asks nothing more), and its answer runs Next again only if the assistant is still on the page that asked.
 
 #### The cleanup page (§6.1)
@@ -327,6 +330,7 @@ Body text is `BodyLarge` in `colorOnSurface`, padding 32/8 dp, line spacing 1.15
 - **The proposal** (`proposedCleanupProvider(stored, prefSet, useLocal, transcription)`): with the cleanup provider pref set, the stored provider (null for an unknown value). Unset, in cloud mode, with a transcription provider that offers cleanup: that provider (online users most likely want one key for both). Otherwise OpenAI, the default. (tests prep) Every transcription provider offers cleanup today, Custom included, so each is proposed as itself; "the default" is `CloudTask.POST_PROCESSING.defaultProvider`. `writesProposal` is false whenever the pref is set, whatever the stored provider, and for a null proposal.
 - The page shows the proposal as checked, and labels the key field and the address field for it as if it were stored (its saved key, its address).
 - **Done** with a mode other than Never, while the pref is still unset and the proposal isn't the default: write the proposal inside `forgettingStaleThinkingLevel(POST_PROCESSING)`, then `saveCloud`. An explicit provider pick on the page is written at once, as on every page.
+- (deep review, owner's decision: save only on Done; replaces the bullet above) The page's choices, the mode and an explicit provider pick, are held on the page (and in saved state) and written by Done only. Done runs `saveCloud` first, for the provider shown (the pick, else the proposal), unless the mode shown is Never. Only when `cleanupNext` then goes on (`PROCEED` or `PROCEED_WITH_NOTE`) does it write, in one edit inside `forgettingStaleThinkingLevel(POST_PROCESSING)`, the picked mode (if one was picked) and the provider `cleanupProviderOnDone(mode, picked, prefSet, proposal)` names: the pick; else the proposal when `writesProposal` holds; never with Never. On `STAY` nothing about the mode or the provider is written (`saveCloud` may have stored a typed key, which is per provider). Back, or leaving the page any other way, drops the choices: the stored mode and provider stay as they were. Before, a mode pick was written at once, so Always without a key slipped through on Back (Back always leads to `DONE`), and a refused save followed by Back left a changed provider. The key drafts' rules are unchanged.
 - **`cleanupNext(mode, saved)`** (pure):
   - Never: proceed (nothing saved; the provider and key fields aren't shown).
   - Always: proceed only on `SAVED`; otherwise stay (`saveCloud` said why).
@@ -409,7 +413,7 @@ Chosen: **(b)**. For the record, the delta of **(a)**, not chosen: no "Next step
 
 ## What changes (by review §)
 
-- **§6.1** Viewing the cleanup page writes nothing; the proposed provider is written on Done, only while the pref is unset.
+- **§6.1** Viewing the cleanup page writes nothing; the proposed provider is written on Done, only while the pref is unset. (deep review) The page's mode and provider picks are written only by a Done that goes on; Back keeps the stored ones.
 - **§6.2** The restricted-settings row only on Android 13+, and only while the service isn't running.
 - **§6.3** The last page follows the cleanup mode (`cleanupHint`), and says when cleanup isn't set up.
 - **§6.4** A tile tap during the first run restarts the assistant where the work stopped (`NEW_INTENT` → `resumeSetupStep`).
@@ -475,6 +479,14 @@ data class SetupFacts(
 )
 fun isConfigured(facts: SetupFacts): Boolean
 fun resumeSetupStep(facts: SetupFacts): SetupStep
+// (deep review) As built, one reading replaces SetupFacts and nextSteps' ten parameters:
+data class SetupReading(
+    val micGranted: Boolean, val micBlocked: Boolean, val shown: ServiceShown, val useLocal: Boolean,
+    val hasLocalModel: Boolean, val modelDownloading: Boolean, val transcription: CloudTarget,
+    val cleanupMode: String, val cleanup: CloudTarget, val vendorLabel: String,
+) { val cleanupAlways: Boolean }
+fun isConfigured(now: SetupReading): Boolean                 // shown not OFF, and the mode's transcription
+fun resumeSetupStep(now: SetupReading): SetupStep            // the accessibility step while shown isn't ON
 
 enum class EntryKind { FRESH, FROM_HISTORY, RECREATED, NEW_INTENT }
 sealed interface EntryAction {
@@ -484,6 +496,7 @@ sealed interface EntryAction {
     data object AskMicrophone : EntryAction
 }
 fun entryActions(kind: EntryKind, setupDone: Boolean, facts: SetupFacts, disclosureAsked: Boolean): List<EntryAction>
+// (deep review) as built: entryActions(kind, setupDone, now: SetupReading, disclosureAsked)
 
 class KeyDrafts {
     fun capture(provider: CloudProvider?, key: String?, address: String?)   // null field: leave that draft
@@ -494,6 +507,8 @@ class KeyDrafts {
 
 fun proposedCleanupProvider(stored: CloudProvider?, prefSet: Boolean, useLocal: Boolean, transcription: CloudProvider?): CloudProvider?
 fun writesProposal(prefSet: Boolean, mode: String, proposal: CloudProvider?): Boolean   // unset, not Never, not the default
+// (deep review) what Done writes: the pick, else the proposal when writesProposal holds; null with Never
+fun cleanupProviderOnDone(mode: String, picked: CloudProvider?, prefSet: Boolean, proposal: CloudProvider?): CloudProvider?
 enum class CloudSave { SAVED, INCOMPLETE, REFUSED }                         // moved from the activity, same meaning
 enum class CleanupNext { PROCEED, STAY, PROCEED_WITH_NOTE }
 fun cleanupNext(mode: String, saved: CloudSave?): CleanupNext
@@ -517,10 +532,13 @@ fun downloadSizeRangeMb(): String
 enum class ServiceShown { OFF, STARTING, NOT_RUNNING, ON }
 const val SERVICE_START_GRACE_MS = 2_000L
 fun shownService(state: AccessibilityState, msSinceResume: Long): ServiceShown
+// (deep review) false only for NOT_RUNNING before the pause, ENABLED_NOT_RUNNING now and the settings not opened
+fun graceOnResume(shownBeforePause: ServiceShown?, stateNow: AccessibilityState, settingsOpened: Boolean): Boolean
 
 enum class StatusTone { READY, NEUTRAL, ATTENTION }
 data class StatusCard(val title: String, val line: String, val tone: StatusTone)
 fun statusCard(missing: List<String>, shown: ServiceShown): StatusCard
+fun statusCard(now: SetupReading): StatusCard                // (deep review) missingSetup of the reading, then the above
 
 enum class NextStepKind { MICROPHONE, TURN_ON, RESTART, KEEP_RUNNING, MODEL, TRANSCRIPTION, CLEANUP }
 enum class NextStepTarget { MIC_ROW, DISCLOSURE, BACKGROUND_SCREEN, MODEL_LIST, TRANSCRIPTION_PROVIDER, CLEANUP_PROVIDER, API_KEYS }
@@ -530,6 +548,7 @@ fun nextSteps(
     hasLocalModel: Boolean, modelDownloading: Boolean, transcription: CloudTarget,
     cleanupAlways: Boolean, cleanup: CloudTarget, vendorLabel: String,
 ): List<NextStep>
+// (deep review) as built: nextSteps(now: SetupReading)
 
 fun micRowSubtitle(granted: Boolean, blocked: Boolean): String
 fun serviceRowSubtitle(shown: ServiceShown): String
@@ -541,6 +560,7 @@ fun modelToSelect(selected: String, installed: List<String>, downloading: Set<St
 enum class MicAnswer { GRANTED, DENIED, BLOCKED, UNCLEAR }
 fun micAnswer(granted: Boolean, rationaleBefore: Boolean, rationaleAfter: Boolean): MicAnswer
 data class MicMemory(val blocked: Boolean = false, val unclear: Boolean = false)
+// (deep review) as built: enum class MicMemory { NONE, UNCLEAR, BLOCKED }
 enum class MicTap { NOTHING, REQUEST, OPEN_APP_INFO }
 fun micTap(granted: Boolean, memory: MicMemory): MicTap
 data class MicOutcome(val memory: MicMemory, val openAppInfo: Boolean, val message: String?)
@@ -577,6 +597,7 @@ fun micResult(answer: MicAnswer, memory: MicMemory, fromTap: Boolean): MicOutcom
   - `micTap`: granted (nothing), blocked (app info), otherwise request.
   - `micResult`: every row of the table, from a tap and from the launch request; a dismissal followed by a grant resets; one dismissal never opens app info; a blocked answer from a tap doesn't open app info at once, the next tap does.
 - **`SetupStatusTest`, `UpdateNoticeTest`:** unchanged; they must still pass.
+- (deep review) The tests build a `SetupReading` where they built `SetupFacts` or passed `nextSteps`' parameters (the service as `ServiceShown`: `isConfigured` and `resumeSetupStep` are checked with `STARTING` and `NOT_RUNNING`), and use the `MicMemory` values. Added: `graceOnResume` (skipped only after `NOT_RUNNING` with nothing changed; back from the settings, a changed state, a screen that showed nothing yet), `statusCard(reading)`, and `cleanupProviderOnDone` (a pick, the proposal when due, nothing with Never). Removed: `SetupScreensTest`'s card with nothing missing but the service off (it tested the fallback `statusCard` no longer has; the case can't happen), and the tap with both `blocked` and `unclear` set (the enum can't hold both).
 - (tests prep) Written: `SetupFlowTest` (55 tests), `MainStatusTest` (29), `MicPermissionTest` (18). Beyond the list above they also check: the entry rules with the extra on a `NEW_INTENT` and with setup done but nothing configured; `KeyDrafts` with an erased field, with no provider, and `clear(CUSTOM)`; `nextSteps` against `missingSetup` over every combination of its inputs; the two `modelToSelect` download cases in "`ensureModelSelected`"; and, in `MicPermissionTest`, the tap-then-answer sequences as a screen runs them (denied twice, then app info on the third tap).
 
 ## Phone checklist
@@ -601,6 +622,9 @@ For the pull request's test APK (app ID `.test`, installs next to the release ap
 16. (review round 1) **Download notification during the first run:** start a download on the model page, go on, tap the download notification: one assistant, at the first unfinished step (not a second one on top, not the welcome page).
 17. (review round 1) **A download that ends badly:** cancel a running download from its row (or turn off the network until it fails): "Wait for the model download" leaves Next steps and the last page's to-do list.
 18. (review round 1) **Rotate during a delete:** the row ignores taps until the delete ends, then the screen refreshes by itself.
+19. (deep review) **Cleanup page, save only on Done:** on the assistant's AI cleanup page pick Always and another provider without a key, press Back: the last page and Settings → AI cleanup show the old mode and provider. Pick them again and press Done: it refuses without a key; paste one and press Done: both change. Rotate with a pick made: the pick is still shown.
+20. (deep review) **No second "Starting":** with the service on but not running (item 9), leave the main screen with Home and come back: it shows "Not running" at once, the rows don't move. Open the accessibility settings from it and come back: "Starting" for a moment, as before.
+21. (deep review) **Title in place:** with TalkBack on, finish a download while the last page is open ("Almost done" becomes "All set"): the focus stays where it was.
 
 ## Implementation notes
 
@@ -625,7 +649,7 @@ For the pull request's test APK (app ID `.test`, installs next to the release ap
 - `SettingsScreen.modelRowView` is not declared: its parameters depend on how the implementer hands it the screen's `ModelRowBinder` (the binder takes the style when it is built). Add it as the one protected method in PR 6's file, as "Scope" says. (review round 1) As built it is `internal fun modelRowView(rows, model, recommended)`, next to `reportAsButton`; see "Scope".
 - `SetupWizardStepTest` is deleted; `SetupFlowTest` replaces it.
 
-**Callers.** ((review round 1): `DownloadService`'s notification intent changed after all, see "The entry rules"; (review round 2) and `ModelRows.kt`, whose `ModelRowBinder.style` is now readable for `modelRowView`.) None outside PR 7's files needed a change: `SettingsTileService`, `PackageReplacedReceiver` and `DownloadService` only name `MainActivity` (the service's settings chip is PR 5's stub), and the manifest is unchanged (`MainActivity` is already `singleTop`). Left for PR 7 to write fresh: the call to PR 5's `Translation.mainSubtitle(…)` (it lived in the old `MainActivity`, so the stub dropped it; PR 5's notes list it as done), `modelRows.pruneThenRefresh()` (see below), and the strings `R.string.back`, `R.string.i_agree` and `R.string.checking`, which only the old activities used and which are unused now. The card is filled when the screen is built, so `checking` may stay unused: delete it then, or Lint reports `UnusedResources`.
+**Callers.** ((review round 1): `DownloadService`'s notification intent changed after all, see "The entry rules"; (review round 2) and `ModelRows.kt`, whose `ModelRowBinder.style` is now readable for `modelRowView`.) None outside PR 7's files needed a change: `SettingsTileService`, `PackageReplacedReceiver` and `DownloadService` only name `MainActivity` (the service's settings chip is PR 5's stub), and the manifest is unchanged (`MainActivity` is already `singleTop`). ((deep review) The manifest now makes `SetupWizardActivity` `singleTop` too.) Left for PR 7 to write fresh: the call to PR 5's `Translation.mainSubtitle(…)` (it lived in the old `MainActivity`, so the stub dropped it; PR 5's notes list it as done), `modelRows.pruneThenRefresh()` (see below), and the strings `R.string.back`, `R.string.i_agree` and `R.string.checking`, which only the old activities used and which are unused now. The card is filled when the screen is built, so `checking` may stay unused: delete it then, or Lint reports `UnusedResources`.
 
 **Decided (2026-12-22): prune on every creation.** Both screens call `modelRows.pruneThenRefresh()` each time they are created (`FRESH`, `FROM_HISTORY` and `RECREATED`), as PR 4's review round 2 made them; not on `NEW_INTENT`. "The entry" says so above.
 

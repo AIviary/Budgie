@@ -81,6 +81,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     private var page: LinearLayout? = null
     private var scroller: NestedScrollView? = null
     private var titleBar: AppBarLayout? = null
+    private var titleText: CollapsingToolbarLayout? = null
     private var titleExpanded = true
     private var keyboardOpen = false
     private var layoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
@@ -248,10 +249,16 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         page = column
         scroller = scroll
         titleBar = bar
+        titleText = collapsing
         titleExpanded = expandTitle
         bar.setExpanded(expandTitle, false)
         if (keepPosition) scroll.post { scroll.scrollTo(0, oldScrollY) }
         watchTree(frame)
+    }
+
+    /** Changes the page's title in place: no rebuild, so TalkBack's focus stays where it is. */
+    protected fun retitle(title: String) {
+        titleText?.title = title
     }
 
     /**
@@ -808,10 +815,10 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
 
     /**
      * TalkBack reads [row] as a button. For the rows of the main screen and the assistant that
-     * open or do something; [markCheckable] replaces it on a row that gains a check.
+     * open or do something; [markCheckable] replaces it on a row that gains a check. Returns [row].
      */
-    protected fun reportAsButton(row: View) {
-        if (row.accessibilityDelegate !== ButtonRole) row.accessibilityDelegate = ButtonRole
+    protected fun <V : View> reportAsButton(row: V): V = row.apply {
+        if (accessibilityDelegate !== ButtonRole) accessibilityDelegate = ButtonRole
     }
 
     private object ButtonRole : View.AccessibilityDelegate() {

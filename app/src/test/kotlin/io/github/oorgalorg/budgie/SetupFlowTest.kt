@@ -1,8 +1,9 @@
 package io.github.oorgalorg.budgie
 
-import io.github.oorgalorg.budgie.AccessibilityState.ENABLED_NOT_RUNNING
-import io.github.oorgalorg.budgie.AccessibilityState.OFF
-import io.github.oorgalorg.budgie.AccessibilityState.RUNNING
+import io.github.oorgalorg.budgie.ServiceShown.NOT_RUNNING
+import io.github.oorgalorg.budgie.ServiceShown.OFF
+import io.github.oorgalorg.budgie.ServiceShown.ON
+import io.github.oorgalorg.budgie.ServiceShown.STARTING
 import io.github.oorgalorg.budgie.SetupStep.ACCESSIBILITY
 import io.github.oorgalorg.budgie.SetupStep.BACKGROUND
 import io.github.oorgalorg.budgie.SetupStep.CLEANUP
@@ -27,11 +28,13 @@ class SetupFlowTest {
 
     /** Everything in place, in local mode, unless an argument says otherwise. */
     private fun facts(
-        mic: Boolean = true, service: AccessibilityState = RUNNING, local: Boolean = true,
+        mic: Boolean = true, shown: ServiceShown = ON, local: Boolean = true,
         model: Boolean = true, downloading: Boolean = false, cloudReady: Boolean = true,
-    ) = SetupFacts(
-        micGranted = mic, service = service, useLocal = local,
-        hasLocalModel = model, modelDownloading = downloading, transcriptionConfigured = cloudReady,
+    ) = SetupReading(
+        micGranted = mic, micBlocked = false, shown = shown, useLocal = local, hasLocalModel = model,
+        modelDownloading = downloading,
+        transcription = CloudTarget(CloudProvider.OPENAI, if (cloudReady) "sk-test" else "", "gpt-4o-mini-transcribe"),
+        cleanupMode = Prefs.CLEANUP_HOLD, cleanup = CloudTarget(null, "", ""), vendorLabel = "",
     )
 
     // --- Steps and navigation ---
@@ -138,15 +141,17 @@ class SetupFlowTest {
     fun `configured needs the service switched on and the mode's transcription`() {
         assertTrue(isConfigured(facts()))
         assertTrue(isConfigured(facts(local = false, model = false)))
-        assertFalse(isConfigured(facts(service = OFF)))
+        assertFalse(isConfigured(facts(shown = OFF)))
         assertFalse(isConfigured(facts(model = false)))
         assertFalse(isConfigured(facts(local = false, cloudReady = false)))
     }
 
     @Test
     fun `switched on but not yet running counts as configured`() {
-        assertTrue(isConfigured(facts(service = ENABLED_NOT_RUNNING)))
-        assertTrue(isConfigured(facts(service = ENABLED_NOT_RUNNING, local = false, model = false)))
+        for (switchedOn in listOf(STARTING, NOT_RUNNING)) {
+            assertTrue(isConfigured(facts(shown = switchedOn)))
+            assertTrue(isConfigured(facts(shown = switchedOn, local = false, model = false)))
+        }
     }
 
     @Test
@@ -168,14 +173,14 @@ class SetupFlowTest {
         assertEquals(MICROPHONE, resumeSetupStep(facts(mic = false)))
         assertEquals(LOCAL_MODEL, resumeSetupStep(facts(model = false)))
         assertEquals(CLOUD, resumeSetupStep(facts(local = false, cloudReady = false)))
-        assertEquals(ACCESSIBILITY, resumeSetupStep(facts(service = OFF)))
+        assertEquals(ACCESSIBILITY, resumeSetupStep(facts(shown = OFF)))
         assertEquals(DONE, resumeSetupStep(facts()))
         assertEquals(DONE, resumeSetupStep(facts(local = false, model = false)))
     }
 
     @Test
     fun `resume takes the first unfinished step in order`() {
-        val nothingDone = facts(mic = false, service = OFF, model = false, cloudReady = false)
+        val nothingDone = facts(mic = false, shown = OFF, model = false, cloudReady = false)
         assertEquals(MICROPHONE, resumeSetupStep(nothingDone))
         assertEquals(MICROPHONE, resumeSetupStep(nothingDone.copy(useLocal = false)))
         assertEquals(LOCAL_MODEL, resumeSetupStep(nothingDone.copy(micGranted = true)))
@@ -185,7 +190,7 @@ class SetupFlowTest {
 
     @Test
     fun `a running download doesn't stop at the model step`() {
-        assertEquals(ACCESSIBILITY, resumeSetupStep(facts(model = false, downloading = true, service = OFF)))
+        assertEquals(ACCESSIBILITY, resumeSetupStep(facts(model = false, downloading = true, shown = OFF)))
         assertEquals(DONE, resumeSetupStep(facts(model = false, downloading = true)))
         // In cloud mode a download doesn't stand in for the provider.
         assertEquals(CLOUD, resumeSetupStep(facts(local = false, downloading = true, cloudReady = false)))
@@ -193,17 +198,18 @@ class SetupFlowTest {
 
     @Test
     fun `a service that is on but not running stops at the accessibility step`() {
-        assertEquals(ACCESSIBILITY, resumeSetupStep(facts(service = ENABLED_NOT_RUNNING)))
+        assertEquals(ACCESSIBILITY, resumeSetupStep(facts(shown = STARTING)))
+        assertEquals(ACCESSIBILITY, resumeSetupStep(facts(shown = NOT_RUNNING)))
     }
 
     // --- Entry rules ---
 
     private val ready = facts()
-    private val notConfigured = facts(mic = false, service = OFF, model = false)
+    private val notConfigured = facts(mic = false, shown = OFF, model = false)
     private val readyNoMic = facts(mic = false)
 
-    private fun entry(kind: EntryKind, done: Boolean, facts: SetupFacts, notice: Boolean = false) =
-        entryActions(kind, setupDone = done, facts = facts, disclosureAsked = notice)
+    private fun entry(kind: EntryKind, done: Boolean, now: SetupReading, notice: Boolean = false) =
+        entryActions(kind, setupDone = done, now = now, disclosureAsked = notice)
 
     @Test
     fun `a recreated screen does nothing in any state`() {
@@ -223,7 +229,7 @@ class SetupFlowTest {
         assertEquals(listOf(EntryAction.MarkSetupDone), entry(EntryKind.FRESH, false, ready))
         assertEquals(listOf(EntryAction.MarkSetupDone), entry(EntryKind.NEW_INTENT, false, readyNoMic))
         assertEquals(listOf(EntryAction.MarkSetupDone, EntryAction.OpenDisclosure), entry(EntryKind.FRESH, false, readyNoMic, notice = true))
-        val switchedOn = facts(mic = false, service = ENABLED_NOT_RUNNING)
+        val switchedOn = facts(mic = false, shown = NOT_RUNNING)
         assertEquals(listOf(EntryAction.MarkSetupDone, EntryAction.AskMicrophone), entry(EntryKind.FRESH, false, switchedOn))
     }
 
@@ -417,6 +423,24 @@ class SetupFlowTest {
         for (provider in CloudProvider.entries) {
             assertFalse(writesProposal(prefSet = false, mode = Prefs.CLEANUP_NEVER, proposal = provider))
         }
+    }
+
+    @Test
+    fun `Done writes the provider picked on the page, else the proposal when it is due`() {
+        // A pick is written whatever the pref held, the default included.
+        assertEquals(CloudProvider.ANTHROPIC, cleanupProviderOnDone(Prefs.CLEANUP_HOLD, CloudProvider.ANTHROPIC, prefSet = true, proposal = CloudProvider.OPENAI))
+        assertEquals(CloudProvider.OPENAI, cleanupProviderOnDone(Prefs.CLEANUP_ALWAYS, CloudProvider.OPENAI, prefSet = false, proposal = CloudProvider.GEMINI))
+        // No pick: the proposal, only when writesProposal says so.
+        assertEquals(CloudProvider.GEMINI, cleanupProviderOnDone(Prefs.CLEANUP_HOLD, null, prefSet = false, proposal = CloudProvider.GEMINI))
+        assertNull(cleanupProviderOnDone(Prefs.CLEANUP_HOLD, null, prefSet = false, proposal = CloudProvider.OPENAI))
+        assertNull(cleanupProviderOnDone(Prefs.CLEANUP_ALWAYS, null, prefSet = true, proposal = CloudProvider.GEMINI))
+        assertNull(cleanupProviderOnDone(Prefs.CLEANUP_HOLD, null, prefSet = true, proposal = null))
+    }
+
+    @Test
+    fun `Done with Never writes no provider, not even a picked one`() {
+        assertNull(cleanupProviderOnDone(Prefs.CLEANUP_NEVER, CloudProvider.ANTHROPIC, prefSet = true, proposal = CloudProvider.ANTHROPIC))
+        assertNull(cleanupProviderOnDone(Prefs.CLEANUP_NEVER, null, prefSet = false, proposal = CloudProvider.GEMINI))
     }
 
     @Test

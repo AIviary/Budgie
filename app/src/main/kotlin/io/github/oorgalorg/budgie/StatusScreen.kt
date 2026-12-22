@@ -1,7 +1,6 @@
 package io.github.oorgalorg.budgie
 
 import android.os.Bundle
-import android.widget.LinearLayout
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
 
 /**
@@ -58,55 +57,20 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
     }
 
     /** One read of everything the card, the next steps and the entry rules look at. */
-    internal fun readSetup(installed: List<String>): SetupReading {
-        val state = service.state()
+    internal fun readSetup(): SetupReading {
         val prefs = prefs()
         return SetupReading(
             micGranted = mic.granted,
-            service = state,
-            shown = service.shown(state),
+            micBlocked = mic.memory == MicMemory.BLOCKED,
+            shown = service.shown(service.state()),
             useLocal = prefs[Prefs.USE_LOCAL],
-            cleanupMode = prefs.cleanupMode(),
+            // Cached by PR 4: a read lists the folder, and scans the models only when it changed.
+            hasLocalModel = LocalTranscriber.availableModels(this).isNotEmpty(),
+            modelDownloading = ModelDownloader.activeDownloads().isNotEmpty(),
             transcription = prefs.transcriptionTarget(),
+            cleanupMode = prefs.cleanupMode(),
             cleanup = prefs.postProcessingTarget(),
-            installed = installed,
-            downloading = ModelDownloader.activeDownloads().isNotEmpty(),
+            vendorLabel = KeepRunningScreens.current().label,
         )
     }
-
-    /** Rows that open or do something read to TalkBack as buttons. */
-    internal fun pressable(row: LinearLayout): LinearLayout = row.also { reportAsButton(it) }
-
-    /** The main screen's next steps; the assistant's last page lists their titles. */
-    internal fun nextStepsFor(now: SetupReading): List<NextStep> = nextSteps(
-        micGranted = now.micGranted, micBlocked = mic.memory.blocked, shown = now.shown, useLocal = now.useLocal,
-        hasLocalModel = now.installed.isNotEmpty(), modelDownloading = now.downloading,
-        transcription = now.transcription, cleanupAlways = now.cleanupAlways, cleanup = now.cleanup,
-        vendorLabel = KeepRunningScreens.current().label,
-    )
-}
-
-/** What [StatusScreen.readSetup] read. */
-internal class SetupReading(
-    val micGranted: Boolean,
-    val service: AccessibilityState,
-    val shown: ServiceShown,
-    val useLocal: Boolean,
-    val cleanupMode: String,
-    val transcription: CloudTarget,
-    val cleanup: CloudTarget,
-    val installed: List<String>,
-    val downloading: Boolean,
-) {
-    val cleanupAlways: Boolean get() = cleanupMode == Prefs.CLEANUP_ALWAYS
-
-    /** What the entry rules and the resume step look at. */
-    fun facts(): SetupFacts = SetupFacts(
-        micGranted = micGranted, service = service, useLocal = useLocal, hasLocalModel = installed.isNotEmpty(),
-        modelDownloading = downloading, transcriptionConfigured = transcription.isConfigured,
-    )
-
-    fun card(): StatusCard = statusCard(
-        missingSetup(micGranted, service, useLocal, installed.isNotEmpty(), transcription, cleanupAlways, cleanup), shown,
-    )
 }
