@@ -28,8 +28,8 @@ internal class SettingsTileService : TileService() {
             .setAction(ACTION_OPEN_FROM_TILE)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         if (Build.VERSION.SDK_INT >= 34) {
-            // Request code 0 is the tile's: the update notice has its own (UpdateNotice.REQUEST_CODE),
-            // or FLAG_UPDATE_CURRENT here would replace the notice's intent and drop its extra.
+            // The action already keeps this apart from the update notice's PendingIntent; its own
+            // request code (UpdateNotice.REQUEST_CODE, not 0) is a second guard for the notice's extra.
             val pending = PendingIntent.getActivity(
                 this, TILE_REQUEST_CODE, settings, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )

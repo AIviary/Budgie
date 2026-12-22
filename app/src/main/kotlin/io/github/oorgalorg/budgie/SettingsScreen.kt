@@ -17,6 +17,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ArrayAdapter
 import android.widget.CompoundButton
@@ -81,7 +82,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     private var layoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
     private var focusListener: ViewTreeObserver.OnGlobalFocusChangeListener? = null
     /** The rows and group breaks the last [regroup] shaped; shapes change only when this does. */
-    private var groupedRows: List<View?> = emptyList()
+    private var groupedRows: List<Row?> = emptyList()
 
     override fun onCreate(state: Bundle?) {
         // Before super: the window draws behind the system bars, and the page pads itself.
@@ -336,17 +337,26 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
      */
     private fun regroup() {
         val column = page ?: return
-        val items = ArrayList<View?>()
+        val items = ArrayList<Row?>()
         collectRows(column, items)
         if (items == groupedRows) return
         groupedRows = items
+        // Read once per regroup, and only when some row's card changes.
+        val surface by lazy(LazyThreadSafetyMode.NONE) { attrColor(MR.attr.colorSurfaceBright) }
+        val highlight by lazy(LazyThreadSafetyMode.NONE) {
+            ColorStateList.valueOf(attrColor(androidx.appcompat.R.attr.colorControlHighlight))
+        }
         rowShapes(items).forEachIndexed { i, shape ->
             val row = items[i]
-            if (shape != null && row != null) row.background = cardFor(row, shape)
+            if (shape == null || row == null) return@forEachIndexed
+            val look = CardLook(shape, row.isClickable)
+            if (row.cardLook == look) return@forEachIndexed
+            row.background = cardFor(look, surface) { highlight }
+            row.cardLook = look
         }
     }
 
-    private fun collectRows(parent: ViewGroup, into: MutableList<View?>) {
+    private fun collectRows(parent: ViewGroup, into: MutableList<Row?>) {
         for (child in parent.children) {
             if (child.visibility != View.VISIBLE) continue
             when {
@@ -357,20 +367,23 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         }
     }
 
-    private fun cardFor(row: View, shape: RowShape): Drawable {
+    /** A row's card: [look]'s corners filled with [surface], with a ripple of [highlight] when clickable. */
+    private fun cardFor(look: CardLook, surface: Int, highlight: () -> ColorStateList): Drawable {
         val outer = dp(20).toFloat()
         val inner = dp(4).toFloat()
-        val top = if (shape.first) outer else inner
-        val bottom = if (shape.last) outer else inner
+        val top = if (look.shape.first) outer else inner
+        val bottom = if (look.shape.last) outer else inner
         val corners = floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom)
         fun fill() = GradientDrawable().apply {
             cornerRadii = corners
-            setColor(attrColor(MR.attr.colorSurfaceBright))
+            setColor(surface)
         }
-        if (!row.isClickable) return fill()
-        val highlight = ColorStateList.valueOf(attrColor(androidx.appcompat.R.attr.colorControlHighlight))
-        return RippleDrawable(highlight, fill(), fill())
+        if (!look.clickable) return fill()
+        return RippleDrawable(highlight(), fill(), fill())
     }
+
+    /** What [cardFor] built a row's background from; a row whose look is unchanged keeps its drawable. */
+    private data class CardLook(val shape: RowShape, val clickable: Boolean)
 
     /** Runs every refresher: on resume and after each change. Screens add their own work and call super. */
     open fun refresh() {
@@ -392,6 +405,8 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         lateinit var texts: LinearLayout
         lateinit var subtitleView: TextView
         var takesAllTouches = false
+        /** The look of the card [regroup] last gave this row. */
+        var cardLook: CardLook? = null
 
         override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = takesAllTouches || super.onInterceptTouchEvent(ev)
     }
@@ -472,13 +487,9 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         return row
     }
 
-    /** A [toggleRow] for a Boolean pref, with the pref's declared default; [onChange] runs after the write. */
-    protected fun switchRow(title: String, subtitle: String,
-        pref: BooleanPref, icon: Int? = null, onChange: (Boolean) -> Unit = {},
-    ): LinearLayout = toggleRow(title, subtitle, icon, get = { prefs()[pref] }) { on ->
-        prefs().edit { put(pref, on) }
-        onChange(on)
-    }
+    /** A [toggleRow] for a Boolean pref, with the pref's declared default. */
+    protected fun switchRow(title: String, subtitle: String, pref: BooleanPref, icon: Int? = null): LinearLayout =
+        toggleRow(title, subtitle, icon, get = { prefs()[pref] }) { on -> prefs().edit { put(pref, on) } }
 
     /**
      * The subtitle names the current choice ([unknownLabel] for a value that isn't offered); a tap
@@ -557,14 +568,24 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     }
 
     private class CheckableDelegate(var kind: CheckableKind, var checked: Boolean) : View.AccessibilityDelegate() {
-        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-            super.onInitializeAccessibilityNodeInfo(host, info)
-            info.className = when (kind) {
+        private val className: String
+            get() = when (kind) {
                 CheckableKind.SWITCH -> Switch::class.java.name
                 CheckableKind.RADIO -> RadioButton::class.java.name
             }
+
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.className = className
             info.isCheckable = true
             setNodeChecked(info, checked)
+        }
+
+        /** The click event carries the new state too, so TalkBack announces it after a double tap. */
+        override fun onInitializeAccessibilityEvent(host: View, event: AccessibilityEvent) {
+            super.onInitializeAccessibilityEvent(host, event)
+            event.className = className
+            event.isChecked = checked
         }
     }
 
@@ -880,9 +901,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
      */
     private class FittedList(context: Context, private val tallest: Int) : ListView(context) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val offered = MeasureSpec.getSize(heightMeasureSpec)
-            val fitted = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) tallest else minOf(tallest, offered)
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(fitted, MeasureSpec.EXACTLY))
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(cappedHeight(heightMeasureSpec, tallest), MeasureSpec.EXACTLY))
         }
     }
 
@@ -900,6 +919,15 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         private const val PICKER_LIST_DP = 300
         private const val CANCEL = "Cancel"
     }
+}
+
+/**
+ * The height a view at most [cap] pixels tall takes from [heightSpec]: [cap] when the parent sets no
+ * limit, else the smaller of [cap] and what the parent offers, so a dialog never runs off screen.
+ */
+internal fun cappedHeight(heightSpec: Int, cap: Int): Int {
+    val offered = View.MeasureSpec.getSize(heightSpec)
+    return if (View.MeasureSpec.getMode(heightSpec) == View.MeasureSpec.UNSPECIFIED) cap else minOf(cap, offered)
 }
 
 /** Android 16 replaced the boolean checked state with a three-state one; older versions have only the boolean. */
