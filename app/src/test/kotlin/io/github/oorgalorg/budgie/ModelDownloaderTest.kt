@@ -557,6 +557,8 @@ internal class ModelDownloaderTest {
                 seen += ModelDownloader.delete(filesDir, whisper)
                 ModelDownloader.discardPartial(filesDir, whisper)
                 seen += ModelDownloader.activeCount()
+                // Its model files are still there, but a folder on its way out isn't installed.
+                seen += ModelDownloader.isInstalled(filesDir, whisper)
             }
             other.start()
             other.join(2_000)
@@ -564,7 +566,7 @@ internal class ModelDownloaderTest {
         }
         assertTrue(ModelDownloader.delete(filesDir, whisper))
         assertEquals(1, hookRuns)
-        assertEquals(listOf<Any>(false, StartResult.ALREADY_RUNNING, false, 0, false), seen.toList())
+        assertEquals(listOf<Any>(false, StartResult.ALREADY_RUNNING, false, 0, false, false), seen.toList())
         assertNull("a refused start doesn't take the selection", ModelDownloader.pendingSelection())
         assertTrue("discardPartial left the paused files alone", File(staging(whisper), "base-encoder.int8.onnx.part").exists())
         assertFalse(installed(whisper).exists())

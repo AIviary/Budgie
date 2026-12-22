@@ -305,7 +305,12 @@ internal class ModelRowBinder(
     private fun discard(model: Model) {
         val app = screen.applicationContext
         Thread({
-            ModelDownloader.discardPartial(app, model)
+            try {
+                ModelDownloader.discardPartial(app, model)
+            } catch (t: Throwable) {
+                // As for the cleanup: uncaught here it would end the process (review round 3).
+                Log.w(TAG, "Discarding the paused download failed", t)
+            }
             screen.runOnUiThread { if (!screen.isDestroyed) screen.refresh() }
         }, "Budgie:discard").start()
     }

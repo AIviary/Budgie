@@ -96,6 +96,8 @@ object ModelDownloader {
 
     /** The root-based form: `filesDir/models/<archive>` has the marker or a detectable model. */
     fun isInstalled(filesDir: File, model: Model): Boolean {
+        // A folder being deleted in place is on its way out, whatever is left of it (review round 3).
+        if (synchronized(lock) { model.archive in deleting }) return false
         val dir = installedDir(filesDir, model)
         // Installs from before the marker count when their files are complete.
         return File(dir, INSTALLED_MARKER).exists() || (dir.isDirectory && LocalTranscriber.hasModelFiles(dir, model.archive))
@@ -131,9 +133,14 @@ object ModelDownloader {
                 return StartResult.NO_SPACE
             }
         }
-        val reserved = reserve(model)
-        if (select) selectWhenDone(model)
-        return if (reserved) StartResult.STARTED else StartResult.ALREADY_RUNNING
+        // One block (review round 3): a delete that starts after the check above makes this a
+        // refusal that leaves the selection alone. A model that already runs is still picked.
+        return synchronized(lock) {
+            if (model.archive in deleting) return StartResult.ALREADY_RUNNING
+            val reserved = reserve(model)
+            if (select) pending = model.archive
+            if (reserved) StartResult.STARTED else StartResult.ALREADY_RUNNING
+        }
     }
 
     fun reserve(model: Model): Boolean = synchronized(lock) {
@@ -342,6 +349,20 @@ object ModelDownloader {
     private fun pruneLeftovers(filesDir: File) {
         val removals = mutableListOf<Removal>()
         val found = mutableListOf<Pair<Model, Float>>()
+        // Every removal taken is carried out, even if a later folder throws (review round 3):
+        // otherwise its model would stay in deleting, and busy, until the process ends.
+        try {
+            collectLeftovers(filesDir, removals, found)
+            // A screen bound its rows before this ran (a rotation, a restore): they learn of it here.
+            for ((model, fraction) in found) post(model, DownloadState.Paused(fraction))
+        } finally {
+            removals.forEach { removal ->
+                runCatching { removal.carryOut() }.onFailure { Log.w(TAG, "Deleting ${removal.dir.name} failed", it) }
+            }
+        }
+    }
+
+    private fun collectLeftovers(filesDir: File, removals: MutableList<Removal>, found: MutableList<Pair<Model, Float>>) {
         for (folder in stagingParent(filesDir).listFiles().orEmpty()) {
             val model = MODEL_CATALOG.firstOrNull { it.archive == folder.name }
             // Decided under the lock from what is on disk now: a download may have ended a moment ago.
@@ -365,9 +386,6 @@ object ModelDownloader {
                 }
             }
         }
-        // A screen bound its rows before this ran (a rotation, a restore): they learn of it here.
-        for ((model, fraction) in found) post(model, DownloadState.Paused(fraction))
-        removals.forEach { it.carryOut() }
     }
 
     /** A folder to delete after the lock is released; [inPlaceOf] is the model it keeps busy until then. */
@@ -547,22 +565,26 @@ object ModelDownloader {
             // Nothing worth keeping, an empty folder included.
             if (!keepsFolder && staging.exists()) removal = trashLocked(env.filesDir, staging, archive)
         }
-        if (entry.generation == generation) {
-            if (result == DownloadState.Done) {
-                try {
-                    // Before the events, so every listener already sees the new selection.
-                    if (pendingSelection() == archive) env.prefs.edit { putString(Prefs.MODEL_NAME, archive) }
-                } catch (t: Throwable) {
-                    Log.e(TAG, "$archive: selecting it failed", t)
+        // In a finally (review round 3): a folder deleted in place keeps its model busy until done.
+        try {
+            if (entry.generation == generation) {
+                if (result == DownloadState.Done) {
+                    try {
+                        // Before the events, so every listener already sees the new selection.
+                        if (pendingSelection() == archive) env.prefs.edit { putString(Prefs.MODEL_NAME, archive) }
+                    } catch (t: Throwable) {
+                        Log.e(TAG, "$archive: selecting it failed", t)
+                    }
+                    // Only now: until the write is done, a screen still shows the pick as pending.
+                    takePendingSelection(archive)
                 }
-                // Only now: until the write is done, a screen still shows the pick as pending.
-                takePendingSelection(archive)
+                Log.i(TAG, "$archive: ${result.javaClass.simpleName}")
+                entry.resultPosted = true
+                post(model, result)
             }
-            Log.i(TAG, "$archive: ${result.javaClass.simpleName}")
-            entry.resultPosted = true
-            post(model, result)
+        } finally {
+            removal?.carryOut()
         }
-        removal?.carryOut()
     }
 
     /** What must happen even when [finish] threw: the model leaves the running set and the rows hear of it. */

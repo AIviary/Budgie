@@ -139,10 +139,13 @@ class DownloadService : Service() {
         }
         if (model != null) {
             handled += model.archive
+            // Read first: a reserved model whose start fails (a cancel before the thread, a thread
+            // that won't start) posts its own end event, and the listener toasts it and lets go.
+            val wasReserved = ModelDownloader.state(model) != null
             if (!ModelDownloader.download(this, model)) {
                 // A start whose reservation is gone (or whose model runs already) has no thread
                 // of its own; with nothing else running, the notification and wake lock go now.
-                if (ModelDownloader.state(model) == null) handled -= model.archive
+                if (!wasReserved) handled -= model.archive
                 if (ModelDownloader.activeCount() == 0) stopIdle(startId)
             }
         } else if (ModelDownloader.activeCount() == 0 && stopSelfResult(startId)) {

@@ -313,7 +313,13 @@ class MainActivity : SettingsScreen() {
         if (!deleting.add(model.archive)) return
         val context = applicationContext
         Thread {
-            val deleted = ModelDownloader.delete(context, model)
+            // Uncaught on this thread it would end the process (review round 3); it counts as not deleted.
+            val deleted = try {
+                ModelDownloader.delete(context, model)
+            } catch (t: Throwable) {
+                android.util.Log.w("MainActivity", "Deleting ${model.archive} failed", t)
+                false
+            }
             runOnUiThread {
                 deleting -= model.archive
                 // The selection is put right even if the screen was closed meanwhile: the service

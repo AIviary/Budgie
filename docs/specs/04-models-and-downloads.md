@@ -73,7 +73,7 @@ A foreground service of type `dataSync` that keeps the process alive while downl
   - The **Cancel action** (`io.github.oorgalorg.budgie.CANCEL_DOWNLOADS`, sent only by the notification): `cancelAll()`; if nothing is running any more and `stopSelfResult(startId)`, remove the notification. `START_NOT_STICKY`.
   - Otherwise renew the wake lock, find the catalog model named by the `archive` extra, and call `startForeground(1, notification, FOREGROUND_SERVICE_TYPE_DATA_SYNC)` with the current summary (or "Downloading <name>", indeterminate).
   - **If `startForeground` throws** (review round 1): the caller of `start` already got `STARTED`; only `startForegroundService` throwing gives `REFUSED`. (Android 15+'s `ForegroundServiceStartNotAllowedException` once the day's `dataSync` time is used up; uncaught it would end the process and the accessibility service with it): `cancelRefusedForegroundStart(model)` (= `refuseStart(model, CantStart)`, only this start's model), the same toast, then `stopSelf(startId)` if nothing is running. `START_NOT_STICKY`. See §4.10.
-  - Otherwise `ModelDownloader.download(env, model)`; with no model and nothing running, stop as above. (review round 2) When `download` returns false (no reservation any more, or the model's thread already runs) and nothing is running, the service stops too: `stopSelfResult(startId)`, and if that stopped it, the notification is removed and the wake lock released. Otherwise a late start for a dropped reservation left both behind.
+  - Otherwise `ModelDownloader.download(env, model)`; with no model and nothing running, stop as above. (review round 2) When `download` returns false (no reservation any more, or the model's thread already runs) and nothing is running, the service stops too: `stopSelfResult(startId)`, and if that stopped it, the notification is removed and the wake lock released. Otherwise a late start for a dropped reservation left both behind. (review round 3) Whether the model was reserved is read before the call: only a model that wasn't leaves the service's set of its own downloads at once; a reserved one (cancelled before its thread, or a thread that didn't start) has posted its end event, whose toast and removal the listener does.
   - Always `START_NOT_STICKY`: a killed download is not restarted by Android.
 - **`onTimeout(startId, fgsType)`** (Android 15+, the daily `dataSync` limit): set `stopping` (review round 1), `stopAll(TimeLimit)`, remove the notification, `stopSelf()`. While `stopping`, events don't post the notification again: the service is no longer in the foreground, so `stopForeground` wouldn't remove it. A successful `startForeground` clears `stopping`. With D1 (b), the partial data is kept and the rows say "Tap to continue later"; with (a), this is `cancelAll()` as today.
 - **The listener** (called on the main thread):
@@ -195,7 +195,7 @@ A tap on "retry" in the window between the end and the events can no longer have
 - Refused (false) while the model is in the running set.
 - Under the lock: rename `files/models/<archive>` to `files/model-trash/<archive>-<unique>`. The model is gone from `availableModels`, `isInstalled` and the service's next load at that instant, and a dictation can't load half of it.
 - Outside the lock: delete the trash entry.
-- If the rename fails, the marker is deleted first and then the folder in place, so a delete cut short never leaves a folder that still counts as installed by its marker. (review round 2) The marker goes under the registry lock, right after the check that the model isn't busy, and the model goes into a `deleting` set there; the recursive delete runs outside the lock, and the model leaves `deleting` under the lock when it is done. A model in `deleting` is busy: `reserve` refuses it, `prepareStart` gives `ALREADY_RUNNING` (without the space check or the selection), and `delete` and `discardPartial` refuse it. The same holds for every other fallback delete (the end of a download, `discardPartial`, the cleanup). Round 1 held the lock for the whole delete, which could stall every screen for as long as it took.
+- If the rename fails, the marker is deleted first and then the folder in place, so a delete cut short never leaves a folder that still counts as installed by its marker. (review round 2) The marker goes under the registry lock, right after the check that the model isn't busy, and the model goes into a `deleting` set there; the recursive delete runs outside the lock, and the model leaves `deleting` under the lock when it is done. A model in `deleting` is busy: `reserve` refuses it, `prepareStart` gives `ALREADY_RUNNING` (without the space check or the selection), and `delete` and `discardPartial` refuse it; (review round 3) `isInstalled` is false for it, and `prepareStart` checks `deleting`, reserves and notes the selection in one locked block, so a delete that starts between its checks never leaves a refused start with a selection. Every removal that was set up is carried out in a `finally` (the end of a download, the cleanup, each removal on its own there), so a throw in between never leaves a model in `deleting`. The same holds for every other fallback delete (the end of a download, `discardPartial`, the cleanup). Round 1 held the lock for the whole delete, which could stall every screen for as long as it took.
 - True when the folder is gone (also when it wasn't there).
 
 A model in memory keeps working: sherpa-onnx has read its files at load.
@@ -217,7 +217,8 @@ No folder is deleted while the registry lock is held (review round 2: the in-pla
 - **States:** `Downloading(progress: Float)`, `Extracting`, `Done`, `Error(message: String)`, `Cancelled`; (review round 2) and `Paused(progress: Float)`, only ever an event of the cleanup, never a running state. `state(model)` gives a running model's current state (`Downloading` or `Extracting`), or null. `activeDownloads()` is a snapshot of all running models, reservations included.
 - **Thread (new):** listeners are called on the main thread, through `ModelDownloader.callbackExecutor` (the main looper in the app, a direct executor in tests). Today they are called on the download thread, and each listener posts to the main thread itself.
 - **Order:** a model's events arrive in the order they happened.
-- **Coalescing (§6.7, new):** a progress event is posted only if none is already waiting for that model; when it runs, it reads the model's latest progress. So a busy main thread gets one progress update per model, never a queue of them. A progress event that runs after the model left `Downloading` is dropped. State changes (`Extracting`, `Done`, `Error`, `Cancelled`) are never dropped.
+- **`Paused`** (review round 3): posted by the cleanup after it released the registry lock, for each paused download it recorded. It can therefore arrive after a newer `Downloading` event of the same model (a tap that started a download in between). That is harmless: a row handles it like any non-end event and re-reads the live state (`state`, `pausedProgress`), so it shows the running download. The service ignores `Paused`.
+- **Coalescing (§6.7, new):** a progress event is posted only if none is already waiting for that model; when it runs, it reads the model's latest progress. So a busy main thread gets one progress update per model, never a queue of them. A progress event that runs after the model left `Downloading` is dropped. State changes (`Extracting`, `Done`, `Error`, `Cancelled`, `Paused`) are never dropped.
 - **Guarded:** each listener call is wrapped; one that throws (any `Throwable` (review round 1)) is logged and the others still run. `callbackExecutor` is `@Volatile`.
 
 ### Queries
@@ -746,6 +747,17 @@ Every behaviour change from the second review, also marked "(review round 2)" wh
 - **Progress on resume:** the bytes already present are reported before the kept files are hashed.
 - **Cleanup threads** catch any `Throwable`.
 - **Selection at the end:** the pending selection is taken only after `model_name` is written; the event is posted even if the write throws.
+
+## Review round 3: changes
+
+Also marked "(review round 3)" where the rule lives above:
+
+- **Service:** after a start whose `download` returns false, the model leaves the service's own set only if it wasn't reserved before the call; a reserved one posts its own end event (`Cancelled`, or `Error(CantStart)`), which the listener toasts and which removes it then.
+- **`prepareStart`:** the `deleting` check, the reservation and the selection happen in one locked block.
+- **`deleting` can't leak:** the cleanup and the end of a download carry out their removals in a `finally`.
+- **`isInstalled`** is false while the model is in `deleting`.
+- **Events:** `Paused` is described with the other events.
+- **Threads:** the discard and the main screen's delete thread catch any `Throwable`, like the cleanup threads.
 
 ## Phone checklist
 
