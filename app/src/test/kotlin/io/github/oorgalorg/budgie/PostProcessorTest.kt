@@ -853,6 +853,32 @@ internal class PostProcessorTest {
         assertEquals(reworded, PostProcessor.withoutKeepLanguageRule(reworded))
     }
 
+    @Test fun `a saved copy of the old Dev prompt loses only its rule-0 line in a translation`() {
+        val oldDev = resource("legacy_dev_prompt_rule0.txt")
+        val ruleZero = oldDev.lines()[2]
+        val expected = oldDev.lines().filterIndexed { i, _ -> i != 2 }.joinToString("\n")
+        assertEquals(expected, PostProcessor.withoutKeepLanguageRule(oldDev))
+        assertFalse(ruleZero in PostProcessor.withoutKeepLanguageRule(oldDev))
+        // With the vocabulary hint after it, a Windows line break, or other indentation.
+        val hint = "Names the speaker uses: Budgie."
+        assertEquals("$expected\n\n$hint", PostProcessor.withoutKeepLanguageRule("$oldDev\n\n$hint"))
+        assertEquals("Intro\nRest", PostProcessor.withoutKeepLanguageRule("Intro\n${ruleZero.trim()}\r\nRest"))
+        // The original without rule 0 has nothing to drop.
+        val original = resource("legacy_dev_prompt.txt")
+        assertEquals(original, PostProcessor.withoutKeepLanguageRule(original))
+        // Cleanup without translation never sees this: the stored copy itself is not migrated.
+        assertEquals(oldDev + "!", PostProcessor.migratePrompt(oldDev + "!"))
+    }
+
+    @Test fun `the rule-0 line is found only as a whole line`() {
+        val ruleZero = resource("legacy_dev_prompt_rule0.txt").lines()[2].trim()
+        val inSentence = "Tidy it up. $ruleZero"
+        assertEquals(inSentence, PostProcessor.withoutKeepLanguageRule(inSentence))
+        // Dev and Simple still go through their own paths.
+        assertEquals("$devRules\n\n$devExamples", PostProcessor.withoutKeepLanguageRule(PostProcessor.DEV_PROMPT))
+        assertTrue(PostProcessor.withoutKeepLanguageRule(PostProcessor.SIMPLE_PROMPT).endsWith("Keep the original meaning. Return only the cleaned text."))
+    }
+
     @Test fun `a throwing callback is called once for every request that can't be built`() {
         for (target in listOf(
             CloudTarget(CloudProvider.ANTHROPIC, "sk\nant", "claude-haiku-5-5"),

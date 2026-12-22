@@ -41,11 +41,6 @@ internal fun summarizeDownloads(
     return DownloadNotification("Downloading ${active.size} models", percents.sum() / percents.size, false)
 }
 
-/** A refused startForeground: refuseStart for this start's [model] only. Running downloads stay. */
-internal fun cancelRefusedForegroundStart(model: Model?) {
-    if (model != null) ModelDownloader.refuseStart(model, DownloadFailure.CantStart)
-}
-
 /** Keeps the process alive while downloads run; [ModelDownloader] does the work. */
 class DownloadService : Service() {
 
@@ -131,8 +126,11 @@ class DownloadService : Service() {
         } catch (e: Exception) {
             // Uncaught, this would end the process, and the accessibility service with it.
             Log.w(TAG, "startForeground refused: ${e.javaClass.simpleName}")
-            cancelRefusedForegroundStart(model)
-            toast(this, ErrorMessages.download(DownloadFailure.CantStart, kept = true), long = true)
+            // Only this start's reservation; running downloads stay. One that stopAll already
+            // ended was told to the rows then: no second error, no second toast.
+            if (model != null && ModelDownloader.refuseStart(model, DownloadFailure.CantStart)) {
+                toast(this, ErrorMessages.download(DownloadFailure.CantStart, kept = true), long = true)
+            }
             if (ModelDownloader.activeCount() == 0) stopSelf(startId)
             return START_NOT_STICKY
         }

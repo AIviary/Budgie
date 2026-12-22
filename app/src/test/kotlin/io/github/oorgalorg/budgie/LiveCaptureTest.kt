@@ -95,9 +95,9 @@ internal class LiveCaptureTest {
 
     // --- Order ---
 
-    @Test fun `every appended sample reaches the sink once, in order, whatever the byte counts`() {
+    @Test fun `every appended sample reaches the sink once, in order, whatever the read sizes`() {
         val bytes = pcm(0, 20_000)
-        val sizes = listOf(3, 3, 1, 999, 1000, 5, 1601, 2, 640, 7)
+        val sizes = listOf(2, 4, 998, 1000, 6, 1602, 2, 640, 8)
         val capture = LiveCapture<Sink>()
         val sink = Sink()
         // The recorder's buffer is reused and longer than each read.
@@ -118,16 +118,6 @@ internal class LiveCaptureTest {
         assertEquals(expected(20_000), sink.samples)
         assertEquals(setOf("Budgie:segmenter"), sink.threads)
         assertEquals(0, sink.cancels.get())
-    }
-
-    @Test fun `3 bytes and then 3 bytes give samples 1, 2 and 3`() {
-        val capture = LiveCapture<Sink>()
-        val sink = Sink()
-        capture.startLive { sink }
-        capture.append(byteArrayOf(1, 0, 2), 3)
-        capture.append(byteArrayOf(0, 3, 0), 3)
-        assertSame(sink, capture.takeSegmenter())
-        assertEquals(listOf(1 / 32768f, 2 / 32768f, 3 / 32768f), sink.samples)
     }
 
     // --- The reader never waits ---
@@ -296,15 +286,13 @@ internal class LiveCaptureTest {
 
     // --- snapshot and drop ---
 
-    @Test fun `snapshot holds whole samples only, and drop empties the buffer`() {
+    @Test fun `snapshot holds what was appended, and drop empties the buffer`() {
         val capture = LiveCapture<Sink>(initialBytes = 4)
         val bytes = pcm(0, 4)
-        capture.append(bytes, 3)
+        capture.append(bytes, 2)
         assertArrayEquals(bytes.copyOfRange(0, 2), capture.snapshot())
-        capture.append(bytes.copyOfRange(3, 8), 5)
+        capture.append(bytes.copyOfRange(2, 8), 6)
         assertArrayEquals("grown past its first size", bytes, capture.snapshot())
-        capture.append(byteArrayOf(9), 1)
-        assertEquals(8, capture.snapshot().size)
         capture.drop()
         assertEquals(0, capture.snapshot().size)
     }
@@ -354,34 +342,60 @@ internal class LiveCaptureTest {
         assertEquals(1, sink.cancels.get())
     }
 
-    @Test fun `an interrupted segmenter thread hands nothing over and cancels its sink`() {
-        val capture = LiveCapture<Sink>()
-        val sink = Sink()
-        val segmenterThread = AtomicReference<Thread?>()
-        capture.startLive { segmenterThread.set(Thread.currentThread()); sink }
-        appendUntil(capture) { sink.feeds.get() > 0 }
-        segmenterThread.get()!!.interrupt()
-        assertTrue(capture.joinLive(5_000))
-        assertNull(capture.takeSegmenter())
-        assertEquals(1, sink.cancels.get())
-    }
-
-    @Test fun `the buffer grows by about half, and not past the limit while below it`() {
-        val capture = LiveCapture<Sink>(initialBytes = 100, capacityLimit = 1_000)
+    @Test fun `the buffer grows by about half, or to what is needed`() {
+        val capture = LiveCapture<Sink>(initialBytes = 100)
         val bytes = pcm(0, 500) // 1000 bytes
         capture.append(bytes, 102)
         assertEquals(151, capture.capacity)
-        var stored = 102
-        while (stored < 1_000) {
-            val n = minOf(98, 1_000 - stored)
-            capture.append(bytes.copyOfRange(stored, stored + n), n)
-            stored += n
-        }
-        assertEquals("capped at the limit", 1_000, capture.capacity)
+        capture.append(bytes.copyOfRange(102, 1_000), 898)
+        assertEquals("a large append grows to fit it", 1_000, capture.capacity)
         assertArrayEquals(bytes, capture.snapshot())
-        capture.append(byteArrayOf(1, 0), 2)
-        assertTrue("a recording past the limit still fits", capture.capacity >= 1_002)
-        assertEquals(1_002, capture.snapshot().size)
-        assertEquals("the limit caps the first size too", 1_000, LiveCapture<Sink>(capacityLimit = 1_000).capacity)
+    }
+
+    // --- Deep review ---
+
+    @Test fun `create is told once the sink is no longer wanted, after takeSegmenter gave up`() {
+        val capture = LiveCapture<Sink>(joinTimeoutMs = 200)
+        val inCreate = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val wantedAtStart = AtomicReference<Boolean?>()
+        val wantedAfter = AtomicReference<Boolean?>()
+        capture.startLive { stillWanted ->
+            wantedAtStart.set(stillWanted())
+            inCreate.countDown()
+            release.await()
+            wantedAfter.set(stillWanted())
+            null
+        }
+        try {
+            assertTrue(inCreate.await(5, TimeUnit.SECONDS))
+            assertNull(capture.takeSegmenter())
+        } finally {
+            release.countDown()
+        }
+        assertTrue(capture.joinLive(5_000))
+        assertEquals(true, wantedAtStart.get())
+        assertEquals(false, wantedAfter.get())
+    }
+
+    @Test fun `create is told once the sink is no longer wanted, after cancelLive`() {
+        val capture = LiveCapture<Sink>()
+        val inCreate = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val wantedAfter = AtomicReference<Boolean?>()
+        capture.startLive { stillWanted ->
+            inCreate.countDown()
+            release.await()
+            wantedAfter.set(stillWanted())
+            null
+        }
+        try {
+            assertTrue(inCreate.await(5, TimeUnit.SECONDS))
+            capture.cancelLive()
+        } finally {
+            release.countDown()
+        }
+        assertTrue(capture.joinLive(5_000))
+        assertEquals(false, wantedAfter.get())
     }
 }

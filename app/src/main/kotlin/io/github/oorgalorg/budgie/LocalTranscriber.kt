@@ -108,14 +108,13 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
             return models to translators
         }
 
-        fun hasModelFiles(dir: File): Boolean = hasModelFiles(dir, dir.name)
-
-        /** [hasModelFiles] for a folder that holds the catalog model [archive] under another name. */
+        /**
+         * Whether [dir] holds a model Budgie can load. [archive] names it, also when [dir] has another
+         * name (`unpacked/`, a staging root), so a catalog model is checked by its family.
+         */
         internal fun hasModelFiles(dir: File, archive: String): Boolean = configFor(dir, 1, "", archive) != null
 
-        /** The files the recognizer loads from [dir], or null if it holds no recognisable model. */
-        fun usedFiles(dir: File): List<File>? = usedFiles(dir, dir.name)
-
+        /** The files the recognizer loads from [dir], named [archive] as for [hasModelFiles], or null if it holds no model. */
         internal fun usedFiles(dir: File, archive: String): List<File>? {
             val model = configFor(dir, 1, "", archive)?.modelConfig ?: return null
             val paths = listOf(

@@ -155,7 +155,6 @@ object CpuClusters {
     /** Thread count that Advanced shows. A cluster pin can show less than the saved count. */
     fun shownThreads(saved: Int, processorCount: Int, clusterSize: Int?): Int =
         cappedThreads(saved, processorCount, clusterSize)
-            .coerceAtMost(threadChoiceMax(processorCount, clusterSize))
 
     /** The cluster for a stored choice, or null for Automatic or an unknown value. */
     fun selectedCluster(choice: String, clusters: List<CpuCluster>): CpuCluster? {
