@@ -36,11 +36,9 @@ import java.util.Locale
  * reached from the last one (docs/specs/07-main-screen-and-setup.md, D1 (b)).
  */
 class SetupWizardActivity :
-    SettingsScreen() {
+    StatusScreen() {
 
-    private val service = ServiceWatch(this)
-    private val mic = MicPermissionAsker(this) { code -> requestMicrophone(code) }
-    private val modelRows = ModelRowBinder(this, RowStyle.SETUP)
+    override val modelRows = ModelRowBinder(this, RowStyle.SETUP)
 
     /** Typed keys and the typed address, per provider, for as long as the assistant lives. */
     private val drafts = KeyDrafts()
@@ -60,6 +58,9 @@ class SetupWizardActivity :
     private var keyInput: EditText? = null
     private var addressInput: EditText? = null
 
+    /** A save stored what the key fields hold since the page was built: leaving drops it from the drafts. */
+    private var fieldsStored = false
+
     /** The address field's text from before a recreate; only the page that had the field takes it. */
     private var restoredAddress: String? = null
 
@@ -70,13 +71,17 @@ class SetupWizardActivity :
     private var titleRebuildPosted = false
 
     override fun buildScreen(savedInstanceState: Bundle?) {
-        mic.restore(savedInstanceState)
         restoredAddress = savedInstanceState?.getString(STATE_ADDRESS)
         val named = savedInstanceState?.getString(STATE_STEP) ?: intent.getStringExtra(EXTRA_STEP)
         val first = resolveSetupStep(parseSetupStep(named), useLocal())
-        val number = setupStepNumber(first, useLocal()) ?: 0
-        // A fresh start moves the bar onto its step; a recreated page shows it where it was.
-        barPosition = if (savedInstanceState == null) number - 1 else number
+        val number = setupStepNumber(first, useLocal())
+        // A fresh start moves the bar onto its step; a recreated page shows it where it was. The
+        // optional pages are reached from the last step, so Back from one moves on from there.
+        barPosition = when {
+            number == null -> setupSteps(useLocal()).size
+            savedInstanceState == null -> number - 1
+            else -> number
+        }
         onBackPressedDispatcher.addCallback(this) { back() }
         // On every creation, a rotation too: a prune cut short would leave paused rows unshown.
         modelRows.pruneThenRefresh()
@@ -86,33 +91,18 @@ class SetupWizardActivity :
     // --- Lifecycle ---
 
     override fun onResume() {
-        modelRows.resume()
-        service.attach()
         // The mode may have changed on the main screen meanwhile.
         val fitting = resolveSetupStep(step, useLocal())
         if (fitting != step) openStep(fitting)
-        // The base class refreshes.
+        // The base class attaches the rows and the service, then refreshes.
         super.onResume()
     }
 
-    override fun onPause() {
-        modelRows.pause()
-        service.detach()
-        super.onPause()
-    }
-
-    /** The step, the address field's text and the microphone memory; never a typed key. */
+    /** The step and the address field's text (the base class adds the microphone memory); never a typed key. */
     override fun onSaveInstanceState(state: Bundle) {
         super.onSaveInstanceState(state)
         state.putString(STATE_STEP, step.name)
         addressInput?.let { state.putString(STATE_ADDRESS, it.text.toString()) }
-        mic.save(state)
-    }
-
-    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (mic.onResult(requestCode, grantResults)) refresh()
     }
 
     private fun useLocal(): Boolean = prefs()[Prefs.USE_LOCAL]
@@ -140,6 +130,7 @@ class SetupWizardActivity :
      */
     private fun openStep(target: SetupStep, keepPosition: Boolean = false) {
         keepDrafts()
+        fieldsStored = false
         keyAnswer = null
         step = target
         // Key fields: kept out of screenshots and the recent apps' previews.
@@ -171,11 +162,18 @@ class SetupWizardActivity :
     }
 
     private fun next() {
-        when (step) {
-            SetupStep.LOCAL_MODEL -> if (!catalogModelChosen()) return toast("Download a model first, or go back and choose online")
-            SetupStep.CLOUD -> if (saveCloud(CloudTask.TRANSCRIPTION, quiet = false) != CloudSave.SAVED) return
-            SetupStep.CLEANUP -> if (!leaveCleanup()) return
-            else -> Unit
+        val stays = when (step) {
+            SetupStep.LOCAL_MODEL -> !catalogModelChosen().also { chosen ->
+                if (!chosen) toast("Download a model first, or go back and choose online")
+            }
+            SetupStep.CLOUD -> saveCloud(CloudTask.TRANSCRIPTION, quiet = false) != CloudSave.SAVED
+            SetupStep.CLEANUP -> !leaveCleanup()
+            else -> false
+        }
+        if (stays) {
+            // Something was stored all the same: the page shows it as stored, under "Key saved…".
+            if (fieldsStored) openStep(step, keepPosition = true)
+            return
         }
         val following = nextSetupStep(step, useLocal())
         if (following == null) complete() else openStep(following)
@@ -277,12 +275,12 @@ class SetupWizardActivity :
     private fun welcomePage(page: LinearLayout) {
         page.addView(appIcon())
         page.addView(body(WELCOME_TEXT))
-        page.addView(settingsRow("Skip setup", "Set everything up yourself in the settings", icon = R.drawable.ic_sym_tune) { complete() })
+        page.addView(pressable(settingsRow("Skip setup", "Set everything up yourself in the settings", icon = R.drawable.ic_sym_tune) { complete() }))
     }
 
     private fun microphonePage(page: LinearLayout) {
         page.addView(body("Budgie records only while you dictate: from your tap until your second tap."))
-        val allow = settingsRow("Allow microphone", "", icon = R.drawable.ic_sym_mic) { mic.tap() }
+        val allow = pressable(settingsRow("Allow microphone", "", icon = R.drawable.ic_sym_mic) { mic.tap() })
         val state = allow.subtitle()
         onRefresh {
             state.text = micRowSubtitle(mic.granted, mic.memory.blocked)
@@ -309,7 +307,7 @@ class SetupWizardActivity :
     private fun modelPage(page: LinearLayout) {
         page.addView(body("Tap a model to download and use it. The download continues if you go on."))
         val recommended = recommendedModelName(Locale.getDefault().language)
-        for (model in MODEL_CATALOG) page.addView(modelRowView(modelRows, model, RowStyle.SETUP, model.name == recommended))
+        for (model in MODEL_CATALOG) page.addView(modelRowView(modelRows, model, model.name == recommended))
         page.addView(note(MODELS_NOTE))
     }
 
@@ -336,12 +334,12 @@ class SetupWizardActivity :
             bottomMargin = dp(8)
         })
 
-        val restricted = settingsRow(
+        val restricted = pressable(settingsRow(
             "1. Allow restricted settings", "Open App info, tap ⋮ in the top right, choose \"Allow restricted settings\"",
             icon = R.drawable.ic_sym_lock,
-        ) { AccessibilityDisclosure.openAppInfo(this) }
+        ) { AccessibilityDisclosure.openAppInfo(this) })
         val restrictedNote = note(RESTRICTED_NOTE)
-        val turnOn = settingsRow(turnOnTitle(false), "", icon = R.drawable.ic_sym_accessibility_new) { openServiceSettings() }
+        val turnOn = pressable(settingsRow(turnOnTitle(false), "", icon = R.drawable.ic_sym_accessibility_new) { openServiceSettings() })
         val turnOnHeading = turnOn.textColumn().getChildAt(0) as TextView
         val turnOnState = turnOn.subtitle()
         page.addView(restricted)
@@ -376,12 +374,12 @@ class SetupWizardActivity :
         val text = body("")
         page.addView(text)
         page.addView(sectionHeader("Optional"))
-        val cleanup = settingsRow("AI cleanup", "", icon = R.drawable.ic_sym_auto_awesome) { openStep(SetupStep.CLEANUP) }
+        val cleanup = pressable(settingsRow("AI cleanup", "", icon = R.drawable.ic_sym_auto_awesome) { openStep(SetupStep.CLEANUP) })
         val cleanupState = cleanup.subtitle()
         page.addView(cleanup)
         val maker = KeepRunningScreens.current()
         val keepRunning = keepRunningSummary(maker.label, maker.maker != Maker.OTHER)
-        page.addView(settingsRow("Keep running", keepRunning, icon = R.drawable.ic_sym_battery_full) { openStep(SetupStep.BACKGROUND) })
+        page.addView(pressable(settingsRow("Keep running", keepRunning, icon = R.drawable.ic_sym_battery_full) { openStep(SetupStep.BACKGROUND) }))
         onRefresh {
             val prefs = prefs()
             val mode = prefs.cleanupMode()
@@ -400,28 +398,22 @@ class SetupWizardActivity :
         titleRebuildPosted = true
         window.decorView.post {
             titleRebuildPosted = false
-            if (step == SetupStep.DONE && !isFinishing) openStep(SetupStep.DONE, keepPosition = true)
+            if (step == SetupStep.DONE && !isFinishing && !isDestroyed) openStep(SetupStep.DONE, keepPosition = true)
         }
     }
 
     /** The titles of the main screen's next steps, so both screens say the same. */
-    private fun toDoTitles(): List<String> {
-        val prefs = prefs()
-        val shown = service.shown(service.state())
-        return nextSteps(
-            micGranted = mic.granted, micBlocked = mic.memory.blocked, shown = shown, useLocal = prefs[Prefs.USE_LOCAL],
-            hasLocalModel = LocalTranscriber.availableModels(this).isNotEmpty(),
-            modelDownloading = ModelDownloader.activeDownloads().isNotEmpty(),
-            transcription = prefs.transcriptionTarget(), cleanupAlways = prefs.cleanupMode() == Prefs.CLEANUP_ALWAYS,
-            cleanup = prefs.postProcessingTarget(), vendorLabel = KeepRunningScreens.current().label,
-        ).map { it.title }
-    }
+    private fun toDoTitles(): List<String> =
+        nextStepsFor(readSetup(LocalTranscriber.availableModels(this))).map { it.title }
+
+    /** Rows that open or do something read to TalkBack as buttons. */
+    private fun pressable(row: LinearLayout): LinearLayout = row.also { reportAsButton(it) }
 
     private fun cleanupPage(page: LinearLayout) {
         page.addView(body(CLEANUP_TEXT))
         for ((mode, label) in Prefs.CLEANUP_CHOICES) {
             val title = if (mode == Prefs.CLEANUP_HOLD) "$label (recommended)" else label
-            page.addView(option(title, Prefs.cleanupHint(mode), checked = { prefs().cleanupMode() == mode }) { pickCleanupMode(mode) })
+            page.addView(option(title, Prefs.cleanupHint(mode), checked = { knownCleanupMode(prefs().cleanupMode()) == mode }) { pickCleanupMode(mode) })
         }
         if (prefs().cleanupMode() == Prefs.CLEANUP_NEVER) return
         page.addView(sectionHeader("Cleanup provider"))
@@ -434,7 +426,7 @@ class SetupWizardActivity :
         openStep(SetupStep.CLEANUP, keepPosition = true)
     }
 
-    /** Done on the cleanup page: the proposal is written only now (§6.1), then saved. */
+    /** Done on the cleanup page: the proposal is written only now, then saved. */
     private fun leaveCleanup(): Boolean {
         val mode = prefs().cleanupMode()
         var saved: CloudSave? = null
@@ -465,7 +457,7 @@ class SetupWizardActivity :
 
     // --- Providers and keys ---
 
-    /** The cleanup provider the page shows (§6.1: viewing it writes nothing), and whether the pref is set. */
+    /** The cleanup provider the page shows (viewing it writes nothing), and whether the pref is set. */
     private fun cleanupProposal(): Pair<CloudProvider?, Boolean> {
         val task = CloudTask.POST_PROCESSING
         val raw = prefs().getString(task.providerPref, null)
@@ -536,10 +528,10 @@ class SetupWizardActivity :
         setSelection(start.length)
     }
 
-    /** What the page on screen had typed, into the drafts; a page without key fields leaves them. */
+    /** What the page on screen had typed, into the drafts, unless it was stored; a page without key fields leaves them. */
     private fun keepDrafts() {
         if (!keyFields) return
-        drafts.capture(fieldsProvider, keyInput?.text?.toString(), addressInput?.text?.toString())
+        drafts.leavePage(fieldsProvider, keyInput?.text?.toString(), addressInput?.text?.toString(), fieldsStored)
     }
 
     private fun storedAddress(): String = prefs().getString(CUSTOM_BASE_URL_PREF, null).orEmpty()
@@ -590,9 +582,10 @@ class SetupWizardActivity :
             if (removeKey) remove(CloudProvider.CUSTOM.keyPref)
         }
         keyAnswer = null
+        // The drafts let go of it when the page is left or rebuilt: the fields still show it.
+        if (ownFields) fieldsStored = true
         // Outside the edit: the permission dialog can pause this screen.
         typedAddress?.let { requestLocalNetworkFor(it) }
-        drafts.clear(provider)
         val target = prefs().cloudTarget(task)
         if (target.isConfigured) return CloudSave.SAVED
         if (!quiet) {

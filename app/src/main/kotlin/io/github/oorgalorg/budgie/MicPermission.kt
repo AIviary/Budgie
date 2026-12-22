@@ -8,7 +8,7 @@ import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
-// When a denied microphone request leads to app info (docs/specs/07-main-screen-and-setup.md, §6.8).
+// When a denied microphone request leads to app info (docs/specs/07-main-screen-and-setup.md).
 // The rules are pure (MicPermissionTest pins them); MicPermissionAsker, below them, is the
 // Android side both screens use.
 
@@ -50,6 +50,24 @@ internal fun micResult(answer: MicAnswer, memory: MicMemory, fromTap: Boolean): 
         memory.unclear -> MicOutcome(MicMemory(blocked = true), openAppInfo = true, message = MIC_IN_APP_INFO)
         else -> MicOutcome(memory.copy(unclear = true), openAppInfo = false, message = MIC_UNCLEAR)
     }
+}
+
+/** What a permission result is to the asker. */
+internal enum class MicRequest {
+    /** Not a microphone request: another part of the screen handles it. */
+    OTHER,
+
+    /** Empty results: the request was interrupted, which says nothing about the user's choice. */
+    INTERRUPTED,
+    FROM_TAP,
+    ON_LAUNCH,
+}
+
+internal fun micRequest(requestCode: Int, resultCount: Int): MicRequest = when {
+    requestCode != SettingsScreen.REQUEST_MIC_ROW && requestCode != SettingsScreen.REQUEST_MIC_ON_LAUNCH -> MicRequest.OTHER
+    resultCount == 0 -> MicRequest.INTERRUPTED
+    requestCode == SettingsScreen.REQUEST_MIC_ROW -> MicRequest.FROM_TAP
+    else -> MicRequest.ON_LAUNCH
 }
 
 private const val MIC_BLOCKED = "Microphone blocked. Tap again to allow it in app info."
@@ -103,13 +121,12 @@ internal class MicPermissionAsker(private val activity: Activity, private val re
 
     /** True when [requestCode] was a microphone request; the screen refreshes then. */
     fun onResult(requestCode: Int, results: IntArray): Boolean {
-        val fromTap = when (requestCode) {
-            SettingsScreen.REQUEST_MIC_ROW -> true
-            SettingsScreen.REQUEST_MIC_ON_LAUNCH -> false
-            else -> return false
+        val fromTap = when (micRequest(requestCode, results.size)) {
+            MicRequest.OTHER -> return false
+            MicRequest.INTERRUPTED -> return true
+            MicRequest.FROM_TAP -> true
+            MicRequest.ON_LAUNCH -> false
         }
-        // An empty answer: the request was interrupted, so it says nothing about the user's choice.
-        if (results.isEmpty()) return true
         val answer = micAnswer(results[0] == PackageManager.PERMISSION_GRANTED, rationaleBefore, rationaleNow())
         val outcome = micResult(answer, memory, fromTap)
         memory = outcome.memory

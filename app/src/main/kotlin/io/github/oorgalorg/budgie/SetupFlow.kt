@@ -79,6 +79,23 @@ internal fun resumeSetupStep(facts: SetupFacts): SetupStep = when {
 /** How the main screen was entered. */
 internal enum class EntryKind { FRESH, FROM_HISTORY, RECREATED, NEW_INTENT }
 
+/**
+ * The kind of a creation; `onNewIntent` is always [EntryKind.NEW_INTENT]. A tap on the download
+ * notification ([action] `ACTION_OPEN_FROM_DOWNLOAD`) that creates the screen counts as a new
+ * intent too: it returns to an app in use, so a first run resumes where it stopped instead of
+ * starting over.
+ */
+internal fun entryKind(hasSavedState: Boolean, flags: Int, action: String?): EntryKind = when {
+    hasSavedState -> EntryKind.RECREATED
+    // Checked before the action: a relaunch from recents repeats the first intent's action.
+    flags and LAUNCHED_FROM_HISTORY != 0 -> EntryKind.FROM_HISTORY
+    action == DownloadService.ACTION_OPEN_FROM_DOWNLOAD -> EntryKind.NEW_INTENT
+    else -> EntryKind.FRESH
+}
+
+/** `Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`; a constant, so this file stays free of Android types. */
+private const val LAUNCHED_FROM_HISTORY = android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY
+
 /** What the main screen does on an entry, in order. */
 internal sealed interface EntryAction {
     data object MarkSetupDone : EntryAction
@@ -121,6 +138,9 @@ internal fun entryActions(kind: EntryKind, setupDone: Boolean, facts: SetupFacts
  * assistant lives. Never written to saved state or prefs.
  */
 internal class KeyDrafts {
+    private val typedKeys = HashMap<CloudProvider, String>()
+    private var typedAddress: String? = null
+
     /** A null [key] or [address] is a field that isn't on the page: its draft stays. */
     fun capture(provider: CloudProvider?, key: String?, address: String?) {
         // Typed before any provider was picked: there is nowhere for it to go.
@@ -143,11 +163,18 @@ internal class KeyDrafts {
         if (provider == CloudProvider.CUSTOM) typedAddress = null
     }
 
-    private val typedKeys = HashMap<CloudProvider, String>()
-    private var typedAddress: String? = null
+    /**
+     * A page with key fields for [provider] is left or rebuilt: what they hold becomes the drafts,
+     * unless a save [stored] it since the page was built. The fields still show the stored key
+     * then; as a draft it would be joined to the next paste, and it would count as typed, so a new
+     * custom address would skip the key question.
+     */
+    fun leavePage(provider: CloudProvider?, key: String?, address: String?, stored: Boolean) {
+        if (stored) clear(provider) else capture(provider, key, address)
+    }
 }
 
-/** The cleanup provider the page shows as checked; it writes nothing (§6.1). */
+/** The cleanup provider the page shows as checked; it writes nothing (Done writes it, see [writesProposal]). */
 internal fun proposedCleanupProvider(
     stored: CloudProvider?, prefSet: Boolean, useLocal: Boolean, transcription: CloudProvider?,
 ): CloudProvider? = when {
@@ -188,6 +215,10 @@ internal fun cleanupNext(mode: String, saved: CloudSave?): CleanupNext = when (m
     }
 }
 
+/** A stored cleanup mode as the screens show it: one this version doesn't know acts as Hold. */
+internal fun knownCleanupMode(mode: String): String =
+    if (Prefs.CLEANUP_CHOICES.any { it.first == mode }) mode else Prefs.CLEANUP_HOLD
+
 /** "All set", or "Almost done" while [toDo] isn't empty. */
 internal fun doneTitle(toDo: List<String>): String = if (toDo.isEmpty()) "All set" else "Almost done"
 
@@ -206,8 +237,8 @@ internal fun donePageText(mode: String, cleanupReady: Boolean, toDo: List<String
 /** The subtitle of the last page's "AI cleanup" row. */
 internal fun cleanupSummary(mode: String, providerLabel: String?, configured: Boolean): String {
     if (mode == Prefs.CLEANUP_NEVER) return "Never"
-    val choices = Prefs.CLEANUP_CHOICES
-    val modeLabel = (choices.firstOrNull { it.first == mode } ?: choices.first { it.first == Prefs.CLEANUP_HOLD }).second
+    val shown = knownCleanupMode(mode)
+    val modeLabel = Prefs.CLEANUP_CHOICES.first { it.first == shown }.second
     val where = if (configured && providerLabel != null) providerLabel else "not set up yet"
     return "$modeLabel · $where"
 }
@@ -222,7 +253,7 @@ internal fun showsRestrictedSettings(sdkInt: Int, shown: ServiceShown): Boolean 
 
 internal fun turnOnTitle(restrictedShown: Boolean): String = (if (restrictedShown) "2. " else "") + "Turn on Budgie"
 
-/** The accessibility step's "Turn on Budgie" subtitle (§6.5). */
+/** The accessibility step's "Turn on Budgie" subtitle; "on but not running" gets its own advice. */
 internal fun assistantServiceSubtitle(shown: ServiceShown): String = when (shown) {
     ServiceShown.ON -> "On"
     ServiceShown.STARTING -> "Starting…"

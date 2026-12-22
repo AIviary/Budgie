@@ -2,11 +2,14 @@ package io.github.oorgalorg.budgie
 
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
@@ -31,38 +34,22 @@ import io.github.oorgalorg.budgie.Prefs.translationLanguages
  * setup assistant (docs/specs/07-main-screen-and-setup.md).
  */
 class MainActivity :
-    SettingsScreen() {
+    StatusScreen() {
 
     override val showsBackArrow: Boolean get() = false
 
-    private val service = ServiceWatch(this)
-    private val mic = MicPermissionAsker(this) { code -> requestMicrophone(code) }
-
-    /** Archives whose delete is running: their rows ignore taps meanwhile. */
-    private val deleting = HashSet<String>()
-    private val modelRows = ModelRowBinder(
-        this, RowStyle.LIST, isDeleting = { it.archive in deleting }, confirmDelete = { confirmDelete(it) },
+    override val modelRows = ModelRowBinder(
+        this, RowStyle.LIST, isDeleting = { it.archive in Deletes.running }, confirmDelete = { confirmDelete(it) },
     )
 
-    /** What a refresh reads once and every row then shows. */
-    private class Facts(
-        val micGranted: Boolean,
-        val service: AccessibilityState,
-        val shown: ServiceShown,
-        val useLocal: Boolean,
-        val cleanupMode: String,
-        val transcription: CloudTarget,
-        val cleanup: CloudTarget,
-        val installed: List<String>,
-        val downloading: Boolean,
-    ) {
-        val cleanupAlways: Boolean get() = cleanupMode == Prefs.CLEANUP_ALWAYS
-    }
+    /** What the last refresh read; every row shows it. */
+    private lateinit var reading: SetupReading
 
-    private lateinit var facts: Facts
-
-    /** The list onResume made for its model check, handed to the refresh right after it. */
-    private var installedOnResume: List<String>? = null
+    /**
+     * The models listed by the build or by onResume, for the refresh that follows: listed once
+     * per creation and once per resume, not once per reader.
+     */
+    private var installedNow: List<String>? = null
 
     // The targets a next step scrolls to.
     private lateinit var modelsHeading: View
@@ -73,9 +60,10 @@ class MainActivity :
     private val versionName: String by lazy { installedVersion() }
 
     override fun buildScreen(savedInstanceState: Bundle?) {
-        mic.restore(savedInstanceState)
+        val installed = LocalTranscriber.availableModels(this)
+        installedNow = installed
         // Read before the page is built, so the card opens with its real text, not a placeholder.
-        facts = readFacts(LocalTranscriber.availableModels(this))
+        reading = readSetup(installed)
         setScreen("Budgie") {
             addView(statusCardView())
             addView(nextStepsView())
@@ -86,33 +74,24 @@ class MainActivity :
         }
         // On every creation, a rotation too: a prune cut short would leave paused rows unshown.
         modelRows.pruneThenRefresh()
-        followEntry(
-            when {
-                savedInstanceState != null -> EntryKind.RECREATED
-                intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0 -> EntryKind.FROM_HISTORY
-                else -> EntryKind.FRESH
-            },
-        )
+        val kind = entryKind(savedInstanceState != null, intent.flags, intent.action)
+        // A recreated screen looks at nothing, not even the reading.
+        if (kind != EntryKind.RECREATED) followEntry(kind, reading)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        followEntry(EntryKind.NEW_INTENT)
+        // Paused since the last refresh: what it read may be stale.
+        followEntry(EntryKind.NEW_INTENT, readSetup(LocalTranscriber.availableModels(this)))
     }
 
     /** Runs [entryActions] for this entry: the assistant, the update notice's disclosure, or the microphone. */
-    private fun followEntry(kind: EntryKind) {
+    private fun followEntry(kind: EntryKind, now: SetupReading) {
         val noticeTapped = intent.getBooleanExtra(UpdateNotice.EXTRA_OPEN_DISCLOSURE, false)
-        val now = readFacts(LocalTranscriber.availableModels(this))
-        val setup = SetupFacts(
-            micGranted = now.micGranted, service = now.service, useLocal = now.useLocal,
-            hasLocalModel = now.installed.isNotEmpty(), modelDownloading = now.downloading,
-            transcriptionConfigured = now.transcription.isConfigured,
-        )
-        val actions = entryActions(kind, prefs()[Prefs.SETUP_DONE], setup, noticeTapped)
-        // Handled once; a recreated screen looks at nothing.
-        if (kind != EntryKind.RECREATED) intent.removeExtra(UpdateNotice.EXTRA_OPEN_DISCLOSURE)
+        val actions = entryActions(kind, prefs()[Prefs.SETUP_DONE], now.facts(), noticeTapped)
+        // Handled once.
+        intent.removeExtra(UpdateNotice.EXTRA_OPEN_DISCLOSURE)
         for (action in actions) {
             when (action) {
                 EntryAction.MarkSetupDone -> prefs().edit { put(Prefs.SETUP_DONE, true) }
@@ -128,79 +107,31 @@ class MainActivity :
     // --- Lifecycle ---
 
     override fun onResume() {
-        val installed = LocalTranscriber.availableModels(this)
+        val installed = installedNow ?: LocalTranscriber.availableModels(this)
         ensureModelSelected(installed)
-        installedOnResume = installed
-        modelRows.resume()
-        service.attach()
-        // The base class refreshes.
+        installedNow = installed
+        Deletes.onEnded = deleteEnded
+        // The base class attaches the rows and the service, then refreshes.
         super.onResume()
     }
 
     override fun onPause() {
-        modelRows.pause()
-        service.detach()
+        if (Deletes.onEnded === deleteEnded) Deletes.onEnded = null
         super.onPause()
-    }
-
-    override fun onSaveInstanceState(state: Bundle) {
-        super.onSaveInstanceState(state)
-        mic.save(state)
     }
 
     override fun reopenDialog(tag: String, args: Bundle) {
         if (tag == DialogTags.DISCLOSURE) openDisclosure() else super.reopenDialog(tag, args)
     }
 
-    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (mic.onResult(requestCode, grantResults)) refresh()
-    }
-
     /** Reads the state once, then every row shows it. */
     override fun refresh() {
-        facts = readFacts(installedOnResume ?: LocalTranscriber.availableModels(this))
-        installedOnResume = null
+        reading = readSetup(installedNow ?: LocalTranscriber.availableModels(this))
+        installedNow = null
         super.refresh()
     }
 
-    private fun readFacts(installed: List<String>): Facts {
-        val state = service.state()
-        val prefs = prefs()
-        return Facts(
-            micGranted = mic.granted,
-            service = state,
-            shown = service.shown(state),
-            useLocal = prefs[Prefs.USE_LOCAL],
-            cleanupMode = prefs.cleanupMode(),
-            transcription = prefs.transcriptionTarget(),
-            cleanup = prefs.postProcessingTarget(),
-            installed = installed,
-            downloading = ModelDownloader.activeDownloads().isNotEmpty(),
-        )
-    }
-
     // --- Status card and next steps ---
-
-    private fun currentCard(): StatusCard {
-        val now = facts
-        val missing = missingSetup(
-            now.micGranted, now.service, now.useLocal, now.installed.isNotEmpty(),
-            now.transcription, now.cleanupAlways, now.cleanup,
-        )
-        return statusCard(missing, now.shown)
-    }
-
-    private fun currentNextSteps(): List<NextStep> {
-        val now = facts
-        return nextSteps(
-            micGranted = now.micGranted, micBlocked = mic.memory.blocked, shown = now.shown, useLocal = now.useLocal,
-            hasLocalModel = now.installed.isNotEmpty(), modelDownloading = now.downloading,
-            transcription = now.transcription, cleanupAlways = now.cleanupAlways, cleanup = now.cleanup,
-            vendorLabel = KeepRunningScreens.current().label,
-        )
-    }
 
     /**
      * The badge and two lines, in theme colors by tone. One accessibility node ("title. line") and a
@@ -259,8 +190,8 @@ class MainActivity :
             // An equal description announces nothing, so a refresh without a change stays quiet.
             card.contentDescription = "${status.title}. ${status.line}"
         }
-        fill(currentCard())
-        onRefresh { fill(currentCard()) }
+        fill(reading.card())
+        onRefresh { fill(reading.card()) }
         return card
     }
 
@@ -278,11 +209,11 @@ class MainActivity :
             listed = steps
             rows.removeAllViews()
             for (step in steps) {
-                rows.addView(settingsRow(step.title, step.subtitle, icon = nextStepIcon(step.kind)) { follow(step.target) })
+                rows.addView(pressable(settingsRow(step.title, step.subtitle, icon = nextStepIcon(step.kind)) { follow(step.target) }))
             }
         }
-        show(currentNextSteps())
-        onRefresh { show(currentNextSteps()) }
+        show(nextStepsFor(reading))
+        onRefresh { show(nextStepsFor(reading)) }
         return section
     }
 
@@ -309,9 +240,9 @@ class MainActivity :
 
     /**
      * Scrolls [target] to the top of the visible page and moves TalkBack's focus there. The title
-     * collapses first, as for a focused field: expanded, it would push the target down again.
+     * collapses first, as for a focused field: expanded, it would push the target down again. The
+     * focus moves only on the user's own tap on a next step that says where it leads.
      */
-    // The focus moves only on the user's own tap on a next step that says where it leads.
     @SuppressLint("AccessibilityFocus")
     private fun bringToTop(target: View) {
         val scroll = generateSequence(target.parent) { it.parent }.filterIsInstance<NestedScrollView>().firstOrNull() ?: return
@@ -347,7 +278,7 @@ class MainActivity :
         cloudOnly.addView(modelRow(CloudTask.TRANSCRIPTION, "Transcription model"))
         page.addView(cloudOnly)
 
-        val vocabulary = navRow("Vocabulary", "", VocabularyActivity::class.java, R.drawable.ic_sym_spellcheck)
+        val vocabulary = pressable(navRow("Vocabulary", "", VocabularyActivity::class.java, R.drawable.ic_sym_spellcheck))
         val words = vocabulary.subtitle()
         onRefresh {
             words.text = when (val count = Vocabulary.parse(prefs()[Prefs.VOCABULARY]).entries.size) {
@@ -362,13 +293,13 @@ class MainActivity :
         val localOnly = vertical(0)
         modelsHeading = sectionHeader("Local models")
         localOnly.addView(modelsHeading)
-        for (model in MODEL_CATALOG) localOnly.addView(modelRowView(modelRows, model, RowStyle.LIST))
+        for (model in MODEL_CATALOG) localOnly.addView(modelRowView(modelRows, model))
         localOnly.addView(note("Parakeet 110M and Moonshine understand English only."))
         page.addView(localOnly)
 
         onRefresh {
-            cloudOnly.isVisible = !facts.useLocal
-            localOnly.isVisible = facts.useLocal
+            cloudOnly.isVisible = !reading.useLocal
+            localOnly.isVisible = reading.useLocal
         }
     }
 
@@ -383,12 +314,12 @@ class MainActivity :
         ))
         val modeNote = note("")
         onRefresh {
-            val explained = "A language model fixes punctuation, grammar and recognition errors. ${Prefs.cleanupHint(facts.cleanupMode)}"
+            val explained = "A language model fixes punctuation, grammar and recognition errors. ${Prefs.cleanupHint(reading.cleanupMode)}"
             modeNote.text = explained
         }
         page.addView(modeNote)
 
-        val translation = navRow("Translation", "", TranslationSettingsActivity::class.java, R.drawable.ic_sym_translate)
+        val translation = pressable(navRow("Translation", "", TranslationSettingsActivity::class.java, R.drawable.ic_sym_translate))
         val languages = translation.subtitle()
         page.addView(translation)
 
@@ -398,16 +329,16 @@ class MainActivity :
         aiRows.addView(cleanupProvider)
         aiRows.addView(modelRow(CloudTask.POST_PROCESSING, "Cleanup and translation model"))
         aiRows.addView(geminiThinkingRow())
-        val prompt = navRow("Cleanup prompt", "", CleanupPromptsActivity::class.java, R.drawable.ic_sym_edit_note)
+        val prompt = pressable(navRow("Cleanup prompt", "", CleanupPromptsActivity::class.java, R.drawable.ic_sym_edit_note))
         val promptName = prompt.subtitle()
         aiRows.addView(prompt)
         page.addView(aiRows)
 
         onRefresh {
             val picked = prefs().translationLanguages()
-            languages.text = Translation.mainSubtitle(picked, prefs()[Prefs.LANGUAGE], facts.cleanup.isConfigured)
+            languages.text = Translation.mainSubtitle(picked, prefs()[Prefs.LANGUAGE], reading.cleanup.isConfigured)
             languages.isVisible = languages.text.isNotEmpty()
-            aiRows.isVisible = facts.cleanupMode != Prefs.CLEANUP_NEVER || picked.isNotEmpty()
+            aiRows.isVisible = reading.cleanupMode != Prefs.CLEANUP_NEVER || picked.isNotEmpty()
             promptName.text = CleanupPrompts.load(prefs()).selectedName()
             promptName.isVisible = true
         }
@@ -415,45 +346,49 @@ class MainActivity :
 
     private fun phoneSection(page: LinearLayout) {
         page.addView(sectionHeader("Phone settings"))
-        val microphone = settingsRow("Microphone", "", icon = R.drawable.ic_sym_mic) { mic.tap() }
+        val microphone = pressable(settingsRow("Microphone", "", icon = R.drawable.ic_sym_mic) { mic.tap() })
         val micState = microphone.subtitle()
         page.addView(microphone)
-        val accessibility = settingsRow("Accessibility service", "", icon = R.drawable.ic_sym_accessibility_new) { openDisclosure() }
+        val accessibility = pressable(settingsRow("Accessibility service", "", icon = R.drawable.ic_sym_accessibility_new) { openDisclosure() })
         val serviceState = accessibility.subtitle()
         page.addView(accessibility)
         onRefresh {
-            micState.text = micRowSubtitle(facts.micGranted, mic.memory.blocked)
+            micState.text = micRowSubtitle(reading.micGranted, mic.memory.blocked)
             micState.isVisible = true
-            serviceState.text = serviceRowSubtitle(facts.shown)
+            serviceState.text = serviceRowSubtitle(reading.shown)
             serviceState.isVisible = true
         }
         val vendor = KeepRunningScreens.current().label
-        page.addView(navRow(
+        page.addView(pressable(navRow(
             "Keep running", "Background and battery settings for $vendor", KeepRunningActivity::class.java, R.drawable.ic_sym_battery_full,
-        ))
+        )))
     }
 
     private fun moreSection(page: LinearLayout) {
         page.addView(sectionHeader("More settings"))
-        page.addView(navRow("Setup assistant", "Walk through the setup again", SetupWizardActivity::class.java, R.drawable.ic_sym_rocket_launch))
-        page.addView(navRow(
-            "API keys", "OpenAI, OpenRouter, Anthropic, Gemini and custom server", ApiKeysActivity::class.java, R.drawable.ic_sym_key,
-        ))
-        page.addView(navRow(
-            "Button & insertion", "When the button shows, vibration, edge glow, screen on and off",
-            ButtonSettingsActivity::class.java, R.drawable.ic_sym_touch_app,
-        ))
-        page.addView(navRow(
-            "Advanced", "CPU threads, memory, silence trimming, microphone", AdvancedSettingsActivity::class.java, R.drawable.ic_sym_tune,
-        ))
-        page.addView(settingsRow("About", "Budgie $versionName · based on evilknivel/phone-whisper", icon = R.drawable.ic_sym_info) {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, REPO_URL.toUri()))
-            } catch (_: ActivityNotFoundException) {
-                toast("No browser installed")
-            }
-        })
+        val links = listOf(
+            navRow("Setup assistant", "Walk through the setup again", SetupWizardActivity::class.java, R.drawable.ic_sym_rocket_launch),
+            navRow("API keys", "OpenAI, OpenRouter, Anthropic, Gemini and custom server", ApiKeysActivity::class.java, R.drawable.ic_sym_key),
+            navRow(
+                "Button & insertion", "When the button shows, vibration, edge glow, screen on and off",
+                ButtonSettingsActivity::class.java, R.drawable.ic_sym_touch_app,
+            ),
+            navRow("Advanced", "CPU threads, memory, silence trimming, microphone", AdvancedSettingsActivity::class.java, R.drawable.ic_sym_tune),
+            settingsRow("About", "Budgie $versionName · based on evilknivel/phone-whisper", icon = R.drawable.ic_sym_info) { openRepo() },
+        )
+        for (row in links) page.addView(pressable(row))
     }
+
+    private fun openRepo() {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, REPO_URL.toUri()))
+        } catch (_: ActivityNotFoundException) {
+            toast("No browser installed")
+        }
+    }
+
+    /** Rows that open or do something read to TalkBack as buttons. */
+    private fun pressable(row: LinearLayout): LinearLayout = row.also { reportAsButton(it) }
 
     private fun installedVersion(): String {
         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -487,44 +422,66 @@ class MainActivity :
     }
 
     /**
-     * Deletes off the main thread. Back on it, the selection moves off a deleted model even when
-     * this screen has closed meanwhile: the service must not keep a deleted model selected.
+     * Deletes off the main thread, where the checks that read the disk run too. Back on it, the
+     * selection moves off a deleted model even when no main screen is open any more: the service
+     * must not keep a deleted model selected.
      */
     private fun deleteModel(model: Model) {
-        if (!deleting.add(model.archive)) return
+        if (!Deletes.running.add(model.archive)) return
         refresh()
         val app = applicationContext
         Thread({
-            val removed = try {
-                ModelDownloader.delete(app, model)
+            val outcome = try {
+                val removed = ModelDownloader.delete(app, model)
+                DeleteOutcome(removed, ModelDownloader.isInstalled(app, model), LocalTranscriber.availableModels(app))
             } catch (t: Throwable) {
                 // Uncaught on this thread it would end the process.
                 Log.w(TAG, "Deleting ${model.archive} failed", t)
-                false
+                null
             }
-            runOnUiThread { afterDelete(model, removed) }
+            Deletes.main.post { Deletes.ended(app, model, outcome) }
         }, "Budgie:delete").start()
     }
 
-    private fun afterDelete(model: Model, removed: Boolean) {
-        deleting.remove(model.archive)
-        val app = applicationContext
-        val prefs = Prefs.of(app)
-        if (prefs[Prefs.MODEL_NAME] == model.archive && !ModelDownloader.isInstalled(app, model)) {
-            val next = modelToSelect("", LocalTranscriber.availableModels(app), ModelDownloader.activeDownloads().keys, catalogArchives())
-            // One edit, so the service reacts once.
-            prefs.edit { if (next == null) remove(Prefs.MODEL_NAME) else put(Prefs.MODEL_NAME, next) }
-        }
-        if (isDestroyed) return
+    /** The resumed screen's hand-off for [Deletes.ended]. */
+    private val deleteEnded: (Model, Boolean) -> Unit = { model, removed ->
         if (!removed) toast("Couldn't delete ${model.name}")
         refresh()
     }
 
-    private fun catalogArchives(): List<String> = MODEL_CATALOG.map { it.archive }
+    /** [stillInstalled] and [installed] are read on the delete thread. */
+    private class DeleteOutcome(val removed: Boolean, val stillInstalled: Boolean, val installed: List<String>)
+
+    /**
+     * Deletes outlive the screen that started them (a rotation, a closed screen): the set of
+     * running ones is process-wide, so a new screen keeps their rows' taps off, and whichever
+     * screen is resumed when one ends refreshes. Main thread only.
+     */
+    private object Deletes {
+        val running = HashSet<String>()
+        val main = Handler(Looper.getMainLooper())
+
+        /** Set by the resumed main screen, cleared when it pauses. */
+        var onEnded: ((Model, Boolean) -> Unit)? = null
+
+        fun ended(app: Context, model: Model, outcome: DeleteOutcome?) {
+            running.remove(model.archive)
+            val prefs = Prefs.of(app)
+            // A failed delete leaves the model installed, and selected.
+            if (outcome != null && !outcome.stillInstalled && prefs[Prefs.MODEL_NAME] == model.archive) {
+                val next = modelToSelect("", outcome.installed, ModelDownloader.activeDownloads().keys, catalogArchives())
+                // One edit, so the service reacts once.
+                prefs.edit { if (next == null) remove(Prefs.MODEL_NAME) else put(Prefs.MODEL_NAME, next) }
+            }
+            onEnded?.invoke(model, outcome?.removed == true)
+        }
+    }
 
     private companion object Texts {
         const val TAG = "Budgie"
         const val REPO_URL = "https://github.com/Oorgalorg/Budgie"
+        fun catalogArchives(): List<String> = MODEL_CATALOG.map { it.archive }
+
         const val LANGUAGE_NOTE = "The language you speak. Used by Whisper and cloud transcription, and as the source when translating. Set it if short dictations come out in the wrong language. Parakeet always detects the language itself."
     }
 }

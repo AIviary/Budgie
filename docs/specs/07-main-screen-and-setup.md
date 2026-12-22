@@ -20,6 +20,9 @@ The two screens a user meets first: the main settings screen (`MainActivity`) an
    - **`MainStatus.kt`**: the status card, the next steps, the row subtitles, the model pick rule.
    - **`MicPermission.kt`**: the microphone denial logic (§6.8), plus a small Android-facing helper both screens use.
 4. **One model row view** for both screens, on top of PR 4's `modelRowState` and `ModelRowBinder`: `modelRowView(model, style, recommended)`, added to `SettingsScreen` as one protected method (PR 6's file; this is the only addition there).
+   (review round 1) As built: `internal fun modelRowView(rows: ModelRowBinder, model, recommended = false)`. It is `internal` because `ModelRowBinder` is internal, and it reads the style from the binder (`ModelRowBinder.style`, now readable: PR 4's one-line change). `SettingsScreen` also gains `reportAsButton(row)`, which gives a row the button role for TalkBack (`modelRowView` uses it while the radio is hidden).
+   (review round 1) Shared by both screens: `StatusScreen` (`StatusScreen.kt`, between `SettingsScreen` and the two activities) holds the `ServiceWatch`, the `MicPermissionAsker`, the model rows' resume and pause, the permission results, the microphone's saved state, and `readSetup`/`nextStepsFor`, the one reading of the setup state both screens turn into next steps. `ServiceWatch` (`ServiceWatch.kt`) reads the service state, posts the grace refresh (only while the screen is resumed) and sets and clears `onRunningChanged`.
+   (review round 1) Outside PR 7's files: `DownloadService`'s notification intent (see "The entry rules").
 5. **Tests.** `SetupWizardStepTest` (Budgie's) is replaced by `SetupFlowTest`, since the steps change. New: `MainStatusTest`, `MicPermissionTest`. `SetupStatusTest` (PR 2's) and `UpdateNoticeTest` stay as they are.
 
 The PR is done when the script reports zero for `MainActivity.kt`, `SetupWizardActivity.kt` and the new files.
@@ -59,6 +62,7 @@ What the user sees stays as today, except where the fixes and the chosen redesig
 - **`FROM_HISTORY`**: `onCreate` without saved state, with `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`. A relaunch from recents still carries the old intent's extras (`removeExtra` changes only one process's copy), so the update notice's extra is ignored here.
 - **`RECREATED`**: `onCreate` with saved state (rotation, dark mode, process restore).
 - **`NEW_INTENT`**: `onNewIntent`. `MainActivity` is `singleTop`, and the tile and the update notice start it with `NEW_TASK | CLEAR_TOP`. `CLEAR_TOP` finishes any screen above it, the assistant included.
+- (review round 1) **The download notification** starts `MainActivity` with `NEW_TASK | CLEAR_TOP | SINGLE_TOP` and its own action, `DownloadService.ACTION_OPEN_FROM_DOWNLOAD` (before, it had neither, so a tap during the first run stacked a new main screen that opened a second assistant). A tap that creates the screen counts as `NEW_INTENT` too: it returns to an app in use, so a first run resumes at `resumeSetupStep` instead of the welcome page, and no microphone prompt comes with it. `entryKind(hasSavedState, flags, action)` (pure) decides: saved state → `RECREATED`; `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY` → `FROM_HISTORY` (checked before the action, which a relaunch from recents repeats); the notification's action → `NEW_INTENT`; else `FRESH`. A `RECREATED` entry reads nothing at all.
 
 "Configured" (`isConfigured(facts)`) means: the accessibility service is not `OFF` (switched on is enough: the service may connect a moment after the screen starts), and in local mode an installed model exists, in cloud mode the transcription target is configured. This is today's rule. (tests prep) The microphone is not part of it, and a model that is still downloading doesn't count as installed.
 
@@ -172,13 +176,13 @@ Colors come from the theme only: `READY` the primary container and primary badge
 - `micRowSubtitle(granted, blocked)`: "Allowed"; "Tap to allow"; blocked: "Blocked: tap to allow it in app info".
 - `serviceRowSubtitle(shown)`: `ON` "On"; `STARTING` "Starting…"; `NOT_RUNNING` "On, but not running. Turn it off and on again, then check \"Keep running\" so it doesn't happen again."; `OFF` "Tap to turn on in settings".
 
-**Refresh.** `refresh()` (on resume, after every change, and from `onRunningChanged`) reads the microphone permission, the service state, the mode, the cleanup mode, both cloud targets and the installed models once, then sets the card, the next steps, the subtitles and which containers show, then runs the row refreshers. The installed models are listed once per resume (`onResume` lists them for `ensureModelSelected` and hands that list to the refresh that follows); later refreshes list them again (PR 4's scan is cached).
+**Refresh.** `refresh()` (on resume, after every change, and from `onRunningChanged`) reads the microphone permission, the service state, the mode, the cleanup mode, both cloud targets and the installed models once, then sets the card, the next steps, the subtitles and which containers show, then runs the row refreshers. The installed models are listed once per resume (`onResume` lists them for `ensureModelSelected` and hands that list to the refresh that follows); later refreshes list them again (PR 4's scan is cached). (review round 1) The build lists them once too, and that list serves the card at build, the entry rules and the first resume; a `NEW_INTENT` lists them again, since the screen was paused.
 
 **Resume and pause.** `onResume`: list the installed models, run `ensureModelSelected`, attach the model rows' binder, set `WhisperAccessibilityService.onRunningChanged` to `refresh`, then the base refresh. `onPause`: detach the binder, clear `onRunningChanged`, remove the grace refresh.
 
 ### The model row (both screens)
 
-`modelRowView(model, style, recommended = false)` builds one row and hands its parts to PR 4's `ModelRowBinder`, which keeps it up to date and handles taps:
+`modelRowView(model, style, recommended = false)` builds one row and hands its parts to PR 4's `ModelRowBinder`, which keeps it up to date and handles taps ((review round 1) as built: `modelRowView(rows, model, recommended = false)`, the style read from the binder):
 - A `settingsRow` titled with the model's name, plus " (recommended)" when `recommended` (the assistant passes `recommendedModelName(Locale.getDefault().language)`).
 - The subtitle (the binder sets it; a failure in the theme's error color).
 - A progress bar under the text column: 4 dp tall, 8 dp above, hidden until a download runs.
@@ -187,9 +191,9 @@ Colors come from the theme only: `READY` the primary container and primary badge
 - A delete of an installed model goes to `confirmDelete`; PR 4's binder discards a paused partial itself.
 
 `confirmDelete(model)` (untagged dialog): "Delete `<name>`?", "Frees about `<sizeMb>` MB. You can download it again later.", "Delete" and "Cancel". **Delete** (`deleteModel`):
-- The archive joins `deleting` (the binder's `deleting` input: the row ignores taps meanwhile); a second delete of the same model does nothing.
-- `ModelDownloader.delete` runs on a worker thread (PR 4 makes it a rename, then a delete outside the lock).
-- Back on the main thread: the archive leaves `deleting`. If the deleted model was the selected one, `model_name` is set to `modelToSelect("", installed now, …)` or removed when there is none, **in one edit** (the service reacts once). This happens even if the screen was closed meanwhile: the service must not keep a deleted model selected. Then, only if the screen still exists: "Couldn't delete `<name>`" when it failed, and a refresh.
+- The archive joins `deleting` (the binder's `deleting` input: the row ignores taps meanwhile); a second delete of the same model does nothing. (review round 1) `deleting` is process-wide (`MainActivity.Deletes`), so a screen recreated during a delete keeps the row's taps off too, and whichever main screen is resumed when the delete ends refreshes.
+- `ModelDownloader.delete` runs on a worker thread (PR 4 makes it a rename, then a delete outside the lock). (review round 1) The same thread then checks whether the model is still installed and lists the installed models, so the main thread reads no disk.
+- Back on the main thread: the archive leaves `deleting`. If the deleted model was the selected one (and, (review round 1), the delete thread found it no longer installed: a failed delete keeps the selection), `model_name` is set to `modelToSelect("", installed now, …)` or removed when there is none, **in one edit** (the service reacts once). This happens even if the screen was closed meanwhile: the service must not keep a deleted model selected. Then, only if the screen still exists: "Couldn't delete `<name>`" when it failed, and a refresh.
 
 **`ensureModelSelected`** (on resume, and through `modelToSelect` after a delete). `modelToSelect(selected, installed, downloading, catalogOrder)` (pure) returns the archive to select, or null to leave the selection as it is:
 - the selected model is installed: null;
@@ -303,7 +307,7 @@ Body text is `BodyLarge` in `colorOnSurface`, padding 32/8 dp, line spacing 1.15
 - **Address field** (custom provider only): `textField("Server address", placeholder = "https://api.groq.com/openai/v1")`, URI keyboard, one line. Its text: the saved-state address after a recreate, else the custom draft, else the stored `custom_base_url`.
 - **Key field:** a password field (masked, default typeface instead of monospace), no personalized learning, not offered to autofill, one line, **never prefilled from prefs**. Its label (PR 2's): "Key saved: paste a new one to replace it" when a key is stored; "Pick a provider" with no provider; "API key (optional)" for Custom; else "`<label>` API key". Its text: the draft for this provider, caret at the end.
 - Both fields: full width with 16 dp side margins and 12 dp above.
-- **`KeyDrafts`** keeps typed keys and the typed address **in memory only, per provider**, for as long as the assistant lives:
+- **`KeyDrafts`** keeps typed keys and the typed address **in memory only, per provider**, for as long as the assistant lives ((review round 1) when a page is left or rebuilt, `KeyDrafts.leavePage(provider, key, address, stored)` decides: if a save stored the fields since the page was built, their drafts are cleared, else captured. Before, the stored key was captured again on Next, so after Back it was joined to the next paste, and as a "typed" key it skipped the custom key question for a new address. When the page stays after a save that stored something (`INCOMPLETE`), it is rebuilt in place, so the key field is empty under "Key saved…"):
   - captured when the page is left or rebuilt (a step change, Back, a provider or mode pick): the key field's text for the provider the page showed, and the address field's text for Custom; a field that isn't on the page leaves its draft as it is (so switching cleanup to Never and back keeps a typed key);
   - a provider pick doesn't move a typed key to the new provider: each provider shows its own draft, and switching back shows the earlier one;
   - **new (§6.7):** Back from a key step keeps the draft, so going forward again shows it;
@@ -326,6 +330,18 @@ Body text is `BodyLarge` in `colorOnSurface`, padding 32/8 dp, line spacing 1.15
   - Always: proceed only on `SAVED`; otherwise stay (`saveCloud` said why).
   - Hold (and an unknown mode): `SAVED` proceed; `REFUSED` stay (what was typed wasn't saved); `INCOMPLETE` proceed with the toast "No `<missing>` yet: held dictations are not cleaned up until you add it under API keys" (`saveCloud` runs quiet here: a hold without a key just inserts the raw text).
   - (tests prep) "Unknown" covers any other string, "" included. With Never, `cleanupNext` proceeds whatever `saved` holds.
+
+### Downloads that end (review round 1)
+
+PR 4's binder refreshes the whole screen only when a download is done. Both screens also refresh when one fails or is cancelled (the row's cancel button ends with `Cancelled`), so "Wait for the model download" under Next steps and in the last page's to-do list goes away then too. `StatusScreen` listens to `ModelDownloader` for this while resumed.
+
+### Visual details as built (review round 1)
+
+- The status card: 16 dp padding and side margins, 8 dp above and below, corner radius 24 dp; a 48 dp badge (`ic_budgie` in a rounded square of the tone's strong color, the glyph in its "on" color); title in TitleMedium, line in BodyMedium, both in the container's "on" color. Container colors by tone: primary container (Ready), error container (Setup needed, Not running), secondary container (Starting).
+- Icons: next steps use mic, accessibility, battery, download, cloud and sparkle; Vocabulary spellcheck, Translation translate, Cleanup prompt edit note, About info, Setup assistant rocket, API keys key, Button & insertion touch, Advanced tune; the assistant's Skip setup tune, restricted settings lock. Model rows: download/cancel (filled tonal icon button) and delete (plain icon button).
+- The Translation row's subtitle is hidden while `Translation.mainSubtitle` returns "".
+- The assistant's bottom bar: `colorSurfaceContainer` background, 16 dp sides, 8 dp above, 12 dp below; Back is a borderless text button, Next a filled button at the end.
+- Rows that open or do something (next steps, Microphone, Accessibility service, the `navRow`s and About on the main screen; Skip setup, Allow microphone, the restricted-settings and Turn on rows, and the last page's two rows in the assistant) read to TalkBack as buttons (`reportAsButton`).
 
 ### Threads
 
@@ -579,6 +595,10 @@ For the pull request's test APK (app ID `.test`, installs next to the release ap
 12. **TalkBack:** each option and model row is one stop and says "radio button, checked/not checked"; icon buttons read their names; each new assistant page is announced by its title; the card is read as one item and announced when it changes after returning from the accessibility settings; "Next steps" is a heading.
 13. **Rerun from the main screen** with everything set up: six pages, nothing changes unless picked; Finish returns to "Ready".
 14. **Delete the selected model** with another installed: the other is selected, one reload in the log; delete the last one: no model selected, the model is freed.
+15. (review round 1) **Saved keys aren't drafts:** Next on the cloud page, then Back: the key field is empty under "Key saved…". With Custom, change the address to another host and press Next: the key question appears.
+16. (review round 1) **Download notification during the first run:** start a download on the model page, go on, tap the download notification: one assistant, at the first unfinished step (not a second one on top, not the welcome page).
+17. (review round 1) **A download that ends badly:** cancel a running download from its row (or turn off the network until it fails): "Wait for the model download" leaves Next steps and the last page's to-do list.
+18. (review round 1) **Rotate during a delete:** the row ignores taps until the delete ends, then the screen refreshes by itself.
 
 ## Implementation notes
 
@@ -600,10 +620,10 @@ For the pull request's test APK (app ID `.test`, installs next to the release ap
 - `MainStatus.kt`: `shownService`, `statusCard`, `nextSteps`, `micRowSubtitle`, `serviceRowSubtitle`, `modelToSelect`. Written: the enums, `SERVICE_START_GRACE_MS`, `StatusCard`, `NextStep`.
 - `MicPermission.kt`: `micAnswer`, `micTap`, `micResult`. Written: `MicAnswer`, `MicMemory`, `MicTap`, `MicOutcome`. `MicPermissionAsker` is not declared at all: it has no signature here, so its shape is the implementer's.
 - `MainActivity.kt` and `SetupWizardActivity.kt`: a class with `buildScreen` as `TODO("PR 7")` (and, in the assistant, `EXTRA_STEP` in `companion object Extras`). Everything else in them is gone, including `showsBackArrow = false`, the lifecycle overrides, `onNewIntent`, `reopenDialog`, the model rows, `deleteModel`, `saveCloud`, the status card and the old pure step functions.
-- `SettingsScreen.modelRowView` is not declared: its parameters depend on how the implementer hands it the screen's `ModelRowBinder` (the binder takes the style when it is built). Add it as the one protected method in PR 6's file, as "Scope" says.
+- `SettingsScreen.modelRowView` is not declared: its parameters depend on how the implementer hands it the screen's `ModelRowBinder` (the binder takes the style when it is built). Add it as the one protected method in PR 6's file, as "Scope" says. (review round 1) As built it is `internal fun modelRowView(rows, model, recommended)`, next to `reportAsButton`; see "Scope".
 - `SetupWizardStepTest` is deleted; `SetupFlowTest` replaces it.
 
-**Callers.** None outside PR 7's files needed a change: `SettingsTileService`, `PackageReplacedReceiver` and `DownloadService` only name `MainActivity` (the service's settings chip is PR 5's stub), and the manifest is unchanged (`MainActivity` is already `singleTop`). Left for PR 7 to write fresh: the call to PR 5's `Translation.mainSubtitle(…)` (it lived in the old `MainActivity`, so the stub dropped it; PR 5's notes list it as done), `modelRows.pruneThenRefresh()` (see below), and the strings `R.string.back`, `R.string.i_agree` and `R.string.checking`, which only the old activities used and which are unused now. The card is filled when the screen is built, so `checking` may stay unused: delete it then, or Lint reports `UnusedResources`.
+**Callers.** ((review round 1): `DownloadService`'s notification intent changed after all, see "The entry rules".) None outside PR 7's files needed a change: `SettingsTileService`, `PackageReplacedReceiver` and `DownloadService` only name `MainActivity` (the service's settings chip is PR 5's stub), and the manifest is unchanged (`MainActivity` is already `singleTop`). Left for PR 7 to write fresh: the call to PR 5's `Translation.mainSubtitle(…)` (it lived in the old `MainActivity`, so the stub dropped it; PR 5's notes list it as done), `modelRows.pruneThenRefresh()` (see below), and the strings `R.string.back`, `R.string.i_agree` and `R.string.checking`, which only the old activities used and which are unused now. The card is filled when the screen is built, so `checking` may stay unused: delete it then, or Lint reports `UnusedResources`.
 
 **Decided (2026-12-22): prune on every creation.** Both screens call `modelRows.pruneThenRefresh()` each time they are created (`FRESH`, `FROM_HISTORY` and `RECREATED`), as PR 4's review round 2 made them; not on `NEW_INTENT`. "The entry" says so above.
 

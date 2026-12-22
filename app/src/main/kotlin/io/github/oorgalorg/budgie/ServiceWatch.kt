@@ -18,6 +18,9 @@ internal class ServiceWatch(private val screen: SettingsScreen) {
 
     private val hook: () -> Unit = { screen.refresh() }
 
+    /** Between [attach] and [detach]: only then is the grace refresh posted. */
+    private var attached = false
+
     /** The one refresh at the end of the grace, so "Starting…" turns into what is true then. */
     private val graceOver = Runnable { screen.refresh() }
 
@@ -28,23 +31,28 @@ internal class ServiceWatch(private val screen: SettingsScreen) {
         else -> AccessibilityState.OFF
     }
 
-    /** [state] as shown; while it reads as starting, a refresh is due when the grace ends. */
+    /**
+     * [state] as shown; while it reads as starting, a refresh is due when the grace ends. Not
+     * posted for a paused screen: it would refresh a screen nobody sees and hold it until then.
+     */
     fun shown(state: AccessibilityState): ServiceShown {
         val elapsed = SystemClock.elapsedRealtime() - resumedAt
         val shown = shownService(state, elapsed)
         main.removeCallbacks(graceOver)
-        if (shown == ServiceShown.STARTING) main.postDelayed(graceOver, SERVICE_START_GRACE_MS - elapsed)
+        if (attached && shown == ServiceShown.STARTING) main.postDelayed(graceOver, SERVICE_START_GRACE_MS - elapsed)
         return shown
     }
 
     /** From the screen's onResume, before its refresh. */
     fun attach() {
         resumedAt = SystemClock.elapsedRealtime()
+        attached = true
         WhisperAccessibilityService.onRunningChanged = hook
     }
 
     /** From the screen's onPause. Another screen's hand-off, set since, is left alone. */
     fun detach() {
+        attached = false
         main.removeCallbacks(graceOver)
         if (WhisperAccessibilityService.onRunningChanged === hook) WhisperAccessibilityService.onRunningChanged = null
     }

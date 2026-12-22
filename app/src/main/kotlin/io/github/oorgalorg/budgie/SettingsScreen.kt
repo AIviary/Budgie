@@ -19,6 +19,7 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ArrayAdapter
+import android.widget.Button
 import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.ImageView
@@ -748,11 +749,11 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
 
     /**
      * Builds [model]'s row and hands its parts to [rows], which keeps them current and takes their
-     * taps (docs/specs/07-main-screen-and-setup.md, "The model row"). [style] is the one [rows] was
-     * made with: only [RowStyle.LIST] has a delete button. While the radio shows, the row reads as a
-     * radio button with its state, in one stop; otherwise as a plain button.
+     * taps (docs/specs/07-main-screen-and-setup.md, "The model row"). Only the binder's
+     * [RowStyle.LIST] has a delete button. While the radio shows, the row reads as a radio button
+     * with its state, in one stop; otherwise as a plain button.
      */
-    internal fun modelRowView(rows: ModelRowBinder, model: Model, style: RowStyle, recommended: Boolean = false): LinearLayout {
+    internal fun modelRowView(rows: ModelRowBinder, model: Model, recommended: Boolean = false): LinearLayout {
         // Icon buttons keep a touch target of at least 48 dp.
         fun iconButton(styleAttr: Int) = MaterialButton(this, null, styleAttr).also {
             it.minWidth = dp(48)
@@ -765,7 +766,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         val action = iconButton(MR.attr.materialIconButtonFilledTonalStyle)
-        val delete = if (style != RowStyle.LIST) null else iconButton(MR.attr.materialIconButtonStyle).also {
+        val delete = if (rows.style != RowStyle.LIST) null else iconButton(MR.attr.materialIconButtonStyle).also {
             it.setIconResource(R.drawable.ic_sym_delete)
             it.iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
         }
@@ -791,6 +792,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             } else {
                 clearCheckable(row)
                 radio.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                reportAsButton(row)
             }
         }
         // A download's end can check another row without a refresh of the screen.
@@ -802,6 +804,21 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             reportCheck()
         }
         return row
+    }
+
+    /**
+     * TalkBack reads [row] as a button. For the rows of the main screen and the assistant that
+     * open or do something; [markCheckable] replaces it on a row that gains a check.
+     */
+    protected fun reportAsButton(row: View) {
+        if (row.accessibilityDelegate !== ButtonRole) row.accessibilityDelegate = ButtonRole
+    }
+
+    private object ButtonRole : View.AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.className = Button::class.java.name
+        }
     }
 
     // --- Keep running ---
