@@ -136,6 +136,8 @@ public object TranscriberClient {
     internal fun base64WavJson(head: String, pcm: ByteArray, tail: String): RequestBody {
         val headBytes = head.toByteArray()
         val tailBytes = tail.toByteArray()
+        // Built once, on the caller's thread: a size the header refuses fails here, not on OkHttp's.
+        val wavHeader = WavWriter.header(pcm.size)
         return object : RequestBody() {
             override fun contentType() = JSON_TYPE
             override fun contentLength() = headBytes.size + base64WavSize(pcm.size) + tailBytes.size
@@ -150,7 +152,7 @@ public object TranscriberClient {
                 // about 25 million calls into the connection for a 10-minute recording. Closing
                 // flushes the buffer, so the body still has exactly contentLength bytes.
                 Base64.getEncoder().wrap(BufferedOutputStream(keepOpen, BASE64_BUFFER_BYTES)).use { encoder ->
-                    encoder.write(WavWriter.header(pcm.size))
+                    encoder.write(wavHeader)
                     encoder.write(pcm)
                 }
                 sink.write(tailBytes)

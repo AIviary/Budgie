@@ -364,7 +364,7 @@ class MainActivity :
                 ButtonSettingsActivity::class.java, R.drawable.ic_sym_touch_app,
             ),
             navRow("Advanced", "CPU threads, memory, silence trimming, microphone", AdvancedSettingsActivity::class.java, R.drawable.ic_sym_tune),
-            settingsRow("About", "Budgie $versionName · based on evilknivel/phone-whisper", icon = R.drawable.ic_sym_info) { openRepo() },
+            settingsRow("About", "Budgie $versionName · started from Phone Whisper and evilknivel's fork", icon = R.drawable.ic_sym_info) { openRepo() },
         )
         for (row in links) page.addView(reportAsButton(row))
     }

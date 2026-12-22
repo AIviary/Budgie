@@ -1,8 +1,9 @@
 SHELL := /bin/bash
 
+# Local settings (git-ignored; see .env.example), read first so they reach every variable below,
+# JAVA_HOME and ANDROID_HOME included.
 -include .env
-PHONE_HOST ?= pixel-5
-SSH_PORT   ?= 8022
+
 APK        := app/build/outputs/apk/debug/app-debug.apk
 
 # The desktop (Linux x64) JNI build of sherpa-onnx v1.13.8, for make integration-test.
@@ -60,10 +61,22 @@ $(SHERPA_LINUX_JNI):
 	mv build/linux-jni.tmp/$(SHERPA_LINUX_NAME) build/$(SHERPA_LINUX_NAME)
 	rmdir build/linux-jni.tmp
 
+## Build, copy the APK to a phone running Termux (sshd) and open it there: Android then asks to
+## install it. Run termux-setup-storage on the phone once. PHONE_HOST has no default.
+SSH_PORT ?= 8022
+
+# Checked before anything is built.
+ifneq ($(filter install,$(MAKECMDGOALS)),)
+ifeq ($(strip $(PHONE_HOST)),)
+$(error Set PHONE_HOST in .env (see .env.example), or run make install PHONE_HOST=<host>)
+endif
+endif
+
 install: build
-	scp -P $(SSH_PORT) $(APK) $(PHONE_HOST):~/storage/downloads/budgie.apk
+	@# A relative remote path starts in the Termux home, where storage/ links to the shared storage.
+	scp -P $(SSH_PORT) $(APK) $(PHONE_HOST):storage/downloads/budgie.apk
 	ssh -p $(SSH_PORT) $(PHONE_HOST) "termux-open ~/storage/downloads/budgie.apk"
-	@echo "APK sent — approve install on phone"
+	@echo "Sent to $(PHONE_HOST): confirm the install on the phone."
 
 adb-install: build
 	$(ADB) install -r $(APK)

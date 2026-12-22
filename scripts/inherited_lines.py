@@ -21,12 +21,18 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Optional
 
 # Tips of the two projects: commits reachable from these are theirs.
-PHONE_WHISPER_TIPS = ["8356089", "e6518cd"]  # kafkasl/phone-whisper (code, then its LICENSE commit)
-EVILKNIVEL_TIP = "b3b2d7e"  # evilknivel/phone-whisper 1.3.0
+# Full hashes: a short one could become ambiguous as the history grows.
+PHONE_WHISPER_TIPS = [  # kafkasl/phone-whisper (code, then its LICENSE commit)
+    "8356089931a6f771facc18796c8912460589ec2b",
+    "e6518cda437ed2c266f36cf476db857fa2690d87",
+]
+EVILKNIVEL_TIP = "b3b2d7e360d92ce9880453c69bf5e9a3bbcafd36"  # evilknivel/phone-whisper 1.3.0
 
-DEFAULT_PATHS = ["app/src/main/kotlin", "app/src/test"]
+# The app code, the tests, and the one drawable the rewrite plan's goal names.
+DEFAULT_PATHS = ["app/src/main/kotlin", "app/src/test", "app/src/main/res/drawable/ic_retry.xml"]
 EXCLUDED = ["app/src/main/kotlin/com/k2fsa/"]  # vendored sherpa-onnx bindings
 ALLOWLIST = Path(__file__).with_name("inherited_allowlist.txt")
 
@@ -63,18 +69,19 @@ def load_allowlist() -> list[tuple[str, re.Pattern[str]]]:
 
 
 def files(paths: list[str]) -> list[str]:
-    out = git("ls-files", "--", *paths).splitlines()
+    # The files at HEAD, which is what blame reads: a file only staged so far isn't counted yet.
+    out = git("ls-tree", "-r", "--name-only", "HEAD", "--", *paths).splitlines()
     return [f for f in out if not any(f.startswith(x) for x in EXCLUDED) and Path(f).is_file()]
 
 
-def blame(path: str) -> list[tuple[str, str]]:
-    """(commit, line text) for every line of the file at HEAD."""
+def blame(path: str) -> Optional[list[tuple[str, str]]]:
+    """(commit, line text) for every line of the file at HEAD; None when `git blame` fails."""
     out = subprocess.run(
         ["git", "blame", "-w", "-M", "-C", "--line-porcelain", "HEAD", "--", path],
         capture_output=True, text=True, errors="replace",
     )
     if out.returncode != 0:
-        return []  # not committed yet, or binary
+        return None  # git failed
     lines, commit = [], ""
     for row in out.stdout.splitlines():
         if re.match(r"^[0-9a-f]{40} ", row):
@@ -95,10 +102,17 @@ def main() -> int:
     allow = load_allowlist()
     totals = collections.Counter()
     per_file = {}
+    unblamed = []
     for path in files(args.paths):
+        lines = blame(path)
+        if lines is None:
+            # --check must not pass a file it couldn't read (deep review).
+            unblamed.append(path)
+            print(f"git blame failed for {path}", file=sys.stderr)
+            continue
         found = []
         scope = "<top>"
-        for number, (commit, text) in enumerate(blame(path), start=1):
+        for number, (commit, text) in enumerate(lines, start=1):
             match = DECLARATION.match(text)
             if match:
                 scope = match.group(2)
@@ -127,7 +141,9 @@ def main() -> int:
         f"(phone-whisper {totals['phone-whisper']}, evilknivel {totals['evilknivel']}; "
         f"{totals['allowed']} kept on purpose)"
     )
-    return 1 if args.check and left else 0
+    if unblamed:
+        print(f"Not checked, since git blame failed: {', '.join(unblamed)}", file=sys.stderr)
+    return 1 if args.check and (left or unblamed) else 0
 
 
 if __name__ == "__main__":
