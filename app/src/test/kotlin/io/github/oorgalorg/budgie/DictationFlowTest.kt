@@ -1,0 +1,275 @@
+package io.github.oorgalorg.budgie
+
+import io.github.oorgalorg.budgie.TranscriptSource.KEPT_TEXT
+import io.github.oorgalorg.budgie.TranscriptSource.RECOGNIZED
+import io.github.oorgalorg.budgie.TranscriptSource.WHISPER_TRANSLATION
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+// docs/specs/09-service-and-final-check.md, "Transcribing", "After the transcript" and
+// "Failures, endings and their messages".
+class DictationFlowTest {
+    private val vocabulary = Vocabulary.parse("Claude Code = cloud code\nClaude = cloud")
+
+    private fun step(
+        raw: String?,
+        source: TranscriptSource = RECOGNIZED,
+        translateTo: String? = null,
+        cleanUp: Boolean = false,
+        aiConfigured: Boolean = false,
+    ) = DictationFlow.afterTranscript(raw, source, translateTo, cleanUp, aiConfigured, vocabulary)
+
+    // --- afterTranscript ---
+
+    @Test fun `nothing recognized finishes with no speech`() {
+        for (raw in listOf(null, "", "  ", "\n\t")) {
+            for (source in TranscriptSource.entries) {
+                assertEquals("'$raw' from $source", TextStep.Finish("No speech detected"),
+                    step(raw, source, translateTo = "de", cleanUp = true, aiConfigured = true))
+            }
+        }
+    }
+
+    @Test fun `the vocabulary fixes a recognized transcript only`() {
+        assertEquals(TextStep.Insert("ask Claude Code"), step("ask cloud code", RECOGNIZED))
+        assertEquals(TextStep.Insert("ask cloud code"), step("ask cloud code", WHISPER_TRANSLATION))
+        assertEquals(TextStep.Insert("ask cloud code"), step("ask cloud code", KEPT_TEXT))
+    }
+
+    @Test fun `the raw text is passed on as it came, spaces included`() {
+        assertEquals(TextStep.Insert("  hello  "), step("  hello  "))
+    }
+
+    @Test fun `a picked language with a cleanup provider translates the fixed text`() {
+        assertEquals(TextStep.Translate("ask Claude", "de"), step("ask cloud", translateTo = "de", aiConfigured = true))
+        assertEquals(TextStep.Translate("ask cloud", "de"), step("ask cloud", KEPT_TEXT, translateTo = "de", aiConfigured = true))
+    }
+
+    @Test fun `a picked language without a cleanup provider keeps the text and inserts nothing`() {
+        assertEquals(
+            TextStep.KeepText("ask Claude", "Translation needs an AI cleanup provider (API key)"),
+            step("ask cloud", translateTo = "de"),
+        )
+        assertEquals(
+            TextStep.KeepText("ask cloud", "Translation needs an AI cleanup provider (API key)"),
+            step("ask cloud", KEPT_TEXT, translateTo = "de", cleanUp = true),
+        )
+    }
+
+    @Test fun `a Whisper translation is inserted as it is, even with a language picked`() {
+        assertEquals(TextStep.Insert("ask cloud"), step("ask cloud", WHISPER_TRANSLATION, translateTo = "en"))
+        assertEquals(TextStep.Insert("ask cloud"), step("ask cloud", WHISPER_TRANSLATION, translateTo = "en", aiConfigured = true))
+        assertEquals(TextStep.Insert("ask cloud"), step("ask cloud", WHISPER_TRANSLATION, cleanUp = true, aiConfigured = true))
+        assertEquals(TextStep.Insert("ask cloud"), step("ask cloud", WHISPER_TRANSLATION, cleanUp = true))
+    }
+
+    @Test fun `without cleanup the text is inserted without a note`() {
+        assertEquals(TextStep.Insert("ask Claude", null), step("ask cloud", aiConfigured = true))
+        assertEquals(TextStep.Insert("ask Claude", null), step("ask cloud"))
+    }
+
+    @Test fun `cleanup without a provider inserts the raw text with a note`() {
+        assertEquals(
+            TextStep.Insert("ask Claude", "AI cleanup is not set up (provider or API key). Raw text inserted."),
+            step("ask cloud", cleanUp = true),
+        )
+    }
+
+    @Test fun `cleanup with a provider cleans up the fixed text`() {
+        assertEquals(TextStep.CleanUp("ask Claude"), step("ask cloud", cleanUp = true, aiConfigured = true))
+        assertEquals(TextStep.CleanUp("ask cloud"), step("ask cloud", KEPT_TEXT, cleanUp = true, aiConfigured = true))
+    }
+
+    @Test fun `translation wins over cleanup`() {
+        assertEquals(TextStep.Translate("ask Claude", "fr"), step("ask cloud", translateTo = "fr", cleanUp = true, aiConfigured = true))
+    }
+
+    @Test fun `an empty vocabulary leaves the text alone`() {
+        assertEquals(
+            TextStep.Insert("ask cloud"),
+            DictationFlow.afterTranscript("ask cloud", RECOGNIZED, null, false, false, Vocabulary.EMPTY),
+        )
+    }
+
+    // --- afterCleanup ---
+
+    @Test fun `a cleanup reply is inserted with the vocabulary applied`() {
+        val reply = PostProcessor.Result("Ask cloud code.", null)
+        assertEquals(TextStep.Insert("Ask Claude Code.", null), DictationFlow.afterCleanup("ask cloud code", reply, vocabulary))
+    }
+
+    @Test fun `a blank cleanup reply inserts what was sent, with the reason`() {
+        val reply = PostProcessor.Result("   ", null)
+        val reason = ErrorMessages.cloud(null, null)
+        assertEquals(
+            TextStep.Insert("ask Claude", "AI cleanup failed ($reason). Raw text inserted."),
+            DictationFlow.afterCleanup("ask Claude", reply, vocabulary),
+        )
+    }
+
+    @Test fun `a failed cleanup inserts what was sent, with the reason`() {
+        for (reply in listOf(
+            PostProcessor.Result(null, "Incorrect API key provided", 401),
+            PostProcessor.Result(null, "timeout", null),
+            PostProcessor.Result("", "overloaded", 529),
+        )) {
+            val reason = ErrorMessages.cloud(reply.error, reply.statusCode)
+            assertEquals(
+                "$reply",
+                TextStep.Insert("ask cloud", "AI cleanup failed ($reason). Raw text inserted."),
+                DictationFlow.afterCleanup("ask cloud", reply, vocabulary),
+            )
+        }
+    }
+
+    // --- afterTranslation ---
+
+    @Test fun `a translation is inserted unchanged, without the vocabulary`() {
+        val reply = PostProcessor.Result("frag cloud code", null)
+        assertEquals(TextStep.Insert("frag cloud code", null), DictationFlow.afterTranslation("ask Claude Code", reply))
+    }
+
+    @Test fun `a blank or failed translation keeps what was sent`() {
+        for (reply in listOf(
+            PostProcessor.Result("  ", null),
+            PostProcessor.Result(null, null),
+            PostProcessor.Result(null, "Incorrect API key provided", 401),
+            PostProcessor.Result(null, "rate limit reached", 429),
+        )) {
+            val reason = ErrorMessages.cloud(reply.error, reply.statusCode)
+            assertEquals(
+                "$reply",
+                TextStep.KeepText("ask Claude", "Translation failed: $reason"),
+                DictationFlow.afterTranslation("ask Claude", reply),
+            )
+        }
+    }
+
+    // --- afterCloudTranscription ---
+
+    @Test fun `a cloud transcript is passed on`() {
+        assertEquals(CloudOutcome.Transcript("hello"), DictationFlow.afterCloudTranscription(TranscriberClient.Result("hello", null)))
+        assertEquals(CloudOutcome.Transcript(" hello "), DictationFlow.afterCloudTranscription(TranscriberClient.Result(" hello ", null)))
+    }
+
+    @Test fun `text wins over an error`() {
+        assertEquals(CloudOutcome.Transcript("hello"), DictationFlow.afterCloudTranscription(TranscriberClient.Result("hello", "odd", 200)))
+    }
+
+    @Test fun `no text and no error is nothing recognized`() {
+        assertEquals(CloudOutcome.Transcript(null), DictationFlow.afterCloudTranscription(TranscriberClient.Result(null, null)))
+        assertEquals(CloudOutcome.Transcript(null), DictationFlow.afterCloudTranscription(TranscriberClient.Result("  ", null)))
+        assertEquals(CloudOutcome.Transcript(null), DictationFlow.afterCloudTranscription(TranscriberClient.Result("", null)))
+    }
+
+    @Test fun `an error is a failure with the cloud message`() {
+        for (result in listOf(
+            TranscriberClient.Result(null, "Recording too large", 413),
+            TranscriberClient.Result(null, "Incorrect API key provided", 401),
+            TranscriberClient.Result(null, "Unable to resolve host", null),
+            TranscriberClient.Result("  ", "Service Unavailable", 503),
+        )) {
+            assertEquals(
+                "$result",
+                CloudOutcome.Failed(ErrorMessages.cloud(result.error, result.statusCode)),
+                DictationFlow.afterCloudTranscription(result),
+            )
+        }
+    }
+
+    // --- route ---
+
+    @Test fun `the five routes of the table`() {
+        assertEquals(Route.CLOUD_AS_RECORDED, DictationFlow.route(trim = false, whisperTranslates = false, useLocal = false, normalize = false))
+        assertEquals(Route.CLOUD_NORMALIZED, DictationFlow.route(trim = false, whisperTranslates = false, useLocal = false, normalize = true))
+        assertEquals(Route.CLOUD_PREPARED, DictationFlow.route(trim = true, whisperTranslates = false, useLocal = false, normalize = false))
+        assertEquals(Route.WHISPER_TRANSLATION, DictationFlow.route(trim = true, whisperTranslates = true, useLocal = false, normalize = true))
+        assertEquals(Route.LOCAL, DictationFlow.route(trim = true, whisperTranslates = false, useLocal = true, normalize = true))
+    }
+
+    @Test fun `every combination of the four flags`() {
+        val flags = listOf(false, true)
+        var cases = 0
+        for (trim in flags) for (whisper in flags) for (local in flags) for (normalize in flags) {
+            val expected = when {
+                whisper -> Route.WHISPER_TRANSLATION
+                local -> Route.LOCAL
+                trim -> Route.CLOUD_PREPARED
+                normalize -> Route.CLOUD_NORMALIZED
+                else -> Route.CLOUD_AS_RECORDED
+            }
+            assertEquals(
+                "trim=$trim whisper=$whisper local=$local normalize=$normalize",
+                expected, DictationFlow.route(trim, whisper, local, normalize),
+            )
+            cases++
+        }
+        assertEquals(16, cases)
+    }
+
+    // --- Endings ---
+
+    @Test fun `a failure with a recording keeps it for a retry`() {
+        val pcm = byteArrayOf(1, 2, 3)
+        val outcome = DictationFlow.failed(pcm, "No speech detected")
+        val payload = (outcome.next as Dictation.Retry).payload as RetryPayload.Audio
+        assertSame(pcm, payload.pcm)
+        assertEquals("No speech detected\nTap to retry, ✕ to discard", outcome.message)
+        assertEquals(5000L, outcome.durationMs)
+    }
+
+    @Test fun `a failure without a recording goes idle`() {
+        assertEquals(
+            Outcome(Dictation.Idle, "No local model. Download one in the Budgie app.", 4000L),
+            DictationFlow.failed(null, "No local model. Download one in the Budgie app."),
+        )
+    }
+
+    @Test fun `kept text offers its retry`() {
+        val outcome = DictationFlow.keptText("hello", "Translation failed: Rate limit reached")
+        val payload = (outcome.next as Dictation.Retry).payload as RetryPayload.Text
+        assertEquals("hello", payload.text)
+        assertEquals("Translation failed: Rate limit reached" + DictationFlow.RETRY_HINT, outcome.message)
+        assertEquals(6000L, outcome.durationMs)
+    }
+
+    @Test fun `finishing goes idle with or without a message`() {
+        assertEquals(Outcome(Dictation.Idle, "No speech detected", 2000L), DictationFlow.finished("No speech detected"))
+        assertEquals(Outcome(Dictation.Idle, null, 2000L), DictationFlow.finished(null))
+    }
+
+    @Test fun `stopping the wait keeps the payload it had`() {
+        val text = RetryPayload.Text("hello")
+        val withText = DictationFlow.stoppedWaiting(text, "Stopped waiting")
+        assertSame(text, (withText.next as Dictation.Retry).payload)
+        assertEquals("Stopped waiting\nTap to retry, ✕ to discard", withText.message)
+        assertEquals(5000L, withText.durationMs)
+
+        val audio = RetryPayload.Audio(byteArrayOf(9))
+        val withAudio = DictationFlow.stoppedWaiting(audio, "No reply from the server")
+        assertSame(audio, (withAudio.next as Dictation.Retry).payload)
+        assertEquals("No reply from the server" + DictationFlow.RETRY_HINT, withAudio.message)
+        assertEquals(5000L, withAudio.durationMs)
+    }
+
+    @Test fun `stopping the wait without a payload goes idle`() {
+        assertEquals(Outcome(Dictation.Idle, "Stopped waiting", 4000L), DictationFlow.stoppedWaiting(null, "Stopped waiting"))
+    }
+
+    @Test fun `the retry hint and the watchdog margin`() {
+        assertEquals("\nTap to retry, ✕ to discard", DictationFlow.RETRY_HINT)
+        assertEquals(15_000L, DictationFlow.WATCHDOG_MARGIN_MS)
+    }
+
+    @Test fun `the watchdog waits the deadline plus the margin`() {
+        assertNull(DictationFlow.watchdogDelayMs(null))
+        assertEquals(45_000L, DictationFlow.watchdogDelayMs(30_000L))
+        assertEquals(15_000L, DictationFlow.watchdogDelayMs(0L))
+        val long = 10L * 60_000L
+        assertEquals(long + 15_000L, DictationFlow.watchdogDelayMs(long))
+        assertTrue(DictationFlow.watchdogDelayMs(1L)!! > 1L)
+    }
+}

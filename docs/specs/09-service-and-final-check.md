@@ -3,6 +3,8 @@
 Status: **approved.** D1: the proposed wording (a), with both README paragraphs. D2: merge commits, never squash. The owner also wants the rewrite PRs merged into a beta branch first, not straight into `main`; the check must then pass on that branch after each merge, and on `main` after the beta branch is merged with a merge commit.
 Plan: [rewrite-plan.md](../rewrite-plan.md), PR 9. Review findings: [legacy-code-review.md](../legacy-code-review.md) §8.7 and §9.
 
+Points marked **(tests prep)** were added when the tests were written: they pin what the description left open, or rename an interface the tests call. "Implementation notes (tests prep)" near the end lists what the stubs leave.
+
 This description is the only source for the new code. It says what the code must do, not how the old code did it. The implementation agent never sees the old bodies and must not look them up in git history.
 
 ## Scope
@@ -84,7 +86,7 @@ Inside the service, units that more than one description touches:
 
 **The companion object** (public API; callers in `MainActivity`, `SetupWizardActivity`, `DownloadService`, `PackageReplacedReceiver` and PR 6's screens use it unchanged):
 - `instance: WhisperAccessibilityService?`, `@Volatile`, set only by the service: to itself in `onServiceConnected`, to null in `onDestroy`.
-- `isEnabled(context): Boolean`: whether the user turned the service on in the accessibility settings, running or not. It reads `Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES` and passes it to the pure `isListed(setting, packageName, className)` (see "Interface"). Any thread.
+- `isEnabled(context): Boolean`: whether the user turned the service on in the accessibility settings, running or not. It reads `Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES` and passes it to the pure `isListed(setting, packageName, className)` (see "Interface"). Any thread. (tests prep) `isListed` is a top-level `internal` function in `WhisperAccessibilityService.kt`, not a companion member, so the JVM test never loads the service class.
 - `onRunningChanged: (() -> Unit)?`: called on the main thread when the service starts and when it stops. `MainActivity` and `SetupWizardActivity` set and clear it.
 - `loadSelectedModelNow()` (PR 6's public method) stays public with that name.
 
@@ -149,19 +151,21 @@ One object holds what the old fields `dictation`, `destroyed`, `activeSessionId`
 
 - **`current: Dictation`**, starts `Idle`.
 - **`destroyed: Boolean`**, starts false; set once by `destroy()`.
+- **`activeSession: Long`**: the active session ID; 0 (no session) until the first `advance`.
 - **`advance(): Long`**: under the lock, the next session ID (1, 2, 3, …), which becomes the active one. Every older ID is now stale. The service's `advanceSession()` calls it and then `models.forgetFailure()`, so each dictation and each retry may try a model that failed to load once more.
 - **`isActive(id)`**: `!destroyed && id == active`.
-- **`setPending(id, payload): Boolean`**: under the lock, only if `isActive(id)` and `current` is `Transcribing` of that same session: `current = current.copy(payload = payload)`. Otherwise nothing (a callback that lost the race against a newer dictation can't overwrite its retry payload). Any thread.
+- **`setPending(id, payload): Boolean`**: under the lock, only if `isActive(id)` and `current` is `Transcribing` of that same session: `current = current.copy(payload = payload)` ((tests prep) the copy keeps `isPolishing`), and true. Otherwise nothing and false (a callback that lost the race against a newer dictation can't overwrite its retry payload). Any thread.
 - **`enter(next, sessionId): Dictation?`** (called from the service's `enter`, on the main thread): under the lock,
   1. destroyed → null;
   2. `sessionId` given and not the active one → null (silently: a late callback);
   3. `!current.canEnter(next)` → log "Ignored dictation $current -> $next" (warning) and null;
   4. `written = keepPayload(current, next)` (a worker may have stored the retry payload after `next` was built); `!current.canEnter(written)` → log and null;
-  5. `current = written`; when `written` is not `Transcribing`, the active call is forgotten (not cancelled: the step ended);
-  6. return `written`.
-- **`attachCall(id, call): Boolean`**: under the lock, if `isActive(id)` the call becomes the active call and true is returned; otherwise false, and the caller cancels the call after the lock is released (a step of a dictation that is no longer active sends nothing).
-- **`abandonTranscribing(): Abandoned?`** (for "stop waiting"): under the lock, null when destroyed or `current` is not `Transcribing`. Otherwise it advances the session, reads the payload of `current`, takes the active call (clears it), and returns `Abandoned(payload, call)`. Reading the payload and advancing in one lock hold closes a race the old code had: a `setPending` landing between the read and the advance was lost, so a stop during the start of a cleanup could discard the transcript instead of keeping it.
-- **`destroy(): Http.CallHandle?`**: under the lock, `destroyed = true`, advance, `current = Idle`, take the active call and return it. Every later `enter`, `setPending` and `attachCall` is refused.
+  5. `current = written`; when `written` is not `Transcribing`, the active call is forgotten (not cancelled: the step ended). (tests prep) A polishing copy (`Transcribing` again) keeps the call;
+  6. return `written` (which can differ from `next`: the kept payload).
+  `sessionId` null skips only step 2.
+- **`attachCall(id, call): Boolean`**: under the lock, if `isActive(id)` the call becomes the active call (replacing an earlier step's) and true is returned; otherwise false, the state does not keep the call, and the caller cancels it after the lock is released (a step of a dictation that is no longer active sends nothing).
+- **`abandonTranscribing(): Abandoned?`** (for "stop waiting"): under the lock, null when destroyed or `current` is not `Transcribing`. Otherwise it advances the session, reads the payload of `current`, takes the active call (clears it), and returns `Abandoned(payload, call)`. (tests prep) It neither cancels the call nor changes `current`: the service cancels after the lock and then enters `Retry` or `Idle` without a session ID. Reading the payload and advancing in one lock hold closes a race the old code had: a `setPending` landing between the read and the advance was lost, so a stop during the start of a cleanup could discard the transcript instead of keeping it.
+- **`destroy(): Http.CallHandle?`**: under the lock, `destroyed = true`, advance, `current = Idle` (from any state), take the active call and return it (not cancelled: the service cancels it). Every later `enter`, `setPending`, `attachCall` and `abandonTranscribing` is refused, and `isActive` is false for every ID, also for IDs a later `advance` hands out.
 
 Rule: nothing is called out of the lock while it is held (no cancel, no log of a long string, no callback). The lock is a leaf: no other lock is taken while holding it.
 
@@ -170,7 +174,7 @@ Rule: nothing is called out of the lock while it is held (no cancel, no log of a
 `enter(next, sessionId = null, onEnter = {})` may be called from any thread. It hops to the main thread with `runOnMain` (which runs at once when already there; keep the `@SuppressLint("ThreadConstraint")` direct call and its comment: Lint does not treat `Handler.post` as a hop) and there:
 1. `val written = state.enter(next, sessionId) ?: return`.
 2. `onEnter()` (it shows the message that goes with the transition; it runs only when the transition happened).
-3. The effects of `transitionEffects(written)`:
+3. The effects of `transitionEffects(written)` ((tests prep) `stopRecordingTimers` = not `Recording`, `endNetworkStep` = not `Transcribing` (a polishing copy included), `dictationEnded` = `Idle` or `Retry`):
    - not `Recording`: remove the recording warning and the recording limit timers (PR 3's);
    - not `Transcribing`: remove the watchdog;
    - PR 5's two overlay calls (appearance and visibility), unchanged;
@@ -190,6 +194,8 @@ Only real transitions happen (`canEnter`). `Inserting` has no retry payload, so 
 | `CLOUD_PREPARED` | cloud with trim | `prepareSamples(pcm, trim, normalize)`; null → `fail(pcm, "No speech detected")`; else `transcribeApi(pcm, upload = Audio.floatsToPcm(samples))` |
 | `WHISPER_TRANSLATION` | `whisperTranslates()` | `prepareSamples`, then "Translating with Whisper…" (1500 ms) and `submitModelTask { translateWithWhisper(pcm, samples, id) }` |
 | `LOCAL` | local mode | `prepareSamples`, then the local path below |
+
+(tests prep) `route` checks in this order: `whisperTranslates` → `WHISPER_TRANSLATION` (whatever the mode and the other flags), local → `LOCAL`, trim → `CLOUD_PREPARED`, `normalize` → `CLOUD_NORMALIZED`, else `CLOUD_AS_RECORDED`.
 
 The session is checked again after `prepareSamples` (it can take a moment). The raw `pcm` is what a failure keeps for a retry, never the trimmed or normalized copy.
 
@@ -234,7 +240,7 @@ The session is checked again after `prepareSamples` (it can take a moment). The 
 
 ### After the transcript
 
-`handleTranscriptionResult(raw, source, id)` may be called on any thread (worker, model thread, OkHttp, or main for a retried text). Session not active: return. Then `afterTranscript(raw, source, translateTo, cleanupThisDictation, cleanupTarget.isConfigured, vocabulary())` decides, and the service acts:
+`handleTranscriptionResult(raw, source, id)` may be called on any thread (worker, model thread, OkHttp, or main for a retried text). Session not active: return. Then `afterTranscript(raw, source, translateTo, cleanupThisDictation, cleanupTarget.isConfigured, vocabulary())` decides ((tests prep) it returns a `TextStep`), and the service acts:
 
 | Step | Service action |
 |---|---|
@@ -245,13 +251,15 @@ The session is checked again after `prepareSamples` (it can take a moment). The 
 | `CleanUp(text)` | the model step below with `currentCleanupPrompt()`; the reply goes through `afterCleanup` |
 
 The rules of `afterTranscript`, in order:
-1. `raw` null or blank → `Finish("No speech detected")`.
+1. `raw` null or blank → `Finish("No speech detected")`, whatever the source and the other inputs.
 2. `text` = `vocabulary.apply(raw)` for a `RECOGNIZED` transcript; `raw` unchanged for `WHISPER_TRANSLATION` (the vocabulary fixes the transcript in its own language, not a translation) and for `KEPT_TEXT` (a retried text already went through it).
 3. `language` = `translateTo`, except for `WHISPER_TRANSLATION` (already translated).
 4. `language` set: `Translate(text, language)` if the cleanup provider is configured, else `KeepText(text, "Translation needs an AI cleanup provider (API key)")`. A translation never inserts untranslated text.
 5. This dictation is not cleaned up (`cleanupThisDictation` false), or it is a `WHISPER_TRANSLATION`: `Insert(text)`.
 6. Cleanup provider not configured: `Insert(text, "AI cleanup is not set up (provider or API key). Raw text inserted.")`.
 7. Otherwise `CleanUp(text)`.
+
+(tests prep) The text is never trimmed here: `Insert`, `Translate`, `KeepText` and `CleanUp` carry it as the vocabulary left it. `Insert(text)` has `feedback = null`.
 
 **The model step** (cleanup or translation), any thread:
 1. `startPolishing(id)`: posts to the main thread; if `current` is still `Transcribing` of this session, `enter(current.copy(isPolishing = true), id)` (the budgie stops pecking and preens).
@@ -261,8 +269,8 @@ The rules of `afterTranscript`, in order:
 
 The replies:
 - **`afterCleanup`**: a non-blank reply → `Insert(vocabulary.apply(reply))` (the model may still respell a term; the list wins). A blank or failed reply → `Insert(text, "AI cleanup failed ($reason). Raw text inserted.")`, `$reason` = `ErrorMessages.cloud(error, statusCode)`. A failed cleanup never costs the text.
-- **`afterTranslation`**: a non-blank reply → `Insert(reply)`, unchanged (no vocabulary on a translation). A blank or failed reply → `KeepText(text, "Translation failed: $reason")`: nothing is inserted, the transcript is kept, and a tap repeats only the translation.
-- **`afterCloudTranscription`**: non-blank `text` → `Transcript(text)`; no text and no error → `Transcript(null)` (nothing recognized → "No speech detected"); an error → `Failed(ErrorMessages.cloud(error, statusCode))`.
+- **`afterTranslation`**: a non-blank reply → `Insert(reply)`, unchanged (no vocabulary on a translation). A blank or failed reply (a blank reply without an error included: `$reason` is then `ErrorMessages.cloud(null, null)`) → `KeepText(text, "Translation failed: $reason")`: nothing is inserted, the transcript is kept, and a tap repeats only the translation.
+- **`afterCloudTranscription`**: non-blank `text` → `Transcript(text)`, unchanged, even with an error; no text (null or blank) and no error → `Transcript(null)` (nothing recognized → "No speech detected"); otherwise (an error) → `Failed(ErrorMessages.cloud(error, statusCode))`. (tests prep) A blank text with an error is a failure.
 
 **`currentCleanupPrompt()`**: `CleanupPrompts.selectedText(prefs)`, plus, if the vocabulary has entries, a blank line and `vocabulary.promptHint()`. Used for cleanup and, inside `Translation.prompt`, for translation.
 
@@ -305,14 +313,14 @@ Each is a pure outcome (`DictationFlow`) that the service applies with `enter(ne
 
 `startNetworkStep(id, deadlineMs): Http.CallHandle` (any thread):
 1. A new `Http.CallHandle`. `state.attachCall(id, handle)`; false → `handle.cancel()` (the step sends nothing).
-2. On the main thread (`runOnMain`): if the session is no longer active, do nothing (a stale step must not replace the watchdog of the dictation that followed it). Otherwise remove the current watchdog; with a deadline, post a new one after `watchdogDelayMs(deadlineMs)` = `deadlineMs + WATCHDOG_MARGIN_MS` (15 000 ms). When it runs: if the session is still active and `current` is `Transcribing`, `stopWaiting("No reply from the server")`.
+2. On the main thread (`runOnMain`): if the session is no longer active, do nothing (a stale step must not replace the watchdog of the dictation that followed it). Otherwise remove the current watchdog; with a deadline, post a new one after `watchdogDelayMs(deadlineMs)` = `deadlineMs + WATCHDOG_MARGIN_MS` (15 000 ms; (tests prep) null for null, 15 000 for 0). When it runs: if the session is still active and `current` is `Transcribing`, `stopWaiting("No reply from the server")`.
 3. Return the handle; the requests go through it, so `stopWaiting` can cancel them.
 
 The deadlines are the requests' own (PR 2): the watchdog is the backstop if a reply is lost. A cleanup or translation on a custom server has no deadline and no watchdog (it may be a slow model on the user's computer); OkHttp's 120 s read timeout still applies, and a hold still stops it.
 
 ### The local model (`ModelHolder`)
 
-`ModelHolder<M>` keeps the one loaded model and every rule about loading it. It is generic over the model type so that JVM tests use a fake; the service uses `ModelHolder<LocalTranscriber>` with a `ModelSource` that it implements (Android side). All loads, unloads and decodes run on the model thread (`modelExecutor`, one thread named `CpuPin.MODEL_THREAD`, 60 s keep-alive, `allowCoreThreadTimeOut`).
+`ModelHolder<M>` keeps the one loaded model and every rule about loading it. It is generic over the model type so that JVM tests use a fake; the service uses `ModelHolder<LocalTranscriber>` with a `LocalModelSource` that it implements (Android side). All loads, unloads and decodes run on the model thread (`modelExecutor`, one thread named `CpuPin.MODEL_THREAD`, 60 s keep-alive, `allowCoreThreadTimeOut`).
 
 **State** (readable from any thread, volatile):
 - `loaded: Boolean`, `loadedKey: ModelLoadKey?` (PR 6's key of what was loaded; cleared on unload).
@@ -320,7 +328,7 @@ The deadlines are the requests' own (PR 2): the watchdog is the backstop if a re
 
 **Queued operations** (any thread; each submits one task through `submit`, the service's `submitModelTask`; if submission is refused, the pending count is put back):
 - **`ensureLoaded()`**: when the task runs, if not destroyed, in local mode, and nothing is loaded: load the wanted model. The check happens on the model thread, never in the caller.
-- **`sync(allowLoad, retryFailed = false)`** (PR 6's `syncModel`, its contract kept): on the model thread, if not destroyed: `wanted = source.wantedKey()` in local mode, else null. If `retryFailed`, or `wanted` differs from `failedKey`, forget the failure first (here, on the model thread, since loads write `failedKey` on it too): going back to a model that failed tries it again. Then do what `modelSyncAction(useLocal, loadedKey, loadedIsWhisper, wanted, allowLoad)` says: `NONE`; `LOAD` (load if missing); `UNLOAD`; `RELOAD` = unload **first**, then load, so two large models are never in memory at once. The task reports whether it loaded a model. A sync counts as a pending load.
+- **`sync(allowLoad, retryFailed = false)`** (PR 6's `syncModel`, its contract kept): on the model thread, if not destroyed: `wanted = source.wantedKey()` in local mode, else null ((tests prep) so in cloud mode a remembered failure is forgotten). If `retryFailed`, or `wanted` differs from `failedKey`, forget the failure first (here, on the model thread, since loads write `failedKey` on it too): going back to a model that failed tries it again. Then do what `modelSyncAction(useLocal, loadedKey, loadedIsWhisper, wanted, allowLoad)` says: `NONE`; `LOAD` (load if missing); `UNLOAD`; `RELOAD` = unload **first** (`release`, then `afterUnload`), then load, so two large models are never in memory at once. (tests prep) A reload whose new load fails leaves nothing loaded, with `failedKey` = the new key. The task reports whether it loaded a model. A sync counts as a pending load.
 - **`loadNow()`**: `sync(allowLoad = true, retryFailed = true)`. The service's public `loadSelectedModelNow()` calls it (PR 6: `DownloadService` on `Done`, and `onServiceConnected`).
 - **Counting and the idle countdown** (PR 6's `submitCountedLoad(restartIdle, load)`): every queued load or sync increments the pending count before it is submitted and decrements it in a `finally` (or at once if submission is refused). Afterwards, unless destroyed, `scheduleIdleRelease()` is posted to the main thread when `restartIdle` is set (`ensureLoaded`, whose caller cancelled the countdown; even if the load threw) or when the task loaded a model. A sync that changed nothing leaves a running countdown alone.
 
@@ -332,10 +340,12 @@ The deadlines are the requests' own (PR 2): the watchdog is the backstop if a re
 1. `key = source.wantedKey()`: the model folder the load would use (the selected `model_name` if installed, else the first installed, else none), `transcriptionThreads()`, the `cpu_cluster` value and the language. None → log "No usable local model" and stop.
 2. `key == failedKey` → stop. A load that failed isn't tried again with the same key until `forgetFailure()` (each new dictation or retry, and `loadNow`): a failing load can take seconds, and the start and the end of a recording would both try it.
 3. `source.load(key)`. The service's implementation pins for the load and unpins after it (`CpuPin.prepareLoad(cluster)`; then `afterLoad(cluster)` on success, `clear()` on null **or on any `Throwable`**, in a `finally`), then `LocalTranscriber.create(dir, threads, language)`. An `Error` must not leave the model thread pinned.
-4. Null or a `Throwable` (logged: "Model load failed"): `failedKey = key`, nothing loaded. Success: `failedKey = null`.
+4. Null or a `Throwable` (logged: "Model load failed"): `failedKey = key`, nothing loaded. Success: `failedKey = null`. (tests prep) The holder catches any `Throwable` from `source.load`, an `Error` included, and never rethrows it: the task ends normally, and `ensureLoaded`'s `onLoadSettled` still runs.
 5. If the service was destroyed meanwhile, release what was loaded and keep nothing.
 6. Otherwise store it, with `loadedKey = key`, and log "Local model loaded".
 7. The pending count and the idle countdown follow "Counting and the idle countdown" above.
+
+(tests prep) `onLoadSettled` is the service's "post `scheduleIdleRelease()`". It is called at the end of each queued task when not destroyed and either the task came from `ensureLoaded` (also in cloud mode, without an installed model, or after a failed load) or the task loaded a model (`sync`, `loadNow`). A task that finds the service destroyed does nothing, calls nothing, and still puts the pending count back. `unload()` calls `afterUnload` also when nothing was loaded, and `release` only for a loaded model.
 
 The model and its key are stored together in one place under the holder's lock (PR 6's `keepLoaded`), so a loaded model always has its key and `loadedKey` is null exactly when nothing is loaded. The thread count used by a load is the key's stored count, capped at load time (`threadsForLoad(key.threads, key.cluster)`), not a fresh read of the pref.
 
@@ -346,12 +356,13 @@ The model and its key are stored together in one place under the holder's lock (
 **Release** (`releaseIdleResources(reason)`, main thread). `releaseDecision(reason, destroyed, hasLoadedNative(), models.loading, current.holdsNative)`:
 - `NOTHING`: destroyed, or nothing loaded and no load pending; or a dictation holds the models and the reason is `REASON_INACTIVITY` (an idle timer that fires just as a dictation starts has nothing to catch up on).
 - `LATER`: a dictation holds the models (`Recording`, `Transcribing`, `Inserting`) and the reason is anything else: `releaseAfterDictation = reason` (a later reason replaces an earlier one). `enter` handles it when the dictation ends: it releases then, except a screen-off release while the screen is on again (`releaseAtEnd`).
+- (tests prep) Any reason other than `REASON_INACTIVITY` ("low memory", "memory trim $level", `REASON_SCREEN_OFF`) waits (`LATER`) during a dictation.
 - `NOW`: `cancelIdleRelease()`, then `submitModelTask`: if still not destroyed and `current` still doesn't hold the models (a recording that started after this was queued keeps them), log "Releasing native models ($reason)", `models.unload()` and `vadPool.release()`. A load queued before this task runs first, so a release asked for during a load frees what that load brought.
 
 **Reasons** (log text): `REASON_INACTIVITY` = "inactivity", `REASON_SCREEN_OFF` = "screen off", "memory trim $level", "low memory".
 
 **The idle timer** (`idle_release_minutes`, default 5; 0 = off):
-- `scheduleIdleRelease()` (main thread): `cancelIdleRelease()`; then `idleReleaseDelayMs(minutes, hasLoadedNative(), current.holdsNative)`; null → nothing; otherwise `scheduleIdleAlarm(delay)`.
+- `scheduleIdleRelease()` (main thread): `cancelIdleRelease()`; then `idleReleaseDelayMs(minutes, hasLoadedNative(), current.holdsNative)` (null for `minutes <= 0` ((tests prep) negative included), nothing loaded, or a dictation holding the models; else `minutes × 60 000`); null → nothing; otherwise `scheduleIdleAlarm(delay)`.
 - `scheduleIdleAlarm(delay)`: an **inexact** `AlarmManager.set(ELAPSED_REALTIME, now + delay, "Budgie:idleRelease", idleAlarmListener, handler)`: sleep time counts, and the phone does not wake from Doze for this work; the release runs when the phone next wakes. Under `idleAlarmLock`, `idleAlarmSet = true`. Without an `AlarmManager`, `handler.postDelayed(idleRelease, delay)` stands in.
 - `idleAlarmListener` (main thread): under the lock `idleAlarmSet = false`, then `releaseIdleResources(REASON_INACTIVITY)`.
 - `cancelIdleRelease()` (any thread: `ensureModelLoaded` calls it from the worker): remove the handler fallback; under `idleAlarmLock`, only if `idleAlarmSet`, clear it and `AlarmManager.cancel(idleAlarmListener)`. It runs on every state change and every load, so it makes its binder call only when an alarm is set. The lock also keeps a set and a cancel from crossing.
@@ -368,7 +379,7 @@ Your own words and names. Stored in the `vocabulary` pref, one entry per line: `
 **Parsing a line** (`parseLine`, private):
 - Trim the line. Empty, or starting with `#` (a comment): no entry.
 - The term is the text before the first `=`, trimmed. An empty term: no entry (so `= x` is skipped).
-- Without `=`, no heard spellings. With it, the text after the first `=` split on `,`, each trimmed; empty ones and ones equal to the term (exactly) are dropped. Order and repeats otherwise kept.
+- Without `=`, no heard spellings. With it, the text after the first `=` split on `,`, each trimmed; empty ones and ones equal to the term (exactly) are dropped. Order and repeats otherwise kept. (tests prep) "Term = a = b" gives the heard spelling "a = b"; "Term = term" keeps "term" (only exact equality drops one); a `#` inside a term ("A#b") is an ordinary character.
 
 **`acceptedEntries(text)`**: every entry of every line, in order, past `MAX_ENTRIES` too; null or blank text → empty. Lines are split on `\n`, `\r\n` or a lone `\r`.
 
@@ -430,7 +441,7 @@ Your own words and names. Stored in the `vocabulary` pref, one entry per line: `
 | 40 | 4 | `pcmSize` |
 
   The numbers are derived from `Audio.SAMPLE_RATE`, one channel and 16 bits, not written as literals. A `ByteBuffer` in little-endian order is the obvious tool.
-- **`requestBody(pcm): RequestBody`**: content type `audio/wav`, content length `44 + pcm.size`, and `writeTo` writes the header and then `pcm` straight to the sink: no combined array is built, and `pcm` is neither copied nor changed. It is repeatable: each `writeTo` writes the same bytes (OkHttp may write a body again after a redirect or a retried connection).
+- **`requestBody(pcm): RequestBody`**: content type `audio/wav`, content length `44 + pcm.size`, (tests prep) `isOneShot()` false, and `writeTo` writes the header and then `pcm` straight to the sink: no combined array is built, and `pcm` is neither copied nor changed. It is repeatable: each `writeTo` writes the same bytes (OkHttp may write a body again after a redirect or a retried connection).
 - The object is `internal` (every caller is in the module).
 
 ### Makefile: the Termux install target
@@ -589,12 +600,12 @@ internal fun transitionEffects(written: Dictation): TransitionEffects
 **`DictationFlow.kt`**
 ```kotlin
 internal enum class TranscriptSource { RECOGNIZED, WHISPER_TRANSLATION, KEPT_TEXT }
-internal sealed interface NextStep {
-    data class Finish(val message: String) : NextStep
-    data class Insert(val text: String, val feedback: String? = null) : NextStep
-    data class KeepText(val text: String, val message: String) : NextStep
-    data class Translate(val text: String, val language: String) : NextStep
-    data class CleanUp(val text: String) : NextStep
+internal sealed interface TextStep {          // (tests prep) was NextStep: PR 7's MainStatus.kt has a NextStep
+    data class Finish(val message: String) : TextStep
+    data class Insert(val text: String, val feedback: String? = null) : TextStep
+    data class KeepText(val text: String, val message: String) : TextStep
+    data class Translate(val text: String, val language: String) : TextStep
+    data class CleanUp(val text: String) : TextStep
 }
 internal sealed interface CloudOutcome {
     data class Transcript(val text: String?) : CloudOutcome
@@ -609,9 +620,9 @@ internal object DictationFlow {
     fun afterTranscript(
         raw: String?, source: TranscriptSource, translateTo: String?, cleanUp: Boolean,
         aiConfigured: Boolean, vocabulary: Vocabulary,
-    ): NextStep
-    fun afterCleanup(sent: String, reply: PostProcessor.Result, vocabulary: Vocabulary): NextStep.Insert
-    fun afterTranslation(sent: String, reply: PostProcessor.Result): NextStep      // Insert or KeepText
+    ): TextStep
+    fun afterCleanup(sent: String, reply: PostProcessor.Result, vocabulary: Vocabulary): TextStep.Insert
+    fun afterTranslation(sent: String, reply: PostProcessor.Result): TextStep      // Insert or KeepText
     fun afterCloudTranscription(result: TranscriberClient.Result): CloudOutcome
     fun route(trim: Boolean, whisperTranslates: Boolean, useLocal: Boolean, normalize: Boolean): Route
     fun failed(pcm: ByteArray?, message: String): Outcome
@@ -624,7 +635,7 @@ internal object DictationFlow {
 
 **`ModelHolder.kt`**
 ```kotlin
-internal interface ModelSource<M : Any> {
+internal interface LocalModelSource<M : Any> {  // (tests prep) was ModelSource: PR 4's ModelCatalog.kt has a ModelSource
     fun useLocal(): Boolean
     fun wantedKey(): ModelLoadKey?                 // PR 6's key, null when no model is installed
     fun load(key: ModelLoadKey): M?                // may throw; pins and unpins itself
@@ -635,7 +646,7 @@ internal interface ModelSource<M : Any> {
 
 internal class ModelHolder<M : Any>(
     submit: (task: () -> Unit) -> Boolean,         // the service's submitModelTask
-    source: ModelSource<M>,
+    source: LocalModelSource<M>,
     isDestroyed: () -> Boolean,
     onLoadSettled: () -> Unit,
 ) {
@@ -644,7 +655,7 @@ internal class ModelHolder<M : Any>(
     val loadedKey: ModelLoadKey?
     val failedKey: ModelLoadKey?
     fun ensureLoaded()
-    fun sync(allowLoad: Boolean)
+    fun sync(allowLoad: Boolean, retryFailed: Boolean = false)   // (tests prep) retryFailed, as the text says
     fun loadNow()
     fun forgetFailure()
     fun unload()                                   // model thread
@@ -659,12 +670,12 @@ internal fun releaseAtEnd(deferred: String?, screenOn: Boolean): String?    // a
 internal fun idleReleaseDelayMs(minutes: Int, hasNative: Boolean, holdsNative: Boolean): Long?
 ```
 
-**Service companion** (public): `instance`, `isEnabled(context)`, `onRunningChanged`, and the pure helper
+**Service companion** (public): `instance`, `isEnabled(context)`, `onRunningChanged`, and the pure helper ((tests prep) top-level in `WhisperAccessibilityService.kt`)
 ```kotlin
 /** Whether [setting] (ENABLED_ACCESSIBILITY_SERVICES: "pkg/cls:pkg/.Cls:…") lists this component. */
 internal fun isListed(setting: String?, packageName: String, className: String): Boolean
 ```
-Each `:`-separated entry is split at its first `/`; a class starting with `.` is prefixed with the entry's package; the package and the full class must both equal the given ones (case-sensitive). Entries without `/` or with an empty part don't match. Null or empty → false.
+Each `:`-separated entry is split at its first `/`; a class starting with `.` is prefixed with the entry's package; the package and the full class must both equal the given ones (case-sensitive). Entries without `/` or with an empty part don't match. Null or empty → false. (tests prep) Nothing is trimmed; a second `/` stays in the class (so it doesn't match). On the test build (package `io.github.oorgalorg.budgie.test`, class `io.github.oorgalorg.budgie.WhisperAccessibilityService`) only the full form matches: the short form would name a class in the test package.
 
 **`Vocabulary.kt`** (public, unchanged signatures):
 ```kotlin
@@ -774,6 +785,42 @@ On the test APK (and a local debug build for `am send-trim-memory`):
 - The service's file keeps PRs 1, 3, 5 and 6's code untouched; only the calls listed change.
 - No reflection or JNI is added: no R8 rule. `ModelHolder` is generic; that needs nothing from R8.
 - The model executor stays one thread named `CpuPin.MODEL_THREAD` (CpuPin recognizes it by name).
+
+## Implementation notes (tests prep)
+
+Written while preparing the tests and stubs (2026-12-22); for the implementation agent.
+
+**What the stubs leave.**
+- `DictationState.kt`, `DictationFlow.kt`, `ModelHolder.kt`: the declarations of "Interface for the tests" with the (tests prep) renames (`TextStep`, `LocalModelSource`) and `sync(allowLoad, retryFailed = false)`. Every body and property getter is `TODO("PR 9")`; the data classes, enums, `RETRY_HINT`, `WATCHDOG_MARGIN_MS`, `REASON_INACTIVITY` and `REASON_SCREEN_OFF` are written. The holder's constructor parameters are plain parameters: make them `private val` (or use them) as needed.
+- `Vocabulary.kt`: `VocabularyEntry`, the class with `entries`, and every public function as `TODO("PR 9")`. The companion is named `Words` and `EMPTY` is a getter stub: both only avoid lines identical to old ones; callers use `Vocabulary.EMPTY` and `Vocabulary.parse(…)`, so a plain `val EMPTY` is fine.
+- `WavWriter.kt`: `internal object WavWriter` with `HEADER_SIZE = 44`, and `header`/`requestBody` as `TODO("PR 9")`.
+- `WhisperAccessibilityService.kt`:
+  - the class declaration is split over two lines (`class WhisperAccessibilityService :` / `AccessibilityService() {`) with a `// PR 9` note, and the companion is `companion object Shared`. Write them in the final form the description gives; the allowlist line matches `^class WhisperAccessibilityService\b`.
+  - in the companion: `instance` (`@Volatile var … = null; private set`), `onRunningChanged` (now `@Volatile`) and `isEnabled` (`TODO("PR 9")`); the kept constants `TAG`, `HIDE_GRACE_MS`, `LEVEL_UPDATE_MS` (written as `private const val LEVEL_UPDATE_MS: Long = 50 // PR 9 …`, the value PR 3 describes; it can stay), `RECORDER_BUFFER_BYTES`, `SEGMENTER_JOIN_MS`, `MAX_EMPTY_READS`, `EMPTY_READ_WAIT_MS`, `LIMIT_SLACK_MS`, `WHISPER_CHECK_TOO_LATE`. `RETRY_HINT`, `WATCHDOG_MARGIN_MS` and the two `REASON_*` left the companion (they are top-level or in `DictationFlow` now; don't declare private copies, which would shadow them).
+  - `private val state = DictationState()`, plus two `// PR 9` read-only views that the kept code reads: `dictation` (`state.current`) and `destroyed` (`state.destroyed`). Keep them or change the kept call sites to `state.…`.
+  - `handler` is written as `private val handler: Handler = Handler(Looper.getMainLooper()) // PR 9` (the old line was inherited); `prefs()` as `private fun prefs(): SharedPreferences = Prefs.of(this) // PR 9`. Both can stay.
+  - `private lateinit var models: ModelHolder<LocalTranscriber>`: build it in the field declaration or in `onServiceConnected`, on a `LocalModelSource` the service implements (`useLocal`, `wantedKey` with PR 6's `modelLoadKey`, `load` with the pin rules of "A load", `release`, `isWhisper`, `afterUnload` = `CpuPin.clear()`), `submit = ::submitModelTask`, `isDestroyed = { state.destroyed }` and `onLoadSettled` posting `scheduleIdleRelease()` with `runOnMain` (guarded by `destroyed`).
+  - stubs with their signatures (`TODO("PR 9")`): `advanceSession`, `isSessionActive`, `setPending` (returns the `Boolean`), the screen receiver's `onReceive`, `onServiceConnected`, `onAccessibilityEvent`, `onInterrupt`, `onTrimMemory`, `onLowMemory` (keeps its `@Suppress`), `onDestroy`, `submitModelTask`, `loadSelectedModelNow` (public), `syncModel(allowLoad)`, `ensureModelLoaded`, `queryImeVisible`, `enter(next, sessionId = null, onEnter = {})`, `retry`, `transcribe(pcm, trim, sessionId)`, `pinnedDecode`, `whisperTranslates`, `fail(pcm, message, sessionId)`, `finish(message = null, sessionId)`, `handleTranscriptionResult(raw, source, sessionId)`, `stopWaiting(message)`, `stopInserting()`, and the top-level `isListed`.
+  - gone (write them from the description): the idle timer (`idleRelease`, `idleAlarmSet`, `idleAlarmLock`, `idleAlarmListener`, `cancelIdleRelease`, `scheduleIdleRelease`, `scheduleIdleAlarm`), `releaseAfterDictation`, `releaseIdleResources`, `releaseForMemory`, `activeCall`, `watchdog`, `startNetworkStep`, `worker`, `transcribeLocal`, `translateWithWhisper`, `transcribeApi`, `failPostProcessing`, `translate`, `startPolishing`, `cleanupDeadline`, `currentCleanupPrompt`, `vocabulary()`, `submitCountedLoad`, `queueLoad`, `loadIfMissing`, `keepLoaded`, `unloadModel`, `loadModel`, `wantedLoadKey`, `transcriptionThreads`, `threadsForLoad`, `loadedKey`, `failedLoad`, the prefs listener's three branches (`overlay_mode`, `idle_release_minutes`, `trim_silence`; a `// PR 9` line marks the place), and the two section comments. The old comment about Android 14's memory signals went with `onTrimMemory`; write one again ("Memory pressure").
+  - **`enter`'s overlay part is gone with the stub too.** Write it as PR 5's notes say: when the written state isn't `Recording`, `overlay.dismissArc()` (the arc belongs to a recording; one that ended by itself takes its arc along), then `showStateOnButton()`.
+  - imports the stubs no longer needed were removed (`AlarmManager`, `NotificationManager`, `ComponentName`, `IntentFilter`, `AccessibilityWindowInfo`, `Prefs.geminiThinkingLevel`, `File`, `RejectedExecutionException`, `AtomicInteger`, `AtomicLong`, `android.provider.Settings`); add back what the new code uses.
+  - kept and untouched: `isInteractive()` (for `releaseAtEnd(screenOn = …)`), `runOnMain`, `keepPayload`, `recordingLimitMs`, `recordingWarningMs`, `RECORDING_WARNING_MS`, `shouldTrimModels`, and all of PRs 1, 3, 5 and 6's code.
+- `Makefile`: the `install` target, `-include .env`, `PHONE_HOST` and `SSH_PORT` are gone; a `# PR 9: Termux install target` line marks the place. `.PHONY` still lists `install`.
+
+**Kept callers that already call the new APIs.**
+- `transcribeLive` (PR 3) calls `handleTranscriptionResult(result.text, TranscriptSource.RECOGNIZED, sessionId)`.
+- `stopAndTranscribe` (PR 3) reads `state.activeSession`.
+- `hasLoadedNative()` reads `models.loaded || vadPool.loaded`.
+- `decodeWithLoadedModel` (the helper behind PR 3's `decodeLivePart`; no description names it, and it read PR 9's `transcriberLock` and `localTranscriber`) is rewritten on `models.use { model -> … }` with `pinnedDecode`, keeping its log line. `transcribeLocal` may use it too, as long as failures are reported after `use` returns.
+- Every other kept caller (`transcribeCapture`, `abortRecording`, `discardFailed`, `startRecording`, `whisperChecked`, `createLiveSegmenter`, `decodeLivePart`, `deliver`, `onTap`, `onHold`, `postedSync`, `DownloadService`, `ServiceWatch`, `PackageReplacedReceiver`, `VocabularyActivity`, `MainActivity`, `TranscriberClient`, `GeminiTranscribe`) calls the stubs' signatures unchanged.
+
+**Kept tests that fail until PR 9 is written** (all with `NotImplementedError: … PR 9`, or an assertion caused by it): the 15 earlier `VocabularyTest` cases; `TranscriberClientTest` (11; "OpenRouter gets JSON with the base64 WAV" shows it as a null transcript, since the WAV stub throws on OkHttp's thread), `GeminiTranscribeTest` (2) and `RedirectTest` (1), which write WAV bodies.
+
+**What the tests pin beyond the text** is marked (tests prep) above. In short: `activeSession` is 0 before the first session; `setPending` keeps `isPolishing`; a polishing copy keeps the call; `attachCall` replaces an earlier call and never keeps a refused one; `abandonTranscribing` and `destroy` don't cancel the call, and `abandonTranscribing` leaves `current` alone; `destroy` writes `Idle` from any state and refuses everything after; `afterTranscript` never trims; `afterCloudTranscription` keeps the text as it came and treats a blank text with an error as a failure; the route order; `onLoadSettled`'s rule; the holder catches a load's `Throwable`; cloud-mode sync forgets a failure; the reload's event order; `isListed`'s placement and rules; `WavWriter.header` accepts up to `Int.MAX_VALUE - 36` and `isOneShot()` is false. Not pinned: the log texts, and whether `advance` clears the active call.
+
+**Proof.** A throwaway reference implementation, written from this description, passed all 124 new tests and the 15 earlier `VocabularyTest` cases, and the whole suite (1147 tests, 10 skipped) passed with it. Deliberate single-rule breaks, each caught: `destroy` not writing `Idle` (§8.7; 4 `DictationStateTest` cases); `abandonTranscribing` reading the payload and advancing in two lock holds (the concurrency case); `enter` keeping the call after `Transcribing` (2); `releaseDecision` letting an inactivity release wait during a dictation (the row test); a thrown load not remembered as failed (2); a reload loading before it frees the old model (2); `sync` never forgetting a failure (2); the "Translation failed: " message (1); the vocabulary applied to a Whisper translation (2); shortest-first matching (3); the last entry winning a heard spelling (1); the WAV byte rate for two channels (2); `header` without its size check (1); `isListed` not expanding the short form (3). The reference was then deleted.
+
+**The identical-line pitfall.** `scripts/inherited_lines.py` on the commit with these stubs reports 0 inherited lines in its default paths (the Makefile's 33 left, all outside the install target, are outside the goal). The script counts a line as inherited when its text, ignoring whitespace, equals a line the old code had, even in a new file. Lines a rewrite tends to write again exactly are the risk: the class and companion headers, `instance`'s declaration and its `private set`, `onRunningChanged`'s declaration, the `handler` and `prefs()` one-liners, the lifecycle overrides' first lines and their `instance` assignments, the receiver and prefs-listener registration calls, `when (key) {`, executor calls, the old idle-timer and unload lines, the old result checks in the transcription callbacks, and a lone `return`, `} else {`, `try {` or `} finally {` line. Run the script on a throwaway commit before review and reshape what it reports.
 
 ## Docs
 

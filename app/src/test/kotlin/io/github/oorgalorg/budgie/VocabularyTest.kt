@@ -175,4 +175,111 @@ class VocabularyTest {
         assertNotSame(first, Vocabulary.parse("Other"))
         assertSame(Vocabulary.EMPTY, Vocabulary.parse("   "))
     }
+
+    // --- Added for docs/specs/09-service-and-final-check.md, "Vocabulary" ---
+
+    private fun numbered(count: Int) = (1..count).joinToString("\n") { "Term$it" }
+
+    @Test fun `parse keeps 500 entries, acceptedEntries all of them`() {
+        val raw = numbered(Vocabulary.MAX_ENTRIES + 1)
+        assertEquals(Vocabulary.MAX_ENTRIES, Vocabulary.parse(raw).entries.size)
+        assertEquals("Term500", Vocabulary.parse(raw).entries.last().term)
+        assertEquals(501, Vocabulary.acceptedEntries(raw).size)
+        val hint = Vocabulary.parse(raw).promptHint()!!
+        val listed = hint.removePrefix("Spell these words and names exactly as written here: ").removeSuffix(".").split(", ")
+        assertEquals((1..500).map { "Term$it" }, listed)
+    }
+
+    @Test fun `an entry past the limit is not matched`() {
+        val raw = numbered(Vocabulary.MAX_ENTRIES) + "\nBudgie = budgy"
+        assertEquals("budgy", Vocabulary.parse(raw).apply("budgy"))
+    }
+
+    @Test fun `editor at 500 entries refuses adding and allows editing`() {
+        val full = Vocabulary.acceptedEntries(numbered(500))
+        assertEquals("At most 500 words fit in the vocabulary", Vocabulary.editorError(full, null, "Budgie", emptyList()))
+        assertNull(Vocabulary.editorError(full, 3, "Budgie", listOf("budgy")))
+        assertNull(Vocabulary.editorError(full.take(499), null, "Budgie", emptyList()))
+    }
+
+    @Test fun `editor messages come in their order`() {
+        val full = Vocabulary.acceptedEntries(numbered(500))
+        assertEquals("Enter the correct spelling", Vocabulary.editorError(full, null, "", listOf("a, b")))
+        assertEquals("The correct spelling can't contain =", Vocabulary.editorError(emptyList(), null, "a=b, c", emptyList()))
+        assertEquals("The correct spelling can't contain =", Vocabulary.editorError(emptyList(), null, "#a=b", emptyList()))
+        assertEquals("The correct spelling can't contain a comma", Vocabulary.editorError(emptyList(), null, "#a, b", emptyList()))
+        assertEquals("The correct spelling can't start with #", Vocabulary.editorError(full, null, " #tag", emptyList()))
+        assertEquals("At most 500 words fit in the vocabulary", Vocabulary.editorError(full, null, "Term1", listOf("x, y")))
+        assertEquals("That spelling is already in the list", Vocabulary.editorError(full, 0, "TERM2", listOf("x, y")))
+        assertNull(Vocabulary.editorError(full, 0, "term1", emptyList()))
+        assertEquals("A heard spelling can't contain a comma", Vocabulary.editorError(emptyList(), null, "Budgie", listOf("x, y", "a", "a")))
+        assertEquals("Each heard spelling can appear only once", Vocabulary.editorError(emptyList(), null, "Budgie", listOf("a", "A", "x, y")))
+        assertNull(Vocabulary.editorError(emptyList(), null, "  Budgie  ", listOf("", "  ", "budgy")))
+    }
+
+    @Test fun `the first entry wins a heard spelling claimed twice`() {
+        val v = Vocabulary.parse("Alpha = shared\nBeta = shared, beta one")
+        assertEquals("Alpha and Beta", v.apply("shared and beta one"))
+    }
+
+    @Test fun `a heard spelling split by a line break or several spaces still matches`() {
+        assertEquals("Open Claude Code now", vocab.apply("Open cloud\ncode now"))
+        assertEquals("Open Claude Code now", vocab.apply("Open cloud \t  code now"))
+        assertEquals("Open Claude Code now", vocab.apply("Open CLOUD\r\nCODE now"))
+    }
+
+    @Test fun `a spelling stored with extra spaces matches single spaces`() {
+        val v = Vocabulary.parse("Claude Code =   cloud    code  ")
+        assertEquals("Claude Code", v.apply("cloud code"))
+    }
+
+    @Test fun `whole words count digits and accented letters`() {
+        val v = Vocabulary.parse("V2 = v two, vee2\nCafe = caf")
+        assertEquals("V2 v23 2v2 V2.", v.apply("v2 v23 2v2 v2."))
+        assertEquals("Cafe café cafx Cafe", v.apply("caf café cafx caf"))
+        assertEquals("V2", v.apply("vee2"))
+        assertEquals("vee23", v.apply("vee23"))
+    }
+
+    @Test fun `a match whose lower case has another length does not throw`() {
+        val v = Vocabulary.parse("Istanbul = istanbul")
+        val result = v.apply("İSTANBUL")
+        assertTrue(result, result == "İSTANBUL" || result == "Istanbul")
+        assertEquals("Istanbul", v.apply("ISTANBUL"))
+    }
+
+    @Test fun `parse skips and trims lines as the description says`() {
+        assertTrue(Vocabulary.acceptedEntries("= x").isEmpty())
+        assertTrue(Vocabulary.acceptedEntries("  =x, y").isEmpty())
+        assertEquals(listOf(VocabularyEntry("Term")), Vocabulary.acceptedEntries("Term ="))
+        assertEquals(listOf(VocabularyEntry("Term", listOf("t"))), Vocabulary.acceptedEntries("Term = Term, t"))
+        assertEquals(listOf(VocabularyEntry("Term", listOf("term"))), Vocabulary.acceptedEntries("Term = term"))
+        assertEquals(listOf(VocabularyEntry("Term", listOf("a", "b", "a"))), Vocabulary.acceptedEntries("  Term = a, , b ,a  "))
+        assertEquals(listOf(VocabularyEntry("Term", listOf("a = b"))), Vocabulary.acceptedEntries("Term = a = b"))
+        assertTrue(Vocabulary.acceptedEntries("#x").isEmpty())
+        assertTrue(Vocabulary.acceptedEntries("   # x = y").isEmpty())
+        assertEquals(listOf(VocabularyEntry("A#b")), Vocabulary.acceptedEntries("A#b"))
+        assertTrue(Vocabulary.acceptedEntries(null).isEmpty())
+        assertTrue(Vocabulary.acceptedEntries(" \n ").isEmpty())
+    }
+
+    @Test fun `replaceEntry past the last entry appends`() {
+        val raw = "# names\nBudgie = budgy\n"
+        assertEquals("# names\nBudgie = budgy\nClaude = cloud", Vocabulary.replaceEntry(raw, 1, VocabularyEntry("Claude", listOf("cloud"))))
+        assertEquals("Claude", Vocabulary.replaceEntry(null, 0, VocabularyEntry("Claude")))
+    }
+
+    @Test fun `removeEntry past the last entry changes nothing`() {
+        val raw = "# names\nBudgie = budgy\n\n"
+        assertEquals(raw, Vocabulary.removeEntry(raw, 1))
+        assertEquals("", Vocabulary.removeEntry(null, 0))
+        assertEquals("# names\n\n", Vocabulary.removeEntry(raw, 0))
+    }
+
+    @Test fun `appendEntry drops trailing blank lines first`() {
+        assertEquals("Budgie\nClaude", Vocabulary.appendEntry("Budgie\n\n  \n", VocabularyEntry("Claude")))
+        assertEquals("Claude = cloud", Vocabulary.appendEntry("", VocabularyEntry("Claude", listOf("cloud"))))
+        assertEquals("Claude", Vocabulary.appendEntry(null, VocabularyEntry("Claude")))
+        assertEquals("Claude", Vocabulary.appendEntry(" \n ", VocabularyEntry("Claude")))
+    }
 }

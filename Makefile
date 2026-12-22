@@ -1,8 +1,5 @@
 SHELL := /bin/bash
 
--include .env
-PHONE_HOST ?= pixel-5
-SSH_PORT   ?= 8022
 APK        := app/build/outputs/apk/debug/app-debug.apk
 
 # The desktop (Linux x64) JNI build of sherpa-onnx v1.13.8, for make integration-test.
@@ -60,10 +57,7 @@ $(SHERPA_LINUX_JNI):
 	mv build/linux-jni.tmp/$(SHERPA_LINUX_NAME) build/$(SHERPA_LINUX_NAME)
 	rmdir build/linux-jni.tmp
 
-install: build
-	scp -P $(SSH_PORT) $(APK) $(PHONE_HOST):~/storage/downloads/budgie.apk
-	ssh -p $(SSH_PORT) $(PHONE_HOST) "termux-open ~/storage/downloads/budgie.apk"
-	@echo "APK sent — approve install on phone"
+# PR 9: Termux install target
 
 adb-install: build
 	$(ADB) install -r $(APK)
