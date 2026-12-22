@@ -107,6 +107,9 @@ class ButtonGesture(private val slopPx: Float) {
         return step
     }
 
+    /** The press moved the button: one abandoned now leaves it off its edge, so the overlay puts it back. */
+    val isDragging: Boolean get() = phase == Phase.DRAGGING
+
     /** The press in progress is over: its later events, and its hold, give [GestureStep.None]. */
     fun abandon() {
         phase = Phase.NONE

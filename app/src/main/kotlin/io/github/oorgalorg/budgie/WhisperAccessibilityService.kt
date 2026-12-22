@@ -89,6 +89,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val EMPTY_READ_WAIT_MS = 10L
         /** Room in the capture buffer past the recording limit; see [startRecording]. */
         private const val LIMIT_SLACK_MS = 5_000L
+        /** An English pick whose Whisper lookup answered after its recording had ended. */
+        private const val WHISPER_CHECK_TOO_LATE = "Not translated: the recording ended before Budgie had checked for a Whisper model"
 
     }
 
@@ -150,8 +152,11 @@ class WhisperAccessibilityService : AccessibilityService() {
     @Volatile
     private var translateTo: String? = null
 
+    // Declared before the overlay, which shares it.
+    private val haptics = Haptics(this) { prefs()[Prefs.HAPTICS] }
+
     /** The button and its satellite windows (docs/specs/05-button-and-arc.md). */
-    private val overlay = ButtonOverlay(this, object : ButtonOverlay.Host {
+    private val overlay = ButtonOverlay(this, haptics, object : ButtonOverlay.Host {
         override val state: Dictation get() = dictation
         override val cleanupThisDictation: Boolean get() = this@WhisperAccessibilityService.cleanupThisDictation
         override val translateTo: String? get() = this@WhisperAccessibilityService.translateTo
@@ -162,11 +167,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         override fun onArcRelease(choice: ArcChoice?) = this@WhisperAccessibilityService.onArcRelease(choice)
         override fun onDiscard() = discardFailed()
         override fun onAccessibilityLongClick() = this@WhisperAccessibilityService.onAccessibilityLongClick()
-        override fun onTranslateAction(choice: ArcChoice) = this@WhisperAccessibilityService.onTranslateAction(choice)
+        override fun onTranslateAction(choice: ArcChoice): Boolean = this@WhisperAccessibilityService.onTranslateAction(choice)
         override fun evaluateVisibility() = requestEvaluate()
     })
-
-    private val haptics = Haptics(this) { prefs()[Prefs.HAPTICS] }
 
     // Single worker thread with idle timeout; prevents holding a thread when idle.
     private val modelExecutor: ExecutorService = ThreadPoolExecutor(
@@ -268,21 +271,12 @@ class WhisperAccessibilityService : AccessibilityService() {
             Prefs.IDLE_RELEASE_MINUTES.key -> handler.post { scheduleIdleRelease() }
             Prefs.TRIM_SILENCE.key -> vadPool.retryLoad()
         }
-        // D2: the button's TalkBack actions follow the offered languages and the cleanup mode.
-        if (key == null || key in buttonActionKeys) handler.post { if (dictation is Dictation.Idle) overlay.render() }
+        // The keep-screen-on flag and the glow apply at once, mid-dictation too; D2's actions follow
+        // the offered languages and the cleanup mode, and exist only while Idle.
+        if (key == null || key in BUTTON_LOOK_KEYS) handler.post { if (!destroyed) overlay.render() }
+        else if (key in BUTTON_ACTION_KEYS) handler.post { if (!destroyed && dictation is Dictation.Idle) overlay.render() }
         // Screens only write the model settings; the service decides what that means for the model.
         modelSyncRequest(key, prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD])?.let(::requestModelSync)
-    }
-
-    /**
-     * D2: the keys behind the offered languages (picked, spoken, whether a cleanup provider is set
-     * up) and the cleanup mode, which decide the button's TalkBack actions while Idle.
-     */
-    private val buttonActionKeys: Set<String> by lazy {
-        setOf(
-            Prefs.TRANSLATION_LANGUAGES.key, Prefs.LANGUAGE.key, Prefs.CLEANUP_MODE.key, Prefs.USE_POST_PROCESSING.key,
-            CloudTask.POST_PROCESSING.providerPref, CUSTOM_BASE_URL_PREF,
-        ) + CloudProvider.entries.map { it.keyPref }
     }
 
     /** Main thread only: the model sync asked for in this turn of the main loop, merged. */
@@ -308,6 +302,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         onRunningChanged?.invoke()
         configureEvents()
         overlay.attach()
+        overlayAttached = true
         ContextCompat.registerReceiver(
             this, screenReceiver,
             IntentFilter().apply {
@@ -414,9 +409,10 @@ class WhisperAccessibilityService : AccessibilityService() {
         super.onConfigurationChanged(newConfig)
         if (destroyed) return
         if (newConfig.densityDpi != densityDpi) {
-            // Every size was computed in dp: build the overlay anew (it reads the colors again).
+            // Every size was computed in dp: build the overlay anew (it reads the colors again),
+            // once the new metrics apply, and only for an overlay that was attached.
             densityDpi = newConfig.densityDpi
-            overlay.rebuild()
+            handler.post { if (!destroyed && overlayAttached) overlay.rebuild() }
             return
         }
         // Dark mode or a new wallpaper; the arc, if open, is recolored and stays.
@@ -463,6 +459,8 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     private var densityDpi = 0
+    /** Main thread: [onServiceConnected] attached the overlay, so a display-size change may rebuild it. */
+    private var overlayAttached = false
 
     /**
      * A 180° turn (landscape to the other landscape) changes no configuration, but moves the
@@ -829,8 +827,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             }
             // The arc belongs to a recording: one that ended by itself takes its arc along.
             if (next !is Dictation.Recording) overlay.dismissArc()
-            overlay.render()
-            updateOverlayVisibility()
+            showStateOnButton()
             if (next is Dictation.Idle || next is Dictation.Retry) {
                 val deferred = releaseAfterDictation
                 releaseAfterDictation = null
@@ -842,6 +839,13 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     // --- Taps, holds and the arc (docs/specs/05-button-and-arc.md) ---
+
+    /** The button shows the new state first; the visibility rule then decides whether it shows at all. */
+    @MainThread
+    private fun showStateOnButton() {
+        overlay.render()
+        updateOverlayVisibility(graceOver = false)
+    }
 
     /** Idle starts a recording (cleaned up in Always), Recording stops it, Retry retries. */
     @MainThread
@@ -907,18 +911,23 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** D2: start a recording as a hold does, then apply [choice] as a release would. */
+    /**
+     * D2: start a recording as a hold does, then apply [choice] as a release would. False when
+     * nothing happened (not Idle, or the microphone refused), so TalkBack reports the action failed.
+     */
     @MainThread
-    private fun onTranslateAction(choice: ArcChoice) {
-        if (dictation !is Dictation.Idle) return
-        startHeldRecording()
-        if (dictation !is Dictation.Recording) return
+    private fun onTranslateAction(choice: ArcChoice): Boolean {
+        if (dictation !is Dictation.Idle) return false
         when (choice) {
-            is ArcChoice.Language -> pickTranslation(choice.code)
-            ArcChoice.SkipCleanup -> skipCleanupThisDictation()
+            is ArcChoice.Language -> startHeldRecording()
+            // Without cleanup from the start, so the cleanup double pulse doesn't come first.
+            ArcChoice.SkipCleanup -> startRecording(cleanup = false, held = true)
             // Never offered as actions.
-            ArcChoice.AddLanguage, ArcChoice.Settings -> Unit
+            ArcChoice.AddLanguage, ArcChoice.Settings -> return false
         }
+        if (dictation !is Dictation.Recording) return false
+        if (choice is ArcChoice.Language) pickTranslation(choice.code) else skipCleanupThisDictation()
+        return true
     }
 
     /** [Translation.offered] for the current prefs. */
@@ -965,10 +974,19 @@ class WhisperAccessibilityService : AccessibilityService() {
         check.installed = found
         val code = check.waitingPick ?: return
         check.waitingPick = null
-        // Decided only for the recording that asked; a later one, or none, drops it.
-        val current = dictation as? Dictation.Recording ?: return
-        if (whisperCheck !== check || current.sessionId != check.sessionId || !isSessionActive(check.sessionId)) return
-        pickTranslation(code)
+        if (destroyed) return
+        val current = dictation as? Dictation.Recording
+        if (current != null && current.sessionId == check.sessionId && isSessionActive(check.sessionId)) {
+            pickTranslation(code)
+            return
+        }
+        // The recording that asked has ended: its text went out untranslated, and the user hears why.
+        if (!found) {
+            val (text, duration) = Translation.pickMessage(code, null)
+            showFeedback(text, duration)
+        } else {
+            showFeedback(WHISPER_CHECK_TOO_LATE, 4000)
+        }
     }
 
     /** Decides a language pick while recording; English without a provider asks the model folders off the main thread. */
@@ -978,7 +996,11 @@ class WhisperAccessibilityService : AccessibilityService() {
         val aiConfigured = prefs().postProcessingTarget().isConfigured
         val known = whisperCheck?.takeIf { it.sessionId == recording.sessionId }?.installed
         when (val pick = Translation.pick(code, aiConfigured, known)) {
-            Translation.Pick.CheckWhisper -> checkWhisper(recording.sessionId).waitingPick = code
+            Translation.Pick.CheckWhisper -> {
+                val check = checkWhisper(recording.sessionId)
+                // A lookup that couldn't start has answered already: decide now rather than wait for nothing.
+                if (check.installed != null) pickTranslation(code) else check.waitingPick = code
+            }
             Translation.Pick.Refuse -> {
                 // The dictation goes on untranslated.
                 val (text, duration) = Translation.pickMessage(code, null)

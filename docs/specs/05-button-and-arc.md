@@ -77,12 +77,12 @@ The PR is done when the script reports zero for items 1–6.
 
 ### The button window
 
-- One window, `TYPE_ACCESSIBILITY_OVERLAY`, `FLAG_NOT_FOCUSABLE`, 56 × 56 dp (`BUTTON_WINDOW_DP`: the 44 dp button plus room for its shadow), gravity top-start, in screen coordinates (below).
+- One window, `TYPE_ACCESSIBILITY_OVERLAY`, `FLAG_NOT_FOCUSABLE`, 56 × 56 dp (`BUTTON_WINDOW_DP`: the 44 dp button plus room for its shadow), gravity `TOP|LEFT`, in screen coordinates (below). (review round 1) `LEFT`, not `START`: in a right-to-left language `START` measures x from the right edge, so the coordinates of the safe area would no longer fit. `FLAG_SPLIT_TOUCH` too, so a second finger elsewhere isn't held back by the button.
 - Inside, a `FrameLayout` subclass that overrides `performClick` (`OverlayButton`, kept):
-  1. the button: an `ImageView` of 44 dp, centred, padding 8 dp, elevation 3 dp, its shadow taken from its circular background;
+  1. the button: an `ImageView` of 44 dp, centred, padding 8 dp, elevation 3 dp, its shadow taken from its circular background; (review round 1) `scaleType` `CENTER_INSIDE`, so the 24 dp glyphs aren't stretched to the 28 dp inside the padding;
   2. the budgie (`BudgieView`), 44 dp, centred, elevation 4 dp, `inset` 8 dp. It is created on first use, when a state first needs it, and placed between the button and the badge;
   3. the language badge: a `TextView`, 9 sp bold, 4 dp padding left and right, elevation 4 dp, at the bottom centre.
-- **Appearance per state** (`render`):
+- **Appearance per state** (`render`; (review round 1) the table is the pure `buttonLook(state, cleanupThisDictation)` in `OverlayState.kt`, a `ButtonLook(tone, icon, budgie)`; the overlay turns the tone into the theme or signal colors):
 
   | State | Background | Icon | Glyph color | Budgie |
   |---|---|---|---|---|
@@ -98,6 +98,8 @@ The PR is done when the script reports zero for items 1–6.
 - **Signal colors** are fixed, because they carry meaning: red `0xFFE5484D` (recording), purple `0xFF8B5CF6` (recording with AI cleanup), orange `0xFFF59E0B` (retry, discard, stop), white `0xFFFFFFFF` on them. They are named constants in one place (`SignalColors` in `OverlayState.kt`), used by the button, the ring, the glow and the arc. Everything else comes from `OverlayColors` (wallpaper or Budgie colors), read when the service connects and again on every configuration change.
 - **Shown or hidden** (`setShown`): hidden means `View.GONE` plus `FLAG_NOT_TOUCHABLE` on the window, never removed. A hidden window would otherwise swallow taps meant for the app below, and it keeps its place. One `updateViewLayout` only when the visibility changes.
 - **Keep the screen on.** While the state holds native work (Recording, Transcribing, Inserting) and `keep_screen_on` is on, the button window carries `FLAG_KEEP_SCREEN_ON`. It is set or cleared only when it changes. The button always shows in those states, so the flag takes effect.
+- (review round 1) **Pref changes re-render the button.** `keep_screen_on` and `edge_glow` (`BUTTON_LOOK_KEYS`) take effect at once in any state, also mid-dictation. The keys behind D2's actions (`BUTTON_ACTION_KEYS`, below) re-render it while Idle.
+- (review round 1) **Its own feedback only.** The button view has haptic feedback and sound effects off: the vibrations below are its feedback, so TalkBack's long click doesn't buzz twice, and a tap that starts a recording plays no click sound for the microphone to pick up.
 
 ### Screen coordinates and the safe area
 
@@ -118,11 +120,12 @@ The PR is done when the script reports zero for items 1–6.
   - on every configuration change other than a display-size change, after the colors are read again. The window metrics change after the callback, so it is posted to the main thread;
   - on a 180° turn. That changes no configuration, but moves the navigation bar and the cutout to the other side. A `DisplayManager.DisplayListener` on the default display compares the rotation with the last one (the one placed at attach) and posts a placement when it changed;
   - when a drag ends (snap).
-- **A display-size change** (`densityDpi`) rebuilds the overlay: the arc is dismissed, everything is detached, the colors are read again and the overlay is attached anew, since every size was computed in dp.
+- **A display-size change** (`densityDpi`) rebuilds the overlay: the arc is dismissed, everything is detached, the colors are read again and the overlay is attached anew, since every size was computed in dp. (review round 1) The rebuild is posted, so the new metrics apply, and runs only once the service has attached the overlay (never before `onServiceConnected`, never after destroy). A message on screen stays for the rest of its time, and messages posted just before are shown after it.
+- (review round 1) **A placement during a press** (a configuration change that isn't a turn) is held back and runs when the press ends, after a drop's snap.
 
 ### Touch: tap, drag, hold
 
-Only the first pointer counts (`actionMasked`). Other pointer events return false. The rules, as the pure `ButtonGesture` (see "Interface for the tests"):
+Only the first pointer counts (`actionMasked`). Other pointer events return false. (review round 1) Its id is noted at the down and its coordinates are read through `findPointerIndex` and `getRawX(i)`/`getRawY(i)`, so a second finger moves nothing. That pointer's `ACTION_POINTER_UP` ends the press like an up at its coordinates; the later `ACTION_UP` of another finger then does nothing. The rules, as the pure `ButtonGesture` (see "Interface for the tests"):
 
 1. **Down.** It notes the finger's raw position, the window's spot, the state's kind at the press (`dictation::class`) and the safe area. It schedules the hold after `HOLD_MS` = 800 ms (longer than Android's long-press timeout of about 0.4 s, so the ring visibly fills first) and starts the ring (below).
 2. **Move before the hold.** Below the slop of 10 dp (Manhattan distance `|dx| + |dy|` from the down point), nothing happens: a wobbling thumb doesn't move the button. At or past it, the press becomes a drag for good: the hold is cancelled, the ring stops, and the window follows from then on, from the first crossing event.
@@ -139,7 +142,7 @@ Only the first pointer counts (`actionMasked`). Other pointer events return fals
    - dragged: the button is put back;
    - otherwise nothing.
 7. **Up and cancel always** cancel the scheduled hold and stop the ring.
-8. **Abandoned presses.** When the overlay is rebuilt, re-placed after a rotation, or detached, a press in progress is abandoned. Its scheduled hold is removed, so a finger that is down while the display size changes can't start a recording. Its later events do nothing, so a drag across a rotation saves nothing in the wrong orientation's keys.
+8. **Abandoned presses.** When the overlay is rebuilt, re-placed after a rotation, hidden ((review round 1)) or detached, a press in progress is abandoned. (review round 1) An abandoned drag puts the button back where the press began (`ButtonGesture.isDragging`), as a cancelled one does; after a turn the placement follows anyway. Its scheduled hold is removed, so a finger that is down while the display size changes can't start a recording. Its later events do nothing, so a drag across a rotation saves nothing in the wrong orientation's keys.
 9. (tests prep) **Pinned details.** The slop counts as crossed at exactly 10 dp (`|dx| + |dy| ≥ slop`). A stale hold leaves the press unable to tap even if the state is back to the press's kind by the up. Up and cancel end the press: a later hold, move, up or cancel gives `None`. A `down` during a press replaces it (a missed up or cancel can't leave a stale press). The hold fires once.
 
 **What a tap does** (`onTap`): Idle starts a recording, cleaned up only when `cleanup_mode` is Always. Recording stops and transcribes. Transcribing and Inserting do nothing: it may be a double tap on stop. Retry retries.
@@ -160,7 +163,7 @@ Only the first pointer counts (`actionMasked`). Other pointer events return fals
 - **Color** (`holdRingColor`): Idle is purple, or red when the mode is Never. Retry, Transcribing and Inserting are orange (discard or stop). Recording gets no ring. (tests prep) Only `never` gives red: an unknown stored mode is treated like Hold, purple.
 - **Timing:**
   - It appears 150 ms after the press (`HOLD_RING_DELAY_MS`), from a handler delay, not an animator's start delay. Cancelling an animator during its start delay still runs `onAnimationStart`, which once added the ring's window for every short tap.
-  - It fills from 0 to 1 over the remaining 650 ms.
+  - It fills from 0 to 1 over the remaining 650 ms, (review round 1) with the animator's default easing (accelerate-decelerate), as before.
 - **Stopping:**
   - If it was never shown, its window is detached at once.
   - A full ring stays for 400 ms as confirmation, then fades over 150 ms. A partial ring fades at once.
@@ -178,7 +181,8 @@ Only the first pointer counts (`actionMasked`). Other pointer events return fals
   - It sits above the ring, clear of the thumb: y is `button centre − 64 dp − 8 dp − height`.
   - If that is above `safe.top + margin`, it goes below the ring instead (`centre + 64 dp + 8 dp`). (tests prep) Exactly at `safe.top + margin` it stays above. `feedbackSpot`'s `ringPx` is the ring's diameter (128 dp); the function halves it.
 - **Showing:** the window is attached (or updated), fades in over 120 ms, and stays for `durationMs`. A new message replaces the text and restarts the timer. Then it fades out over 180 ms, is hidden and detached.
-- **TalkBack:** the message window is untouchable, so a screen reader never reaches it. The text is announced through the button window (`announceForAccessibility`, deprecated since Android 16 in favour of live regions, which need a window the reader can enter).
+- **TalkBack:** the message window is untouchable, so a screen reader never reaches it. The text is announced through the button window (`announceForAccessibility`, deprecated since Android 16 in favour of live regions, which need a window the reader can enter). (review round 1) A hidden view drops the event, so an announcement made while the button is hidden waits (at most 3) and is read, joined into one, when the button shows again, unless it is older than 30 s. A message shown again after a rebuild isn't read twice.
+- (review round 1) **While dragged** it is placed in the safe area read at the press, and measured only when its text changes, not on every move.
 - It follows the button while dragged and when placed again, only while attached.
 
 ### The ✕ (discard)
@@ -191,7 +195,7 @@ Only the first pointer counts (`actionMasked`). Other pointer events return fals
 ### The edge glow
 
 - With `edge_glow` on, while Recording: four windows, one per screen edge, each 14 dp deep (`THICKNESS_DP`) and the full length of its edge.
-  - They are untouchable, with gravity at their edge, `FLAG_LAYOUT_IN_SCREEN`, fit insets none and `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS`. These are the only windows that reach over the system bars and the cutout.
+  - They are untouchable, with gravity at their edge, `FLAG_LAYOUT_IN_SCREEN`, (review round 1) `FLAG_LAYOUT_NO_LIMITS` as before, fit insets none and `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS`. These are the only windows that reach over the system bars and the cutout.
   - Four thin strips are composited instead of one full-screen window.
 - **Drawing:** a gradient, solid at the screen edge and transparent towards the middle, in the recording's color (purple with cleanup, red without; red after the skip chip). The paint's alpha is `140 + 115 × level`, so pauses stay visible.
   - The shader is rebuilt only when the size or the color changes.
@@ -201,7 +205,8 @@ Only the first pointer counts (`actionMasked`). Other pointer events return fals
 
 ### Vibrations (`Haptics`)
 
-- Only with `haptics` on.
+- Only with `haptics` on. (review round 1) One `Haptics`, the service's, is passed to `ButtonOverlay` for the arc's tick.
+- (review round 1) D2's skip action starts its recording without cleanup, so it vibrates with the click, never the cleanup double pulse.
 - The patterns:
   - **click**: the predefined click, when a recording starts without a held cleanup and when it stops;
   - **cleanup**: the predefined double click, for a recording started by a hold with cleanup;
@@ -228,9 +233,10 @@ Only the first pointer counts (`actionMasked`). Other pointer events return fals
 | Retry, audio kept | "Budgie, transcription failed" | "retry" | "discard the recording" |
 
 - The actions call `onTap` and `onAccessibilityLongClick`.
+- (review round 1) The node's class is `android.widget.Button`, so TalkBack says "button" (new: an accessibility improvement). It is clickable and long-clickable only when that action has a label, so TalkBack doesn't offer an action the state removed.
 - TalkBack's double tap arrives through `performClick` like a tap.
 - Its double tap and hold (`onAccessibilityLongClick`): from Idle it starts a recording as a hold would, without the arc, since there is no thumb to pick with. In any other state it does what a hold does.
-- D2 (a), decided: the translate and skip actions, as "D2" under "Decisions" describes.
+- D2 (a), decided: the translate and skip actions, as "D2" under "Decisions" describes. (review round 1) An action that did nothing (not Idle, or the microphone refused) reports false, so TalkBack says it failed.
 
 ### The arc (D1 (a), decided)
 
@@ -277,14 +283,14 @@ On the screens checked (portrait 412 × 840 dp, landscape 840 × 364 and 700 × 
 | 9 | r 114 dp, step 22° | r 220 dp, step 12° |
 
 **Catch and dead zone** (`hit`):
-- **Dead zone:** `r − 40 dp` (60 dp at the usual 100 dp). Closer to the button's centre than that, nothing is picked, and a release there is a dictation without a choice.
+- **Dead zone:** `r − 40 dp` (60 dp at the usual 100 dp). Closer to the button's centre than that, (review round 1) or exactly that far, nothing is picked, and a release there is a dictation without a choice.
 - **Catch angle:** `min(step / 2, 25°)`, and 25° for one chip. Outside it the thumb picks nothing: between chips, past the ends, or back towards the edge.
 - The nearest chip by angle is picked if it is within its catch angle. At an exact tie the lower index wins.
 - There is no outer limit: a thumb that overshoots the ring still picks by direction.
 - With the default (no languages, Hold mode: "+" and "⚙" at 160° and 200° on the right edge), a drift of up to 60 dp in any direction picks nothing, and a drift straight up or down picks nothing at any distance.
 - (tests prep) `hit` reads the catch angle and the dead zone from the `ArcLayout` it is given, never recomputing them. With `fit`'s layouts the step is at most 40°, so the catch angle is always `step / 2` for two or more chips and neighbouring catch ranges touch: the "between chips" case of the catch rule only exists for a layout with a narrower catch angle, and the test builds one by hand. The tie test uses chips at 0 and π/2 and the thumb at (100, 100), an exact tie in floating point.
 
-**Tracking:** each move after the hold computes `hit` from the offset. When the result changes, the highlight changes, and a tick plays if it is a chip.
+**Tracking:** each move after the hold computes `hit` from the offset. When the result changes, the highlight changes, and a tick plays if it is a chip. (review round 1) With touch exploration on, the chip's name is also announced through the button window: the arc's window is untouchable, so Android doesn't report it to TalkBack and its live region never arrives.
 
 **Release:** `hit` at the up event's offset, or no choice for a cancel. Then the arc is dismissed and:
 - **no choice:** if this dictation is cleaned up and still recording, the message "Recording with AI cleanup" (1.5 s);
@@ -296,13 +302,13 @@ On the screens checked (portrait 412 × 840 dp, landscape 840 × 364 and 700 × 
 **The arc window:**
 - Untouchable and not focusable, in screen coordinates.
 - Sized and placed for each opening to the chips' bounding box: every chip at its highlighted size plus 4 dp for the shadow (`RadialMenu.bounds`). The layout keeps every chip inside the safe area, so the window is on screen and needs no `FLAG_LAYOUT_NO_LIMITS`.
-- It is attached when the arc opens, fades in over 120 ms, and is detached when dismissed.
+- It is attached when the arc opens, fades in over 120 ms, and is detached when dismissed. (review round 1) If Android refuses its window, `showArc` returns false and keeps no layout, so nothing invisible can be picked and no Whisper lookup starts.
 
 **`RadialMenuView`** draws from a layout and a list of chips given **together**, in one call (§2.4). Chip centres relative to the window are computed once in that call.
 - Chips: circles in `chipColor` with `onChipColor` glyphs. The highlighted chip is its highlight color with a white glyph (`SignalColors.ON_SIGNAL`, not a literal) at 1.2 × size.
 - Every chip casts a shadow: blur 3 dp, y offset 1 dp, `0x40000000`.
 - Labels: bold, 14 dp (not scaled with the font size: the chip's size is fixed). The skip chip draws its icon at 1.15 × the chip's radius, tinted to the glyph color.
-- **Accessibility:** important for accessibility, a polite live region, and its description is the highlighted chip's name (none when nothing is highlighted). A TalkBack user dragging through TalkBack's pass-through gesture hears the chip under the thumb.
+- **Accessibility:** important for accessibility, a polite live region, and its description is the highlighted chip's name (none when nothing is highlighted). (review round 1) The live region is harmless but doesn't reach TalkBack (untouchable window); a TalkBack user dragging through TalkBack's pass-through gesture hears the chip under the thumb from the button's announcement (Tracking, above).
 - **Colors:** `chipColor`/`onChipColor` have no defaults of their own (§2.7). They are given with the layout from `OverlayColors`, and recolored on a configuration change.
 - **Dismiss** clears the layout, the chips, the highlight and the description (§2.4).
 
@@ -328,7 +334,8 @@ On the screens checked (portrait 412 × 840 dp, landscape 840 × 364 and 700 × 
   - `pick(target, aiConfigured, whisperInstalled: Boolean?)` is `Use(AI)` with a provider. Otherwise a non-English target is `Refuse`. English is `Use(WHISPER)` or `Refuse` once `whisperInstalled` is known, and `CheckWhisper` while it is null.
   - `LocalTranscriber.whisperTranslators` reads the model folders. It is never called on the main thread.
   - When the arc opens with English offered and no provider, a lookup starts on a short-lived background thread (`Budgie:whisper-check`), tagged with the session. Its result (false if it throws, logged) is posted back.
-  - A pick of English before the answer is kept as pending. When the answer comes, it is decided, but only if that session is still active and still recording; otherwise it is dropped.
+  - A pick of English before the answer is kept as pending. When the answer comes, it is decided, but only if that session is still active and still recording. (review round 1) If that recording has ended by then, the pick is not dropped without a word: without a Whisper the refusal message shows, with one "Not translated: the recording ended before Budgie had checked for a Whisper model" (4 s). Nothing is shown after destroy.
+  - (review round 1) D2's English action starts the lookup at the pick (there is no arc). An answer known already, including a lookup thread that couldn't start (false), decides the pick at once.
   - With a provider, nothing is looked up.
 - **`pickTranslation(code)`**, only while recording:
   - `Refuse`: the message "To translate, set up an AI cleanup provider, or install Whisper Base or Small for English" (4 s). The dictation goes on untranslated.
@@ -384,11 +391,11 @@ The Whisper lookup runs on a background thread at each refresh, only when no pro
   - It creates the satellite views (ring, ✕, glows, arc) without attaching them, applies the colors, renders, and evaluates visibility.
   - The budgie is created on first use.
 - **A button window that fails to add (§8.6):** the failure is logged (exception class only) and retried after 1 s, then 2, 4, 8 and 16 s, then every 30 s, while the service runs.
-  - A placement, a configuration change or a display change also tries at once if no button exists.
+  - A placement, a configuration change or a display change also tries at once if no button exists. (review round 1) Those tries don't count: only the first attempt and the scheduled retries move the backoff and the toast, and a failed immediate try leaves the scheduled retry as it was. The schedule and the toast rule are pure (`ButtonRetry.delayMs`, `ButtonRetry.tellNow`).
   - After the third failure in a row, one toast: "Budgie can't show its button right now. If it doesn't come back, turn Budgie off and on in the accessibility settings." It shows once per run of failures.
   - Every other overlay call is a no-op without a button window.
 - **Satellites** go through `attachWindow`/`detachWindow`. A set of attached views makes adding twice impossible; a failed add is logged and forgotten. They are attached only while they show: ring, ✕, arc, messages, glows. So with "Show the button: Always" Budgie adds no window between dictations beyond the button.
-- **`detach()`** (`onDestroy`, rebuild):
+- **`detach()`** (`onDestroy`, rebuild; (review round 1) it removes the overlay's own scheduled work one by one, so a message posted just before a rebuild isn't lost):
   - removes the button window: a throw (already gone) doesn't skip the rest;
   - cancels the ring's animation, the pending hold (§8 lesson), the pending ring show (§2.10, new), the message timer and its fade, and the retry;
   - detaches every satellite, clears the attached set, and drops every view and params reference;
@@ -610,7 +617,9 @@ Pure code, no Android types. Names are a proposal; the implementation agent may 
   - (tests prep) `statusText(selected: List<String>, spoken: String, aiConfigured: Boolean, whisperInstalled: Boolean?): String`: the Translation screen's status row;
   - (tests prep) `mainSubtitle(selected: List<String>, spoken: String, aiConfigured: Boolean): String`: the main screen's Translation subtitle.
 
-**Android side** (not JVM-tested; for structure): `ButtonOverlay(service, host)` with `attach()`, `detach()`, `rebuild()`, `place(rotated: Boolean)`, `render()`, `setShown(show)`, `isShown`, `showFeedback(text, durationMs)` (any thread), `setLevel(level)`, `showArc(choices): Boolean`, `dismissArc(): Boolean`, `setColors(colors)`. Its `Host` gives the state, `cleanupThisDictation`, `translateTo`, the cleanup mode, (tests prep) `offeredLanguages` (for D2's actions), and receives `onTap`, `onHold`, `onArcRelease(choice: ArcChoice?)`, `onDiscard`, `onAccessibilityLongClick`, and (D2) `onTranslateAction(choice)`. `Haptics(context, enabled: () -> Boolean).play(Haptic)` with `enum class Haptic { CLICK, CLEANUP, DISCARD, TICK, WARNING }`.
+**(review round 1) Also pure:** `ButtonGesture.isDragging`; `buttonLook(state, cleanupThisDictation): ButtonLook` with `ButtonTone` and `ButtonIcon`; `BUTTON_ACTION_KEYS` and `BUTTON_LOOK_KEYS` (the pref keys that re-render the button); `object ButtonRetry { TELL_AFTER; delayMs(failures); tellNow(failures, alreadyTold) }`.
+
+**Android side** (not JVM-tested; for structure): `ButtonOverlay(service, haptics, host)` ((review round 1) the service's `Haptics` is shared) with `attach()`, `detach()`, `rebuild()`, `place(rotated: Boolean)`, `render()`, `setShown(show)`, `isShown`, `showFeedback(text, durationMs)` (any thread), `setLevel(level)`, `showArc(choices): Boolean`, `dismissArc(): Boolean`, `setColors(colors)`. Its `Host` gives the state, `cleanupThisDictation`, `translateTo`, the cleanup mode, (tests prep) `offeredLanguages` (for D2's actions), and receives `onTap`, `onHold`, `onArcRelease(choice: ArcChoice?)`, `onDiscard`, `onAccessibilityLongClick`, and (D2) `onTranslateAction(choice)` ((review round 1) returning false when it did nothing). (review round 1) `Host.evaluateVisibility()`: the button window was just added, hidden, and the service decides whether it shows. D2's action ids are `R.id.overlay_action_0` to `_6` in `res/values/ids.xml`. `Haptics(context, enabled: () -> Boolean).play(Haptic)` with `enum class Haptic { CLICK, CLEANUP, DISCARD, TICK, WARNING }`.
 
 ## Tests (JVM)
 
@@ -679,6 +688,7 @@ Pure code, no Android types. Names are a proposal; the implementation agent may 
   - `recordingColor`;
   - D2 (a): `translateActions` and `actionLabel` in Hold, Always and Never, with zero and several languages.
 - **`BudgieViewTest`:** unchanged.
+- (review round 1) **`ButtonOverlayRulesTest`:** every row of `buttonLook`; `ButtonRetry` (1, 2, 4, 8, 16, 30, 30 s and the toast once, at the third failure); every key the D2 actions read is in `BUTTON_ACTION_KEYS` apart from the cleanup model, which never changes them, and each action key can change them; `BUTTON_LOOK_KEYS`; `fit` beside a blocked inward direction (a narrow safe area: both chips on one side, on screen, 44 dp apart); exactly the dead zone's distance picks nothing; `isDragging`.
 
 ## Phone checklist
 
@@ -694,7 +704,7 @@ For the pull request's test APK. On the owner's phone (Android 13+), and items 7
    - Turn the phone 180° in landscape: the button stays clear of the navigation bar.
    - Change the display size while holding: no recording starts.
 6. **Translation without a provider.** With a multilingual Whisper installed, English translates on the phone. Without one, the message says what's missing, and the dictation continues untranslated. The Translation screen's status matches in both cases, and lists your own language as left out.
-7. **Vibrations** with the system's touch vibration off: start, cleanup double pulse, discard buzz, arc tick, the 30 s warning (§8.11 on Android 12).
+7. **Vibrations** with the system's touch vibration off: start, cleanup double pulse, discard buzz, arc tick, the 30 s warning (§8.11 on Android 12). (review round 1) On Android 11–12 also with the ringer on silent, since they are sent with an audio usage there.
 8. **TalkBack.**
    - The button's description and actions in each state.
    - The ✕ is reachable and named after what it discards.
@@ -703,19 +713,14 @@ For the pull request's test APK. On the owner's phone (Android 13+), and items 7
 9. **Keep the screen on** with a short screen timeout and a long cloud transcription: the screen stays on until the text is in.
 10. **Edge glow** red and purple, recoloured by the skip chip; gone after the stop.
 11. **Ring timing.** Quick taps never flash the ring. A full hold shows the full ring for a moment. Rapid presses don't flicker.
+12. (review round 1) **Landscape with a punch-hole camera.** Turn the phone so the cutout is on the button's side: the button, the ring and the arc line up with each other, and the chip that lights up is the one under the thumb. If they are off by the cutout's size, `layoutInDisplayCutoutMode = ALWAYS` in `windowParams` is the likely fix.
+13. (review round 1) **TalkBack on the arc.** With TalkBack on, hold through the pass-through gesture and slide over the chips: each name is read.
 
 §8.6 (a refused button window) can't be forced on a normal phone; the review covers it.
 
 ## Implementation notes (tests prep)
 
-**What the stubs leave (`TODO("PR 5")`).** Signatures follow "Interface for the tests" with the (tests prep) changes above.
-- Pure code: `Box`'s four size getters and every function of `OverlayGeometry`; `ButtonGesture`'s six functions; `holdRingColor`, `buttonDescription`, `recordingColor`, `translateActions`, `actionLabel` (`SignalColors` holds its real values already); `ArcLayout.chipX`/`chipY` and every `RadialMenu` function (its constants are written); every `Translation` function, including the new `statusText` and `mainSubtitle` (`MAX_LANGUAGES`, `Method`, `Pick` and `Summary` are written).
-- Android side: `ButtonOverlay` (every member; `OverlayButton` now lives in that file as a private class), `RadialMenuView`, `HoldRingView`, `EdgeGlowView` (its `Edge` enum and `THICKNESS_DP` are written), `Haptics.play` (`Haptic` is written), `TranslationSettingsActivity.buildScreen`.
-- In the service: `onConfigurationChanged` (call `super` first), `onTap`, `onHold`, `onAccessibilityLongClick`, `onArcRelease`, `onTranslateAction`, `offeredLanguages`, `pickTranslation`, `skipCleanupThisDictation`, `openSettings`, `discardFailed`.
-
-**Callers already done.** The service owns `private val overlay = ButtonOverlay(this, object : ButtonOverlay.Host { … })` and `private val haptics = Haptics(this) { prefs()[Prefs.HAPTICS] }`, and keeps `cleanupThisDictation` and `translateTo` (`@Volatile`, same names). Every overlay field, constant and window helper is gone from it. `onServiceConnected` calls `overlay.attach()`; `onDestroy` calls `overlay.dismissArc()` and `overlay.detach()`; the display listener calls `overlay.place(rotated = true)`; `updateOverlayVisibility` reads `overlay.isShown` for the grace and ends in `overlay.setShown(show)`; `enter` dismisses the arc when the new state isn't Recording, then calls `overlay.render()`; `abortRecording` and the recording limit dismiss the arc; `startRecording`, `stopAndTranscribe` and the 30 s warning call `haptics.play(…)`; the level post calls `overlay.setLevel(…)`; `showFeedback` is a one-line delegate to `overlay.showFeedback`. `MainActivity`'s Translation subtitle calls `Translation.mainSubtitle(…)`.
-
-**Not done yet.** The prefs-listener branch for D2 (re-render while Idle when a pref that changes the offered list changes); the overlay's sizes and timings (`BUTTON_WINDOW_DP`, `HOLD_MS`, `HOLD_RING_DELAY_MS`, the 10 dp slop and the others), which belong in `ButtonOverlay` and are not declared anywhere now; the `Budgie:whisper-check` lookup and the pending English pick; the button window's retry (§8.6).
+(review round 1) **State.** PR 5 is implemented: every `TODO("PR 5")` stub, the service's PR 5 functions, D2's prefs-listener branch (`BUTTON_ACTION_KEYS`, plus `BUTTON_LOOK_KEYS` for any state), the overlay's sizes and timings (private constants of `ButtonOverlay`), the `Budgie:whisper-check` lookup with the pending English pick, and the button window's retry (§8.6). The service owns `ButtonOverlay(this, haptics, host)`; `enter` dismisses the arc when the state isn't Recording and then calls `showStateOnButton()` (render, then the visibility rule). The stubs' notes that stood here are history.
 
 **What the tests pin beyond the description** is marked (tests prep) above. In short: round-to-nearest in `buttonSpot`; a drop exactly on the centre goes left; a message exactly at the top margin stays above; `ringPx` is a diameter; the gesture details in "Touch" item 9; an unknown cleanup mode gives a purple ring; `hit` uses the layout's own catch angle and dead zone; every case fits on the three screens; the table's radii (corner within +4 dp); a 40 × 40 dp safe area gives 100 dp and `fits` false; `summary.needProvider` leaves out the spoken language; `statusText`'s joins; the D2 labels; `pickMessage`'s durations. `RadialMenuTest` also checks, for every fitted layout, that the radius is on the 2 dp grid between 100 and 240 dp, `deadZone = radius − 40 dp`, neighbours are exactly `step` apart, the step is at most 40° and, when `fits`, at least `minStep(radius)`. `chipX(i)`/`chipY(i)` are `radius × cos/sin(angles[i])`. The Whisper name rule stays in `TranslationTest`: PR 4's `LocalTranscriberTest` covers model folders on disk, with and without metadata, but not a config whose files don't exist, nor `small-encoder` in a non-`.en` folder.
 

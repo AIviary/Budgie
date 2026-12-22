@@ -58,3 +58,56 @@ internal fun actionLabel(choice: ArcChoice): String = when (choice) {
     ArcChoice.SkipCleanup -> "Dictate without AI cleanup"
     ArcChoice.AddLanguage, ArcChoice.Settings -> throw IllegalArgumentException("$choice is not a TalkBack action")
 }
+
+/** The button's background, and with it the glyph color: the theme's, or a fixed signal color. */
+internal enum class ButtonTone { THEME, RECORDING, CLEANUP, BUSY, RETRY }
+
+/** The button's icon. */
+internal enum class ButtonIcon { BUDGIE, NONE, RETRY }
+
+/** How the button looks in one state: [budgie] null keeps the animated budgie hidden. */
+internal data class ButtonLook(val tone: ButtonTone, val icon: ButtonIcon, val budgie: BudgieView.Mode?)
+
+/** The appearance table of docs/specs/05-button-and-arc.md, "The button window". */
+internal fun buttonLook(state: Dictation, cleanupThisDictation: Boolean): ButtonLook = when (state) {
+    Dictation.Idle -> ButtonLook(ButtonTone.THEME, ButtonIcon.BUDGIE, budgie = null)
+    is Dictation.Recording -> ButtonLook(
+        if (cleanupThisDictation) ButtonTone.CLEANUP else ButtonTone.RECORDING, ButtonIcon.NONE, BudgieView.Mode.SING,
+    )
+    // The wing flaps once the text is with the cleanup or translation model.
+    is Dictation.Transcribing -> ButtonLook(
+        ButtonTone.BUSY, ButtonIcon.NONE, if (state.isPolishing) BudgieView.Mode.FLAP else BudgieView.Mode.BOB,
+    )
+    is Dictation.Inserting -> ButtonLook(ButtonTone.BUSY, ButtonIcon.NONE, BudgieView.Mode.BOB)
+    is Dictation.Retry -> ButtonLook(ButtonTone.RETRY, ButtonIcon.RETRY, budgie = null)
+}
+
+/**
+ * D2: the pref keys that [Translation.offered] (picked languages, spoken language, whether a cleanup
+ * provider is set up) and the cleanup mode read. A change re-renders the idle button's actions.
+ * The cleanup model is left out: it never decides whether a provider is set up.
+ */
+internal val BUTTON_ACTION_KEYS: Set<String> =
+    setOf(
+        Prefs.TRANSLATION_LANGUAGES.key, Prefs.LANGUAGE.key, Prefs.CLEANUP_MODE.key, Prefs.USE_POST_PROCESSING.key,
+        CloudTask.POST_PROCESSING.providerPref, CUSTOM_BASE_URL_PREF,
+    ) + CloudProvider.entries.map { it.keyPref }
+
+/** Keys the button reads in every state: they take effect at once, also mid-dictation. */
+internal val BUTTON_LOOK_KEYS: Set<String> = setOf(Prefs.KEEP_SCREEN_ON.key, Prefs.EDGE_GLOW.key)
+
+/** When a refused button window is tried again (review §8.6). Pure, so the schedule is tested. */
+internal object ButtonRetry {
+    /** Failures in a row before the user is told, once per run of failures. */
+    const val TELL_AFTER: Int = 3
+
+    /** After the [failures]-th scheduled failure in a row: 1, 2, 4, 8 and 16 s, then every 30 s. */
+    fun delayMs(failures: Int): Long = when {
+        failures <= 1 -> 1_000L
+        failures > 5 -> 30_000L
+        else -> 1_000L shl (failures - 1)
+    }
+
+    /** Whether this failure shows the toast: the [TELL_AFTER]-th in a row, unless already told. */
+    fun tellNow(failures: Int, alreadyTold: Boolean): Boolean = failures >= TELL_AFTER && !alreadyTold
+}

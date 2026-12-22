@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.util.Log
 import android.widget.TextView
 import androidx.core.content.edit
+import androidx.core.view.isVisible
 import io.github.oorgalorg.budgie.Prefs.translationLanguages
 import kotlin.concurrent.thread
 
@@ -24,6 +25,8 @@ class TranslationSettingsActivity :
         setScreen(title = "Translation") {
             val howItWorks = settingsRow("How it works", "", icon = R.drawable.ic_sym_info)
             statusText = howItWorks.subtitle()
+            // The row is built with an empty subtitle, which it hides: fill it at once.
+            showStatus()
             onRefresh {
                 showStatus()
                 // Each refresh asks again (a model may have been installed meanwhile), only without a provider.
@@ -60,11 +63,14 @@ class TranslationSettingsActivity :
     }
 
     private fun showStatus() {
+        val view = statusText ?: return
         val prefs = prefs()
         val aiConfigured = prefs.postProcessingTarget().isConfigured
-        statusText?.text = Translation.statusText(
+        view.text = Translation.statusText(
             prefs.translationLanguages(), prefs[Prefs.LANGUAGE], aiConfigured, whisperFound.takeUnless { aiConfigured },
         )
+        // A row hides an empty subtitle when it is built; the status always has text.
+        view.isVisible = view.text.isNotEmpty()
     }
 
     /** Reads the model folders on a background thread; nothing on the main thread does. */

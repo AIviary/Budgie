@@ -73,7 +73,7 @@ object OverlayGeometry {
     ): Spot {
         val x = if (rightEdge) safe.right - marginPx - width else safe.left + marginPx
         val clearance = ringPx / 2 + gapPx
-        // Above the thumb where it fits; near the top of the screen it goes under the ring.
+        // The thumb on the button hides what is below it; only near the top, where there is no room, under the ring.
         val above = buttonCentreY - clearance - height
         val y = if (above < safe.top + marginPx) buttonCentreY + clearance else above
         return Spot(x, y)

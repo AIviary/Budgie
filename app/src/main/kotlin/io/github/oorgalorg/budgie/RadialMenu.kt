@@ -140,7 +140,8 @@ internal object RadialMenu {
     /** The index of the chip the thumb at ([dx], [dy]) from the button's centre picks, or -1. */
     fun hit(dx: Float, dy: Float, layout: ArcLayout): Int {
         val distance = sqrt(dx * dx + dy * dy)
-        if (layout.angles.isEmpty() || distance < layout.deadZone) return -1
+        // Exactly at the dead zone's edge still counts as a drift: it picks nothing.
+        if (layout.angles.isEmpty() || distance <= layout.deadZone) return -1
         // In double precision: a thumb exactly between two chips must tie.
         val thumb = atan2(y = dy.toDouble(), x = dx.toDouble())
         var nearest = -1
