@@ -146,7 +146,7 @@ internal class PostProcessorTest {
 
     @Test fun `a translation keeps Simple's meaning rule and your own prompt as written`() {
         val simple = PostProcessor.withoutKeepLanguageRule(PostProcessor.SIMPLE_PROMPT)
-        assertTrue(simple.endsWith("Keep the original meaning. Return only the cleaned text."))
+        assertTrue(simple.endsWith("Keep the original meaning. Return only the cleaned text, with no quotes or labels."))
         assertFalse("never translate" in simple.lowercase())
         assertEquals(PostProcessor.SIMPLE_PROMPT.length - " and the original language: never translate".length, simple.length)
         for (own in listOf("Fix typos. Never translate.", "Keep the language of the transcript: never translate it.", "")) {
@@ -186,6 +186,9 @@ internal class PostProcessorTest {
             start + corrections + lists + ordinary + end,
             start + questions + corrections + lists + inline + ordinary + end,
             start + questions + restarts + corrections + lists + inline + ordinary + end,
+            // Simple as of 1.13.0: the fifth text with "can be wrong".
+            (start + questions + restarts + corrections + lists + inline + ordinary + end)
+                .replace("own punctuation is often wrong", "own punctuation can be wrong"),
         )
         for (old in versions) {
             assertFalse(old == PostProcessor.SIMPLE_PROMPT)
@@ -847,7 +850,7 @@ internal class PostProcessorTest {
         val simpleCopy = "Also write numbers as digits. " + PostProcessor.SIMPLE_PROMPT
         val shortened = PostProcessor.withoutKeepLanguageRule(simpleCopy)
         assertTrue(shortened.startsWith("Also write numbers as digits. "))
-        assertTrue(shortened.endsWith("Keep the original meaning. Return only the cleaned text."))
+        assertTrue(shortened.endsWith("Keep the original meaning. Return only the cleaned text, with no quotes or labels."))
         // A rule in words of your own stays: only the presets' exact text is known.
         val reworded = "Tidy it up.\n\nKeep the language of the transcript, never translate it."
         assertEquals(reworded, PostProcessor.withoutKeepLanguageRule(reworded))
@@ -876,7 +879,7 @@ internal class PostProcessorTest {
         assertEquals(inSentence, PostProcessor.withoutKeepLanguageRule(inSentence))
         // Dev and Simple still go through their own paths.
         assertEquals("$devRules\n\n$devExamples", PostProcessor.withoutKeepLanguageRule(PostProcessor.DEV_PROMPT))
-        assertTrue(PostProcessor.withoutKeepLanguageRule(PostProcessor.SIMPLE_PROMPT).endsWith("Keep the original meaning. Return only the cleaned text."))
+        assertTrue(PostProcessor.withoutKeepLanguageRule(PostProcessor.SIMPLE_PROMPT).endsWith("Keep the original meaning. Return only the cleaned text, with no quotes or labels."))
     }
 
     @Test fun `a throwing callback is called once for every request that can't be built`() {

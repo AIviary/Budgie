@@ -1730,12 +1730,13 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** The selected prompt, then the vocabulary's spelling hint. Used for cleanup and, inside the translate prompt, for translation. */
-    private fun currentCleanupPrompt(words: Vocabulary = vocabulary()): String {
-        val prompt = CleanupPrompts.selectedText(prefs())
-        val hint = words.promptHint() ?: return prompt
-        return prompt + "\n\n" + hint
-    }
+    /**
+     * The selected prompt, then the vocabulary hint, then extra instructions. Used for cleanup
+     * and, inside [Translation.prompt], for translation, so the extra text still sits before
+     * the closing translate instruction.
+     */
+    private fun currentCleanupPrompt(words: Vocabulary = vocabulary()): String =
+        CleanupPrompts.requestPrompt(prefs(), words.promptHint())
 
     /** Parsed once per change of the pref (the parse is cached by the raw text). */
     private fun vocabulary(): Vocabulary = Vocabulary.parse(prefs()[Prefs.VOCABULARY])

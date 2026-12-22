@@ -8,10 +8,12 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - **Apps** under Button & insertion: hide the button in the apps you pick, or show it only in them. It works in both button modes ("Only while typing in a text field" and "Always"). With no app picked nothing changes. A dictation that already runs keeps the button until it ends.
 - **Export, import and sync**, reached from Vocabulary and from Cleanup prompts: both lists in one JSON file, without API keys or other settings. Import merges the file with your lists or replaces them.
 - **Keep in sync** with a folder you pick, for two phones that share it through something like Syncthing (off by default). An edit on one phone reaches the other; if both changed, the lists are merged. It runs only while the accessibility service is on, and nothing polls.
+- Simple cleanup can be composed from a rewrite level and switch rows. Light changes punctuation and capitalization only. Standard uses the Simple rules, with filler removal on and spoken punctuation off by default. Polished adds clearer sentences and still does not translate. Extra instructions append after the selected prompt. A custom prompt can insert the current composed Simple text.
 
 ### Changed
 - The button also shows in Budgie's own text fields, so you can dictate a cleanup prompt or a vocabulary word. It stays hidden over the API key fields.
 - The accessibility explanation mentions that Budgie looks at which app is in front if you pick apps for the button.
+- The built-in Simple prompt now treats the transcript as text to clean, never as a request, and returns only the cleaned text with no quotes or labels. Anyone with Simple selected gets the composed text at once. A prompt saved with "Copy to your prompts" stays as it is.
 
 ## 1.13.0 – 2026-12-22
 
