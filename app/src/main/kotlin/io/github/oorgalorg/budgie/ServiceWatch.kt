@@ -27,8 +27,8 @@ internal class ServiceWatch(private val screen: SettingsScreen) {
     /** What [shown] last returned; null before the first time. */
     private var lastShown: ServiceShown? = null
 
-    /** The accessibility settings were opened from this screen since it last resumed. */
-    private var settingsOpened = false
+    /** [settingsOpens] as this screen last saw it. */
+    private var opensSeen = settingsOpens
 
     /** One `Settings.Secure` read at most. */
     fun state(): AccessibilityState = when {
@@ -53,21 +53,32 @@ internal class ServiceWatch(private val screen: SettingsScreen) {
     /** From the screen's onResume, before its refresh. */
     fun attach() {
         // Skipped, the grace stays over: "not running" was shown, so it had ended before the pause.
-        if (graceOnResume(lastShown, state(), settingsOpened)) resumedAt = SystemClock.elapsedRealtime()
-        settingsOpened = false
+        val opened = settingsOpens != opensSeen
+        opensSeen = settingsOpens
+        if (graceOnResume(lastShown, state(), opened)) resumedAt = SystemClock.elapsedRealtime()
         attached = true
         WhisperAccessibilityService.onRunningChanged = hook
     }
 
-    /** Before the screen opens the accessibility settings (or the disclosure that leads there). */
-    fun openingSettings() {
-        settingsOpened = true
-    }
 
     /** From the screen's onPause. Another screen's hand-off, set since, is left alone. */
     fun detach() {
         attached = false
         main.removeCallbacks(graceOver)
         if (WhisperAccessibilityService.onRunningChanged === hook) WhisperAccessibilityService.onRunningChanged = null
+    }
+
+    companion object {
+        /**
+         * How often the accessibility settings were opened, by any screen (round-2 review): a
+         * screen that resumes after a change gets the grace again, also when another screen (the
+         * assistant) opened them, or the disclosure was still showing when it last resumed.
+         */
+        private var settingsOpens = 0
+
+        /** Right before the accessibility settings open. Main thread. */
+        fun noteSettingsOpened() {
+            settingsOpens++
+        }
     }
 }

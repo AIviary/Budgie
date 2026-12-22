@@ -119,10 +119,11 @@ object ModelDownloader {
         // A running model needs no space check: it would only put an error on a row that still downloads.
         if (state(model) == null) {
             val needed = requiredBytes(model, presentBytes(model, stagingRoot(filesDir, model)))
-            val free = roomLeft(freeBytes(filesDir), model.archive)
-            if (needed > free) {
-                Log.w(TAG, "${model.archive}: $needed bytes needed, $free free")
-                recordError(model, ErrorMessages.download(DownloadFailure.NoSpace(needed, free), kept = true))
+            val free = freeBytes(filesDir)
+            val promised = promisedBytes(model.archive)
+            if (needed > free - promised) {
+                Log.w(TAG, "${model.archive}: $needed bytes needed, $free free, $promised promised")
+                recordError(model, ErrorMessages.download(DownloadFailure.NoSpace(needed, free, promised), kept = true))
                 return StartResult.NO_SPACE
             }
         }
@@ -147,16 +148,18 @@ object ModelDownloader {
     private fun isBusy(archive: String) = archive in running || archive in deleting
 
     /**
-     * [free] bytes less what the other running downloads still have to fetch, so two large
-     * downloads that each fit on their own can't both start and fill the phone.
+     * What the other running downloads still need on the phone (what they have to fetch, plus an
+     * archive's unpacked tree), so two large downloads that each fit on their own can't both start
+     * and fill the phone.
      */
-    private fun roomLeft(free: Long, archive: String): Long {
-        val promised = synchronized(lock) {
-            running.values.sumOf { other ->
-                if (other.model.archive == archive) 0L else (totalBytes(other.model) - other.bytesDone).coerceAtLeast(0L)
+    private fun promisedBytes(archive: String): Long = synchronized(lock) {
+        running.values.sumOf { other ->
+            if (other.model.archive == archive) {
+                0L
+            } else {
+                (requiredBytes(other.model, other.bytesDone) - SPACE_MARGIN_BYTES).coerceAtLeast(0L)
             }
         }
-        return (free - promised).coerceAtLeast(0L)
     }
 
     /**
@@ -347,7 +350,13 @@ object ModelDownloader {
             // From now on isInstalled is a single file check for it. Written and synced outside the
             // lock, which a sync could hold for a while; checked again under it, so a marker never
             // stays on a folder that a delete started on meanwhile, or that lost its files.
-            writeMarker(dir)
+            try {
+                writeMarker(dir)
+            } catch (e: IOException) {
+                // A delete took the folder meanwhile: nothing to mark, and the other models still get their turn.
+                Log.w(TAG, "${model.archive}: marking it installed failed: ${e.message}")
+                continue
+            }
             synchronized(lock) {
                 if (isBusy(model.archive) || !LocalTranscriber.hasModelFiles(dir, model.archive)) marker.delete()
             }
@@ -478,8 +487,9 @@ object ModelDownloader {
         // Again on this thread, and before the folder exists: a refused start leaves no empty folder.
         val present = presentBytes(model, staging)
         val needed = requiredBytes(model, present)
-        val free = roomLeft(env.freeBytes(env.filesDir), model.archive)
-        if (needed > free) throw DownloadException(DownloadFailure.NoSpace(needed, free))
+        val free = env.freeBytes(env.filesDir)
+        val promised = promisedBytes(model.archive)
+        if (needed > free - promised) throw DownloadException(DownloadFailure.NoSpace(needed, free, promised))
         if (!staging.isDirectory && !staging.mkdirs()) throw IOException("Can't create the staging folder")
         // The 7 days a paused download is kept count from its last attempt.
         staging.setLastModified(System.currentTimeMillis())

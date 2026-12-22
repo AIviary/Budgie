@@ -71,6 +71,8 @@ internal object AccessibilityDisclosure {
     }
 
     fun openSettings(activity: Activity) {
+        // Back from the settings, the service may connect a moment later: "Starting" again then.
+        ServiceWatch.noteSettingsOpened()
         activity.startFirst(
             listOf(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)),
             "Can't open the accessibility settings on this phone",

@@ -379,8 +379,6 @@ class SetupWizardActivity :
             toast("Please read and agree first")
             return
         }
-        // Back from the settings, the service may connect a moment later: "Starting" again then.
-        service.openingSettings()
         AccessibilityDisclosure.openSettings(this)
     }
 

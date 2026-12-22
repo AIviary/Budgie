@@ -260,6 +260,10 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     /** Changes the page's title in place: no rebuild, so TalkBack's focus stays where it is. */
     protected fun retitle(title: String) {
         titleText?.title = title
+        // The pane title too, where a page set one, or TalkBack keeps the old one (round-2 review).
+        // Android announces it only when it changes.
+        val root = findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0)
+        if (root != null && root.accessibilityPaneTitle != null) ViewCompat.setAccessibilityPaneTitle(root, title)
     }
 
     /**

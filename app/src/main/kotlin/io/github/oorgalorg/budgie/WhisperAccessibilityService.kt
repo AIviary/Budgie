@@ -1117,8 +1117,9 @@ class WhisperAccessibilityService : AccessibilityService() {
                     continue
                 }
                 emptyReads = 0
-                // AudioRecord copies whole frames, so this drops nothing; it only keeps the filter,
-                // the level and the buffer on whole samples should a read ever end mid-sample.
+                // AudioRecord copies whole frames, so this drops nothing. It only keeps a half sample
+                // out of the filter, the level and the buffer; a read that did end mid-sample would
+                // still shift the samples after it, which is why it must never happen.
                 val whole = got and 1.inv()
                 if (whole > 0) {
                     highPass?.process(buf, whole)
