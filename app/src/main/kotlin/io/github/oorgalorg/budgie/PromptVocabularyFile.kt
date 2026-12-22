@@ -142,7 +142,7 @@ object PromptVocabularyFile {
         if (CleanupPrompts.losesData(json)) return null
         val store = CleanupPrompts.load(prefs)
         return PromptVocabularyPayload(
-            vocabulary = prefs.getString(Prefs.VOCABULARY, null).orEmpty(),
+            vocabulary = prefs[Prefs.VOCABULARY].orEmpty(),
             prompts = store.custom,
             selected = store.selectedId,
         )
@@ -151,7 +151,7 @@ object PromptVocabularyFile {
     fun phonePayload(prefs: SharedPreferences): PromptVocabularyPayload {
         val store = CleanupPrompts.load(prefs)
         return PromptVocabularyPayload(
-            vocabulary = prefs.getString(Prefs.VOCABULARY, null).orEmpty(),
+            vocabulary = prefs[Prefs.VOCABULARY].orEmpty(),
             prompts = store.custom,
             selected = store.selectedId,
         )
@@ -182,7 +182,7 @@ object PromptVocabularyFile {
 
     fun apply(prefs: SharedPreferences, payload: PromptVocabularyPayload) {
         val resolved = replace(payload)
-        prefs.edit { putString(Prefs.VOCABULARY, resolved.vocabulary) }
+        prefs.edit { put(Prefs.VOCABULARY, resolved.vocabulary) }
         CleanupPrompts.save(prefs, CleanupPromptStore(resolved.selected, resolved.prompts))
     }
 

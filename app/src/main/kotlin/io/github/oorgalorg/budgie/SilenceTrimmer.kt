@@ -1,143 +1,143 @@
 package io.github.oorgalorg.budgie
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
-import com.k2fsa.sherpa.onnx.SileroVadModelConfig
-import com.k2fsa.sherpa.onnx.Vad
-import com.k2fsa.sherpa.onnx.VadModelConfig
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
 
 /**
- * Cuts silence out of a recording with Silero VAD before it is transcribed: local models get less
- * audio to decode, cloud requests get smaller, and models can't invent text for silent stretches.
- * Speech keeps [Audio.PAD_S] of context on both sides, and segments are joined with [Audio.GAP_S].
- * Not thread-safe.
+ * Cuts the silence out of a whole recording with a [VoiceDetector] it is given
+ * (docs/specs/03-live-transcription.md, "Silence trimming"), plus the range helpers the live
+ * segmenter shares and the copy of the bundled VAD model.
  */
-class SilenceTrimmer private constructor(private val vad: Vad) {
+internal object SilenceTrimmer {
+    const val WINDOW = 512
 
-    private val windowBuf = FloatArray(WINDOW)
+    private const val TAG = "Budgie"
+    private const val ASSET = "silero_vad.onnx"
 
-    /** The speech parts of 16 kHz [samples], or null if there is no speech at all. */
-    fun trim(samples: FloatArray): FloatArray? {
-        vad.reset()
-        var i = 0
-        while (i + WINDOW <= samples.size) {
-            samples.copyInto(windowBuf, 0, i, i + WINDOW)
-            vad.acceptWaveform(windowBuf)
-            i += WINDOW
+    @Volatile private var copiedModel: File? = null
+
+    /**
+     * The speech in [samples], padded by [Audio.PAD_S] and joined with [Audio.GAP_S] of silence;
+     * null when the detector hears none. The last incomplete window is not fed: the native VAD
+     * ignores it even on flush, and the padding reaches the end of the recording anyway.
+     */
+    fun trim(detector: VoiceDetector, samples: FloatArray): FloatArray? {
+        detector.reset()
+        val window = detector.windowSize
+        var at = 0
+        while (at + window <= samples.size) {
+            detector.acceptWindow(samples, at)
+            at += window
         }
-        if (i < samples.size) vad.acceptWaveform(samples.copyOfRange(i, samples.size))
-        vad.flush()
-
-        val segments = mutableListOf<IntRange>()
-        while (!vad.empty()) {
-            val segment = vad.front()
-            segments += segment.start until segment.start + segment.samples.size
-            vad.pop()
-        }
+        detector.flush()
+        val segments = ArrayList<IntRange>()
+        while (true) segments += detector.poll() ?: break
         val ranges = speechRanges(segments, samples.size, Audio.samples(Audio.PAD_S))
         if (ranges.isEmpty()) return null
         return joinRanges(samples, ranges, Audio.samples(Audio.GAP_S))
     }
 
-    fun release() = vad.release()
+    /**
+     * Each non-empty segment widened by [pad] on both sides and clamped to 0 until [total], in
+     * order, merged where one starts at or before the sample after the previous one's end.
+     */
+    fun speechRanges(segments: List<IntRange>, total: Int, pad: Int): List<IntRange> {
+        val widened = segments
+            .filterNot(IntRange::isEmpty)
+            .map { maxOf(0, it.first - pad)..minOf(total - 1, it.last + pad) }
+            .filterNot(IntRange::isEmpty)
+            .sortedBy(IntRange::first)
+        val merged = ArrayList<IntRange>(widened.size)
+        for (range in widened) {
+            val previous = merged.lastOrNull()
+            if (previous != null && range.first <= previous.last + 1) {
+                merged[merged.size - 1] = previous.first..maxOf(previous.last, range.last)
+            } else {
+                merged += range
+            }
+        }
+        return merged
+    }
 
-    companion object {
-        private const val TAG = "SilenceTrimmer"
-        internal const val WINDOW = 512
-        private const val ASSET = "silero_vad.onnx"
-        private val copyLock = Any()
-        /** The copy [modelFile] made, so later calls don't touch the file system. */
-        @Volatile private var cachedModel: File? = null
+    /**
+     * [ranges] of [samples] one after the other, with [gap] zeros between them. The ranges are
+     * positions of a recording whose sample [origin] is samples[0] (the live segmenter lets go of
+     * older audio).
+     */
+    fun joinRanges(samples: FloatArray, ranges: List<IntRange>, gap: Int, origin: Int = 0): FloatArray {
+        if (ranges.isEmpty()) return FloatArray(0)
+        var size = gap * (ranges.size - 1)
+        for (range in ranges) size += range.last - range.first + 1
+        val joined = FloatArray(size)
+        var to = 0
+        for ((i, range) in ranges.withIndex()) {
+            if (i > 0) to += gap
+            val length = range.last - range.first + 1
+            System.arraycopy(samples, range.first - origin, joined, to, length)
+            to += length
+        }
+        return joined
+    }
 
-        fun create(modelFile: File?): SilenceTrimmer? = createVad(modelFile)?.let(::SilenceTrimmer)
-
-        /**
-         * A Silero VAD with the app's settings, or null without [modelFile]. It reports a speech
-         * segment once a pause of [minSilence] seconds follows it. After 30 s of speech it gets
-         * stricter, so that shorter pauses end the segment.
-         */
-        fun createVad(modelFile: File?, minSilence: Float = 0.5f): Vad? = if (modelFile == null) null else try {
-            val config = VadModelConfig(
-                sileroVadModelConfig = SileroVadModelConfig(
-                    model = modelFile.absolutePath,
-                    // A little more sensitive than the default, so quiet words aren't cut.
-                    threshold = 0.4f,
-                    minSilenceDuration = minSilence,
-                    minSpeechDuration = 0.1f,
-                    windowSize = WINDOW,
-                    maxSpeechDuration = 30f,
-                ),
-                sampleRate = Audio.SAMPLE_RATE,
-                numThreads = 1,
-            )
-            Vad(assetManager = null, config = config)
-        } catch (e: Throwable) {
-            Log.e(TAG, "Could not load VAD: ${e.message}")
+    /**
+     * The bundled VAD model as a file the native code can open, named after the install time so
+     * an update brings its own copy. Null if it can't be copied: the recording is then used
+     * untrimmed.
+     */
+    @Synchronized
+    fun modelFile(ctx: Context): File? {
+        // Checked again each time: the copy could have been deleted (storage cleared by hand).
+        copiedModel?.takeIf(File::isFile)?.let { return it }
+        return try {
+            val name = "silero_vad-${installTime(ctx)}.onnx"
+            copyAsset(File(ctx.filesDir, "vad"), name) { ctx.assets.open(ASSET) }.also { copiedModel = it }
+        } catch (e: Exception) {
+            Log.e(TAG, "Couldn't copy the VAD model", e)
             null
         }
+    }
 
-        /**
-         * The bundled Silero model, copied out of the APK (the VAD loads files by path), or null if
-         * that failed. The copy is named after the install time, so an app update brings its own
-         * model, and older copies are deleted.
-         */
-        fun modelFile(ctx: Context): File? = synchronized(copyLock) {
-            cachedModel?.takeIf { it.isFile }?.let { return it }
+    private fun installTime(ctx: Context): Long {
+        val packages = ctx.packageManager
+        val info = if (Build.VERSION.SDK_INT >= 33) {
+            packages.getPackageInfo(ctx.packageName, PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION") packages.getPackageInfo(ctx.packageName, 0)
+        }
+        return info.lastUpdateTime
+    }
+
+    /**
+     * [name] in [dir], written from [open] unless it is there already. Written to a temporary file,
+     * synced to disk and renamed, so a copy cut short (even by a power loss) is never taken for the
+     * model: the native loader isn't guarded and could end the process on a truncated file. Every
+     * other file in [dir] (older copies, a `.tmp` left by a process that died) is deleted.
+     */
+    fun copyAsset(dir: File, name: String, open: () -> InputStream): File {
+        val target = File(dir, name)
+        if (!target.isFile) {
+            if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Couldn't create $dir")
+            val partial = File(dir, "$name.tmp")
             try {
-                @Suppress("DEPRECATION")
-                val installed = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime
-                copyAsset(File(ctx.filesDir, "vad"), "silero_vad-$installed.onnx") { ctx.assets.open(ASSET) }
-                    .also { cachedModel = it }
-            } catch (e: Exception) {
-                Log.e(TAG, "Could not copy the VAD model: ${e.message}")
-                null
+                open().use { input ->
+                    FileOutputStream(partial).use { output ->
+                        input.copyTo(output)
+                        output.fd.sync()
+                    }
+                }
+                if (!partial.renameTo(target)) throw IOException("Couldn't rename $partial")
+            } catch (e: Throwable) {
+                partial.delete()
+                throw e
             }
         }
-
-        /**
-         * [dir]/[name], written from [open] unless it is already there. Written to a temporary
-         * file first and renamed, so a half-written copy is never used; other files are deleted.
-         */
-        internal fun copyAsset(dir: File, name: String, open: () -> java.io.InputStream): File {
-            val file = File(dir, name)
-            if (file.isFile) return file
-            if (!dir.isDirectory && !dir.mkdirs()) throw java.io.IOException("Cannot create $dir")
-            dir.listFiles()?.forEach { if (it.name != name) it.delete() }
-            val tmp = File(dir, "$name.tmp")
-            try {
-                open().use { src -> tmp.outputStream().use { src.copyTo(it) } }
-                if (!tmp.renameTo(file)) throw java.io.IOException("Cannot rename $tmp")
-            } finally {
-                tmp.delete()
-            }
-            return file
-        }
-
-        /** Widen each speech segment by [pad] samples, clamp to [0, total) and merge overlaps. */
-        fun speechRanges(segments: List<IntRange>, total: Int, pad: Int): List<IntRange> {
-            val merged = mutableListOf<IntRange>()
-            for (s in segments.sortedBy { it.first }) {
-                if (s.isEmpty()) continue
-                val r = maxOf(0, s.first - pad)..minOf(total - 1, s.last + pad)
-                val last = merged.lastOrNull()
-                if (last != null && r.first <= last.last + 1) merged[merged.size - 1] = last.first..maxOf(last.last, r.last)
-                else merged += r
-            }
-            return merged
-        }
-
-        /** Concatenate [ranges] of [samples] with [gap] samples of silence between them. */
-        fun joinRanges(samples: FloatArray, ranges: List<IntRange>, gap: Int): FloatArray {
-            val size = ranges.sumOf { it.last - it.first + 1 } + gap * (ranges.size - 1).coerceAtLeast(0)
-            val out = FloatArray(size)
-            var pos = 0
-            ranges.forEachIndexed { index, r ->
-                if (index > 0) pos += gap
-                samples.copyInto(out, pos, r.first, r.last + 1)
-                pos += r.last - r.first + 1
-            }
-            return out
-        }
+        dir.listFiles()?.forEach { if (it.name != name) it.deleteRecursively() }
+        return target
     }
 }

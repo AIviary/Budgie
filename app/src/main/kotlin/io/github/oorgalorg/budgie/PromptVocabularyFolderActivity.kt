@@ -26,10 +26,7 @@ class PromptVocabularyFolderActivity : SettingsScreen() {
         }
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        showScreen()
-    }
+    override fun buildScreen(savedInstanceState: Bundle?) = showScreen()
 
     override fun onResume() {
         super.onResume()

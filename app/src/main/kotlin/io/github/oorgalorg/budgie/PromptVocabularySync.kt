@@ -38,11 +38,11 @@ object PromptVocabularySync {
     private var watchedTree: Uri? = null
 
     fun folderUri(prefs: SharedPreferences): Uri? =
-        prefs.getString(Prefs.PROMPT_VOCAB_FOLDER_URI, null)?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+        prefs[Prefs.PROMPT_VOCAB_FOLDER_URI]?.takeIf { it.isNotBlank() }?.let(Uri::parse)
 
     fun folderSyncOn(prefs: SharedPreferences): Boolean =
-        prefs.getBoolean(Prefs.PROMPT_VOCAB_FOLDER_SYNC, false) &&
-            !prefs.getString(Prefs.PROMPT_VOCAB_FOLDER_URI, null).isNullOrBlank()
+        prefs[Prefs.PROMPT_VOCAB_FOLDER_SYNC] &&
+            !prefs[Prefs.PROMPT_VOCAB_FOLDER_URI].isNullOrBlank()
 
     /**
      * Background watch, auto-write, and auto-load run only when automatic sync is on
@@ -74,10 +74,10 @@ object PromptVocabularySync {
     }
 
     fun lastHash(prefs: SharedPreferences): String? =
-        prefs.getString(Prefs.PROMPT_VOCAB_FILE_SHA256, null)?.takeIf { it.isNotBlank() }
+        prefs[Prefs.PROMPT_VOCAB_FILE_SHA256]?.takeIf { it.isNotBlank() }
 
     fun rememberHash(prefs: SharedPreferences, bytes: ByteArray) {
-        prefs.edit { putString(Prefs.PROMPT_VOCAB_FILE_SHA256, PromptVocabularyFile.sha256Hex(bytes)) }
+        prefs.edit { put(Prefs.PROMPT_VOCAB_FILE_SHA256, PromptVocabularyFile.sha256Hex(bytes)) }
     }
 
     fun displayName(resolver: ContentResolver, uri: Uri): String? = try {
@@ -89,7 +89,7 @@ object PromptVocabularySync {
     }
 
     fun folderLabel(context: Context): String {
-        val stored = Prefs.of(context).getString(Prefs.PROMPT_VOCAB_FOLDER_URI, null)
+        val stored = Prefs.of(context)[Prefs.PROMPT_VOCAB_FOLDER_URI]
         if (stored.isNullOrBlank()) return "No folder selected"
         val tree = folderUri(Prefs.of(context))
         if (tree != null) {
@@ -121,12 +121,12 @@ object PromptVocabularySync {
             } catch (_: SecurityException) {
             }
         }
-        prefs.edit { putString(Prefs.PROMPT_VOCAB_FOLDER_URI, tree.toString()) }
+        prefs.edit { put(Prefs.PROMPT_VOCAB_FOLDER_URI, tree.toString()) }
         if (!folderSyncOn(prefs)) stopWatch()
     }
 
     fun setFolderSync(context: Context, on: Boolean) {
-        Prefs.of(context).edit { putBoolean(Prefs.PROMPT_VOCAB_FOLDER_SYNC, on) }
+        Prefs.of(context).edit { put(Prefs.PROMPT_VOCAB_FOLDER_SYNC, on) }
         if (on && backgroundSyncOn(context)) {
             io.execute {
                 synchronized(lock) { seedOrLoadLocked(context.applicationContext) }
@@ -395,7 +395,7 @@ object PromptVocabularySync {
         if (!writeUri(context.contentResolver, uri, bytes)) {
             prefs.edit {
                 if (previous == null) remove(Prefs.PROMPT_VOCAB_FILE_SHA256)
-                else putString(Prefs.PROMPT_VOCAB_FILE_SHA256, previous)
+                else put(Prefs.PROMPT_VOCAB_FILE_SHA256, previous)
             }
         }
     }

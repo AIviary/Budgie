@@ -1,92 +1,147 @@
 package io.github.oorgalorg.budgie
 
-import okhttp3.*
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 
-object OpenRouter {
-    const val BASE_URL = "https://openrouter.ai/api/v1"
+/** OpenRouter's public model list, filtered by what a model outputs. */
+internal object OpenRouter {
+    val BASE_URL: String = checkNotNull(CloudProvider.OPENROUTER.fixedBaseUrl)
 
     /**
-     * Model IDs whose output modalities include [outputModality] ("transcription" or "text"), sorted.
-     * Entries without architecture info are kept so a schema change doesn't empty the list.
+     * The IDs in a `/models` listing whose `architecture.output_modalities` holds [outputModality].
+     * An entry without that information is kept, so a schema change doesn't empty the list. Null
+     * when [json] is no model list.
      */
-    fun parseModels(json: String, outputModality: String): List<String> {
-        val data = JSONObject(json).getJSONArray("data")
-        return (0 until data.length()).mapNotNull { i ->
-            val model = data.getJSONObject(i)
-            val modalities = model.optJSONObject("architecture")?.optJSONArray("output_modalities")
-            val matches = modalities == null ||
-                (0 until modalities.length()).any { modalities.opt(it) == outputModality }
-            model.stringOrNull("id")?.takeIf { matches && it.isNotBlank() }
-        }.distinct().sorted()
+    fun parseModels(json: String, outputModality: String): List<String>? =
+        modelEntries(json)?.let { entries ->
+            tidyIds(entries.filter { it.outputs(outputModality) }.map { it.stringOrNull("id") })
+        }
+
+    private fun JSONObject.outputs(modality: String): Boolean {
+        val outputs = optJSONObject("architecture")?.optJSONArray("output_modalities") ?: return true
+        return (0 until outputs.length()).any { (outputs.opt(it) as? String) == modality }
     }
 
-    /** Fetch available models. The endpoint is public, no API key needed. Callback fires on a background thread. */
-    fun listModels(outputModality: String, callback: (List<String>?, String?) -> Unit) {
+    /** Fetches the public list (no key is sent) and calls [callback] once with the models or a short error. */
+    fun listModels(
+        outputModality: String, baseClient: OkHttpClient = Http.client, callback: (List<String>?, String?) -> Unit,
+    ) {
         val url = "$BASE_URL/models?output_modalities=$outputModality"
-        fetch(Request.Builder().url(url).build(), callback) { parseModels(it, outputModality) }
-    }
-}
-
-object OpenAiModels {
-    private val NOT_CHAT = listOf("audio", "realtime", "tts", "transcribe", "image", "search", "embedding", "instruct", "moderation")
-    private val O_SERIES = Regex("^o\\d")
-
-    /**
-     * OpenAI's `/v1/models` has no modality info, so filter by ID: speech-to-text models for
-     * [CloudTask.TRANSCRIPTION], chat models (gpt-*, o-series) for [CloudTask.POST_PROCESSING].
-     * The diarize models are left out: they need a `chunking_strategy` that Budgie doesn't send.
-     */
-    fun parseModels(json: String, task: CloudTask): List<String> {
-        val data = JSONObject(json).getJSONArray("data")
-        return (0 until data.length()).mapNotNull { data.getJSONObject(it).stringOrNull("id") }
-            .filter { id ->
-                when (task) {
-                    CloudTask.TRANSCRIPTION -> ("transcribe" in id || id.startsWith("whisper")) && "diarize" !in id
-                    CloudTask.POST_PROCESSING ->
-                        (id.startsWith("gpt-") || O_SERIES.containsMatchIn(id)) && NOT_CHAT.none { it in id }
-                }
-            }
-            .distinct().sorted()
-    }
-
-    /**
-     * `/models` of OpenAI (needs the API key) or of a custom OpenAI-compatible server. Custom
-     * servers name models freely, so their list isn't filtered. Callback fires on a background thread.
-     */
-    fun listModels(target: CloudTarget, task: CloudTask, callback: (List<String>?, String?) -> Unit) {
-        val request = try {
-            Request.Builder().url("${target.baseUrl}/models").auth(target).build()
-        } catch (e: IllegalArgumentException) {
-            callback(null, "Invalid server address"); return
+        val request = buildRequestOrNull { url(url).get() }
+        if (request == null) {
+            callback(null, requestBuildError(url)); return
         }
-        fetch(request, callback) {
-            if (target.provider == CloudProvider.CUSTOM) parseIds(it) else parseModels(it, task)
-        }
-    }
-
-    fun parseIds(json: String): List<String> {
-        val data = JSONObject(json).getJSONArray("data")
-        return (0 until data.length()).mapNotNull { data.getJSONObject(it).stringOrNull("id") }
-            .filter { it.isNotBlank() }.distinct().sorted()
+        fetchModelList(baseClient, request, { parseModels(it, outputModality) }, callback)
     }
 }
 
-/** The picker waits for the list with a spinner: without a deadline a stalled read holds it for 120 s. */
-private const val MODEL_LIST_TIMEOUT_S = 15L
-private val modelListClient by lazy {
-    Http.client.newBuilder().callTimeout(MODEL_LIST_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS).build()
-}
+/** The `/models` list of OpenAI (filtered by ID, since it has no modality) or of a custom server (unfiltered). */
+internal object OpenAiModels {
+    /** Every non-blank ID of a `/models` listing, sorted, without duplicates; null when [json] is no model list. */
+    fun parseIds(json: String): List<String>? =
+        modelEntries(json)?.let { entries -> tidyIds(entries.map { it.stringOrNull("id") }) }
 
-private fun fetch(request: Request, callback: (List<String>?, String?) -> Unit, parse: (String) -> List<String>) {
-    modelListClient.enqueueText(request,
-        failed = { e -> callback(null, networkError(e)) },
-        received = { code, body ->
-            if (code !in 200..299) callback(null, apiErrorMessage(code, body))
-            else {
-                val models = try { parse(body) } catch (e: Exception) { callback(null, e.message ?: "Parse error"); null }
-                if (models != null) callback(models, null)
+    /** The IDs of an OpenAI listing that can do [task] the way Budgie sends it. */
+    fun parseModels(json: String, task: CloudTask): List<String>? =
+        parseIds(json)?.filter { id ->
+            when (task) {
+                CloudTask.TRANSCRIPTION -> transcribes(id.lowercase())
+                CloudTask.POST_PROCESSING -> chats(id.lowercase())
             }
-        },
+        }
+
+    /** Diarize models need a `chunking_strategy` that Budgie doesn't send. */
+    private fun transcribes(id: String) = ("transcribe" in id || id.startsWith("whisper")) && "diarize" !in id
+
+    private val NOT_FOR_CHAT = listOf(
+        "audio", "realtime", "tts", "transcribe", "image", "search", "embedding", "instruct", "moderation",
+        // Models that only work with the Responses API.
+        "deep-research", "codex",
     )
+    private val O_SERIES = Regex("^o\\d")
+    /** `o1-pro`, `gpt-5-pro`, `o3-pro-2025-06-10`: Responses-only too. */
+    private val PRO_PART = Regex("-pro(-|$)")
+
+    private fun chats(id: String) =
+        (id.startsWith("gpt-") || O_SERIES.containsMatchIn(id)) && NOT_FOR_CHAT.none { it in id } &&
+            !PRO_PART.containsMatchIn(id)
+
+    /**
+     * Fetches `<base>/models` of [target] with its key, if any, and calls [callback] once: the
+     * models of [task] (OpenAI's filtered, a custom server's all), or a short error.
+     */
+    fun listModels(
+        target: CloudTarget, task: CloudTask, baseClient: OkHttpClient = Http.client,
+        callback: (List<String>?, String?) -> Unit,
+    ) {
+        val url = "${target.baseUrl}/models"
+        val request = buildRequestOrNull { url(url).auth(target).get() }
+        if (request == null) {
+            callback(null, requestBuildError(url)); return
+        }
+        val filtered = target.provider?.modelList == ModelListKind.OPENAI_FILTERED
+        fetchModelList(baseClient, request, { if (filtered) parseModels(it, task) else parseIds(it) }, callback)
+    }
+}
+
+/** The picker shows a spinner meanwhile; a stalled read would otherwise hold it for two minutes. */
+private const val MODEL_LIST_TIMEOUT_MS = 15_000L
+
+/** The objects in the `data` array of a model listing, or null when [json] has no such array. */
+private fun modelEntries(json: String): List<JSONObject>? {
+    val data = jsonObjectOrNull(json)?.opt("data") as? JSONArray ?: return null
+    return (0 until data.length()).mapNotNull { data.opt(it) as? JSONObject }
+}
+
+private fun tidyIds(ids: List<String?>): List<String> = ids.filterNotNull().filter { it.isNotBlank() }.distinct().sorted()
+
+/**
+ * Sends [request] and calls [callback] exactly once, on OkHttp's thread, with what [parse] made of
+ * the body; a body that makes parsing throw gives [UNEXPECTED_RESPONSE].
+ */
+private fun fetchModelList(
+    baseClient: OkHttpClient, request: Request, parse: (String) -> List<String>?,
+    callback: (List<String>?, String?) -> Unit,
+) {
+    val client = baseClient.newBuilder().callTimeout(MODEL_LIST_TIMEOUT_MS, TimeUnit.MILLISECONDS).build()
+    val unreadable: Pair<List<String>?, String?> = null to UNEXPECTED_RESPONSE
+    client.enqueueRead(request, null, unreadable,
+        failed = { e -> null to ErrorMessages.cloud(networkError(e), null) },
+        read = { code, body ->
+            if (code !in 200..299) null to ErrorMessages.cloud(apiErrorMessage(code, body), code)
+            else parse(body)?.let { it to null } ?: unreadable
+        },
+    ) { (models, error) -> callback(models, error) }
+}
+
+/** What the model picker does for a target. */
+sealed interface ModelListSource {
+    data object PresetsOnly : ModelListSource
+    data class Fetch(val kind: ModelListKind) : ModelListSource
+    data class Unavailable(val reason: ModelListBlock) : ModelListSource
+}
+
+/** Why the picker can't load a list. */
+enum class ModelListBlock { NO_PROVIDER, NEEDS_KEY, NEEDS_ADDRESS, NEEDS_HTTPS }
+
+/** Whether the picker for [task] can load [target]'s model list, or why not. */
+fun modelListSource(target: CloudTarget, task: CloudTask): ModelListSource {
+    val provider = target.provider?.takeIf { it in task.providers }
+        ?: return ModelListSource.Unavailable(ModelListBlock.NO_PROVIDER)
+    return when (val kind = provider.modelList) {
+        ModelListKind.PRESETS -> ModelListSource.PresetsOnly
+        ModelListKind.OPENROUTER_PUBLIC -> ModelListSource.Fetch(kind)
+        ModelListKind.OPENAI_FILTERED ->
+            if (target.apiKey.isBlank()) ModelListSource.Unavailable(ModelListBlock.NEEDS_KEY) else ModelListSource.Fetch(kind)
+        ModelListKind.SERVER_UNFILTERED -> when {
+            target.baseUrl.toHttpUrlOrNull() == null ->
+                ModelListSource.Unavailable(ModelListBlock.NEEDS_ADDRESS)
+            target.usesCleartext -> ModelListSource.Unavailable(ModelListBlock.NEEDS_HTTPS)
+            else -> ModelListSource.Fetch(kind)
+        }
+    }
 }

@@ -39,7 +39,8 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".SetupWizardActivity" android:exported="false" />
+        <!-- singleTop: a double tap on the tile or a notification starts the assistant once, not twice. -->
+        <activity android:name=".SetupWizardActivity" android:exported="false" android:launchMode="singleTop" />
         <activity android:name=".ApiKeysActivity" android:exported="false" />
         <activity android:name=".ButtonSettingsActivity" android:exported="false" />
         <activity android:name=".AdvancedSettingsActivity" android:exported="false" />
@@ -47,7 +48,7 @@
         <activity android:name=".CleanupPromptsActivity" android:exported="false" />
         <activity android:name=".VocabularyActivity" android:exported="false" />
         <activity android:name=".PromptVocabularyFolderActivity" android:exported="false" />
-        <activity android:name=".BackgroundSettingsActivity" android:exported="false" />
+        <activity android:name=".KeepRunningActivity" android:exported="false" />
 
         <service
             android:name=".SettingsTileService"

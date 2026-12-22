@@ -21,6 +21,9 @@ data class CpuCluster(
     val size get() = coreIds.size
 }
 
+/** A cluster's place among the phone's clusters, for a performance preset. */
+enum class CpuRole { LITTLE, MID, BIG }
+
 /**
  * Groups CPU cores into clusters. The phone is not assumed to have a fixed cluster count.
  * Unit tests pass [CoreReading] values and CPU lists. [CpuLayout] reads the live files.
@@ -87,10 +90,57 @@ object CpuClusters {
         return out
     }
 
-    /** Cap [requested] to [clusterSize] while a cluster pin is on. */
-    fun cappedThreads(requested: Int, clusterSize: Int?): Int {
-        val threads = requested.coerceAtLeast(1)
-        return if (clusterSize == null || clusterSize <= 0) threads else minOf(threads, clusterSize)
+    /**
+     * [requested] clamped to 1..[cores], then to [clusterSize] while a cluster pin is on and has
+     * usable cores (0 means it has none, and the pin isn't used). More threads than cores only
+     * add contention.
+     */
+    fun cappedThreads(requested: Int, cores: Int, clusterSize: Int?): Int {
+        val withinCores = requested.coerceIn(1, cores.coerceAtLeast(1))
+        return if (clusterSize != null && clusterSize > 0) minOf(withinCores, clusterSize) else withinCores
+    }
+
+    /**
+     * The thread count a pick on Advanced writes, or null for no write. A small cluster shows
+     * fewer threads than are saved; picking that shown count again keeps the higher saved one, so
+     * it comes back when Automatic is picked again.
+     */
+    fun threadsToStore(picked: Int, stored: Int, cores: Int, clusterSize: Int?): Int? {
+        val saved = stored.coerceIn(1, cores.coerceAtLeast(1))
+        val shown = shownThreads(stored, cores, clusterSize)
+        val keepsSaved = clusterSize != null && picked == shown && saved > shown
+        return if (keepsSaved || picked == saved) null else picked
+    }
+
+    /** Advanced's thread choices: "n of max", and without a cluster the default marked "(default)". */
+    fun threadChoices(cores: Int, clusterSize: Int?, default: Int): List<Pair<Int, String>> {
+        val max = threadChoiceMax(cores, clusterSize)
+        return (1..max).map { n ->
+            val marked = clusterSize == null && n == default
+            Pair(n, if (marked) "$n of $max (default)" else "$n of $max")
+        }
+    }
+
+    /** The role of cluster [index] among [count] clusters, slowest first; none below two clusters. */
+    fun role(index: Int, count: Int): CpuRole? = when {
+        count < 2 -> null
+        index == 0 -> CpuRole.LITTLE
+        index == count - 1 -> CpuRole.BIG
+        else -> CpuRole.MID
+    }
+
+    /**
+     * The `cpu_cluster` value for [role] on this phone. A phone with two clusters has no middle
+     * one, so MID is Automatic there; with more, it is the cluster halfway up.
+     */
+    fun choiceFor(role: CpuRole?, clusters: List<CpuCluster>): String {
+        if (role == null || clusters.size < 2) return AUTO
+        val picked = when (role) {
+            CpuRole.LITTLE -> clusters.first()
+            CpuRole.BIG -> clusters.last()
+            CpuRole.MID -> clusters.takeIf { it.size >= 3 }?.get(clusters.size / 2) ?: return AUTO
+        }
+        return picked.index.toString()
     }
 
     /**
@@ -104,8 +154,7 @@ object CpuClusters {
 
     /** Thread count that Advanced shows. A cluster pin can show less than the saved count. */
     fun shownThreads(saved: Int, processorCount: Int, clusterSize: Int?): Int =
-        cappedThreads(saved.coerceIn(1, processorCount.coerceAtLeast(1)), clusterSize)
-            .coerceAtMost(threadChoiceMax(processorCount, clusterSize))
+        cappedThreads(saved, processorCount, clusterSize)
 
     /** The cluster for a stored choice, or null for Automatic or an unknown value. */
     fun selectedCluster(choice: String, clusters: List<CpuCluster>): CpuCluster? {

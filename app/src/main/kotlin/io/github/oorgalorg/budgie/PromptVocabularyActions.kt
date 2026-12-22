@@ -12,14 +12,14 @@ class PromptVocabularyActions(
     private val activity: SettingsScreen,
     private val onListsChanged: () -> Unit,
 ) {
-    private fun toast(msg: String) = activity.toastPublic(msg)
-    private fun showDialog(dialog: androidx.appcompat.app.AlertDialog) = activity.showDialogPublic(dialog)
+    private fun toast(msg: String) = activity.fileToast(msg)
+    private fun showDialog(dialog: androidx.appcompat.app.AlertDialog) = activity.fileDialog(dialog)
 
     private val createFile = activity.registerForActivityResult(
         ActivityResultContracts.CreateDocument(PromptVocabularyFile.MIME_TYPE),
     ) { uri ->
         if (uri == null) return@registerForActivityResult
-        val bytes = PromptVocabularySync.exportBytes(activity.prefsPublic())
+        val bytes = PromptVocabularySync.exportBytes(activity.filePrefs())
         if (bytes == null) {
             toast("Open Cleanup prompts first. The saved prompt list cannot be read in full.")
             return@registerForActivityResult
@@ -28,7 +28,7 @@ class PromptVocabularyActions(
             toast("Could not write the file.")
             return@registerForActivityResult
         }
-        PromptVocabularySync.afterExport(activity.prefsPublic(), bytes)
+        PromptVocabularySync.afterExport(activity.filePrefs(), bytes)
         toast("Exported prompts and vocabulary.")
     }
 
@@ -48,11 +48,11 @@ class PromptVocabularyActions(
     }
 
     fun addRows(page: LinearLayout) {
-        val folderSet = PromptVocabularySync.folderUri(activity.prefsPublic()) != null
+        val folderSet = PromptVocabularySync.folderUri(activity.filePrefs()) != null
         val folderName = PromptVocabularySync.folderLabel(activity)
-        page.addView(activity.sectionHeaderPublic("File"))
+        page.addView(activity.fileHeader("File"))
         page.addView(
-            activity.settingsRowPublic(
+            activity.fileRow(
                 "Export prompts and vocabulary",
                 if (folderSet) "Save to $folderName."
                 else "Save vocabulary and prompts to a file.",
@@ -61,7 +61,7 @@ class PromptVocabularyActions(
         )
         if (folderSet) {
             page.addView(
-                activity.settingsRowPublic(
+                activity.fileRow(
                     "Save a copy",
                     "Pick another place for the file.",
                     icon = R.drawable.ic_sym_download,
@@ -69,7 +69,7 @@ class PromptVocabularyActions(
             )
         }
         page.addView(
-            activity.settingsRowPublic(
+            activity.fileRow(
                 "Import prompts and vocabulary",
                 if (folderSet) "Load from $folderName. Then choose Merge or Replace."
                 else "Open a file. Then choose Merge or Replace.",
@@ -77,14 +77,14 @@ class PromptVocabularyActions(
             ) { startImport() },
         )
         page.addView(
-            activity.settingsRowPublic(
+            activity.fileRow(
                 "Import from a file",
                 "Open a file you choose.",
                 icon = R.drawable.ic_sym_edit_note,
             ) { openFile.launch(arrayOf(PromptVocabularyFile.MIME_TYPE, "text/plain", "*/*")) },
         )
         page.addView(
-            activity.navRowPublic(
+            activity.fileNav(
                 "Folder",
                 folderName,
                 PromptVocabularyFolderActivity::class.java,
@@ -92,12 +92,12 @@ class PromptVocabularyActions(
             ),
         )
         page.addView(
-            activity.notePublic(
+            activity.fileNote(
                 "The file holds vocabulary and prompts. It does not hold API keys. Keep it private."
             ),
         )
         page.addView(
-            activity.notePublic(
+            activity.fileNote(
                 "If Google backup is on for this phone, Budgie already saves prompts and vocabulary there. " +
                     "You do not need Export just to keep a backup. " +
                     "Export and Import share these lists between devices. " +
@@ -107,11 +107,11 @@ class PromptVocabularyActions(
     }
 
     private fun startExport() {
-        if (PromptVocabularyFile.snapshot(activity.prefsPublic()) == null) {
+        if (PromptVocabularyFile.snapshot(activity.filePrefs()) == null) {
             toast("Open Cleanup prompts first. The saved prompt list cannot be read in full.")
             return
         }
-        if (PromptVocabularySync.folderUri(activity.prefsPublic()) != null) {
+        if (PromptVocabularySync.folderUri(activity.filePrefs()) != null) {
             val error = PromptVocabularySync.exportToRememberedFolder(activity)
             toast(error ?: "Exported prompts and vocabulary.")
             return
@@ -120,7 +120,7 @@ class PromptVocabularyActions(
     }
 
     private fun startCreateDocument() {
-        if (PromptVocabularyFile.snapshot(activity.prefsPublic()) == null) {
+        if (PromptVocabularyFile.snapshot(activity.filePrefs()) == null) {
             toast("Open Cleanup prompts first. The saved prompt list cannot be read in full.")
             return
         }
@@ -128,7 +128,7 @@ class PromptVocabularyActions(
     }
 
     private fun startImport() {
-        if (PromptVocabularySync.folderUri(activity.prefsPublic()) != null) {
+        if (PromptVocabularySync.folderUri(activity.filePrefs()) != null) {
             val bytes = PromptVocabularySync.readRememberedFile(activity)
             if (bytes == null) {
                 toast("That folder has no ${PromptVocabularyFile.FILE_NAME} file.")
@@ -177,12 +177,12 @@ class PromptVocabularyActions(
     }
 
     private fun finishImport(payload: PromptVocabularyPayload, bytes: ByteArray, merge: Boolean) {
-        val error = PromptVocabularySync.applyImport(activity.prefsPublic(), payload, merge)
+        val error = PromptVocabularySync.applyImport(activity.filePrefs(), payload, merge)
         if (error != null) {
             toast(error)
             return
         }
-        PromptVocabularySync.afterExport(activity.prefsPublic(), bytes)
+        PromptVocabularySync.afterExport(activity.filePrefs(), bytes)
         PromptVocabularySync.afterLocalEdit(activity)
         onListsChanged()
         toast(if (merge) "Merged prompts and vocabulary." else "Replaced prompts and vocabulary.")

@@ -4,10 +4,41 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MicLevelTest {
-    @Test fun `silence is zero and loud audio saturates`() {
-        assertEquals(0f, MicLevel.of(ByteArray(640), 640), 0f)
-        val loud = ByteArray(640) { if (it % 2 == 1) 0x40 else 0 } // 0x4000 = half scale
-        assertEquals(1f, MicLevel.of(loud, loud.size), 0f)
+    /** [count] samples of the constant [value], as little-endian PCM16. */
+    private fun constant(value: Int, count: Int) = ByteArray(count * 2).also { bytes ->
+        for (i in 0 until count) {
+            bytes[2 * i] = (value and 0xFF).toByte()
+            bytes[2 * i + 1] = (value shr 8).toByte()
+        }
+    }
+
+    @Test fun `a silent buffer has level 0`() {
+        assertEquals(0f, MicLevel.of(constant(0, 400), 800), 0f)
+    }
+
+    @Test fun `half of full scale already saturates`() {
+        assertEquals(1f, MicLevel.of(constant(16_384, 400), 800), 0f)
+        assertEquals(1f, MicLevel.of(constant(-16_384, 400), 800), 0f)
+    }
+
+    @Test fun `a known amplitude gives its RMS times 8,5`() {
+        val expected = 256f / 32768f * 8.5f
+        assertEquals(expected, MicLevel.of(constant(256, 320), 640), 1e-6f)
+        assertEquals("the sign doesn't matter", expected, MicLevel.of(constant(-256, 320), 640), 1e-6f)
+        // Only the first count bytes are read.
+        val partly = constant(256, 10) + constant(16_384, 10)
+        assertEquals(expected, MicLevel.of(partly, 20), 1e-6f)
+    }
+
+    @Test fun `an odd count leaves out the last byte`() {
+        // One whole sample of 256, then the low byte of a loud one.
+        val pcm = byteArrayOf(0x00, 0x01, 0x00, 0x40)
+        assertEquals(256f / 32768f * 8.5f, MicLevel.of(pcm, 3), 1e-6f)
+    }
+
+    @Test fun `no whole sample gives 0`() {
+        assertEquals(0f, MicLevel.of(ByteArray(0), 0), 0f)
+        assertEquals(0f, MicLevel.of(byteArrayOf(0x7F), 1), 0f)
     }
 
     @Test fun `loudness puts a speaking voice well up the scale`() {

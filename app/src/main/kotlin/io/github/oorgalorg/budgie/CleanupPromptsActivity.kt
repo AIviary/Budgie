@@ -1,9 +1,11 @@
 package io.github.oorgalorg.budgie
 
+import android.content.Context
 import android.content.DialogInterface
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -18,17 +20,14 @@ import com.google.android.material.radiobutton.MaterialRadioButton
 /** Pick Simple, Dev, or a saved custom cleanup prompt, and edit the saved prompts. */
 class CleanupPromptsActivity : SettingsScreen() {
 
-    private lateinit var fileActions: PromptVocabularyActions
+    private val fileActions = PromptVocabularyActions(this) { showScreen(keepPosition = true) }
+    private var pageReady = false
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        fileActions = PromptVocabularyActions(this) { showScreen(keepPosition = true) }
-        showScreen()
-    }
+    override fun buildScreen(savedInstanceState: Bundle?) = showScreen()
 
     override fun onResume() {
+        if (pageReady) showScreen(keepPosition = true)
         super.onResume()
-        showScreen(keepPosition = true)
     }
 
     /** The selected prompt as of the last [refresh], read once for all rows (a JSON parse). */
@@ -66,6 +65,7 @@ class CleanupPromptsActivity : SettingsScreen() {
             })
             fileActions.addRows(this)
         }
+        pageReady = true
         refresh()
     }
 
@@ -84,42 +84,44 @@ class CleanupPromptsActivity : SettingsScreen() {
             setOnClickListener { onClick() }
         }
 
+    /** Simple or Dev: an info button that shows its text, and a radio; a tap on the row selects it. */
     private fun builtinRow(id: String, title: String, subtitle: String): View {
-        val radio = MaterialRadioButton(this).apply { isClickable = false }
-        val viewBtn = iconButton(R.drawable.ic_sym_info, "View $title") { showBuiltin(id) }
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(viewBtn)
-            addView(radio)
+        val viewText = iconButton(R.drawable.ic_sym_info, "View $title") { showBuiltin(id) }
+        return selectableRow(id, title, subtitle, viewText)
+    }
+
+    /** A saved prompt, previewed by its first non-blank line: edit and delete buttons, and a radio. */
+    private fun customRow(prompt: SavedCleanupPrompt): View {
+        val preview = CleanupPrompts.preview(prompt.text)
+        val edit = iconButton(R.drawable.ic_sym_edit_note, "Edit ${prompt.name}") { editPrompt(prompt) }
+        val delete = iconButton(R.drawable.ic_sym_delete, "Delete ${prompt.name}") { confirmDelete(prompt) }
+        val row = selectableRow(prompt.id, prompt.name, preview, edit, delete)
+        row.subtitle().apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         }
-        val row = settingsRow(title, subtitle, actions) {
-            CleanupPrompts.select(prefs(), id)
-            PromptVocabularySync.afterLocalEdit(this)
-            refresh()
-        }
-        onRefresh { radio.isChecked = selectedId == id }
         return row
     }
 
-    private fun customRow(prompt: SavedCleanupPrompt): View {
-        val radio = MaterialRadioButton(this).apply { isClickable = false }
-        val editBtn = iconButton(R.drawable.ic_sym_edit_note, "Edit ${prompt.name}") { editPrompt(prompt) }
-        val deleteBtn = iconButton(R.drawable.ic_sym_delete, "Delete ${prompt.name}") { confirmDelete(prompt) }
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(editBtn)
-            addView(deleteBtn)
-            addView(radio)
-        }
-        val preview = CleanupPrompts.preview(prompt.text)
-        val row = settingsRow(prompt.name, preview, actions) {
-            CleanupPrompts.select(prefs(), prompt.id)
-            PromptVocabularySync.afterLocalEdit(this)
+    /**
+     * A prompt row: [buttons] and a radio on the right. The row reports the radio's state to
+     * TalkBack itself, so the radio only shows it.
+     */
+    private fun selectableRow(id: String, title: String, subtitle: String, vararg buttons: View): LinearLayout {
+        val radio = MaterialRadioButton(this).also { it.isClickable = false; it.isFocusable = false }
+        val trailing = LinearLayout(this).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+        for (part in buttons) trailing.addView(part)
+        trailing.addView(radio)
+        val row = settingsRow(title, subtitle, trailing) {
+            CleanupPrompts.select(prefs(), id)
+            PromptVocabularySync.afterLocalEdit(this@CleanupPromptsActivity)
             refresh()
         }
-        onRefresh { radio.isChecked = selectedId == prompt.id }
+        onRefresh {
+            val chosen = selectedId == id
+            radio.isChecked = chosen
+            markCheckable(row, CheckableKind.RADIO, chosen)
+        }
         return row
     }
 
@@ -130,16 +132,18 @@ class CleanupPromptsActivity : SettingsScreen() {
             setPadding(0, 0, 0, 0)
             this.text = text
         }
-        val scroll = NestedScrollView(this).apply {
+        // As tall as the text, up to 360 dp, and never taller than the dialog has room for
+        // (landscape, split screen), so the buttons stay on screen.
+        val scroll = CappedScroll(this, dp(BUILTIN_MAX_HEIGHT_DP)).apply {
             addView(body)
-            layoutParams = LinearLayout.LayoutParams(LP_MATCH, dp(360))
+            layoutParams = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP)
         }
         showDialog(MaterialAlertDialogBuilder(this)
             .setTitle(title)
             .setView(dialogContent(scroll))
             .setPositiveButton("Copy to your prompts") { _, _ -> copyBuiltin(id) }
             .setNegativeButton("Close", null)
-            .create(), DIALOG_BUILTIN, bundleOf("id" to id))
+            .create(), DialogTags.BUILTIN, bundleOf(DialogTags.ARG_ID to id))
     }
 
     private fun copyBuiltin(id: String) {
@@ -186,15 +190,15 @@ class CleanupPromptsActivity : SettingsScreen() {
                 }
             }
         }
-        showDialog(dialog, DIALOG_PROMPT, bundleOf("id" to existing?.id), nameField.input, promptField.input)
+        showDialog(dialog, DialogTags.PROMPT, existing?.let { bundleOf(DialogTags.ARG_ID to it.id) }, nameField.input, promptField.input)
     }
 
     override fun reopenDialog(tag: String, args: Bundle) {
-        val id = args.getString("id")
+        val id = args.getString(DialogTags.ARG_ID)
         when (tag) {
-            DIALOG_BUILTIN -> showBuiltin(id ?: return)
+            DialogTags.BUILTIN -> showBuiltin(id ?: return)
             // A new prompt has no id; its name and text come back as the dialog's drafts.
-            DIALOG_PROMPT -> editPrompt(
+            DialogTags.PROMPT -> editPrompt(
                 if (id == null) null else CleanupPrompts.load(prefs()).custom.firstOrNull { it.id == id } ?: return
             )
             else -> super.reopenDialog(tag, args)
@@ -214,8 +218,14 @@ class CleanupPromptsActivity : SettingsScreen() {
             .create())
     }
 
+    /** A scroll that wraps its content but is at most [cap] pixels tall, and at most what its parent offers. */
+    private class CappedScroll(context: Context, private val cap: Int) : NestedScrollView(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(cappedHeight(heightMeasureSpec, cap), MeasureSpec.AT_MOST))
+        }
+    }
+
     private companion object {
-        const val DIALOG_BUILTIN = "builtin"
-        const val DIALOG_PROMPT = "prompt"
+        const val BUILTIN_MAX_HEIGHT_DP = 360
     }
 }

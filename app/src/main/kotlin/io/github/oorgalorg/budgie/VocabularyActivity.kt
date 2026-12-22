@@ -19,20 +19,16 @@ class VocabularyActivity : SettingsScreen() {
 
     private var filter = ""
     private lateinit var listContainer: LinearLayout
-    private lateinit var fileActions: PromptVocabularyActions
+    private val fileActions = PromptVocabularyActions(this) { showScreen(keepPosition = true) }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        fileActions = PromptVocabularyActions(this) { showScreen(keepPosition = true) }
-        showScreen()
-    }
+    override fun buildScreen(savedInstanceState: Bundle?) = showScreen()
 
     override fun onResume() {
+        if (::listContainer.isInitialized) showScreen(keepPosition = true)
         super.onResume()
-        showScreen(keepPosition = true)
     }
 
-    private fun rawVocabulary() = prefs().getString(Prefs.VOCABULARY, null)
+    private fun rawVocabulary() = prefs()[Prefs.VOCABULARY]
 
     private fun entries() = Vocabulary.parse(rawVocabulary()).entries
 
@@ -71,7 +67,6 @@ class VocabularyActivity : SettingsScreen() {
             })
             fileActions.addRows(this)
         }
-        refresh()
     }
 
     /** One row per entry, built once per screen; the filter only hides and shows them. */
@@ -117,52 +112,58 @@ class VocabularyActivity : SettingsScreen() {
         return settingsRow(entry.term, subtitle, deleteBtn) { editEntry(index) }
     }
 
+    /**
+     * Add (null) or edit the entry at [index]: the spelling to keep and one heard spelling per
+     * line. A save replaces or adds only that entry's line in the stored text, so comments and
+     * entries past [Vocabulary.MAX_ENTRIES] stay.
+     */
     private fun editEntry(index: Int?) {
-        val existing = index?.let { entries().getOrNull(it) }
+        val editing = index?.let { entries().getOrNull(it) ?: return }
         val termField = textField("Correct spelling", placeholder = "Claude Code") {
             isSingleLine = true
-            setText(existing?.term.orEmpty())
+            setText(editing?.term.orEmpty())
         }
         val heardField = textField("Heard as", placeholder = "cloud code\nclawed code") {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            minLines = 3
-            gravity = Gravity.TOP or Gravity.START
-            setText(existing?.heard?.joinToString("\n").orEmpty())
+            setMinLines(HEARD_MIN_LINES)
+            gravity = Gravity.START or Gravity.TOP
+            setText(editing?.heard.orEmpty().joinToString("\n"))
         }
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(if (existing == null) "Add word" else "Edit word")
+        val editor = MaterialAlertDialogBuilder(this)
+            .setTitle(if (editing == null) "Add word" else "Edit word")
             .setMessage("One heard spelling per line. Each one is replaced with the correct spelling.")
             .setView(dialogContent(termField, heardField))
             .setPositiveButton("Save", null)
             .setNegativeButton("Cancel", null)
             .create()
-        dialog.setOnShowListener {
-            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+        // Save checks first and keeps the dialog open with a toast when something is wrong.
+        editor.setOnShowListener {
+            editor.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val term = termField.input.text.toString()
-                val heard = heardField.input.text.toString().lineSequence().toList()
-                val error = Vocabulary.editorError(entries(), index, term, heard)
-                if (error != null) {
-                    toast(error)
+                val heard = heardField.input.text.toString().lines()
+                val problem = Vocabulary.editorError(entries(), index, term, heard)
+                if (problem != null) {
+                    toast(problem)
                     return@setOnClickListener
                 }
-                val saved = Vocabulary.normalizeEntry(term, heard)
-                val raw = rawVocabulary()
-                val updated = if (index == null) Vocabulary.appendEntry(raw, saved)
-                else Vocabulary.replaceEntry(raw, index, saved)
-                prefs().edit { putString(Prefs.VOCABULARY, updated) }
+                val entry = Vocabulary.normalizeEntry(term, heard)
+                val stored = rawVocabulary()
+                val updated = if (index == null) Vocabulary.appendEntry(stored, entry)
+                else Vocabulary.replaceEntry(stored, index, entry)
+                prefs().edit { put(Prefs.VOCABULARY, updated) }
                 PromptVocabularySync.afterLocalEdit(this@VocabularyActivity)
-                dialog.dismiss()
+                editor.dismiss()
                 showScreen(keepPosition = true)
             }
         }
-        showDialog(dialog, DIALOG_ENTRY, bundleOf("index" to (index ?: -1)), termField.input, heardField.input)
+        showDialog(editor, DialogTags.ENTRY, bundleOf(DialogTags.ARG_INDEX to (index ?: -1)), termField.input, heardField.input)
     }
 
     override fun reopenDialog(tag: String, args: Bundle) = when (tag) {
         // The entry is still at its index: the list only changes through these dialogs.
-        DIALOG_ENTRY -> editEntry(args.getInt("index").takeIf { it >= 0 })
-        DIALOG_TEXT -> editAsText()
+        DialogTags.ENTRY -> editEntry(args.getInt(DialogTags.ARG_INDEX).takeIf { it >= 0 })
+        DialogTags.TEXT -> editAsText()
         else -> super.reopenDialog(tag, args)
     }
 
@@ -183,19 +184,19 @@ class VocabularyActivity : SettingsScreen() {
             )
             .setView(dialogContent(field))
             .setPositiveButton("Save") { _, _ ->
-                prefs().edit { putString(Prefs.VOCABULARY, field.input.text.toString().trim()) }
+                prefs().edit { put(Prefs.VOCABULARY, field.input.text.toString().trim()) }
                 PromptVocabularySync.afterLocalEdit(this@VocabularyActivity)
                 showScreen(keepPosition = true)
             }
             .setNegativeButton("Cancel", null)
-            .create(), DIALOG_TEXT, null, field.input)
+            .create(), DialogTags.TEXT, null, field.input)
     }
 
     private fun confirmDelete(index: Int, entry: VocabularyEntry) {
         showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("Delete ${entry.term}?")
             .setPositiveButton("Delete") { _, _ ->
-                prefs().edit { putString(Prefs.VOCABULARY, Vocabulary.removeEntry(rawVocabulary(), index)) }
+                prefs().edit { put(Prefs.VOCABULARY, Vocabulary.removeEntry(rawVocabulary(), index)) }
                 PromptVocabularySync.afterLocalEdit(this@VocabularyActivity)
                 showScreen(keepPosition = true)
             }
@@ -204,7 +205,7 @@ class VocabularyActivity : SettingsScreen() {
     }
 
     private companion object {
-        const val DIALOG_ENTRY = "entry"
-        const val DIALOG_TEXT = "text"
+        /** Room for a few heard spellings without scrolling. */
+        const val HEARD_MIN_LINES = 3
     }
 }

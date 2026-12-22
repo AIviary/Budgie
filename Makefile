@@ -1,8 +1,9 @@
 SHELL := /bin/bash
 
+# Local settings (git-ignored; see .env.example), read first so they reach every variable below,
+# JAVA_HOME and ANDROID_HOME included.
 -include .env
-PHONE_HOST ?= pixel-5
-SSH_PORT   ?= 8022
+
 APK        := app/build/outputs/apk/debug/app-debug.apk
 
 # The desktop (Linux x64) JNI build of sherpa-onnx v1.13.8, for make integration-test.
@@ -38,14 +39,15 @@ test:
 	./gradlew testDebugUnitTest
 
 ## Load every catalog model through the real JNI and transcribe a WAV (Linux x64).
-## Usage: make integration-test MODELS=/dir/with/one/subdir/per/model WAV=/path/en.wav [WAV_DE=/path/de.wav]
+## Usage: make integration-test MODELS=/dir/with/one/subdir/per/model WAV=/path/en.wav [WAV_DE=/path/de.wav] [DOWNLOAD=1]
+## DOWNLOAD=1 also downloads Moonshine Tiny and Parakeet 110M for real, with one cut connection each (about 230 MB).
 integration-test:
 	@test -n "$(MODELS)" -a -n "$(WAV)" || (echo "Usage: make integration-test MODELS=... WAV=..." && exit 1)
 	@# Not a prerequisite, so that the usage check above comes before the download.
 	@$(MAKE) --no-print-directory $(SHERPA_LINUX_JNI)
 	set -o pipefail; SHERPA_JNI_DIR=$(abspath $(SHERPA_LINUX_JNI)) LD_LIBRARY_PATH=$(abspath $(SHERPA_LINUX_JNI)) \
 	BUDGIE_MODELS_DIR=$(abspath $(MODELS)) BUDGIE_TEST_WAV=$(abspath $(WAV)) \
-	$(if $(WAV_DE),BUDGIE_TEST_WAV_DE=$(abspath $(WAV_DE))) \
+	$(if $(WAV_DE),BUDGIE_TEST_WAV_DE=$(abspath $(WAV_DE))) $(if $(filter 1,$(DOWNLOAD)),BUDGIE_TEST_DOWNLOAD=1) \
 	./gradlew testDebugUnitTest --tests '*LocalTranscriberIntegrationTest*' --rerun -i | grep -E '^ *(Parakeet|Whisper|Moonshine|Trimmed)|BUILD|FAIL|Assertion'
 
 # Unpacked into a temporary folder and renamed when complete, so an interrupted run is repeated.
@@ -59,10 +61,22 @@ $(SHERPA_LINUX_JNI):
 	mv build/linux-jni.tmp/$(SHERPA_LINUX_NAME) build/$(SHERPA_LINUX_NAME)
 	rmdir build/linux-jni.tmp
 
+## Build, copy the APK to a phone running Termux (sshd) and open it there: Android then asks to
+## install it. Run termux-setup-storage on the phone once. PHONE_HOST has no default.
+SSH_PORT ?= 8022
+
+# Checked before anything is built.
+ifneq ($(filter install,$(MAKECMDGOALS)),)
+ifeq ($(strip $(PHONE_HOST)),)
+$(error Set PHONE_HOST in .env (see .env.example), or run make install PHONE_HOST=<host>)
+endif
+endif
+
 install: build
-	scp -P $(SSH_PORT) $(APK) $(PHONE_HOST):~/storage/downloads/budgie.apk
+	@# A relative remote path starts in the Termux home, where storage/ links to the shared storage.
+	scp -P $(SSH_PORT) $(APK) $(PHONE_HOST):storage/downloads/budgie.apk
 	ssh -p $(SSH_PORT) $(PHONE_HOST) "termux-open ~/storage/downloads/budgie.apk"
-	@echo "APK sent — approve install on phone"
+	@echo "Sent to $(PHONE_HOST): confirm the install on the phone."
 
 adb-install: build
 	$(ADB) install -r $(APK)

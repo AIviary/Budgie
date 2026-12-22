@@ -1,5 +1,6 @@
 package io.github.oorgalorg.budgie
 
+import androidx.core.content.edit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -105,7 +106,7 @@ class PromptVocabularyFileTest {
             Prefs.SELECTED_CLEANUP_PROMPT to mail.id,
         )
         PromptVocabularyFile.apply(prefs, file)
-        assertEquals(file.vocabulary, prefs.getString(Prefs.VOCABULARY, null))
+        assertEquals(file.vocabulary, prefs[Prefs.VOCABULARY])
         assertEquals(listOf(notes), CleanupPrompts.load(prefs).custom)
         assertEquals(CleanupPrompts.SIMPLE, CleanupPrompts.load(prefs).selectedId)
     }
@@ -122,7 +123,7 @@ class PromptVocabularyFileTest {
             selected = mail.id,
         )
         PromptVocabularyFile.apply(prefs, PromptVocabularyFile.merge(PromptVocabularyFile.phonePayload(prefs), file))
-        assertEquals("Claude = cloud\niPhone", prefs.getString(Prefs.VOCABULARY, null))
+        assertEquals("Claude = cloud\niPhone", prefs[Prefs.VOCABULARY])
         assertEquals(listOf(notes, mail), CleanupPrompts.load(prefs).custom)
         assertEquals(notes.id, CleanupPrompts.load(prefs).selectedId)
     }
@@ -151,7 +152,7 @@ class PromptVocabularyFileTest {
     @Test fun `automatic sync stays off until it is turned on`() {
         val prefs = FakePrefs(Prefs.PROMPT_VOCAB_FOLDER_URI to "content://tree/budgie")
         assertFalse(PromptVocabularySync.folderSyncOn(prefs))
-        prefs.edit().putBoolean(Prefs.PROMPT_VOCAB_FOLDER_SYNC, true).apply()
+        prefs.edit { put(Prefs.PROMPT_VOCAB_FOLDER_SYNC, true) }
         assertTrue(PromptVocabularySync.folderSyncOn(prefs))
     }
 

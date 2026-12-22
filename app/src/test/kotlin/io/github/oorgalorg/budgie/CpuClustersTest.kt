@@ -94,9 +94,9 @@ class CpuClustersTest {
     }
 
     @Test fun `caps thread count to the cluster size`() {
-        assertEquals(2, CpuClusters.cappedThreads(4, 2))
-        assertEquals(1, CpuClusters.cappedThreads(1, 4))
-        assertEquals(4, CpuClusters.cappedThreads(4, null))
+        assertEquals(2, CpuClusters.cappedThreads(4, cores = 8, clusterSize = 2))
+        assertEquals(1, CpuClusters.cappedThreads(1, cores = 8, clusterSize = 4))
+        assertEquals(4, CpuClusters.cappedThreads(4, cores = 8, clusterSize = null))
     }
 
     @Test fun `Advanced shows a capped thread count while a cluster is selected`() {
@@ -155,5 +155,121 @@ class CpuClustersTest {
         assertNull(CpuClusters.groupPresent(cores, online = setOf(0, 1)))
         // With every core online a missing file means no clusters, as before.
         assertEquals(emptyList<CpuCluster>(), CpuClusters.groupPresent(cores, online = setOf(0, 1, 2, 3)))
+    }
+
+    // --- PR 6: threads never above the cores, and the pure parts of Advanced and the preset ---
+
+    @Test fun `threads are capped to the core count`() {
+        assertEquals(6, CpuClusters.cappedThreads(8, cores = 6, clusterSize = null))
+        assertEquals(1, CpuClusters.cappedThreads(0, cores = 6, clusterSize = null))
+        assertEquals(1, CpuClusters.cappedThreads(-3, cores = 6, clusterSize = null))
+        assertEquals(1, CpuClusters.cappedThreads(4, cores = 0, clusterSize = null))
+        assertEquals(6, CpuClusters.cappedThreads(6, cores = 6, clusterSize = null))
+    }
+
+    @Test fun `a cluster smaller than the cores wins, one without usable cores is ignored`() {
+        assertEquals(2, CpuClusters.cappedThreads(8, cores = 6, clusterSize = 2))
+        assertEquals(6, CpuClusters.cappedThreads(8, cores = 6, clusterSize = 8))
+        assertEquals(6, CpuClusters.cappedThreads(8, cores = 6, clusterSize = 0))
+    }
+
+    @Test fun `Advanced shows what runs`() {
+        for (stored in 0..10) for (cluster in listOf(null, 2, 4, 8)) {
+            assertEquals(
+                "stored $stored, cluster $cluster",
+                CpuClusters.cappedThreads(stored, cores = 6, clusterSize = cluster),
+                CpuClusters.shownThreads(stored, processorCount = 6, clusterSize = cluster),
+            )
+        }
+    }
+
+    @Test fun `picking the capped count of a small cluster keeps the higher saved count`() {
+        // Saved 6, cluster of 2 shows 2: picking 2 again writes nothing, so Automatic brings 6 back.
+        assertNull(CpuClusters.threadsToStore(picked = 2, stored = 6, cores = 8, clusterSize = 2))
+        // A stored count above the cores counts as the cores.
+        assertNull(CpuClusters.threadsToStore(picked = 2, stored = 12, cores = 8, clusterSize = 2))
+    }
+
+    @Test fun `picking the saved count writes nothing`() {
+        assertNull(CpuClusters.threadsToStore(picked = 4, stored = 4, cores = 8, clusterSize = null))
+        assertNull(CpuClusters.threadsToStore(picked = 2, stored = 2, cores = 8, clusterSize = 3))
+        // 12 stored on 8 cores is saved as 8.
+        assertNull(CpuClusters.threadsToStore(picked = 8, stored = 12, cores = 8, clusterSize = null))
+    }
+
+    @Test fun `any other pick is written`() {
+        assertEquals(3, CpuClusters.threadsToStore(picked = 3, stored = 4, cores = 8, clusterSize = null))
+        assertEquals(1, CpuClusters.threadsToStore(picked = 1, stored = 6, cores = 8, clusterSize = 2))
+        assertEquals(6, CpuClusters.threadsToStore(picked = 6, stored = 2, cores = 8, clusterSize = null))
+        // Automatic shows the saved count; picking it again writes nothing, another count is written.
+        assertNull(CpuClusters.threadsToStore(picked = 6, stored = 6, cores = 8, clusterSize = null))
+        assertEquals(5, CpuClusters.threadsToStore(picked = 5, stored = 6, cores = 8, clusterSize = null))
+        // With a cluster, a pick below the shown count is written even though the saved count is higher.
+        assertEquals(1, CpuClusters.threadsToStore(picked = 1, stored = 6, cores = 8, clusterSize = 3))
+    }
+
+    @Test fun `thread choices without a cluster label the default`() {
+        assertEquals(
+            listOf(1 to "1 of 4", 2 to "2 of 4 (default)", 3 to "3 of 4", 4 to "4 of 4"),
+            CpuClusters.threadChoices(cores = 4, clusterSize = null, default = 2),
+        )
+    }
+
+    @Test fun `thread choices with a cluster stop at its size and name no default`() {
+        assertEquals(
+            listOf(1 to "1 of 3", 2 to "2 of 3", 3 to "3 of 3"),
+            CpuClusters.threadChoices(cores = 8, clusterSize = 3, default = 2),
+        )
+    }
+
+    @Test fun `a default above the choices labels nothing`() {
+        assertEquals(listOf(1 to "1 of 2", 2 to "2 of 2"), CpuClusters.threadChoices(cores = 2, clusterSize = null, default = 4))
+    }
+
+    private fun clusters(count: Int): List<CpuCluster> =
+        CpuClusters.group((0 until count).map { CoreReading(it, capacity = (it + 1) * 100L) })
+
+    @Test fun `cluster roles`() {
+        assertNull(CpuClusters.role(0, count = 0))
+        assertNull(CpuClusters.role(0, count = 1))
+        assertEquals(CpuRole.LITTLE, CpuClusters.role(0, count = 2))
+        assertEquals(CpuRole.BIG, CpuClusters.role(1, count = 2))
+        assertEquals(CpuRole.LITTLE, CpuClusters.role(0, count = 3))
+        assertEquals(CpuRole.MID, CpuClusters.role(1, count = 3))
+        assertEquals(CpuRole.BIG, CpuClusters.role(2, count = 3))
+        assertEquals(CpuRole.LITTLE, CpuClusters.role(0, count = 4))
+        assertEquals(CpuRole.MID, CpuClusters.role(1, count = 4))
+        assertEquals(CpuRole.MID, CpuClusters.role(2, count = 4))
+        assertEquals(CpuRole.BIG, CpuClusters.role(3, count = 4))
+    }
+
+    @Test fun `the stored choice for a role`() {
+        assertEquals(4, clusters(4).size)
+        for (role in CpuRole.entries) {
+            assertEquals("auto", CpuClusters.choiceFor(role, emptyList()))
+            assertEquals("auto", CpuClusters.choiceFor(role, clusters(1)))
+        }
+        assertEquals("0", CpuClusters.choiceFor(CpuRole.LITTLE, clusters(2)))
+        assertEquals("auto", CpuClusters.choiceFor(CpuRole.MID, clusters(2)))
+        assertEquals("1", CpuClusters.choiceFor(CpuRole.BIG, clusters(2)))
+        assertEquals("0", CpuClusters.choiceFor(CpuRole.LITTLE, clusters(3)))
+        assertEquals("1", CpuClusters.choiceFor(CpuRole.MID, clusters(3)))
+        assertEquals("2", CpuClusters.choiceFor(CpuRole.BIG, clusters(3)))
+        assertEquals("0", CpuClusters.choiceFor(CpuRole.LITTLE, clusters(4)))
+        assertEquals("2", CpuClusters.choiceFor(CpuRole.MID, clusters(4)))
+        assertEquals("3", CpuClusters.choiceFor(CpuRole.BIG, clusters(4)))
+    }
+
+    @Test fun `no role means Automatic`() {
+        assertEquals("auto", CpuClusters.choiceFor(null, clusters(3)))
+        assertEquals(CpuClusters.AUTO, CpuClusters.choiceFor(null, clusters(2)))
+    }
+
+    @Test fun `a role's choice selects that cluster`() {
+        val three = clusters(3)
+        for (role in CpuRole.entries) {
+            val picked = CpuClusters.selectedCluster(CpuClusters.choiceFor(role, three), three)!!
+            assertEquals(role, CpuClusters.role(picked.index, three.size))
+        }
     }
 }

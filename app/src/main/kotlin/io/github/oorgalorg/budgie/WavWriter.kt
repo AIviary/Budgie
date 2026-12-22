@@ -3,51 +3,60 @@ package io.github.oorgalorg.budgie
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody
 import okio.BufferedSink
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
-/** Wraps raw PCM bytes in a WAV container. */
-object WavWriter {
+// The recording's PCM in a WAV container, for uploads
+// (docs/specs/09-service-and-final-check.md, "WAV container").
+
+internal object WavWriter {
     const val HEADER_SIZE = 44
-    private val MEDIA_TYPE = "audio/wav".toMediaType()
 
-    /** The 44-byte header of a WAV file holding [pcmSize] bytes of PCM in the recording format (mono PCM16). */
+    /** What the RIFF size field counts beyond the PCM: the header less "RIFF" and the field itself. */
+    private const val RIFF_OVERHEAD = HEADER_SIZE - 8
+    private const val FMT_CHUNK_BYTES = 16
+    private const val FORMAT_PCM: Short = 1
+    private const val CHANNELS = 1
+    private const val BITS_PER_SAMPLE = 16
+    private const val FRAME_BYTES = CHANNELS * BITS_PER_SAMPLE / 8
+
+    private val AUDIO_WAV = "audio/wav".toMediaType()
+
+    /** The header for [pcmSize] bytes of 16 kHz mono PCM16; every number little-endian. */
     fun header(pcmSize: Int): ByteArray {
-        val sampleRate = Audio.SAMPLE_RATE
-        val channels = 1
-        val bitsPerSample = 16
-        val byteRate = sampleRate * channels * bitsPerSample / 8
-        val blockAlign = channels * bitsPerSample / 8
-        val header = ByteArray(HEADER_SIZE)
-
-        fun putStr(off: Int, s: String) = s.forEachIndexed { i, c -> header[off + i] = c.code.toByte() }
-        fun putInt(off: Int, v: Int) { for (i in 0..3) header[off + i] = (v shr (8 * i) and 0xFF).toByte() }
-        fun putShort(off: Int, v: Int) { header[off] = (v and 0xFF).toByte(); header[off + 1] = (v shr 8 and 0xFF).toByte() }
-
-        putStr(0, "RIFF")
-        putInt(4, 36 + pcmSize)
-        putStr(8, "WAVE")
-        putStr(12, "fmt ")
-        putInt(16, 16)            // fmt chunk size
-        putShort(20, 1)           // PCM format
-        putShort(22, channels)
-        putInt(24, sampleRate)
-        putInt(28, byteRate)
-        putShort(32, blockAlign)
-        putShort(34, bitsPerSample)
-        putStr(36, "data")
-        putInt(40, pcmSize)
-        return header
+        require(pcmSize >= 0 && pcmSize <= Int.MAX_VALUE - RIFF_OVERHEAD) { "No WAV holds $pcmSize bytes" }
+        val out = ByteBuffer.allocate(HEADER_SIZE).order(ByteOrder.LITTLE_ENDIAN)
+        out.put("RIFF".toByteArray(Charsets.US_ASCII))
+        out.putInt(RIFF_OVERHEAD + pcmSize)
+        out.put("WAVEfmt ".toByteArray(Charsets.US_ASCII))
+        out.putInt(FMT_CHUNK_BYTES)
+        out.putShort(FORMAT_PCM)
+        out.putShort(CHANNELS.toShort())
+        out.putInt(Audio.SAMPLE_RATE)
+        out.putInt(Audio.SAMPLE_RATE * FRAME_BYTES)
+        out.putShort(FRAME_BYTES.toShort())
+        out.putShort(BITS_PER_SAMPLE.toShort())
+        out.put("data".toByteArray(Charsets.US_ASCII))
+        out.putInt(pcmSize)
+        return out.array()
     }
 
     /**
-     * The WAV file as an upload: the header and then [pcm] are written straight to the connection,
-     * so a long recording isn't copied into one more array first.
+     * [pcm] as a WAV upload, written straight to the sink after its header: no combined copy.
+     * It can be written again (OkHttp may, after a redirect or a retried connection).
      */
-    fun requestBody(pcm: ByteArray): RequestBody = object : RequestBody() {
-        override fun contentType() = MEDIA_TYPE
-        override fun contentLength() = (HEADER_SIZE + pcm.size).toLong()
-        override fun writeTo(sink: BufferedSink) {
-            sink.write(header(pcm.size))
-            sink.write(pcm)
+    fun requestBody(pcm: ByteArray): RequestBody {
+        // Built (and its size checked) here, on the caller's thread, not on OkHttp's in writeTo.
+        val head = header(pcm.size)
+        return object : RequestBody() {
+            override fun contentType() = AUDIO_WAV
+
+            override fun contentLength(): Long = head.size.toLong() + pcm.size
+
+            override fun writeTo(sink: BufferedSink) {
+                sink.write(head)
+                sink.write(pcm)
+            }
         }
     }
 }

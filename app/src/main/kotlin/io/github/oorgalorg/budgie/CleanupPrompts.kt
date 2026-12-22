@@ -36,9 +36,9 @@ object CleanupPrompts {
     const val SIMPLE_TITLE = "Simple cleanup"
     const val DEV_TITLE = "Dev cleanup"
     const val SIMPLE_SUBTITLE = "Punctuation and grammar, applies your corrections, formats lists"
-    const val DEV_SUBTITLE = "For coding, CLI, and project names"
-    /** Pref that keeps a `custom_cleanup_prompts` value [parseCustom] could not read in full. */
-    const val UNREADABLE_BACKUP = "custom_cleanup_prompts_unreadable"
+    const val DEV_SUBTITLE = "For coding: technical names, symbols and commands"
+    /** Pref that keeps a `custom_cleanup_prompts` value [parseCustom] could not read in full (declared in [Prefs]). */
+    val UNREADABLE_BACKUP: String get() = Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE.key
 
     /** The selected prompt's text and the raw pref strings it was read from. */
     private class Cached(val selected: String?, val custom: String?, val text: String)
@@ -114,7 +114,7 @@ object CleanupPrompts {
     }
 
     fun load(prefs: SharedPreferences): CleanupPromptStore {
-        val selected = prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null)
+        val selected = prefs[Prefs.SELECTED_CLEANUP_PROMPT]
         val custom = parseCustom(customJson(prefs))
         return resolve(selected, custom)
     }
@@ -124,9 +124,9 @@ object CleanupPrompts {
      * under [UNREADABLE_BACKUP] and keep that copy. A read does not write either key.
      */
     fun customJson(prefs: SharedPreferences): String? {
-        val live = prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null)
+        val live = prefs[Prefs.CUSTOM_CLEANUP_PROMPTS]
         if (!losesData(live)) return live
-        val backup = prefs.getString(UNREADABLE_BACKUP, null)
+        val backup = prefs[Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE]
         return if (!backup.isNullOrBlank()) backup else live
     }
 
@@ -135,7 +135,7 @@ object CleanupPrompts {
      * [migratePrefs] at process start, before the service or a screen can read this.
      */
     fun selectedText(prefs: SharedPreferences): String {
-        val selected = prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null)
+        val selected = prefs[Prefs.SELECTED_CLEANUP_PROMPT]
         val custom = customJson(prefs)
         cache?.let { if (it.selected == selected && it.custom == custom) return it.text }
         val text = load(prefs).selectedText()
@@ -196,12 +196,12 @@ object CleanupPrompts {
      */
     fun save(prefs: SharedPreferences, store: CleanupPromptStore) {
         val resolved = resolve(store.selectedId, store.custom)
-        val stored = prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS, null)
+        val stored = prefs[Prefs.CUSTOM_CLEANUP_PROMPTS]
         prefs.edit {
-            if (losesData(stored) && !prefs.contains(UNREADABLE_BACKUP)) putString(UNREADABLE_BACKUP, stored)
+            if (losesData(stored) && !prefs.contains(UNREADABLE_BACKUP)) put(Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE, stored)
             // Keep the unreadable copy. A later load reads it while the live list still loses data.
-            putString(Prefs.CUSTOM_CLEANUP_PROMPTS, formatCustom(resolved.custom))
-            putString(Prefs.SELECTED_CLEANUP_PROMPT, resolved.selectedId)
+            put(Prefs.CUSTOM_CLEANUP_PROMPTS, formatCustom(resolved.custom))
+            put(Prefs.SELECTED_CLEANUP_PROMPT, resolved.selectedId)
         }
         cache = null
     }
@@ -232,7 +232,7 @@ object CleanupPrompts {
      * [migrate]). Reads `post_processing_prompt` only for that one-time upgrade.
      */
     fun migratePrefs(prefs: SharedPreferences) {
-        val selected = prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT, null)
+        val selected = prefs[Prefs.SELECTED_CLEANUP_PROMPT]
         if (!selected.isNullOrBlank()) {
             val store = load(prefs)
             if (store.selectedId != selected) save(prefs, store)
@@ -243,8 +243,8 @@ object CleanupPrompts {
             migrate(
                 selectedId = null,
                 customJson = customJson(prefs),
-                activePrompt = prefs.getString(Prefs.POST_PROCESSING_PROMPT, null),
-                legacyCustom = prefs.getString(Prefs.CUSTOM_POST_PROCESSING_PROMPT, null),
+                activePrompt = prefs[Prefs.POST_PROCESSING_PROMPT],
+                legacyCustom = prefs[Prefs.CUSTOM_POST_PROCESSING_PROMPT],
             )
         )
     }
