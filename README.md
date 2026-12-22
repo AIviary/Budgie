@@ -149,6 +149,8 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 **Export** and **Import** on the Vocabulary screen and on the Cleanup prompts screen move those two lists in one JSON file, `budgie-prompts-vocabulary.json`. The file holds vocabulary, custom prompts, and the selected prompt. It does not hold API keys or other settings. Manual Import asks Merge or Replace. Replace warns before it overwrites the lists on this phone. Merge keeps this phone's lists and selected prompt, and adds new rows from the file.
 
+If Google backup is on for this phone, Budgie already saves prompts and vocabulary there. You do not need Export just to keep a backup. Export and Import share these lists between devices. Use them for a manual backup if you do not use Google services. Android backup does not copy API keys. It also does not copy the remembered folder, the automatic-sync switch, or the last file hash.
+
 You can remember a folder such as `Documents/Budgie`. The Folder row shows that folder name, or that no folder is set. Automatic sync stays off until you turn it on. With automatic sync off, Export writes the file into that folder, a tool such as Syncthing can copy it, and Import on the other phone reads that file by hand. Budgie holds no folder watch in that mode. Turn automatic sync on only after the warning: each new file then replaces the lists on this phone, and a local edit is written back to the file. The watch does not poll. Automatic sync runs only while Budgie's accessibility service is on. Turn that service off to stop the watch, auto-write, and auto-load. Settings, Export, and Import still work.
 
 ## AI cleanup and translation

@@ -96,6 +96,14 @@ class PromptVocabularyActions(
                 "The file holds vocabulary and prompts. It does not hold API keys. Keep it private."
             ),
         )
+        page.addView(
+            activity.notePublic(
+                "If Google backup is on for this phone, Budgie already saves prompts and vocabulary there. " +
+                    "You do not need Export just to keep a backup. " +
+                    "Export and Import share these lists between devices. " +
+                    "Use them for a manual backup if you do not use Google services."
+            ),
+        )
     }
 
     private fun startExport() {
