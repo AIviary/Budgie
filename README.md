@@ -160,7 +160,17 @@ A chat model fixes punctuation, grammar, and recognition errors. It keeps your l
 
 Hold the button for cleanup (default). You can set cleanup to always or never.
 
-**AI cleanup → Cleanup prompt** opens the prompt list. Pick **Simple cleanup** (default), **Dev cleanup**, or a prompt you saved. You can keep several custom prompts and switch between them. The info button on a built-in prompt opens its full text. **Copy to your prompts** in that view puts the text in a custom prompt so you can edit it. Save then uses the custom prompt. Simple cleanup applies spoken corrections (`at five, no wait, six` becomes `at six`) and turns three or more spoken items into a list. Dev cleanup turns "command mode …" into shell commands.
+**AI cleanup → Cleanup prompt** opens the prompt list. Pick **Simple cleanup** (default), **Dev cleanup**, or a prompt you saved. You can keep several custom prompts and switch between them. The info button on a built-in prompt opens its full text. **Copy to your prompts** in that view puts the text in a custom prompt so you can edit it. Save then uses the custom prompt.
+
+While Simple is selected, the screen shows a rewrite level and Simple switches. The level is labelled by how much the model may change the speaker's words:
+
+- **Light:** punctuation and capitalization only. Keep the speaker's words.
+- **Standard** (default): the Simple cleanup rules.
+- **Polished:** Standard, plus clearer sentences. The language still stays.
+
+The switches default as follows: fix punctuation, capitalization, and recognition errors; end questions with a question mark; drop a restart and keep intended repetition; keep only the correction; put lists of 3+ items on separate lines; remove um, uh, and er. Spoken punctuation words become marks only when dictated: that switch is off by default. The level sets the base prompt. A switch still adds or drops its own rule, even when that rule conflicts with the level. View on Simple shows the composed text for the current level and switches.
+
+**Extra instructions** sit on the same screen. Empty adds nothing. Otherwise Budgie adds the text after the selected prompt and the vocabulary hint. Dev stays one preset. Switches and the rewrite level do not apply to Dev or to a custom prompt. Extra instructions may still append to Dev and to a custom prompt. **Insert Simple cleanup** in the add or edit dialog copies the composed Simple text for the current level and switches. Later level or switch changes do not rewrite a saved custom prompt. Dev cleanup turns "command mode …" into shell commands.
 
 **AI cleanup → Gemini thinking** sets how much a Gemini or Gemma model thinks before it answers. The row shows when Gemini is the cleanup and translation provider. The default is the lowest level that model accepts: Minimal for `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` and the Gemma 4 models, and Low for `gemini-3.8-flash`. On Gemma 4, Minimal turns thinking off. The list offers only the levels the selected model accepts. A typed model ID that is not in the list uses the lowest safe level, and is asked again with Low if it rejects Minimal. An unknown family omits thinking. Medium and High wait longer for the answer (30 s more) and leave room for the thinking. A picked level resets to the default when you change the model or the provider. The Translation screen has the same row.
 
@@ -179,7 +189,7 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 | Page | Contents |
 |---|---|
 | **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
-| **Cleanup prompt** | *Simple cleanup*, *Dev cleanup*, or a custom prompt you saved. The info button opens a built-in prompt. **Copy to your prompts** is in that view. Add, edit, and delete custom prompts here. |
+| **Cleanup prompt** | *Simple cleanup*, *Dev cleanup*, or a custom prompt you saved. While Simple is selected, a rewrite level and Simple switches compose the prompt. Extra instructions append to the selected prompt. The info button opens a built-in prompt. **Copy to your prompts** is in that view. Add, edit, and delete custom prompts here. **Insert Simple cleanup** copies the composed Simple text into a custom prompt. |
 | **API keys** | Provider keys and custom server address (https only) |
 | **Button & insertion** | When the button shows, and in which apps, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off |
 | **Advanced** | CPU threads (a fresh install uses half the cores, at least 1 and at most 4), CPU cores (Automatic, or one detected cluster: little cores save battery, big cores are fastest), idle unload (default 5 min; sleep time counts, and the phone is not woken), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |
@@ -188,7 +198,7 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 
 Advanced also has screen-off unload (default off) and lazy load (default on). Idle time always counts sleep. A recording at the limit warns 30 s before, then stops and transcribes. **CPU cores** stays hidden when the app cannot read a core layout. A cluster choice can make transcription slower.
 
-Android backup saves general settings, including vocabulary and custom cleanup prompts. A reinstall or a new phone restores those settings automatically. The backup does not include API keys, downloaded models or the folder for **Keep in sync**. Enter the API keys again after a reinstall. Download local models again. The setup assistant and the accessibility notice run again, starting from the restored choices. The thread count and the CPU cluster come back only when the device model and the core count both match the phone that made the backup. Restore then caps the thread count to this phone's cores. On another phone, that phone keeps its own values.
+Android backup saves general settings, including vocabulary, custom cleanup prompts, Simple rewrite level, Simple switches, and extra instructions. A reinstall or a new phone restores those settings automatically. The backup does not include API keys, downloaded models or the folder for **Keep in sync**. Enter the API keys again after a reinstall. Download local models again. The setup assistant and the accessibility notice run again, starting from the restored choices. The thread count and the CPU cluster come back only when the device model and the core count both match the phone that made the backup. Restore then caps the thread count to this phone's cores. On another phone, that phone keeps its own values.
 
 ## Keep the service running
 

@@ -118,6 +118,21 @@ object Prefs {
     val PROMPT_FILE_SYNC = BooleanPref("prompt_vocab_folder_sync", default = false, BackupRule.NEVER)
     /** The lists that this phone and the folder's file last had in common ([PromptVocabularyFile.hash]). */
     val PROMPT_FILE_SYNCED_HASH = OptionalStringPref("prompt_vocab_file_sha256", BackupRule.NEVER)
+    /** Simple cleanup switches. Absent reads as the default. Dev and custom prompts ignore them. */
+    val SIMPLE_FIX_RECOGNITION = BooleanPref("simple_fix_recognition", default = true)
+    val SIMPLE_QUESTION_MARKS = BooleanPref("simple_question_marks", default = true)
+    val SIMPLE_DROP_RESTARTS = BooleanPref("simple_drop_restarts", default = true)
+    val SIMPLE_KEEP_CORRECTIONS = BooleanPref("simple_keep_corrections", default = true)
+    val SIMPLE_FORMAT_LISTS = BooleanPref("simple_format_lists", default = true)
+    val SIMPLE_SPOKEN_PUNCTUATION = BooleanPref("simple_spoken_punctuation", default = false)
+    val SIMPLE_REMOVE_FILLERS = BooleanPref("simple_remove_fillers", default = true)
+    /** Extra cleanup instructions. Empty or absent adds nothing. */
+    val CLEANUP_EXTRA_INSTRUCTIONS = OptionalStringPref("cleanup_extra_instructions")
+    /**
+     * How much Simple may change the speaker's words: [REWRITE_LIGHT], [REWRITE_STANDARD] or
+     * [REWRITE_POLISHED]. Absent or unknown reads as Standard.
+     */
+    val SIMPLE_REWRITE_LEVEL = StringPref("simple_rewrite_level", default = "standard")
     val OVERLAY_MODE = StringPref("overlay_mode", default = "keyboard")
     /** Package names, one per line ([AppFilter]). */
     val APP_LIST = StringPref("app_list", default = "")
@@ -157,7 +172,11 @@ object Prefs {
     val declared: List<Pref<*>> by lazy {
         val own = listOf(
             USE_LOCAL, MODEL_NAME, LANGUAGE, VOCABULARY, POST_PROCESSING_PROMPT, CUSTOM_POST_PROCESSING_PROMPT,
-            CUSTOM_CLEANUP_PROMPTS, CUSTOM_CLEANUP_PROMPTS_UNREADABLE, SELECTED_CLEANUP_PROMPT, OVERLAY_MODE,
+            CUSTOM_CLEANUP_PROMPTS, CUSTOM_CLEANUP_PROMPTS_UNREADABLE, SELECTED_CLEANUP_PROMPT,
+            SIMPLE_FIX_RECOGNITION, SIMPLE_QUESTION_MARKS, SIMPLE_DROP_RESTARTS, SIMPLE_KEEP_CORRECTIONS,
+            SIMPLE_FORMAT_LISTS, SIMPLE_SPOKEN_PUNCTUATION, SIMPLE_REMOVE_FILLERS, CLEANUP_EXTRA_INSTRUCTIONS,
+            SIMPLE_REWRITE_LEVEL,
+            OVERLAY_MODE,
             PROMPT_FILE_FOLDER, PROMPT_FILE_SYNC, PROMPT_FILE_SYNCED_HASH, APP_LIST, APP_LIST_MODE,
             CANCEL_ON_SCREEN_OFF, HAPTICS, EDGE_GLOW, KEEP_SCREEN_ON, TRIM_SILENCE, CLEAN_AUDIO, LIVE_TRANSCRIPTION,
             NUM_THREADS, INSTALL_THREAD_DEFAULT, CPU_CLUSTER, MAX_RECORDING_MINUTES, IDLE_RELEASE_MINUTES,
@@ -209,6 +228,16 @@ object Prefs {
     const val CLEANUP_NEVER: String = "never"
     const val CLEANUP_ALWAYS: String = "always"
     const val CLEANUP_HOLD: String = "hold"
+    const val REWRITE_LIGHT: String = "light"
+    const val REWRITE_STANDARD: String = "standard"
+    const val REWRITE_POLISHED: String = "polished"
+
+    /** Simple rewrite levels, labelled by how much the model may change the speaker's words. */
+    val REWRITE_CHOICES: List<Pair<String, String>> = listOf(
+        Pair(REWRITE_LIGHT, "Light: punctuation and capitalization only"),
+        Pair(REWRITE_STANDARD, "Standard: Simple cleanup rules"),
+        Pair(REWRITE_POLISHED, "Polished: clearer sentences"),
+    )
 
     val MAX_RECORDING_CHOICES: List<Int> = listOf(0, 2, 5, 10, 20, 30)
     val IDLE_RELEASE_CHOICES: List<Int> = listOf(0, 2, 5, 15, 30)

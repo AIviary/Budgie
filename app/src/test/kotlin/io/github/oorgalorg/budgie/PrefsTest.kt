@@ -44,6 +44,15 @@ class PrefsTest {
         Golden("custom_cleanup_prompts", STRING, null, BACKED_UP),
         Golden("custom_cleanup_prompts_unreadable", STRING, null, BACKED_UP),
         Golden("selected_cleanup_prompt", STRING, null, BACKED_UP),
+        Golden("simple_fix_recognition", BOOLEAN, true, BACKED_UP),
+        Golden("simple_question_marks", BOOLEAN, true, BACKED_UP),
+        Golden("simple_drop_restarts", BOOLEAN, true, BACKED_UP),
+        Golden("simple_keep_corrections", BOOLEAN, true, BACKED_UP),
+        Golden("simple_format_lists", BOOLEAN, true, BACKED_UP),
+        Golden("simple_spoken_punctuation", BOOLEAN, false, BACKED_UP),
+        Golden("simple_remove_fillers", BOOLEAN, true, BACKED_UP),
+        Golden("cleanup_extra_instructions", STRING, null, BACKED_UP),
+        Golden("simple_rewrite_level", STRING, "standard", BACKED_UP),
         Golden("overlay_mode", STRING, "keyboard", BACKED_UP),
         Golden("prompt_vocab_folder_uri", STRING, null, NEVER),
         Golden("prompt_vocab_folder_sync", BOOLEAN, false, NEVER),
@@ -120,6 +129,15 @@ class PrefsTest {
             Prefs.CUSTOM_CLEANUP_PROMPTS to "custom_cleanup_prompts",
             Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE to "custom_cleanup_prompts_unreadable",
             Prefs.SELECTED_CLEANUP_PROMPT to "selected_cleanup_prompt", Prefs.OVERLAY_MODE to "overlay_mode",
+            Prefs.SIMPLE_FIX_RECOGNITION to "simple_fix_recognition",
+            Prefs.SIMPLE_QUESTION_MARKS to "simple_question_marks",
+            Prefs.SIMPLE_DROP_RESTARTS to "simple_drop_restarts",
+            Prefs.SIMPLE_KEEP_CORRECTIONS to "simple_keep_corrections",
+            Prefs.SIMPLE_FORMAT_LISTS to "simple_format_lists",
+            Prefs.SIMPLE_SPOKEN_PUNCTUATION to "simple_spoken_punctuation",
+            Prefs.SIMPLE_REMOVE_FILLERS to "simple_remove_fillers",
+            Prefs.CLEANUP_EXTRA_INSTRUCTIONS to "cleanup_extra_instructions",
+            Prefs.SIMPLE_REWRITE_LEVEL to "simple_rewrite_level",
             Prefs.PROMPT_FILE_FOLDER to "prompt_vocab_folder_uri", Prefs.PROMPT_FILE_SYNC to "prompt_vocab_folder_sync",
             Prefs.PROMPT_FILE_SYNCED_HASH to "prompt_vocab_file_sha256",
             Prefs.APP_LIST to "app_list", Prefs.APP_LIST_MODE to "app_list_mode",
@@ -138,7 +156,7 @@ class PrefsTest {
             Prefs.BUTTON_RIGHT_EDGE_LANDSCAPE to "button_right_edge_landscape",
             Prefs.BUTTON_Y_PORTRAIT to "button_y_portrait", Prefs.BUTTON_Y_LANDSCAPE to "button_y_landscape",
         )
-        assertEquals(41, named.size)
+        assertEquals(50, named.size)
         for ((pref, key) in named) {
             assertEquals(key, pref.key)
             assertTrue(key, Prefs.declared.any { it === pref })

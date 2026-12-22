@@ -30,6 +30,7 @@ object DialogTags {
     const val DISCLOSURE: String = "disclosure"
     const val ADDRESS: String = "address"
     const val IMPORT: String = "import"
+    const val EXTRA: String = "extra"
 
     const val ARG_TASK: String = "task"
     const val ARG_TITLE: String = "title"

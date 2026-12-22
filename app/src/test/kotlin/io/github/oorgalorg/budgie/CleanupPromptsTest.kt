@@ -241,14 +241,25 @@ class CleanupPromptsTest {
     }
 
     @Test fun `the Simple prompt before 'can be wrong' is an old preset`() {
-        // SIMPLE_PROMPT_RESTARTS: the current text with the earlier wording of one sentence.
-        val restarts = PostProcessor.SIMPLE_PROMPT.replace("own punctuation can be wrong", "own punctuation is often wrong")
+        // SIMPLE_PROMPT_RESTARTS: the 1.13.0 text with the earlier wording of one sentence.
+        val current113 = oldSimplePrompts113
+        val restarts = current113.replace("own punctuation can be wrong", "own punctuation is often wrong")
         assertNotEquals(PostProcessor.SIMPLE_PROMPT, restarts)
         assertEquals(PostProcessor.SIMPLE_PROMPT, PostProcessor.migratePrompt(restarts))
         val store = CleanupPrompts.migrate(null, null, restarts, null, ::ids)
         assertEquals(CleanupPrompts.SIMPLE, store.selectedId)
         assertTrue(store.custom.isEmpty())
     }
+
+    /** Simple as of 1.13.0. An install that stored this exact text moves to the composed Simple. */
+    private val oldSimplePrompts113 =
+        "Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious speech-to-text errors. " +
+            "The recognizer's own punctuation can be wrong: a sentence that asks something ends with a question mark, even a casual or trailing question such as \"anything else I'm missing\". " +
+            "When the speaker breaks off and restarts a phrase, keep only the restart (\"I need, I know we need eggs\" becomes \"I know we need eggs\"); keep repetition that is meant, such as \"very, very good\". " +
+            "When the speaker corrects themselves (for example \"at five, no wait, six\" or \"Tuesday, I mean Wednesday\"), keep only the correction: \"at six\", \"Wednesday\". " +
+            "When the speaker lists three or more items, steps or options, put each on its own line: numbered (1., 2., 3.) when the order matters or the speaker counts them, otherwise bulleted with \"- \". " +
+            "A list that is part of a sentence or a question stays in it, separated by commas. Keep everything else as ordinary sentences. " +
+            "Keep the original meaning and the original language: never translate. Return only the cleaned text."
 
     /**
      * Earlier versions of the built-in Simple prompt. An install that picked Simple then stored
@@ -286,7 +297,7 @@ class CleanupPromptsTest {
     @Test fun `every old Simple text becomes the current Simple prompt`() {
         assertEquals(4, oldSimplePrompts.size)
         assertEquals(4, oldSimplePrompts.toSet().size)
-        for (old in oldSimplePrompts) {
+        for (old in oldSimplePrompts + oldSimplePrompts113) {
             assertNotEquals(PostProcessor.SIMPLE_PROMPT, old)
             assertEquals(old.take(40), PostProcessor.SIMPLE_PROMPT, PostProcessor.migratePrompt(old))
         }
@@ -312,7 +323,7 @@ class CleanupPromptsTest {
     }
 
     @Test fun `the current Simple prompt still covers what the old ones added`() {
-        for (phrase in listOf("restarts a phrase", "question mark", "corrects themselves", "numbered", "bulleted")) {
+        for (phrase in listOf("restarts a phrase", "End questions", "corrects themselves", "numbered", "lists of 3+")) {
             assertTrue(phrase, phrase in PostProcessor.SIMPLE_PROMPT)
         }
     }

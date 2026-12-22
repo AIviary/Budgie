@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.edit
 import androidx.core.os.bundleOf
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.R as MR
@@ -44,7 +45,8 @@ class CleanupPromptsActivity : SettingsScreen() {
         setScreen("Cleanup prompts", keepPosition = keepPosition) {
             addView(note(
                 "The selected prompt is used for AI cleanup and for translation. " +
-                    "The info button on a built-in prompt shows its text. From there you can copy it to your prompts and edit it."
+                    "The info button on a built-in prompt shows its text. From there you can copy it to your prompts and edit it. " +
+                    "Simple cleanup uses the rewrite level and the switches below while it is selected."
             ))
 
             addView(sectionHeader("Built-in"))
@@ -54,6 +56,37 @@ class CleanupPromptsActivity : SettingsScreen() {
             addView(builtinRow(
                 CleanupPrompts.DEV, CleanupPrompts.DEV_TITLE, CleanupPrompts.DEV_SUBTITLE,
             ))
+
+            if (CleanupPrompts.load(prefs()).selectedId == CleanupPrompts.SIMPLE) {
+                addView(sectionHeader("Simple cleanup"))
+                addView(note(
+                    "The rewrite level sets the base prompt. The switches still add or drop their own rules, " +
+                        "even when a switch conflicts with the level."
+                ))
+                addView(choiceRow(
+                    "How much the model may change the speaker's words",
+                    Prefs.REWRITE_CHOICES,
+                    current = { CleanupPrompts.rewriteLevel(prefs()) },
+                    onPick = { prefs().edit { put(Prefs.SIMPLE_REWRITE_LEVEL, it) } },
+                    unknownLabel = Prefs.REWRITE_CHOICES.first { it.first == Prefs.REWRITE_STANDARD }.second,
+                ))
+                addView(switchRow(
+                    "Fix punctuation, capitalization, and recognition errors", "",
+                    Prefs.SIMPLE_FIX_RECOGNITION,
+                ))
+                addView(switchRow("End questions with a question mark", "", Prefs.SIMPLE_QUESTION_MARKS))
+                addView(switchRow("Drop a restart, keep intended repetition", "", Prefs.SIMPLE_DROP_RESTARTS))
+                addView(switchRow(
+                    "Keep only the correction when the speaker corrects themselves", "",
+                    Prefs.SIMPLE_KEEP_CORRECTIONS,
+                ))
+                addView(switchRow("Put lists of 3+ items on separate lines", "", Prefs.SIMPLE_FORMAT_LISTS))
+                addView(switchRow(
+                    "Spoken punctuation words become marks only when dictated", "",
+                    Prefs.SIMPLE_SPOKEN_PUNCTUATION,
+                ))
+                addView(switchRow("Remove um, uh, and er", "", Prefs.SIMPLE_REMOVE_FILLERS))
+            }
 
             addView(sectionHeader("Your prompts"))
             val store = CleanupPrompts.load(prefs())
@@ -65,12 +98,48 @@ class CleanupPromptsActivity : SettingsScreen() {
             addView(settingsRow("Add prompt", "Name it and write the instructions", icon = R.drawable.ic_sym_edit_note) {
                 editPrompt(null)
             })
+            addView(sectionHeader("Extra instructions"))
+            val extra = extraRow()
+            addView(extra)
             addView(navRow(
                 "Export, import and sync", "Move your prompts and words to another phone",
                 PromptVocabularyActivity::class.java, R.drawable.ic_sym_link,
             ))
         }
         refresh()
+    }
+
+    private fun extraRow(): LinearLayout {
+        val row = settingsRow("Extra instructions", "", icon = R.drawable.ic_sym_edit_note) {
+            editExtraInstructions()
+        }
+        val subtitle = row.subtitle()
+        onRefresh {
+            val text = prefs()[Prefs.CLEANUP_EXTRA_INSTRUCTIONS]?.trim().orEmpty()
+            subtitle.text = if (text.isEmpty()) "None. Empty adds nothing." else CleanupPrompts.preview(text)
+            subtitle.visibility = View.VISIBLE
+        }
+        return row
+    }
+
+    private fun editExtraInstructions() {
+        val field = textField("Extra instructions") {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 4
+            gravity = Gravity.TOP or Gravity.START
+            setText(prefs()[Prefs.CLEANUP_EXTRA_INSTRUCTIONS].orEmpty())
+        }
+        showDialog(MaterialAlertDialogBuilder(this)
+            .setTitle("Extra instructions")
+            .setMessage("These lines are added after the selected prompt. Leave the box empty to add nothing.")
+            .setView(dialogContent(field))
+            .setPositiveButton("Save") { _, _ ->
+                val text = field.input.text.toString().trim()
+                prefs().edit { put(Prefs.CLEANUP_EXTRA_INSTRUCTIONS, text.ifEmpty { null }) }
+                refresh()
+            }
+            .setNegativeButton("Cancel", null)
+            .create(), DialogTags.EXTRA, null, field.input)
     }
 
     private fun promptTextView() = TextView(this).apply {
@@ -118,7 +187,7 @@ class CleanupPromptsActivity : SettingsScreen() {
         trailing.addView(radio)
         val row = settingsRow(title, subtitle, trailing) {
             CleanupPrompts.select(prefs(), id)
-            refresh()
+            showScreen(keepPosition = true)
         }
         onRefresh {
             val chosen = selectedId == id
@@ -130,7 +199,7 @@ class CleanupPromptsActivity : SettingsScreen() {
 
     private fun showBuiltin(id: String) {
         val title = CleanupPrompts.builtinTitle(id) ?: return
-        val text = CleanupPrompts.builtinText(id) ?: return
+        val text = CleanupPrompts.builtinText(id, prefs()) ?: return
         val body = promptTextView().apply {
             setPadding(0, 0, 0, 0)
             this.text = text
@@ -150,7 +219,7 @@ class CleanupPromptsActivity : SettingsScreen() {
     }
 
     private fun copyBuiltin(id: String) {
-        val text = CleanupPrompts.builtinText(id) ?: return
+        val text = CleanupPrompts.builtinText(id, prefs()) ?: return
         val name = CleanupPrompts.copyName(id, CleanupPrompts.load(prefs()).custom)
         editPrompt(existing = null, name = name, text = text)
     }
@@ -168,10 +237,15 @@ class CleanupPromptsActivity : SettingsScreen() {
             gravity = Gravity.TOP or Gravity.START
             setText(startText)
         }
+        val insertSimple = MaterialButton(this)
+        insertSimple.setText("Insert Simple cleanup")
+        insertSimple.setOnClickListener {
+            promptField.input.setText(CleanupPrompts.composeSimple(CleanupPrompts.simpleRules(prefs())))
+        }
         val adding = existing == null
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(if (adding) "Add prompt" else "Edit prompt")
-            .setView(dialogContent(nameField, promptField))
+            .setView(dialogContent(nameField, promptField, insertSimple))
             .setPositiveButton("Save", null)
             .setNegativeButton("Cancel", null)
             .create()
@@ -203,6 +277,7 @@ class CleanupPromptsActivity : SettingsScreen() {
             DialogTags.PROMPT -> editPrompt(
                 if (id == null) null else CleanupPrompts.load(prefs()).custom.firstOrNull { it.id == id } ?: return
             )
+            DialogTags.EXTRA -> editExtraInstructions()
             else -> super.reopenDialog(tag, args)
         }
     }
