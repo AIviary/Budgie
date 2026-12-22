@@ -122,6 +122,8 @@ public object TranscriberClient {
             append(",\"input_audio\":{\"data\":\"")
         }.toByteArray()
         val tail = "\",\"format\":\"wav\"}}".toByteArray()
+        // Built once, on the caller's thread: a size the header refuses fails here, not on OkHttp's.
+        val wavHeader = WavWriter.header(pcm.size)
         val wavSize = WavWriter.HEADER_SIZE + pcm.size
         val base64Size = base64Size(wavSize)
         return object : RequestBody() {
@@ -138,7 +140,7 @@ public object TranscriberClient {
                 // about 25 million calls into the connection for a 10-minute recording. Closing
                 // flushes the buffer, so the body still has exactly contentLength bytes.
                 Base64.getEncoder().wrap(BufferedOutputStream(keepOpen, BASE64_BUFFER_BYTES)).use { encoder ->
-                    encoder.write(WavWriter.header(pcm.size))
+                    encoder.write(wavHeader)
                     encoder.write(pcm)
                 }
                 sink.write(tail)

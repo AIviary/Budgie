@@ -309,4 +309,52 @@ class VocabularyTest {
         assertEquals("Izmir City", v.apply("İZMİR"))
         assertEquals("İzmirli", v.apply("İzmirli"))
     }
+
+    // Review round 2: matching folds case itself, the same on Android (ICU) and on the JVM.
+
+    @Test fun `fold maps each code point to the lower case of its upper case`() {
+        assertEquals("izmir", Vocabulary.fold("İzmir"))
+        assertEquals("izmir", Vocabulary.fold("IZMIR"))
+        assertEquals("σσ", Vocabulary.fold("Σς"))
+        // Simple mappings only: no "ss" for the sharp s, whatever the regex engine would do.
+        assertEquals("straße", Vocabulary.fold("STRAßE"))
+        assertEquals("straße", Vocabulary.fold("STRAẞE"))
+    }
+
+    @Test fun `fold keeps the length and the word classes of every code point`() {
+        // The regex classes the look-arounds use, not Character's: what the matcher sees.
+        val word = Regex("[\\p{L}\\p{M}\\p{N}]")
+        var point = 0
+        while (point <= Character.MAX_CODE_POINT) {
+            if (Character.getType(point) != Character.SURROGATE.toInt()) {
+                val one = String(Character.toChars(point))
+                val folded = Vocabulary.fold(one)
+                assertEquals("U+%04X".format(point), one.length, folded.length)
+                val wordBefore = one.matches(word)
+                val wordAfter = folded.matches(word)
+                assertEquals("U+%04X".format(point), wordBefore, wordAfter)
+            }
+            point++
+        }
+    }
+
+    @Test fun `sharp s matches its own spellings only, never ss`() {
+        val v = Vocabulary.parse("Straße = strasse x")
+        assertEquals("Straße", v.apply("STRASSE X"))
+        val sharp = Vocabulary.parse("Big Street = straße")
+        assertEquals("Big Street", sharp.apply("STRAẞE"))
+        assertEquals("Big Street", sharp.apply("Straße"))
+        assertEquals("strasse", sharp.apply("strasse"))
+    }
+
+    @Test fun `the replacement is copied in and the rest of the text keeps its case`() {
+        val v = Vocabulary.parse("Claude Code = cloud code")
+        assertEquals("ÖL İst Claude Code, JA", v.apply("ÖL İst CLOUD\u00A0Code, JA"))
+    }
+
+    @Test fun `bare terms with casing are still enforced`() {
+        val v = Vocabulary.parse("iPhone\nGPT4")
+        assertEquals("my iPhone and GPT4", v.apply("my IPHONE and gpt4"))
+        assertEquals("iPhones", v.apply("iPhones"))
+    }
 }

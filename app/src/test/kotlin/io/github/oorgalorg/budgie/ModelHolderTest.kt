@@ -524,4 +524,34 @@ class ModelHolderTest {
         // What the end of the dictation then does with it.
         assertEquals("low memory", releaseAtEnd(mergeDeferred("low memory", REASON_SCREEN_OFF), screenOn = true))
     }
+
+    // --- Review round 2 ---
+
+    @Test fun `loadWantedHere counts as loading while it runs and settles once it loaded`() {
+        var loadingDuringLoad = false
+        source.duringLoad = { loadingDuringLoad = holder.loading }
+        assertTrue(holder.loadWantedHere())
+        assertTrue(loadingDuringLoad)
+        assertFalse(holder.loading)
+        assertEquals(1, settled)
+    }
+
+    @Test fun `loadWantedHere does not settle when it loaded nothing`() {
+        source.loadResult = { null }
+        assertFalse(holder.loadWantedHere())
+        assertFalse(holder.loading)
+        assertEquals(0, settled)
+        // Already loaded: nothing to settle either.
+        source.loadResult = { FakeModel(it) }
+        holder.forgetFailure()
+        assertTrue(holder.loadWantedHere())
+        settled = 0
+        assertTrue(holder.loadWantedHere())
+        assertEquals(0, settled)
+        // No model installed: nothing loads, and the count still goes back.
+        holder.unload()
+        source.wanted = null
+        assertFalse(holder.loadWantedHere())
+        assertFalse(holder.loading)
+    }
 }

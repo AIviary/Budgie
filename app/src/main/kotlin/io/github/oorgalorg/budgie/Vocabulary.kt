@@ -12,25 +12,23 @@ data class VocabularyEntry(val term: String, val heard: List<String> = emptyList
  * The parsed list. [apply] replaces heard spellings with their terms in one left-to-right pass:
  * longest spelling first, whole words only (in any script), case-insensitive, and a replacement
  * is never matched again.
+ *
+ * Case is handled by Budgie, not by the regex engine: the pattern is built from the folded keys
+ * and runs, case-sensitive, over a folded copy of the text ([fold]). Android's regex (ICU) and
+ * the JVM's fold case differently with `CASE_INSENSITIVE` ("İ", "ß"); this way both match alike.
  */
 class Vocabulary(val entries: List<VocabularyEntry>) {
 
     /** The key of each spelling, mapped to the term it becomes; the first entry to claim it wins. */
     private val replacements = LinkedHashMap<String, String>()
 
-    /** Each key's spelling as typed (trimmed, one space between words), for the pattern. */
-    private val spellingsByKey = LinkedHashMap<String, String>()
-
     init {
         for (entry in entries) {
             // The bare term is matched too where its casing carries meaning ("iphone" -> "iPhone").
             val spellings = if (enforcesCase(entry.term)) entry.heard + entry.term else entry.heard
             for (spelling in spellings) {
-                val typed = spelling.trim().replace(SPACES, " ")
-                val key = keyOf(typed)
-                if (key.isEmpty() || key in replacements) continue
-                replacements[key] = entry.term
-                spellingsByKey[key] = typed
+                val key = keyOf(spelling)
+                if (key.isNotEmpty()) replacements.putIfAbsent(key, entry.term)
             }
         }
     }
@@ -38,23 +36,26 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
     /** Compiled once per list; null without anything to match. */
     private val matcher: Pattern? by lazy {
         if (replacements.isEmpty()) return@lazy null
-        // From the spellings as typed, not their keys; the pattern is case-insensitive anyway.
-        val choices = spellingsByKey.values
+        // Keys are folded already, so no case flag: the engine compares code points as they are.
+        val choices = replacements.keys
             .sortedByDescending { it.length }
-            .joinToString("|") { spelling -> spelling.split(' ').joinToString("\\s+") { word -> Pattern.quote(word) } }
-        Pattern.compile("$NOT_AFTER_WORD(?:$choices)$NOT_BEFORE_WORD", Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)
+            .joinToString("|") { key -> key.split(' ').joinToString("$WHITESPACE+") { word -> Pattern.quote(word) } }
+        Pattern.compile("$NOT_AFTER_WORD(?:$choices)$NOT_BEFORE_WORD")
     }
 
     fun apply(text: String): String {
-        val found = (matcher ?: return text).matcher(text)
+        val pattern = matcher ?: return text
+        // Same length as the text, index for index, so a match's bounds hold for both.
+        val folded = fold(text)
+        val found = pattern.matcher(folded)
         if (!found.find()) return text
         val out = StringBuilder(text.length)
         var copied = 0
         do {
             out.append(text, copied, found.start())
-            val heard = found.group()
-            // The key folds as the pattern compares, so a match always has one; never guess.
-            out.append(replacements[keyOf(heard)] ?: heard)
+            // The match is folded text: with its spaces collapsed it is exactly one of the keys.
+            val key = found.group().replace(SPACES, " ")
+            out.append(replacements[key] ?: text.substring(found.start(), found.end()))
             copied = found.end()
         } while (found.find())
         return out.append(text, copied, text.length).toString()
@@ -78,7 +79,13 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
         private const val NOT_AFTER_WORD = "(?<![\\p{L}\\p{M}\\p{N}])"
         private const val NOT_BEFORE_WORD = "(?![\\p{L}\\p{M}\\p{N}])"
         private val LINE_BREAK = Regex("\r\n|\r|\n")
-        private val SPACES = Regex("\\s+")
+        /**
+         * Unicode's White_Space, spelt out: `\\s` is ASCII-only on the JVM and Unicode-wide on
+         * Android, and the two must agree.
+         */
+        private const val WHITESPACE =
+            "[\\t\\n\\u000B\\f\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]"
+        private val SPACES = Regex("$WHITESPACE+")
 
         /** The last raw text and its parse: the service parses on every dictation. */
         @Volatile private var last: Pair<String, Vocabulary>? = null
@@ -178,21 +185,37 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
             return null
         }
 
+        /** Trimmed, inner whitespace runs as one space, then [fold]ed: how spellings are compared. */
+        private fun keyOf(spelling: String): String = fold(spelling.trim().replace(SPACES, " "))
+
         /**
-         * Trimmed, inner whitespace runs as one space, each character folded as the
-         * case-insensitive pattern compares it (upper, then lower case). Unlike `lowercase()`,
-         * this never changes the length, so "İzmir", "IZMIR" and "izmir" share one key.
+         * Each code point to the lower case of its upper case (simple, one-to-one mappings), so
+         * "İzmir", "IZMIR" and "izmir" all become "izmir", while "ß" stays "ß" (no "ss"). A
+         * mapping that would change the UTF-16 length, or turn a word character (letter, mark,
+         * digit) into a non-word one or back, is skipped: the folded text then has the same
+         * length as the original, index for index, and the whole-word checks see what the
+         * original has.
          */
-        private fun keyOf(spelling: String): String {
-            val spaced = spelling.trim().replace(SPACES, " ")
-            val folded = StringBuilder(spaced.length)
+        internal fun fold(text: String): String {
+            val out = StringBuilder(text.length)
             var at = 0
-            while (at < spaced.length) {
-                val point = spaced.codePointAt(at)
-                folded.appendCodePoint(Character.toLowerCase(Character.toUpperCase(point)))
+            while (at < text.length) {
+                val point = text.codePointAt(at)
+                val mapped = Character.toLowerCase(Character.toUpperCase(point))
+                val keep = Character.charCount(mapped) != Character.charCount(point) || isWordChar(mapped) != isWordChar(point)
+                out.appendCodePoint(if (keep) point else mapped)
                 at += Character.charCount(point)
             }
-            return folded.toString()
+            return out.toString()
+        }
+
+        /** The classes of [NOT_AFTER_WORD]: letters (L), marks (M) and numbers (N). */
+        private fun isWordChar(point: Int): Boolean = when (Character.getType(point).toByte()) {
+            Character.UPPERCASE_LETTER, Character.LOWERCASE_LETTER, Character.TITLECASE_LETTER,
+            Character.MODIFIER_LETTER, Character.OTHER_LETTER,
+            Character.NON_SPACING_MARK, Character.ENCLOSING_MARK, Character.COMBINING_SPACING_MARK,
+            Character.DECIMAL_DIGIT_NUMBER, Character.LETTER_NUMBER, Character.OTHER_NUMBER -> true
+            else -> false
         }
     }
 }

@@ -113,6 +113,8 @@ object GeminiTranscribe {
     fun inlineBody(pcm: ByteArray, model: String, language: String): RequestBody {
         val head = interactionHead(model, language) + "\"data\":\""
         val tail = "\",\"mime_type\":\"audio/wav\"}" + interactionTail(language)
+        // Built once, on the caller's thread: a size the header refuses fails here, not on OkHttp's.
+        val wavHeader = WavWriter.header(pcm.size)
         return object : RequestBody() {
             override fun contentType() = JSON
             override fun contentLength() = inlineRequestBytes(pcm.size, model, language)
@@ -123,7 +125,7 @@ object GeminiTranscribe {
                     override fun close() = flush()
                 }
                 Base64.getEncoder().wrap(BufferedOutputStream(keepOpen, BASE64_BUFFER_BYTES)).use { encoder ->
-                    encoder.write(WavWriter.header(pcm.size))
+                    encoder.write(wavHeader)
                     encoder.write(pcm)
                 }
                 sink.writeUtf8(tail)

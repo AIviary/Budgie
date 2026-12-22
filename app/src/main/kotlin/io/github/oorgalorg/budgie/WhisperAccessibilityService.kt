@@ -564,8 +564,11 @@ class WhisperAccessibilityService : AccessibilityService() {
                     if (destroyed) return@submitModelTask
                     if (dictation.holdsNative) {
                         // A recording started after this was queued: it keeps the models, and the
-                        // release waits for its end. The idle timer's own restart covers inactivity.
-                        if (reason != REASON_INACTIVITY) runOnMain { releaseIdleResources(reason) }
+                        // release waits for its end. The idle timer's own restart covers inactivity;
+                        // a screen-off release is dropped if the screen is on again, as at the end.
+                        if (reason != REASON_INACTIVITY) runOnMain {
+                            if (releaseAtEnd(reason, screenOn = isInteractive()) != null) releaseIdleResources(reason)
+                        }
                         return@submitModelTask
                     }
                     Log.i(TAG, "Releasing native models ($reason)")
@@ -1458,17 +1461,24 @@ class WhisperAccessibilityService : AccessibilityService() {
         try {
             val translators = LocalTranscriber.whisperTranslators(this)
             var loadedTranslates = translateWithLoadedModel(samples)
-            if (loadedTranslates == null && !models.loaded && wantedLoadKey()?.model in translators) {
+            // The folder tried as the model below; it isn't tried again as a temporary Whisper.
+            var triedAsModel: String? = null
+            val wanted = wantedLoadKey()?.model
+            if (loadedTranslates == null && !models.loaded && wanted != null && wanted in translators) {
                 // The selected model is the translator, freed meanwhile (say, while in Retry): it
                 // loads as the model, so it isn't loaded once for this and again after (review round 1).
+                triedAsModel = wanted
                 models.loadWantedHere()
                 if (!isSessionActive(sessionId)) return
                 loadedTranslates = translateWithLoadedModel(samples)
             }
             val text = loadedTranslates ?: run {
-                val whisper = translators.firstOrNull()
+                val whisper = translators.firstOrNull { it != triedAsModel }
                 if (whisper == null) {
-                    fail(pcm, "No Whisper model for offline translation", sessionId)
+                    // One dictation, one failing load of a folder (review round 2).
+                    val message = if (triedAsModel != null) "Couldn't load the Whisper model for translation"
+                        else "No Whisper model for offline translation"
+                    fail(pcm, message, sessionId)
                     return
                 }
                 swapped = true
@@ -1726,6 +1736,8 @@ class WhisperAccessibilityService : AccessibilityService() {
     @MainThread
     private fun stopWaiting(message: String) {
         val abandoned = state.abandonTranscribing() ?: return
+        // It advanced the session: like every advance, the next try may load a failed model again.
+        models.forgetFailure()
         abandoned.call?.cancel()
         // No session: it has already moved on, and the transition is legal from Transcribing.
         conclude(DictationFlow.stoppedWaiting(abandoned.payload, message), null)

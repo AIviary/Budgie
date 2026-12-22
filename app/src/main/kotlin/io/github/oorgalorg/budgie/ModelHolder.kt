@@ -88,10 +88,19 @@ internal class ModelHolder<M : Any>(
 
     /**
      * Model thread, from a task already running there (a Whisper translation): loads the wanted
-     * model now if none is loaded, in local mode. True when a model is loaded afterwards.
+     * model now if none is loaded, in local mode. True when a model is loaded afterwards. Counted
+     * like a queued load, so a release or a hold meanwhile sees it, and a model it brings starts
+     * the idle countdown.
      */
     fun loadWantedHere(): Boolean {
-        if (!isDestroyed() && source.useLocal() && held == null) loadKey(source.wantedKey())
+        pending.incrementAndGet()
+        var brought = false
+        try {
+            if (!isDestroyed() && source.useLocal() && held == null) brought = loadKey(source.wantedKey())
+        } finally {
+            pending.decrementAndGet()
+            if (brought && !isDestroyed()) onLoadSettled()
+        }
         return held != null
     }
 

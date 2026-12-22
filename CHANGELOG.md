@@ -39,6 +39,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - A tap on a model that is downloading now picks it on the main screen too, as the setup assistant already did: it is selected when the download finishes.
 - Deleting a model is instant and safe during a dictation: the model is moved out of the way first, so a dictation never loads half of it.
 - Stopping a dictation while its cleanup starts now always keeps the transcript for a retry.
+- Vocabulary: a heard spelling no longer replaces part of a word that goes on with a vowel sign (Hindi, Bengali, Tamil, Thai) or a decomposed accent, and spellings with the Turkish İ match in any case.
 - `make install` no longer has a default phone: set `PHONE_HOST` in `.env` (see `.env.example`) or on the command line.
 - The code inherited from Phone Whisper and its fork has been rewritten; Budgie's credits to both stay. The About row now reads "started from Phone Whisper and evilknivel's fork", and CI checks that no inherited line comes back.
 - The model download, install and loading code was rewritten from a written description, with new tests.
