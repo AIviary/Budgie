@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -45,21 +44,6 @@ class MainActivity : SettingsScreen() {
     private lateinit var cloudContainer: LinearLayout
     private lateinit var modelContainer: LinearLayout
     private lateinit var promptContainer: LinearLayout
-
-    private val modelRows = mutableMapOf<String, ModelRowViews>()
-
-    private data class ModelRowViews(
-        val radio: MaterialRadioButton,
-        val progress: LinearProgressIndicator,
-        val subtitle: TextView,
-        val dlBtn: MaterialButton,
-        val deleteBtn: MaterialButton,
-        val row: View,
-    )
-
-    private val downloadListener: (Model, DownloadState) -> Unit = { model, state ->
-        runOnUiThread { onDownloadState(model, state) }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -187,8 +171,9 @@ class MainActivity : SettingsScreen() {
             })
         }
 
-        // Once per opening of the screen, not again for every rotation.
-        if (savedInstanceState == null) Thread { ModelDownloader.pruneInstalled(applicationContext) }.start()
+        // On every creation, a rotation or a restore too: a cleanup that a rotation cut short,
+        // or a process that was restarted, would leave paused rows unshown.
+        modelRows.pruneThenRefresh()
         // Not again after a rotation or when the system recreates the screen: that would ask for the
         // microphone twice, or start a second assistant on top of the first. On first run the
         // assistant asks for the microphone in its own step.
@@ -223,16 +208,16 @@ class MainActivity : SettingsScreen() {
     private var resumeModels: List<String>? = null
 
     override fun onResume() {
+        modelRows.resume()
         resumeModels = LocalTranscriber.availableModels(this)
         ensureModelSelected(installed = resumeModels!!)
-        ModelDownloader.addListener(downloadListener)
         // The service often connects a moment after we return from the accessibility settings.
         WhisperAccessibilityService.onRunningChanged = { refresh() }
         super.onResume()
     }
 
     override fun onPause() {
-        ModelDownloader.removeListener(downloadListener)
+        modelRows.pause()
         WhisperAccessibilityService.onRunningChanged = null
         super.onPause()
     }
@@ -270,83 +255,45 @@ class MainActivity : SettingsScreen() {
 
     // --- Model rows ---
 
-    private fun buildModelRow(model: Model): View {
-        val radio = MaterialRadioButton(this).apply {
-            isClickable = false
-        }
-        val dlBtn = MaterialButton(this, null, MR.attr.materialIconButtonFilledTonalStyle).apply {
-            setIconResource(R.drawable.ic_sym_download)
-            setOnClickListener {
-                if (ModelDownloader.state(model) != null) ModelDownloader.cancel(model) else onModelAction(model)
-            }
-        }
-        val deleteBtn = MaterialButton(this, null, MR.attr.materialIconButtonStyle).apply {
-            setIconResource(R.drawable.ic_sym_delete)
-            iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
-            contentDescription = "Delete ${model.name}"
-            setOnClickListener { confirmDelete(model) }
-        }
-
-        val progress = LinearProgressIndicator(this).apply {
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(LP_MATCH, dp(4)).apply {
-                topMargin = dp(8)
-            }
-        }
-
-        val rightContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(dlBtn)
-            addView(deleteBtn)
-            addView(radio)
-        }
-
-        val row = settingsRow(model.name, modelSummary(model), rightContainer) {
-            onModelAction(model)
-        }
-
-        val textContainer = row.textColumn()
-        textContainer.addView(progress)
-
-        modelRows[model.archive] = ModelRowViews(
-            radio, progress, textContainer.findViewWithTag("subtitle"), dlBtn, deleteBtn, row
+    /** Keeps the model rows current; listens to download events while this screen is resumed. */
+    private val modelRows by lazy {
+        ModelRowBinder(
+            this, RowStyle.LIST,
+            isDeleting = { it.archive in deleting },
+            confirmDelete = ::confirmDelete,
+            select = { selectModel(it.archive) },
         )
-        onRefresh { refreshCard(model) }
+    }
 
+    /**
+     * One model: its name, a subtitle the binder fills in, a progress bar under them, and on the
+     * right the download or cancel button, the delete button and the radio (docs/specs/04).
+     */
+    private fun buildModelRow(model: Model): View {
+        // The row takes the taps; the radio only shows the choice.
+        val radio = MaterialRadioButton(this).also { it.isClickable = false; it.isFocusable = false }
+        // The download/cancel button stands out (tonal, its own colors); delete stays quiet.
+        val action = MaterialButton(this, null, MR.attr.materialIconButtonFilledTonalStyle)
+        action.setIconResource(R.drawable.ic_sym_download)
+        val delete = rowIconButton(R.drawable.ic_sym_delete)
+        val widgets = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END }
+        for (part in listOf(action, delete, radio)) widgets.addView(part)
+        // The binder sets the real tap; a listener here makes the row a clickable card.
+        val row = settingsRow(model.name, "", widgets) {}
+        val bar = LinearProgressIndicator(this).apply {
+            max = 100
+            visibility = View.GONE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        row.textColumn().addView(bar, LinearLayout.LayoutParams(LP_MATCH, dp(4)).apply { topMargin = dp(8) })
+        modelRows.bind(model, ModelRowBinder.Views(row, row.subtitle(), bar, radio, action, delete))
+        onRefresh { modelRows.update(model) }
         return row
     }
 
-    private fun modelSummary(model: Model) = "${model.quality} · ${model.sizeMb} MB\n${model.languages}"
-
-    private fun onModelAction(model: Model) {
-        if (model.archive in deleting) return
-        if (ModelDownloader.isInstalled(this, model)) {
-            selectModel(model.archive)
-            return
-        }
-        if (model.legacy) return
-        // The download shows its progress in a notification (Android 13+ asks first).
-        if (Build.VERSION.SDK_INT >= 33 && !hasPerm(Manifest.permission.POST_NOTIFICATIONS)) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
-        }
-        if (!DownloadService.start(this, model)) {
-            toast("${model.name} is already downloading")
-            return
-        }
-        ModelDownloader.selectWhenDone(model)
-        refreshCard(model)
-    }
-
-    /** Download progress, also for downloads started before this screen was (re)created. */
-    private fun onDownloadState(model: Model, state: DownloadState) {
-        when (state) {
-            // An error is shown from ModelDownloader.lastError, so a refresh doesn't wipe it.
-            is DownloadState.Downloading, is DownloadState.Extracting, is DownloadState.Cancelled,
-            is DownloadState.Error -> refreshCard(model)
-            // ModelDownloader has selected it by now if it was downloaded to be used.
-            is DownloadState.Done -> refresh()
-        }
+    private fun rowIconButton(icon: Int) = MaterialButton(this, null, MR.attr.materialIconButtonStyle).apply {
+        setIconResource(icon)
+        iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
     }
 
     private fun confirmDelete(model: Model) {
@@ -366,7 +313,13 @@ class MainActivity : SettingsScreen() {
         if (!deleting.add(model.archive)) return
         val context = applicationContext
         Thread {
-            val deleted = ModelDownloader.delete(context, model)
+            // Uncaught on this thread it would end the process; it counts as not deleted.
+            val deleted = try {
+                ModelDownloader.delete(context, model)
+            } catch (t: Throwable) {
+                android.util.Log.w("MainActivity", "Deleting ${model.archive} failed", t)
+                false
+            }
             runOnUiThread {
                 deleting -= model.archive
                 // The selection is put right even if the screen was closed meanwhile: the service
@@ -410,42 +363,6 @@ class MainActivity : SettingsScreen() {
             WhisperAccessibilityService.instance?.reloadModel()
         }
         refresh()
-    }
-
-    private fun refreshCard(model: Model) {
-        val views = modelRows[model.archive] ?: return
-        val active = prefs().modelName() == model.archive
-        val installed = ModelDownloader.isInstalled(this, model)
-        val download = ModelDownloader.state(model)
-
-        views.row.visibility = if (model.legacy && !installed) View.GONE else View.VISIBLE
-        views.radio.isChecked = active
-        views.radio.visibility = if (installed) View.VISIBLE else View.GONE
-        views.deleteBtn.visibility = if (installed && download == null) View.VISIBLE else View.GONE
-        views.dlBtn.visibility = if (installed) View.GONE else View.VISIBLE
-        // While downloading, the button cancels the download.
-        views.dlBtn.setIconResource(if (download == null) R.drawable.ic_sym_download else R.drawable.ic_sym_close)
-        views.dlBtn.contentDescription = if (download == null) "Download ${model.name}" else "Cancel download of ${model.name}"
-
-        when (download) {
-            is DownloadState.Downloading -> {
-                views.progress.visibility = View.VISIBLE
-                views.progress.isIndeterminate = false
-                views.progress.progress = (download.progress * 100).toInt()
-                views.subtitle.text = getString(R.string.download_progress, (download.progress * 100).toInt())
-            }
-            is DownloadState.Extracting -> {
-                views.progress.visibility = View.VISIBLE
-                views.progress.isIndeterminate = true
-                views.subtitle.text = getString(R.string.installing)
-            }
-            else -> {
-                views.progress.visibility = View.GONE
-                // A failed download stays on the row until the model is downloaded again.
-                views.subtitle.text = ModelDownloader.lastError(model)?.takeIf { !installed }
-                    ?.let { "Error: $it" } ?: modelSummary(model)
-            }
-        }
     }
 
     // --- State updates ---

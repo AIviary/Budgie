@@ -1,0 +1,30 @@
+sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8 | Parakeet 110M | 132 MB | ★★★ Best value | English only | NEMO_CTC | offered
+  https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8.tar.bz2 | 104337827 | 17f945007b52ccd8b7200ffc7c5652e9e8e961dfdf479cefcabd06cf5703630b
+sherpa-onnx-moonshine-tiny-en-int8 | Moonshine Tiny | 124 MB | ★★☆ Fast | English only | MOONSHINE | offered
+  https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/bf2b762c076d8ea61e2af0b3851c9564fb77552e/preprocess.onnx | 6800738 | f33addce61a143460fe753b5ee5b7db255e5140b5b779c065b94f6c83ff0bf4e
+  https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/bf2b762c076d8ea61e2af0b3851c9564fb77552e/encode.int8.onnx | 18249187 | 8774dfba578de027ec6595c2c654a0836434489bc963a0db124a7f181f571acb
+  https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/bf2b762c076d8ea61e2af0b3851c9564fb77552e/uncached_decode.int8.onnx | 53216096 | 216737000dd5881a17aa043f6bbd286add33e4c3b0ae257153e2ec15438bdc41
+  https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/bf2b762c076d8ea61e2af0b3851c9564fb77552e/cached_decode.int8.onnx | 45264830 | 2aff28bba6a03d8dcf5c9feac45462629bae37317442299f28115ad09da773f6
+  https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/bf2b762c076d8ea61e2af0b3851c9564fb77552e/tokens.txt | 436688 | 1165c2aeb9f72f457a83be2d459a09054f27490acd9b41bd43794dfd25e296ea
+sherpa-onnx-whisper-base | Whisper Base | 161 MB | ★★★ Many languages | 99 languages | WHISPER | offered
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-encoder.int8.onnx | 29120534 | 0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-decoder.int8.onnx | 130672026 | 9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-tokens.txt | 816730 | b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126
+sherpa-onnx-whisper-small | Whisper Small | 375 MB | ★★★★ Many languages | 99 languages | WHISPER | offered
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-encoder.int8.onnx | 112442483 | 4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-decoder.int8.onnx | 262226114 | acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-tokens.txt | 816730 | b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126
+sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8 | Parakeet 0.6B | 671 MB | ★★★★ Best quality | 25 European languages | NEMO_TRANSDUCER | offered
+  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78/encoder.int8.onnx | 652184281 | acfc2b4456377e15d04f0243af540b7fe7c992f8d898d751cf134c3a55fd2247
+  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78/decoder.int8.onnx | 11845275 | 179e50c43d1a9de79c8a24149a2f9bac6eb5981823f2a2ed88d655b24248db4e
+  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78/joiner.int8.onnx | 6355277 | 3164c13fc2821009440d20fcb5fdc78bff28b4db2f8d0f0b329101719c0948b3
+  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78/tokens.txt | 93939 | d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d
+sherpa-onnx-parakeet-ultra-int8 | Parakeet Ultra | 630 MB | ★★★★★ Most accurate | 25 European languages | NEMO_TRANSDUCER | offered
+  https://huggingface.co/mldecode/parakeet-ultra-onnx-int8/resolve/3282a6e32885b431c1543d58c7710e6e3412eac0/encoder.int8.onnx | 611879344 | 181382735a719c75076d13658dc4418de4b566aef39935ca0f8f55da16928f4e
+  https://huggingface.co/mldecode/parakeet-ultra-onnx-int8/resolve/3282a6e32885b431c1543d58c7710e6e3412eac0/decoder.int8.onnx | 12257685 | 0ba8ace2de04bb2d9a6b20ed2d67138c23df4a385f268438df0ff200502de77a
+  https://huggingface.co/mldecode/parakeet-ultra-onnx-int8/resolve/3282a6e32885b431c1543d58c7710e6e3412eac0/joiner.int8.onnx | 5281747 | 20ae4350c2484ba607d94f08ef25ae3ead762d8aaf70753758ffcc504e255ebb
+  https://huggingface.co/mldecode/parakeet-ultra-onnx-int8/resolve/3282a6e32885b431c1543d58c7710e6e3412eac0/tokens.txt | 93939 | d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d
+sherpa-onnx-whisper-base.en | Whisper Base (English, older) | 161 MB | ★★★ | English only | WHISPER | legacy
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base.en/resolve/59eea950fc76df2453efb57e6c0fd334548e8ffe/base.en-encoder.int8.onnx | 29120534 | ef6b936f4c9b1d90a3b68634b60c4ed8576b26172b33c2535ec0e933c9edb823
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base.en/resolve/59eea950fc76df2453efb57e6c0fd334548e8ffe/base.en-decoder.int8.onnx | 130669978 | f7162ad6db2dbef16cfaeaa7f945b9d7dd9c1b8d472f6aca82f2273d185e4d41
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base.en/resolve/59eea950fc76df2453efb57e6c0fd334548e8ffe/base.en-tokens.txt | 835554 | 306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930

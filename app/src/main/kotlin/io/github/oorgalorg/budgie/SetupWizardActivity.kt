@@ -2,9 +2,9 @@ package io.github.oorgalorg.budgie
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -19,7 +19,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.core.app.ActivityCompat
 import androidx.core.content.edit
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
-import io.github.oorgalorg.budgie.Prefs.modelName
 import io.github.oorgalorg.budgie.Prefs.useLocal
 import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
@@ -127,11 +126,6 @@ class SetupWizardActivity : SettingsScreen() {
 
     private val useLocal get() = prefs().useLocal()
 
-    /** Download progress arrives once per percent; only the model step shows it. */
-    private val downloadListener: (Model, DownloadState) -> Unit = { _, _ ->
-        runOnUiThread { if (step == SetupStep.LOCAL_MODEL) refresh() }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         step = resolveSetupStep(parseSetupStep(savedInstanceState?.getString("step")), useLocal)
@@ -144,6 +138,8 @@ class SetupWizardActivity : SettingsScreen() {
             }
         })
         show(step)
+        // Finds downloads paused in an earlier run, on every creation, as the main screen does.
+        modelRows.pruneThenRefresh()
         // Only for the step that was on screen; a later visit shows the stored values.
         restoredAddress = null
         restoredAgree = null
@@ -166,7 +162,7 @@ class SetupWizardActivity : SettingsScreen() {
     }
 
     override fun onResume() {
-        ModelDownloader.addListener(downloadListener)
+        modelRows.resume()
         // Coming back from the accessibility settings: show whether the service now runs.
         WhisperAccessibilityService.onRunningChanged = { refresh() }
         val resolved = resolveSetupStep(step, useLocal)
@@ -175,7 +171,7 @@ class SetupWizardActivity : SettingsScreen() {
     }
 
     override fun onPause() {
-        ModelDownloader.removeListener(downloadListener)
+        modelRows.pause()
         WhisperAccessibilityService.onRunningChanged = null
         super.onPause()
     }
@@ -370,47 +366,33 @@ class SetupWizardActivity : SettingsScreen() {
         addView(note("Parakeet 0.6B and Ultra understand English and 24 more European languages; Whisper 99 languages; Parakeet 110M and Moonshine English only."))
     }
 
+    /** The model step's rows; listens to download events while this screen is resumed. */
+    private val modelRows by lazy { ModelRowBinder(this, RowStyle.SETUP) }
+
+    /**
+     * A radio option for [model], with a progress bar under its text and a download or cancel
+     * button next to the radio; the binder fills them in (docs/specs/04).
+     */
     private fun modelOption(model: Model, recommended: Boolean): LinearLayout {
-        val progress = LinearProgressIndicator(this).apply {
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(LP_MATCH, dp(4)).apply { topMargin = dp(8) }
+        // The row takes the taps; the radio only shows the choice.
+        val radio = MaterialRadioButton(this).also { it.isClickable = false; it.isFocusable = false }
+        val action = MaterialButton(this, null, MR.attr.materialIconButtonStyle).apply {
+            setIconResource(R.drawable.ic_sym_download)
+            iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
         }
+        val widgets = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END }
+        for (part in listOf(action, radio)) widgets.addView(part)
         val title = if (recommended) "${model.name} (recommended)" else model.name
-        // A model that is still downloading shows as picked; it is selected once it is installed
-        // (ModelDownloader.selectWhenDone), and the current model stays in use until then.
-        val row = option(title, "", selected = { (ModelDownloader.pendingSelection() ?: prefs().modelName()) == model.archive }) {
-            if (ModelDownloader.isInstalled(this, model)) {
-                ModelDownloader.clearPendingSelection()
-                if (prefs().modelName() != model.archive) {
-                    prefs().edit { putString(Prefs.MODEL_NAME, model.archive) }
-                    WhisperAccessibilityService.instance?.reloadModel()
-                }
-            } else {
-                if (Build.VERSION.SDK_INT >= 33 && !hasPerm(Manifest.permission.POST_NOTIFICATIONS)) {
-                    ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
-                }
-                // False if it is already downloading: picking it again still asks for it.
-                DownloadService.start(this, model)
-                ModelDownloader.selectWhenDone(model)
-            }
+        // The binder sets the real tap; a listener here makes the row a clickable card.
+        val row = settingsRow(title, "", widgets) {}
+        val bar = LinearProgressIndicator(this).apply {
+            max = 100
+            visibility = View.GONE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        row.textColumn().addView(progress)
-        val sub = row.subtitle()
-        onRefresh {
-            sub.visibility = View.VISIBLE
-            val download = ModelDownloader.state(model)
-            progress.visibility = if (download != null) View.VISIBLE else View.GONE
-            sub.text = when {
-                download is DownloadState.Downloading -> {
-                    progress.isIndeterminate = false
-                    progress.progress = (download.progress * 100).toInt()
-                    "Downloading: ${(download.progress * 100).toInt()}%"
-                }
-                download is DownloadState.Extracting -> { progress.isIndeterminate = true; "Installing…" }
-                ModelDownloader.isInstalled(this, model) -> "Installed · ${model.languages}"
-                else -> "${model.sizeMb} MB · ${model.languages}"
-            }
-        }
+        row.textColumn().addView(bar, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { topMargin = dp(8) })
+        modelRows.bind(model, ModelRowBinder.Views(row, row.subtitle(), bar, radio, action))
+        onRefresh { modelRows.update(model) }
         return row
     }
 

@@ -3,36 +3,47 @@ package io.github.oorgalorg.budgie
 import io.github.oorgalorg.budgie.TestModels.withDir
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 
-class LocalTranscriberTest {
+/** Turning a model folder into a recognizer config (docs/specs/04-models-and-downloads.md, "Loading a model"). */
+internal class LocalTranscriberTest {
     private val detect = { dir: java.io.File -> LocalTranscriber.detectModelConfig(dir, 1) }
 
-    @Test fun `detects whisper archives with prefixed file names`() = withDir(
-        "my-whisper",
-        listOf("base.en-encoder.onnx", "base.en-encoder.int8.onnx", "base.en-decoder.onnx", "base.en-decoder.int8.onnx", "base.en-tokens.txt"),
-        mapOf("base.en-encoder.int8.onnx" to "whisper-base.en"),
-    ) { dir ->
-        val config = LocalTranscriber.detectModelConfig(dir, 3)!!.modelConfig
-        assertEquals("whisper", config.modelType)
-        assertTrue(config.whisper.encoder.endsWith("base.en-encoder.int8.onnx"))
-        assertTrue(config.whisper.decoder.endsWith("base.en-decoder.int8.onnx"))
-        assertTrue(config.tokens.endsWith("base.en-tokens.txt"))
-        assertEquals(3, config.numThreads)
+    @Test fun `prefixed Whisper archive names give the encoder, decoder and tokens, with the thread count`() {
+        val names = listOf("encoder.onnx", "encoder.int8.onnx", "decoder.onnx", "decoder.int8.onnx", "tokens.txt").map { "tiny.en-$it" }
+        withDir("pushed-whisper", names, mapOf("tiny.en-encoder.int8.onnx" to "whisper-tiny.en")) { dir -> assertPrefixedWhisper(dir) }
     }
 
-    @Test fun `detects transducer, ctc and moonshine`() {
+    private fun assertPrefixedWhisper(dir: File) {
+        val model = LocalTranscriber.detectModelConfig(dir, 4)!!.modelConfig
+        assertEquals("whisper", model.modelType)
+        assertEquals(File(dir, "tiny.en-encoder.int8.onnx").absolutePath, model.whisper.encoder)
+        assertEquals(File(dir, "tiny.en-decoder.int8.onnx").absolutePath, model.whisper.decoder)
+        assertEquals(File(dir, "tiny.en-tokens.txt").absolutePath, model.tokens)
+        assertEquals(4, model.numThreads)
+    }
+
+    @Test fun `NeMo transducer, NeMo CTC and Moonshine folders are recognised`() {
         withDir("t", listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
             mapOf("encoder.int8.onnx" to "EncDecRNNTBPEModel")) { dir ->
-            assertEquals("nemo_transducer", detect(dir)!!.modelConfig.modelType)
+            val transducer = detect(dir)!!.modelConfig
+            assertEquals("nemo_transducer", transducer.modelType)
+            assertEquals(File(dir, "joiner.int8.onnx").absolutePath, transducer.transducer.joiner)
         }
         withDir("c", listOf("model.int8.onnx", "tokens.txt"), mapOf("model.int8.onnx" to "EncDecHybridRNNTCTCBPEModel")) { dir ->
-            assertTrue(detect(dir)!!.modelConfig.nemo.model.endsWith("model.int8.onnx"))
+            assertEquals(File(dir, "model.int8.onnx").absolutePath, detect(dir)!!.modelConfig.nemo.model)
         }
         withDir("m", listOf("preprocess.onnx", "encode.int8.onnx", "uncached_decode.int8.onnx", "cached_decode.int8.onnx", "tokens.txt")) { dir ->
-            val moonshine = detect(dir)!!.modelConfig.moonshine
-            assertTrue(moonshine.encoder.endsWith("encode.int8.onnx"))
-            assertTrue(moonshine.uncachedDecoder.endsWith("uncached_decode.int8.onnx"))
-            assertTrue(moonshine.cachedDecoder.endsWith("/cached_decode.int8.onnx"))
+            val parts = detect(dir)!!.modelConfig.moonshine
+            assertEquals(File(dir, "preprocess.onnx").absolutePath, parts.preprocessor)
+            assertEquals(File(dir, "encode.int8.onnx").absolutePath, parts.encoder)
+            assertEquals(File(dir, "uncached_decode.int8.onnx").absolutePath, parts.uncachedDecoder)
+            assertEquals(File(dir, "cached_decode.int8.onnx").absolutePath, parts.cachedDecoder)
+        }
+        // A Moonshine folder without one of its parts isn't a model.
+        withDir("m", listOf("preprocess.onnx", "encode.int8.onnx", "cached_decode.int8.onnx", "tokens.txt")) { dir ->
+            assertNull(detect(dir))
         }
     }
 
@@ -98,9 +109,35 @@ class LocalTranscriberTest {
         assertFalse(multilingual("my-whisper.en", null))
     }
 
-    @Test fun `no tokens means no model`() = withDir("sherpa-onnx-whisper-base", listOf("base-encoder.onnx", "base-decoder.onnx")) { dir ->
+    @Test fun `without the metadata an English-only file name means no translation`() = withDir(
+        "sherpa-onnx-whisper-base.en",
+        listOf("base.en-encoder.int8.onnx", "base.en-decoder.int8.onnx", "base.en-tokens.txt"),
+    ) { dir ->
+        assertFalse(LocalTranscriber.isMultilingualWhisper(detect(dir)!!))
+    }
+
+    @Test fun `a model that isn't Whisper never translates`() = withDir(
+        "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8", listOf("model.int8.onnx", "tokens.txt"),
+    ) { dir ->
+        assertFalse(LocalTranscriber.isMultilingualWhisper(detect(dir)!!))
+    }
+
+    @Test fun `without a tokens file there is no model`() = withDir("sherpa-onnx-whisper-base", listOf("base-encoder.onnx", "base-decoder.onnx")) { dir ->
         assertNull(detect(dir))
-        assertFalse(LocalTranscriber.hasModelFiles(dir))
+        assertFalse("hasModelFiles agrees", LocalTranscriber.hasModelFiles(dir, dir.name))
+        assertNull(LocalTranscriber.usedFiles(dir, dir.name))
+    }
+
+    @Test fun `the shortest tokens file is taken`() = withDir(
+        "sherpa-onnx-whisper-base",
+        listOf("base-encoder.int8.onnx", "base-decoder.int8.onnx", "base-tokens.txt", "tokens.txt"),
+    ) { dir ->
+        assertEquals(File(dir, "tokens.txt").absolutePath, detect(dir)!!.modelConfig.tokens)
+    }
+
+    @Test fun `a folder that doesn't exist has no model`() {
+        assertNull(LocalTranscriber.detectModelConfig(File("/nonexistent/budgie-models/x"), 1))
+        assertNull(LocalTranscriber.create(File("/nonexistent/budgie-models/x"), 1))
     }
 
     @Test fun `first install thread default is half the cores, at most 4`() {
@@ -114,12 +151,83 @@ class LocalTranscriberTest {
         assertEquals(4, LocalTranscriber.defaultThreadsForInstall(12))
     }
 
-    @Test fun `whisper transcribes in the chosen or detected language instead of translating`() {
-        TestModels.withDir("sherpa-onnx-whisper-small", listOf("small-encoder.int8.onnx", "small-decoder.int8.onnx", "small-tokens.txt")) { dir ->
-            val auto = LocalTranscriber.detectModelConfig(dir, 2)!!.modelConfig.whisper
-            assertEquals("", auto.language)
-            assertEquals("transcribe", auto.task)
-            assertEquals("de", LocalTranscriber.detectModelConfig(dir, 2, "de")!!.modelConfig.whisper.language)
+    @Test fun `the fallback thread count is the cores, from 1 to 4`() {
+        assertEquals(Runtime.getRuntime().availableProcessors().coerceIn(1, 4), LocalTranscriber.DEFAULT_THREADS)
+    }
+
+    @Test fun `Whisper transcribes in the picked language, or detects it, and never translates by default`() = withDir(
+        "sherpa-onnx-whisper-small", listOf("small-encoder.int8.onnx", "small-decoder.int8.onnx", "small-tokens.txt"),
+    ) { dir ->
+        val detected = LocalTranscriber.detectModelConfig(dir, 2)!!.modelConfig.whisper
+        assertEquals("", detected.language)
+        assertEquals("transcribe", detected.task)
+        val german = LocalTranscriber.detectModelConfig(dir, 2, language = "de")!!.modelConfig
+        assertEquals("de", german.whisper.language)
+        assertEquals("transcribe", german.whisper.task)
+    }
+
+    @Test fun `Whisper pads 2000 tail frames and is loaded as whisper`() = withDir(
+        "sherpa-onnx-whisper-base", listOf("base-encoder.int8.onnx", "base-decoder.int8.onnx", "base-tokens.txt"),
+    ) { dir ->
+        val config = detect(dir)!!.modelConfig
+        assertEquals(2000, config.whisper.tailPaddings)
+        assertEquals("whisper", config.modelType)
+    }
+
+    @Test fun `usedFiles lists exactly the files the recognizer loads`() {
+        withDir(
+            "sherpa-onnx-whisper-base",
+            listOf("base-encoder.onnx", "base-encoder.int8.onnx", "base-decoder.onnx", "base-decoder.int8.onnx", "base-tokens.txt", "README.md"),
+        ) { dir ->
+            assertEquals(
+                setOf("base-encoder.int8.onnx", "base-decoder.int8.onnx", "base-tokens.txt").map { File(dir, it).absolutePath }.toSet(),
+                LocalTranscriber.usedFiles(dir, dir.name)!!.map { it.absolutePath }.toSet(),
+            )
+            assertEquals(3, LocalTranscriber.usedFiles(dir, dir.name)!!.size)
+        }
+        withDir("sherpa-onnx-moonshine-tiny-en-int8", listOf(
+            "preprocess.onnx", "encode.int8.onnx", "encode.onnx", "uncached_decode.int8.onnx", "cached_decode.int8.onnx", "tokens.txt",
+        )) { dir ->
+            assertEquals(
+                setOf("preprocess.onnx", "encode.int8.onnx", "uncached_decode.int8.onnx", "cached_decode.int8.onnx", "tokens.txt"),
+                LocalTranscriber.usedFiles(dir, dir.name)!!.map { it.name }.toSet(),
+            )
+        }
+        withDir("sherpa-onnx-parakeet-ultra-int8", listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")) { dir ->
+            assertEquals(setOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
+                LocalTranscriber.usedFiles(dir, dir.name)!!.map { it.name }.toSet())
+        }
+        withDir("sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8", listOf("model.int8.onnx", "model.onnx", "tokens.txt")) { dir ->
+            assertEquals(setOf("model.int8.onnx", "tokens.txt"), LocalTranscriber.usedFiles(dir, dir.name)!!.map { it.name }.toSet())
+            assertTrue(LocalTranscriber.hasModelFiles(dir, dir.name))
+        }
+    }
+
+    @Test fun `scanModels lists recognisable folders by name and translators small first`() {
+        val models = Files.createTempDirectory("scan").toFile()
+        try {
+            fun whisper(name: String, multilingual: String) {
+                val dir = File(models, name).apply { mkdirs() }
+                File(dir, "encoder.int8.onnx").writeBytes(TestModels.onnx(linkedMapOf("model_type" to "whisper-base", "is_multilingual" to multilingual)))
+                File(dir, "decoder.int8.onnx").writeText("x")
+                File(dir, "tokens.txt").writeText("x")
+            }
+            whisper("b-whisper-base", "1")
+            whisper("c-whisper-small", "1")
+            whisper("a-whisper-small.en", "0")
+            whisper("d-whisper-medium", "1")
+            File(models, "e-ctc").mkdirs()
+            File(models, "e-ctc/model.int8.onnx").writeBytes(TestModels.onnx(mapOf("model_type" to "EncDecCTCModelBPE")))
+            File(models, "e-ctc/tokens.txt").writeText("x")
+            File(models, "f-empty").mkdirs()
+            File(models, "g-file.txt").writeText("not a folder")
+
+            val (found, translators) = LocalTranscriber.scanModels(models)
+            assertEquals(listOf("a-whisper-small.en", "b-whisper-base", "c-whisper-small", "d-whisper-medium", "e-ctc"), found)
+            assertEquals(listOf("c-whisper-small", "b-whisper-base", "d-whisper-medium"), translators)
+            assertEquals(emptyList<String>() to emptyList<String>(), LocalTranscriber.scanModels(File(models, "missing")))
+        } finally {
+            models.deleteRecursively()
         }
     }
 }

@@ -14,7 +14,7 @@ In local mode, audio is processed on-device using local speech recognition model
 
 Silence is trimmed from recordings on the device before transcription (Silero VAD, bundled with the app).
 
-Models are downloaded only when you choose to download them, from GitHub (sherpa-onnx releases) or Hugging Face. These downloads contain no audio or text.
+Models are downloaded only when you choose to download them, from GitHub (sherpa-onnx releases) or Hugging Face. These downloads contain no audio or text. An unfinished download stays in app storage on the phone so it can continue where it stopped. Budgie deletes it once 7 days have passed since the last attempt (checked when Budgie starts or its settings open), or when you delete it from the row with the bin icon.
 
 ### Cloud mode
 
