@@ -233,24 +233,24 @@ class InsertDecisionTest {
         assertFalse(setTextConfirmed(before = "hello", after = "hello", text = "hello", fieldEmpty = false))
     }
 
-    // --- Steps 7 and 8: writeOrder (D1: set-text first, paste as the fallback) ---
+    // --- Step 7: maySetText (D1: set-text first, paste as the fallback) ---
 
-    @Test fun `an empty editable field gets set-text, then paste`() {
-        assertEquals(listOf(WriteStep.SET_TEXT, WriteStep.PASTE), writeOrder(editable = true, fieldEmpty = true, caretKnown = false))
-        assertEquals(listOf(WriteStep.SET_TEXT, WriteStep.PASTE), writeOrder(editable = true, fieldEmpty = true, caretKnown = true))
+    @Test fun `an empty editable field gets set-text first`() {
+        assertTrue(maySetText(editable = true, fieldEmpty = true, caretKnown = false))
+        assertTrue(maySetText(editable = true, fieldEmpty = true, caretKnown = true))
     }
 
-    @Test fun `a field with text and a known caret gets set-text, then paste`() {
-        assertEquals(listOf(WriteStep.SET_TEXT, WriteStep.PASTE), writeOrder(editable = true, fieldEmpty = false, caretKnown = true))
+    @Test fun `a field with text and a known caret gets set-text first`() {
+        assertTrue(maySetText(editable = true, fieldEmpty = false, caretKnown = true))
     }
 
     @Test fun `a field with text and no known caret is only pasted into`() {
-        assertEquals(listOf(WriteStep.PASTE), writeOrder(editable = true, fieldEmpty = false, caretKnown = false))
+        assertFalse(maySetText(editable = true, fieldEmpty = false, caretKnown = false))
     }
 
     @Test fun `a field that isn't editable is only pasted into`() {
-        assertEquals(listOf(WriteStep.PASTE), writeOrder(editable = false, fieldEmpty = true, caretKnown = true))
-        assertEquals(listOf(WriteStep.PASTE), writeOrder(editable = false, fieldEmpty = false, caretKnown = true))
+        assertFalse(maySetText(editable = false, fieldEmpty = true, caretKnown = true))
+        assertFalse(maySetText(editable = false, fieldEmpty = false, caretKnown = true))
     }
 
     // --- Step 8: the custom paste label ---

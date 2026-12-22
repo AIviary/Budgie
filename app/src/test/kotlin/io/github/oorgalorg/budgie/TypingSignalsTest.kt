@@ -3,7 +3,6 @@ package io.github.oorgalorg.budgie
 import android.text.InputType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -91,21 +90,26 @@ class TypingSignalsTest {
         assertFalse(t.isTyping(budgie))
     }
 
-    @Test fun `the app and password flag follow input start and end`() {
+    @Test fun `the input snapshot follows input start and end`() {
         val t = withHooks()
-        assertNull(t.activeInputPackage)
-        assertFalse(t.activeInputPassword)
+        assertEquals(null to false, t.inputSnapshot())
         t.onStartInput("com.bank", textPassword)
-        assertEquals("com.bank", t.activeInputPackage)
-        assertTrue(t.activeInputPassword)
+        assertEquals("com.bank" to true, t.inputSnapshot())
         t.onStartInput("com.chat", plainText)
-        assertEquals("com.chat", t.activeInputPackage)
-        assertFalse(t.activeInputPassword)
+        assertEquals("com.chat" to false, t.inputSnapshot())
         t.onStartInput("com.chat", plainText, password = true)
-        assertTrue(t.activeInputPassword)
+        assertEquals("com.chat" to true, t.inputSnapshot())
         t.onFinishInput()
-        assertNull(t.activeInputPackage)
-        assertFalse(t.activeInputPassword)
+        assertEquals(null to false, t.inputSnapshot())
+    }
+
+    /** The capture takes the snapshot when the dictation starts; its insert-thread work may run later. */
+    @Test fun `a snapshot taken in a password field stays a password field after input moves on`() {
+        val t = withHooks()
+        t.onStartInput("com.bank", textPassword)
+        val atCapture = t.inputSnapshot()
+        t.onStartInput("com.chat", plainText)
+        assertEquals("com.bank" to true, atCapture)
     }
 
     /** needsImeVisibility must be true exactly when imeVisible can change isTyping. */
