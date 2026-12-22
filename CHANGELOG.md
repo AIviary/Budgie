@@ -23,6 +23,11 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - An API key typed in the setup assistant shows as dots again.
 - A local transcription error without a message or class name says "unknown error".
 - The cloud request, API key and error message code was rewritten from a written description, with new tests.
+- Transcribe while you speak: a short phrase followed by a long silence no longer makes a long recording grow in memory. A phrase shorter than 3 s that is still waiting for more speech after 5 s of silence is now transcribed on its own; a pause under 5 s behaves as before.
+- Transcribe while you speak: a failure in the live parts can no longer close the app. A failed part is noticed during the recording, no further parts are decoded, and the whole recording is transcribed after the stop as before.
+- Trimming silence and the live parts share one voice detector with one pause length (0.6 s; trimming used 0.5 s). A detector that fails to load is not tried again on every dictation, only after "Trim silence" is switched. A trim that fails leaves the recording untrimmed instead of ending the dictation with "Something went wrong".
+- A transcription thread that can't be started (out of memory) now ends the dictation with a message instead of closing the app.
+- The recording, live transcription and silence-trimming code was rewritten from a written description, with new tests.
 
 ## 1.12.1 – 2026-12-21
 

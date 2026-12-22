@@ -74,8 +74,8 @@ internal object CpuPin {
      *
      * A native thread starts with its creator's name, so a worker that the runtime doesn't rename
      * is called [MODEL_THREAD] too: a new thread with that name is pinned. Budgie's other threads
-     * (`Budgie:recorder`, `Budgie:segmenter`, `Budgie:transcribe`, `Budgie:insert`,
-     * `Budgie:abort`, and the VAD workers that inherit those names) are not.
+     * (`Budgie:recorder`, `Budgie:segmenter`, `Budgie:transcribe` and `Budgie:insert`, and the
+     * VAD workers that inherit those names) are not.
      *
      * `/proc/self/task` doesn't say which thread started another. A thread of another part of the
      * app that starts during a load (it overlaps the start of a recording when the model loads
