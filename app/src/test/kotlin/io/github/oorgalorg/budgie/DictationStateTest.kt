@@ -331,4 +331,45 @@ class DictationStateTest {
         assertEquals(TransitionEffects(stopRecordingTimers = true, endNetworkStep = true, dictationEnded = false), transitionEffects(Dictation.Inserting(1)))
         assertEquals(TransitionEffects(stopRecordingTimers = true, endNetworkStep = true, dictationEnded = true), transitionEffects(Dictation.Retry(text)))
     }
+
+    // --- Review round 1 ---
+
+    @Test fun `Inserting is never entered twice`() {
+        val (state, id) = transcribing()
+        assertEquals(Dictation.Inserting(id), state.enter(Dictation.Inserting(id), id))
+        assertNull(state.enter(Dictation.Inserting(id), id))
+        assertNull(state.enter(Dictation.Inserting(id), null))
+        assertEquals(Dictation.Inserting(id), state.current)
+    }
+
+    @Test fun `a second ending of a session leaves its Retry and payload alone`() {
+        val (state, id) = transcribing()
+        val kept = Dictation.Retry(RetryPayload.Audio(byteArrayOf(1)))
+        assertSame(kept, state.enter(kept, id))
+        // A late finish or fail of the same session.
+        assertNull(state.enter(Dictation.Idle, id))
+        assertNull(state.enter(Dictation.Retry(RetryPayload.Text("other")), id))
+        assertSame(kept, state.current)
+        // A new session moves on: a discard, or a retry.
+        val discard = state.advance()
+        assertEquals(Dictation.Idle, state.enter(Dictation.Idle, discard))
+    }
+
+    @Test fun `a session that ended in Idle can't write again, a new one can`() {
+        val (state, id) = transcribing()
+        state.enter(Dictation.Inserting(id), id)
+        assertEquals(Dictation.Idle, state.enter(Dictation.Idle, id))
+        assertNull(state.enter(Dictation.Idle, id))
+        assertNull(state.enter(Dictation.Recording(id), id))
+        val next = state.advance()
+        assertEquals(Dictation.Recording(next), state.enter(Dictation.Recording(next), next))
+    }
+
+    @Test fun `isActive is the active ID itself, 0 before the first advance`() {
+        val state = DictationState()
+        assertTrue(state.isActive(0))
+        assertFalse(state.isActive(1))
+        state.advance()
+        assertFalse(state.isActive(0))
+    }
 }

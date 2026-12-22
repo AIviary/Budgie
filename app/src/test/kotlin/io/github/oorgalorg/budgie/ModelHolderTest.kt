@@ -20,6 +20,7 @@ class ModelHolderTest {
         var whisper = false
         var loadResult: (ModelLoadKey) -> FakeModel? = { FakeModel(it) }
         var duringLoad: () -> Unit = {}
+        var releaseThrows = false
         val events = mutableListOf<String>()
         val loads = mutableListOf<ModelLoadKey>()
         val released = mutableListOf<FakeModel>()
@@ -42,6 +43,7 @@ class ModelHolderTest {
             released += model
             events += "release ${model.key.model}"
             live--
+            if (releaseThrows) throw IllegalStateException("native release failed")
         }
         override fun isWhisper(model: FakeModel) = whisper
         override fun afterUnload() {
@@ -477,5 +479,49 @@ class ModelHolderTest {
         assertEquals(300_000L, idleReleaseDelayMs(5, hasNative = true, holdsNative = false))
         assertEquals(60_000L, idleReleaseDelayMs(1, hasNative = true, holdsNative = false))
         assertEquals(1440L * 60_000L, idleReleaseDelayMs(1440, hasNative = true, holdsNative = false))
+    }
+
+    // --- Review round 1 ---
+
+    @Test fun `unload still unpins and forgets the model when release throws`() {
+        loadA()
+        source.releaseThrows = true
+        val thrown = runCatching { holder.unload() }.exceptionOrNull()
+        assertTrue(thrown is IllegalStateException)
+        assertEquals(listOf("release model-a", "afterUnload"), source.events)
+        assertFalse(holder.loaded)
+        assertNull(holder.loadedKey)
+    }
+
+    @Test fun `loadWantedHere loads the wanted model at once, on the calling thread`() {
+        assertTrue(holder.loadWantedHere())
+        assertTrue(queue.isEmpty())
+        assertEquals(keyA, holder.loadedKey)
+        // Already loaded: nothing more.
+        assertTrue(holder.loadWantedHere())
+        assertEquals(listOf(keyA), source.loads)
+    }
+
+    @Test fun `loadWantedHere loads nothing in cloud mode, after destroy or for a failed key`() {
+        source.local = false
+        assertFalse(holder.loadWantedHere())
+        source.local = true
+        destroyed = true
+        assertFalse(holder.loadWantedHere())
+        destroyed = false
+        source.loadResult = { null }
+        assertFalse(holder.loadWantedHere())
+        assertFalse(holder.loadWantedHere())
+        assertEquals(listOf(keyA), source.loads)
+    }
+
+    @Test fun `mergeDeferred keeps another reason over screen off`() {
+        assertEquals(REASON_SCREEN_OFF, mergeDeferred(null, REASON_SCREEN_OFF))
+        assertEquals("low memory", mergeDeferred("low memory", REASON_SCREEN_OFF))
+        assertEquals("low memory", mergeDeferred(REASON_SCREEN_OFF, "low memory"))
+        assertEquals("trim memory", mergeDeferred("low memory", "trim memory"))
+        assertEquals(REASON_SCREEN_OFF, mergeDeferred(REASON_SCREEN_OFF, REASON_SCREEN_OFF))
+        // What the end of the dictation then does with it.
+        assertEquals("low memory", releaseAtEnd(mergeDeferred("low memory", REASON_SCREEN_OFF), screenOn = true))
     }
 }

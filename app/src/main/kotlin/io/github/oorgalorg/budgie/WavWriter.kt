@@ -45,14 +45,18 @@ internal object WavWriter {
      * [pcm] as a WAV upload, written straight to the sink after its header: no combined copy.
      * It can be written again (OkHttp may, after a redirect or a retried connection).
      */
-    fun requestBody(pcm: ByteArray): RequestBody = object : RequestBody() {
-        override fun contentType() = AUDIO_WAV
+    fun requestBody(pcm: ByteArray): RequestBody {
+        // Built (and its size checked) here, on the caller's thread, not on OkHttp's in writeTo.
+        val head = header(pcm.size)
+        return object : RequestBody() {
+            override fun contentType() = AUDIO_WAV
 
-        override fun contentLength(): Long = HEADER_SIZE.toLong() + pcm.size
+            override fun contentLength(): Long = head.size.toLong() + pcm.size
 
-        override fun writeTo(sink: BufferedSink) {
-            sink.write(header(pcm.size))
-            sink.write(pcm)
+            override fun writeTo(sink: BufferedSink) {
+                sink.write(head)
+                sink.write(pcm)
+            }
         }
     }
 }

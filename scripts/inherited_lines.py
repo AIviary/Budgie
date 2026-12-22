@@ -23,8 +23,12 @@ import sys
 from pathlib import Path
 
 # Tips of the two projects: commits reachable from these are theirs.
-PHONE_WHISPER_TIPS = ["8356089", "e6518cd"]  # kafkasl/phone-whisper (code, then its LICENSE commit)
-EVILKNIVEL_TIP = "b3b2d7e"  # evilknivel/phone-whisper 1.3.0
+# Full hashes: a short one could become ambiguous as the history grows.
+PHONE_WHISPER_TIPS = [  # kafkasl/phone-whisper (code, then its LICENSE commit)
+    "8356089931a6f771facc18796c8912460589ec2b",
+    "e6518cda437ed2c266f36cf476db857fa2690d87",
+]
+EVILKNIVEL_TIP = "b3b2d7e360d92ce9880453c69bf5e9a3bbcafd36"  # evilknivel/phone-whisper 1.3.0
 
 # The app code, the tests, and the one drawable the rewrite plan's goal names.
 DEFAULT_PATHS = ["app/src/main/kotlin", "app/src/test", "app/src/main/res/drawable/ic_retry.xml"]

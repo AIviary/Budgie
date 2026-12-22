@@ -439,6 +439,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         try {
             modelExecutor.execute(freeNative)
         } catch (_: RejectedExecutionException) {
+            // Practically unreachable: only onDestroy shuts the executor down, after this. The VAD
+            // is closed here on the main thread because that is quick (one still in use is freed
+            // when it comes back); the model is not, since only the model thread may free it.
             Log.w(TAG, "The model thread is gone; closing the VAD here")
             vadPool.close()
         }
@@ -482,8 +485,10 @@ class WhisperAccessibilityService : AccessibilityService() {
                 }
             }
             true
-        } catch (_: RejectedExecutionException) {
-            Log.w(TAG, "Model task refused: the model thread is shut down")
+        } catch (t: Throwable) {
+            // Rejected after shutdown, or no memory for the queue entry: either way the caller
+            // must learn it, so a counted load gives its count back.
+            Log.w(TAG, "Model task refused (${t.javaClass.simpleName})")
             false
         }
     }
@@ -550,14 +555,19 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun releaseIdleResources(reason: String) {
         when (releaseDecision(reason, destroyed, hasLoadedNative(), models.loading, dictation.holdsNative)) {
             ReleaseDecision.NOTHING -> Unit
-            // A later reason replaces an earlier one.
-            ReleaseDecision.LATER -> releaseAfterDictation = reason
+            // Memory pressure outranks a screen-off reason that the screen coming back would drop.
+            ReleaseDecision.LATER -> releaseAfterDictation = mergeDeferred(releaseAfterDictation, reason)
             ReleaseDecision.NOW -> {
                 cancelIdleRelease()
                 // Queued behind any load, so a release asked for during a load frees what it brought.
                 submitModelTask {
-                    // A recording that started after this was queued keeps the models.
-                    if (destroyed || dictation.holdsNative) return@submitModelTask
+                    if (destroyed) return@submitModelTask
+                    if (dictation.holdsNative) {
+                        // A recording started after this was queued: it keeps the models, and the
+                        // release waits for its end. The idle timer's own restart covers inactivity.
+                        if (reason != REASON_INACTIVITY) runOnMain { releaseIdleResources(reason) }
+                        return@submitModelTask
+                    }
                     Log.i(TAG, "Releasing native models ($reason)")
                     models.unload()
                     vadPool.release()
@@ -707,8 +717,9 @@ class WhisperAccessibilityService : AccessibilityService() {
     // --- State machine ---
 
     /**
-     * Moves to [next] on the main thread if it is a real transition for [sessionId] (null: any
-     * session). [onEnter] (the message that goes with it) runs only when the transition happened.
+     * Moves to [next] on the main thread if [DictationState.enter] accepts it for [sessionId]
+     * (null: any session): a legal transition, from a session that hasn't ended, and never a second
+     * Inserting. [onEnter] (the message that goes with it) runs only when the transition happened.
      */
     @AnyThread
     private fun enter(next: Dictation, sessionId: Long? = null, onEnter: () -> Unit = {}) {
@@ -1378,6 +1389,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             val level = pcm.copyOf()
             val gain = Audio.normalizePcm(level)
             Log.i(TAG, "Normalized level: gain %.1f dB".format(20 * log10(gain)))
+            // A long recording takes a moment; a hold meanwhile means nothing is sent.
+            if (!isSessionActive(sessionId)) return
             return transcribeApi(pcm, level, sessionId)
         }
         val samples = prepareSamples(pcm, trim, normalize) ?: return fail(pcm, DictationFlow.NO_SPEECH, sessionId)
@@ -1389,7 +1402,9 @@ class WhisperAccessibilityService : AccessibilityService() {
                 showFeedback("Translating with Whisper…", 1500)
                 submitModelTask { translateWithWhisper(pcm, samples, sessionId) }
             }
-            else -> transcribeOnPhone(pcm, samples, sessionId)
+            Route.LOCAL -> transcribeOnPhone(pcm, samples, sessionId)
+            // Sent above, before the samples were prepared.
+            Route.CLOUD_AS_RECORDED, Route.CLOUD_NORMALIZED -> Unit
         }
     }
 
@@ -1420,8 +1435,15 @@ class WhisperAccessibilityService : AccessibilityService() {
             fail(pcm, ErrorMessages.local(t), sessionId)
             return
         }
-        if (text == null) fail(pcm, "Couldn't load the local model", sessionId)
-        else handleTranscriptionResult(text, TranscriptSource.RECOGNIZED, sessionId)
+        if (text == null) return fail(pcm, "Couldn't load the local model", sessionId)
+        try {
+            handleTranscriptionResult(text, TranscriptSource.RECOGNIZED, sessionId)
+        } catch (t: Throwable) {
+            // Reading the vocabulary or prompt, or setting up the cleanup request: without this the
+            // button would stay in Transcribing, with no watchdog yet. Ignored once the state moved on.
+            Log.e(TAG, "Handling the local transcript failed", t)
+            fail(pcm, "Something went wrong (${t.javaClass.simpleName})", sessionId)
+        }
     }
 
     /**
@@ -1434,13 +1456,17 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (!isSessionActive(sessionId)) return
         var swapped = false
         try {
-            val loadedTranslates = models.use { model ->
-                model?.takeIf { it.canTranslateToEnglish }?.let {
-                    pinnedDecode { it.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true) }
-                }
+            val translators = LocalTranscriber.whisperTranslators(this)
+            var loadedTranslates = translateWithLoadedModel(samples)
+            if (loadedTranslates == null && !models.loaded && wantedLoadKey()?.model in translators) {
+                // The selected model is the translator, freed meanwhile (say, while in Retry): it
+                // loads as the model, so it isn't loaded once for this and again after (review round 1).
+                models.loadWantedHere()
+                if (!isSessionActive(sessionId)) return
+                loadedTranslates = translateWithLoadedModel(samples)
             }
             val text = loadedTranslates ?: run {
-                val whisper = LocalTranscriber.whisperTranslators(this).firstOrNull()
+                val whisper = translators.firstOrNull()
                 if (whisper == null) {
                     fail(pcm, "No Whisper model for offline translation", sessionId)
                     return
@@ -1448,8 +1474,8 @@ class WhisperAccessibilityService : AccessibilityService() {
                 swapped = true
                 models.unload()
                 if (!isSessionActive(sessionId)) return
-                translateWithTemporaryWhisper(whisper, samples) ?: run {
-                    fail(pcm, "Couldn't load Whisper for translation", sessionId)
+                translateWithTemporaryWhisper(whisper, samples, sessionId) ?: run {
+                    if (isSessionActive(sessionId)) fail(pcm, "Couldn't load Whisper for translation", sessionId)
                     return
                 }
             }
@@ -1463,12 +1489,21 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Model thread: the loaded model's English translation, or null if it can't translate (or none is loaded). */
+    @WorkerThread
+    private fun translateWithLoadedModel(samples: FloatArray): String? = models.use { model ->
+        model?.takeIf { it.canTranslateToEnglish }?.let {
+            pinnedDecode { it.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true) }
+        }
+    }
+
     /**
      * Model thread: loads [folder] for one translation and frees it after. Only this task holds it,
-     * and model-thread tasks are serialized, so it needs no lock. Null when it can't be loaded.
+     * and model-thread tasks are serialized, so it needs no lock. Null when it can't be loaded, or
+     * when the dictation was stopped during the load (then nothing is decoded).
      */
     @WorkerThread
-    private fun translateWithTemporaryWhisper(folder: String, samples: FloatArray): String? {
+    private fun translateWithTemporaryWhisper(folder: String, samples: FloatArray, sessionId: Long): String? {
         val cluster = prefs()[Prefs.CPU_CLUSTER]
         CpuPin.prepareLoad(cluster)
         val whisper = try {
@@ -1484,11 +1519,16 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         try {
             CpuPin.afterLoad(cluster)
+            if (!isSessionActive(sessionId)) return null
             CpuPin.beforeDecode(cluster)
             return whisper.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true)
         } finally {
-            whisper.release()
-            CpuPin.clear()
+            // A release that throws must still leave the model thread unpinned.
+            try {
+                whisper.release()
+            } finally {
+                CpuPin.clear()
+            }
         }
     }
 
@@ -1727,11 +1767,15 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun deliver(text: String, sessionId: Long, feedback: String? = null) {
         runOnMain {
             if (!isSessionActive(sessionId)) return@runOnMain
-            enter(Dictation.Inserting(sessionId), sessionId)
-            if (dictation != Dictation.Inserting(sessionId)) {
+            // Only from this session's Transcribing: a second deliver finds Inserting (or the end)
+            // and must not insert the text again (review round 1).
+            val before = dictation
+            val fromTranscribing = before is Dictation.Transcribing && before.sessionId == sessionId
+            if (fromTranscribing) enter(Dictation.Inserting(sessionId), sessionId)
+            if (!fromTranscribing || dictation != Dictation.Inserting(sessionId)) {
                 // A failure already posted (Retry still holds the text) or the dictation finished:
                 // a second insert could double the text. Only the kind: the payload is the dictation.
-                Log.w(TAG, "Insert skipped: the dictation is ${dictationKind(dictation)}")
+                Log.w(TAG, "Insert skipped: the dictation is ${dictation.kind}")
                 return@runOnMain
             }
             inserter.insert(text) { result ->
@@ -1741,15 +1785,6 @@ class WhisperAccessibilityService : AccessibilityService() {
                 }
             }
         }
-    }
-
-    /** A fixed name per state: class names don't survive R8, and the payload must never be logged. */
-    private fun dictationKind(state: Dictation): String = when (state) {
-        Dictation.Idle -> "Idle"
-        is Dictation.Recording -> "Recording"
-        is Dictation.Transcribing -> "Transcribing"
-        is Dictation.Inserting -> "Inserting"
-        is Dictation.Retry -> "Retry"
     }
 
     private fun reportInsert(result: InsertResult, feedback: String?) {

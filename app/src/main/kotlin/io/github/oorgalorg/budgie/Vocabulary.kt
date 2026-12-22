@@ -1,6 +1,5 @@
 package io.github.oorgalorg.budgie
 
-import java.util.Locale
 import java.util.regex.Pattern
 
 // Your own words and names, stored in the `vocabulary` pref
@@ -17,25 +16,32 @@ data class VocabularyEntry(val term: String, val heard: List<String> = emptyList
 class Vocabulary(val entries: List<VocabularyEntry>) {
 
     /** The key of each spelling, mapped to the term it becomes; the first entry to claim it wins. */
-    private val replacements: Map<String, String> by lazy {
-        val byKey = LinkedHashMap<String, String>()
+    private val replacements = LinkedHashMap<String, String>()
+
+    /** Each key's spelling as typed (trimmed, one space between words), for the pattern. */
+    private val spellingsByKey = LinkedHashMap<String, String>()
+
+    init {
         for (entry in entries) {
             // The bare term is matched too where its casing carries meaning ("iphone" -> "iPhone").
             val spellings = if (enforcesCase(entry.term)) entry.heard + entry.term else entry.heard
             for (spelling in spellings) {
-                val key = keyOf(spelling)
-                if (key.isNotEmpty()) byKey.putIfAbsent(key, entry.term)
+                val typed = spelling.trim().replace(SPACES, " ")
+                val key = keyOf(typed)
+                if (key.isEmpty() || key in replacements) continue
+                replacements[key] = entry.term
+                spellingsByKey[key] = typed
             }
         }
-        byKey
     }
 
     /** Compiled once per list; null without anything to match. */
     private val matcher: Pattern? by lazy {
         if (replacements.isEmpty()) return@lazy null
-        val choices = replacements.keys
+        // From the spellings as typed, not their keys; the pattern is case-insensitive anyway.
+        val choices = spellingsByKey.values
             .sortedByDescending { it.length }
-            .joinToString("|") { key -> key.split(' ').joinToString("\\s+") { word -> Pattern.quote(word) } }
+            .joinToString("|") { spelling -> spelling.split(' ').joinToString("\\s+") { word -> Pattern.quote(word) } }
         Pattern.compile("$NOT_AFTER_WORD(?:$choices)$NOT_BEFORE_WORD", Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)
     }
 
@@ -47,7 +53,7 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
         do {
             out.append(text, copied, found.start())
             val heard = found.group()
-            // A case rule that changes the length on lower-casing ("İ") leaves no key: keep the text.
+            // The key folds as the pattern compares, so a match always has one; never guess.
             out.append(replacements[keyOf(heard)] ?: heard)
             copied = found.end()
         } while (found.find())
@@ -65,9 +71,12 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
 
         val EMPTY = Vocabulary(emptyList())
 
-        /** No letter or digit, in any script, right before or after a match. */
-        private const val NOT_AFTER_WORD = "(?<![\\p{L}\\p{N}])"
-        private const val NOT_BEFORE_WORD = "(?![\\p{L}\\p{N}])"
+        /**
+         * No letter, combining mark or digit, in any script, right before or after a match: a
+         * vowel sign (Devanagari, Thai), an Arabic haraka or a decomposed accent is part of its word.
+         */
+        private const val NOT_AFTER_WORD = "(?<![\\p{L}\\p{M}\\p{N}])"
+        private const val NOT_BEFORE_WORD = "(?![\\p{L}\\p{M}\\p{N}])"
         private val LINE_BREAK = Regex("\r\n|\r|\n")
         private val SPACES = Regex("\\s+")
 
@@ -169,7 +178,21 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
             return null
         }
 
-        /** Trimmed, inner whitespace runs as one space, lower case: how spellings are compared. */
-        private fun keyOf(spelling: String): String = spelling.trim().replace(SPACES, " ").lowercase(Locale.ROOT)
+        /**
+         * Trimmed, inner whitespace runs as one space, each character folded as the
+         * case-insensitive pattern compares it (upper, then lower case). Unlike `lowercase()`,
+         * this never changes the length, so "İzmir", "IZMIR" and "izmir" share one key.
+         */
+        private fun keyOf(spelling: String): String {
+            val spaced = spelling.trim().replace(SPACES, " ")
+            val folded = StringBuilder(spaced.length)
+            var at = 0
+            while (at < spaced.length) {
+                val point = spaced.codePointAt(at)
+                folded.appendCodePoint(Character.toLowerCase(Character.toUpperCase(point)))
+                at += Character.charCount(point)
+            }
+            return folded.toString()
+        }
     }
 }

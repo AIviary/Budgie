@@ -86,6 +86,15 @@ internal class ModelHolder<M : Any>(
     /** The selected model now, even one that failed before (a fresh download, the service start). */
     fun loadNow() = sync(allowLoad = true, retryFailed = true)
 
+    /**
+     * Model thread, from a task already running there (a Whisper translation): loads the wanted
+     * model now if none is loaded, in local mode. True when a model is loaded afterwards.
+     */
+    fun loadWantedHere(): Boolean {
+        if (!isDestroyed() && source.useLocal() && held == null) loadKey(source.wantedKey())
+        return held != null
+    }
+
     /** Each dictation and retry may try a model that failed to load once more. */
     fun forgetFailure() {
         failed = null
@@ -188,6 +197,14 @@ internal fun releaseDecision(
     holdsNative -> if (reason == REASON_INACTIVITY) ReleaseDecision.NOTHING else ReleaseDecision.LATER
     else -> ReleaseDecision.NOW
 }
+
+/**
+ * The reason kept for the end of the dictation when [next] arrives while [deferred] waits: the
+ * later one, except that "screen off" never replaces another reason, since [releaseAtEnd] drops
+ * it once the screen is on again (review round 1).
+ */
+internal fun mergeDeferred(deferred: String?, next: String): String =
+    if (next == REASON_SCREEN_OFF && deferred != null) deferred else next
 
 /** A reason to release now, or null. A screen-off release is dropped once the screen is on again. */
 internal fun releaseAtEnd(deferred: String?, screenOn: Boolean): String? =

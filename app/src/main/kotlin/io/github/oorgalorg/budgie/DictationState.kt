@@ -21,6 +21,8 @@ internal class DictationState {
     @Volatile private var active = 0L
     /** The current network step's call; guarded by [lock]. */
     private var call: Http.CallHandle? = null
+    /** The session whose dictation last ended (Idle or Retry); guarded by [lock]. */
+    private var endedSession = -1L
 
     val current: Dictation get() = dictation
     val destroyed: Boolean get() = ended
@@ -30,7 +32,7 @@ internal class DictationState {
     /** The next session; every older ID is stale from now on. */
     fun advance(): Long = synchronized(lock) { nextSessionLocked() }
 
-    fun isActive(sessionId: Long): Boolean = !ended && sessionId != 0L && sessionId == active
+    fun isActive(sessionId: Long): Boolean = !ended && sessionId == active
 
     /**
      * Stores [payload] for a retry, only in this session's Transcribing: a callback that lost the
@@ -46,22 +48,28 @@ internal class DictationState {
     /**
      * Writes [next] if it is a real transition for this session ([sessionId] null skips that
      * check), keeping a payload a worker stored after [next] was built. Returns what was written.
+     * Beyond [canEnter] (review round 1): a session whose dictation ended can't write again (a
+     * second ending would turn its Retry into Idle and lose the payload), and Inserting is never
+     * entered twice (a second insert of the same text).
      */
     fun enter(next: Dictation, sessionId: Long?): Dictation? {
         var refusedFrom: Dictation? = null
         val written = synchronized(lock) {
             if (ended) return null
-            // A late callback: silently dropped.
-            if (sessionId != null && sessionId != active) return null
+            // A late callback, or a second ending of a finished session: silently dropped.
+            if (sessionId != null && (sessionId != active || sessionId == endedSession)) return null
             val before = dictation
             val kept = keepPayload(before, next)
-            if (!before.canEnter(next) || !before.canEnter(kept)) {
+            val again = before is Dictation.Inserting && next is Dictation.Inserting
+            if (again || !before.canEnter(next) || !before.canEnter(kept)) {
                 refusedFrom = before
                 null
             } else {
                 dictation = kept
                 // The step is over; whoever ran it lets its call finish or fail by itself.
                 if (kept !is Dictation.Transcribing) call = null
+                // Only a new session (a recording, a retry, a discard) moves on from here.
+                if (kept is Dictation.Idle || kept is Dictation.Retry) endedSession = active
                 kept
             }
         }

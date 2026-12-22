@@ -13,8 +13,9 @@ on:
 permissions:
   contents: read
 
-# A new push cancels the build still running for the same PR, or for main: the newer commit
-# includes the older one (a merge followed by its release commit, say).
+# A new push cancels the run (both jobs) still going for the same PR, or for the same branch
+# (main or beta): the newer commit includes the older one (a merge followed by its release
+# commit, say).
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -34,6 +35,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # The check only reads the history; no token is left in the checkout's git config.
+          persist-credentials: false
       # Fails on any inherited line in the app code and tests that isn't allowlisted. The
       # allowlist (scripts/inherited_allowlist.txt) holds only lines kept for compatibility.
       # Standard library only: the runner's Python 3 is enough.

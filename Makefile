@@ -1,5 +1,9 @@
 SHELL := /bin/bash
 
+# Local settings (git-ignored; see .env.example), read first so they reach every variable below,
+# JAVA_HOME and ANDROID_HOME included.
+-include .env
+
 APK        := app/build/outputs/apk/debug/app-debug.apk
 
 # The desktop (Linux x64) JNI build of sherpa-onnx v1.13.8, for make integration-test.
@@ -59,7 +63,6 @@ $(SHERPA_LINUX_JNI):
 
 ## Build, copy the APK to a phone running Termux (sshd) and open it there: Android then asks to
 ## install it. Run termux-setup-storage on the phone once. PHONE_HOST has no default.
--include .env
 SSH_PORT ?= 8022
 
 # Checked before anything is built.

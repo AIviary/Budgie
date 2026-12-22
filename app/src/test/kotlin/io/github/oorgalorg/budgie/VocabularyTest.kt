@@ -282,4 +282,31 @@ class VocabularyTest {
         assertEquals("Claude", Vocabulary.appendEntry(null, VocabularyEntry("Claude")))
         assertEquals("Claude", Vocabulary.appendEntry(" \n ", VocabularyEntry("Claude")))
     }
+
+    // Review round 1: combining marks belong to their word.
+
+    @Test fun `a Devanagari vowel sign after the match keeps the word whole`() {
+        val v = Vocabulary.parse("Raam = राम")
+        assertEquals("Raam", v.apply("राम"))
+        assertEquals("Raam और सीता", v.apply("राम और सीता"))
+        // रामायण: the next character is the vowel sign ा, part of the same word.
+        assertEquals("रामायण", v.apply("रामायण"))
+    }
+
+    @Test fun `a combining mark before the match keeps the word whole`() {
+        val v = Vocabulary.parse("Rate = rat")
+        // "e" plus a combining acute (NFD): the "rat" after it is the end of one word.
+        assertEquals("e\u0301rat", v.apply("e\u0301rat"))
+        assertEquals("cafe\u0301 Rate", v.apply("cafe\u0301 rat"))
+        // An NFD accent right after the match belongs to it too.
+        assertEquals("rat\u0301", v.apply("rat\u0301"))
+    }
+
+    @Test fun `a heard spelling with a dotted capital I matches in any case`() {
+        val v = Vocabulary.parse("Izmir City = İzmir")
+        assertEquals("Izmir City", v.apply("İzmir"))
+        assertEquals("Izmir City is warm", v.apply("izmir is warm"))
+        assertEquals("Izmir City", v.apply("İZMİR"))
+        assertEquals("İzmirli", v.apply("İzmirli"))
+    }
 }
