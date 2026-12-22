@@ -29,12 +29,13 @@ internal class RadialMenuView(context: Context) : View(context) {
     /** From a label's centre down to its baseline. */
     private val labelDrop = -(labelPaint.ascent() + labelPaint.descent()) / 2
     private val skipIcon: Drawable? = AppCompatResources.getDrawable(context, R.drawable.ic_arc_skip_cleanup)?.mutate()
-    /** The tint last given to [skipIcon]: setTint allocates, so it is set only when this changes. */
-    private var skipTint = 0
-    private var skipTinted = false
+    /** The tint last given to [skipIcon] (null: none yet): setTint allocates, so it is set only when this changes. */
+    private var skipTint: Int? = null
 
     // Set together by setArc, cleared together by dismiss.
-    private var choices: List<ArcChoice> = emptyList()
+    /** The chips shown now, in layout order; empty once dismissed. */
+    var choices: List<ArcChoice> = emptyList()
+        private set
     private var labels: Array<String> = emptyArray()
     private val chipX = FloatArray(RadialMenu.MAX_CHIPS)
     private val chipY = FloatArray(RadialMenu.MAX_CHIPS)
@@ -122,10 +123,9 @@ internal class RadialMenuView(context: Context) : View(context) {
 
     private fun drawSkipIcon(canvas: Canvas, x: Float, y: Float, chip: Float, tint: Int) {
         val icon = skipIcon ?: return
-        if (!skipTinted || tint != skipTint) {
+        if (tint != skipTint) {
             icon.setTint(tint)
             skipTint = tint
-            skipTinted = true
         }
         val half = (chip * SKIP_ICON_SCALE / 2).toInt()
         icon.setBounds(x.toInt() - half, y.toInt() - half, x.toInt() + half, y.toInt() + half)

@@ -24,15 +24,16 @@ enum class RecentsLock { NONE, LOCK, KEEP_OPEN }
 /** An extra's value, resolved for this app by [KeepRunning.candidates]. */
 enum class ExtraValue { PACKAGE_NAME, APP_LABEL }
 
+/** The table leaves out an argument that equals its default. */
 data class KeepRunningStep(
     val title: String,
     val howTo: String,
-    /** `package/class`, the class written in full, the newest system version first. */
-    val screens: List<String>,
-    /** Sent with each of [screens], in this order. */
-    val extras: Map<String, ExtraValue>,
-    val fallbacks: List<Fallback>,
     val status: StatusSource,
+    /** `package/class`, the class written in full, the newest system version first. */
+    val screens: List<String> = emptyList(),
+    /** Sent with each of [screens], in this order. */
+    val extras: Map<String, ExtraValue> = emptyMap(),
+    val fallbacks: List<Fallback> = listOf(Fallback.APP_INFO),
 )
 
 data class MakerEntry(
@@ -74,8 +75,6 @@ object KeepRunning {
                     screens = listOf(
                         "com.miui.securitycenter/com.miui.permcenter.autostart.AutoStartManagementActivity",
                     ),
-                    extras = emptyMap(),
-                    fallbacks = listOf(Fallback.APP_INFO),
                     status = StatusSource.XIAOMI_AUTOSTART,
                 ),
                 KeepRunningStep(
@@ -86,7 +85,6 @@ object KeepRunning {
                         "com.miui.powerkeeper/com.miui.powerkeeper.ui.HiddenAppsConfigActivity",
                     ),
                     extras = mapOf("package_name" to ExtraValue.PACKAGE_NAME, "package_label" to ExtraValue.APP_LABEL),
-                    fallbacks = listOf(Fallback.APP_INFO),
                     status = StatusSource.NONE,
                 ),
             ),
@@ -100,9 +98,6 @@ object KeepRunning {
                 KeepRunningStep(
                     title = "Battery: Unrestricted",
                     howTo = "Tap Battery and choose \"Unrestricted\"",
-                    screens = emptyList(),
-                    extras = emptyMap(),
-                    fallbacks = listOf(Fallback.APP_INFO),
                     status = StatusSource.BATTERY_ALLOWLIST,
                 ),
                 KeepRunningStep(
@@ -112,7 +107,6 @@ object KeepRunning {
                         "com.samsung.android.lool/com.samsung.android.sm.battery.ui.BatteryActivity",
                         "com.samsung.android.sm/com.samsung.android.sm.battery.ui.BatteryActivity",
                     ),
-                    extras = emptyMap(),
                     fallbacks = listOf(Fallback.POWER_USAGE, Fallback.APP_INFO),
                     status = StatusSource.NONE,
                 ),
@@ -131,15 +125,11 @@ object KeepRunning {
                         "com.hihonor.systemmanager/com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
                         "com.hihonor.systemmanager/com.hihonor.systemmanager.appcontrol.activity.StartupAppControlActivity",
                     ),
-                    extras = emptyMap(),
-                    fallbacks = listOf(Fallback.APP_INFO),
                     status = StatusSource.NONE,
                 ),
                 KeepRunningStep(
                     title = "Battery optimization: Don't allow",
                     howTo = "Choose \"All apps\", find Budgie and choose \"Don't allow\"",
-                    screens = emptyList(),
-                    extras = emptyMap(),
                     fallbacks = listOf(Fallback.BATTERY_LIST, Fallback.APP_INFO),
                     status = StatusSource.BATTERY_ALLOWLIST,
                 ),
@@ -158,15 +148,11 @@ object KeepRunning {
                         "com.huawei.systemmanager/com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
                         "com.huawei.systemmanager/com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity",
                     ),
-                    extras = emptyMap(),
-                    fallbacks = listOf(Fallback.APP_INFO),
                     status = StatusSource.NONE,
                 ),
                 KeepRunningStep(
                     title = "Battery optimization: Don't allow",
                     howTo = "Choose \"All apps\", find Budgie and choose \"Don't allow\"",
-                    screens = emptyList(),
-                    extras = emptyMap(),
                     fallbacks = listOf(Fallback.BATTERY_LIST, Fallback.APP_INFO),
                     status = StatusSource.BATTERY_ALLOWLIST,
                 ),
@@ -186,16 +172,11 @@ object KeepRunning {
                         "com.coloros.safecenter/com.coloros.safecenter.permission.startup.StartupAppListActivity",
                         "com.oneplus.security/com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity",
                     ),
-                    extras = emptyMap(),
-                    fallbacks = listOf(Fallback.APP_INFO),
                     status = StatusSource.NONE,
                 ),
                 KeepRunningStep(
                     title = "Battery: allow background activity",
                     howTo = "Tap Battery usage and turn on \"Allow background activity\"",
-                    screens = emptyList(),
-                    extras = emptyMap(),
-                    fallbacks = listOf(Fallback.APP_INFO),
                     status = StatusSource.NONE,
                 ),
             ),
@@ -215,16 +196,11 @@ object KeepRunning {
                         "com.iqoo.secure/com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity",
                         "com.vivo.abe/com.vivo.applicationbehaviorengine.ui.ExcessivePowerManagerActivity",
                     ),
-                    extras = emptyMap(),
-                    fallbacks = listOf(Fallback.APP_INFO),
                     status = StatusSource.NONE,
                 ),
                 KeepRunningStep(
                     title = "Battery: Unrestricted",
                     howTo = "Tap Battery and choose \"Unrestricted\" or allow high background usage",
-                    screens = emptyList(),
-                    extras = emptyMap(),
-                    fallbacks = listOf(Fallback.APP_INFO),
                     status = StatusSource.NONE,
                 ),
             ),
@@ -242,16 +218,11 @@ object KeepRunning {
                         "com.asus.mobilemanager/com.asus.mobilemanager.autostart.AutoStartActivity",
                         "com.asus.mobilemanager/com.asus.mobilemanager.entry.FunctionActivity",
                     ),
-                    extras = emptyMap(),
-                    fallbacks = listOf(Fallback.APP_INFO),
                     status = StatusSource.NONE,
                 ),
                 KeepRunningStep(
                     title = "Battery: Unrestricted",
                     howTo = "Tap Battery and choose \"Unrestricted\"",
-                    screens = emptyList(),
-                    extras = emptyMap(),
-                    fallbacks = listOf(Fallback.APP_INFO),
                     status = StatusSource.BATTERY_ALLOWLIST,
                 ),
             ),
@@ -268,16 +239,11 @@ object KeepRunning {
                     screens = listOf(
                         "com.meizu.safe/com.meizu.safe.permission.SmartBGActivity",
                     ),
-                    extras = emptyMap(),
-                    fallbacks = listOf(Fallback.APP_INFO),
                     status = StatusSource.NONE,
                 ),
                 KeepRunningStep(
                     title = "Battery: Unrestricted",
                     howTo = "Tap Battery and choose \"Unrestricted\"",
-                    screens = emptyList(),
-                    extras = emptyMap(),
-                    fallbacks = listOf(Fallback.APP_INFO),
                     status = StatusSource.BATTERY_ALLOWLIST,
                 ),
             ),
@@ -294,16 +260,11 @@ object KeepRunning {
                     screens = listOf(
                         "com.transsion.phonemaster/com.cyin.himgr.autostart.AutoStartActivity",
                     ),
-                    extras = emptyMap(),
-                    fallbacks = listOf(Fallback.APP_INFO),
                     status = StatusSource.NONE,
                 ),
                 KeepRunningStep(
                     title = "Battery: Unrestricted",
                     howTo = "Tap Battery and choose \"Unrestricted\"",
-                    screens = emptyList(),
-                    extras = emptyMap(),
-                    fallbacks = listOf(Fallback.APP_INFO),
                     status = StatusSource.BATTERY_ALLOWLIST,
                 ),
             ),
@@ -317,9 +278,6 @@ object KeepRunning {
                 KeepRunningStep(
                     title = "Battery: Unrestricted",
                     howTo = "Tap App battery usage (Battery on older versions), turn on \"Allow background usage\" if it's there, and choose \"Unrestricted\"",
-                    screens = emptyList(),
-                    extras = emptyMap(),
-                    fallbacks = listOf(Fallback.APP_INFO),
                     status = StatusSource.BATTERY_ALLOWLIST,
                 ),
             ),

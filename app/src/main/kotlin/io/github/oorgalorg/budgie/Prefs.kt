@@ -15,9 +15,8 @@ enum class BackupRule { BACKED_UP, NEVER, SAME_PHONE }
 enum class PrefType { BOOLEAN, INT, FLOAT, STRING }
 
 /** One stored setting: its key, type, default and backup rule, declared once. */
-sealed class Pref<T>(val key: String, val backup: BackupRule) {
+sealed class Pref<T>(val key: String, val backup: BackupRule, val type: PrefType) {
     abstract val default: T
-    abstract val type: PrefType
     abstract fun read(prefs: SharedPreferences): T
     abstract fun write(editor: SharedPreferences.Editor, value: T)
 }
@@ -26,8 +25,7 @@ class BooleanPref(
     key: String,
     override val default: Boolean,
     backup: BackupRule = BackupRule.BACKED_UP,
-) : Pref<Boolean>(key, backup) {
-    override val type: PrefType get() = PrefType.BOOLEAN
+) : Pref<Boolean>(key, backup, PrefType.BOOLEAN) {
     override fun read(prefs: SharedPreferences): Boolean = prefs.getBoolean(key, default)
     override fun write(editor: SharedPreferences.Editor, value: Boolean) {
         editor.putBoolean(key, value)
@@ -39,11 +37,10 @@ class IntPref(
     key: String,
     backup: BackupRule = BackupRule.BACKED_UP,
     private val defaultOf: () -> Int,
-) : Pref<Int>(key, backup) {
+) : Pref<Int>(key, backup, PrefType.INT) {
     constructor(key: String, fixed: Int, backup: BackupRule = BackupRule.BACKED_UP) : this(key, backup, { fixed })
 
     override val default: Int get() = defaultOf()
-    override val type: PrefType get() = PrefType.INT
     // One getter call, not contains-then-get: a key removed in between would read as 0 (no
     // recording limit, never free the model). The default is cheap to compute.
     override fun read(prefs: SharedPreferences): Int = prefs.getInt(key, defaultOf())
@@ -56,8 +53,7 @@ class FloatPref(
     key: String,
     override val default: Float,
     backup: BackupRule = BackupRule.BACKED_UP,
-) : Pref<Float>(key, backup) {
-    override val type: PrefType get() = PrefType.FLOAT
+) : Pref<Float>(key, backup, PrefType.FLOAT) {
     override fun read(prefs: SharedPreferences): Float = prefs.getFloat(key, default)
     override fun write(editor: SharedPreferences.Editor, value: Float) {
         editor.putFloat(key, value)
@@ -69,8 +65,7 @@ class StringPref(
     key: String,
     override val default: String,
     backup: BackupRule = BackupRule.BACKED_UP,
-) : Pref<String>(key, backup) {
-    override val type: PrefType get() = PrefType.STRING
+) : Pref<String>(key, backup, PrefType.STRING) {
     override fun read(prefs: SharedPreferences): String = prefs.getString(key, null) ?: default
     override fun write(editor: SharedPreferences.Editor, value: String) {
         editor.putString(key, value)
@@ -81,9 +76,8 @@ class StringPref(
 class OptionalStringPref(
     key: String,
     backup: BackupRule = BackupRule.BACKED_UP,
-) : Pref<String?>(key, backup) {
+) : Pref<String?>(key, backup, PrefType.STRING) {
     override val default: String? get() = null
-    override val type: PrefType get() = PrefType.STRING
     override fun read(prefs: SharedPreferences): String? = prefs.getString(key, null)
     override fun write(editor: SharedPreferences.Editor, value: String?) {
         if (value == null) editor.remove(key) else editor.putString(key, value)

@@ -100,6 +100,13 @@ internal class ModelDownloaderTest {
         assertTrue("the body stalled", fake.awaitStall())
     }
 
+    /** Ends [model]'s reservation as a cancel before its thread does: ✕, then the late service start. */
+    private fun dropReservation(model: Model = whisper) {
+        ModelDownloader.cancel(model)
+        assertFalse(ModelDownloader.download(env, model))
+        assertNull(ModelDownloader.state(model))
+    }
+
     private fun awaitEnd(): DownloadState = ends.poll(10, TimeUnit.SECONDS) ?: throw AssertionError("the download didn't end")
 
     private fun trashEmpty(): Boolean = File(filesDir, "model-trash").let { !it.exists() || it.list()!!.isEmpty() }
@@ -397,7 +404,7 @@ internal class ModelDownloaderTest {
         assertEquals(DownloadState.Downloading(0f), ModelDownloader.state(whisper))
         assertEquals(mapOf(WHISPER to DownloadState.Downloading(0f)), ModelDownloader.activeDownloads())
         assertEquals(1, ModelDownloader.activeCount())
-        ModelDownloader.cancelReservation(whisper)
+        dropReservation()
         assertNull(ModelDownloader.state(whisper))
         assertTrue(ModelDownloader.reserve(whisper))
     }
@@ -452,10 +459,47 @@ internal class ModelDownloaderTest {
 
     @Test fun `refuseStart leaves a download whose thread already runs`() {
         startStalled()
-        ModelDownloader.refuseStart(whisper, DownloadFailure.CantStart)
+        assertFalse(ModelDownloader.refuseStart(whisper, DownloadFailure.CantStart))
         assertTrue(ModelDownloader.state(whisper) is DownloadState.Downloading)
         ModelDownloader.cancel(whisper)
         assertEquals(DownloadState.Cancelled, awaitEnd())
+    }
+
+    @Test fun `a refusal after stopAll ended the reservation keeps the first error and posts nothing`() {
+        assertTrue(ModelDownloader.reserve(whisper))
+        ModelDownloader.stopAll(DownloadFailure.TimeLimit)
+        val timeLimit = "Android's daily time for downloads is used up. Tap to continue later."
+        // The service's late startForeground is refused too.
+        assertFalse(ModelDownloader.refuseStart(whisper, DownloadFailure.CantStart))
+        assertEquals(timeLimit, ModelDownloader.lastError(whisper))
+        assertEquals(listOf(DownloadState.Error(timeLimit)), eventsOf(whisper))
+    }
+
+    /** A model of [whisper]'s files under another name, so it can run next to it. */
+    private val twin = whisper.copy(name = "Test Whisper twin", archive = "sherpa-onnx-whisper-small")
+
+    @Test fun `prepareStart counts what other running downloads still have to fetch`() {
+        // 301 000 bytes in all; 190 000 of them are on the phone once the decoder stalls.
+        startStalled()
+        val needed = requiredBytes(twin, 0)
+        val left = total.toLong() - 190_000
+        assertEquals(StartResult.NO_SPACE, ModelDownloader.prepareStart(filesDir, twin, select = false) { needed + left - 1 })
+        assertEquals(StartResult.STARTED, ModelDownloader.prepareStart(filesDir, twin, select = false) { needed + left })
+        dropReservation(twin)
+        // The twin's NoSpace error and its cancel are ends too; only the Whisper's is awaited.
+        ends.clear()
+        ModelDownloader.cancel(whisper)
+        assertEquals(DownloadState.Cancelled, awaitEnd())
+    }
+
+    @Test fun `the download thread counts what other running downloads still have to fetch`() {
+        // A reservation whose thread hasn't started has all its bytes still to fetch.
+        assertTrue(ModelDownloader.reserve(twin))
+        free = requiredBytes(whisper, 0) + total.toLong() - 1
+        assertTrue(runDownload() is DownloadState.Error)
+        assertTrue(fake.requests.isEmpty())
+        free++
+        assertEquals(DownloadState.Done, runDownload())
     }
 
     @Test fun `prepareStart checks the space before reserving`() {
@@ -483,7 +527,7 @@ internal class ModelDownloaderTest {
         File(staging(whisper), "base-encoder.int8.onnx").writeBytes(encoder)
         // 301 000 bytes in all, 150 000 present: 151 000 plus the margin are needed.
         assertEquals(StartResult.STARTED, ModelDownloader.prepareStart(filesDir, whisper, select = false) { 50_160_000L })
-        ModelDownloader.cancelReservation(whisper)
+        dropReservation()
         File(staging(whisper), "base-encoder.int8.onnx").delete()
         assertEquals(StartResult.NO_SPACE, ModelDownloader.prepareStart(filesDir, whisper, select = false) { 50_160_000L })
     }
@@ -645,6 +689,7 @@ internal class ModelDownloaderTest {
         assertTrue(File(dir, INSTALLED_MARKER).exists())
         assertTrue(ModelDownloader.isInstalled(filesDir, whisper))
     }
+
 
     @Test fun `an interrupted folder without the marker or a model doesn't count`() {
         val dir = installed(whisper).apply { mkdirs() }

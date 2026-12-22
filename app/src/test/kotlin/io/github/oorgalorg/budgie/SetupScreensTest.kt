@@ -7,7 +7,7 @@ import org.junit.Test
 /**
  * More of the setup screens' rules (docs/specs/07-main-screen-and-setup.md): the entry kind of
  * a creation, the key drafts when a page is left, an unknown cleanup mode, the microphone request
- * codes, and two branches the other tests leave open.
+ * codes, and a branch the other tests leave open.
  */
 class SetupScreensTest {
 
@@ -38,11 +38,12 @@ class SetupScreensTest {
     }
 
     @Test fun `a first run reached from the notification resumes instead of starting over`() {
-        val facts = SetupFacts(
-            micGranted = true, service = AccessibilityState.OFF, useLocal = true,
-            hasLocalModel = false, modelDownloading = true, transcriptionConfigured = false,
+        val now = SetupReading(
+            micGranted = true, micBlocked = false, shown = ServiceShown.OFF, useLocal = true,
+            hasLocalModel = false, modelDownloading = true, transcription = CloudTarget(null, "", ""),
+            cleanupMode = Prefs.CLEANUP_HOLD, cleanup = CloudTarget(null, "", ""), vendorLabel = "",
         )
-        val actions = entryActions(entryKind(false, 0, download), setupDone = false, facts = facts, disclosureAsked = false)
+        val actions = entryActions(entryKind(false, 0, download), setupDone = false, now = now, disclosureAsked = false)
         assertEquals(listOf(EntryAction.StartAssistant(SetupStep.ACCESSIBILITY)), actions)
     }
 
@@ -90,14 +91,6 @@ class SetupScreensTest {
     @Test fun `an empty answer to a microphone request is an interruption`() {
         assertEquals(MicRequest.INTERRUPTED, micRequest(SettingsScreen.REQUEST_MIC_ROW, 0))
         assertEquals(MicRequest.INTERRUPTED, micRequest(SettingsScreen.REQUEST_MIC_ON_LAUNCH, 0))
-    }
-
-    @Test fun `a card with nothing missing but the service off still asks for the service`() {
-        // missingSetup always names an OFF service; the card keeps itself whole all the same.
-        val card = statusCard(emptyList(), ServiceShown.OFF)
-        assertEquals("Setup needed", card.title)
-        assertEquals(StatusTone.ATTENTION, card.tone)
-        assertEquals(setupStatusLine(listOf("accessibility service"), AccessibilityState.OFF), card.line)
     }
 
     @Test fun `cleanup next without a save result`() {

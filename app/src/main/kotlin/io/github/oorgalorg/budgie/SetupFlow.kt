@@ -48,31 +48,41 @@ internal fun setupStepNumber(step: SetupStep, useLocal: Boolean): Int? =
 /** The pages with key fields: [SetupStep.CLOUD] and [SetupStep.CLEANUP]. */
 internal fun securesWindow(step: SetupStep): Boolean = step == SetupStep.CLOUD || step == SetupStep.CLEANUP
 
-/** What the entry rules and the resume step look at, read once by the screen. */
-internal data class SetupFacts(
+/**
+ * One read of the setup state, made by the screen: the entry rules, the resume step, the status
+ * card and the next steps all look at it. [shown] is the service as displayed (switched on but
+ * not running reads as starting for a moment); [vendorLabel] names the phone maker's settings.
+ */
+internal data class SetupReading(
     val micGranted: Boolean,
-    val service: AccessibilityState,
+    val micBlocked: Boolean,
+    val shown: ServiceShown,
     val useLocal: Boolean,
     val hasLocalModel: Boolean,
     val modelDownloading: Boolean,
-    val transcriptionConfigured: Boolean,
-)
+    val transcription: CloudTarget,
+    val cleanupMode: String,
+    val cleanup: CloudTarget,
+    val vendorLabel: String,
+) {
+    val cleanupAlways: Boolean get() = cleanupMode == Prefs.CLEANUP_ALWAYS
+}
 
 /** The service switched on, and the mode's transcription in place (an installed model, or the cloud target). */
-internal fun isConfigured(facts: SetupFacts): Boolean {
+internal fun isConfigured(now: SetupReading): Boolean {
     // Switched on is enough: the service may connect a moment after the screen starts.
-    val switchedOn = facts.service != AccessibilityState.OFF
-    val transcribes = if (facts.useLocal) facts.hasLocalModel else facts.transcriptionConfigured
+    val switchedOn = now.shown != ServiceShown.OFF
+    val transcribes = if (now.useLocal) now.hasLocalModel else now.transcription.isConfigured
     return switchedOn && transcribes
 }
 
 /** The first step whose work isn't done, for a first run started again. */
-internal fun resumeSetupStep(facts: SetupFacts): SetupStep = when {
-    !facts.micGranted -> SetupStep.MICROPHONE
+internal fun resumeSetupStep(now: SetupReading): SetupStep = when {
+    !now.micGranted -> SetupStep.MICROPHONE
     // A download that is running finishes by itself; the model step has nothing left to do.
-    facts.useLocal && !facts.hasLocalModel && !facts.modelDownloading -> SetupStep.LOCAL_MODEL
-    !facts.useLocal && !facts.transcriptionConfigured -> SetupStep.CLOUD
-    facts.service != AccessibilityState.RUNNING -> SetupStep.ACCESSIBILITY
+    now.useLocal && !now.hasLocalModel && !now.modelDownloading -> SetupStep.LOCAL_MODEL
+    !now.useLocal && !now.transcription.isConfigured -> SetupStep.CLOUD
+    now.shown != ServiceShown.ON -> SetupStep.ACCESSIBILITY
     else -> SetupStep.DONE
 }
 
@@ -108,16 +118,16 @@ internal sealed interface EntryAction {
 }
 
 /** The entry rules; [disclosureAsked] is the update notice's extra. */
-internal fun entryActions(kind: EntryKind, setupDone: Boolean, facts: SetupFacts, disclosureAsked: Boolean): List<EntryAction> {
+internal fun entryActions(kind: EntryKind, setupDone: Boolean, now: SetupReading, disclosureAsked: Boolean): List<EntryAction> {
     if (kind == EntryKind.RECREATED) return emptyList()
     // A relaunch from recents carries the old intent's extras: the notice was handled back then.
     val notice = disclosureAsked && kind != EntryKind.FROM_HISTORY
     val actions = mutableListOf<EntryAction>()
     if (!setupDone) {
-        if (!isConfigured(facts)) {
+        if (!isConfigured(now)) {
             val start = when {
                 notice -> SetupStep.ACCESSIBILITY
-                kind == EntryKind.NEW_INTENT -> resumeSetupStep(facts)
+                kind == EntryKind.NEW_INTENT -> resumeSetupStep(now)
                 else -> SetupStep.WELCOME
             }
             // The assistant asks for the microphone in its own step.
@@ -128,7 +138,7 @@ internal fun entryActions(kind: EntryKind, setupDone: Boolean, facts: SetupFacts
     }
     when {
         notice -> actions += EntryAction.OpenDisclosure
-        kind != EntryKind.NEW_INTENT && !facts.micGranted -> actions += EntryAction.AskMicrophone
+        kind != EntryKind.NEW_INTENT && !now.micGranted -> actions += EntryAction.AskMicrophone
     }
     return actions
 }
@@ -187,6 +197,13 @@ internal fun proposedCleanupProvider(
 /** Done writes the proposal: the pref unset, the mode not Never, and the proposal not the default. */
 internal fun writesProposal(prefSet: Boolean, mode: String, proposal: CloudProvider?): Boolean =
     !prefSet && mode != Prefs.CLEANUP_NEVER && proposal != null && proposal != CloudTask.POST_PROCESSING.defaultProvider
+
+/**
+ * The provider Done on the cleanup page writes, or null for none: the one picked on the page, else
+ * the proposal when [writesProposal] says so. Never with mode Never, which shows no provider.
+ */
+internal fun cleanupProviderOnDone(mode: String, picked: CloudProvider?, prefSet: Boolean, proposal: CloudProvider?): CloudProvider? =
+    if (mode == Prefs.CLEANUP_NEVER) null else picked ?: proposal.takeIf { writesProposal(prefSet, mode, it) }
 
 /** How the assistant's save of a provider and key ended. */
 internal enum class CloudSave {

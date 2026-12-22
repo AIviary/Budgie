@@ -7,10 +7,10 @@ import org.junit.Test
 /** When a denied microphone request leads to app info (docs/specs/07-main-screen-and-setup.md, §6.8). */
 class MicPermissionTest {
 
-    private val fresh = MicMemory()
-    private val unclear = MicMemory(unclear = true)
-    private val blocked = MicMemory(blocked = true)
-    private val reset = MicOutcome(MicMemory(), openAppInfo = false, message = null)
+    private val fresh = MicMemory.NONE
+    private val unclear = MicMemory.UNCLEAR
+    private val blocked = MicMemory.BLOCKED
+    private val reset = MicOutcome(MicMemory.NONE, openAppInfo = false, message = null)
 
     private val blockedNote = "Microphone blocked. Tap again to allow it in app info."
     private val unclearNote = "Microphone not allowed. Tap again if no prompt appeared."
@@ -51,7 +51,6 @@ class MicPermissionTest {
     @Test
     fun `a tap on a blocked permission opens app info`() {
         assertEquals(MicTap.OPEN_APP_INFO, micTap(granted = false, memory = blocked))
-        assertEquals(MicTap.OPEN_APP_INFO, micTap(granted = false, memory = MicMemory(blocked = true, unclear = true)))
     }
 
     @Test
@@ -138,7 +137,7 @@ class MicPermissionTest {
     fun `blocked from before opens app info on the second tap`() {
         val (first, openedFirst) = tap(fresh, MicAnswer.UNCLEAR)
         assertFalse(openedFirst)
-        assertEquals(true to true, tap(first, MicAnswer.UNCLEAR).let { (memory, opened) -> memory.blocked to opened })
+        assertEquals(blocked to true, tap(first, MicAnswer.UNCLEAR))
     }
 
     @Test

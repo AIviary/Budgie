@@ -111,6 +111,9 @@ internal class RadialMenuTest {
 
     private fun wrap(a: Double): Double = atan2(sin(a), cos(a))
 
+    /** The angle between neighbours, from the first two chips (two or more). */
+    private val ArcLayout.step: Double get() = abs(wrap(angles[1] - angles[0]))
+
     private fun deg(d: Double): Double = d * PI / 180
 
     private fun hitAt(layout: ArcLayout, angle: Double, distance: Float): Int =
@@ -455,7 +458,7 @@ internal class RadialMenuTest {
     @Test fun `exactly between two chips the lower index wins`() {
         // Chips straight right and straight down; the thumb at 45°.
         val layout = ArcLayout(
-            radius = 100f, angles = listOf(0.0, PI / 2), step = PI / 2, catchAngle = PI / 4, deadZone = 10f, fits = true,
+            radius = 100f, angles = listOf(0.0, PI / 2), catchAngle = PI / 4, deadZone = 10f, fits = true,
         )
         assertEquals(0, RadialMenu.hit(100f, 100f, layout))
     }
@@ -463,7 +466,7 @@ internal class RadialMenuTest {
     @Test fun `between two chips' catch ranges nothing is picked`() {
         // A layout whose catch angle is narrower than half its step: the hit test uses the layout's own.
         val layout = ArcLayout(
-            radius = 100f, angles = listOf(-deg(20.0), deg(20.0)), step = deg(40.0), catchAngle = deg(10.0),
+            radius = 100f, angles = listOf(-deg(20.0), deg(20.0)), catchAngle = deg(10.0),
             deadZone = 60f, fits = true,
         )
         assertEquals(-1, hitAt(layout, 0.0, 100f))
@@ -475,7 +478,7 @@ internal class RadialMenuTest {
     }
 
     @Test fun `an empty layout picks nothing`() {
-        val empty = ArcLayout(radius = 100f, angles = emptyList(), step = 0.0, catchAngle = 0.0, deadZone = 60f, fits = true)
+        val empty = ArcLayout(radius = 100f, angles = emptyList(), catchAngle = 0.0, deadZone = 60f, fits = true)
         assertEquals(-1, RadialMenu.hit(-100f, 0f, empty))
         assertEquals(-1, RadialMenu.hit(0f, 0f, empty))
     }

@@ -1,7 +1,9 @@
 package io.github.oorgalorg.budgie
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The main screen's status card, next steps, subtitles and model pick (docs/specs/07-main-screen-and-setup.md). */
@@ -24,6 +26,29 @@ class MainStatusTest {
         assertEquals(ServiceShown.STARTING, shownService(AccessibilityState.ENABLED_NOT_RUNNING, 1_999))
         assertEquals(ServiceShown.NOT_RUNNING, shownService(AccessibilityState.ENABLED_NOT_RUNNING, 2_000))
         assertEquals(ServiceShown.NOT_RUNNING, shownService(AccessibilityState.ENABLED_NOT_RUNNING, 3_600_000))
+    }
+
+    @Test
+    fun `a resume after not running, with nothing changed, skips the grace`() {
+        assertFalse(graceOnResume(ServiceShown.NOT_RUNNING, AccessibilityState.ENABLED_NOT_RUNNING, settingsOpened = false))
+    }
+
+    @Test
+    fun `back from the accessibility settings the grace starts again`() {
+        assertTrue(graceOnResume(ServiceShown.NOT_RUNNING, AccessibilityState.ENABLED_NOT_RUNNING, settingsOpened = true))
+    }
+
+    @Test
+    fun `a change of state, or no not running before, starts the grace`() {
+        // The service stopped while the screen was away, or was switched on elsewhere.
+        assertTrue(graceOnResume(ServiceShown.ON, AccessibilityState.ENABLED_NOT_RUNNING, settingsOpened = false))
+        assertTrue(graceOnResume(ServiceShown.OFF, AccessibilityState.ENABLED_NOT_RUNNING, settingsOpened = false))
+        // Left while still starting, or never shown yet (the first resume).
+        assertTrue(graceOnResume(ServiceShown.STARTING, AccessibilityState.ENABLED_NOT_RUNNING, settingsOpened = false))
+        assertTrue(graceOnResume(null, AccessibilityState.ENABLED_NOT_RUNNING, settingsOpened = false))
+        // The grace only matters while the service isn't running; for the others it changes nothing.
+        assertTrue(graceOnResume(ServiceShown.NOT_RUNNING, AccessibilityState.RUNNING, settingsOpened = false))
+        assertTrue(graceOnResume(ServiceShown.NOT_RUNNING, AccessibilityState.OFF, settingsOpened = false))
     }
 
     // --- The status card ---
@@ -91,11 +116,30 @@ class MainStatusTest {
     private val vendor = "Xiaomi, Redmi and POCO (HyperOS, MIUI)"
 
     /** Everything in place, in local mode, unless an argument says otherwise. */
+    private fun reading(
+        mic: Boolean = true, blocked: Boolean = false, shown: ServiceShown = ServiceShown.ON, local: Boolean = true,
+        model: Boolean = true, downloading: Boolean = false, transcription: CloudTarget = keyed,
+        always: Boolean = false, cleanup: CloudTarget = keyed,
+    ) = SetupReading(
+        micGranted = mic, micBlocked = blocked, shown = shown, useLocal = local, hasLocalModel = model,
+        modelDownloading = downloading, transcription = transcription,
+        cleanupMode = if (always) Prefs.CLEANUP_ALWAYS else Prefs.CLEANUP_HOLD, cleanup = cleanup, vendorLabel = vendor,
+    )
+
     private fun steps(
         mic: Boolean = true, blocked: Boolean = false, shown: ServiceShown = ServiceShown.ON, local: Boolean = true,
         model: Boolean = true, downloading: Boolean = false, transcription: CloudTarget = keyed,
         always: Boolean = false, cleanup: CloudTarget = keyed,
-    ) = nextSteps(mic, blocked, shown, local, model, downloading, transcription, always, cleanup, vendor)
+    ) = nextSteps(reading(mic, blocked, shown, local, model, downloading, transcription, always, cleanup))
+
+    @Test
+    fun `the card of a reading counts cleanup only in Always`() {
+        assertEquals(statusCard(emptyList(), ServiceShown.ON), statusCard(reading(cleanup = keyless)))
+        assertEquals(
+            statusCard(listOf("microphone permission", "OpenRouter API key for cleanup"), ServiceShown.STARTING),
+            statusCard(reading(mic = false, shown = ServiceShown.STARTING, always = true, cleanup = keyless)),
+        )
+    }
 
     @Test
     fun `nothing to do gives no steps`() {

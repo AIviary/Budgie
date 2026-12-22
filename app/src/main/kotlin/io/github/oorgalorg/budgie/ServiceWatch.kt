@@ -24,6 +24,12 @@ internal class ServiceWatch(private val screen: SettingsScreen) {
     /** The one refresh at the end of the grace, so "Starting…" turns into what is true then. */
     private val graceOver = Runnable { screen.refresh() }
 
+    /** What [shown] last returned; null before the first time. */
+    private var lastShown: ServiceShown? = null
+
+    /** The accessibility settings were opened from this screen since it last resumed. */
+    private var settingsOpened = false
+
     /** One `Settings.Secure` read at most. */
     fun state(): AccessibilityState = when {
         WhisperAccessibilityService.instance != null -> AccessibilityState.RUNNING
@@ -38,6 +44,7 @@ internal class ServiceWatch(private val screen: SettingsScreen) {
     fun shown(state: AccessibilityState): ServiceShown {
         val elapsed = SystemClock.elapsedRealtime() - resumedAt
         val shown = shownService(state, elapsed)
+        lastShown = shown
         main.removeCallbacks(graceOver)
         if (attached && shown == ServiceShown.STARTING) main.postDelayed(graceOver, SERVICE_START_GRACE_MS - elapsed)
         return shown
@@ -45,9 +52,16 @@ internal class ServiceWatch(private val screen: SettingsScreen) {
 
     /** From the screen's onResume, before its refresh. */
     fun attach() {
-        resumedAt = SystemClock.elapsedRealtime()
+        // Skipped, the grace stays over: "not running" was shown, so it had ended before the pause.
+        if (graceOnResume(lastShown, state(), settingsOpened)) resumedAt = SystemClock.elapsedRealtime()
+        settingsOpened = false
         attached = true
         WhisperAccessibilityService.onRunningChanged = hook
+    }
+
+    /** Before the screen opens the accessibility settings (or the disclosure that leads there). */
+    fun openingSettings() {
+        settingsOpened = true
     }
 
     /** From the screen's onPause. Another screen's hand-off, set since, is left alone. */

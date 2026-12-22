@@ -18,24 +18,17 @@ enum class CleanupWire { CHAT_COMPLETIONS, ANTHROPIC_MESSAGES, GEMINI_GENERATE }
 /** Where the model picker gets its list. */
 enum class ModelListKind { PRESETS, OPENROUTER_PUBLIC, OPENAI_FILTERED, SERVER_UNFILTERED }
 
-/** What a provider offers for one task: the pref holding the chosen model, its default and the presets. */
-sealed interface ModelOffer {
-    val modelPref: String
-    val defaultModel: String
-    val presets: List<String>
-}
+/**
+ * What a provider offers for one task: its request shape [wire], the pref holding the chosen
+ * model, its default and the presets.
+ */
+data class ModelOffer<W : Enum<W>>(val wire: W, val modelPref: String, val defaultModel: String, val presets: List<String>)
 
 /** A provider's transcription: its request shape and models. */
-data class TranscriptionOffer(
-    val wire: TranscriptionWire, override val modelPref: String, override val defaultModel: String,
-    override val presets: List<String>,
-) : ModelOffer
+typealias TranscriptionOffer = ModelOffer<TranscriptionWire>
 
 /** A provider's cleanup and translation: its request shape and models. */
-data class CleanupOffer(
-    val wire: CleanupWire, override val modelPref: String, override val defaultModel: String,
-    override val presets: List<String>,
-) : ModelOffer
+typealias CleanupOffer = ModelOffer<CleanupWire>
 
 /**
  * Every fact about a cloud provider, in display order. The strings are stored in or read from the
@@ -147,12 +140,12 @@ enum class CloudTask(val providerPref: String, val outputModality: String) {
     fun defaultModel(provider: CloudProvider): String = offered(provider).defaultModel
     fun presets(provider: CloudProvider): List<String> = offered(provider).presets
 
-    private fun offerOf(provider: CloudProvider): ModelOffer? = when (this) {
+    private fun offerOf(provider: CloudProvider): ModelOffer<*>? = when (this) {
         TRANSCRIPTION -> provider.transcription
         POST_PROCESSING -> provider.cleanup
     }
 
-    private fun offered(provider: CloudProvider): ModelOffer =
+    private fun offered(provider: CloudProvider): ModelOffer<*> =
         requireNotNull(offerOf(provider)) { "${provider.label} doesn't offer $name" }
 }
 
