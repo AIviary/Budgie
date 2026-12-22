@@ -1,6 +1,6 @@
 # Building Budgie
 
-This file holds the build-from-source steps, the test commands, CI APK details, and the signed release build. User install steps stay in [README.md](README.md). Architecture stays in [CLAUDE.md](CLAUDE.md). F-Droid tag and rebuild checks stay in [docs/fdroid-release.md](docs/fdroid-release.md).
+This file holds the build-from-source steps, the test commands, CI APK details, and the signed release build. User install steps stay in [README.md](README.md). Architecture stays in [CLAUDE.md](CLAUDE.md). F-Droid tag and rebuild checks stay in [docs/fdroid-release.md](docs/fdroid-release.md). A beta tag on `main` is in [docs/beta-release.md](docs/beta-release.md).
 
 ## Requirements
 
@@ -63,7 +63,7 @@ Release builds are reproducible: two clean builds from the same commit produce a
 
 ## Store listing files
 
-Store listing text, the 512×512 icon, phone screenshots and the changelog for each `versionCode` live in `fastlane/metadata/android/en-US/`. For a new release, add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. Use the integer `versionCode`, not `versionName`. Keep that file at most 500 characters. [docs/fdroid-release.md](docs/fdroid-release.md) describes the clean-tree tag and the APK check against an F-Droid rebuild.
+Store listing text, the 512×512 icon, phone screenshots and the changelog for each `versionCode` live in `fastlane/metadata/android/en-US/`. For a new release, add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. Use the integer `versionCode`, not `versionName`. Keep that file at most 500 characters. [docs/fdroid-release.md](docs/fdroid-release.md) describes the clean-tree tag and the APK check against an F-Droid rebuild. [docs/beta-release.md](docs/beta-release.md) describes a beta tag on `main`.
 
 ## CI APKs
 
@@ -82,4 +82,4 @@ CI runs unit tests, debug and release builds, and Android Lint on pull requests 
 
 Merge pull requests with a merge commit, never squash. Merge the base branch into the pull request first, so the merge tree is the pull request's own. A squash, or a merge whose tree differs, can give rewritten lines back to the old commits in `git blame`. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Architecture: [CLAUDE.md](CLAUDE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md).
+Architecture: [CLAUDE.md](CLAUDE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md). Beta tags: [docs/beta-release.md](docs/beta-release.md).

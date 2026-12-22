@@ -1,6 +1,6 @@
 # F-Droid release checks
 
-This file describes how to prepare and tag the next Budgie release from a clean tree, and how to verify the published APK against a rebuild. It does not submit the app to F-Droid.
+This file describes how to prepare and tag the next Budgie release from a clean tree, and how to verify the published APK against a rebuild. It does not submit the app to F-Droid. A beta uses the same tag workflow. Follow [docs/beta-release.md](beta-release.md) for a beta tag.
 
 The version of a tree is `versionName` and `versionCode` in `app/build.gradle.kts`.
 
