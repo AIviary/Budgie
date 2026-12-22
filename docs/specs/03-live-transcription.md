@@ -89,7 +89,7 @@ What the user sees doesn't change, except where D1 applies. A dictation is recor
 
 - It runs at `THREAD_PRIORITY_URGENT_AUDIO`, and loops while the capture session is active.
 - **Each read**, into one buffer of the read size made at start:
-  1. Bytes stay aligned to whole 16-bit samples (§5.8, see `SampleAligner`). If a read ever returns an odd byte count, the stray byte is carried to the front of the next read. Only whole samples go on.
+  1. Only whole 16-bit samples go on (§5.8). Each read asks for the whole buffer, an even size, and `AudioRecord` copies whole frames, so a read never ends mid-sample. A single `and 1.inv()` on the byte count guards the filter, the level and the buffer anyway (deep review: this replaces `SampleAligner`, which carried a stray byte to the next read).
   2. The high-pass filter runs over them, in place.
   3. They are appended to the capture buffer (`LiveCapture.append`). That call returns at once: it never waits for the segmenter or the VAD.
   4. **The level**, at most every 50 ms (`LEVEL_UPDATE_MS`): `MicLevel.of` over the same bytes is stored as the latest level. If no level update is already posted, one is posted to the main thread. It reads the latest level when it runs, and only for the active session it updates the budgie and the edge glows. So at most one update is ever waiting.
@@ -119,6 +119,7 @@ The idea, as today: Silero VAD watches the recording. After a pause, once the sp
 **`createLiveSegmenter(sessionId)`** runs on the segmenter thread. It returns null when:
 - the session is no longer active;
 - no local model is installed;
+- the capture no longer wants a segmenter (deep review): `startLive` hands `create` a `stillWanted` check, false once `takeSegmenter` gave up or `cancelLive` ran. It is checked right before `VadPool.checkout()`, so a thread the stop gave up on doesn't load or hold the kept VAD while trimming needs it;
 - the pool has no detector (`VadPool.checkout()` is null: the load failed before, or the service is being destroyed).
 
 Otherwise it builds the `LiveSegmenter` with:
@@ -312,7 +313,7 @@ Only counts, durations, sizes, gains and exception classes and messages are logg
 - **§5.5, a failed load is retried every dictation.** The pool remembers a failure for both paths until "Trim silence" is switched.
 - **§5.6, the final window.** It is no longer fed. The comments and CLAUDE.md say what the native code really does.
 - **§5.8, odd byte counts.**
-  - The reader carries a stray byte to the next read, so the filter and the buffer only ever see whole samples.
+  - `AudioRecord` copies whole frames, so a read of an even size never returns an odd count. The reader masks the count to whole samples anyway, so the filter and the buffer only ever see whole samples (deep review: no `SampleAligner`).
   - The live feed advances only by whole samples.
   - The snapshot has an even length.
 - **§9, `takeSegmenter` can wait past 2 s.** It now takes no lock before or during the timed join.
@@ -452,18 +453,15 @@ internal interface VoiceDetector {
   - `joinParts(texts: List<String>): String`.
 
 **`LiveCapture<S : LiveSink>(initialBytes: Int = Audio.SAMPLE_RATE * 2 * 60, joinTimeoutMs: Long = 2000, sliceSamples: Int = Audio.SAMPLE_RATE)`:**
-- `append(buf: ByteArray, count: Int)`: any count; feeding consumes whole samples only;
-- `startLive(create: () -> S?)`: starts thread `Budgie:segmenter`;
+- `append(buf: ByteArray, count: Int)`: `count` is whole samples, as the reader hands them on (deep review); feeding consumes whole samples only;
+- `startLive(create: (stillWanted: () -> Boolean) -> S?)`: starts thread `Budgie:segmenter`; `stillWanted` turns false once `takeSegmenter` gave up or `cancelLive` ran (deep review);
 - `takeSegmenter(): S?`;
 - `cancelLive()`;
 - `snapshot(): ByteArray`: even length;
 - `drop()`;
 - `joinLive(timeoutMs: Long): Boolean`: for tests; true once the segmenter thread has ended or never started.
 
-**`SampleAligner`:**
-- `val readOffset: Int`: 0, or 1 while a byte is carried;
-- `received(n: Int): Int`: after a read of `n` bytes into `buf` at `readOffset`, how many bytes from `buf[0]` are whole samples;
-- `carry(buf: ByteArray)`: after those bytes were used, moves the stray byte, if any, to `buf[0]`.
+**`SampleAligner`** was removed in the deep review (see "The reader thread").
 
 **Kept as they are:**
 - `Audio.pcmToFloats(pcm, length, dest, offset)`, `Audio.floatsToPcm(samples)`, and new `Audio.PAUSE_S = 0.6f`;
@@ -483,7 +481,7 @@ Test audio can use samples whose value encodes their position (the tests use `in
 - **Placeholders in the service** (follow this description, but the implementation owns them and may change them): `CaptureSession` keeps the recorder, `active`, `thread`, `latestLevel` and `levelPosted`, plus `val live = LiveCapture<LiveSegmenter>()`; `vadPool = VadPool { SileroDetector.load(SilenceTrimmer.modelFile(this)) }`; `hasLoadedNative` reads `vadPool.loaded`; the prefs listener calls `vadPool.retryLoad()`; `releaseIdleResources` calls `vadPool.release()`; `onDestroy` calls `cancelLive` on the main thread and `vadPool.close()` after `unloadModel()` on the model thread; `abortRecording` and the Whisper branch of `pickTranslation` call `cancelLive` directly; `transcribe` calls `prepareSamples(pcm, trim, normalize)` and fails with "No speech detected" on null. The constants `RECORDER_BUFFER_BYTES`, `SEGMENTER_JOIN_MS`, `MAX_EMPTY_READS`, `EMPTY_READ_WAIT_MS` and `LEVEL_UPDATE_MS` are still in the companion, unused until `startRecording` is written.
 - **Inherited lines.** With the stubs, the script reports zero for every file and function in Scope. A line written exactly like an old one is attributed to the old code again (`git blame -C`), so give such lines a new form; for example `sealed class Result {`, `object NoSpeech : Result()`, `class PartPlanner(private val minSamples: Int) {` and `const val MIN_PART_S = 3f` would all count.
 - **Departures in the implementation (review round 1).** Where the code differs from the text above, or settles something the text left open:
-  - **Lock-free cancel (review round 1).** `LiveSegmenter` guards its state with a `ReentrantLock` instead of `synchronized`. `cancel()` sets a flag and closes the segmenter only if `tryLock` succeeds; otherwise the feed, `finish` or `flush` that holds the lock closes it when it unlocks (`applyLateCancel` runs after every unlock). When `tryLock` succeeds, `cancel()` (and so `cancelLive`) runs `onClosed`, which gives the detector back and may take the pool's lock for a moment.
+  - **Cancel (deep review).** `LiveSegmenter` guards its state with plain `synchronized`. Only the segmenter's owner calls `feed`, `finish` and `cancel`: the segmenter thread, or the transcribe worker after the handover. The main thread calls `cancelLive` only before any handover, so it never reaches `cancel()`, and a cancel never overlaps a feed. The round-1 lock-free cancel (a `ReentrantLock`, `tryLock`, and a late cancel carried out after every unlock) is gone. `cancel()` runs `onClosed`, which gives the detector back and may take the pool's lock for a moment.
   - **`SileroDetector` (review round 1)** has a private constructor that takes the vendored `Vad`; `SileroDetector.load(file)` builds it.
   - **Messages (review round 1).** A screen-off cancel shows "Screen off: recording cancelled" for 3 s. A local model that isn't loaded when a decode needs it gives "Couldn't load the local model", and the recording is kept for a retry.
   - **`stopAndTranscribe` (review round 1)** returns at once unless the state is `Recording`, so a second stop (the reader ending by itself, the time limit, a tap) can't start a second worker.
@@ -493,8 +491,8 @@ Test audio can use samples whose value encodes their position (the tests use `in
   - **`trimSilence` (review round 1)** catches `Exception` only and then uses the recording untrimmed. An `Error` (out of memory, say) reaches the worker's catch, which ends in `fail` with the recording, so a retry is offered.
   - **`onDestroy` (review round 1).** If the model executor refuses the work (`RejectedExecutionException`), `vadPool.close()` runs on the main thread instead.
   - **Closed sink (review round 1).** `LiveSink` has `closed` (default false). The segmenter thread stops feeding once the sink says it is closed (a part failed), ends, and cancels the sink; the recording then takes the normal path.
-  - **Capture buffer (review round 1).** It grows by about 1.5 times, capped at the size of the recording limit plus 5 s (`LIMIT_SLACK_MS`) while `max_recording_minutes` is set; a recording that runs past that cap keeps growing by about 1.5 times, so no audio is lost. With no limit there is no cap.
-  - **Interrupts (review round 1).** If the segmenter thread is interrupted before the stop (`awaitDrain` returns false while the capture is still open), it hands nothing over and cancels the sink, since the sink missed audio. It hands over only after the stop closed the pump and a last catch-up feed ran. `takeSegmenter` returns null at once when the capture was already cancelled. `LiveSegmenter.finish` interrupted returns `Failed`, cancels the parts still waiting and sets the interrupt flag again.
+  - **Capture buffer (review round 1, deep review).** It grows by about 1.5 times, or to what an append needs if that is more. The round-1 cap at the recording limit plus 5 s (`LIMIT_SLACK_MS`, `capacityLimit`) is gone: it saved at most about 2.5 MB near the end of a 10-minute recording.
+  - **Interrupts (review round 1, deep review).** Nothing interrupts the segmenter thread, so `LiveCapture` has no interrupt branch (deep review: the `stopping` flag, the "interrupted before the stop" check and the second catch-up feed are gone). It hands over after the pump's last drain following the stop, which fed every stored sample. `takeSegmenter` returns null at once when the capture was already cancelled. `LiveSegmenter.finish` interrupted still returns `Failed`, cancels the parts still waiting and sets the interrupt flag again.
   - **Temporary VAD (review round 1).** A failed load of a temporary detector (the kept one is out) is not remembered; only a failed load of the kept one makes later checkouts return null until `retryLoad`.
   - **Give back once (review round 1).** Callers give a detector back exactly once per checkout. A second give-back of the kept detector while it isn't checked out is ignored, but one after someone else checked it out again can't be told apart from theirs.
   - **Model copy (review round 1).** `copyAsset` syncs the temporary file to disk before the rename and deletes the other files in the folder on every path, also when the target already exists. `modelFile` checks that the cached path is still a file before returning it.
@@ -535,6 +533,7 @@ Test audio can use samples whose value encodes their position (the tests use `in
   - **Feeds after close** are ignored.
   - **Join rules:**
     - the existing cases stay;
+    - after a sentence end the first character is upper-cased as a string, so "ß" becomes "SS" (deep review: the code had used the title-case character);
     - the inherited case (sentence ends, empty parts, commas, an empty list) is rewritten.
   - **`startAfter`, `silenceToDrop` and the `SILENCE_KEEP_S` margin:** existing tests kept.
 - **`SilenceTrimmerTest`:**
@@ -557,7 +556,7 @@ Test audio can use samples whose value encodes their position (the tests use `in
   - a double give-back is ignored (one release);
   - `retryLoad` and `loaded` return at once while a load is blocked in another thread.
 - **`LiveCaptureTest`:**
-  - **Order:** every appended sample reaches the sink exactly once, in order, including appends of odd byte counts (3 bytes, then 3 bytes, gives samples 1, 2, 3 with the right values).
+  - **Order:** every appended sample reaches the sink exactly once, in order, whatever the (even) read sizes. The odd-count cases went with `SampleAligner` (deep review).
   - **The reader never blocks:** `append` returns at once while the sink is blocked inside `feed`.
   - **Slices:** a 5 s backlog is fed in slices of at most `sliceSamples`, all from the same `FloatArray` instance.
   - **`create` returns null:** the thread ends (`joinLive`), and `takeSegmenter` returns null.
@@ -567,11 +566,10 @@ Test audio can use samples whose value encodes their position (the tests use `in
   - **`cancelLive`:**
     - it returns at once while `create` is blocked; the sink made afterwards is cancelled once and never fed;
     - after a handover, it cancels that sink.
-  - **`snapshot`** has an even length, and `drop` empties it.
-- **`SampleAlignerTest`:**
-  - even reads pass straight through;
-  - an odd read carries one byte, and the next read reassembles the sample;
-  - two odd reads in a row realign.
+  - **`snapshot`** holds what was appended, and `drop` empties it.
+  - **Growth:** about 1.5 times, or to what a large append needs (deep review: the cap and its test are gone).
+  - **`stillWanted` (deep review):** `create` sees true at first, and false after `takeSegmenter` gave up and after `cancelLive`.
+- **`SampleAlignerTest`** and **`LiveSegmenterCancelTest`** were removed in the deep review, with `SampleAligner` and the lock-free cancel.
 - **`AudioTest`:** the existing tests stay. Added: `floatsToPcm` cuts toward zero (0.9/32768 gives 0, -1.9/32768 gives -1), and `pcmToFloats` with a `dest` that is too small returns a new array of the exact size.
 - **`MicLevelTest`:**
   - silence gives 0;

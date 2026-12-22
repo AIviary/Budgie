@@ -4,8 +4,6 @@ import android.util.Log
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Future
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.locks.ReentrantLock
 
 /**
  * Cuts a local dictation into parts while it is recorded, and decodes them through [decode]
@@ -25,10 +23,9 @@ internal class LiveSegmenter(
         data object Failed : Result
     }
 
-    // A ReentrantLock rather than synchronized: cancel() must not wait for a feed in progress
-    // (cancelLive runs on the main thread), so it only tries the lock; see [applyLateCancel].
-    private val lock = ReentrantLock()
-    private val cancelAsked = AtomicBoolean(false)
+    // Only the sink's owner calls feed, finish and cancel (the segmenter thread, or the transcribe
+    // worker after the handover), so they never overlap and a cancel never waits on a feed.
+    private val lock = Any()
 
     private val planner = PartPlanner(Audio.samples(MIN_PART_S))
     private val padding = Audio.samples(Audio.PAD_S)
@@ -53,13 +50,13 @@ internal class LiveSegmenter(
 
     override val closed: Boolean get() = isClosed
 
-    val partCount: Int get() = locked { parts.size }
+    val partCount: Int get() = synchronized(lock) { parts.size }
 
-    val heldSamples: Int get() = locked { held }
+    val heldSamples: Int get() = synchronized(lock) { held }
 
     override fun feed(samples: FloatArray, length: Int) {
-        whenFree {
-            if (isClosed || stopAtFailedPart()) return@whenFree
+        synchronized(lock) {
+            if (isClosed || stopAtFailedPart()) return
             store(samples, length)
             val window = detector.windowSize
             while (givenToDetector + window <= origin + held) {
@@ -73,10 +70,8 @@ internal class LiveSegmenter(
     }
 
     fun finish(): Result {
-        val submitted: List<Future<String?>>
-        lock.lock()
-        try {
-            if (isClosed || cancelAsked.get()) return Result.Failed
+        val submitted: List<Future<String?>> = synchronized(lock) {
+            if (isClosed) return Result.Failed
             try {
                 if (stopAtFailedPart()) return Result.Failed
                 // The last incomplete window is not fed: the native VAD never classifies fewer
@@ -92,13 +87,10 @@ internal class LiveSegmenter(
             } finally {
                 close()
             }
-            submitted = ArrayList(parts)
-        } finally {
-            lock.unlock()
-            applyLateCancel()
+            ArrayList(parts)
         }
         if (submitted.isEmpty()) return Result.NoSpeech
-        // Waited for outside the lock, so a cancel can still reach the parts.
+        // Waited for outside the lock.
         val texts = ArrayList<String>(submitted.size)
         for ((index, part) in submitted.withIndex()) {
             val text = try {
@@ -120,45 +112,9 @@ internal class LiveSegmenter(
     }
 
     override fun cancel() {
-        cancelAsked.set(true)
-        applyLateCancel()
-    }
-
-    private inline fun <T> locked(block: () -> T): T {
-        lock.lock()
-        try {
-            return block()
-        } finally {
-            lock.unlock()
-            applyLateCancel()
-        }
-    }
-
-    /** Runs [block] under the lock, unless a cancel came first; then carries out a late cancel. */
-    private inline fun whenFree(block: () -> Unit) {
-        lock.lock()
-        try {
-            if (cancelAsked.get()) {
-                cancelParts(0)
-                close()
-            } else block()
-        } finally {
-            lock.unlock()
-            applyLateCancel()
-        }
-    }
-
-    /**
-     * A cancel sets its flag and then only tries the lock; whoever holds the lock checks the flag
-     * after letting go. So one of them always sees both, and nobody waits.
-     */
-    private fun applyLateCancel() {
-        if (!cancelAsked.get() || !lock.tryLock()) return
-        try {
+        synchronized(lock) {
             cancelParts(0)
             close()
-        } finally {
-            lock.unlock()
         }
     }
 
@@ -337,10 +293,9 @@ internal class LiveSegmenter(
             return joined.toString()
         }
 
-        private fun capitalized(text: String): String {
-            val first = text[0]
-            return if (first.isLowerCase()) first.titlecaseChar() + text.substring(1) else text
-        }
+        /** Upper case as a string, so "ß" becomes "SS". */
+        private fun capitalized(text: String): String =
+            if (text[0].isLowerCase()) text[0].uppercase() + text.substring(1) else text
 
         /**
          * A part's first word keeps its capital unless the dictation also has it in lower case:
