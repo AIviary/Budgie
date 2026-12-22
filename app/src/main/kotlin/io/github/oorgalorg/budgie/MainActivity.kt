@@ -388,8 +388,6 @@ class MainActivity :
     }
 
     private fun openDisclosure() {
-        // Back from the settings, the service may connect a moment later: "Starting" again then.
-        service.openingSettings()
         AccessibilityDisclosure.open(this) { showDialog(it, DialogTags.DISCLOSURE) }
     }
 
