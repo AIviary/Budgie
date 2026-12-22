@@ -1,10 +1,11 @@
 name: CI
 
 # Pushes to main, and pull requests: a branch with an open PR is built once, not once per event.
-# Changes to documentation or store metadata alone don't need a build.
+# Changes to documentation or store metadata alone don't need a build. Pushes to beta, where the
+# rewrite pull requests are merged before main, run only the inherited-lines check.
 on:
   push:
-    branches: [main]
+    branches: [main, beta]
     paths-ignore: ["**.md", "docs/**", "fastlane/**", "LICENSE", ".env.example"]
   pull_request:
     paths-ignore: ["**.md", "docs/**", "fastlane/**", "LICENSE", ".env.example"]
@@ -39,6 +40,9 @@ jobs:
       - run: python3 scripts/inherited_lines.py --check
 
   build:
+    # Not on a push to beta: a push build signs with the release key and saves the Gradle cache,
+    # both meant for main only.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Stop a hung job after 20 minutes. Successful jobs finish in about 8 minutes (the native
     # build is most of it; app/.cxx isn't cached, since checkout makes every source look newer).
