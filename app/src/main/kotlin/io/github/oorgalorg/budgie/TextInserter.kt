@@ -74,7 +74,16 @@ internal class TextInserter(
      */
     @AnyThread
     fun insert(text: String, onDone: (InsertResult) -> Unit) {
-        if (!post { onDone(insertNow(text)) }) onDone(InsertResult.FAILED)
+        if (!post { onDone(insertOrFailed(text)) }) onDone(InsertResult.FAILED)
+    }
+
+    /** Even an error outside [insertNow]'s own catch (an `OutOfMemoryError`) is reported, once. */
+    @WorkerThread
+    private fun insertOrFailed(text: String): InsertResult = try {
+        insertNow(text)
+    } catch (t: Throwable) {
+        Log.e(TAG, "Insert failed", t)
+        InsertResult.FAILED
     }
 
     /**
@@ -142,14 +151,16 @@ internal class TextInserter(
     private fun capture(typingApp: String?, typingPassword: Boolean) {
         releaseTarget()
         val lookups = Lookups()
+        // Outside the try: a field found before a later step threw is still kept (and freed later).
+        var field: Field? = null
         target = try {
-            val field = lookups.focusedField(keep = true)
+            field = lookups.focusedField(keep = true)
             field?.let { Log.i(TAG, "Capture field: ${it.shape}") }
             val app = typingApp ?: field?.app ?: lookups.activeWindowPackage()
             StartTarget(app, field, typingPassword || lookups.passwordSeen)
         } catch (t: Throwable) {
             Log.w(TAG, "Capture failed", t)
-            StartTarget(typingApp, null, typingPassword || lookups.passwordSeen)
+            StartTarget(typingApp ?: field?.app, field, typingPassword || lookups.passwordSeen)
         } finally {
             lookups.free()
         }
