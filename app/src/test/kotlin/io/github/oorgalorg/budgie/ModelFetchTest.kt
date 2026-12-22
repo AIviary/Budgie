@@ -153,17 +153,14 @@ internal class ModelFetchTest {
         assertEquals(listOf(0L), fake.fromsOf(URL))
     }
 
-    @Test fun `a finished file is trusted by its size unless it is checked`() {
+    @Test fun `a finished file is hashed before it is trusted`() {
         done.writeBytes(testBytes(data.size, seed = 4))
         fetch()
-        assertEquals("trusted", emptyList<Long>(), fake.fromsOf(URL))
-
-        fetchFile(fake, remote, dir, Sha256Counter(), InstantControl(), checkFinished = true) {}
         assertFetched()
         assertEquals("checked, found wrong and fetched again", listOf(0L), fake.fromsOf(URL))
 
         fake.requests.clear()
-        fetchFile(fake, remote, dir, Sha256Counter(), InstantControl(), checkFinished = true) {}
+        fetch()
         assertEquals("checked and right: no request", emptyList<Long>(), fake.fromsOf(URL))
     }
 
@@ -408,8 +405,7 @@ internal class ModelFetchTest {
         assertEquals(ResponsePlan.Restart, plan(0, 200, null, -1))
         assertEquals(ResponsePlan.Fail(DownloadFailure.Damaged), plan(0, 200, null, 999))
         assertEquals(ResponsePlan.Fail(DownloadFailure.Damaged), plan(100, 200, null, 1001))
-        // 416: complete if the part has every byte, else from 0.
-        assertEquals(ResponsePlan.Complete, plan(1000, 416, "bytes */1000", 0))
+        // 416: from 0 (a part with every byte is verified before any request).
         assertEquals(ResponsePlan.Refetch, plan(100, 416, "bytes */1000", 0))
         // Anything else is an HTTP failure with its code.
         for (code in listOf(201, 204, 301, 304, 401, 403, 404, 408, 429, 500, 503)) {
@@ -433,14 +429,14 @@ internal class ModelFetchTest {
         assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", counter.hex())
     }
 
-    @Test fun `primedFrom equals the counter that wrote those bytes`() {
+    @Test fun `a counter filled from a file equals the counter that wrote those bytes`() {
         val file = File(dir, "p.part").apply { writeBytes(data) }
         val written = Sha256Counter().apply { update(data, 0, 123_456) }
-        val primed = Sha256Counter.primedFrom(file, 123_456)
+        val primed = Sha256Counter().apply { fillFrom(file, 123_456) { false } }
         assertEquals(written.count, primed.count)
         assertEquals(written.hex(), primed.hex())
         try {
-            Sha256Counter.primedFrom(file, 123_456) { true }
+            Sha256Counter().fillFrom(file, 123_456) { true }
             fail("a cancelled priming throws")
         } catch (_: DownloadCancelledException) {
         }

@@ -161,8 +161,8 @@ class MainActivity : SettingsScreen() {
             })
         }
 
-        // On every creation, a rotation or a restore too (review round 2): a cleanup that a
-        // rotation cut short, or a process that was restarted, would leave paused rows unshown.
+        // On every creation, a rotation or a restore too: a cleanup that a rotation cut short,
+        // or a process that was restarted, would leave paused rows unshown.
         modelRows.pruneThenRefresh()
         // Not again after a rotation or when the system recreates the screen: that would ask for the
         // microphone twice, or start a second assistant on top of the first. On first run the
@@ -306,7 +306,7 @@ class MainActivity : SettingsScreen() {
         if (!deleting.add(model.archive)) return
         val context = applicationContext
         Thread {
-            // Uncaught on this thread it would end the process (review round 3); it counts as not deleted.
+            // Uncaught on this thread it would end the process; it counts as not deleted.
             val deleted = try {
                 ModelDownloader.delete(context, model)
             } catch (t: Throwable) {

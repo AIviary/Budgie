@@ -166,10 +166,11 @@ internal fun networkError(e: IOException): String =
 
 /**
  * OkHttp rethrows what a callback throws, which ends the process; a bug in one is logged instead,
- * and so is an `Error` (an `OutOfMemoryError` while parsing a response).
+ * and so is an `Error` (an `OutOfMemoryError` while parsing a response). A plain thread that
+ * carries a request's next step (`GeminiTranscribe`'s file poll) uses it for the same reason.
  * The callers' watchdogs, or a hold on the button, end a dictation whose callback broke.
  */
-private inline fun guarded(block: () -> Unit) {
+internal inline fun guarded(block: () -> Unit) {
     try {
         block()
     } catch (e: Throwable) {

@@ -530,6 +530,11 @@ internal class LiveSegmenterTest {
         assertEquals("And so. And the end", LiveSegmenter.joinParts(listOf("And so.", "And the end")))
     }
 
+    @Test fun `a sentence end upper-cases the next part's first character as a string`() {
+        assertEquals("Ende. SStraße", LiveSegmenter.joinParts(listOf("Ende.", "ßtraße")))
+        assertEquals("Done! Émile", LiveSegmenter.joinParts(listOf("Done!", "émile")))
+    }
+
     @Test fun `Chinese and Japanese parts are joined without a space`() {
         assertEquals("今天天气很好。我们去公园", LiveSegmenter.joinParts(listOf("今天天气很好。", "我们去公园")))
         assertEquals("今日はいい天気です", LiveSegmenter.joinParts(listOf("今日は", "いい天気です")))

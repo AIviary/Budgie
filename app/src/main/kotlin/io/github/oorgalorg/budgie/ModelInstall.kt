@@ -12,9 +12,6 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
-import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicLong
 
 // docs/specs/04-models-and-downloads.md, "Staging layout", "Extracting", "Installing",
@@ -53,34 +50,6 @@ internal fun moveToTrash(filesDir: File, dir: File): File? {
     if (!trash.isDirectory && !trash.mkdirs()) return null
     val slot = File(trash, "${dir.name}-${System.currentTimeMillis()}-${trashSerial.incrementAndGet()}")
     return slot.takeIf { dir.renameTo(it) }
-}
-
-/**
- * Copy [src] to [dst] and hash it. Checks [isCancelled] before each chunk; a body that would pass
- * [maxBytes] throws DownloadException(Damaged) before the excess is written. Returns the lowercase
- * SHA-256 hex.
- */
-fun copyWithSha256(
-    src: InputStream,
-    dst: OutputStream,
-    isCancelled: () -> Boolean = { false },
-    maxBytes: Long = Long.MAX_VALUE,
-    onProgress: (Long) -> Unit = {},
-): String {
-    val sha = MessageDigest.getInstance("SHA-256")
-    val buffer = ByteArray(FETCH_CHUNK)
-    var copied = 0L
-    while (true) {
-        if (isCancelled()) throw DownloadCancelledException()
-        val n = src.read(buffer)
-        if (n < 0) break
-        if (copied + n > maxBytes) throw DownloadException(DownloadFailure.Damaged)
-        dst.write(buffer, 0, n)
-        sha.update(buffer, 0, n)
-        copied += n
-        onProgress(copied)
-    }
-    return toHex(sha.digest())
 }
 
 /** Extract a tar.bz2 into [outDir]: no path outside it, links and special entries skipped, a cancel checked per chunk. */
@@ -136,9 +105,9 @@ private inline fun <T> damagedIfUnreadable(read: () -> T): T = try {
  * Install the model folder in [staging] (`staging/<archive>`, else [staging] itself) as [target]:
  * check, prune, mark, rename. A broken old [target] goes to the trash first.
  */
-fun installArchive(staging: File, archive: String, target: File) {
+fun installArchive(staging: File, archive: String, target: File, syncDirectory: (File) -> Unit = ::syncDirectoryBestEffort) {
     val nested = File(staging, archive)
-    installFolder(if (nested.isDirectory) nested else staging, archive, target)
+    installFolder(if (nested.isDirectory) nested else staging, archive, target, syncDirectory)
 }
 
 /**
@@ -158,8 +127,8 @@ internal fun installFolder(folder: File, archive: String, target: File, syncDire
     // Under files/, model-trash is next to models.
     val filesDir = models.parentFile ?: models
     // A broken older folder in the way: out of the way by a rename. If even that fails, it is
-    // deleted where it is, on this download thread (review round 2), its marker first so no
-    // half-deleted folder counts as installed; what can't be deleted makes the rename below fail.
+    // deleted where it is, on this download thread, its marker first so no half-deleted folder
+    // counts as installed; what can't be deleted makes the rename below fail.
     var old: File? = null
     if (target.exists()) {
         old = moveToTrash(filesDir, target)
@@ -182,10 +151,10 @@ internal fun writeMarker(folder: File) {
     FileOutputStream(File(folder, INSTALLED_MARKER)).use { it.fd.sync() }
 }
 
-/** Delete everything in [dir] the recognizer doesn't load, keeping the marker. */
-fun pruneUnusedFiles(dir: File) = pruneUnusedFiles(dir, dir.name)
-
-/** [pruneUnusedFiles] for a folder that holds the model [archive] under another name. */
+/**
+ * Delete everything in [dir] the recognizer doesn't load, keeping the marker. [archive] names the
+ * model, also when [dir] has another name (`unpacked/`, a staging root).
+ */
 internal fun pruneUnusedFiles(dir: File, archive: String) {
     val used = LocalTranscriber.usedFiles(dir, archive) ?: return
     val keep = used.mapTo(HashSet()) { it.canonicalPath }
@@ -219,16 +188,13 @@ fun presentBytes(model: Model, stagingRoot: File): Long = model.downloads.sumOf 
 /** What pruneInstalled does with a staging folder. */
 enum class LeftoverAction { KEEP, TRASH }
 
-/** What pruneInstalled does with a staging folder: KEEP (a running download, or D1 (b)'s paused one) or TRASH. */
-fun leftoverAction(
-    isCatalogModel: Boolean,
-    installed: Boolean,
-    running: Boolean,
-    newestFileAgeMs: Long,
-    keepPartials: Boolean,
-): LeftoverAction = when {
+/**
+ * What pruneInstalled does with a staging folder: KEEP a running download, or a paused one of a
+ * catalog model that isn't installed, for [PARTIAL_KEEP_MS] after its last attempt (D1 (b)); else TRASH.
+ */
+fun leftoverAction(isCatalogModel: Boolean, installed: Boolean, running: Boolean, newestFileAgeMs: Long): LeftoverAction = when {
     running -> LeftoverAction.KEEP
-    keepPartials && isCatalogModel && !installed && newestFileAgeMs < PARTIAL_KEEP_MS -> LeftoverAction.KEEP
+    isCatalogModel && !installed && newestFileAgeMs < PARTIAL_KEEP_MS -> LeftoverAction.KEEP
     else -> LeftoverAction.TRASH
 }
 

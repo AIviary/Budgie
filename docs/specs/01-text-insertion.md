@@ -58,11 +58,13 @@ When a recording starts, and again when a retry is tapped (the user taps where t
 - **The app.** On Android 13+, the app whose field has input, from the typing state. Otherwise, or if that's unknown, the captured field's package, then the active window's, asked on the insert thread. Before 13 the typing state isn't used here: the focus lookup that feeds it doesn't run while the button is busy, so it may be stale.
 - **The field.** The input-focused field, asked on the insert thread.
 - **Whether it is a password field (new, §8.1).** Yes if any of these says so:
-  - the typing state's current input (Android 13+);
+  - the typing state's input when the dictation started (Android 13+);
   - the captured field's password flag;
   - the captured field's input type.
 
   The field's password status is worked out as soon as the field is found, before any other lookup, so a lookup that fails afterwards can't lose it.
+
+**When the typing state is read (deep review).** The typing state's app and password flag are taken together on the main thread when the dictation starts or the retry is tapped, and passed to the capture. They are not read when the capture runs on the insert thread: behind an insert to an app that hangs, input may have moved to another field by then, and text dictated in a password field could be committed into a plain one.
 
 Capture and insert both run on the insert thread, in order, so an insert always sees the capture made for its dictation. A new capture replaces the old one and frees its field.
 
@@ -206,17 +208,17 @@ The decisions are written as pure functions with no Android types, so JVM tests 
 - **`chooseFields(start, candidates): FieldChoice<F>`** covers step 6 and returns one of:
   - `Fields(list)`, in order;
   - `Stop(result, copy)`: PASSWORD without a copy, FIELD_CHANGED or NO_FIELD with a copy.
-- **`writeOrder(editable: Boolean, fieldEmpty: Boolean, caretKnown: Boolean): List<WriteStep>`** covers steps 7 and 8 with D1 (a). Set-text is offered only to editable fields, and to a field with text only when its caret is known; paste always comes last.
+- **`maySetText(editable: Boolean, fieldEmpty: Boolean, caretKnown: Boolean): Boolean`** covers step 7 with D1 (a): whether set-text is tried before paste. Set-text is offered only to editable fields, and to a field with text only when its caret is known; paste always comes last. (Deep review: this replaces `writeOrder(...): List<WriteStep>`, whose list was only ever read for its first step.)
 - **`isPasteLabel(label: String?): Boolean`** covers step 8's exact-label rule.
 - **`isEditTextClass(className: String?)`** and **`isTerminalClass(className: String?)`**: the class name ends with `EditText` or `TerminalView`.
 - **`setTextConfirmed(before: String?, after: String?, text: String, fieldEmpty: Boolean): Boolean`**: step 7's read-back rule.
 - **`InputTypes.isPassword(inputType: Int): Boolean`** and **`InputTypes.acceptsText(inputType: Int): Boolean`**.
 - **`CoalescedRequest`**: `request(): Boolean` is true when the caller must schedule a run (none pending), `begin()` is called when that run starts; thread-safe.
 - **`TypingSignals`** keeps its role and API:
-  - `imeVisible`, `hooksActive`, `onStartInput(app, inputType, password)`, `onFinishInput()`, `activeInputPackage`, `needsImeVisibility(ownApp)`, `isTyping(ownApp)`;
-  - plus **`activeInputPassword: Boolean`** (new, for capture).
+  - `imeVisible`, `hooksActive`, `onStartInput(app, inputType, password)`, `onFinishInput()`, `needsImeVisibility(ownApp)`, `isTyping(ownApp)`;
+  - plus **`inputSnapshot(): Pair<String?, Boolean>`**: the app and password flag of the field taking input, read together, for capture and insert. (Deep review: it replaces `activeInputPackage` and `activeInputPassword`, which only the tests used.)
 - **`insertMessage(result, feedback): Pair<String?, Long>`**: the message table above, as (text, milliseconds).
-- **`InsertResult`** (enum with `inserted`), **`FirstStep`** (`Stop(result, copy)`, `TryCommit`, `Fallback`), **`FieldChoice<F>`** (`Fields(list)`, `Stop(result, copy)`) and **`WriteStep`** (`SET_TEXT`, `PASTE`) are top-level types in the same package.
+- **`InsertResult`** (enum with `inserted`), **`FirstStep`** (`Stop(result, copy)`, `TryCommit`, `Fallback`) and **`FieldChoice<F>`** (`Fields(list)`, `Stop(result, copy)`) are top-level types in the same package. (Deep review: `WriteStep` was removed with `writeOrder`.)
 
 The tests that pin these names are `InsertDecisionTest`, `InsertAtCaretTest`, `TypingSignalsTest` and `CoalescedRequestTest`.
 
@@ -243,7 +245,7 @@ Android-facing code (the insert thread, node lookups, the clipboard, performing 
   - none left gives NO_FIELD;
   - duplicates are removed;
   - editable fields come first.
-- **`writeOrder`:** empty and non-empty fields under the chosen D1 option.
+- **`maySetText`:** empty and non-empty fields under the chosen D1 option (deep review: was `writeOrder`).
 - **`setTextConfirmed`:** text present in an empty field; text added to a field with text; text missing; a null read-back; a field that already held the same text and didn't change.
 - **Field classes:** `EditText` subclasses and a terminal view match; `TextView`, a plain `View` and null don't.
 - **`isPasteLabel`:** "Paste", " paste ", "PASTE" yes; "Paste and send", "Copy", null no.
@@ -251,7 +253,7 @@ Android-facing code (the insert thread, node lookups, the clipboard, performing 
 - **`TypingSignals`:**
   - the cases in "Typing detection" above, each as one test;
   - `needsImeVisibility` is true exactly when `imeVisible` can change `isTyping`;
-  - `activeInputPassword` follows `onStartInput` and `onFinishInput`.
+  - `inputSnapshot` follows `onStartInput` and `onFinishInput`, and a snapshot taken in a password field keeps saying so after input moves to another field (deep review).
 - **Merged lookups:** a small pure helper (`CoalescedRequest` or similar) runs N requests made while one is pending as one.
 - **`insertMessage`:** every row of the table, with and without `feedback`.
 
