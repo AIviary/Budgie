@@ -15,7 +15,8 @@ import okhttp3.internal.http2.StreamResetException
 
 /** Why a download ended without success. [ErrorMessages.download] turns it into the row's text. */
 sealed interface DownloadFailure {
-    data class NoSpace(val neededBytes: Long, val freeBytes: Long) : DownloadFailure
+    /** [freeBytes] is what the phone has free; [promisedBytes] of it other running downloads still need. */
+    data class NoSpace(val neededBytes: Long, val freeBytes: Long, val promisedBytes: Long = 0) : DownloadFailure
     data object DiskFull : DownloadFailure
     data object Offline : DownloadFailure
     data object ConnectionLost : DownloadFailure
