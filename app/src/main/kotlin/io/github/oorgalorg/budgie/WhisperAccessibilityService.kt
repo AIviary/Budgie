@@ -107,13 +107,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         return sessionId
     }
 
-    @AnyThread
-    private fun isSessionActive(sessionId: Long): Boolean = state.isActive(sessionId)
-
-    /** What a stop or the watchdog keeps for a retry from now on; only for this session's Transcribing. */
-    @AnyThread
-    private fun setPending(sessionId: Long, payload: RetryPayload): Boolean = state.setPending(sessionId, payload)
-
     /**
      * One recording: the recorder, its reader thread and the latest level. The PCM buffer and the
      * live-segmenter thread are [live]; [limitBytes] (0 = no limit) caps how far its buffer grows
@@ -271,7 +264,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private val postedSync = Runnable {
         val request = pendingSync
         pendingSync = null
-        if (request != null && !destroyed) syncModel(request.allowLoad)
+        if (request != null && !destroyed) models.sync(request.allowLoad)
     }
 
     /** Merges the requests of one turn (a preset writing several keys in one edit) into one sync. */
@@ -497,9 +490,6 @@ class WhisperAccessibilityService : AccessibilityService() {
     @AnyThread
     fun loadSelectedModelNow() = models.loadNow()
 
-    @AnyThread
-    private fun syncModel(allowLoad: Boolean) = models.sync(allowLoad)
-
     /** A dictation needs the model: the load-if-missing is queued, and checked there. */
     @AnyThread
     private fun ensureModelLoaded() {
@@ -538,12 +528,6 @@ class WhisperAccessibilityService : AccessibilityService() {
     @WorkerThread
     private fun threadsForLoad(threads: Int, cluster: String): Int =
         CpuClusters.cappedThreads(threads, cores(), CpuPin.maskFor(cluster)?.size)
-
-    @WorkerThread
-    private fun transcriptionThreads(): Int {
-        val prefs = prefs()
-        return CpuClusters.cappedThreads(prefs[Prefs.NUM_THREADS], cores(), CpuPin.maskFor(prefs[Prefs.CPU_CLUSTER])?.size)
-    }
 
     private fun cores(): Int = Runtime.getRuntime().availableProcessors()
 
@@ -721,27 +705,29 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /**
      * Moves to [next] on the main thread if [DictationState.enter] accepts it for [sessionId]
-     * (null: any session): a legal transition, from a session that hasn't ended, and never a second
-     * Inserting. [onEnter] (the message that goes with it) runs only when the transition happened.
+     * (null: any session): a legal transition, from the active session, and never a second
+     * Inserting. Idle and Retry end the session. [onEnter] (the message that goes with it) runs
+     * only when the transition happened.
      */
     @AnyThread
     private fun enter(next: Dictation, sessionId: Long? = null, onEnter: () -> Unit = {}) {
         runOnMain {
             val written = state.enter(next, sessionId) ?: return@runOnMain
             onEnter()
-            val effects = transitionEffects(written)
-            if (effects.stopRecordingTimers) {
+            if (written !is Dictation.Recording) {
                 handler.removeCallbacks(recordingWarning)
                 handler.removeCallbacks(recordingLimit)
+                // The arc belongs to a recording; one that ended by itself takes its arc along.
+                overlay.dismissArc()
             }
-            if (effects.endNetworkStep) clearWatchdog()
-            // The arc belongs to a recording; one that ended by itself takes its arc along.
-            if (written !is Dictation.Recording) overlay.dismissArc()
+            // A polishing copy is still Transcribing: its network step goes on.
+            if (written !is Dictation.Transcribing) clearWatchdog()
             showStateOnButton()
-            if (effects.dictationEnded) {
+            if (written is Dictation.Idle || written is Dictation.Retry) {
                 val waited = releaseAfterDictation
                 releaseAfterDictation = null
-                val reason = releaseAtEnd(waited, screenOn = isInteractive())
+                // The power service is asked only when a release waited for this end.
+                val reason = waited?.let { releaseAtEnd(it, screenOn = isInteractive()) }
                 if (reason != null) releaseIdleResources(reason) else scheduleIdleRelease()
             } else {
                 cancelIdleRelease()
@@ -776,12 +762,12 @@ class WhisperAccessibilityService : AccessibilityService() {
         val handle = Http.CallHandle()
         if (!state.attachCall(sessionId, handle)) handle.cancel()
         runOnMain {
-            if (!isSessionActive(sessionId)) return@runOnMain
+            if (!state.isActive(sessionId)) return@runOnMain
             clearWatchdog()
             val delayMs = DictationFlow.watchdogDelayMs(deadlineMs) ?: return@runOnMain
             val guard = Runnable {
                 watchdog = null
-                if (isSessionActive(sessionId) && dictation is Dictation.Transcribing) stopWaiting("No reply from the server")
+                if (state.isActive(sessionId) && dictation is Dictation.Transcribing) stopWaiting("No reply from the server")
             }
             watchdog = guard
             handler.postDelayed(guard, delayMs)
@@ -927,7 +913,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         check.waitingPick = null
         if (destroyed) return
         val current = dictation as? Dictation.Recording
-        if (current != null && current.sessionId == check.sessionId && isSessionActive(check.sessionId)) {
+        if (current != null && current.sessionId == check.sessionId && state.isActive(check.sessionId)) {
             pickTranslation(code)
             return
         }
@@ -1079,7 +1065,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val highPass = if (prefs()[Prefs.CLEAN_AUDIO]) Audio.HighPass() else null
         val showLevel = Runnable {
             session.levelPosted.set(false)
-            if (captureSession !== session || !isSessionActive(sessionId)) return@Runnable
+            if (captureSession !== session || !state.isActive(sessionId)) return@Runnable
             overlay.setLevel(session.latestLevel)
         }
         try {
@@ -1181,7 +1167,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     @WorkerThread
     private fun createLiveSegmenter(sessionId: Long): LiveSegmenter? {
-        if (!isSessionActive(sessionId)) return null
+        if (!state.isActive(sessionId)) return null
         if (LocalTranscriber.availableModels(this).isEmpty()) return null
         val detector = vadPool.checkout() ?: return null
         val normalize = prefs()[Prefs.CLEAN_AUDIO]
@@ -1204,7 +1190,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val result = CompletableFuture<String?>()
         val queued = submitModelTask {
             try {
-                if (result.isCancelled || !isSessionActive(sessionId)) {
+                if (result.isCancelled || !state.isActive(sessionId)) {
                     result.complete(null)
                 } else {
                     // Each part gets its own level, as a whole recording would.
@@ -1276,7 +1262,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             // Stored before waiting for the segmenter, so a hold meanwhile stops with the recording.
             if (audio.isNotEmpty()) {
                 pcm = audio
-                setPending(sessionId, RetryPayload.Audio(audio))
+                state.setPending(sessionId, RetryPayload.Audio(audio))
             }
             // Decided before the segmenter is taken, so nothing between the two can throw.
             val whisper = whisperTranslates()
@@ -1315,7 +1301,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                 handleTranscriptionResult(result.text, TranscriptSource.RECOGNIZED, sessionId)
             }
             LiveSegmenter.Result.NoSpeech -> fail(pcm, "No speech detected", sessionId)
-            LiveSegmenter.Result.Failed -> if (isSessionActive(sessionId)) {
+            LiveSegmenter.Result.Failed -> if (state.isActive(sessionId)) {
                 Log.w(TAG, "Live transcription failed; transcribing the whole recording")
                 transcribe(pcm, trim = true, sessionId = sessionId)
             }
@@ -1382,7 +1368,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     @WorkerThread
     private fun transcribe(pcm: ByteArray, trim: Boolean, sessionId: Long) {
-        if (!isSessionActive(sessionId)) return
+        if (!state.isActive(sessionId)) return
         val prefs = prefs()
         val normalize = prefs[Prefs.CLEAN_AUDIO]
         val route = DictationFlow.route(trim, whisperTranslates(), prefs[Prefs.USE_LOCAL], normalize)
@@ -1393,12 +1379,12 @@ class WhisperAccessibilityService : AccessibilityService() {
             val gain = Audio.normalizePcm(level)
             Log.i(TAG, "Normalized level: gain %.1f dB".format(20 * log10(gain)))
             // A long recording takes a moment; a hold meanwhile means nothing is sent.
-            if (!isSessionActive(sessionId)) return
+            if (!state.isActive(sessionId)) return
             return transcribeApi(pcm, level, sessionId)
         }
         val samples = prepareSamples(pcm, trim, normalize) ?: return fail(pcm, DictationFlow.NO_SPEECH, sessionId)
         // Trimming can take a moment.
-        if (!isSessionActive(sessionId)) return
+        if (!state.isActive(sessionId)) return
         when (route) {
             Route.CLOUD_PREPARED -> transcribeApi(pcm, Audio.floatsToPcm(samples), sessionId)
             Route.WHISPER_TRANSLATION -> {
@@ -1421,15 +1407,15 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
         ensureModelLoaded()
-        if (!models.loaded && isSessionActive(sessionId)) showFeedback("Loading model…", 1500)
+        if (!models.loaded && state.isActive(sessionId)) showFeedback("Loading model…", 1500)
         // Queued behind the load: it runs as soon as the model is ready.
         submitModelTask { transcribeLocal(pcm, samples, sessionId) }
     }
 
-    /** Model thread. The result is reported once the holder's lock is released. */
+    /** Model thread. The result is reported once the decode has returned. */
     @WorkerThread
     private fun transcribeLocal(pcm: ByteArray, samples: FloatArray, sessionId: Long) {
-        if (!isSessionActive(sessionId)) return
+        if (!state.isActive(sessionId)) return
         val text = try {
             decodeWithLoadedModel(samples)
         } catch (t: Throwable) {
@@ -1456,20 +1442,20 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     @WorkerThread
     private fun translateWithWhisper(pcm: ByteArray, samples: FloatArray, sessionId: Long) {
-        if (!isSessionActive(sessionId)) return
+        if (!state.isActive(sessionId)) return
         var swapped = false
         try {
             val translators = LocalTranscriber.whisperTranslators(this)
             var loadedTranslates = translateWithLoadedModel(samples)
-            // The folder tried as the model below; it isn't tried again as a temporary Whisper.
+            // The folder whose load as the model ran below; it isn't tried again as a temporary Whisper.
             var triedAsModel: String? = null
             val wanted = wantedLoadKey()?.model
             if (loadedTranslates == null && !models.loaded && wanted != null && wanted in translators) {
                 // The selected model is the translator, freed meanwhile (say, while in Retry): it
                 // loads as the model, so it isn't loaded once for this and again after (review round 1).
-                triedAsModel = wanted
-                models.loadWantedHere()
-                if (!isSessionActive(sessionId)) return
+                // In cloud mode nothing loads here, and the folder stays free for the temporary path.
+                if (models.loadWantedHere()) triedAsModel = wanted
+                if (!state.isActive(sessionId)) return
                 loadedTranslates = translateWithLoadedModel(samples)
             }
             val text = loadedTranslates ?: run {
@@ -1483,9 +1469,9 @@ class WhisperAccessibilityService : AccessibilityService() {
                 }
                 swapped = true
                 models.unload()
-                if (!isSessionActive(sessionId)) return
+                if (!state.isActive(sessionId)) return
                 translateWithTemporaryWhisper(whisper, samples, sessionId) ?: run {
-                    if (isSessionActive(sessionId)) fail(pcm, "Couldn't load Whisper for translation", sessionId)
+                    if (state.isActive(sessionId)) fail(pcm, "Couldn't load Whisper for translation", sessionId)
                     return
                 }
             }
@@ -1514,10 +1500,12 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     @WorkerThread
     private fun translateWithTemporaryWhisper(folder: String, samples: FloatArray, sessionId: Long): String? {
-        val cluster = prefs()[Prefs.CPU_CLUSTER]
+        val prefs = prefs()
+        val cluster = prefs[Prefs.CPU_CLUSTER]
         CpuPin.prepareLoad(cluster)
         val whisper = try {
-            LocalTranscriber.create(File(LocalTranscriber.modelsDir(this), folder), transcriptionThreads(), prefs()[Prefs.LANGUAGE])
+            val threads = threadsForLoad(prefs[Prefs.NUM_THREADS], cluster)
+            LocalTranscriber.create(File(LocalTranscriber.modelsDir(this), folder), threads, prefs[Prefs.LANGUAGE])
         } catch (t: Throwable) {
             // create catches only exceptions: an Error must not leave the thread pinned.
             CpuPin.clear()
@@ -1529,7 +1517,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         try {
             CpuPin.afterLoad(cluster)
-            if (!isSessionActive(sessionId)) return null
+            if (!state.isActive(sessionId)) return null
             CpuPin.beforeDecode(cluster)
             return whisper.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true)
         } finally {
@@ -1564,7 +1552,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         // Custom servers too: their transcription keeps its deadline and the watchdog.
         val handle = startNetworkStep(sessionId, TranscriberClient.callTimeoutForPcm(upload.size))
         TranscriberClient.transcribe(upload, target, prefs[Prefs.LANGUAGE], handle) { result ->
-            if (!isSessionActive(sessionId)) return@transcribe
+            if (!state.isActive(sessionId)) return@transcribe
             when (val outcome = DictationFlow.afterCloudTranscription(result)) {
                 is CloudOutcome.Transcript -> handleTranscriptionResult(outcome.text, TranscriptSource.RECOGNIZED, sessionId)
                 is CloudOutcome.Failed -> fail(pcm, outcome.message, sessionId)
@@ -1641,7 +1629,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** The recording ([pcm]) is kept for a retry; without one the dictation ends. */
     @AnyThread
     private fun fail(pcm: ByteArray?, message: String, sessionId: Long) {
-        conclude(DictationFlow.failed(pcm, message), sessionId)
+        conclude(DictationFlow.stoppedWaiting(pcm?.let(RetryPayload::Audio), message), sessionId)
     }
 
     /** Nothing is inserted; the transcript is kept, and a tap repeats only the translation or cleanup. */
@@ -1661,7 +1649,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     @AnyThread
     private fun handleTranscriptionResult(raw: String?, source: TranscriptSource, sessionId: Long) {
-        if (!isSessionActive(sessionId)) return
+        if (!state.isActive(sessionId)) return
         val words = vocabulary()
         val aiConfigured = prefs().postProcessingTarget().isConfigured
         follow(DictationFlow.afterTranscript(raw, source, translateTo, cleanupThisDictation, aiConfigured, words), words, sessionId)
@@ -1695,13 +1683,14 @@ class WhisperAccessibilityService : AccessibilityService() {
         text: String, prompt: String, words: Vocabulary, sessionId: Long, read: (PostProcessor.Result) -> TextStep,
     ) {
         startPolishing(sessionId)
-        setPending(sessionId, RetryPayload.Text(text))
+        state.setPending(sessionId, RetryPayload.Text(text))
         val prefs = prefs()
         val target = prefs.postProcessingTarget()
         val thinking = prefs.geminiThinkingLevel()
-        val handle = startNetworkStep(sessionId, cleanupDeadline(target, text, thinking))
+        // Every request the step may send; none on a custom server (a slow model on the user's computer).
+        val handle = startNetworkStep(sessionId, PostProcessor.cleanupCallTimeoutMs(target, text, thinking))
         PostProcessor.process(text, prompt, target, handle, thinking) { reply ->
-            if (isSessionActive(sessionId)) follow(read(reply), words, sessionId)
+            if (state.isActive(sessionId)) follow(read(reply), words, sessionId)
         }
     }
 
@@ -1713,10 +1702,6 @@ class WhisperAccessibilityService : AccessibilityService() {
             if (now.sessionId == sessionId) enter(now.copy(isPolishing = true), sessionId)
         }
     }
-
-    /** Every request the step may send; none on a custom server (it may be a slow model on the user's computer). */
-    private fun cleanupDeadline(target: CloudTarget, text: String, thinking: String?): Long? =
-        PostProcessor.cleanupCallTimeoutMs(target, text, thinking)
 
     /** The selected prompt, then the vocabulary's spelling hint. Used for cleanup and, inside the translate prompt, for translation. */
     private fun currentCleanupPrompt(words: Vocabulary = vocabulary()): String {
@@ -1778,7 +1763,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     @AnyThread
     private fun deliver(text: String, sessionId: Long, feedback: String? = null) {
         runOnMain {
-            if (!isSessionActive(sessionId)) return@runOnMain
+            if (!state.isActive(sessionId)) return@runOnMain
             // Only from this session's Transcribing: a second deliver finds Inserting (or the end)
             // and must not insert the text again (review round 1).
             val before = dictation
@@ -1807,7 +1792,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun prefs(): SharedPreferences = Prefs.of(this)
 }
 
-/** Keep a retry payload that [setPending] stored after [next] was built. */
+/** Keep a retry payload that [DictationState.setPending] stored after [next] was built. */
 internal fun keepPayload(current: Dictation, next: Dictation): Dictation {
     if (current is Dictation.Transcribing && next is Dictation.Transcribing && current.sessionId == next.sessionId) {
         return next.copy(payload = current.payload ?: next.payload)

@@ -38,8 +38,10 @@ internal class ModelHolder<M : Any>(
     /** A model and the key it was loaded with, always stored together. */
     private class Held<M>(val model: M, val key: ModelLoadKey)
 
-    /** Taken on the model thread only, around the model reference, its release and a decode. */
-    private val lock = Any()
+    /**
+     * Written on the model thread only, whose tasks run one at a time, so no unload can free the
+     * model during a decode and no lock is needed; volatile for [loaded] and [loadedKey] elsewhere.
+     */
     @Volatile private var held: Held<M>? = null
     @Volatile private var failed: ModelLoadKey? = null
     private val pending = AtomicInteger()
@@ -88,20 +90,27 @@ internal class ModelHolder<M : Any>(
 
     /**
      * Model thread, from a task already running there (a Whisper translation): loads the wanted
-     * model now if none is loaded, in local mode. True when a model is loaded afterwards. Counted
-     * like a queued load, so a release or a hold meanwhile sees it, and a model it brings starts
-     * the idle countdown.
+     * model now if none is loaded, in local mode. True when the wanted key's load ran here, or was
+     * skipped because that key failed already: whether it worked or not, that folder has had its
+     * try. False when nothing was tried (cloud mode, destroyed, a model loaded, none installed).
+     * Counted like a queued load, so a release or a hold meanwhile sees it, and a model it brings
+     * starts the idle countdown.
      */
     fun loadWantedHere(): Boolean {
         pending.incrementAndGet()
+        var tried = false
         var brought = false
         try {
-            if (!isDestroyed() && source.useLocal() && held == null) brought = loadKey(source.wantedKey())
+            if (!isDestroyed() && source.useLocal() && held == null) {
+                val key = source.wantedKey()
+                tried = key != null
+                brought = loadKey(key)
+            }
         } finally {
             pending.decrementAndGet()
             if (brought && !isDestroyed()) onLoadSettled()
         }
-        return held != null
+        return tried
     }
 
     /** Each dictation and retry may try a model that failed to load once more. */
@@ -112,18 +121,16 @@ internal class ModelHolder<M : Any>(
     /** Model thread. Afterwards nothing is loaded; [LocalModelSource.afterUnload] runs either way. */
     fun unload() {
         try {
-            synchronized(lock) {
-                val gone = held ?: return@synchronized
-                held = null
-                source.release(gone.model)
-            }
+            val gone = held ?: return
+            held = null
+            source.release(gone.model)
         } finally {
             source.afterUnload()
         }
     }
 
-    /** Model thread: [block] runs with the model (or null) while no unload can free it. */
-    fun <T> use(block: (M?) -> T): T = synchronized(lock) { block(held?.model) }
+    /** Model thread: [block] runs with the model (or null); an unload can only come after it. */
+    fun <T> use(block: (M?) -> T): T = block(held?.model)
 
     /**
      * Counts the task as a pending load from now until it ends. Afterwards, unless the service is
@@ -167,7 +174,7 @@ internal class ModelHolder<M : Any>(
             freeQuietly(model)
             return false
         }
-        synchronized(lock) { held = Held(model, key) }
+        held = Held(model, key)
         Log.i(TAG, "Local model loaded")
         return true
     }

@@ -40,6 +40,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Deleting a model is instant and safe during a dictation: the model is moved out of the way first, so a dictation never loads half of it.
 - Stopping a dictation while its cleanup starts now always keeps the transcript for a retry.
 - Vocabulary: a heard spelling no longer replaces part of a word that goes on with a vowel sign (Hindi, Bengali, Tamil, Thai) or a decomposed accent, and spellings with the Turkish İ match in any case.
+- Vocabulary: a word of up to three capital letters, such as "US", "IT" or "AM", no longer replaces every "us", "it" or "am" by itself; it is matched through the heard spellings you list (`US = u s`). Longer terms in capitals and terms like iPhone or GPT4 are fixed on their own as before.
+- Vocabulary: a heard spelling right after a letter or digit outside the Basic Multilingual Plane (such as Adlam or rarer CJK ideographs) no longer replaces part of that word.
 - `make install` no longer has a default phone: set `PHONE_HOST` in `.env` (see `.env.example`) or on the command line.
 - The code inherited from Phone Whisper and its fork has been rewritten; Budgie's credits to both stay. The About row now reads "started from Phone Whisper and evilknivel's fork", and CI checks that no inherited line comes back.
 - The model download, install and loading code was rewritten from a written description, with new tests.

@@ -21,8 +21,6 @@ internal class DictationState {
     @Volatile private var active = 0L
     /** The current network step's call; guarded by [lock]. */
     private var call: Http.CallHandle? = null
-    /** The session whose dictation last ended (Idle or Retry); guarded by [lock]. */
-    private var endedSession = -1L
 
     val current: Dictation get() = dictation
     val destroyed: Boolean get() = ended
@@ -48,16 +46,16 @@ internal class DictationState {
     /**
      * Writes [next] if it is a real transition for this session ([sessionId] null skips that
      * check), keeping a payload a worker stored after [next] was built. Returns what was written.
-     * Beyond [canEnter] (review round 1): a session whose dictation ended can't write again (a
-     * second ending would turn its Retry into Idle and lose the payload), and Inserting is never
-     * entered twice (a second insert of the same text).
+     * Writing Idle or Retry ends the dictation and so its session (deep review): a late second
+     * ending can't turn a Retry into Idle and lose the payload, and its callbacks are dropped.
+     * Beyond [canEnter] (review round 1), Inserting is never entered twice (a second insert).
      */
     fun enter(next: Dictation, sessionId: Long?): Dictation? {
         var refusedFrom: Dictation? = null
         val written = synchronized(lock) {
             if (ended) return null
-            // A late callback, or a second ending of a finished session: silently dropped.
-            if (sessionId != null && (sessionId != active || sessionId == endedSession)) return null
+            // A late callback, or one of a dictation that already ended: silently dropped.
+            if (sessionId != null && sessionId != active) return null
             val before = dictation
             val kept = keepPayload(before, next)
             val again = before is Dictation.Inserting && next is Dictation.Inserting
@@ -68,8 +66,9 @@ internal class DictationState {
                 dictation = kept
                 // The step is over; whoever ran it lets its call finish or fail by itself.
                 if (kept !is Dictation.Transcribing) call = null
-                // Only a new session (a recording, a retry, a discard) moves on from here.
-                if (kept is Dictation.Idle || kept is Dictation.Retry) endedSession = active
+                // The dictation is over: nothing of its session may write, send or store from now on.
+                // A retry or a discard reads the kept payload from the state, not from the session.
+                if (kept is Dictation.Idle || kept is Dictation.Retry) nextSessionLocked()
                 kept
             }
         }
@@ -128,13 +127,3 @@ internal val Dictation.kind: String
         is Dictation.Inserting -> "Inserting"
         is Dictation.Retry -> "Retry"
     }
-
-/** What the service does after [DictationState.enter] wrote [Dictation] values of each kind. */
-internal data class TransitionEffects(val stopRecordingTimers: Boolean, val endNetworkStep: Boolean, val dictationEnded: Boolean)
-
-internal fun transitionEffects(written: Dictation): TransitionEffects = TransitionEffects(
-    stopRecordingTimers = written !is Dictation.Recording,
-    // A polishing copy is still the same network step's dictation.
-    endNetworkStep = written !is Dictation.Transcribing,
-    dictationEnded = written is Dictation.Idle || written is Dictation.Retry,
-)

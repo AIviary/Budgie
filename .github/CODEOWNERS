@@ -1,0 +1,3 @@
+# Applies only when the branch rule requires a review from code owners.
+/scripts/inherited_lines.py @Oorgalorg
+/scripts/inherited_allowlist.txt @Oorgalorg

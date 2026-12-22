@@ -48,17 +48,26 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
         // Same length as the text, index for index, so a match's bounds hold for both.
         val folded = fold(text)
         val found = pattern.matcher(folded)
-        if (!found.find()) return text
-        val out = StringBuilder(text.length)
+        var out: StringBuilder? = null
         var copied = 0
-        do {
-            out.append(text, copied, found.start())
+        var from = 0
+        while (found.find(from)) {
+            val start = found.start()
+            // The JVM's lookbehind sees one UTF-16 unit, so a letter outside the BMP (a surrogate
+            // pair) right before the match is checked here, by code point (deep review).
+            if (start > 0 && isWordChar(Character.codePointBefore(folded, start))) {
+                from = start + 1
+                continue
+            }
+            val built = out ?: StringBuilder(text.length).also { out = it }
+            built.append(text, copied, start)
             // The match is folded text: with its spaces collapsed it is exactly one of the keys.
             val key = found.group().replace(SPACES, " ")
-            out.append(replacements[key] ?: text.substring(found.start(), found.end()))
+            built.append(replacements[key] ?: text.substring(start, found.end()))
             copied = found.end()
-        } while (found.find())
-        return out.append(text, copied, text.length).toString()
+            from = copied
+        }
+        return out?.append(text, copied, text.length)?.toString() ?: text
     }
 
     /** For the cleanup prompt; only the parsed entries. */
@@ -69,6 +78,9 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
 
     companion object {
         const val MAX_ENTRIES = 500
+
+        /** The longest all-capitals term that isn't matched by itself. */
+        private const val SHORT_CAPITALS = 3
 
         val EMPTY = Vocabulary(emptyList())
 
@@ -154,8 +166,15 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
             return if (before.isEmpty()) lineFor(entry) else before + "\n" + lineFor(entry)
         }
 
-        /** A capital after the first character, or a digit: then the bare term's casing carries meaning. */
-        fun enforcesCase(term: String): Boolean = term.drop(1).any(Char::isUpperCase) || term.any(Char::isDigit)
+        /**
+         * A capital after the first character, or a digit: then the bare term's casing carries
+         * meaning. Not for a short word in capitals only ("US", "IT", "AM"): its lower case is an
+         * everyday word, so only its heard spellings are matched (deep review).
+         */
+        fun enforcesCase(term: String): Boolean {
+            if (term.length <= SHORT_CAPITALS && term.all(Char::isUpperCase)) return false
+            return term.drop(1).any(Char::isUpperCase) || term.any(Char::isDigit)
+        }
 
         /** `Term`, or `Term = a, b`; a comment, a blank line or an empty term gives null. */
         private fun parseLine(line: String): VocabularyEntry? {

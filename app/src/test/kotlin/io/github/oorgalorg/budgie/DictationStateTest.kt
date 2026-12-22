@@ -122,7 +122,8 @@ class DictationStateTest {
         assertSame(retry, state.enter(retry, null))
         assertSame(retry, state.current)
         assertEquals(Dictation.Idle, state.enter(Dictation.Idle, null))
-        assertTrue(state.isActive(id))
+        // The dictation ended, and with it the session (deep review).
+        assertFalse(state.isActive(id))
     }
 
     @Test fun `enter keeps a payload stored after next was built`() {
@@ -205,7 +206,8 @@ class DictationStateTest {
         state.enter(Dictation.Transcribing(next), next)
         state.enter(Dictation.Retry(RetryPayload.Text("kept")), next)
         assertNull(state.abandonTranscribing())
-        assertTrue(state.isActive(next))
+        // Retry ended that session (deep review).
+        assertFalse(state.isActive(next))
     }
 
     @Test fun `abandonTranscribing is null once destroyed`() {
@@ -322,16 +324,6 @@ class DictationStateTest {
         }
     }
 
-    @Test fun `transitionEffects for each state`() {
-        val text = RetryPayload.Text("kept")
-        assertEquals(TransitionEffects(stopRecordingTimers = true, endNetworkStep = true, dictationEnded = true), transitionEffects(Dictation.Idle))
-        assertEquals(TransitionEffects(stopRecordingTimers = false, endNetworkStep = true, dictationEnded = false), transitionEffects(Dictation.Recording(1)))
-        assertEquals(TransitionEffects(stopRecordingTimers = true, endNetworkStep = false, dictationEnded = false), transitionEffects(Dictation.Transcribing(1)))
-        assertEquals(TransitionEffects(stopRecordingTimers = true, endNetworkStep = false, dictationEnded = false), transitionEffects(Dictation.Transcribing(1, text, isPolishing = true)))
-        assertEquals(TransitionEffects(stopRecordingTimers = true, endNetworkStep = true, dictationEnded = false), transitionEffects(Dictation.Inserting(1)))
-        assertEquals(TransitionEffects(stopRecordingTimers = true, endNetworkStep = true, dictationEnded = true), transitionEffects(Dictation.Retry(text)))
-    }
-
     // --- Review round 1 ---
 
     @Test fun `Inserting is never entered twice`() {
@@ -371,5 +363,29 @@ class DictationStateTest {
         assertFalse(state.isActive(1))
         state.advance()
         assertFalse(state.isActive(0))
+    }
+
+    // --- Deep review ---
+
+    @Test fun `ending in Idle or Retry ends the session, so its late callbacks change nothing`() {
+        for (ending in listOf(Dictation.Idle, Dictation.Retry(RetryPayload.Audio(byteArrayOf(1))))) {
+            val (state, id) = transcribing()
+            assertEquals(ending, state.enter(ending, id))
+            assertFalse(state.isActive(id))
+            // A late transcript can't store its text, a late step can't keep a call.
+            assertFalse(state.setPending(id, RetryPayload.Text("late")))
+            assertFalse(state.attachCall(id, Http.CallHandle()))
+            assertEquals(ending, state.current)
+        }
+    }
+
+    @Test fun `a retry still reads the payload kept by the ended session`() {
+        val (state, id) = transcribing()
+        val audio = RetryPayload.Audio(byteArrayOf(7))
+        state.enter(Dictation.Retry(audio), id)
+        val kept = (state.current as Dictation.Retry).payload
+        assertSame(audio, kept)
+        val retry = state.advance()
+        assertEquals(Dictation.Transcribing(retry, kept), state.enter(Dictation.Transcribing(retry, kept), retry))
     }
 }

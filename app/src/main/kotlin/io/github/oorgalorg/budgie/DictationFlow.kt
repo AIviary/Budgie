@@ -100,16 +100,15 @@ internal object DictationFlow {
         else -> Route.CLOUD_AS_RECORDED
     }
 
-    /** With a recording, it is kept for a retry; without one (no model installed) the dictation ends. */
-    fun failed(pcm: ByteArray?, message: String): Outcome =
-        if (pcm != null) Outcome(Dictation.Retry(RetryPayload.Audio(pcm)), message + RETRY_HINT, WITH_PAYLOAD_MS)
-        else Outcome(Dictation.Idle, message, WITHOUT_PAYLOAD_MS)
-
     fun keptText(text: String, message: String): Outcome =
         Outcome(Dictation.Retry(RetryPayload.Text(text)), message + RETRY_HINT, KEPT_TEXT_MS)
 
     fun finished(message: String?): Outcome = Outcome(Dictation.Idle, message, FINISHED_MS)
 
+    /**
+     * A failure or a stop: [payload] is kept for a retry; without one (no recording, or no model
+     * installed) the dictation ends.
+     */
     fun stoppedWaiting(payload: RetryPayload?, message: String): Outcome =
         if (payload != null) Outcome(Dictation.Retry(payload), message + RETRY_HINT, WITH_PAYLOAD_MS)
         else Outcome(Dictation.Idle, message, WITHOUT_PAYLOAD_MS)

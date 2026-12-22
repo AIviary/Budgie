@@ -357,4 +357,29 @@ class VocabularyTest {
         assertEquals("my iPhone and GPT4", v.apply("my IPHONE and gpt4"))
         assertEquals("iPhones", v.apply("iPhones"))
     }
+
+    // --- Deep review ---
+
+    @Test fun `a short term in capitals only is matched through its heard spellings, not by itself`() {
+        assertFalse(Vocabulary.enforcesCase("US"))
+        assertFalse(Vocabulary.enforcesCase("IT"))
+        assertFalse(Vocabulary.enforcesCase("OR"))
+        assertFalse(Vocabulary.enforcesCase("USA"))
+        assertTrue(Vocabulary.enforcesCase("NASA"))
+        assertTrue(Vocabulary.enforcesCase("A1"))
+        assertTrue(Vocabulary.enforcesCase("McDonald"))
+        val v = Vocabulary.parse("US = u s\nIT\nAM\nNASA")
+        assertEquals("tell us about it, I am in the US with NASA", v.apply("tell us about it, I am in the u s with nasa"))
+    }
+
+    @Test fun `a letter or digit outside the BMP right before or after a spelling keeps the word whole`() {
+        val v = Vocabulary.parse("Claude = cloud")
+        // Surrogate pairs: an Adlam small letter, a CJK Extension B ideograph, a mathematical digit.
+        for (point in listOf(0x1E922, 0x20000, 0x1D7CE)) {
+            val other = String(Character.toChars(point))
+            assertEquals(other + "cloud", v.apply(other + "cloud"))
+            assertEquals("cloud" + other, v.apply("cloud" + other))
+            assertEquals("$other Claude", v.apply("$other cloud"))
+        }
+    }
 }

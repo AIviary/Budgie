@@ -497,12 +497,12 @@ class ModelHolderTest {
         assertTrue(holder.loadWantedHere())
         assertTrue(queue.isEmpty())
         assertEquals(keyA, holder.loadedKey)
-        // Already loaded: nothing more.
-        assertTrue(holder.loadWantedHere())
+        // Already loaded: nothing more, nothing tried.
+        assertFalse(holder.loadWantedHere())
         assertEquals(listOf(keyA), source.loads)
     }
 
-    @Test fun `loadWantedHere loads nothing in cloud mode, after destroy or for a failed key`() {
+    @Test fun `loadWantedHere tries nothing in cloud mode or after destroy, and a failed key had its try`() {
         source.local = false
         assertFalse(holder.loadWantedHere())
         source.local = true
@@ -510,8 +510,9 @@ class ModelHolderTest {
         assertFalse(holder.loadWantedHere())
         destroyed = false
         source.loadResult = { null }
-        assertFalse(holder.loadWantedHere())
-        assertFalse(holder.loadWantedHere())
+        assertTrue(holder.loadWantedHere())
+        // Not loaded again, but still reported as tried: the folder isn't loaded a second time.
+        assertTrue(holder.loadWantedHere())
         assertEquals(listOf(keyA), source.loads)
     }
 
@@ -538,7 +539,7 @@ class ModelHolderTest {
 
     @Test fun `loadWantedHere does not settle when it loaded nothing`() {
         source.loadResult = { null }
-        assertFalse(holder.loadWantedHere())
+        assertTrue(holder.loadWantedHere())
         assertFalse(holder.loading)
         assertEquals(0, settled)
         // Already loaded: nothing to settle either.
@@ -546,12 +547,23 @@ class ModelHolderTest {
         holder.forgetFailure()
         assertTrue(holder.loadWantedHere())
         settled = 0
-        assertTrue(holder.loadWantedHere())
+        assertFalse(holder.loadWantedHere())
         assertEquals(0, settled)
         // No model installed: nothing loads, and the count still goes back.
         holder.unload()
         source.wanted = null
         assertFalse(holder.loadWantedHere())
         assertFalse(holder.loading)
+    }
+
+    // --- Deep review ---
+
+    @Test fun `in cloud mode loadWantedHere reports nothing tried, even with a translator installed`() {
+        // The service then may load the same folder as a temporary Whisper for the translation.
+        source.local = false
+        assertFalse(holder.loadWantedHere())
+        assertTrue(source.loads.isEmpty())
+        assertNull(holder.failedKey)
+        assertFalse(holder.loaded)
     }
 }

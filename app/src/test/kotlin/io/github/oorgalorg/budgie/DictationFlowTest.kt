@@ -212,22 +212,6 @@ class DictationFlowTest {
 
     // --- Endings ---
 
-    @Test fun `a failure with a recording keeps it for a retry`() {
-        val pcm = byteArrayOf(1, 2, 3)
-        val outcome = DictationFlow.failed(pcm, "No speech detected")
-        val payload = (outcome.next as Dictation.Retry).payload as RetryPayload.Audio
-        assertSame(pcm, payload.pcm)
-        assertEquals("No speech detected\nTap to retry, ✕ to discard", outcome.message)
-        assertEquals(5000L, outcome.durationMs)
-    }
-
-    @Test fun `a failure without a recording goes idle`() {
-        assertEquals(
-            Outcome(Dictation.Idle, "No local model. Download one in the Budgie app.", 4000L),
-            DictationFlow.failed(null, "No local model. Download one in the Budgie app."),
-        )
-    }
-
     @Test fun `kept text offers its retry`() {
         val outcome = DictationFlow.keptText("hello", "Translation failed: Rate limit reached")
         val payload = (outcome.next as Dictation.Retry).payload as RetryPayload.Text
@@ -241,7 +225,7 @@ class DictationFlowTest {
         assertEquals(Outcome(Dictation.Idle, null, 2000L), DictationFlow.finished(null))
     }
 
-    @Test fun `stopping the wait keeps the payload it had`() {
+    @Test fun `a failure or a stop keeps the payload it had`() {
         val text = RetryPayload.Text("hello")
         val withText = DictationFlow.stoppedWaiting(text, "Stopped waiting")
         assertSame(text, (withText.next as Dictation.Retry).payload)
@@ -255,7 +239,7 @@ class DictationFlowTest {
         assertEquals(5000L, withAudio.durationMs)
     }
 
-    @Test fun `stopping the wait without a payload goes idle`() {
+    @Test fun `a failure or a stop without a payload goes idle`() {
         assertEquals(Outcome(Dictation.Idle, "Stopped waiting", 4000L), DictationFlow.stoppedWaiting(null, "Stopped waiting"))
     }
 
