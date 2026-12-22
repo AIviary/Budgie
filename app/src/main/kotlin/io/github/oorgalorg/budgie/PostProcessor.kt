@@ -63,19 +63,39 @@ internal object PostProcessor {
     private const val SIMPLE_KEEP_MEANING = "Keep the original meaning."
 
     /**
+     * SHA-256 of the old Dev prompt's numbered rule 0 (evilknivel's keep-the-language line), taken
+     * of the line trimmed of surrounding whitespace, without its line break. Saved custom copies
+     * of that old Dev text are never migrated, so a translation finds the line by this hash.
+     */
+    private const val LEGACY_DEV_RULE_ZERO_SHA256 = "30862e4478b126cfa0ac73ec3eec4b3e0693f85ecc2721a32074e974b8df8f4c"
+
+    /**
      * [prompt] for a translation, without a preset's rule to keep the language: Claude Haiku kept
      * that rule over a later "translate" instruction. Dev loses its last paragraph with the blank
      * line before it, wherever it stands (the vocabulary hint may follow it); Simple keeps only
-     * "Keep the original meaning." Any other prompt is returned as it is.
+     * "Keep the original meaning."; a saved copy of the old Dev text loses its rule-0 line (a line
+     * whose trimmed text has [LEGACY_DEV_RULE_ZERO_SHA256], removed with its line break). Any other
+     * prompt is returned as it is.
      */
     fun withoutKeepLanguageRule(prompt: String): String {
         val devParagraph = "\n\n$DEV_KEEP_LANGUAGE"
+        val rest = withoutLegacyRuleZero(prompt)
         return when {
-            devParagraph in prompt -> prompt.replace(devParagraph, "")
-            SIMPLE_KEEP_LANGUAGE in prompt -> prompt.replace(SIMPLE_KEEP_LANGUAGE, SIMPLE_KEEP_MEANING)
-            else -> prompt
+            devParagraph in rest -> rest.replace(devParagraph, "")
+            SIMPLE_KEEP_LANGUAGE in rest -> rest.replace(SIMPLE_KEEP_LANGUAGE, SIMPLE_KEEP_MEANING)
+            else -> rest
         }
     }
+
+    private fun withoutLegacyRuleZero(prompt: String): String {
+        val lines = prompt.split('\n')
+        val kept = lines.filter { sha256Hex(it.trim()) != LEGACY_DEV_RULE_ZERO_SHA256 }
+        return if (kept.size == lines.size) prompt else kept.joinToString("\n")
+    }
+
+    private fun sha256Hex(text: String): String =
+        MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
 
     /**
      * SHA-256 (hex, of the UTF-8 text) of every earlier version of the built-in prompts, so an
@@ -102,9 +122,7 @@ internal object PostProcessor {
      */
     fun migratePrompt(stored: String?): String? {
         if (stored.isNullOrEmpty() || stored == SIMPLE_PROMPT || stored == DEV_PROMPT) return stored
-        val digest = MessageDigest.getInstance("SHA-256").digest(stored.toByteArray(Charsets.UTF_8))
-        val hex = digest.joinToString("") { "%02x".format(it) }
-        return when (hex) {
+        return when (sha256Hex(stored)) {
             in LEGACY_SIMPLE_SHA256 -> SIMPLE_PROMPT
             in LEGACY_DEV_SHA256 -> DEV_PROMPT
             else -> stored

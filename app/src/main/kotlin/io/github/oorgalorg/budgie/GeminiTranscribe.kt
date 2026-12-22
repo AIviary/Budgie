@@ -1,16 +1,10 @@
 package io.github.oorgalorg.budgie
 
-import android.util.Log
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
-import okio.BufferedSink
 import org.json.JSONObject
-import java.io.BufferedOutputStream
-import java.io.FilterOutputStream
-import java.util.Base64
 import java.util.concurrent.TimeUnit
 
 /**
@@ -22,7 +16,6 @@ object GeminiTranscribe {
     const val DEFAULT_MODEL = "gemini-transcribe-1"
     /** Audio docs: keep the whole request under 20 MB for inline audio. */
     const val INLINE_LIMIT_BYTES = 20L * 1024 * 1024
-    private const val BASE64_BUFFER_BYTES = 32 * 1024
     private const val FILE_POLL_MS = 500L
     private const val FILE_POLL_TRIES = 40
     private val JSON = "application/json".toMediaType()
@@ -44,13 +37,9 @@ object GeminiTranscribe {
 
     fun modelId(model: String): String = model.removePrefix("models/").trim()
 
-    fun inlineRequestBytes(pcmBytes: Int, model: String, language: String): Long {
-        val head = interactionHead(model, language) + "\"data\":\""
-        val tail = "\",\"mime_type\":\"audio/wav\"}" + interactionTail(language)
-        val wavSize = WavWriter.HEADER_SIZE + pcmBytes
-        val base64Size = 4L * ((wavSize + 2) / 3)
-        return head.toByteArray().size + base64Size + tail.toByteArray().size
-    }
+    fun inlineRequestBytes(pcmBytes: Int, model: String, language: String): Long =
+        inlineHead(model, language).toByteArray().size + TranscriberClient.base64WavSize(pcmBytes) +
+            inlineTail(language).toByteArray().size
 
     fun needsUpload(pcmBytes: Int, model: String, language: String): Boolean =
         inlineRequestBytes(pcmBytes, model, language) > INLINE_LIMIT_BYTES
@@ -110,26 +99,12 @@ object GeminiTranscribe {
         null
     }
 
-    fun inlineBody(pcm: ByteArray, model: String, language: String): RequestBody {
-        val head = interactionHead(model, language) + "\"data\":\""
-        val tail = "\",\"mime_type\":\"audio/wav\"}" + interactionTail(language)
-        return object : RequestBody() {
-            override fun contentType() = JSON
-            override fun contentLength() = inlineRequestBytes(pcm.size, model, language)
-            override fun writeTo(sink: BufferedSink) {
-                sink.writeUtf8(head)
-                val keepOpen = object : FilterOutputStream(sink.outputStream()) {
-                    override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
-                    override fun close() = flush()
-                }
-                Base64.getEncoder().wrap(BufferedOutputStream(keepOpen, BASE64_BUFFER_BYTES)).use { encoder ->
-                    encoder.write(WavWriter.header(pcm.size))
-                    encoder.write(pcm)
-                }
-                sink.writeUtf8(tail)
-            }
-        }
-    }
+    fun inlineBody(pcm: ByteArray, model: String, language: String): RequestBody =
+        TranscriberClient.base64WavJson(inlineHead(model, language), pcm, inlineTail(language))
+
+    private fun inlineHead(model: String, language: String) = interactionHead(model, language) + "\"data\":\""
+
+    private fun inlineTail(language: String) = "\",\"mime_type\":\"audio/wav\"}" + interactionTail(language)
 
     fun uriBody(model: String, language: String, uri: String): String =
         interactionHead(model, language) + "\"uri\":" + JSONObject.quote(uri) +
@@ -174,13 +149,8 @@ object GeminiTranscribe {
         client: OkHttpClient, target: CloudTarget, body: RequestBody, handle: Http.CallHandle?,
         callback: (TranscriberClient.Result) -> Unit, uploaded: UploadedFile? = null,
     ) {
-        val request = try {
-            Request.Builder()
-                .url("${target.baseUrl}/interactions")
-                .auth(target)
-                .post(body)
-                .build()
-        } catch (_: IllegalArgumentException) {
+        val request = buildRequestOrNull { url("${target.baseUrl}/interactions").auth(target).post(body) }
+        if (request == null) {
             deleteQuietly(client, target, uploaded)
             callback(TranscriberClient.Result(null, requestBuildError(target.baseUrl))); return
         }
@@ -198,18 +168,16 @@ object GeminiTranscribe {
         handle: Http.CallHandle?, callback: (TranscriberClient.Result) -> Unit,
     ) {
         val wav = WavWriter.requestBody(pcm)
-        val origin = target.baseUrl.removeSuffix("/v1beta").removeSuffix("/")
-        val start = try {
-            Request.Builder()
-                .url("$origin/upload/v1beta/files")
+        val start = buildRequestOrNull {
+            url("${origin(target)}/upload/v1beta/files")
                 .auth(target)
                 .header("X-Goog-Upload-Protocol", "resumable")
                 .header("X-Goog-Upload-Command", "start")
                 .header("X-Goog-Upload-Header-Content-Length", wav.contentLength().toString())
                 .header("X-Goog-Upload-Header-Content-Type", "audio/wav")
                 .post("""{"file":{"display_name":"audio.wav"}}""".toRequestBody(JSON))
-                .build()
-        } catch (_: IllegalArgumentException) {
+        }
+        if (start == null) {
             callback(TranscriberClient.Result(null, requestBuildError(target.baseUrl))); return
         }
         client.enqueueReadHeaders<Step<String>>(start, handle, Step.unreadable(),
@@ -235,14 +203,13 @@ object GeminiTranscribe {
         handle: Http.CallHandle?, callback: (TranscriberClient.Result) -> Unit,
     ) {
         // The address comes from the server's reply: one that is no URL must not throw here.
-        val request = try {
-            Request.Builder()
-                .url(uploadUrl)
+        val request = buildRequestOrNull {
+            url(uploadUrl)
                 .header("X-Goog-Upload-Offset", "0")
                 .header("X-Goog-Upload-Command", "upload, finalize")
                 .post(wav)
-                .build()
-        } catch (_: IllegalArgumentException) {
+        }
+        if (request == null) {
             callback(TranscriberClient.Result(null, "Gemini file upload did not start")); return
         }
         client.enqueueRead<Step<UploadedFile>>(request, handle, Step.unreadable(),
@@ -287,6 +254,7 @@ object GeminiTranscribe {
                     } catch (_: InterruptedException) {
                         Thread.currentThread().interrupt()
                     }
+                    // A plain thread rethrows too, which would end the process: log it instead.
                     guarded { pollFile(client, file, target, language, handle, callback, triesLeft - 1) }
                 }.start()
             }
@@ -297,14 +265,8 @@ object GeminiTranscribe {
         client: OkHttpClient, file: UploadedFile, target: CloudTarget, language: String,
         handle: Http.CallHandle?, callback: (TranscriberClient.Result) -> Unit, triesLeft: Int,
     ) {
-        val origin = target.baseUrl.removeSuffix("/v1beta").removeSuffix("/")
-        val request = try {
-            Request.Builder()
-                .url("$origin/v1beta/${file.name}")
-                .auth(target)
-                .get()
-                .build()
-        } catch (_: IllegalArgumentException) {
+        val request = buildRequestOrNull { url("${origin(target)}/v1beta/${file.name}").auth(target).get() }
+        if (request == null) {
             callback(TranscriberClient.Result(null, "Gemini file upload returned no file")); return
         }
         client.enqueueRead<Step<UploadedFile>>(request, handle, Step.unreadable(),
@@ -326,25 +288,10 @@ object GeminiTranscribe {
 
     private fun deleteQuietly(client: OkHttpClient, target: CloudTarget, file: UploadedFile?) {
         if (file == null) return
-        val origin = target.baseUrl.removeSuffix("/v1beta").removeSuffix("/")
-        val request = try {
-            Request.Builder().url("$origin/v1beta/${file.name}").auth(target).delete().build()
-        } catch (_: IllegalArgumentException) {
-            return
-        }
+        val request = buildRequestOrNull { url("${origin(target)}/v1beta/${file.name}").auth(target).delete() } ?: return
         client.enqueueText(request, handle = null, failed = {}, received = { _, _ -> })
     }
 
-    /**
-     * As in [enqueueText]: OkHttp rethrows what a callback throws, and so does a plain thread,
-     * which ends the process and the accessibility service with it. Log it instead; the
-     * service's watchdog, or a hold on the button, ends the dictation.
-     */
-    private inline fun guarded(block: () -> Unit) {
-        try {
-            block()
-        } catch (e: Throwable) {
-            Log.e("GeminiTranscribe", "Callback failed", e)
-        }
-    }
+    /** The scheme and host of [target]'s base URL, for the Files API addresses outside `/v1beta`. */
+    private fun origin(target: CloudTarget): String = target.baseUrl.removeSuffix("/v1beta").removeSuffix("/")
 }
