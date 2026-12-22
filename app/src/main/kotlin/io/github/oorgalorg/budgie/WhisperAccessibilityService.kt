@@ -215,7 +215,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Screen off, screen on and unlock; registered while the service runs (main thread). */
     private val screenReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
+        override fun onReceive(context: Context?, intent: Intent?) { // Screen and unlock events.
             if (destroyed) return
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
@@ -272,12 +272,12 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (first) handler.post(postedSync)
     }
 
-    override fun onServiceConnected() {
+    override fun onServiceConnected() { // Bind the overlay after the service connects.
         super.onServiceConnected()
-        instance = this
+        instance = this // Live service for screens and the tile.
         // The service is on again: the notice that asked for it has done its job.
         getSystemService(NotificationManager::class.java)?.cancel(UpdateNotice.NOTIFICATION_ID)
-        onRunningChanged?.invoke()
+        onRunningChanged?.invoke() // Screens that watch the running state.
         configureEvents()
         overlay.attach()
         val screenEvents = IntentFilter().apply {
@@ -286,7 +286,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             addAction(Intent.ACTION_USER_PRESENT)
         }
         ContextCompat.registerReceiver(this, screenReceiver, screenEvents, ContextCompat.RECEIVER_NOT_EXPORTED)
-        prefs().registerOnSharedPreferenceChangeListener(prefsListener)
+        prefs().registerOnSharedPreferenceChangeListener(prefsListener) // Overlay and model keys.
         densityDpi = resources.configuration.densityDpi
         val displays = getSystemService(DisplayManager::class.java)
         displayRotation = displays.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: -1
@@ -322,7 +322,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /** Only the events [configureEvents] asked for arrive; each may change whether the button shows. */
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) { // Typing windows only.
         if (event == null || !prefs().overlayKeyboardOnly()) return
         if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             val changes = event.windowChanges
@@ -376,8 +376,8 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /** Places or rebuilds the overlay and reads its colors again; calls super first. */
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
+    override fun onConfigurationChanged(newConfig: Configuration) { // Turn or density change.
+        super.onConfigurationChanged(newConfig) // Let the base service record the change.
         if (destroyed) return
         if (newConfig.densityDpi != densityDpi) {
             // Every size was computed in dp: build the overlay anew (it reads the colors again),
@@ -392,18 +392,18 @@ class WhisperAccessibilityService : AccessibilityService() {
         handler.post { if (!destroyed) overlay.place(rotated = false) }
     }
 
-    override fun onDestroy() {
+    override fun onDestroy() { // Stop folder watch, then free the overlay and the model.
         PromptVocabularySync.onServiceDestroyed()
         // Under the state lock: destroyed, a new session and Idle together (review §8.7).
         state.destroy()?.cancel()
-        instance = null
-        onRunningChanged?.invoke()
+        instance = null // No live service after this.
+        onRunningChanged?.invoke() // Screens that watch the running state after destroy.
         translateTo = null
         cleanupThisDictation = false
         cancelIdleRelease()
         // Also drops the watchdog and the recording timers.
-        handler.removeCallbacksAndMessages(null)
-        prefs().unregisterOnSharedPreferenceChangeListener(prefsListener)
+        handler.removeCallbacksAndMessages(null) // Drop timers and posted work.
+        prefs().unregisterOnSharedPreferenceChangeListener(prefsListener) // Stop pref callbacks.
         try {
             unregisterReceiver(screenReceiver)
         } catch (_: IllegalArgumentException) {
@@ -436,8 +436,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             Log.w(TAG, "The model thread is gone; closing the VAD here")
             vadPool.close()
         }
-        modelExecutor.shutdown()
-        super.onDestroy()
+        modelExecutor.shutdown() // No more loads or decodes.
+        super.onDestroy() // Finish the service teardown.
     }
 
     private var densityDpi = 0
@@ -468,7 +468,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun submitModelTask(task: () -> Unit): Boolean {
         if (destroyed) return false
         return try {
-            modelExecutor.execute {
+            modelExecutor.execute { // Run the task on the model thread.
                 try {
                     task()
                 } catch (t: Throwable) {
@@ -563,7 +563,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Starts the idle countdown again, if something is loaded and no dictation holds it. */
     @MainThread
-    private fun scheduleIdleRelease() {
+    private fun scheduleIdleRelease() { // Start the idle countdown again.
         cancelIdleRelease()
         val delayMs = idleReleaseDelayMs(prefs()[Prefs.IDLE_RELEASE_MINUTES], hasLoadedNative(), dictation.holdsNative) ?: return
         scheduleIdleAlarm(delayMs)
@@ -777,7 +777,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Idle starts a recording (cleaned up in Always), Recording stops it, Retry retries. */
     @MainThread
-    private fun onTap() {
+    private fun onTap() { // Idle records, Recording stops, Retry retries.
         when (dictation) {
             Dictation.Idle -> startRecording(cleanup = prefs().cleanupMode() == Prefs.CLEANUP_ALWAYS)
             is Dictation.Recording -> stopAndTranscribe()
@@ -830,12 +830,12 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** The arc was released over [choice], or over none. */
     @MainThread
     private fun onArcRelease(choice: ArcChoice?) {
-        when (choice) {
+        when (choice) { // Apply the chip under the thumb.
             null -> if (cleanupThisDictation && dictation is Dictation.Recording) showFeedback("Recording with AI cleanup", 1500)
-            is ArcChoice.Language -> pickTranslation(choice.code)
+            is ArcChoice.Language -> pickTranslation(choice.code) // Translate this dictation.
             ArcChoice.SkipCleanup -> skipCleanupThisDictation()
-            ArcChoice.AddLanguage -> openSettings(TranslationSettingsActivity::class.java)
-            ArcChoice.Settings -> openSettings(MainActivity::class.java)
+            ArcChoice.AddLanguage -> openSettings(TranslationSettingsActivity::class.java) // Add a language.
+            ArcChoice.Settings -> openSettings(MainActivity::class.java) // Open Budgie settings.
         }
     }
 
@@ -906,7 +906,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val current = dictation as? Dictation.Recording
         if (current != null && current.sessionId == check.sessionId && state.isActive(check.sessionId)) {
             pickTranslation(code)
-            return
+            return // Same recording: apply the pick.
         }
         // A newer dictation is under way: a message about the old one would land in it.
         val now = when (val state = dictation) {
@@ -943,7 +943,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                 showFeedback(text, duration)
             }
             is Translation.Pick.Use -> {
-                translateTo = code
+                translateTo = code // Target language for this dictation.
                 overlay.render()
                 // Whisper translates the whole recording after the stop: the live parts aren't needed.
                 if (pick.method == Translation.Method.WHISPER) captureSession?.live?.cancelLive()
@@ -975,14 +975,14 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Drops the recording, then opens [screen] ("+" and "⚙" on the arc). */
     @MainThread
-    private fun openSettings(screen: Class<*>) {
+    private fun openSettings(screen: Class<*>) { // Drop the recording, then open the screen.
         abortRecording()
-        startActivity(Intent(this, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        startActivity(Intent(this, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)) // New task from the service.
     }
 
     /** The ✕ (or a hold in Retry): drop what was kept for the retry. */
     @MainThread
-    private fun discardFailed() {
+    private fun discardFailed() { // Drop the kept retry payload.
         val kept = (dictation as? Dictation.Retry)?.payload ?: return
         val sessionId = advanceSession()
         translateTo = null
@@ -998,7 +998,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      * [held]: a hold started it (it then vibrates with the cleanup pattern).
      */
     @MainThread
-    private fun startRecording(cleanup: Boolean, held: Boolean = false) {
+    private fun startRecording(cleanup: Boolean, held: Boolean = false) { // Open the microphone and record.
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             showFeedback("Allow the microphone in the Budgie app", 3000)
             return
@@ -1012,8 +1012,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         // VOICE_RECOGNITION is meant for speech recognition: no call processing on it.
         val source = if (prefs()[Prefs.MIC_SOURCE] == Prefs.MIC_RAW) MediaRecorder.AudioSource.MIC
-            else MediaRecorder.AudioSource.VOICE_RECOGNITION
-        val recorder = try {
+            else MediaRecorder.AudioSource.VOICE_RECOGNITION // Speech path, no call processing.
+        val recorder = try { // Build the 16 kHz recorder.
             // Reads stay small, for the level and the live parts; the recorder itself holds a
             // second, so a reader that is briefly held up loses nothing.
             AudioRecord(
@@ -1028,23 +1028,23 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
         val recording = recorder.state == AudioRecord.STATE_INITIALIZED && try {
-            recorder.startRecording()
-            recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING
+            recorder.startRecording() // Begin capture.
+            recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING // Confirm the recorder is live.
         } catch (_: IllegalStateException) {
             false
         }
         if (!recording) {
             // Another app or a call holds the microphone.
             releaseQuietly(recorder)
-            showFeedback("Microphone is busy", 3000)
-            return
+            showFeedback("Microphone is busy", 3000) // Another app holds the microphone.
+            return // Do not start a dictation without audio.
         }
 
         val limitMs = recordingLimitMs(prefs()[Prefs.MAX_RECORDING_MINUTES])
         val session = CaptureSession(recorder)
         captureSession = session
-        cleanupThisDictation = cleanup
-        translateTo = null
+        cleanupThisDictation = cleanup // Whether this dictation uses AI cleanup.
+        translateTo = null // No arc language until a chip is picked.
         captureTarget()
         val sessionId = advanceSession()
         enter(Dictation.Recording(sessionId), sessionId)
@@ -1160,7 +1160,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     @WorkerThread
     private fun createLiveSegmenter(sessionId: Long, stillWanted: () -> Boolean): LiveSegmenter? {
         if (!state.isActive(sessionId)) return null
-        if (LocalTranscriber.availableModels(this).isEmpty()) return null
+        if (LocalTranscriber.availableModels(this).isEmpty()) return null // No installed local model.
         // Checked last before the pool, so a late thread doesn't hold or load the kept VAD while
         // trimming needs it.
         if (!stillWanted()) return null
@@ -1229,7 +1229,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     @MainThread
-    private fun stopAndTranscribe() {
+    private fun stopAndTranscribe() { // Stop capture and send the audio on.
         if (!dictation.recording) return
         val sessionId = state.activeSession
         enter(Dictation.Transcribing(sessionId), sessionId)
@@ -1288,8 +1288,8 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun transcribeLive(segmenter: LiveSegmenter, pcm: ByteArray, sessionId: Long) {
         val whileRecording = segmenter.partCount
         val stoppedAt = SystemClock.elapsedRealtime()
-        when (val result = segmenter.finish()) {
-            is LiveSegmenter.Result.Text -> {
+        when (val result = segmenter.finish()) { // Flush the live parts.
+            is LiveSegmenter.Result.Text -> { // Join the live parts.
                 val waited = SystemClock.elapsedRealtime() - stoppedAt
                 Log.i(TAG, "Live transcription: ${result.parts} part(s), $whileRecording while recording, $waited ms after stop")
                 handleTranscriptionResult(result.text, TranscriptSource.RECOGNIZED, sessionId)
@@ -1304,7 +1304,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** The screen went off during a recording ("Cancel when the screen turns off"): drop it. */
     @AnyThread
-    private fun cancelRecording() {
+    private fun cancelRecording() { // Screen off: drop the recording.
         runOnMain {
             // Announced through the button window, so TalkBack users hear it too.
             if (abortRecording()) showFeedback("Screen off: recording cancelled", 3000)
@@ -1313,7 +1313,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** A tap in Retry: the kept recording or transcript goes through again, into the field tapped now. */
     @MainThread
-    private fun retry() {
+    private fun retry() { // Send the kept recording or transcript again.
         val kept = (dictation as? Dictation.Retry)?.payload
         if (kept == null) {
             enter(Dictation.Idle)
@@ -1398,7 +1398,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (!modelAhead && LocalTranscriber.availableModels(this).isEmpty()) {
             // A retry can't succeed without a model, so the recording isn't kept.
             fail(null, "No local model. Download one in the Budgie app.", sessionId)
-            return
+            return // A retry cannot succeed without a model.
         }
         ensureModelLoaded()
         if (!models.loaded && state.isActive(sessionId)) showFeedback("Loading model…", 1500)
@@ -1438,7 +1438,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun translateWithWhisper(pcm: ByteArray, samples: FloatArray, sessionId: Long) {
         if (!state.isActive(sessionId)) return
         var swapped = false
-        try {
+        try { // Load a Whisper translator if needed.
             val translators = LocalTranscriber.whisperTranslators(this)
             var loadedTranslates = translateWithLoadedModel(samples)
             // The folder whose load as the model ran below; it isn't tried again as a temporary Whisper.
@@ -1509,15 +1509,15 @@ class WhisperAccessibilityService : AccessibilityService() {
             CpuPin.clear()
             return null
         }
-        try {
+        try { // Decode with the temporary Whisper.
             CpuPin.afterLoad(cluster)
             if (!state.isActive(sessionId)) return null
             CpuPin.beforeDecode(cluster)
             return whisper.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true)
-        } finally {
+        } finally { // Always free the temporary Whisper.
             // A release that throws must still leave the model thread unpinned.
             try {
-                whisper.release()
+                whisper.release() // Free the temporary model.
             } finally {
                 CpuPin.clear()
             }
