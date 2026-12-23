@@ -48,6 +48,11 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             --install "platforms;android-37.0" "cmake;3.22.1" "ndk;27.2.12479018" > /dev/null
+      - if: matrix.language == 'java-kotlin'
+        name: Pin Kotlin for CodeQL
+        run: |
+          grep -q 'kotlin-gradle-plugin:2.5.0' build.gradle.kts
+          sed -i 's/kotlin-gradle-plugin:2.5.0/kotlin-gradle-plugin:2.4.21/' build.gradle.kts
       - if: matrix.build-mode == 'manual'
         name: Build
         run: |
