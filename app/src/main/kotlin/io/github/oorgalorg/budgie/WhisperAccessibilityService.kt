@@ -130,13 +130,19 @@ class WhisperAccessibilityService : AccessibilityService() {
     @Volatile
     private var cleanupThisDictation: Boolean = false
 
-    /** The language picked on the Perch for this dictation and its retry; null leaves the text as spoken. */
+    /** The language picked or remembered for this dictation and its retry; null leaves the text as spoken. */
     @Volatile
     private var translateTo: String? = null
 
-    /** The style and tone picked on the Perch for this dictation and its retry; null uses those in the settings. */
+    /**
+     * The style and tone picked on the Perch, or remembered for the app ([HotBar.startPick]), for
+     * this dictation and its retry; null uses those in the settings.
+     */
     @Volatile
     private var pickThisDictation: PerchPick? = null
+
+    /** Main thread only: the app this dictation started in, which its picks are remembered for. */
+    private var appThisDictation: String? = null
 
     // Declared before the overlay, which shares it.
     private val haptics = Haptics(this) { prefs()[Prefs.HAPTICS] }
@@ -149,7 +155,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         override val cleanupMode: String get() = prefs().cleanupMode()
         override val pickLabel: String?
             get() = Perch.label(pickThisDictation, this@WhisperAccessibilityService.translateTo)
-        override val spokenActions: List<PerchPick> get() = Perch.actions(prefs())
+        override val spokenActions: List<PerchPick> get() = Perch.actions(prefs(), currentApp())
         override fun onTap() = this@WhisperAccessibilityService.onTap()
         override fun onHold() = this@WhisperAccessibilityService.onHold()
         override fun onPerchRelease(pick: PerchPick?) = this@WhisperAccessibilityService.onPerchRelease(pick)
@@ -249,7 +255,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Android calls it on the main thread, once per key whose value changed (null: all were cleared). */
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
         // A null key (every pref cleared) counts as each of these.
-        if (key == null || key == Prefs.OVERLAY_MODE.key || key in AppFilter.KEYS) {
+        if (key == null || key == Prefs.OVERLAY_MODE.key || key in AppFilter.KEYS || key in HotBar.MODE_KEYS) {
             configureEvents()
             requestEvaluate()
         }
@@ -363,7 +369,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val onlyWhileTyping = prefs.overlayKeyboardOnly()
         val hasHooks = Build.VERSION.SDK_INT >= 33
         appFilter = AppFilter.from(prefs)
-        followsApp = followsFrontApp(onlyWhileTyping, hasHooks, appFilter)
+        followsApp = followsFrontApp(onlyWhileTyping, hasHooks, appFilter, HotBar.remembersByApp(prefs))
         // Not followed, it goes stale.
         if (!followsApp) frontApp = null
         askEvents(wantedEvents(onlyWhileTyping, hasHooks, followsApp, watchesField))
@@ -677,6 +683,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         // and the keyguard is an IPC: it is asked only when the button would show otherwise.
         val typingNow = onlyWhileTyping && !busy && isTyping(startLookup)
         if (followsApp && startLookup) requestFrontApp()
+        refreshActions()
         val allowed = appFilter.allows(if (onlyWhileTyping) typing.inputSnapshot().first ?: frontApp else frontApp)
         val locked = !busy && allowed && (!onlyWhileTyping || typingNow) && isLocked()
         val show = shouldShowButton(
@@ -738,6 +745,21 @@ class WhisperAccessibilityService : AccessibilityService() {
     private val frontAppLookup = CoalescedRequest()
     /** Main thread only: the app last seen in front, while [followsApp]. */
     private var frontApp: String? = null
+
+    /** The app a dictation would go into now: the one whose field takes input, else the one in front. */
+    @MainThread
+    private fun currentApp(): String? = typing.inputSnapshot().first ?: frontApp
+
+    /** Main thread only: the app the idle button's actions were last made for. */
+    private var actionsApp: String? = null
+
+    /** TalkBack's actions name the choices other than the ones in use, which the app may decide. */
+    private fun refreshActions() {
+        val app = currentApp()
+        if (app == actionsApp) return
+        actionsApp = app
+        if (dictation is Dictation.Idle && prefs()[Prefs.HOT_BAR_APPS] != null) overlay.render()
+    }
 
     /**
      * Asking for a window's app can wait for that app, so it runs on the insert thread like the
@@ -882,11 +904,9 @@ class WhisperAccessibilityService : AccessibilityService() {
             Dictation.Idle -> {
                 startHeldRecording()
                 val recording = dictation as? Dictation.Recording ?: return
-                val offered = Translation.offered(prefs())
-                val menu = Perch.menu(CleanupPrompts.options(prefs()), offered, prefs().cleanupMode(), CleanupPrompts.tone(prefs()))
-                if (!overlay.showPerch(menu)) return
+                if (!overlay.showPerch(Perch.menu(prefs(), appThisDictation))) return
                 // English may be picked without a provider: ask the model folders now, off the main thread.
-                if ("en" in offered && !prefs().postProcessingTarget().isConfigured) checkWhisper(recording.sessionId)
+                if ("en" in Translation.offered(prefs()) && !prefs().postProcessingTarget().isConfigured) checkWhisper(recording.sessionId)
             }
             is Dictation.Retry -> discardFailed()
             is Dictation.Transcribing -> {
@@ -927,18 +947,32 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** For this dictation only: the saved mode, style and tone stay as they are. */
+    /**
+     * For this dictation, and remembered as the hot bar's settings say ([HotBar]). As spoken is for
+     * this dictation only, and the cleanup mode stays as it is.
+     */
     @MainThread
     private fun applyPick(pick: PerchPick) {
         if (pick.style != null) {
-            pickThisDictation = pick
+            pickThisDictation = HotBar.withTone(prefs(), appThisDictation, pick)
+            HotBar.rememberPick(prefs(), appThisDictation, pick)
             cleanupThisDictation = pick.style is PerchStyle.Cleanup
             overlay.render()
             if (cleanupThisDictation && !prefs().postProcessingTarget().isConfigured) {
                 showFeedback("AI cleanup is not set up: add a provider and API key in Budgie", 4000)
             }
         }
-        (pick.language as? PerchLanguage.Into)?.let { pickTranslation(it.code) }
+        when (val language = pick.language) {
+            is PerchLanguage.Into -> pickTranslation(language.code)
+            PerchLanguage.Original -> {
+                HotBar.rememberLanguage(prefs(), appThisDictation, null)
+                translateTo = null
+                // An answer for the remembered language must not bring it back.
+                whisperCheck?.waitingPick = null
+                overlay.render()
+            }
+            PerchLanguage.Add, null -> Unit
+        }
     }
 
     /**
@@ -1016,7 +1050,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Decides a language pick while recording; English without a provider asks the model folders off the main thread. */
+    /** Decides a language pick, or the remembered language, while recording; English without a provider asks the model folders off the main thread. */
     @MainThread
     private fun pickTranslation(code: String) {
         val recording = dictation as? Dictation.Recording ?: return
@@ -1034,6 +1068,8 @@ class WhisperAccessibilityService : AccessibilityService() {
                 showFeedback(text, duration)
             }
             is Translation.Pick.Use -> {
+                // Only a language that works; the remembered one stays as it is.
+                HotBar.rememberLanguage(prefs(), appThisDictation, code)
                 translateTo = code
                 overlay.render()
                 // Whisper translates the whole recording after the stop: the live parts aren't needed.
@@ -1082,7 +1118,8 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /**
      * Opens the microphone and starts a dictation. [cleanup]: this dictation is cleaned up;
-     * [held]: a hold started it (it then vibrates with the cleanup pattern).
+     * [held]: a hold started it (it then vibrates with the cleanup pattern). What the hot bar
+     * remembers applies to a dictation that is held or cleaned up; a plain tap stays plain.
      */
     @MainThread
     private fun startRecording(cleanup: Boolean, held: Boolean = false) {
@@ -1130,9 +1167,11 @@ class WhisperAccessibilityService : AccessibilityService() {
         val limitMs = recordingLimitMs(prefs()[Prefs.MAX_RECORDING_MINUTES])
         val session = CaptureSession(recorder)
         captureSession = session
+        val app = currentApp()
+        appThisDictation = app
         cleanupThisDictation = cleanup
         translateTo = null
-        pickThisDictation = null
+        pickThisDictation = if (cleanup) HotBar.startPick(prefs(), app) else null
         captureTarget()
         val sessionId = advanceSession()
         enter(Dictation.Recording(sessionId), sessionId)
@@ -1166,7 +1205,10 @@ class WhisperAccessibilityService : AccessibilityService() {
             if (session.thread == null) releaseQuietly(recorder)
             enter(Dictation.Idle, sessionId)
             showFeedback("Microphone not available", 3000)
+            return
         }
+        // Last: it may stop the live parts.
+        if (held || cleanup) HotBar.inUse(prefs(), app).language?.let(::pickTranslation)
     }
 
     /** A release that throws must not skip the message that follows it. */

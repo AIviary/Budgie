@@ -5,9 +5,15 @@ enum class Wording(val stored: String, val label: String) {
     /** 1.13's Light and Standard: they differed only in what the switches say now. */
     KEEP("standard", "Keep my words"),
     POLISH("polished", "Polish: better grammar and flow"),
-    REWRITE("rewrite", "Rewrite: restructure freely");
+    REWRITE("rewrite", "Rewrite: restructure freely"),
+    /** The two lengths of [CleanupStyle.COMPACT]. */
+    SHORTEN("shorten", "Shorten: short, natural sentences"),
+    MINIMAL("minimal", "Minimal: as few words as possible");
 
     companion object {
+        /** What "Compact length" offers. */
+        val COMPACT: List<Wording> = listOf(SHORTEN, MINIMAL)
+
         fun of(stored: String): Wording = entries.firstOrNull { it.stored == stored } ?: KEEP
     }
 }
@@ -47,8 +53,11 @@ data class CleanupSettings(
     /** Quick fix changes only errors, so there is nothing a tone could change. */
     val takesTone: Boolean get() = style() != CleanupStyle.QUICK_FIX
 
-    /** The preset with these values, whatever the tone, or null: Custom. */
-    fun style(): CleanupStyle? = CleanupStyle.entries.firstOrNull { it.settings == copy(tone = Tone.MINE) }
+    /** The preset with these values, whatever the tone and Compact's length, or null: Custom. */
+    fun style(): CleanupStyle? {
+        val plain = copy(tone = Tone.MINE, wording = if (wording == Wording.MINIMAL) Wording.SHORTEN else wording)
+        return CleanupStyle.entries.firstOrNull { it.settings == plain }
+    }
 
     /** One line for a list row, such as "Polish, no filler words, no lists". */
     fun summary(): String {
@@ -85,6 +94,8 @@ enum class CleanupStyle(val id: String, val title: String, val subtitle: String,
     ),
     EVERYDAY("everyday", "Everyday", "Your words, without filler words and slips; lists where they help", CleanupSettings()),
     POLISHED("polished", "Polished", "Also better grammar and smoother sentences", CleanupSettings(wording = Wording.POLISH)),
+    /** Its length is a choice of the user's ([CleanupPrompts.preset]). */
+    COMPACT("compact", "Compact", "Cuts the rambling and keeps what matters", CleanupSettings(wording = Wording.SHORTEN)),
     DEV(
         "dev", "Dev", "For coding: technical names, symbols and commands",
         CleanupSettings(technical = true),
@@ -106,12 +117,24 @@ internal object CleanupComposer {
         "- Sunscreen\n- Towels\n- A cooler\". Things only mentioned in passing stay in their sentence " +
         "(\"I had eggs, toast and coffee this morning\")."
 
+    private const val KEEP_FACTS = "Keep every request, question, decision, name, number, date and place, and never change " +
+        "what the speaker meant. Add nothing."
+
     private fun wording(wording: Wording) = when (wording) {
         Wording.KEEP -> "Make only the changes described here. Otherwise keep the speaker's words and sentences."
         Wording.POLISH -> "Improve the grammar and the flow of the sentences (\"me and him was looking for it and it wasn't there\" " +
             "becomes \"He and I were looking for it, but it wasn't there\"). Keep the speaker's words where they work, and leave nothing out."
         Wording.REWRITE -> "Rewrite the text so that it reads as if it had been written, not spoken: reorder, join and shorten " +
             "sentences freely. Keep every fact, name, number and request, and add nothing."
+        Wording.SHORTEN -> "Make the text as short as possible while it still reads as natural, complete sentences. The speaker " +
+            "was thinking out loud: cut rambling, repetition, side comments and anything the reader does not need. $KEEP_FACTS " +
+            "For example, \"so I was talking to Dave yesterday and he wasn't totally sure but he thinks we should probably push the " +
+            "launch to Friday because you know the testing isn't really done yet so can you let the team know\" becomes \"Dave thinks " +
+            "we should push the launch to Friday because testing isn't done. Can you let the team know?\"."
+        Wording.MINIMAL -> "Cut the text down to as few words as possible, like a note or a text message: fragments are fine, and " +
+            "words that can be understood without being written go. $KEEP_FACTS For example, \"so I was talking to Dave yesterday " +
+            "and he thinks we should push the launch to Friday because the testing isn't really done yet so can you let the team " +
+            "know\" becomes \"Dave: push launch to Friday, testing not done. Please tell the team.\"."
     }
 
     private fun tone(tone: Tone) = when (tone) {
@@ -122,18 +145,24 @@ internal object CleanupComposer {
         Tone.FORMAL -> "Make it formal: complete sentences, no contractions, no slang or colloquial words."
     }
 
-    /** For [Wording.KEEP]: the tone changes words, never the sentences. None for the speaker's own. */
+    /**
+     * For [Wording.KEEP] and [Wording.MINIMAL]: the tone changes words, never the sentences, which
+     * the first keeps and the second gives up. None for the speaker's own.
+     */
     private fun toneOfWords(tone: Tone): String? = when (tone) {
         Tone.MINE -> null
         Tone.CASUAL -> "a message to a friend: contractions and everyday words, but no slang or emoji that the speaker did not use"
         Tone.PROFESSIONAL -> "a message to a colleague or a client: polite and direct, no slang"
         Tone.FORMAL -> "a formal letter: no contractions, no slang or colloquial words"
-    }?.let { "Replace only the words that do not fit $it." }
+    }
 
     fun compose(settings: CleanupSettings): String = with(settings) {
         val parts = mutableListOf(OPENING, wording(wording))
-        if (wording != Wording.KEEP) parts += tone(tone)
-        else if (takesTone) toneOfWords(tone)?.let { parts += it }
+        when (wording) {
+            Wording.KEEP -> if (takesTone) toneOfWords(tone)?.let { parts += "Replace only the words that do not fit $it." }
+            Wording.MINIMAL -> toneOfWords(tone)?.let { parts += "Choose words that fit $it." }
+            else -> parts += tone(tone)
+        }
         parts += PostProcessor.REPAIR_RULE
         if (punctuation) parts += "Fix punctuation and capitalization."
         if (questionMarks) parts += "End questions with \"?\"."

@@ -76,13 +76,15 @@ The status card at the top of the settings says whether Budgie is ready. While s
 |---|---|
 | Tap | Record. Tap again to stop. The button is red while you record. |
 | Hold | Record with AI cleanup. The button is purple. |
-| Hold, then slide inward | Pick a cleanup style for this dictation. The budgie hops from name to name. |
+| Hold, then slide inward | Pick a cleanup style. The budgie hops from name to name. |
 | Hold, slide to **Tone** or **Language**, then inward | Pick a tone, or a language to translate into. |
 | Hold, then slide to **As spoken** | Skip AI cleanup. The button turns red. |
 | Orange button | Transcription failed. Tap to retry. Tap **✕** to discard. |
 | Hold while it transcribes | Stop waiting. The recording or transcript stays for a retry. |
 
-The menu you get by holding is the **Perch**. It shows your **Style**, **Tone** and **Language**, then **As spoken** and **Settings**. Slide to one of the first three, then inward to its choices; your saved prompts are among the styles. Slide back and your pick stays, so you can set the others too. Let go when it looks right. **Tone** is dimmed for Quick fix and saved prompts, which have none. When cleanup is Never, Style says **Off** until you pick one. Only how far you slide counts, not where your thumb is, so it also works in a corner: rest your thumb at the top or bottom of the screen to scroll on. A pick counts for this dictation only, and a label beside the button shows it. Let go without moving to use your normal style and tone.
+The menu you get by holding is the **hot bar**. It shows your **Style**, **Tone** and **Language**, then **As spoken** and **Settings**. Slide to one of the first three, then inward to its choices; your saved prompts are among the styles. Slide back and your pick stays, so you can set the others too. Let go when it looks right. **Tone** is dimmed for Quick fix and saved prompts, which have none. When cleanup is Never, Style says **Off** until you pick one. Only how far you slide counts, not where your thumb is, so it also works in a corner: rest your thumb at the top or bottom of the screen to scroll on. A label beside the button shows what you picked. Let go without moving to change nothing.
+
+**The hot bar remembers.** The style, tone and language you pick are used again the next time you hold the button in that app, until you pick something else there. If cleanup is Always, they also apply when you tap. **AI cleanup → Hot bar** sets this separately for style, tone and language: for each app, for all apps, or only for one dictation. So a language can stay on everywhere while style and tone depend on the app. The same screen lists the apps with what they remember; tap one to make it forget. **As spoken** always counts for one dictation. Before Android 13 with the button set to show always, Budgie watches which app is in front to know where you are dictating.
 
 The button shows while a text field has focus, including after you close the keyboard. It stays hidden over password fields and on the lock screen. **Button & insertion → Apps** hides it in the apps you pick, or shows it only in them. Drag it to either edge. Portrait and landscape keep separate spots.
 
@@ -168,6 +170,7 @@ Hold the button for cleanup (default). You can set cleanup to always or never.
 - **Quick fix:** only errors: misheard words, typos and punctuation. Filler words stay.
 - **Everyday** (default): your words, without filler words and slips. Things you list off become a list.
 - **Polished:** also better grammar and smoother sentences.
+- **Compact:** cuts rambling, repeats and side comments, and keeps every request, name, number and date. **Compact length** sets how short: short, natural sentences, or as few words as possible.
 - **Dev:** for coding: technical names, spoken symbols, and "command …" for a shell command.
 
 **Tone** is how the result sounds, and goes with every style but Quick fix:
@@ -179,7 +182,7 @@ Hold the button for cleanup (default). You can set cleanup to always or never.
 
 With Everyday and Dev, a tone replaces only the words that don't fit it. The tone stays when you change the style.
 
-**Advanced** shows every setting the style uses: how far cleanup may go (Keep my words, Polish, Rewrite), filler words, restarted phrases, corrections, punctuation, question marks, spoken punctuation, lists and technical terms. Change one and the style becomes **Custom**. Pick a style again to set everything back. Your Custom settings are kept, so you can pick Custom again.
+**Advanced** shows every setting the style uses: how far cleanup may go (Keep my words, Polish, Rewrite, Shorten, Minimal), filler words, restarted phrases, corrections, punctuation, question marks, spoken punctuation, lists and technical terms. Change one and the style becomes **Custom**. Pick a style again to set everything back. Your Custom settings are kept, so you can pick Custom again.
 
 Every style also repairs misheard words: a word or name that makes no sense in its sentence becomes the similar-sounding one that does, and missing letters are filled in. This has no switch. Words in your Vocabulary are tried first.
 
@@ -202,7 +205,8 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 | Page | Contents |
 |---|---|
 | **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
-| **Style and tone** | The style: *Quick fix*, *Everyday*, *Polished*, *Dev*, your *Custom* settings, or a prompt you saved. The tone: *My tone*, *Casual*, *Professional* or *Formal*. **Advanced** shows and changes what the style does. Extra instructions are added to any of them. |
+| **Style and tone** | The style: *Quick fix*, *Everyday*, *Polished*, *Compact* and its length, *Dev*, your *Custom* settings, or a prompt you saved. The tone: *My tone*, *Casual*, *Professional* or *Formal*. **Advanced** shows and changes what the style does. Extra instructions are added to any of them. |
+| **Hot bar** | Whether the style, tone and language you pick by holding the button are remembered for each app, for all apps or not at all, and the apps that remember some |
 | **API keys** | Provider keys and custom server address (https only) |
 | **Button & insertion** | When the button shows, and in which apps, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off |
 | **Advanced** | CPU threads (a fresh install uses half the cores, at least 1 and at most 4), CPU cores (Automatic, or one detected cluster: little cores save battery, big cores are fastest), idle unload (default 5 min; sleep time counts, and the phone is not woken), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |
@@ -211,7 +215,7 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 
 Advanced also has screen-off unload (default off) and lazy load (default on). Idle time always counts sleep. A recording at the limit warns 30 s before, then stops and transcribes. **CPU cores** stays hidden when the app cannot read a core layout. A cluster choice can make transcription slower.
 
-Android backup saves general settings, including vocabulary, saved cleanup prompts, the cleanup style and its settings, and extra instructions. A reinstall or a new phone restores those settings automatically. The backup does not include API keys, downloaded models or the folder for **Keep in sync**. Enter the API keys again after a reinstall. Download local models again. The setup assistant and the accessibility notice run again, starting from the restored choices. The thread count and the CPU cluster come back only when the device model and the core count both match the phone that made the backup. Restore then caps the thread count to this phone's cores. On another phone, that phone keeps its own values.
+Android backup saves general settings, including vocabulary, saved cleanup prompts, the cleanup style and its settings, extra instructions, and what the hot bar remembers for which app. A reinstall or a new phone restores those settings automatically. The backup does not include API keys, downloaded models or the folder for **Keep in sync**. Enter the API keys again after a reinstall. Download local models again. The setup assistant and the accessibility notice run again, starting from the restored choices. The thread count and the CPU cluster come back only when the device model and the core count both match the phone that made the backup. Restore then caps the thread count to this phone's cores. On another phone, that phone keeps its own values.
 
 ## Keep the service running
 
@@ -234,7 +238,7 @@ Maker screens change between versions. If one does not open, Budgie tries the ne
 
 ## Accessibility
 
-Budgie uses the accessibility service to insert text into the focused field and to know when a field takes input. If you pick apps for the button, it also looks at which app is in front. It does not replace your keyboard. It does not log field contents. It acts after you tap the button.
+Budgie uses the accessibility service to insert text into the focused field and to know when a field takes input. If you pick apps for the button, it also looks at which app is in front. It sees which app you dictate into, to remember the style, tone and language you pick there. It does not replace your keyboard. It does not log field contents. It acts after you tap the button.
 
 To place the text and check that it arrived, it reads that one field in memory only.
 

@@ -104,10 +104,57 @@ class CleanupStyleTest {
 
     @Test fun `each style is found by its settings, and every other combination is Custom`() {
         for (style in CleanupStyle.entries) assertEquals(style, style.settings.style())
-        assertEquals(4, CleanupStyle.entries.map { compose(it.settings) }.toSet().size)
+        assertEquals(5, CleanupStyle.entries.map { compose(it.settings) }.toSet().size)
         // Settings are a style exactly when they give its prompt in their tone.
         val prompts = Tone.entries.associateWith { tone -> CleanupStyle.entries.associateBy { compose(it.settings.copy(tone = tone)) } }
-        for (settings in all) assertEquals(settings.toString(), prompts.getValue(settings.tone)[compose(settings)], settings.style())
+        for (settings in all.filter { it.wording != Wording.MINIMAL }) {
+            assertEquals(settings.toString(), prompts.getValue(settings.tone)[compose(settings)], settings.style())
+        }
+    }
+
+    // --- Compact ---
+
+    @Test fun `Compact comes in two lengths, both with every tone`() {
+        for (settings in all.filter { it.wording == Wording.MINIMAL }) {
+            assertEquals(settings.toString(), settings.copy(wording = Wording.SHORTEN).style(), settings.style())
+        }
+        val compact = CleanupStyle.COMPACT.settings
+        val prompts = Wording.COMPACT.flatMap { length -> Tone.entries.map { compose(compact.copy(wording = length, tone = it)) } }
+        assertEquals(8, prompts.toSet().size)
+        // Fragments and "complete sentences" would contradict each other.
+        for (tone in Tone.entries) assertFalse("sentences" in compose(compact.copy(wording = Wording.MINIMAL, tone = tone)))
+    }
+
+    @Test fun `the length stays with Compact, in use or not, and Advanced changes it too`() {
+        val prefs = FakePrefs()
+        CleanupPrompts.migratePrefs(prefs)
+        CleanupPrompts.setCompactLength(prefs, Wording.MINIMAL)
+        assertEquals("only Compact changes", "Everyday", CleanupPrompts.selectedName(prefs))
+        assertEquals(Wording.KEEP, CleanupPrompts.settings(prefs).wording)
+        CleanupPrompts.selectTone(prefs, Tone.FORMAL)
+        CleanupPrompts.selectStyle(prefs, CleanupStyle.COMPACT)
+        val minimal = CleanupStyle.COMPACT.settings.copy(wording = Wording.MINIMAL, tone = Tone.FORMAL)
+        assertEquals("Compact · Formal", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertEquals(compose(minimal), CleanupPrompts.selectedText(prefs))
+        assertEquals(compose(minimal), CleanupPrompts.options(prefs).single { it.selected }.text)
+        assertNull(CleanupPrompts.customSettings(prefs))
+
+        CleanupPrompts.setCompactLength(prefs, Wording.SHORTEN)
+        assertEquals(compose(minimal.copy(wording = Wording.SHORTEN)), CleanupPrompts.selectedText(prefs))
+        CleanupPrompts.changeSettings(prefs, minimal)
+        assertEquals(Wording.MINIMAL, CleanupPrompts.compactLength(prefs))
+        CleanupPrompts.selectStyle(prefs, CleanupStyle.POLISHED)
+        assertEquals(Wording.MINIMAL, CleanupPrompts.compactLength(prefs))
+        assertEquals("unknown", Wording.SHORTEN, CleanupPrompts.compactLength(FakePrefs(Prefs.COMPACT_LENGTH to "polished")))
+    }
+
+    @Test fun `a saved prompt stays in use when the length changes`() {
+        val prefs = FakePrefs()
+        CleanupPrompts.migratePrefs(prefs)
+        CleanupPrompts.selectStyle(prefs, CleanupStyle.COMPACT)
+        CleanupPrompts.upsert(prefs, SavedCleanupPrompt("p1", "Mine", "Write as notes."))
+        CleanupPrompts.setCompactLength(prefs, Wording.MINIMAL)
+        assertEquals("Mine", CleanupPrompts.selectedName(prefs))
     }
 
     @Test fun `settings round-trip through their pref, and anything else is no settings`() {

@@ -31,9 +31,7 @@ class CleanupPromptsActivity : SettingsScreen() {
     private var selectedId = ""
 
     override fun refresh() {
-        val stored = CleanupPrompts.load(prefs()).selectedId
-        val saved = stored != CleanupPrompts.SIMPLE && stored != CleanupPrompts.DEV
-        selectedId = if (saved) stored else CleanupPrompts.settings(prefs()).style()?.id ?: CUSTOM_ID
+        selectedId = CleanupPrompts.selectedId(prefs())
         super.refresh()
     }
 
@@ -56,6 +54,14 @@ class CleanupPromptsActivity : SettingsScreen() {
                 "Style is how much Budgie changes. Tone is how the result sounds. Both are used for AI cleanup " +
                     "and for translation. Every style repairs misheard words, missing letters and wrong punctuation."
             ))
+            val byApp = note(
+                "An app where you picked another style or tone on the hot bar keeps that one. What you choose here is " +
+                    "for all other apps."
+            )
+            addView(byApp)
+            onRefresh {
+                byApp.isVisible = HotBar.apps(prefs()).values.any { HotBar.describe(prefs(), it.copy(language = null)).isNotEmpty() }
+            }
 
             addView(sectionHeader("Style"))
             for (style in CleanupStyle.entries) {
@@ -64,6 +70,12 @@ class CleanupPromptsActivity : SettingsScreen() {
             val custom = styleRow(CUSTOM_ID, CleanupPrompts.CUSTOM_TITLE, "") { CleanupPrompts.selectCustom(prefs()) }
             val customSummary = custom.subtitle()
             addView(custom)
+            // Always there: Compact may be in use only in some apps.
+            addView(choiceRow(
+                "Compact length", Wording.COMPACT.map { it to it.label.substringAfter(": ").replaceFirstChar(Char::uppercase) },
+                R.drawable.ic_sym_content_cut,
+                current = { CleanupPrompts.compactLength(prefs()) }, onPick = { CleanupPrompts.setCompactLength(prefs(), it) },
+            ))
             val advanced = navRow(
                 "Advanced", "See and change what the style does", CleanupAdvancedActivity::class.java, R.drawable.ic_sym_tune,
             )
@@ -207,7 +219,7 @@ class CleanupPromptsActivity : SettingsScreen() {
     /** The title and prompt behind a style row; null for Custom once there is none. */
     private fun titleAndPrompt(id: String): Pair<String, String>? {
         val style = CleanupStyle.entries.firstOrNull { it.id == id }
-        val settings = style?.settings?.copy(tone = CleanupPrompts.tone(prefs())) ?: CleanupPrompts.customSettings(prefs()).takeIf { id == CUSTOM_ID } ?: return null
+        val settings = style?.let { CleanupPrompts.preset(prefs(), it) } ?: CleanupPrompts.customSettings(prefs()).takeIf { id == CUSTOM_ID } ?: return null
         return (style?.title ?: CleanupPrompts.CUSTOM_TITLE) to CleanupComposer.compose(settings)
     }
 
@@ -314,8 +326,7 @@ class CleanupPromptsActivity : SettingsScreen() {
     }
 
     private companion object {
-        /** The Custom row; a style's row has [CleanupStyle.id], a saved prompt's its own id. */
-        const val CUSTOM_ID = "custom"
+        const val CUSTOM_ID = CleanupPrompts.CUSTOM_ID
         const val BUILTIN_MAX_HEIGHT_DP = 360
     }
 }
