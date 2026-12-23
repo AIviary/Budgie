@@ -16,6 +16,8 @@ Silence is trimmed from recordings on the device before transcription (Silero VA
 
 Models are downloaded only when you choose to download them, from GitHub (sherpa-onnx releases) or Hugging Face. These downloads contain no audio or text. An unfinished download stays in app storage on the phone so it can continue where it stopped. Budgie deletes it once 7 days have passed since the last attempt (checked when Budgie starts or its settings open), or when you delete it from the row with the bin icon.
 
+When settings open, Budgie may ask GitHub for the list of Budgie releases, at most once a day. That request sends the phone's address to GitHub and nothing else: no audio, no text, no API key, and no account. A tap on **Updates** opens the release page in the browser. Budgie does not download or install the APK.
+
 ### Cloud mode
 
 In cloud mode, recorded audio is sent directly from the device to the transcription API of the provider you select: OpenAI, OpenRouter, Google Gemini, or a custom OpenAI-compatible server whose address you enter. Budgie only connects over https. If you set a fixed language, it is sent along. With silence trimming on (the default), only the parts of the recording with speech are sent. A recording with no detected speech is not sent unless you tap the retry button.

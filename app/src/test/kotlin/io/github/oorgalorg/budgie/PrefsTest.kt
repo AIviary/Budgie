@@ -94,6 +94,9 @@ class PrefsTest {
         Golden("button_right_edge_landscape", BOOLEAN, true, BACKED_UP),
         Golden("button_y_portrait", FLOAT, 0.5f, BACKED_UP),
         Golden("button_y_landscape", FLOAT, 0.5f, BACKED_UP),
+        Golden("include_beta_releases", BOOLEAN, false, BACKED_UP),
+        Golden("update_check_at", STRING, null, NEVER),
+        Golden("update_check_cache", STRING, null, NEVER),
         // The cloud prefs of PR 2's provider table: absent until set; their defaults live in the table.
         Golden("transcription_provider", STRING, null, BACKED_UP),
         Golden("post_processing_provider", STRING, null, BACKED_UP),
@@ -168,8 +171,10 @@ class PrefsTest {
             Prefs.BUTTON_RIGHT_EDGE_PORTRAIT to "button_right_edge_portrait",
             Prefs.BUTTON_RIGHT_EDGE_LANDSCAPE to "button_right_edge_landscape",
             Prefs.BUTTON_Y_PORTRAIT to "button_y_portrait", Prefs.BUTTON_Y_LANDSCAPE to "button_y_landscape",
+            Prefs.INCLUDE_BETA_RELEASES to "include_beta_releases",
+            Prefs.UPDATE_CHECK_AT to "update_check_at", Prefs.UPDATE_CHECK_CACHE to "update_check_cache",
         )
-        assertEquals(59, named.size)
+        assertEquals(62, named.size)
         for ((pref, key) in named) {
             assertEquals(key, pref.key)
             assertTrue(key, Prefs.declared.any { it === pref })

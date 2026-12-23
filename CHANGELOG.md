@@ -2,6 +2,11 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## [Unreleased]
+
+### Added
+- **Updates** at the bottom of the main settings. Budgie checks GitHub Releases at most once a day when settings open. A newer release highlights the row, for example "Update available: 1.13.3". A tap opens that release page. Budgie does not download or install the APK. **Include beta releases** is off by default: only the latest stable release is offered. Turn it on to see GitHub pre-releases. A failed check leaves the row quiet.
+
 ## 2.0.2-beta.1 – 2026-12-23
 
 This is a beta of 2.0.2.

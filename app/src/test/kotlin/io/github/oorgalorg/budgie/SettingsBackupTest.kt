@@ -163,6 +163,7 @@ class SettingsBackupTest {
                 "api_key", "openrouter_api_key", "anthropic_api_key", "gemini_api_key", "custom_api_key",
                 "setup_done", "accessibility_consent",
                 "prompt_vocab_folder_uri", "prompt_vocab_folder_sync", "prompt_vocab_file_sha256",
+                "update_check_at", "update_check_cache",
             ),
             SettingsBackup.NOT_BACKED_UP,
         )
