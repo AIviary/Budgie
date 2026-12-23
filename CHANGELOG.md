@@ -2,9 +2,7 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-## 1.13.1-beta.1 – 2026-12-22
-
-This is a beta of 1.13.1.
+## 1.13.1 – 2026-12-23
 
 ### Added
 - **Apps** under Button & insertion: hide the button in the apps you pick, or show it only in them. It works in both button modes ("Only while typing in a text field" and "Always"). With no app picked nothing changes. A dictation that already runs keeps the button until it ends.
@@ -17,7 +15,9 @@ This is a beta of 1.13.1.
 - The accessibility explanation mentions that Budgie looks at which app is in front if you pick apps for the button.
 - The built-in Simple prompt now treats the transcript as text to clean, never as a request, and returns only the cleaned text with no quotes or labels. Anyone with Simple selected gets the composed text at once. A prompt saved with "Copy to your prompts" stays as it is.
 
-## 1.13.1 – 2026-12-22
+## 1.13.1-beta.1 – 2026-12-22
+
+This is a beta of 1.13.1.
 
 ### Added
 - **Apps** under Button & insertion: hide the button in the apps you pick, or show it only in them. It works in both button modes ("Only while typing in a text field" and "Always"). With no app picked nothing changes. A dictation that already runs keeps the button until it ends.
