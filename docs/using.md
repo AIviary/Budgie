@@ -4,6 +4,10 @@ This file holds dictate extras, the insert path, downloads, audio options, vocab
 
 ## Install extras
 
+Some Android versions show **Allow restricted settings** only after enabling the service fails once. The message is "App was denied access".
+
+Release APKs use Budgie's release key.
+
 Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off its accessibility service.
 
 ## Dictate extras
@@ -40,9 +44,11 @@ If you switch apps or fields while Budgie transcribes, the text goes to the clip
 
 Some apps use custom text surfaces or block paste. Then paste the transcript yourself.
 
-**Termux:** swipe the extra-keys row (`ESC`, `CTRL`, `ALT`, …) to Termux's native text input box and dictate there.
+**Termux:** the terminal is not a standard text field. Swipe the extra-keys row (`ESC`, `CTRL`, `ALT`, …) to Termux's native text input box and dictate there.
 
 ## Downloads
+
+Local models use sherpa-onnx. Offline mode never falls back to the cloud.
 
 Tap a model to download it. Tap again to select it. Use the bin icon to delete it. **✕** cancels a download and throws away what it fetched.
 
@@ -60,9 +66,9 @@ The English-only Whisper Base of earlier versions stays usable while installed. 
 
 ## Audio options
 
-**Trim silence** (on by default) cuts pauses. No speech means nothing is transcribed. Retry sends the untrimmed recording.
+**Trim silence** (on by default) cuts pauses with Silero VAD. No speech means nothing is transcribed. Retry sends the untrimmed recording.
 
-**Clean up audio** (on by default) filters rumble and evens the volume.
+**Clean up audio** (on by default) filters rumble at 80 Hz and evens the volume.
 
 **Transcribe while you speak** (on by default, local models) transcribes each pause while you keep talking. It needs silence trim.
 
