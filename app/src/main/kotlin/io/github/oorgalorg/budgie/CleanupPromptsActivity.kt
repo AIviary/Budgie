@@ -61,7 +61,7 @@ class CleanupPromptsActivity : SettingsScreen() {
                 addView(sectionHeader("Simple cleanup"))
                 addView(note(
                     "The rewrite level sets the base prompt. The switches still add or drop their own rules, " +
-                        "even when a switch conflicts with the level."
+                        "even when a switch conflicts with the level. Misheard words are always repaired."
                 ))
                 addView(choiceRow(
                     "How much the model may change the speaker's words",
@@ -71,7 +71,7 @@ class CleanupPromptsActivity : SettingsScreen() {
                     unknownLabel = Prefs.REWRITE_CHOICES.first { it.first == Prefs.REWRITE_STANDARD }.second,
                 ))
                 addView(switchRow(
-                    "Fix punctuation, capitalization, and recognition errors", "",
+                    "Fix punctuation and capitalization", "",
                     Prefs.SIMPLE_FIX_RECOGNITION,
                 ))
                 addView(switchRow("End questions with a question mark", "", Prefs.SIMPLE_QUESTION_MARKS))
@@ -85,7 +85,7 @@ class CleanupPromptsActivity : SettingsScreen() {
                     "Spoken punctuation words become marks only when dictated", "",
                     Prefs.SIMPLE_SPOKEN_PUNCTUATION,
                 ))
-                addView(switchRow("Remove um, uh, and er", "", Prefs.SIMPLE_REMOVE_FILLERS))
+                addView(switchRow("Remove filler words (um, hmm, like)", "", Prefs.SIMPLE_REMOVE_FILLERS))
             }
 
             addView(sectionHeader("Your prompts"))

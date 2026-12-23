@@ -63,17 +63,17 @@ class VocabularyTest {
 
     @Test fun `prompt hint has the terms only, in order, up to the limit`() {
         val v = Vocabulary.parse("# names\nFastHTML = fast html, fast h t m l\n\nnbdev\nHetzner = hetsner")
-        assertEquals("Spell these words and names exactly as written here: FastHTML, nbdev, Hetzner.", v.promptHint())
+        assertEquals("${HINT_START}FastHTML, nbdev, Hetzner$HINT_END", v.promptHint())
         assertNull(Vocabulary.parse("# only a comment\n\n").promptHint())
         val many = Vocabulary.parse((1..Vocabulary.MAX_ENTRIES + 5).joinToString("\n") { "Term$it" })
         val hint = many.promptHint()!!
-        assertTrue("Term${Vocabulary.MAX_ENTRIES}." in hint)
+        assertTrue("Term${Vocabulary.MAX_ENTRIES}$HINT_END" in hint)
         assertFalse("Term${Vocabulary.MAX_ENTRIES + 1}" in hint)
     }
 
     @Test fun `prompt hint lists the terms`() {
         assertEquals(
-            "Spell these words and names exactly as written here: Claude Code, Claude, iPhone, Will, GPT4, Ståle.",
+            "${HINT_START}Claude Code, Claude, iPhone, Will, GPT4, Ståle$HINT_END",
             vocab.promptHint()
         )
         assertNull(Vocabulary.EMPTY.promptHint())
@@ -186,7 +186,7 @@ class VocabularyTest {
         assertEquals("Term500", Vocabulary.parse(raw).entries.last().term)
         assertEquals(501, Vocabulary.acceptedEntries(raw).size)
         val hint = Vocabulary.parse(raw).promptHint()!!
-        val listed = hint.removePrefix("Spell these words and names exactly as written here: ").removeSuffix(".").split(", ")
+        val listed = hint.removePrefix(HINT_START).removeSuffix(HINT_END).split(", ")
         assertEquals((1..500).map { "Term$it" }, listed)
     }
 
@@ -381,5 +381,10 @@ class VocabularyTest {
             assertEquals("cloud" + other, v.apply("cloud" + other))
             assertEquals("$other Claude", v.apply("$other cloud"))
         }
+    }
+
+    private companion object {
+        const val HINT_START = "The speaker uses these words and names, which are often misheard. Where a word or phrase sounds like one of them and it fits the sentence, use it, spelled exactly as here: "
+        const val HINT_END = ". Never add one that was not said."
     }
 }

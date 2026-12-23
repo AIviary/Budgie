@@ -28,7 +28,7 @@ Past betas used this path: `v1.4.7-beta.1`, `v1.4.8-beta.1`, and `v1.5.0-beta.1`
 3. Raise `versionCode` above every published `versionCode`. Android then installs the beta over the official app.
 4. After that beta, raise `versionCode` again for the next beta or for the stable tag.
 
-Example: `1.13.1-beta.1` uses `versionCode` 43, because 43 was never published. Published `versionCode` is 42 (`v1.13.0`). The later `1.13.1` stable then needs `versionCode` 44.
+Example: `1.13.1` was published with `versionCode` 44, so `1.13.2-beta.1` uses 45. The later `1.13.2` stable then needs `versionCode` 46 or higher.
 
 Put the bump on `main` before the tag.
 Use a pull request against `main` when that is the usual path.

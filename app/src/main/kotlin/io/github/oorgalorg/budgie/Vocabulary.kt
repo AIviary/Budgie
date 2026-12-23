@@ -73,11 +73,15 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
     /** For the cleanup prompt; only the parsed entries. */
     fun promptHint(): String? {
         if (entries.isEmpty()) return null
-        return "Spell these words and names exactly as written here: " + entries.joinToString(", ") { it.term } + "."
+        return HINT_START + entries.joinToString(", ") { it.term } + HINT_END
     }
 
     companion object {
         const val MAX_ENTRIES = 500
+
+        private const val HINT_START = "The speaker uses these words and names, which are often misheard. Where a word or " +
+            "phrase sounds like one of them and it fits the sentence, use it, spelled exactly as here: "
+        private const val HINT_END = ". Never add one that was not said."
 
         /** The longest all-capitals term that isn't matched by itself. */
         private const val SHORT_CAPITALS = 3
