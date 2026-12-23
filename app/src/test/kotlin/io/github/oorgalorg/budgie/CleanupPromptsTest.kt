@@ -322,7 +322,7 @@ class CleanupPromptsTest {
     }
 
     @Test fun `the current Simple prompt still covers what the old ones added`() {
-        for (phrase in listOf("restarts a phrase", "End questions", "corrects themselves", "numbered", "lists of 3+")) {
+        for (phrase in listOf("restarts a phrase", "End questions", "corrects themselves", "numbered", "lists off 3 or more")) {
             assertTrue(phrase, phrase in PostProcessor.SIMPLE_PROMPT)
         }
     }
