@@ -56,8 +56,13 @@ object OverlayGeometry {
 
     /** The ✕ beside the button, towards the middle of the screen, centred on the button's height. */
     fun discardSpot(button: Spot, buttonWindowPx: Int, discardWindowPx: Int, rightEdge: Boolean): Spot {
-        val x = if (rightEdge) button.x - discardWindowPx else button.x + buttonWindowPx
-        return Spot(x, button.y + buttonWindowPx / 2 - discardWindowPx / 2)
+        return besideSpot(button, buttonWindowPx, discardWindowPx, discardWindowPx, rightEdge)
+    }
+
+    /** A window touching the button's on the inner side, centred on its height. */
+    fun besideSpot(button: Spot, buttonWindowPx: Int, width: Int, height: Int, rightEdge: Boolean): Spot {
+        val x = if (rightEdge) button.x - width else button.x + buttonWindowPx
+        return Spot(x, button.y + buttonWindowPx / 2 - height / 2)
     }
 
     /** [ringPx] is the hold ring's diameter (its window), so the message clears it by [ringPx] / 2 + [gapPx]. */

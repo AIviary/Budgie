@@ -228,7 +228,7 @@ internal class TranslationTest {
 
     // --- The Translation screen and the main screen ---
 
-    private val howTo = "Hold the button until the ring closes, then slide your thumb onto a language and let go. " +
+    private val howTo = "Hold the button until the ring closes, then slide your thumb towards the middle of the screen, down to a language, and let go. " +
         "Budgie transcribes as usual, then translates the text."
     private val withWhisper = "No cleanup and translation provider is set up, so only English is offered: an installed " +
         "Whisper model translates into English on the phone. Add an API key to translate into other languages."
@@ -282,15 +282,15 @@ internal class TranslationTest {
 
     @Test fun `the main screen lists only the offered codes`() {
         assertEquals(
-            "Hold, then slide onto a language: pick languages",
+            "Hold the button, then slide inward: pick languages",
             Translation.mainSubtitle(emptyList(), "", aiConfigured = true),
         )
         assertEquals(
-            "Hold, then slide onto a language: none offered now",
+            "Hold the button, then slide inward: none offered now",
             Translation.mainSubtitle(listOf("de", "es"), "", aiConfigured = false),
         )
-        assertEquals("Hold, then slide onto: ES · FR", Translation.mainSubtitle(listOf("es", "de", "fr"), "de", aiConfigured = true))
-        assertEquals("Hold, then slide onto: EN", Translation.mainSubtitle(listOf("es", "en"), "", aiConfigured = false))
+        assertEquals("Hold the button, then slide inward: ES · FR", Translation.mainSubtitle(listOf("es", "de", "fr"), "de", aiConfigured = true))
+        assertEquals("Hold the button, then slide inward: EN", Translation.mainSubtitle(listOf("es", "en"), "", aiConfigured = false))
     }
 
     // --- Which Whisper can translate (the names, without metadata) ---

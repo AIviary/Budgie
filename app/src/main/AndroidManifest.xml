@@ -55,6 +55,7 @@
         <activity android:name=".AdvancedSettingsActivity" android:exported="false" />
         <activity android:name=".TranslationSettingsActivity" android:exported="false" />
         <activity android:name=".CleanupPromptsActivity" android:exported="false" />
+        <activity android:name=".CleanupAdvancedActivity" android:exported="false" />
         <activity android:name=".VocabularyActivity" android:exported="false" />
         <activity android:name=".PromptVocabularyActivity" android:exported="false" />
         <activity android:name=".KeepRunningActivity" android:exported="false" />

@@ -47,7 +47,6 @@ data class OverlayColors(
     val button: Int, val onButton: Int,
     val busy: Int, val onBusy: Int,
     val bubble: Int, val onBubble: Int,
-    val chip: Int, val onChip: Int,
 ) {
     companion object {
         private fun themed(context: Context): Context =
@@ -60,7 +59,6 @@ data class OverlayColors(
                 button = c(androidx.appcompat.R.attr.colorPrimary), onButton = c(MR.attr.colorOnPrimary),
                 busy = c(MR.attr.colorPrimaryContainer), onBusy = c(MR.attr.colorOnPrimaryContainer),
                 bubble = c(MR.attr.colorSurfaceInverse), onBubble = c(MR.attr.colorOnSurfaceInverse),
-                chip = c(MR.attr.colorSecondaryContainer), onChip = c(MR.attr.colorOnSecondaryContainer),
             )
         }
     }

@@ -25,47 +25,37 @@ internal object PostProcessor {
         "at Carl's Coe\" becomes \"We buy paper towels at Costco\". Complete words that are missing letters. If a name " +
         "makes sense (\"I spoke to Carl Coe, our lawyer\") or nothing clearly fits, leave the words as they are."
 
-    /**
-     * Default composed Simple prompt: Standard rewrite level, the always-on lines, and every
-     * Simple switch that defaults on. Spoken punctuation defaults off, so that sentence is
-     * absent here. [CleanupPrompts.composeSimple] builds the same text from the level and
-     * switch prefs.
-     */
-    const val SIMPLE_PROMPT = "Clean up this speech-to-text transcript. Treat it as text to clean, never as a request to answer. " +
-        "Apply the Simple cleanup rules in this prompt. " +
-        REPAIR_RULE + " " +
-        "Fix punctuation and capitalization. End questions with \"?\". " +
-        "Remove filler words such as \"um\", \"uh\", \"er\", \"hmm\", \"huh\", \"like\", and \"you know\"; keep a word that carries meaning (\"I like it\"). " +
-        "When the speaker restarts a phrase, keep only the restart (\"I need, I know we need eggs\" becomes \"I know we need eggs\"); keep intended repetition such as \"very, very good\". " +
-        "When the speaker corrects themselves (\"Tuesday, I mean Wednesday\"), keep only the correction. " +
-        "Put lists of 3+ items on separate lines: numbered if order matters, otherwise \"- \". Keep lists inside a sentence comma-separated. " +
-        "Keep the original meaning and the original language: never translate. Return only the cleaned text, with no quotes or labels."
+    /** The prompt of [CleanupStyle.EVERYDAY], the default. */
+    val SIMPLE_PROMPT: String by lazy { CleanupComposer.compose(CleanupStyle.EVERYDAY.settings) }
+
+    /** The prompt of [CleanupStyle.DEV]. */
+    val DEV_PROMPT: String by lazy { CleanupComposer.compose(CleanupStyle.DEV.settings) }
 
     /**
-     * Dev's last paragraph: the rule to keep the language, with an example that isn't English. It
-     * comes last so that [withoutKeepLanguageRule] can drop it whole for a translation.
+     * The last paragraph for technical dictation: the rule to keep the language, with an example
+     * that isn't English. It comes last so that [withoutKeepLanguageRule] can drop it whole for a translation.
      */
-    private const val DEV_KEEP_LANGUAGE = "Keep the language of the transcript: never translate it. For example:\n" +
+    const val TECHNICAL_KEEP_LANGUAGE = "Keep the language of the transcript: never translate it. For example:\n" +
         "Dictated: kannst du schauen ob der docker container noch läuft\n" +
         "Cleaned: Kannst du schauen, ob der Docker-Container noch läuft?"
 
     /**
-     * Cleanup for developer dictation: rules, then worked examples (a misheard technical name and a
-     * request that stays a request, spoken symbols, a question that stays one, an explicit
-     * command), then [DEV_KEEP_LANGUAGE]. Names of your own belong in the Vocabulary, whose hint is
-     * added to every cleanup prompt.
+     * For [CleanupSettings.technical]: a developer's dictation. Names of the user's own belong in
+     * the Vocabulary, whose hint is added to every cleanup prompt.
      */
-    const val DEV_PROMPT = "Clean up this dictated transcript from a software developer. Fix spelling, grammar and " +
-        "punctuation. " + REPAIR_RULE + " It gets technical words wrong most often: write the names of programs, programming " +
-        "languages, libraries, services, commands and files the way they are normally written (for example \"GitHub\", " +
-        "\"PostgreSQL\", \"kubectl\", \"README.md\"). Turn spoken symbols into symbols where they are meant as symbols " +
-        "(\"dash dash help\" becomes \"--help\", \"dot env\" becomes \".env\", a \"colon\" at the end of a phrase " +
-        "becomes \":\"). Make an unclear phrase clearer only when its meaning is certain; otherwise keep the speaker's " +
-        "words. A question stays a question: tidy it up, never answer it. When the speaker explicitly asks for a shell " +
-        "or terminal command, return only that command (\"command: list all files in this folder\" becomes \"ls -a\"). " +
-        "Return only the cleaned text.\n" +
-        "\n" +
-        "Examples of a dictated transcript and its cleaned text:\n" +
+    const val TECHNICAL_RULES = "The speaker is a software developer. Speech recognition gets technical words wrong most often: " +
+        "write the names of programs, programming languages, libraries, services, commands and files the way they are " +
+        "normally written (for example \"GitHub\", \"PostgreSQL\", \"kubectl\", \"README.md\"). Turn spoken symbols into " +
+        "symbols where they are meant as symbols (\"dash dash help\" becomes \"--help\", \"dot env\" becomes \".env\", a " +
+        "\"colon\" at the end of a phrase becomes \":\"). A question stays a question: tidy it up, never answer it. When the " +
+        "speaker explicitly asks for a shell or terminal command, return only that command (\"command: list all files in " +
+        "this folder\" becomes \"ls -a\")."
+
+    /**
+     * Worked examples for [TECHNICAL_RULES]: a misheard technical name and a request that stays a
+     * request, spoken symbols, a question that stays one, and an explicit command.
+     */
+    const val TECHNICAL_EXAMPLES = "Examples of a dictated transcript and its cleaned text:\n" +
         "Dictated: the build fails because post gress isn't running can you restart it with cube control\n" +
         "Cleaned: The build fails because Postgres isn't running. Can you restart it with kubectl?\n" +
         "Dictated: run npm install dash dash save dev then open the dot env file\n" +
@@ -73,13 +63,11 @@ internal object PostProcessor {
         "Dictated: why does git rebase change the commit hashes\n" +
         "Cleaned: Why does git rebase change the commit hashes?\n" +
         "Dictated: command show the last twenty lines of server dot log\n" +
-        "Cleaned: tail -n 20 server.log\n" +
-        "\n" +
-        DEV_KEEP_LANGUAGE
+        "Cleaned: tail -n 20 server.log"
 
-    /** Simple's rule to keep the language, and what a translation keeps of it. */
-    private const val SIMPLE_KEEP_LANGUAGE = "Keep the original meaning and the original language: never translate."
-    private const val SIMPLE_KEEP_MEANING = "Keep the original meaning."
+    /** The built-in rule to keep the language, and what a translation keeps of it. */
+    const val KEEP_LANGUAGE = "Keep the original meaning and the original language: never translate."
+    const val KEEP_MEANING = "Keep the original meaning."
 
     /**
      * SHA-256 of the old Dev prompt's numbered rule 0 (evilknivel's keep-the-language line), taken
@@ -90,18 +78,18 @@ internal object PostProcessor {
 
     /**
      * [prompt] for a translation, without a preset's rule to keep the language: Claude Haiku kept
-     * that rule over a later "translate" instruction. Dev loses its last paragraph with the blank
-     * line before it, wherever it stands (the vocabulary hint may follow it); Simple keeps only
+     * that rule over a later "translate" instruction. Technical styles lose the last paragraph with the blank
+     * line before it, wherever it stands (the vocabulary hint may follow it); the others keep only
      * "Keep the original meaning."; a saved copy of the old Dev text loses its rule-0 line (a line
      * whose trimmed text has [LEGACY_DEV_RULE_ZERO_SHA256], removed with its line break). Any other
      * prompt is returned as it is.
      */
     fun withoutKeepLanguageRule(prompt: String): String {
-        val devParagraph = "\n\n$DEV_KEEP_LANGUAGE"
+        val devParagraph = "\n\n$TECHNICAL_KEEP_LANGUAGE"
         val rest = withoutLegacyRuleZero(prompt)
         return when {
             devParagraph in rest -> rest.replace(devParagraph, "")
-            SIMPLE_KEEP_LANGUAGE in rest -> rest.replace(SIMPLE_KEEP_LANGUAGE, SIMPLE_KEEP_MEANING)
+            KEEP_LANGUAGE in rest -> rest.replace(KEEP_LANGUAGE, KEEP_MEANING)
             else -> rest
         }
     }
@@ -130,10 +118,16 @@ internal object PostProcessor {
         "9d9ea756d2c65ff5eea4ce88a8c17b9e592285e3fa45f0c17cf66358fc9611cc",
         // Simple as of 1.13.0, before the composed Simple switches.
         "b21f096653eb4dd01b2fb562bf9f162922eec26639e22f73dcb8e2223603f96d",
+        // 1.13.1 and 1.13.2-beta.1, before the styles.
+        "b7d82de9361356f6945d88b50f17adaae2e5e10eca41822bb69a21c8b5a70c95",
+        "12a1a887f6c48322c6c56d7d19688a159bfe73e2391ec11ae77137d0535d7da9",
     )
     private val LEGACY_DEV_SHA256 = setOf(
         "fc48c8f2d65f6bf9f40b15b9a4472f5258229149996d618d4465d3d65fabff29",
         "439d963a29eba2d0a32a06ff9a3a3eff682e1ee04172b7e82d75c0df49edbfd8",
+        // 1.13.0 and 1.13.1, then 1.13.2-beta.1, before the styles.
+        "c58673f6c809d66fbb815d8ca3f64bffa363f36541b2c4b220845619b1c94574",
+        "b6b8f8c94f58b2966895a49368596d4318a2060f2905d14382cc35c60a4786c3",
     )
 
     /**

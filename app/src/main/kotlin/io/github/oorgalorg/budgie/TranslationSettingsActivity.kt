@@ -10,7 +10,7 @@ import kotlin.concurrent.thread
 
 /**
  * The Translation screen: how it works, the cleanup and translation provider and model, and the
- * target languages in the order the arc offers them (docs/specs/05-button-and-arc.md).
+ * target languages in the order the Perch offers them (docs/specs/11-perch.md).
  */
 class TranslationSettingsActivity :
     SettingsScreen() {
