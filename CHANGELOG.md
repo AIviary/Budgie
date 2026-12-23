@@ -2,6 +2,7 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+<<<<<<< HEAD
 ## Unreleased
 
 ### Added
@@ -21,6 +22,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ## 1.13.2-beta.1 – 2026-12-23
 
 This is a beta of 1.13.2.
+=======
+## 1.13.2 – 2026-12-23
+>>>>>>> claude/release-1.13.2
 
 ### Changed
 - AI cleanup now looks for misheard words, also when they are spelled correctly: a word or name that makes no sense in its sentence becomes the similar-sounding one that does. It also completes words with missing letters. This is part of Simple cleanup at every rewrite level and of Dev cleanup, and has no switch. A prompt you saved stays as it is.
@@ -30,6 +34,10 @@ This is a beta of 1.13.2.
 
 ### Fixed
 - The button now goes away when the text field does. In Telegram, Discord and other apps that switch from a chat to the chat list inside one window, it stayed on screen ([#78](https://github.com/AIviary/Budgie/issues/78)).
+
+## 1.13.2-beta.1 – 2026-12-23
+
+The beta of 1.13.2, with the same changes.
 
 ## 1.13.1 – 2026-12-23
 
