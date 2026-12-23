@@ -12,6 +12,9 @@ This is a beta of 1.13.2.
 - Filler removal also covers "hmm", "huh", "like" and "you know" where they mean nothing.
 - The Light rewrite level no longer contradicts the Simple switches.
 
+### Fixed
+- The button now goes away when the text field does. In Telegram, Discord and other apps that switch from a chat to the chat list inside one window, it stayed on screen ([#78](https://github.com/AIviary/Budgie/issues/78)).
+
 ## 1.13.1 – 2026-12-23
 
 ### Added

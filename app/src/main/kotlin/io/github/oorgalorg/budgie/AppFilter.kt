@@ -56,12 +56,17 @@ internal fun appEntries(installed: List<AppEntry>, listed: Set<String>): List<Ap
  * typing needs only window changes, for the keyboard; before, focus changes stand in for the
  * hooks. The app in front ([followsApp]) needs window changes, and window state changes for an app
  * whose window wasn't ready when it got focus. "Always" without an app list needs nothing.
+ * Content changes come often, so they are asked for only while the button shows for a field that
+ * can disappear unnoticed ([watchesField], [TypingSignals.mayVanish]).
  */
-internal fun wantedEvents(onlyWhileTyping: Boolean, hasHooks: Boolean, followsApp: Boolean): Int {
+internal fun wantedEvents(
+    onlyWhileTyping: Boolean, hasHooks: Boolean, followsApp: Boolean, watchesField: Boolean = false,
+): Int {
     var events = 0
     if (onlyWhileTyping || followsApp) events = events or AccessibilityEvent.TYPE_WINDOWS_CHANGED
     if (followsApp || (onlyWhileTyping && !hasHooks)) events = events or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
     if (onlyWhileTyping && !hasHooks) events = events or AccessibilityEvent.TYPE_VIEW_FOCUSED
+    if (onlyWhileTyping && watchesField) events = events or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
     return events
 }
 

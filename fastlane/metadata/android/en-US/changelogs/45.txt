@@ -1,1 +1,1 @@
-Beta. AI cleanup now repairs misheard words, also real words or names that make no sense in the sentence, and completes words with missing letters. It uses your Vocabulary to recognize them. Filler removal also covers hmm, huh, like and you know.
+Beta. AI cleanup now repairs misheard words, also real words or names that make no sense in the sentence, and completes words with missing letters. It uses your Vocabulary to recognize them. Filler removal also covers hmm, huh, like and you know. Fixed: the button stayed on screen in Telegram and Discord after leaving a chat.
