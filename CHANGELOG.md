@@ -2,8 +2,9 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-<<<<<<< HEAD
-## Unreleased
+## 2.0.0-beta.1 – 2026-12-23
+
+This is a beta of 2.0.0.
 
 ### Added
 - **The Perch**, a new menu when you hold the button, replaces the arc. Slide up or down to pick a cleanup style by name, saved prompts included, and the budgie hops along. Slide inward to pick a language as well. The list scrolls, so it holds any number of styles. A pick counts for one dictation. Letting go without moving works as before.
@@ -19,12 +20,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Cleanup settings no longer contradict each other: each one puts a single rule into the prompt, and one that is off tells the model to leave that part alone.
 - Dev follows the same rules as Everyday, plus the technical ones, and can be adjusted. It now also removes filler words and slips, and no longer corrects grammar unless you allow Polish.
 
-## 1.13.2-beta.1 – 2026-12-23
-
-This is a beta of 1.13.2.
-=======
 ## 1.13.2 – 2026-12-23
->>>>>>> claude/release-1.13.2
 
 ### Changed
 - AI cleanup now looks for misheard words, also when they are spelled correctly: a word or name that makes no sense in its sentence becomes the similar-sounding one that does. It also completes words with missing letters. This is part of Simple cleanup at every rewrite level and of Dev cleanup, and has no switch. A prompt you saved stays as it is.
