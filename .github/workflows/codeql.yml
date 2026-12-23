@@ -57,7 +57,18 @@ jobs:
         name: Build
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
-          ./gradlew assembleDebug
+          if [ "${{ matrix.language }}" != "java-kotlin" ]; then
+            ./gradlew assembleDebug
+            exit $?
+          fi
+          for attempt in 1 2 3 4 5; do
+            if ./gradlew assembleDebug; then
+              exit 0
+            fi
+            echo "Build attempt $attempt failed. Retry in 60 seconds."
+            sleep 60
+          done
+          exit 1
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: "/language:${{ matrix.language }}"
