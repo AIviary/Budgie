@@ -2,6 +2,10 @@
 
 This file holds dictate extras, the insert path, downloads, audio options, vocabulary, and export and sync. Install, setup, and the main dictate table stay in [README.md](../README.md). Cleanup and translation rules stay in [cleanup.md](cleanup.md). Advanced settings stay in [settings.md](settings.md).
 
+## Install extras
+
+Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off its accessibility service.
+
 ## Dictate extras
 
 The button shows while a text field has focus. On Android 13 and later it still shows after you close the keyboard, if the field keeps focus. Portrait and landscape keep separate spots. Drag the button to either edge.

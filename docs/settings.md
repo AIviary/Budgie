@@ -17,6 +17,12 @@ This file holds Advanced defaults, backup restore of threads and cluster, and Ke
 - Screen-off unload (default off)
 - Lazy load (default on)
 
+## API keys
+
+A saved API key never shows again.
+
+On Android 17, a custom server on your home network needs the local-network permission. Budgie asks when you save that address.
+
 ## Backup restore
 
 Android backup saves general settings, including vocabulary, custom cleanup prompts, Simple rewrite level, Simple switches, and extra instructions. A reinstall or a new phone restores those settings automatically.

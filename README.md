@@ -32,7 +32,7 @@ Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.m
 
 Later versions install over earlier ones.
 
-Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off its accessibility service.
+If Phone Whisper is installed, turn off its accessibility service. Install notes: [docs/using.md](docs/using.md).
 
 To build from source, see [BUILDING.md](BUILDING.md).
 
@@ -103,9 +103,7 @@ Insert order: [docs/using.md](docs/using.md).
 
 Tap a model to download it. Tap again to select it. Use the bin icon to delete it. **✕** cancels a download and throws away what it fetched. An interrupted download can continue. Tap the row. A damaged download shows "The download was damaged. Try again."
 
-Parakeet detects the spoken language. Whisper and cloud transcription use **Your language** (default: detect).
-
-An old English-only Whisper Base still works while it is installed.
+Whisper and cloud transcription use **Your language** (default: detect).
 
 Downloads: [docs/using.md](docs/using.md).
 
@@ -119,9 +117,9 @@ Downloads: [docs/using.md](docs/using.md).
 | Google (Gemini) | `gemini-transcribe-1` | `gemini-3.1-flash-lite` |
 | Custom | `whisper-1` | `gpt-4o-mini` |
 
-Claude does cleanup and translation only. Gemini transcribes, cleans up and translates. Create a Claude key in the [Claude Console](https://platform.claude.com). Create a Gemini key in [Google AI Studio](https://aistudio.google.com). The same Gemini key works for transcription and for cleanup. A custom server such as `https://api.groq.com/openai/v1` may omit the key. Put keys under **More settings → API keys**. A saved key never shows again.
+Claude does cleanup and translation only. Gemini transcribes, cleans up and translates. Create a Claude key in the [Claude Console](https://platform.claude.com). Create a Gemini key in [Google AI Studio](https://aistudio.google.com). The same Gemini key works for transcription and for cleanup. A custom server such as `https://api.groq.com/openai/v1` may omit the key. Put keys under **More settings → API keys**.
 
-On Android 17, a custom server on your home network needs the local-network permission. Budgie asks when you save that address.
+API key notes: [docs/settings.md](docs/settings.md).
 
 **Trim silence** (on by default).
 
@@ -167,7 +165,7 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 
 Advanced also has screen-off unload (default off) and lazy load (default on). Advanced defaults: [docs/settings.md](docs/settings.md).
 
-Android backup restores general settings. API keys, downloaded models, and the folder for **Keep in sync** stay out of the backup. Enter the API keys again after a reinstall. Download local models again. Full backup facts: [PRIVACY.md](PRIVACY.md). Restore of threads and cluster: [docs/settings.md](docs/settings.md).
+Android backup restores general settings. API keys and models stay out of the backup. Enter the API keys again after a reinstall. Download local models again. Full backup facts: [PRIVACY.md](PRIVACY.md).
 
 ## Keep the service running
 
