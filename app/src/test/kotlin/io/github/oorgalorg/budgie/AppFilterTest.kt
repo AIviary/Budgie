@@ -91,6 +91,12 @@ class AppFilterTest {
         assertTrue(followsFrontApp(onlyWhileTyping = false, hasHooks = false, filter = only))
     }
 
+    @Test fun `the hot bar's memory follows the app in front only where nothing else names it`() {
+        for (hooks in listOf(true, false)) for (typing in listOf(true, false)) {
+            assertEquals(!hooks && !typing, followsFrontApp(typing, hooks, none, remembersByApp = true))
+        }
+    }
+
     @Test fun `Android is asked for no more events than needed`() {
         assertEquals(0, wantedEvents(onlyWhileTyping = false, hasHooks = true, followsApp = false))
         assertEquals(0, wantedEvents(onlyWhileTyping = false, hasHooks = false, followsApp = false))

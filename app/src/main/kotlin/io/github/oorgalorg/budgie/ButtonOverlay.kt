@@ -337,6 +337,7 @@ internal class ButtonOverlay(
         }
         perch = OpenPerch(navigator, safe)
         autoScroll = 0
+        updateLabel(ui)
         view.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(PERCH_OPEN_MS).setInterpolator(OvershootInterpolator(1.2f)).start()
         return true
     }
@@ -358,6 +359,7 @@ internal class ButtonOverlay(
                 }
                 .start()
         }
+        ui?.let(::updateLabel)
         return true
     }
 
@@ -750,7 +752,8 @@ internal class ButtonOverlay(
 
     /** The style and language picked for this dictation, from the pick until the text is in. */
     private fun updateLabel(ui: Attached) {
-        val text = host.pickLabel?.takeIf { host.state.holdsNative }
+        // The open Perch, in the same place, says it itself.
+        val text = host.pickLabel?.takeIf { host.state.holdsNative && perch == null }
         // The label's window is untouchable, so TalkBack can't reach it: the button reads it out.
         if (text != null && text != labelText) announce(text)
         labelText = text

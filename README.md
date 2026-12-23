@@ -67,7 +67,7 @@ The status card at the top of the settings says whether Budgie is ready. While s
 |---|---|
 | Tap | Record. Tap again to stop. The button is red while you record. |
 | Hold | Record with AI cleanup. The button is purple. |
-| Hold, then slide inward | Pick a cleanup style for this dictation. |
+| Hold, then slide inward | Pick a cleanup style. |
 | Hold, slide to **Tone** or **Language**, then inward | Pick a tone, or a language to translate into. |
 | Hold, then slide to **As spoken** | Skip AI cleanup. The button turns red. |
 | Orange button | Transcription failed. Tap to retry. Tap **✕** to discard. |
@@ -140,7 +140,7 @@ A chat model fixes punctuation, grammar, and recognition errors. It keeps your l
 
 Hold the button for cleanup (default). You can set cleanup to always or never.
 
-**AI cleanup → Style and tone** sets the cleanup style and tone. Pick **Quick fix**, **Everyday** (default), **Polished**, **Dev**, **Custom**, or a prompt you saved.
+**AI cleanup → Style and tone** sets the cleanup style and tone. Pick **Quick fix**, **Everyday** (default), **Polished**, **Compact**, **Dev**, **Custom**, or a prompt you saved.
 
 If cleanup fails, Budgie inserts the raw text.
 
@@ -157,7 +157,8 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 | Page | Contents |
 |---|---|
 | **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
-| **Style and tone** | The style: *Quick fix*, *Everyday*, *Polished*, *Dev*, your *Custom* settings, or a prompt you saved. The tone: *My tone*, *Casual*, *Professional* or *Formal*. **Advanced** shows and changes what the style does. Extra instructions are added to any of them. |
+| **Style and tone** | The style: *Quick fix*, *Everyday*, *Polished*, *Compact* and its length, *Dev*, your *Custom* settings, or a prompt you saved. The tone: *My tone*, *Casual*, *Professional* or *Formal*. **Advanced** shows and changes what the style does. Extra instructions are added to any of them. |
+| **Hot bar** | Whether the style, tone and language you pick by holding the button are remembered for each app, for all apps, or only for one dictation |
 | **API keys** | Provider keys and custom server address (https only) |
 | **Button & insertion** | When the button shows, and in which apps, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off |
 | **Advanced** | CPU threads, CPU cores, idle unload (default 5 min), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |

@@ -1,6 +1,6 @@
 # 11 — The Perch
 
-Status: **approved by the owner on 2026-12-23** from an animated mock-up, and built. The rows Style, Tone and Language came with 2.0.1-beta.1, at the owner's suggestion; 2.0.0-beta.1 had the styles in the first list and the languages in the second. The owner expects more revisions before 2.x is stable. It replaces the arc of [05](05-button-and-arc.md) ("The arc", D1) and step 4's arc chips in [10](10-cleanup-styles.md).
+Status: **approved by the owner on 2026-12-23** from an animated mock-up, and built. The rows Style, Tone and Language came with 2.0.1-beta.1, at the owner's suggestion; 2.0.0-beta.1 had the styles in the first list and the languages in the second. The owner expects more revisions before 2.x is stable. Since 2.0.2-beta.1 it remembers picks, also asked for by the owner, who calls it the hot bar; that is its name in the app and the README, and Perch stays the name in the code. It replaces the arc of [05](05-button-and-arc.md) ("The arc", D1) and step 4's arc chips in [10](10-cleanup-styles.md).
 
 ## Why
 
@@ -24,11 +24,29 @@ Holding the button starts a recording, as before, and opens a short list beside 
 - **Quick fix and saved prompts have no tone:** the Tone row is dimmed, says None and doesn't open. A tone picked before comes back with another style.
 - **When cleanup is Never** the budgie starts on As spoken, Style says Off and Tone None. Opening Style turns cleanup on for this dictation, also with the style in use; As spoken turns it off again.
 - **Letting go without moving changes nothing:** the dictation goes on as the settings say. So does a cancelled touch.
-- **A pick is for one dictation** and its retry. The saved mode, style and tone stay.
-- **The label** beside the button ("Polished · Formal · Spanish") says what was picked, until the text is in. In Retry the ✕ takes its place and the badge on the button shows the language code.
+- **A pick is remembered** as the next section says. As spoken never is, and the cleanup mode stays as it is.
+- **The label** beside the button ("Polished · Formal · Spanish") says what was picked or is remembered and differs from the settings, until the text is in. It is hidden while the Perch is open. In Retry the ✕ takes its place and the badge on the button shows the language code.
 - **Colors** say where a row leads: purple for cleanup, red for as spoken, orange for leaving. The menu itself is in Budgie's navy, yellow and cream on every phone, not in the wallpaper's colors.
 - **As spoken with a language** translates with the Quick fix prompt: errors are fixed, nothing is polished. The same goes for a language picked while cleanup is Never.
 - **Without a provider** the styles are still listed, and picking one says that cleanup is not set up.
+
+## What is remembered (`HotBar`)
+
+2.0.1-beta.1 forgot every pick after one dictation, which annoyed the owner. The Hot bar screen now has one choice for each of style, tone and language:
+
+| Choice | What a pick does |
+|---|---|
+| Separately for each app (default) | Stored with the app's package name (`hot_bar_apps`, JSON), and used in that app until another pick there |
+| For all apps | A style or tone becomes the setting itself (`CleanupPrompts.selectId`, `selectTone`); a language goes to `hot_bar_language` |
+| No, only for one dictation | Nothing is stored |
+
+- **When it applies:** to a dictation that is held or cleaned up. With "Only when I hold the button", a tap stays a plain dictation, untranslated. In Never, a remembered style is where the list opens, but doesn't turn cleanup on; a remembered language does translate a held dictation.
+- **Only what changed is stored.** A tone picked in an app leaves its style to the settings. Going back to the settings' own value, or to Original, is a pick like any other.
+- **The app** is the one whose field takes input (the input-method hooks, or before Android 13 the focus lookup). Before 13 with the button always shown nothing names it, so the app in front is followed (`followsFrontApp`). An unknown app remembers nothing.
+- **What is gone counts as not remembered:** a deleted prompt, a Custom that no longer exists, a language that isn't offered. It is used again when it comes back.
+- **A language is stored only once it is known to work,** so a refused pick isn't refused again at every dictation.
+- **Changing the choice keeps what the apps remember,** and the screen lists only what is in use now. Tapping an app forgets it.
+- Privacy: the app's name is stored on the phone and in the Android backup, and never goes to a provider.
 
 ## Following the thumb (`PerchNavigator`)
 
@@ -36,7 +54,7 @@ Holding the button starts a recording, as before, and opens a short list beside 
 - **A row changes** at 0.6 of a step, so a thumb between two rows doesn't flicker.
 - **At the end of a list** the thumb may slide on; the way back counts from where it turned.
 - **The second list opens** after 30 dp inwards. Every change of row starts that count again, because a thumb rarely slides straight up or down: a slant of up to 45° stays in the main list. 24 dp back closes it.
-- **Styles and tones open at the ones in use, and every pick stays** when its list closes. Only Add more goes back to Original.
+- **Every list opens at the one in use, and every pick stays** when its list closes. Only Add more goes back to the language in use.
 - **At the screen's top or bottom** (20 dp) a resting thumb scrolls on: after 250 ms, then a row every 180 ms.
 - The up event's place counts, as in the arc.
 
@@ -53,11 +71,11 @@ One untouchable window for all lists. It draws only while something moves. With 
 
 ## TalkBack
 
-The idle button's actions menu offers each language, "Dictate without AI cleanup" (Always only), "Dictate in a … tone" for the other tones of the style in use, and "Dictate as …" for every style except the one in use, 16 in all at most. Styles are left out without a provider.
+The idle button's actions menu offers each language but the one remembered for the app, "Dictate without translation" if there is one, "Dictate without AI cleanup" (Always only), "Dictate in a … tone" for the other tones of the style in use, and "Dictate as …" for every style except the one in use, 16 in all at most. Styles are left out without a provider.
 
 ## Tests
 
-`PerchTest`: rows, colors, label, offered styles and their prompts, the navigator (steps, flicker, ends, slants, picks that add up and stay, styles without a tone, Never, resting thumb), scrolling, and the layout on small, large and landscape screens on both edges.
+`PerchTest`: rows, colors, label, offered styles and their prompts, the navigator (steps, flicker, ends, slants, picks that add up and stay, styles without a tone, Never, resting thumb), scrolling, and the layout on small, large and landscape screens on both edges. `HotBarTest`: what is remembered, for which app, in each mode, and what is gone.
 
 ## Phone checklist
 
@@ -67,4 +85,6 @@ The idle button's actions menu offers each language, "Dictate without AI cleanup
 - [ ] Landscape, and with the keyboard open.
 - [ ] The label doesn't cover what one needs to read while dictating.
 - [ ] Animations off; font size at its largest.
+- [ ] A pick in one app comes back there and nowhere else, also after a restart; before Android 13 too, with the button always shown.
+- [ ] A remembered language shows on the label from the start.
 - [ ] TalkBack: the actions menu, and the rows read out in a pass-through drag.

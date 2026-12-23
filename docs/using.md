@@ -12,19 +12,21 @@ Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off i
 
 ## Dictate extras
 
-The menu you get by holding is the **Perch**. It shows your **Style**, **Tone** and **Language**, then **As spoken** and **Settings**. Slide to one of the first three, then inward to its choices. The budgie hops from name to name. Your saved prompts are among the styles. Slide back and your pick stays. You can set the others too. Let go when it looks right.
+The menu you get by holding is the **hot bar**. It shows your **Style**, **Tone** and **Language**, then **As spoken** and **Settings**. Slide to one of the first three, then inward to its choices. The budgie hops from name to name. Your saved prompts are among the styles. Slide back and your pick stays. You can set the others too. Let go when it looks right.
 
 **Tone** is dimmed for Quick fix and saved prompts. Those have none. When cleanup is Never, Style says **Off** until you pick one.
 
-Only how far you slide counts. The thumb position does not change the pick. It also works in a corner. Rest your thumb at the top or bottom of the screen to scroll on. A pick counts for this dictation only. A label beside the button shows it. Let go without moving to use your normal style and tone.
+Only how far you slide counts. The thumb position does not change the pick. It also works in a corner. Rest your thumb at the top or bottom of the screen to scroll on. A label beside the button shows what you picked. Let go without moving to change nothing.
+
+**The hot bar remembers.** The style, tone and language you pick are used again the next time you hold the button in that app, until you pick something else there. If cleanup is Always, they also apply when you tap. **AI cleanup → Hot bar** sets this separately for style, tone and language: for each app, for all apps, or only for one dictation. A language can stay on everywhere while style and tone depend on the app. The same screen lists the apps with what they remember. Tap one to make it forget. **As spoken** always counts for one dictation. Before Android 13, with the button set to show always, Budgie watches which app is in front to know where you dictate.
 
 The button shows while a text field has focus. On Android 13 and later it still shows after you close the keyboard, if the field keeps focus. Portrait and landscape keep separate spots. Drag the button to either edge.
 
 The budgie on the button sings while you speak, nods while it transcribes, and flaps a wing during cleanup.
 
-A ring grows around the button while you hold it (0.8 s). A click, a double pulse, or a long buzz marks start, cleanup, and discard. A tick marks each step on the Perch. These vibrations also work with touch vibration turned off in Android's settings. Power saving mode mutes them.
+A ring grows around the button while you hold it (0.8 s). A click, a double pulse, or a long buzz marks start, cleanup, and discard. A tick marks each step on the hot bar. These vibrations also work with touch vibration turned off in Android's settings. Power saving mode mutes them.
 
-TalkBack names the button action in each state and reads the Perch. While the button is idle, TalkBack's actions menu also offers "Dictate and translate into …" for each language, "Dictate in a … tone" for each other tone, "Dictate as …" for each other cleanup style, and, when cleanup is Always, "Dictate without AI cleanup".
+TalkBack names the button action in each state and reads the hot bar. While the button is idle, TalkBack's actions menu also offers "Dictate and translate into …" for each language, "Dictate in a … tone" for each other tone, "Dictate as …" for each other cleanup style, and, when cleanup is Always, "Dictate without AI cleanup". The actions menu follows what the app remembers, and it offers "Dictate without translation" where a language is remembered.
 
 Add the **Budgie** Quick Settings tile to open settings from the notification shade.
 

@@ -83,6 +83,8 @@ internal val BUTTON_ACTION_KEYS: Set<String> =
         Prefs.CLEANUP_CUSTOM_STYLE, Prefs.SIMPLE_REWRITE_LEVEL, Prefs.CLEANUP_TONE, Prefs.SIMPLE_FIX_RECOGNITION,
         Prefs.SIMPLE_QUESTION_MARKS, Prefs.SIMPLE_DROP_RESTARTS, Prefs.SIMPLE_KEEP_CORRECTIONS, Prefs.SIMPLE_REMOVE_FILLERS,
         Prefs.SIMPLE_FORMAT_LISTS, Prefs.SIMPLE_SPOKEN_PUNCTUATION, Prefs.CLEANUP_TECHNICAL,
+        Prefs.COMPACT_LENGTH, Prefs.REMEMBER_STYLE, Prefs.REMEMBER_TONE, Prefs.REMEMBER_LANGUAGE,
+        Prefs.HOT_BAR_APPS, Prefs.HOT_BAR_LANGUAGE,
     ).map { it.key }
 
 /** Keys the button reads in every state: they take effect at once, also mid-dictation. */

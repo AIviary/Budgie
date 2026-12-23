@@ -72,10 +72,12 @@ internal fun wantedEvents(
 
 /**
  * Whether the app in front has to be looked up. With the hooks, "only while typing" doesn't need
- * it: the field that takes input names its app.
+ * it: the field that takes input names its app. The hot bar ([remembersByApp]) only needs the app
+ * the text goes to, which the hooks, or before them the focus lookup while typing, name too.
  */
-internal fun followsFrontApp(onlyWhileTyping: Boolean, hasHooks: Boolean, filter: AppFilter): Boolean =
-    filter.isActive && !(onlyWhileTyping && hasHooks)
+internal fun followsFrontApp(
+    onlyWhileTyping: Boolean, hasHooks: Boolean, filter: AppFilter, remembersByApp: Boolean = false,
+): Boolean = (filter.isActive && !(onlyWhileTyping && hasHooks)) || (remembersByApp && !onlyWhileTyping && !hasHooks)
 
 /** Whether a window event with these [changes] (0: not said) can bring or take the keyboard. */
 internal fun changesKeyboard(changes: Int): Boolean =

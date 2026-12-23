@@ -10,7 +10,7 @@ import org.junit.Test
 internal class PerchTest {
 
     private fun options(vararg titles: String, selected: Int = 1) =
-        titles.mapIndexed { i, title -> StyleOption(title, "prompt $title", i == selected, CleanupSettings().takeIf { title != "Quick fix" }) }
+        titles.mapIndexed { i, title -> StyleOption(title.lowercase(), title, "prompt $title", i == selected, CleanupSettings().takeIf { title != "Quick fix" }) }
 
     private val four = options("Quick fix", "Everyday", "Polished", "Dev")
     private fun menu(
@@ -81,7 +81,7 @@ internal class PerchTest {
         assertEquals("Everyday", plain.single { it.selected }.title)
 
         val custom = CleanupPrompts.options(FakePrefs(Prefs.SIMPLE_FORMAT_LISTS to false, Prefs.CUSTOM_CLEANUP_PROMPTS to saved))
-        assertEquals(listOf("Quick fix", "Everyday", "Polished", "Dev", "Custom", "My emails"), custom.map { it.title })
+        assertEquals(listOf("Quick fix", "Everyday", "Polished", "Compact", "Dev", "Custom", "My emails"), custom.map { it.title })
         assertEquals("Custom", custom.single { it.selected }.title)
 
         val own = CleanupPrompts.options(FakePrefs(Prefs.SELECTED_CLEANUP_PROMPT to "a", Prefs.CUSTOM_CLEANUP_PROMPTS to saved))
@@ -196,7 +196,7 @@ internal class PerchTest {
     }
 
     @Test fun `Quick fix and a saved prompt have no tone, and a tone picked before comes back with another style`() {
-        val menu = menu(four + StyleOption("My emails", "Write an email", false))
+        val menu = menu(four + StyleOption("a", "My emails", "Write an email", false))
         for (row in listOf(0, 4)) {
             val thumb = Thumb(navigator(menu)).rows(1).into().rows(1).back().rows(-1).into().rows(row - 1).back()
             assertEquals("None", thumb.nav.value(PerchRow.TONE))
@@ -232,6 +232,22 @@ internal class PerchTest {
         assertEquals(PerchLanguage.Add, thumb.nav.pick().language)
         thumb.back()
         assertEquals(PerchPick(null), thumb.nav.pick())
+    }
+
+    @Test fun `the language in use is where its list opens, and only a change is a pick`() {
+        val menu = Perch.menu(four, listOf("es", "fr"), Prefs.CLEANUP_HOLD, Tone.MINE, "fr")
+        val thumb = Thumb(navigator(menu))
+        assertEquals("French", thumb.nav.value(PerchRow.LANGUAGE))
+        assertEquals(PerchPick(null), thumb.nav.pick())
+        thumb.rows(2).into().rows(-1)
+        assertEquals(PerchPick(null, PerchLanguage.Into("es")), thumb.nav.pick())
+        thumb.rows(-1)
+        assertEquals("back to the text as spoken", PerchPick(null, PerchLanguage.Original), thumb.nav.pick())
+        thumb.rows(3).back()
+        assertEquals("Add more is a way out", PerchPick(null), thumb.nav.pick())
+        thumb.rows(1)
+        assertEquals("As spoken keeps it", PerchPick(PerchStyle.AsSpoken), thumb.nav.pick())
+        assertEquals("one no longer offered", 0, Perch.menu(four, listOf("es"), Prefs.CLEANUP_HOLD, Tone.MINE, "fr").language)
     }
 
     @Test fun `As spoken and Settings open nothing`() {
@@ -327,8 +343,13 @@ internal class PerchTest {
         assertEquals("Dictate in my own tone", Perch.actionLabel(Perch.actions(four, emptyList(), Prefs.CLEANUP_HOLD, Tone.CASUAL).first()))
     }
 
+    @Test fun `TalkBack offers the way out of a remembered language instead of the language`() {
+        val labels = Perch.actions(emptyList(), listOf("de", "pl"), Prefs.CLEANUP_HOLD, Tone.MINE, "de").map(Perch::actionLabel)
+        assertEquals(listOf("Dictate without translation", "Dictate and translate into Polish"), labels)
+    }
+
     @Test fun `TalkBack gets no styles without a provider`() {
-        assertEquals(emptyList<PerchPick>(), Perch.actions(FakePrefs()))
-        assertEquals(listOf(PerchPick(PerchStyle.AsSpoken)), Perch.actions(FakePrefs(Prefs.CLEANUP_MODE to Prefs.CLEANUP_ALWAYS)))
+        assertEquals(emptyList<PerchPick>(), Perch.actions(FakePrefs(), null))
+        assertEquals(listOf(PerchPick(PerchStyle.AsSpoken)), Perch.actions(FakePrefs(Prefs.CLEANUP_MODE to Prefs.CLEANUP_ALWAYS), null))
     }
 }

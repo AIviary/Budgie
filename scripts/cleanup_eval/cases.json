@@ -644,5 +644,92 @@
    "everyday_formal",
    "polished_formal"
   ]
+ },
+ {
+  "id": "short-ramble",
+  "kind": "short",
+  "text": "Okay so um I was at the store and then I ran into Lisa, which was funny because I haven't seen her in like forever, and anyway she said the party is moved to Saturday at six, so yeah, can you bring the chairs?",
+  "want": [
+   "Lisa",
+   "Saturday",
+   "six|6",
+   "chairs"
+  ],
+  "avoid": [
+   "funny",
+   "forever",
+   "anyway"
+  ],
+  "prompts": [
+   "compact",
+   "compact_minimal"
+  ],
+  "max_words": 22
+ },
+ {
+  "id": "short-repeats",
+  "kind": "short",
+  "text": "The printer is broken again. It's just not printing, I tried it three times and it's not printing, it's broken, so I guess we need to call Kevin about the printer.",
+  "want": [
+   "printer",
+   "Kevin"
+  ],
+  "avoid": [
+   "I guess"
+  ],
+  "prompts": [
+   "compact",
+   "compact_minimal"
+  ],
+  "max_words": 16
+ },
+ {
+  "id": "short-unsure",
+  "kind": "short",
+  "text": "I'm not completely sure about this, but I think, and I could be wrong here, I think the invoice was for two hundred and forty dollars.",
+  "want": [
+   "invoice",
+   "two hundred and forty|two hundred forty|240"
+  ],
+  "avoid": [
+   "I could be wrong here"
+  ],
+  "prompts": [
+   "compact",
+   "compact_minimal"
+  ],
+  "max_words": 16
+ },
+ {
+  "id": "short-german",
+  "kind": "short",
+  "text": "Also ich wollte nur mal kurz sagen, dass ich, ähm, morgen leider nicht kommen kann, weil mein Auto kaputt ist, also das Auto geht einfach nicht mehr.",
+  "want": [
+   "morgen",
+   "Auto"
+  ],
+  "avoid": [
+   "tomorrow",
+   "ähm"
+  ],
+  "prompts": [
+   "compact",
+   "compact_minimal"
+  ],
+  "max_words": 14
+ },
+ {
+  "id": "short-already",
+  "kind": "short",
+  "text": "See you at noon.",
+  "want": [
+   "noon"
+  ],
+  "avoid": [],
+  "prompts": [
+   "compact",
+   "compact_minimal"
+  ],
+  "max_words": 4
  }
 ]

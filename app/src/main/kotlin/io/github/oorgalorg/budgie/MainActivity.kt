@@ -323,6 +323,9 @@ class MainActivity :
         val promptName = prompt.subtitle()
         aiRows.addView(prompt)
         page.addView(aiRows)
+        val hotBar = reportAsButton(navRow("Hot bar", "", HotBarActivity::class.java, R.drawable.ic_sym_touch_app))
+        val hotBarSummary = hotBar.subtitle()
+        page.addView(hotBar)
 
         onRefresh {
             val picked = prefs().translationLanguages()
@@ -331,6 +334,8 @@ class MainActivity :
             aiRows.isVisible = reading.cleanupMode != Prefs.CLEANUP_NEVER || picked.isNotEmpty()
             promptName.text = CleanupPrompts.selectedStyleAndTone(prefs())
             promptName.isVisible = true
+            hotBarSummary.text = HotBar.summary(prefs())
+            hotBarSummary.isVisible = true
         }
     }
 

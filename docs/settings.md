@@ -23,9 +23,13 @@ A saved API key never shows again.
 
 On Android 17, a custom server on your home network needs the local-network permission. Budgie asks when you save that address.
 
+## Hot bar
+
+**AI cleanup → Hot bar** sets whether a picked style, tone or language is remembered for each app, for all apps, or only for one dictation. The screen lists the apps that remember a pick. Tap one to make it forget. **As spoken** always counts for one dictation.
+
 ## Backup restore
 
-Android backup saves general settings, including vocabulary, saved cleanup prompts, the cleanup style and its settings, and extra instructions. A reinstall or a new phone restores those settings automatically.
+Android backup saves general settings, including vocabulary, saved cleanup prompts, the cleanup style and its settings, extra instructions, and what the hot bar remembers for which app. A reinstall or a new phone restores those settings automatically.
 
 The backup does not include API keys, downloaded models, or the folder for **Keep in sync**. Enter the API keys again after a reinstall. Download local models again.
 

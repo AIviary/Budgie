@@ -83,7 +83,7 @@ class ButtonOverlayRulesTest {
     }
 
     /** The idle button's actions, and the mode, which also decides its hold action. */
-    private fun actionsInput(prefs: SharedPreferences): Pair<List<PerchPick>, String> = Perch.actions(prefs) to prefs.cleanupMode()
+    private fun actionsInput(prefs: SharedPreferences): Pair<List<PerchPick>, String> = Perch.actions(prefs, "chat") to prefs.cleanupMode()
 
     private val providerValues: List<String?> = listOf(null, "", "unknown") + CloudProvider.entries.map { it.prefValue }
 
@@ -149,6 +149,15 @@ class ButtonOverlayRulesTest {
             Prefs.SIMPLE_REMOVE_FILLERS, Prefs.SIMPLE_FORMAT_LISTS,
         )) assertTrue(switch.key, input(mapOf(switch to false)) != plain)
         for (switch in listOf(Prefs.SIMPLE_SPOKEN_PUNCTUATION)) assertTrue(switch.key, input(mapOf(switch to true)) != plain)
+        assertTrue(input(mapOf(Prefs.COMPACT_LENGTH to "minimal")) != plain)
+        val picks = Prefs.HOT_BAR_APPS to """{"chat":{"style":"dev","tone":"casual","language":"es"}}"""
+        val remembered = input(mapOf(picks))
+        assertTrue(remembered != plain)
+        for (mode in listOf(Prefs.REMEMBER_STYLE, Prefs.REMEMBER_TONE, Prefs.REMEMBER_LANGUAGE)) {
+            assertTrue(mode.key, input(mapOf(picks, mode to "once")) != remembered)
+        }
+        val everywhere = Prefs.REMEMBER_LANGUAGE to "everywhere"
+        assertTrue(input(mapOf(everywhere, Prefs.HOT_BAR_LANGUAGE to "es")) != input(mapOf(everywhere)))
         // A provider whose key is required: without the key only English is offered.
         val openAi = mapOf<Any, Any>(CloudTask.POST_PROCESSING.providerPref to CloudProvider.OPENAI.prefValue)
         assertTrue(input(openAi + (CloudProvider.OPENAI.keyPref to "key")) != input(openAi))

@@ -2,6 +2,19 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## 2.0.2-beta.1 – 2026-12-23
+
+This is a beta of 2.0.2.
+
+### Added
+- **The hot bar remembers your picks.** The menu you get by holding the button is now called the hot bar. The style, tone and language you pick there are used again the next time you dictate in that app, until you pick something else. **AI cleanup → Hot bar** sets this separately for style, tone and language: for each app, for all apps, or only for one dictation. It also lists the apps with what they remember, and lets you forget them. As spoken still counts for one dictation.
+- **Compact,** a new cleanup style that cuts the rambling and keeps what matters. **Style and tone → Compact length** sets how short: short, natural sentences, or as few words as possible.
+
+### Changed
+- The label beside the button also shows a remembered style, tone or language, so you see it before you finish speaking.
+- TalkBack's actions menu follows what the app remembers, and offers "Dictate without translation" where a language is remembered.
+- To remember picks by app, Budgie stores the names of the apps you pick something in, on the phone and in your Android backup. The accessibility notice and PRIVACY.md say so.
+
 ## 2.0.1-beta.1 – 2026-12-23
 
 This is a beta of 2.0.1.
