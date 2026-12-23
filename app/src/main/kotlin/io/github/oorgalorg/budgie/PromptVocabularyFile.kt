@@ -202,7 +202,10 @@ internal object PromptVocabularyFile {
     fun describe(lists: PromptVocabularyLists): String {
         fun count(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
         val words = Vocabulary.acceptedEntries(lists.vocabulary).size
+        // Which built-in style it is stays on the phone, with its settings.
+        val selected = lists.prompts.firstOrNull { it.id == lists.selected }?.name
+            ?: if (lists.selected == CleanupPrompts.DEV) "the ${CleanupStyle.DEV.title} style" else "a built-in style"
         return "The file has ${count(words, "vocabulary word")} and ${count(lists.prompts.size, "saved prompt")}, " +
-            "with ${CleanupPromptStore(lists.selected, lists.prompts).selectedName()} selected."
+            "with $selected selected."
     }
 }

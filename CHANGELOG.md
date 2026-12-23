@@ -2,6 +2,17 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## Unreleased
+
+### Added
+- **Cleanup styles** replace Simple cleanup and its switches: Quick fix, Everyday (the default), Professional and Dev. **Advanced** shows every setting the style uses. Change one and the style becomes Custom; pick a style again to set everything back.
+- **Tone** for cleanup that may polish or rewrite: My tone, Casual, Professional or Formal. **Rewrite** is new and restructures the text freely.
+
+### Changed
+- Your Simple settings carry over. The defaults are now called Everyday, and other switches show as Custom. The Light and Standard levels are now both "Keep my words", since the switches say what cleanup may do.
+- Cleanup settings no longer contradict each other: each one puts a single rule into the prompt, and one that is off tells the model to leave that part alone.
+- Dev follows the same rules as Everyday, plus the technical ones, and can be adjusted. It now also removes filler words and slips, and no longer corrects grammar unless you allow Polish.
+
 ## 1.13.2-beta.1 – 2026-12-23
 
 This is a beta of 1.13.2.

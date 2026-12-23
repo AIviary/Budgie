@@ -53,6 +53,9 @@ class PrefsTest {
         Golden("simple_remove_fillers", BOOLEAN, true, BACKED_UP),
         Golden("cleanup_extra_instructions", STRING, null, BACKED_UP),
         Golden("simple_rewrite_level", STRING, "standard", BACKED_UP),
+        Golden("cleanup_tone", STRING, "mine", BACKED_UP),
+        Golden("cleanup_technical", BOOLEAN, false, BACKED_UP),
+        Golden("cleanup_custom_style", STRING, null, BACKED_UP),
         Golden("overlay_mode", STRING, "keyboard", BACKED_UP),
         Golden("prompt_vocab_folder_uri", STRING, null, NEVER),
         Golden("prompt_vocab_folder_sync", BOOLEAN, false, NEVER),
@@ -137,7 +140,8 @@ class PrefsTest {
             Prefs.SIMPLE_SPOKEN_PUNCTUATION to "simple_spoken_punctuation",
             Prefs.SIMPLE_REMOVE_FILLERS to "simple_remove_fillers",
             Prefs.CLEANUP_EXTRA_INSTRUCTIONS to "cleanup_extra_instructions",
-            Prefs.SIMPLE_REWRITE_LEVEL to "simple_rewrite_level",
+            Prefs.SIMPLE_REWRITE_LEVEL to "simple_rewrite_level", Prefs.CLEANUP_TONE to "cleanup_tone",
+            Prefs.CLEANUP_TECHNICAL to "cleanup_technical", Prefs.CLEANUP_CUSTOM_STYLE to "cleanup_custom_style",
             Prefs.PROMPT_FILE_FOLDER to "prompt_vocab_folder_uri", Prefs.PROMPT_FILE_SYNC to "prompt_vocab_folder_sync",
             Prefs.PROMPT_FILE_SYNCED_HASH to "prompt_vocab_file_sha256",
             Prefs.APP_LIST to "app_list", Prefs.APP_LIST_MODE to "app_list_mode",
@@ -156,7 +160,7 @@ class PrefsTest {
             Prefs.BUTTON_RIGHT_EDGE_LANDSCAPE to "button_right_edge_landscape",
             Prefs.BUTTON_Y_PORTRAIT to "button_y_portrait", Prefs.BUTTON_Y_LANDSCAPE to "button_y_landscape",
         )
-        assertEquals(50, named.size)
+        assertEquals(53, named.size)
         for ((pref, key) in named) {
             assertEquals(key, pref.key)
             assertTrue(key, Prefs.declared.any { it === pref })

@@ -1,6 +1,6 @@
 # 10 — Cleanup styles
 
-Status: **direction agreed with the owner on 2026-12-23.** Step 1 is built. Steps 2–5 are not; the points under "Open" need an answer before the step they name.
+Status: **direction agreed with the owner on 2026-12-23.** Steps 1–3 are built, except where step 2 says so. Steps 4 and 5 are not; the points under "Open" need an answer.
 
 ## Why
 
@@ -8,7 +8,9 @@ The rewrite level and the seven Simple switches are joined into one prompt, so t
 
 ## The model
 
-A **style** is an edit level plus a tone. The user picks a style, never a list of rules.
+A **style** is a preset, like the graphics presets of a game (agreed 2026-12-23): it sets every option. **Advanced** shows those options with the values the style set. Changing one makes the style "Custom"; picking a style sets them all again, and Custom can be picked again too. Nobody has to open Advanced.
+
+The levels below are what the styles are made of. In Advanced they are not one control: "How far cleanup may go" has Keep my words (Fix and Tidy), Polish and Rewrite, and the switches for fillers, restarts, corrections and lists make the difference between Fix and Tidy. A second control for the same thing could contradict them.
 
 | Level | What changes |
 |---|---|
@@ -21,7 +23,7 @@ A **style** is an edit level plus a tone. The user picks a style, never a list o
 - **Fillers** ("um", "hmm", "huh", "like" without a meaning) are their own category, not errors: Tidy and up remove them.
 - **Tones:** My tone (default: keeps the register the speaker used), Casual, Professional, Formal. They apply to Polish and Rewrite only.
 - **Built-in styles:** Quick fix (Fix), Everyday (Tidy), Professional (Polish, Professional), Dev (Tidy plus the technical rules), and As spoken (no AI cleanup). Saved prompts become styles.
-- **Advanced, per style:** lists, spoken punctuation and fillers, each Auto, Always or Never; and extra instructions.
+- **Advanced:** wording, tone, fillers, restarts, corrections, punctuation, question marks, spoken punctuation, lists, technical terms. Extra instructions apply to every style. There is one Custom, not one per style, and it is not named.
 
 ## The prompt
 
@@ -56,8 +58,8 @@ The provider learns the kind of app ("an email"), never its name. PRIVACY.md mus
 ## Steps
 
 1. **Misheard words (built).** `PostProcessor.REPAIR_RULE` in Simple at every rewrite level and in Dev, whatever the switches say. It is not added to saved prompts, which are sent as written. `Vocabulary.promptHint` names the terms as likely mishearings, not only as spellings. The filler rule covers "hmm", "huh", "like" and "you know". Light says "make only the corrections described here", which no switch contradicts. `scripts/cleanup_eval/` measures prompts on real models.
-2. **The composer and the four levels,** with the old level and switches carried over. Checked with the test set on the default cleanup models before any screen is built.
-3. **The style list and its Advanced page,** replacing the Simple switches.
+2. **The composer (built).** `CleanupComposer`, with 1.13.1's level and switches carried over. **Not done:** the prompts have not been run on a real model, so the result check (too many new words) has no limit yet and is not built. The spoken punctuation rule is sent whenever its switch is on.
+3. **The style list and Advanced (built),** replacing the Simple switches. As spoken waits for step 4: outside the arc it is the same as cleanup "Never".
 4. **The arc, and styles by app.**
 5. **"Budgie, …" commands.**
 
@@ -65,5 +67,5 @@ Later: sending the vocabulary to the transcriber, where a provider or model take
 
 ## Open
 
-- Step 2: which cleanup model must pass the test set. If the small defaults can't repair misheard words, the default model or its thinking level has to change.
+- Before a stable release: which cleanup model must pass the test set. If the small defaults can't repair misheard words, the default model or its thinking level has to change.
 - Step 4: people with more than 3 languages on the arc today. Proposed: all stay saved, and they choose which 3 show.

@@ -101,14 +101,9 @@ internal class PostProcessorTest {
 
     // --- The built-in prompts ---
 
-    private val devRules = "Clean up this dictated transcript from a software developer. Fix spelling, grammar and punctuation. " +
-        "${PostProcessor.REPAIR_RULE} It gets technical words wrong most often: write the names of programs, programming languages, libraries, " +
-        "services, commands and files the way they are normally written (for example \"GitHub\", \"PostgreSQL\", \"kubectl\", " +
-        "\"README.md\"). Turn spoken symbols into symbols where they are meant as symbols (\"dash dash help\" becomes \"--help\", " +
-        "\"dot env\" becomes \".env\", a \"colon\" at the end of a phrase becomes \":\"). Make an unclear phrase clearer only " +
-        "when its meaning is certain; otherwise keep the speaker's words. A question stays a question: tidy it up, never answer " +
-        "it. When the speaker explicitly asks for a shell or terminal command, return only that command (\"command: list all " +
-        "files in this folder\" becomes \"ls -a\"). Return only the cleaned text."
+    /** Everything before the examples; CleanupStyleTest has the text itself. */
+    private val devRules = PostProcessor.DEV_PROMPT.substringBefore("\n\nExamples of")
+
     private val devExamples = listOf(
         "Examples of a dictated transcript and its cleaned text:",
         "Dictated: the build fails because post gress isn't running can you restart it with cube control",

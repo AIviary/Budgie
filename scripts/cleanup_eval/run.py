@@ -6,7 +6,7 @@ which CleanupEvalPromptsTest keeps equal to what the app sends; "before" is the 
 1.13.1. The requests have the app's settings (temperature, thinking) but no retry with others.
 
     python3 scripts/cleanup_eval/run.py --provider openai|gemini|anthropic|openrouter \\
-        [--model ID] [--prompts before,light,standard,polished] [--repeat 1] [-v]
+        [--model ID] [--prompts before,quick_fix,everyday,professional,dev,rewrite] [--repeat 1] [-v]
 
 The key comes from OPENAI_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY or OPENROUTER_API_KEY. The
 sentences are made up; no dictation of yours is sent.
@@ -133,7 +133,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--provider", choices=PROVIDERS, required=True)
     parser.add_argument("--model")
-    parser.add_argument("--prompts", default="before,standard,light,polished")
+    parser.add_argument("--prompts", default="before,quick_fix,everyday,professional,dev,rewrite")
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--jobs", type=int, default=6)
     parser.add_argument("-v", "--verbose", action="store_true", help="print every reply, not only wrong ones")
@@ -151,10 +151,10 @@ def main():
     if unknown:
         sys.exit(f"Unknown prompt: {', '.join(unknown)}. Known: {', '.join(prompts['prompts'])}")
 
-    # "before" is Standard's predecessor, so it runs the cases for Standard.
+    # "before" is Everyday's predecessor, so it runs the cases for Everyday.
     runs = [
         (name, case) for name in names for case in cases for _ in range(args.repeat)
-        if ("standard" if name == "before" else name) in case.get("prompts", ["light", "standard", "polished"])
+        if "prompts" not in case or ("everyday" if name == "before" else name) in case["prompts"]
     ]
 
     def one(run):
@@ -180,10 +180,10 @@ def main():
 
     kinds = list(dict.fromkeys(c["kind"] for c in cases))
     print(f"\n{args.provider} {model}: right answers. 'keep' is good text that must not change.")
-    print("prompt".ljust(12) + "".join(k.rjust(13) for k in kinds))
+    print("prompt".ljust(14) + "".join(k.rjust(13) for k in kinds))
     for name in names:
         cells = [score.get((name, k)) for k in kinds]
-        print(name.ljust(12) + "".join((f"{c[0]}/{c[1]}" if c else "-").rjust(13) for c in cells))
+        print(name.ljust(14) + "".join((f"{c[0]}/{c[1]}" if c else "-").rjust(13) for c in cells))
     if failed:
         print(f"\n{len(failed)} requests failed and are not counted:", *failed[:5], sep="\n  ")
         sys.exit(1)

@@ -20,7 +20,7 @@ Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.m
 - Local transcription with sherpa-onnx. Offline mode never falls back to the cloud.
 - Optional cleanup and translation with your own API key. No Budgie account.
 - Inserts text into the field where you started. Never writes into a password field.
-- Vocabulary for names and spellings. Cleanup prompts you can switch.
+- Vocabulary for names and spellings. Cleanup styles you can switch and adjust.
 - Android backup restores general settings. API keys and models stay out of the backup.
 
 ## Install
@@ -148,7 +148,7 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 **Vocabulary** on the main screen: each row is the spelling you want. You can add several heard spellings for that one word, for example `cloud code` and `clawed code` for `Claude Code`. **Edit as text** pastes a whole list. Replacements run as whole words in one pass, before and after cleanup. Cleanup also gets the spellings. A term whose capitals carry meaning (`iPhone`, `GPT4`) is also fixed when it is only spelled differently. A short all-capitals term such as `US` or `IT` is not, since "us" and "it" are words: give it heard spellings.
 
-**Export, import and sync**, on the Vocabulary and the Cleanup prompts screen, moves both lists to another phone in one file, `budgie-prompts-vocabulary.json`. It holds no API keys and no other settings.
+**Export, import and sync**, on the Vocabulary and the Cleanup style screen, moves your words and saved prompts to another phone in one file, `budgie-prompts-vocabulary.json`. It holds no API keys and no other settings.
 
 - **Import** asks whether to merge or replace. Merge keeps your lists and your selected prompt, and adds what is new. A prompt that differs is added as a second one. A word that both have keeps the heard spellings of both.
 - **Keep in sync** (off by default) works through a folder you pick, such as `Documents/Budgie`, that something else copies between your phones, for example Syncthing. An edit or a removal on one phone reaches the other. If both changed, the lists are merged. It runs only while Budgie's accessibility service is on.
@@ -160,19 +160,18 @@ A chat model fixes punctuation, grammar, and recognition errors. It keeps your l
 
 Hold the button for cleanup (default). You can set cleanup to always or never.
 
-**AI cleanup → Cleanup prompt** opens the prompt list. Pick **Simple cleanup** (default), **Dev cleanup**, or a prompt you saved. You can keep several custom prompts and switch between them. The info button on a built-in prompt opens its full text. **Copy to your prompts** in that view puts the text in a custom prompt so you can edit it. Save then uses the custom prompt.
+**AI cleanup → Cleanup style** sets what cleanup does. Pick a style, like a graphics preset in a game:
 
-While Simple is selected, the screen shows a rewrite level and Simple switches. The level is labelled by how much the model may change the speaker's words:
+- **Quick fix:** only errors: misheard words, typos and punctuation. Filler words stay.
+- **Everyday** (default): your words, without filler words and slips; lists where they help.
+- **Professional:** polished sentences for work and email.
+- **Dev:** for coding: technical names, spoken symbols, and "command …" for a shell command.
 
-- **Light:** corrections only. Otherwise keep the speaker's words.
-- **Standard** (default): the Simple cleanup rules.
-- **Polished:** Standard, plus clearer sentences. The language still stays.
+**Advanced** shows every setting the style uses: how far cleanup may go (Keep my words, Polish, Rewrite), the tone (My tone, Casual, Professional, Formal; only with Polish or Rewrite), filler words, restarted phrases, corrections, punctuation, question marks, spoken punctuation, lists and technical terms. Change one and the style becomes **Custom**. Pick a style again to set everything back. Your Custom settings are kept, so you can pick Custom again.
 
-At every level, and in Dev, cleanup also repairs misheard words: a word or name that makes no sense in its sentence becomes the similar-sounding one that does, and missing letters are filled in. This has no switch. Words in your Vocabulary are tried first. A prompt you saved is sent as you wrote it, without this rule.
+Every style also repairs misheard words: a word or name that makes no sense in its sentence becomes the similar-sounding one that does, and missing letters are filled in. This has no switch. Words in your Vocabulary are tried first.
 
-The switches default as follows: fix punctuation and capitalization; end questions with a question mark; drop a restart and keep intended repetition; keep only the correction; put lists of 3+ items on separate lines; remove filler words such as um, hmm, and like. Spoken punctuation words become marks only when dictated: that switch is off by default. The level sets the base prompt. A switch still adds or drops its own rule, even when that rule conflicts with the level. View on Simple shows the composed text for the current level and switches.
-
-**Extra instructions** sit on the same screen. Empty adds nothing. Otherwise Budgie adds the text after the selected prompt and the vocabulary hint. Dev stays one preset. Switches and the rewrite level do not apply to Dev or to a custom prompt. Extra instructions may still append to Dev and to a custom prompt. **Insert Simple cleanup** in the add or edit dialog copies the composed Simple text for the current level and switches. Later level or switch changes do not rewrite a saved custom prompt. Dev cleanup turns "command mode …" into shell commands.
+You can also save **your own prompts** on this screen. A saved prompt is sent as you wrote it, without the rule for misheard words and without the Advanced settings. The info button on a style shows its prompt, and **Copy to your prompts** there gives you a copy to edit. A copy doesn't follow later changes to the style. **Extra instructions** are added after the selected style or prompt.
 
 **AI cleanup → Gemini thinking** sets how much a Gemini or Gemma model thinks before it answers. The row shows when Gemini is the cleanup and translation provider. The default is the lowest level that model accepts: Minimal for `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` and the Gemma 4 models, and Low for `gemini-3.8-flash`. On Gemma 4, Minimal turns thinking off. The list offers only the levels the selected model accepts. A typed model ID that is not in the list uses the lowest safe level, and is asked again with Low if it rejects Minimal. An unknown family omits thinking. Medium and High wait longer for the answer (30 s more) and leave room for the thinking. A picked level resets to the default when you change the model or the provider. The Translation screen has the same row.
 
@@ -186,12 +185,12 @@ If translation fails, nothing is inserted. Tap to retry the translation.
 
 ## Settings
 
-The main screen holds status, setup, transcription (including vocabulary), and AI cleanup (including the cleanup prompt). The Translation screen also picks the cleanup and translation provider and model, including Gemini. Other pages:
+The main screen holds status, setup, transcription (including vocabulary), and AI cleanup (including the cleanup style). The Translation screen also picks the cleanup and translation provider and model, including Gemini. Other pages:
 
 | Page | Contents |
 |---|---|
 | **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
-| **Cleanup prompt** | *Simple cleanup*, *Dev cleanup*, or a custom prompt you saved. While Simple is selected, a rewrite level and Simple switches compose the prompt. Extra instructions append to the selected prompt. The info button opens a built-in prompt. **Copy to your prompts** is in that view. Add, edit, and delete custom prompts here. **Insert Simple cleanup** copies the composed Simple text into a custom prompt. |
+| **Cleanup style** | *Quick fix*, *Everyday*, *Professional*, *Dev*, your *Custom* settings, or a prompt you saved. **Advanced** shows and changes what the style does. Extra instructions are added to any of them. |
 | **API keys** | Provider keys and custom server address (https only) |
 | **Button & insertion** | When the button shows, and in which apps, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off |
 | **Advanced** | CPU threads (a fresh install uses half the cores, at least 1 and at most 4), CPU cores (Automatic, or one detected cluster: little cores save battery, big cores are fastest), idle unload (default 5 min; sleep time counts, and the phone is not woken), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |
@@ -200,7 +199,7 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 
 Advanced also has screen-off unload (default off) and lazy load (default on). Idle time always counts sleep. A recording at the limit warns 30 s before, then stops and transcribes. **CPU cores** stays hidden when the app cannot read a core layout. A cluster choice can make transcription slower.
 
-Android backup saves general settings, including vocabulary, custom cleanup prompts, Simple rewrite level, Simple switches, and extra instructions. A reinstall or a new phone restores those settings automatically. The backup does not include API keys, downloaded models or the folder for **Keep in sync**. Enter the API keys again after a reinstall. Download local models again. The setup assistant and the accessibility notice run again, starting from the restored choices. The thread count and the CPU cluster come back only when the device model and the core count both match the phone that made the backup. Restore then caps the thread count to this phone's cores. On another phone, that phone keeps its own values.
+Android backup saves general settings, including vocabulary, saved cleanup prompts, the cleanup style and its settings, and extra instructions. A reinstall or a new phone restores those settings automatically. The backup does not include API keys, downloaded models or the folder for **Keep in sync**. Enter the API keys again after a reinstall. Download local models again. The setup assistant and the accessibility notice run again, starting from the restored choices. The thread count and the CPU cluster come back only when the device model and the core count both match the phone that made the backup. Restore then caps the thread count to this phone's cores. On another phone, that phone keeps its own values.
 
 ## Keep the service running
 
