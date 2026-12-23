@@ -119,6 +119,8 @@ def problems(case, out):
     out = out.replace("’", "'")
     found = [f"missing {w!r}" for w in case.get("want", []) if not any(contains(out, o) for o in w.split("|"))]
     found += [f"still has {a!r}" for a in case.get("avoid", []) if contains(out, a)]
+    if len(words(out)) > case.get("max_words", len(words(out))):
+        found.append(f"{len(words(out))} words, more than {case['max_words']}")
     if case.get("same") and words(out) != words(case["text"]):
         found.append("words changed")
     return found
@@ -158,7 +160,7 @@ def main():
     # "before" is Everyday's predecessor, so it runs the cases for Everyday.
     runs = [
         (name, case) for name in names for case in cases for _ in range(args.repeat)
-        if ("everyday" if name == "before" else name) in case.get("prompts", [name] if not name.endswith(TONES) else [])
+        if ("everyday" if name == "before" else name) in case.get("prompts", [name] if not name.endswith(TONES) and not name.startswith("compact") else [])
     ]
 
     def one(run):

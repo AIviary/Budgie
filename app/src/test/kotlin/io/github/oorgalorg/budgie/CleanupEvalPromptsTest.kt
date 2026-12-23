@@ -16,7 +16,8 @@ class CleanupEvalPromptsTest {
         .map(::File).first { it.isFile }
 
     private fun current(): Map<String, String> =
-        (CleanupStyle.entries.associate { it.id to it.settings } + ("rewrite" to CleanupSettings(Wording.REWRITE)) + tones())
+        (CleanupStyle.entries.associate { it.id to it.settings } + ("rewrite" to CleanupSettings(Wording.REWRITE)) +
+            ("compact_minimal" to CleanupStyle.COMPACT.settings.copy(wording = Wording.MINIMAL)) + tones())
             .mapValues { (_, settings) -> CleanupComposer.compose(settings) }
 
     /** Each tone with the style that keeps the words and the one that may change them. */

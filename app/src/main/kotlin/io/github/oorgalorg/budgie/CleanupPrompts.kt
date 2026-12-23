@@ -31,6 +31,8 @@ object CleanupPrompts {
     const val SIMPLE = "simple"
     /** Stored as the selection: [CleanupStyle.DEV]. Older versions, and phones that share the list file, know it too. */
     const val DEV = "dev"
+    /** The [StyleOption.id] of settings that match no [CleanupStyle]; never stored as the selection. */
+    const val CUSTOM_ID = "custom"
     /** The title of settings that match no [CleanupStyle]. */
     const val CUSTOM_TITLE = "Custom"
     /** Pref that keeps a `custom_cleanup_prompts` value [parseCustom] could not read in full (declared in [Prefs]). */
@@ -75,10 +77,28 @@ object CleanupPrompts {
         storedSettings(prefs).takeIf { it.style() == null }
             ?: CleanupSettings.parse(prefs[Prefs.CLEANUP_CUSTOM_STYLE])?.copy(tone = tone(prefs))
 
+    /** The length picked for Compact. */
+    fun compactLength(prefs: SharedPreferences): Wording =
+        Wording.of(prefs[Prefs.COMPACT_LENGTH]).takeIf { it in Wording.COMPACT } ?: Wording.SHORTEN
+
+    /** Uses [length] whenever Compact is, now or later. */
+    fun setCompactLength(prefs: SharedPreferences, length: Wording) {
+        val now = settings(prefs)
+        val inUse = selectedId(prefs) == CleanupStyle.COMPACT.id
+        prefs.edit { put(Prefs.COMPACT_LENGTH, length.stored) }
+        if (inUse) changeSettings(prefs, now.copy(wording = length))
+    }
+
+    /** What [style] sets, in the tone in use and, for Compact, the picked length. */
+    fun preset(prefs: SharedPreferences, style: CleanupStyle): CleanupSettings {
+        val inTone = style.settings.copy(tone = tone(prefs))
+        return if (style == CleanupStyle.COMPACT) inTone.copy(wording = compactLength(prefs)) else inTone
+    }
+
     /** Uses [style] in the tone in use. Settings of the user's own that it replaces are remembered for [selectCustom]. */
     fun selectStyle(prefs: SharedPreferences, style: CleanupStyle) {
         val own = storedSettings(prefs).takeIf { it.style() == null }
-        changeSettings(prefs, style.settings.copy(tone = tone(prefs))) {
+        changeSettings(prefs, preset(prefs, style)) {
             if (own != null) put(Prefs.CLEANUP_CUSTOM_STYLE, own.encode())
         }
     }
@@ -96,6 +116,8 @@ object CleanupPrompts {
         }
         save(prefs, load(prefs).copy(selectedId = SIMPLE)) {
             put(Prefs.SIMPLE_REWRITE_LEVEL, settings.wording.stored)
+            // Changed in Advanced, the length counts for Compact from then on.
+            if (settings.style() == CleanupStyle.COMPACT) put(Prefs.COMPACT_LENGTH, settings.wording.stored)
             put(Prefs.CLEANUP_TONE, settings.tone.stored)
             put(Prefs.SIMPLE_FIX_RECOGNITION, settings.punctuation)
             put(Prefs.SIMPLE_QUESTION_MARKS, settings.questionMarks)
@@ -106,6 +128,22 @@ object CleanupPrompts {
             put(Prefs.SIMPLE_SPOKEN_PUNCTUATION, settings.spokenPunctuation)
             put(Prefs.CLEANUP_TECHNICAL, settings.technical)
             alsoWrite()
+        }
+    }
+
+    /** The [StyleOption.id] in use: a saved prompt's, a [CleanupStyle.id] or [CUSTOM_ID]. */
+    fun selectedId(prefs: SharedPreferences): String {
+        val store = load(prefs)
+        return store.custom.firstOrNull { it.id == store.selectedId }?.id ?: settings(prefs).style()?.id ?: CUSTOM_ID
+    }
+
+    /** Uses the option with this [StyleOption.id]; nothing happens for one that is gone. */
+    fun selectId(prefs: SharedPreferences, id: String) {
+        val style = CleanupStyle.entries.firstOrNull { it.id == id }
+        when {
+            style != null -> selectStyle(prefs, style)
+            id == CUSTOM_ID -> selectCustom(prefs)
+            load(prefs).custom.any { it.id == id } -> select(prefs, id)
         }
     }
 
@@ -126,18 +164,20 @@ object CleanupPrompts {
     fun selectedStyleAndTone(prefs: SharedPreferences): String =
         selectedName(prefs) + if (takesTone(prefs)) " · ${tone(prefs).label}" else ""
 
-    /** What the Perch offers: the presets, Custom if there is one, and the saved prompts, in the screen's order. */
-    internal fun options(prefs: SharedPreferences): List<StyleOption> {
-        val store = load(prefs)
-        val builtin = store.custom.none { it.id == store.selectedId }
-        val inUse = settings(prefs).style()
-        val tone = tone(prefs)
-        fun option(title: String, settings: CleanupSettings, selected: Boolean) =
-            StyleOption(title, CleanupComposer.compose(settings), selected, settings.takeIf { it.takesTone })
+    /**
+     * What the Perch offers: the presets, Custom if there is one, and the saved prompts, in the
+     * screen's order. [inUse] is the [StyleOption.id] in use and [tone] the tone: those of the
+     * settings, unless the hot bar remembers others ([HotBar.inUse]).
+     */
+    internal fun options(
+        prefs: SharedPreferences, inUse: String = selectedId(prefs), tone: Tone = tone(prefs),
+    ): List<StyleOption> {
+        fun option(id: String, title: String, settings: CleanupSettings) =
+            StyleOption(id, title, CleanupComposer.compose(settings), id == inUse, settings.takeIf { it.takesTone })
         return buildList {
-            for (style in CleanupStyle.entries) add(option(style.title, style.settings.copy(tone = tone), builtin && style == inUse))
-            customSettings(prefs)?.let { add(option(CUSTOM_TITLE, it, builtin && inUse == null)) }
-            store.custom.forEach { add(StyleOption(it.name, it.text, it.id == store.selectedId)) }
+            for (style in CleanupStyle.entries) add(option(style.id, style.title, preset(prefs, style).copy(tone = tone)))
+            customSettings(prefs)?.let { add(option(CUSTOM_ID, CUSTOM_TITLE, it.copy(tone = tone))) }
+            load(prefs).custom.forEach { add(StyleOption(it.id, it.name, it.text, it.id == inUse)) }
         }
     }
 

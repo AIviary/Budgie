@@ -56,6 +56,12 @@ class PrefsTest {
         Golden("cleanup_tone", STRING, "mine", BACKED_UP),
         Golden("cleanup_technical", BOOLEAN, false, BACKED_UP),
         Golden("cleanup_custom_style", STRING, null, BACKED_UP),
+        Golden("cleanup_compact_length", STRING, "shorten", BACKED_UP),
+        Golden("hot_bar_remember_style", STRING, "app", BACKED_UP),
+        Golden("hot_bar_remember_tone", STRING, "app", BACKED_UP),
+        Golden("hot_bar_remember_language", STRING, "app", BACKED_UP),
+        Golden("hot_bar_apps", STRING, null, BACKED_UP),
+        Golden("hot_bar_language", STRING, null, BACKED_UP),
         Golden("overlay_mode", STRING, "keyboard", BACKED_UP),
         Golden("prompt_vocab_folder_uri", STRING, null, NEVER),
         Golden("prompt_vocab_folder_sync", BOOLEAN, false, NEVER),
@@ -142,6 +148,9 @@ class PrefsTest {
             Prefs.CLEANUP_EXTRA_INSTRUCTIONS to "cleanup_extra_instructions",
             Prefs.SIMPLE_REWRITE_LEVEL to "simple_rewrite_level", Prefs.CLEANUP_TONE to "cleanup_tone",
             Prefs.CLEANUP_TECHNICAL to "cleanup_technical", Prefs.CLEANUP_CUSTOM_STYLE to "cleanup_custom_style",
+            Prefs.COMPACT_LENGTH to "cleanup_compact_length", Prefs.REMEMBER_STYLE to "hot_bar_remember_style",
+            Prefs.REMEMBER_TONE to "hot_bar_remember_tone", Prefs.REMEMBER_LANGUAGE to "hot_bar_remember_language",
+            Prefs.HOT_BAR_APPS to "hot_bar_apps", Prefs.HOT_BAR_LANGUAGE to "hot_bar_language",
             Prefs.PROMPT_FILE_FOLDER to "prompt_vocab_folder_uri", Prefs.PROMPT_FILE_SYNC to "prompt_vocab_folder_sync",
             Prefs.PROMPT_FILE_SYNCED_HASH to "prompt_vocab_file_sha256",
             Prefs.APP_LIST to "app_list", Prefs.APP_LIST_MODE to "app_list_mode",
@@ -160,7 +169,7 @@ class PrefsTest {
             Prefs.BUTTON_RIGHT_EDGE_LANDSCAPE to "button_right_edge_landscape",
             Prefs.BUTTON_Y_PORTRAIT to "button_y_portrait", Prefs.BUTTON_Y_LANDSCAPE to "button_y_landscape",
         )
-        assertEquals(53, named.size)
+        assertEquals(59, named.size)
         for ((pref, key) in named) {
             assertEquals(key, pref.key)
             assertTrue(key, Prefs.declared.any { it === pref })

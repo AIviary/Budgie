@@ -138,6 +138,16 @@ object Prefs {
     val CLEANUP_TECHNICAL = BooleanPref("cleanup_technical", default = false)
     /** The user's own [CleanupSettings.encode] while a preset has replaced them, so Custom can be picked again. */
     val CLEANUP_CUSTOM_STYLE = OptionalStringPref("cleanup_custom_style")
+    /** [Wording.stored] of the length picked for [CleanupStyle.COMPACT]. */
+    val COMPACT_LENGTH = StringPref("cleanup_compact_length", default = "shorten")
+    /** What becomes of a pick on the hot bar ([Remember.stored]), for each kind of pick. */
+    val REMEMBER_STYLE = StringPref("hot_bar_remember_style", default = "app")
+    val REMEMBER_TONE = StringPref("hot_bar_remember_tone", default = "app")
+    val REMEMBER_LANGUAGE = StringPref("hot_bar_remember_language", default = "app")
+    /** The picks remembered by app, as JSON ([HotBar.parse]). */
+    val HOT_BAR_APPS = OptionalStringPref("hot_bar_apps")
+    /** The language remembered for every app; absent leaves the text as spoken. */
+    val HOT_BAR_LANGUAGE = OptionalStringPref("hot_bar_language")
     val OVERLAY_MODE = StringPref("overlay_mode", default = "keyboard")
     /** Package names, one per line ([AppFilter]). */
     val APP_LIST = StringPref("app_list", default = "")
@@ -181,6 +191,7 @@ object Prefs {
             SIMPLE_FIX_RECOGNITION, SIMPLE_QUESTION_MARKS, SIMPLE_DROP_RESTARTS, SIMPLE_KEEP_CORRECTIONS,
             SIMPLE_FORMAT_LISTS, SIMPLE_SPOKEN_PUNCTUATION, SIMPLE_REMOVE_FILLERS, CLEANUP_EXTRA_INSTRUCTIONS,
             SIMPLE_REWRITE_LEVEL, CLEANUP_TONE, CLEANUP_TECHNICAL, CLEANUP_CUSTOM_STYLE,
+            COMPACT_LENGTH, REMEMBER_STYLE, REMEMBER_TONE, REMEMBER_LANGUAGE, HOT_BAR_APPS, HOT_BAR_LANGUAGE,
             OVERLAY_MODE,
             PROMPT_FILE_FOLDER, PROMPT_FILE_SYNC, PROMPT_FILE_SYNCED_HASH, APP_LIST, APP_LIST_MODE,
             CANCEL_ON_SCREEN_OFF, HAPTICS, EDGE_GLOW, KEEP_SCREEN_ON, TRIM_SILENCE, CLEAN_AUDIO, LIVE_TRANSCRIPTION,

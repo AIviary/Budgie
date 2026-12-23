@@ -7,9 +7,12 @@ import kotlin.math.roundToInt
 
 /**
  * A cleanup style the Perch offers: a preset, Custom or a saved prompt. [text] is its whole prompt
- * in the tone in use; [settings] gives it in another, null for a style without tones.
+ * in the tone in use; [settings] gives it in another, null for a style without tones. [id] is a
+ * [CleanupStyle.id], [CleanupPrompts.CUSTOM_ID] or a saved prompt's: what the hot bar remembers.
  */
-internal data class StyleOption(val title: String, val text: String, val selected: Boolean, val settings: CleanupSettings? = null) {
+internal data class StyleOption(
+    val id: String, val title: String, val text: String, val selected: Boolean, val settings: CleanupSettings? = null,
+) {
     /** The prompt in [tone], or in the tone in use for null. */
     fun prompt(tone: Tone?): String =
         if (tone == null || settings == null) text else CleanupComposer.compose(settings.copy(tone = tone))
@@ -32,10 +35,8 @@ internal sealed interface PerchLanguage {
     data object Add : PerchLanguage
 }
 
-/** What the thumb let go on. Null [style]: the one the dictation started with; null [tone]: the one in use. */
-internal data class PerchPick(
-    val style: PerchStyle?, val language: PerchLanguage = PerchLanguage.Original, val tone: Tone? = null,
-)
+/** What the thumb let go on. Null: what the dictation started with, for a [tone] also the one in use. */
+internal data class PerchPick(val style: PerchStyle?, val language: PerchLanguage? = null, val tone: Tone? = null)
 
 /** The Perch's lists: the main one beside the thumb, and one of the others beside it at a time. */
 internal enum class PerchList(val title: String?, val rowDp: Float) {
@@ -58,11 +59,12 @@ internal enum class PerchRow(val title: String, val opens: PerchList?) {
 }
 
 /**
- * What the Perch offers; [style] and [tone] are the ones in use. With [never] a hold records
+ * What the Perch offers; [style], [tone] and [language] (a row) are the ones in use. With [never] a hold records
  * without cleanup, so no style is on until one is picked.
  */
 internal data class PerchMenu(
     val styles: List<StyleOption>, val style: Int, val languages: List<PerchLanguage>, val tone: Tone, val never: Boolean,
+    val language: Int = 0,
 ) {
     /** Where the budgie sits when the Perch opens: letting go there changes nothing. */
     val start: PerchRow get() = if (never) PerchRow.AS_SPOKEN else PerchRow.STYLE
@@ -111,10 +113,19 @@ internal object Perch {
     /** TalkBack's actions menu has no scrolling thumb: more styles than this would bury the languages. */
     const val MAX_ACTIONS = 16
 
-    fun menu(options: List<StyleOption>, offered: List<String>, cleanupMode: String, tone: Tone): PerchMenu {
+    /** The menu for [app] with the settings in [prefs]. */
+    fun menu(prefs: SharedPreferences, app: String?): PerchMenu {
+        val inUse = HotBar.inUse(prefs, app)
+        val options = CleanupPrompts.options(prefs, inUse.style, inUse.tone)
+        return menu(options, Translation.offered(prefs), prefs.cleanupMode(), inUse.tone, inUse.language)
+    }
+
+    /** [language]: the code in use, or null for the text as spoken. */
+    fun menu(options: List<StyleOption>, offered: List<String>, cleanupMode: String, tone: Tone, language: String? = null): PerchMenu {
         val style = options.indexOfFirst { it.selected }.coerceAtLeast(0)
         val languages = listOf(PerchLanguage.Original) + offered.map { PerchLanguage.Into(it) } + PerchLanguage.Add
-        return PerchMenu(options, style, languages, tone, never = cleanupMode == Prefs.CLEANUP_NEVER)
+        val inUse = languages.indexOfFirst { it is PerchLanguage.Into && it.code == language }.coerceAtLeast(0)
+        return PerchMenu(options, style, languages, tone, never = cleanupMode == Prefs.CLEANUP_NEVER, language = inUse)
     }
 
     fun title(style: PerchStyle): String = when (style) {
@@ -145,19 +156,24 @@ internal object Perch {
 
     fun color(language: PerchLanguage): Int = if (language == PerchLanguage.Add) SignalColors.RETRY else SignalColors.CLEANUP
 
-    /** What the label beside the button says about this dictation, or null when nothing was picked. */
+    /** What the label beside the button says about this dictation, or null when it follows the settings. */
     fun label(pick: PerchPick?, languageCode: String?): String? =
         listOfNotNull(pick?.style?.let(::title), pick?.tone?.label, languageCode?.let(Translation::languageName)).joinToString(" · ").ifEmpty { null }
 
-    /** TalkBack's actions with the settings in [prefs]. Styles need a provider: without one they could do nothing. */
-    fun actions(prefs: SharedPreferences): List<PerchPick> {
-        val styles = if (prefs.postProcessingTarget().isConfigured) CleanupPrompts.options(prefs) else emptyList()
-        return actions(styles, Translation.offered(prefs), prefs.cleanupMode(), CleanupPrompts.tone(prefs))
+    /** TalkBack's actions in [app] with the settings in [prefs]. Styles need a provider: without one they could do nothing. */
+    fun actions(prefs: SharedPreferences, app: String?): List<PerchPick> {
+        val inUse = HotBar.inUse(prefs, app)
+        val styles = if (prefs.postProcessingTarget().isConfigured) CleanupPrompts.options(prefs, inUse.style, inUse.tone) else emptyList()
+        return actions(styles, Translation.offered(prefs), prefs.cleanupMode(), inUse.tone, inUse.language)
     }
 
     /** The choices of TalkBack's actions menu, where nothing can be slid over: one thing each. */
-    fun actions(options: List<StyleOption>, offered: List<String>, cleanupMode: String, tone: Tone): List<PerchPick> = buildList {
-        offered.forEach { add(PerchPick(style = null, PerchLanguage.Into(it))) }
+    fun actions(
+        options: List<StyleOption>, offered: List<String>, cleanupMode: String, tone: Tone, language: String? = null,
+    ): List<PerchPick> = buildList {
+        // The language in use is what the hold itself does; then the way out of it is a choice.
+        if (language != null) add(PerchPick(style = null, PerchLanguage.Original))
+        offered.filter { it != language }.forEach { add(PerchPick(style = null, PerchLanguage.Into(it))) }
         // In the other modes a tap already records without cleanup.
         if (cleanupMode == Prefs.CLEANUP_ALWAYS) add(PerchPick(PerchStyle.AsSpoken))
         // The style in use, in the other tones.
@@ -170,6 +186,7 @@ internal object Perch {
 
     fun actionLabel(pick: PerchPick): String = when {
         pick.language is PerchLanguage.Into -> "Dictate and translate into ${title(pick.language)}"
+        pick.language == PerchLanguage.Original -> "Dictate without translation"
         pick.tone == Tone.MINE -> "Dictate in my own tone"
         pick.tone != null -> "Dictate in a ${pick.tone.label.lowercase()} tone"
         pick.style == PerchStyle.AsSpoken -> "Dictate without AI cleanup"
@@ -244,7 +261,8 @@ internal class PerchNavigator(
     var list: PerchList = PerchList.MAIN
         private set
     private val rows = mutableMapOf(
-        PerchList.MAIN to menu.start.ordinal, PerchList.STYLES to menu.style, PerchList.TONES to menu.tone.ordinal, PerchList.LANGUAGES to 0,
+        PerchList.MAIN to menu.start.ordinal, PerchList.STYLES to menu.style, PerchList.TONES to menu.tone.ordinal,
+        PerchList.LANGUAGES to menu.language,
     )
 
     /** The row picked in [list]. It stays picked when the list closes, so the others can follow. */
@@ -305,6 +323,7 @@ internal class PerchNavigator(
 
     fun pick(): PerchPick {
         if (list == PerchList.MAIN && mainRow == PerchRow.SETTINGS) return PerchPick(PerchStyle.Settings)
+        val language = language.takeIf { row(PerchList.LANGUAGES) != menu.language }
         // In Never the dictation is as spoken already.
         if (list == PerchList.MAIN && mainRow == PerchRow.AS_SPOKEN) return PerchPick(PerchStyle.AsSpoken.takeIf { !menu.never }, language)
         val tone = tone.takeIf { takesTone && it != menu.tone }
@@ -325,7 +344,7 @@ internal class PerchNavigator(
             if (anchorInward - inward < exitPx) return false
             to = PerchList.MAIN
             // "Add more" is a way out, not a language to keep.
-            if (language == PerchLanguage.Add) rows[PerchList.LANGUAGES] = 0
+            if (language == PerchLanguage.Add) rows[PerchList.LANGUAGES] = menu.language
         }
         list = to
         anchorInward = inward

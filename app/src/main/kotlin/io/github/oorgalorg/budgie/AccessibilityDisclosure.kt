@@ -18,12 +18,15 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 internal object AccessibilityDisclosure {
     /** The approved wording (D2): the parts are separated by one blank line. */
     val TEXT: String = listOf(
-        "Budgie uses Android's accessibility service for two things:",
+        "Budgie uses Android's accessibility service for three things:",
         listOf(
             "• to put your dictation into the text field you are typing in, after you use the button",
             "• to notice when a text field takes input or a keyboard is open, so the button can appear " +
                 "only then and never over a password field, and which app is in front, if you pick apps " +
                 "for the button",
+            "• to see which app you are dictating into, so the style, tone and language you pick there can be " +
+                "used there again; only the name of an app you pick them in is saved, on your phone and in " +
+                "your Android backup",
         ).joinToString("\n"),
         "Apart from noticing text fields and the keyboard, it does nothing until you use the button. " +
             "To place your text at the cursor and check that it arrived, it reads the text of that one " +

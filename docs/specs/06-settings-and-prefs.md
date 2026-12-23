@@ -338,10 +338,11 @@ Recommendation: **(a)**. One declaration per pref is the point of the redesign; 
 - **(a) New text, more precise (recommended).** It now says that typing detection runs before a tap, and that cleanup and translation send text (not audio) to the provider, which the old text left out:
 
   ```text
-  Budgie uses Android's accessibility service for two things:
+  Budgie uses Android's accessibility service for three things:
 
   • to put your dictation into the text field you are typing in, after you use the button
   • to notice when a text field takes input or a keyboard is open, so the button can appear only then and never over a password field, and which app is in front, if you pick apps for the button
+  • to see which app you are dictating into, so the style, tone and language you pick there can be used there again; only the name of an app you pick them in is saved, on your phone and in your Android backup
 
   Apart from noticing text fields and the keyboard, it does nothing until you use the button. To place your text at the cursor and check that it arrived, it reads the text of that one field, in memory only. It never logs, saves or sends what your text fields or your screen contain. Your recording goes only where you chose: nowhere in offline mode, to your chosen provider in online mode. AI cleanup and translation send the text, not the recording, to your chosen provider.
   ```
