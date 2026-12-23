@@ -2,9 +2,9 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-## 1.13.1-beta.2 – 2026-12-23
+## 1.13.2-beta.1 – 2026-12-23
 
-This is a beta of 1.13.1. It adds these changes to 1.13.1-beta.1.
+This is a beta of 1.13.2.
 
 ### Changed
 - AI cleanup now looks for misheard words, also when they are spelled correctly: a word or name that makes no sense in its sentence becomes the similar-sounding one that does. It also completes words with missing letters. This is part of Simple cleanup at every rewrite level and of Dev cleanup, and has no switch. A prompt you saved stays as it is.
@@ -12,9 +12,7 @@ This is a beta of 1.13.1. It adds these changes to 1.13.1-beta.1.
 - Filler removal also covers "hmm", "huh", "like" and "you know" where they mean nothing.
 - The Light rewrite level no longer contradicts the Simple switches.
 
-## 1.13.1-beta.1 – 2026-12-22
-
-This is a beta of 1.13.1.
+## 1.13.1 – 2026-12-23
 
 ### Added
 - **Apps** under Button & insertion: hide the button in the apps you pick, or show it only in them. It works in both button modes ("Only while typing in a text field" and "Always"). With no app picked nothing changes. A dictation that already runs keeps the button until it ends.
@@ -27,7 +25,9 @@ This is a beta of 1.13.1.
 - The accessibility explanation mentions that Budgie looks at which app is in front if you pick apps for the button.
 - The built-in Simple prompt now treats the transcript as text to clean, never as a request, and returns only the cleaned text with no quotes or labels. Anyone with Simple selected gets the composed text at once. A prompt saved with "Copy to your prompts" stays as it is.
 
-## 1.13.1 – 2026-12-22
+## 1.13.1-beta.1 – 2026-12-22
+
+This is a beta of 1.13.1.
 
 ### Added
 - **Apps** under Button & insertion: hide the button in the apps you pick, or show it only in them. It works in both button modes ("Only while typing in a text field" and "Always"). With no app picked nothing changes. A dictation that already runs keeps the button until it ends.
@@ -36,10 +36,6 @@ This is a beta of 1.13.1.
 - Simple cleanup can be composed from a rewrite level and switch rows. Light changes punctuation and capitalization only. Standard uses the Simple rules, with filler removal on and spoken punctuation off by default. Polished adds clearer sentences and still does not translate. Extra instructions append after the selected prompt. A custom prompt can insert the current composed Simple text.
 
 ### Changed
-- AI cleanup now looks for misheard words, also when they are spelled correctly: a word or name that makes no sense in its sentence becomes the similar-sounding one that does. It also completes words with missing letters. This is part of Simple cleanup at every rewrite level and of Dev cleanup, and has no switch. A prompt you saved stays as it is.
-- Cleanup uses your Vocabulary to recognize misheard words, not only to spell them.
-- Filler removal also covers "hmm", "huh", "like" and "you know" where they mean nothing.
-- The Light rewrite level no longer contradicts the Simple switches.
 - The button also shows in Budgie's own text fields, so you can dictate a cleanup prompt or a vocabulary word. It stays hidden over the API key fields.
 - The accessibility explanation mentions that Budgie looks at which app is in front if you pick apps for the button.
 - The built-in Simple prompt now treats the transcript as text to clean, never as a request, and returns only the cleaned text with no quotes or labels. Anyone with Simple selected gets the composed text at once. A prompt saved with "Copy to your prompts" stays as it is.
