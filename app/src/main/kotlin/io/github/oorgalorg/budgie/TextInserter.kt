@@ -125,6 +125,25 @@ internal class TextInserter(
         }
     }
 
+    /**
+     * Asks on the insert thread whether [app], when it is in front, still shows an input-focused
+     * text field. [onResult] gets null when that can't be told: another app or none is in front,
+     * or the lookup failed.
+     */
+    @AnyThread
+    fun lookupFieldPresence(app: String?, onStart: () -> Unit, onResult: (Boolean?) -> Unit) {
+        post {
+            onStart()
+            val present = try {
+                fieldPresence(app)
+            } catch (e: Exception) {
+                Log.w(TAG, "Looking for the field failed", e)
+                null
+            }
+            onResult(present)
+        }
+    }
+
     /** Frees the captured field after any queued work, then ends the thread. Later calls do nothing. */
     @AnyThread
     fun close() {
@@ -166,13 +185,35 @@ internal class TextInserter(
      */
     @WorkerThread
     private fun frontApp(): String? {
+        val root = frontRoot() ?: return null
+        return root.packageName?.toString().also { recycleNode(root) }
+    }
+
+    /** The content of the application window with focus; the caller recycles it. */
+    @WorkerThread
+    private fun frontRoot(): AccessibilityNodeInfo? {
         val windows = service.windows
         try {
-            val front = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused }
-            val root = front?.root ?: return null
-            return root.packageName?.toString().also { recycleNode(root) }
+            return windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused }?.root
         } finally {
             windows.forEach(::recycleWindow)
+        }
+    }
+
+    /** A field kept in the window but hidden or scrolled away counts as gone: nobody can see it. */
+    @WorkerThread
+    private fun fieldPresence(app: String?): Boolean? {
+        val root = frontRoot() ?: return null
+        try {
+            if (app == null || root.packageName?.toString() != app) return null
+            val node = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+            try {
+                return node.isVisibleToUser && (node.isEditable || isEditTextClass(node.className?.toString()))
+            } finally {
+                recycleNode(node)
+            }
+        } finally {
+            recycleNode(root)
         }
     }
 

@@ -75,6 +75,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val TAG = "Budgie"
         /** Moving from one field to the next ends input and starts it again; don't flicker in between. */
         private const val HIDE_GRACE_MS = 150L
+        /** From a change on screen to the check whether the field is still there; a burst shares one check. */
+        private const val FIELD_CHECK_MS = 300L
         /** The microphone level goes to the button at most this often. */
         private const val LEVEL_UPDATE_MS: Long = 50
         /** One second of 16 kHz PCM16. */
@@ -315,6 +317,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                 super.onStartInput(attribute, restarting)
                 typing.onStartInput(attribute.packageName, attribute.inputType)
                 requestEvaluate()
+                requestFieldCheck()
             }
 
             override fun onFinishInput() {
@@ -328,11 +331,14 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Only the events [configureEvents] asked for arrive; each may change whether the button shows. */
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || askedEvents == 0) return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return requestFieldCheck()
         if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             val changes = event.windowChanges
             if (changesKeyboard(changes)) imeDirty = true
             // A window only moved or changed its title.
             else if (!followsApp || !changesFrontApp(changes)) return
+            // The keyboard opened or closed: the field may have come back, or left with it.
+            requestFieldCheck()
         }
         requestEvaluate()
     }
@@ -354,11 +360,50 @@ class WhisperAccessibilityService : AccessibilityService() {
         followsApp = followsFrontApp(onlyWhileTyping, hasHooks, appFilter)
         // Not followed, it goes stale.
         if (!followsApp) frontApp = null
-        askedEvents = wantedEvents(onlyWhileTyping, hasHooks, followsApp)
+        askEvents(wantedEvents(onlyWhileTyping, hasHooks, followsApp, watchesField))
         imeDirty = true
+    }
+
+    private fun askEvents(events: Int) {
+        askedEvents = events
         val info = serviceInfo ?: return
-        info.eventTypes = askedEvents
+        info.eventTypes = events
         serviceInfo = info
+    }
+
+    /** Main thread only: whether content changes are asked for, to notice that the field disappeared. */
+    private var watchesField = false
+
+    /** Starting to watch also checks once: the field may have left just before. */
+    private fun watchField(watch: Boolean) {
+        if (watch == watchesField) return
+        watchesField = watch
+        askEvents(wantedEvents(prefs().overlayKeyboardOnly(), Build.VERSION.SDK_INT >= 33, followsApp, watch))
+        if (watch) requestFieldCheck()
+    }
+
+    private val fieldLookup = CoalescedRequest()
+    private val fieldCheck = Runnable { checkField() }
+
+    /** Not put off by further events, or a screen that keeps changing would never be checked. */
+    private fun requestFieldCheck() {
+        if (!handler.hasCallbacks(fieldCheck)) handler.postDelayed(fieldCheck, FIELD_CHECK_MS)
+    }
+
+    /** Looks for the field on the insert thread, since that waits for the app in front. */
+    private fun checkField() {
+        if (destroyed || !typing.hasTextField() || !prefs().overlayKeyboardOnly()) return
+        // Before 13 each evaluation asks for the focused field anyway.
+        if (!typing.hooksActive) return requestEvaluate()
+        if (!fieldLookup.request()) return
+        val id = typing.inputId
+        inserter.lookupFieldPresence(typing.inputSnapshot().first, onStart = fieldLookup::begin) { present ->
+            if (present != null) handler.post {
+                if (destroyed) return@post
+                if (typing.onFieldLookup(id, present)) requestFieldCheck()
+                requestEvaluate()
+            }
+        }
     }
 
     /** Budgie gives no spoken or haptic feedback that Android could interrupt. */
@@ -630,6 +675,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         val show = shouldShowButton(
             onlyWhileTyping = onlyWhileTyping, busy = busy, locked = locked, typing = typingNow, allowedInApp = allowed,
         )
+        // With the keyboard open, its closing is the event to wait for.
+        watchField(show && !busy && onlyWhileTyping && typing.mayVanish() && !typing.imeVisible)
         if (show) {
             handler.removeCallbacks(hideAfterGrace)
         } else if (overlay.isShown && !graceOver) {
@@ -647,7 +694,8 @@ class WhisperAccessibilityService : AccessibilityService() {
      */
     private fun isTyping(startLookup: Boolean = true): Boolean {
         if (!typing.hooksActive && startLookup) requestLegacyFocus()
-        if (typing.needsImeVisibility() && imeDirty) {
+        // Also asked for a text field: it is watched only while the keyboard is closed.
+        if ((typing.needsImeVisibility() || typing.hasTextField()) && imeDirty) {
             imeDirty = false
             typing.imeVisible = queryImeVisible()
         }

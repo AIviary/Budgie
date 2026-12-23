@@ -2,6 +2,7 @@ package io.github.oorgalorg.budgie
 
 import android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED
 import android.view.accessibility.AccessibilityEvent.TYPE_WINDOWS_CHANGED
+import android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
 import android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
 import android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_ACTIVE
 import android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_ADDED
@@ -97,6 +98,12 @@ class AppFilterTest {
         val legacy = TYPE_WINDOWS_CHANGED or TYPE_WINDOW_STATE_CHANGED or TYPE_VIEW_FOCUSED
         assertEquals(legacy, wantedEvents(onlyWhileTyping = true, hasHooks = false, followsApp = false))
         assertEquals(legacy, wantedEvents(onlyWhileTyping = true, hasHooks = false, followsApp = true))
+        // Content changes come often: only while a field that can disappear unnoticed is watched.
+        assertEquals(
+            TYPE_WINDOWS_CHANGED or TYPE_WINDOW_CONTENT_CHANGED,
+            wantedEvents(onlyWhileTyping = true, hasHooks = true, followsApp = false, watchesField = true),
+        )
+        assertEquals(0, wantedEvents(onlyWhileTyping = false, hasHooks = true, followsApp = false, watchesField = true))
         val apps = TYPE_WINDOWS_CHANGED or TYPE_WINDOW_STATE_CHANGED
         assertEquals(apps, wantedEvents(onlyWhileTyping = false, hasHooks = true, followsApp = true))
         assertEquals(apps, wantedEvents(onlyWhileTyping = false, hasHooks = false, followsApp = true))

@@ -12,6 +12,9 @@ This is a beta of 1.13.1. It adds these changes to 1.13.1-beta.1.
 - Filler removal also covers "hmm", "huh", "like" and "you know" where they mean nothing.
 - The Light rewrite level no longer contradicts the Simple switches.
 
+### Fixed
+- The button now goes away when the text field does. In Telegram, Discord and other apps that switch from a chat to the chat list inside one window, it stayed on screen ([#78](https://github.com/AIviary/Budgie/issues/78)).
+
 ## 1.13.1-beta.1 – 2026-12-22
 
 This is a beta of 1.13.1.
@@ -43,6 +46,9 @@ This is a beta of 1.13.1.
 - The button also shows in Budgie's own text fields, so you can dictate a cleanup prompt or a vocabulary word. It stays hidden over the API key fields.
 - The accessibility explanation mentions that Budgie looks at which app is in front if you pick apps for the button.
 - The built-in Simple prompt now treats the transcript as text to clean, never as a request, and returns only the cleaned text with no quotes or labels. Anyone with Simple selected gets the composed text at once. A prompt saved with "Copy to your prompts" stays as it is.
+
+### Fixed
+- The button now goes away when the text field does. In Telegram, Discord and other apps that switch from a chat to the chat list inside one window, it stayed on screen ([#78](https://github.com/AIviary/Budgie/issues/78)).
 
 ## 1.13.0 – 2026-12-22
 

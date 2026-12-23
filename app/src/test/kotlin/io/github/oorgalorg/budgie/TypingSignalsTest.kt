@@ -114,6 +114,70 @@ class TypingSignalsTest {
         assertEquals("com.bank" to true, atCapture)
     }
 
+    /** Telegram, Discord: the chat list replaces the chat inside one window, and no input end comes. */
+    @Test fun `a field that was seen and then disappears stops counting after two misses`() {
+        val t = withHooks()
+        t.onStartInput("com.chat", plainText)
+        assertFalse(t.onFieldLookup(t.inputId, present = true))
+        assertTrue("one miss is checked again", t.onFieldLookup(t.inputId, present = false))
+        assertTrue(t.isTyping())
+        assertFalse(t.onFieldLookup(t.inputId, present = false))
+        assertFalse(t.isTyping())
+        assertFalse(t.mayVanish())
+        // The insert still knows which app had input.
+        assertEquals("com.chat" to false, t.inputSnapshot())
+    }
+
+    @Test fun `a field found again between two misses keeps counting`() {
+        val t = withHooks()
+        t.onStartInput("com.chat", plainText)
+        for (present in listOf(true, false, true, false)) t.onFieldLookup(t.inputId, present)
+        assertTrue(t.isTyping())
+    }
+
+    @Test fun `a field no lookup ever finds is not missed`() {
+        val t = withHooks()
+        t.onStartInput("com.game", plainText)
+        repeat(5) { assertFalse(t.onFieldLookup(t.inputId, present = false)) }
+        assertTrue(t.isTyping())
+    }
+
+    @Test fun `a field that comes back counts with the keyboard, and without it once found`() {
+        val t = withHooks()
+        t.onStartInput("com.chat", plainText)
+        for (present in listOf(true, false, false)) t.onFieldLookup(t.inputId, present)
+        assertTrue(t.needsImeVisibility())
+        t.imeVisible = true
+        assertTrue(t.isTyping())
+        t.onFieldLookup(t.inputId, present = true)
+        t.imeVisible = false
+        assertTrue(t.isTyping())
+    }
+
+    @Test fun `new input starts over, and a lookup made for the old one is ignored`() {
+        val t = withHooks()
+        t.onStartInput("com.chat", plainText)
+        val old = t.inputId
+        for (present in listOf(true, false)) t.onFieldLookup(old, present)
+        t.onStartInput("com.chat", plainText)
+        assertFalse(t.onFieldLookup(old, present = false))
+        assertTrue(t.isTyping())
+        t.onFinishInput()
+        assertFalse(t.onFieldLookup(t.inputId, present = true))
+        assertFalse(t.isTyping())
+    }
+
+    @Test fun `only a text field that isn't a password is looked for`() {
+        val t = withHooks()
+        assertFalse(t.mayVanish())
+        t.onStartInput("com.bank", textPassword)
+        assertFalse(t.hasTextField() || t.mayVanish())
+        t.onStartInput("com.termux", InputType.TYPE_NULL)
+        assertFalse(t.hasTextField() || t.mayVanish())
+        t.onStartInput("com.chat", plainText)
+        assertTrue(t.hasTextField() && t.mayVanish())
+    }
+
     /** needsImeVisibility must be true exactly when imeVisible can change isTyping. */
     @Test fun `keyboard visibility is asked exactly when it can change the answer`() {
         val inputs: List<Triple<String, Int, Boolean>?> = listOf(

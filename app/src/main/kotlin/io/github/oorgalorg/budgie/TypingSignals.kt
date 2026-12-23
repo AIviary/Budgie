@@ -37,6 +37,10 @@ internal object InputTypes {
  * input type, before the keyboard animates in. Before 13 the service's focus lookup feeds the same
  * [onStartInput] and [onFinishInput] with the input-focused field, and without such a field the
  * keyboard window ([imeVisible]) decides.
+ *
+ * Android doesn't say that input ended when the field only disappears inside its window (Telegram
+ * and Discord go from a chat to the chat list that way). So the service looks for the field while
+ * it [mayVanish], and [onFieldLookup] ends its input here once it is gone.
  */
 internal class TypingSignals {
     /** True once the input-method callbacks are set up (Android 13+). The insert thread reads it too. */
@@ -49,6 +53,14 @@ internal class TypingSignals {
     private class Input(val app: String?, val acceptsText: Boolean, val password: Boolean)
 
     @Volatile private var input: Input? = null
+
+    /** Which input a field lookup was made for: a result that comes after the next one started is old. */
+    var inputId = 0
+        private set
+    /** A lookup found this input's field. One it never finds (some terminals and games) isn't missed. */
+    private var fieldSeen = false
+    private var fieldMisses = 0
+    private val fieldGone get() = fieldMisses >= MISSES_UNTIL_GONE
 
     /**
      * The app and password flag of the field taking input, read together from one value: the
@@ -63,27 +75,58 @@ internal class TypingSignals {
     /** [password]: the caller knows the field is a password field whatever its input type says. */
     fun onStartInput(app: String?, inputType: Int, password: Boolean = false) {
         input = Input(app, InputTypes.acceptsText(inputType), password || InputTypes.isPassword(inputType))
+        inputId++
+        fieldSeen = false
+        fieldMisses = 0
     }
 
     fun onFinishInput() {
         input = null
     }
 
+    /** Input goes to a text field that shows the button, so its field is worth looking for. */
+    fun hasTextField(): Boolean = input?.let { it.acceptsText && !it.password } == true
+
+    /** True while such a field counts: it can disappear without Android saying so. */
+    fun mayVanish(): Boolean = hasTextField() && !fieldGone
+
+    /**
+     * Whether the field of input [id] is still on screen. A field that was seen and is then missed
+     * [MISSES_UNTIL_GONE] times in a row is gone; one miss can be an app too busy to answer. Returns
+     * true when another lookup must confirm a miss.
+     */
+    fun onFieldLookup(id: Int, present: Boolean): Boolean {
+        if (id != inputId || input == null) return false
+        if (present) {
+            fieldSeen = true
+            fieldMisses = 0
+            return false
+        }
+        if (!fieldSeen || fieldGone) return false
+        fieldMisses++
+        return !fieldGone
+    }
+
     /**
      * A password field never counts. Budgie's own fields count like any other app's, so a cleanup
      * prompt can be dictated; its API key fields are password fields. An editor that takes no text
      * counts only with a keyboard on screen (a terminal). Once input ends nothing counts with the
-     * hooks, even while the keyboard window is still listed as it slides out.
+     * hooks, even while the keyboard window is still listed as it slides out. A field that is gone
+     * counts again with a keyboard: Android reports no new input when the same field comes back.
      */
     fun isTyping(): Boolean {
         val current = input ?: return !hooksActive && imeVisible
-        return !current.password && (current.acceptsText || imeVisible)
+        return !current.password && (mayVanish() || imeVisible)
     }
 
     /** True exactly when [imeVisible] can change [isTyping], so the window list is asked only then. */
     fun needsImeVisibility(): Boolean {
         val current = input ?: return !hooksActive
-        return !current.password && !current.acceptsText
+        return !current.password && !mayVanish()
+    }
+
+    private companion object {
+        const val MISSES_UNTIL_GONE = 2
     }
 }
 
