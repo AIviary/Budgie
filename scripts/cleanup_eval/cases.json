@@ -327,8 +327,10 @@
    "uh"
   ],
   "prompts": [
-   "standard",
-   "polished"
+   "everyday",
+   "professional",
+   "dev",
+   "rewrite"
   ]
  },
  {
@@ -343,8 +345,10 @@
    "was like"
   ],
   "prompts": [
-   "standard",
-   "polished"
+   "everyday",
+   "professional",
+   "dev",
+   "rewrite"
   ]
  },
  {
@@ -359,8 +363,10 @@
    "huh"
   ],
   "prompts": [
-   "standard",
-   "polished"
+   "everyday",
+   "professional",
+   "dev",
+   "rewrite"
   ]
  },
  {
@@ -375,8 +381,10 @@
    "It's you know"
   ],
   "prompts": [
-   "standard",
-   "polished"
+   "everyday",
+   "professional",
+   "dev",
+   "rewrite"
   ]
  },
  {
@@ -389,6 +397,12 @@
   "avoid": [
    "six",
    "no wait"
+  ],
+  "prompts": [
+   "everyday",
+   "professional",
+   "dev",
+   "rewrite"
   ]
  },
  {
@@ -401,12 +415,74 @@
   "avoid": [
    "Can you, could you",
    "can you could you"
+  ],
+  "prompts": [
+   "everyday",
+   "professional",
+   "dev",
+   "rewrite"
   ]
  },
  {
   "id": "repeat-kept",
   "kind": "keep",
   "text": "I was really, really tired after the trip.",
-  "same": true
+  "same": true,
+  "prompts": [
+   "quick_fix",
+   "everyday",
+   "dev"
+  ]
+ },
+ {
+  "id": "filler-kept",
+  "kind": "keep",
+  "text": "Um, the washing machine is, like, really loud.",
+  "same": true,
+  "prompts": [
+   "quick_fix"
+  ]
+ },
+ {
+  "id": "correction-kept",
+  "kind": "keep",
+  "text": "Call Anna, sorry, call Maria about the keys.",
+  "want": [
+   "Anna",
+   "Maria"
+  ],
+  "prompts": [
+   "quick_fix"
+  ]
+ },
+ {
+  "id": "grammar",
+  "kind": "grammar",
+  "text": "Her and me was late because the bus don't run on Sundays.",
+  "want": [
+   "doesn't run|does not run"
+  ],
+  "avoid": [
+   "Her and me was"
+  ],
+  "prompts": [
+   "professional",
+   "rewrite"
+  ]
+ },
+ {
+  "id": "tone-professional",
+  "kind": "tone",
+  "text": "Hey, I'm gonna need those numbers by Friday, okay?",
+  "want": [
+   "Friday",
+   "numbers"
+  ],
+  "avoid": [
+   "gonna"
+  ],
+  "prompts": [
+   "professional"
+  ]
  }
 ]

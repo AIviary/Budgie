@@ -266,7 +266,7 @@ class PromptVocabularyFileTest {
             "The file has 1 vocabulary word and 1 saved prompt, with Notes selected.", PromptVocabularyFile.describe(base),
         )
         assertEquals(
-            "The file has 0 vocabulary words and 2 saved prompts, with Dev cleanup selected.",
+            "The file has 0 vocabulary words and 2 saved prompts, with the Dev style selected.",
             PromptVocabularyFile.describe(PromptVocabularyLists("# none", listOf(notes, mail), "dev")),
         )
     }

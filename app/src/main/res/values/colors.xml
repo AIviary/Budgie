@@ -4,4 +4,6 @@
     <color name="budgie_navy">#0F1E34</color>
     <color name="budgie_yellow">#FDC42C</color>
     <color name="budgie_cream">#FDF7E7</color>
+    <!-- The Perch, the menu of a hold: the navy, light enough to stand out on a dark app. -->
+    <color name="perch_menu">#1B3056</color>
 </resources>
