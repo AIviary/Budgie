@@ -1,0 +1,91 @@
+# Using Budgie
+
+This file holds dictate extras, the insert path, downloads, audio options, vocabulary, and export and sync. Install, setup, and the main dictate table stay in [README.md](../README.md). Cleanup and translation rules stay in [cleanup.md](cleanup.md). Advanced settings stay in [settings.md](settings.md).
+
+## Install extras
+
+Some Android versions show **Allow restricted settings** only after enabling the service fails once. The message is "App was denied access".
+
+Release APKs use Budgie's release key.
+
+Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off its accessibility service.
+
+## Dictate extras
+
+The menu you get by holding is the **hot bar**. It shows your **Style**, **Tone** and **Language**, then **As spoken** and **Settings**. Slide to one of the first three, then inward to its choices. The budgie hops from name to name. Your saved prompts are among the styles. Slide back and your pick stays. You can set the others too. Let go when it looks right.
+
+**Tone** is dimmed for Quick fix and saved prompts. Those have none. When cleanup is Never, Style says **Off** until you pick one.
+
+Only how far you slide counts. The thumb position does not change the pick. It also works in a corner. Rest your thumb at the top or bottom of the screen to scroll on. A label beside the button shows what you picked. Let go without moving to change nothing.
+
+**The hot bar remembers.** The style, tone and language you pick are used again the next time you hold the button in that app, until you pick something else there. If cleanup is Always, they also apply when you tap. **AI cleanup → Hot bar** sets this separately for style, tone and language: for each app, for all apps, or only for one dictation. A language can stay on everywhere while style and tone depend on the app. The same screen lists the apps with what they remember. Tap one to make it forget. **As spoken** always counts for one dictation. Before Android 13, with the button set to show always, Budgie watches which app is in front to know where you dictate.
+
+The button shows while a text field has focus. On Android 13 and later it still shows after you close the keyboard, if the field keeps focus. Portrait and landscape keep separate spots. Drag the button to either edge.
+
+The budgie on the button sings while you speak, nods while it transcribes, and flaps a wing during cleanup.
+
+A ring grows around the button while you hold it (0.8 s). A click, a double pulse, or a long buzz marks start, cleanup, and discard. A tick marks each step on the hot bar. These vibrations also work with touch vibration turned off in Android's settings. Power saving mode mutes them.
+
+TalkBack names the button action in each state and reads the hot bar. While the button is idle, TalkBack's actions menu also offers "Dictate and translate into …" for each language, "Dictate in a … tone" for each other tone, "Dictate as …" for each other cleanup style, and, when cleanup is Always, "Dictate without AI cleanup". The actions menu follows what the app remembers, and it offers "Dictate without translation" where a language is remembered.
+
+Add the **Budgie** Quick Settings tile to open settings from the notification shade.
+
+If a server does not answer in time, Budgie stops waiting and offers a retry.
+
+## Insert text
+
+Budgie puts text only into the field and the app where you started. It never writes into a password field. Text you started dictating in a password field is never typed elsewhere or copied.
+
+Insert order:
+
+1. On Android 13 and later, type through the field's input connection, like a keyboard.
+2. Else, write at a known cursor, then read the field back.
+3. Else, copy to the clipboard (marked sensitive) and paste, with the app's standard paste or an action labelled exactly "Paste".
+
+If you switch apps or fields while Budgie transcribes, the text goes to the clipboard.
+
+Some apps use custom text surfaces or block paste. Then paste the transcript yourself.
+
+**Termux:** the terminal is not a standard text field. Swipe the extra-keys row (`ESC`, `CTRL`, `ALT`, …) to Termux's native text input box and dictate there.
+
+## Downloads
+
+Local models use sherpa-onnx. Offline mode never falls back to the cloud.
+
+Tap a model to download it. Tap again to select it. Use the bin icon to delete it. **✕** cancels a download and throws away what it fetched.
+
+A download that is interrupted (lost connection, Android stopping it, a full phone) keeps what it fetched. The row shows what went wrong with "Tap to continue", or "Paused at N%" after Budgie restarts. A tap continues from there.
+
+If a damaged file is found, only that file is thrown away. The files already checked stay. The row then says "The download was damaged. Try again."
+
+Budgie keeps an unfinished download until 7 days have passed since the last attempt. Budgie checks that when it starts or its settings open. You can also delete the download from the row with the bin icon.
+
+Before a download starts, Budgie checks that the phone has room for it. Every file is checked against a pinned SHA-256.
+
+Parakeet detects the spoken language. Whisper and cloud transcription use **Your language** (default: detect).
+
+The English-only Whisper Base of earlier versions stays usable while installed. Budgie no longer offers it for download.
+
+## Audio options
+
+**Trim silence** (on by default) cuts pauses with Silero VAD. No speech means nothing is transcribed. Retry sends the untrimmed recording.
+
+**Clean up audio** (on by default) filters rumble at 80 Hz and evens the volume.
+
+**Transcribe while you speak** (on by default, local models) transcribes each pause while you keep talking. It needs silence trim.
+
+## Vocabulary
+
+**Vocabulary** on the main screen: each row is the spelling you want. You can add several heard spellings for that one word, for example `cloud code` and `clawed code` for `Claude Code`. **Edit as text** pastes a whole list.
+
+Replacements run as whole words in one pass, before and after cleanup. Cleanup also gets the spellings. A term whose capitals carry meaning (`iPhone`, `GPT4`) is also fixed when it is only spelled differently. A short all-capitals term such as `US` or `IT` is matched through heard spellings. Give it heard spellings such as `US = u s`.
+
+## Export, import and sync
+
+**Export, import and sync**, on the Vocabulary and the Style and tone screen, moves your words and saved prompts to another phone in one file, `budgie-prompts-vocabulary.json`. The file holds no API keys and no other settings.
+
+- **Import** asks whether to merge or replace. Merge keeps your lists and your selected prompt, and adds what is new. A prompt that differs is added as a second one. A word that both have keeps the heard spellings of both.
+- **Keep in sync** (off by default) works through a folder you pick, such as `Documents/Budgie`, that something else copies between your phones, for example Syncthing. An edit or a removal on one phone reaches the other. If both changed, the lists are merged. Sync runs only while Budgie's accessibility service is on.
+- If both phones write the file before Syncthing copied it, Syncthing keeps one version and saves the other as a conflict copy. Budgie ignores that copy. The phone that wrote it merges its own lists into the file.
+
+Full policy: [PRIVACY.md](../PRIVACY.md).
