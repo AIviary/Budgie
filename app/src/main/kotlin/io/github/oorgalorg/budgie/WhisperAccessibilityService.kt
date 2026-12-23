@@ -134,9 +134,9 @@ class WhisperAccessibilityService : AccessibilityService() {
     @Volatile
     private var translateTo: String? = null
 
-    /** The style picked on the Perch for this dictation and its retry; null uses the one in the settings. */
+    /** The style and tone picked on the Perch for this dictation and its retry; null uses those in the settings. */
     @Volatile
-    private var styleThisDictation: PerchStyle? = null
+    private var pickThisDictation: PerchPick? = null
 
     // Declared before the overlay, which shares it.
     private val haptics = Haptics(this) { prefs()[Prefs.HAPTICS] }
@@ -148,7 +148,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         override val translateTo: String? get() = this@WhisperAccessibilityService.translateTo
         override val cleanupMode: String get() = prefs().cleanupMode()
         override val pickLabel: String?
-            get() = Perch.label(styleThisDictation?.let { Perch.title(it) }, this@WhisperAccessibilityService.translateTo)
+            get() = Perch.label(pickThisDictation, this@WhisperAccessibilityService.translateTo)
         override val spokenActions: List<PerchPick> get() = Perch.actions(prefs())
         override fun onTap() = this@WhisperAccessibilityService.onTap()
         override fun onHold() = this@WhisperAccessibilityService.onHold()
@@ -458,7 +458,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         instance = null
         onRunningChanged?.invoke()
         translateTo = null
-        styleThisDictation = null
+        pickThisDictation = null
         cleanupThisDictation = false
         cancelIdleRelease()
         // Also drops the watchdog and the recording timers.
@@ -883,7 +883,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                 startHeldRecording()
                 val recording = dictation as? Dictation.Recording ?: return
                 val offered = Translation.offered(prefs())
-                val menu = Perch.menu(CleanupPrompts.options(prefs()), offered, prefs().cleanupMode())
+                val menu = Perch.menu(CleanupPrompts.options(prefs()), offered, prefs().cleanupMode(), CleanupPrompts.tone(prefs()))
                 if (!overlay.showPerch(menu)) return
                 // English may be picked without a provider: ask the model folders now, off the main thread.
                 if ("en" in offered && !prefs().postProcessingTarget().isConfigured) checkWhisper(recording.sessionId)
@@ -927,11 +927,11 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** For this dictation only: the saved mode and style stay as they are. */
+    /** For this dictation only: the saved mode, style and tone stay as they are. */
     @MainThread
     private fun applyPick(pick: PerchPick) {
         if (pick.style != null) {
-            styleThisDictation = pick.style
+            pickThisDictation = pick
             cleanupThisDictation = pick.style is PerchStyle.Cleanup
             overlay.render()
             if (cleanupThisDictation && !prefs().postProcessingTarget().isConfigured) {
@@ -1052,7 +1052,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (!dictation.recording) return false
         val sessionId = advanceSession()
         translateTo = null
-        styleThisDictation = null
+        pickThisDictation = null
         cleanupThisDictation = false
         enter(Dictation.Idle, sessionId)
         releaseRecorder()?.live?.cancelLive()
@@ -1072,7 +1072,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val kept = (dictation as? Dictation.Retry)?.payload ?: return
         val sessionId = advanceSession()
         translateTo = null
-        styleThisDictation = null
+        pickThisDictation = null
         cleanupThisDictation = false
         haptics.play(Haptic.DISCARD)
         enter(Dictation.Idle, sessionId) {
@@ -1132,7 +1132,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         captureSession = session
         cleanupThisDictation = cleanup
         translateTo = null
-        styleThisDictation = null
+        pickThisDictation = null
         captureTarget()
         val sessionId = advanceSession()
         enter(Dictation.Recording(sessionId), sessionId)
@@ -1794,7 +1794,10 @@ class WhisperAccessibilityService : AccessibilityService() {
      * the closing translate instruction.
      */
     private fun currentCleanupPrompt(words: Vocabulary = vocabulary()): String =
-        CleanupPrompts.requestPrompt(prefs(), words.promptHint(), (styleThisDictation as? PerchStyle.Cleanup)?.option?.text)
+        CleanupPrompts.requestPrompt(prefs(), words.promptHint(), pickedPrompt())
+
+    private fun pickedPrompt(): String? =
+        pickThisDictation?.let { pick -> (pick.style as? PerchStyle.Cleanup)?.option?.prompt(pick.tone) }
 
     /** Parsed once per change of the pref (the parse is cached by the raw text). */
     private fun vocabulary(): Vocabulary = Vocabulary.parse(prefs()[Prefs.VOCABULARY])

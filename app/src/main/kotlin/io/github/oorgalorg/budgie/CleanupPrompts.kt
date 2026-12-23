@@ -60,18 +60,27 @@ object CleanupPrompts {
         technical = prefs[Prefs.CLEANUP_TECHNICAL],
     )
 
+    /** The tone in use; it stays when the style changes. */
+    fun tone(prefs: SharedPreferences): Tone = Tone.of(prefs[Prefs.CLEANUP_TONE])
+
+    /** Uses [tone] with whatever style is selected. */
+    fun selectTone(prefs: SharedPreferences, tone: Tone) = prefs.edit { put(Prefs.CLEANUP_TONE, tone.stored) }
+
     /** The settings in use; for a saved prompt, which has none, those that apply once it isn't selected. */
     fun settings(prefs: SharedPreferences): CleanupSettings =
-        if (prefs[Prefs.SELECTED_CLEANUP_PROMPT] == DEV) CleanupStyle.DEV.settings else storedSettings(prefs)
+        if (prefs[Prefs.SELECTED_CLEANUP_PROMPT] == DEV) CleanupStyle.DEV.settings.copy(tone = tone(prefs)) else storedSettings(prefs)
 
-    /** The user's own settings, in use or remembered; null if there are none. */
+    /** The user's own settings, in use or remembered, with the tone in use; null if there are none. */
     fun customSettings(prefs: SharedPreferences): CleanupSettings? =
-        storedSettings(prefs).takeIf { it.style() == null } ?: CleanupSettings.parse(prefs[Prefs.CLEANUP_CUSTOM_STYLE])
+        storedSettings(prefs).takeIf { it.style() == null }
+            ?: CleanupSettings.parse(prefs[Prefs.CLEANUP_CUSTOM_STYLE])?.copy(tone = tone(prefs))
 
-    /** Uses [style]. Settings of the user's own that it replaces are remembered for [selectCustom]. */
+    /** Uses [style] in the tone in use. Settings of the user's own that it replaces are remembered for [selectCustom]. */
     fun selectStyle(prefs: SharedPreferences, style: CleanupStyle) {
         val own = storedSettings(prefs).takeIf { it.style() == null }
-        changeSettings(prefs, style.settings) { if (own != null) put(Prefs.CLEANUP_CUSTOM_STYLE, own.encode()) }
+        changeSettings(prefs, style.settings.copy(tone = tone(prefs))) {
+            if (own != null) put(Prefs.CLEANUP_CUSTOM_STYLE, own.encode())
+        }
     }
 
     fun selectCustom(prefs: SharedPreferences) {
@@ -80,7 +89,11 @@ object CleanupPrompts {
 
     /** Uses [settings], stored so that [DEV] is selected exactly when they are Dev's. */
     fun changeSettings(prefs: SharedPreferences, settings: CleanupSettings, alsoWrite: SharedPreferences.Editor.() -> Unit = {}) {
-        if (settings.style() == CleanupStyle.DEV) return select(prefs, DEV)
+        if (settings.style() == CleanupStyle.DEV) {
+            // The other settings stay as they were, so Custom can come back.
+            save(prefs, load(prefs).copy(selectedId = DEV)) { put(Prefs.CLEANUP_TONE, settings.tone.stored) }
+            return
+        }
         save(prefs, load(prefs).copy(selectedId = SIMPLE)) {
             put(Prefs.SIMPLE_REWRITE_LEVEL, settings.wording.stored)
             put(Prefs.CLEANUP_TONE, settings.tone.stored)
@@ -103,16 +116,27 @@ object CleanupPrompts {
             ?: settings(prefs).style()?.title ?: CUSTOM_TITLE
     }
 
+    /** True unless a saved prompt, which is sent as written, or Quick fix is selected. */
+    fun takesTone(prefs: SharedPreferences): Boolean {
+        val store = load(prefs)
+        return store.custom.none { it.id == store.selectedId } && settings(prefs).takesTone
+    }
+
+    /** [selectedName] and the tone, if the style takes one: "Everyday · Casual". */
+    fun selectedStyleAndTone(prefs: SharedPreferences): String =
+        selectedName(prefs) + if (takesTone(prefs)) " · ${tone(prefs).label}" else ""
+
     /** What the Perch offers: the presets, Custom if there is one, and the saved prompts, in the screen's order. */
     internal fun options(prefs: SharedPreferences): List<StyleOption> {
         val store = load(prefs)
         val builtin = store.custom.none { it.id == store.selectedId }
         val inUse = settings(prefs).style()
+        val tone = tone(prefs)
+        fun option(title: String, settings: CleanupSettings, selected: Boolean) =
+            StyleOption(title, CleanupComposer.compose(settings), selected, settings.takeIf { it.takesTone })
         return buildList {
-            for (style in CleanupStyle.entries) {
-                add(StyleOption(style.title, CleanupComposer.compose(style.settings), builtin && style == inUse))
-            }
-            customSettings(prefs)?.let { add(StyleOption(CUSTOM_TITLE, CleanupComposer.compose(it), builtin && inUse == null)) }
+            for (style in CleanupStyle.entries) add(option(style.title, style.settings.copy(tone = tone), builtin && style == inUse))
+            customSettings(prefs)?.let { add(option(CUSTOM_TITLE, it, builtin && inUse == null)) }
             store.custom.forEach { add(StyleOption(it.name, it.text, it.id == store.selectedId)) }
         }
     }
@@ -212,7 +236,7 @@ object CleanupPrompts {
         val settings = settings(prefs)
         cache?.let { if (it.selected == selected && it.custom == custom && it.settings == settings) return it.text }
         val store = load(prefs)
-        val text = if (store.selectedId == SIMPLE) CleanupComposer.compose(settings) else store.selectedText()
+        val text = if (store.selectedId == SIMPLE || store.selectedId == DEV) CleanupComposer.compose(settings) else store.selectedText()
         cache = Cached(selected, custom, settings, text)
         return text
     }

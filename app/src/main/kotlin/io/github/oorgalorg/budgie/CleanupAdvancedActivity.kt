@@ -30,17 +30,6 @@ class CleanupAdvancedActivity : SettingsScreen() {
                 "How far cleanup may go", Wording.entries.map { it to it.label },
                 current = { settings.wording }, onPick = { change(settings.copy(wording = it)) },
             ))
-            val tone = choiceRow(
-                "Tone", Tone.entries.map { it to it.label },
-                current = { settings.tone }, onPick = { change(settings.copy(tone = it)) },
-            )
-            addView(tone)
-            val noTone = note("A tone can be picked when cleanup may polish or rewrite.")
-            addView(noTone)
-            onRefresh {
-                tone.isVisible = settings.usesTone
-                noTone.isVisible = !settings.usesTone
-            }
 
             addView(sectionHeader("Speech"))
             addView(switch("Remove filler words", "Um, uh, hmm, huh, like, you know", { it.removeFillers }) { s, on -> s.copy(removeFillers = on) })

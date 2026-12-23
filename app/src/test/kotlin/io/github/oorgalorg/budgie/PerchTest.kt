@@ -10,49 +10,66 @@ import org.junit.Test
 internal class PerchTest {
 
     private fun options(vararg titles: String, selected: Int = 1) =
-        titles.mapIndexed { i, title -> StyleOption(title, "prompt $title", i == selected) }
+        titles.mapIndexed { i, title -> StyleOption(title, "prompt $title", i == selected, CleanupSettings().takeIf { title != "Quick fix" }) }
 
-    private val four = options("Quick fix", "Everyday", "Professional", "Dev")
+    private val four = options("Quick fix", "Everyday", "Polished", "Dev")
     private fun menu(
         options: List<StyleOption> = four, offered: List<String> = listOf("es", "fr"), mode: String = Prefs.CLEANUP_HOLD,
-    ) = Perch.menu(options, offered, mode)
+        tone: Tone = Tone.MINE,
+    ) = Perch.menu(options, offered, mode, tone)
 
     private fun navigator(menu: PerchMenu = menu()) = PerchNavigator(menu, stepPx = 24f, enterPx = 30f, exitPx = 24f)
-    private fun PerchNavigator.titleAt(menu: PerchMenu) = Perch.title(menu.styles[style])
+
+    /** A thumb that slides by rows and in and out of lists, wherever it is. */
+    private class Thumb(val nav: PerchNavigator) {
+        private var x = 0f
+        private var y = 0f
+        fun rows(by: Int) = apply { y += by * 24f; nav.move(x, y) }
+        fun into() = apply { x += 32f; nav.move(x, y) }
+        fun back() = apply { x -= 32f; nav.move(x, y) }
+    }
+    private fun PerchMenu.cleanup(row: Int) = PerchStyle.Cleanup(styles[row])
 
     // --- Rows ---
 
-    @Test fun `the styles come first, then As spoken and Settings`() {
+    @Test fun `the main list says what is set, and the others what can be`() {
+        val nav = navigator()
         assertEquals(
-            listOf("Quick fix", "Everyday", "Professional", "Dev", "As spoken", "Settings"),
-            menu().styles.map(Perch::title),
+            listOf("Style, Everyday", "Tone, My tone", "Language, Original", "As spoken", "Settings"),
+            PerchRow.entries.map { row -> listOfNotNull(row.title, nav.value(row)).joinToString(", ") },
         )
+        assertEquals("Style, Everyday", nav.description())
+        assertEquals(four, menu().styles)
         assertEquals(listOf("Original", "Spanish", "French", "Add more"), menu().languages.map(Perch::title))
         assertEquals(listOf("Original", "Add more"), menu(offered = emptyList()).languages.map(Perch::title))
     }
 
-    @Test fun `the budgie starts on the style in use, or on As spoken when cleanup is Never`() {
-        assertEquals(1, menu().start)
-        assertEquals(1, menu(mode = Prefs.CLEANUP_ALWAYS).start)
-        assertEquals(PerchStyle.AsSpoken, menu(mode = Prefs.CLEANUP_NEVER).let { it.styles[it.start] })
-        assertEquals(0, menu(options("A", "B", selected = -1)).start)
+    @Test fun `the budgie starts on Style, or on As spoken when cleanup is Never`() {
+        assertEquals(PerchRow.STYLE, navigator().mainRow)
+        assertEquals(PerchRow.STYLE, navigator(menu(mode = Prefs.CLEANUP_ALWAYS)).mainRow)
+        assertEquals(PerchRow.AS_SPOKEN, navigator(menu(mode = Prefs.CLEANUP_NEVER)).mainRow)
+        assertEquals(1, menu().style)
+        assertEquals(0, menu(options("A", "B", selected = -1)).style)
     }
 
     @Test fun `a row's color says where it leads`() {
-        val style = PerchStyle.Cleanup(four[0])
-        assertEquals(SignalColors.CLEANUP, Perch.color(style))
-        assertEquals(SignalColors.RECORDING, Perch.color(PerchStyle.AsSpoken))
-        assertEquals(SignalColors.RETRY, Perch.color(PerchStyle.Settings))
-        assertEquals(SignalColors.CLEANUP, Perch.color(PerchLanguage.Into("es"), style))
-        assertEquals(SignalColors.RECORDING, Perch.color(PerchLanguage.Into("es"), PerchStyle.AsSpoken))
-        assertEquals(SignalColors.RETRY, Perch.color(PerchLanguage.Add, style))
+        for (row in listOf(PerchRow.STYLE, PerchRow.TONE, PerchRow.LANGUAGE)) {
+            assertEquals(SignalColors.CLEANUP, Perch.color(row, styleOn = true))
+            assertEquals(SignalColors.RECORDING, Perch.color(row, styleOn = false))
+        }
+        assertEquals(SignalColors.RECORDING, Perch.color(PerchRow.AS_SPOKEN, styleOn = true))
+        assertEquals(SignalColors.RETRY, Perch.color(PerchRow.SETTINGS, styleOn = true))
+        assertEquals(SignalColors.CLEANUP, Perch.color(PerchLanguage.Into("es")))
+        assertEquals(SignalColors.RETRY, Perch.color(PerchLanguage.Add))
     }
 
     @Test fun `the label names only what was picked`() {
         assertNull(Perch.label(null, null))
-        assertEquals("Professional", Perch.label("Professional", null))
+        val polished = PerchStyle.Cleanup(four[2])
+        assertEquals("Polished", Perch.label(PerchPick(polished), null))
         assertEquals("Spanish", Perch.label(null, "es"))
-        assertEquals("Professional · Spanish", Perch.label("Professional", "es"))
+        assertEquals("Polished · Formal · Spanish", Perch.label(PerchPick(polished, tone = Tone.FORMAL), "es"))
+        assertEquals("As spoken", Perch.label(PerchPick(PerchStyle.AsSpoken), null))
     }
 
     // --- The styles offered ---
@@ -64,7 +81,7 @@ internal class PerchTest {
         assertEquals("Everyday", plain.single { it.selected }.title)
 
         val custom = CleanupPrompts.options(FakePrefs(Prefs.SIMPLE_FORMAT_LISTS to false, Prefs.CUSTOM_CLEANUP_PROMPTS to saved))
-        assertEquals(listOf("Quick fix", "Everyday", "Professional", "Dev", "Custom", "My emails"), custom.map { it.title })
+        assertEquals(listOf("Quick fix", "Everyday", "Polished", "Dev", "Custom", "My emails"), custom.map { it.title })
         assertEquals("Custom", custom.single { it.selected }.title)
 
         val own = CleanupPrompts.options(FakePrefs(Prefs.SELECTED_CLEANUP_PROMPT to "a", Prefs.CUSTOM_CLEANUP_PROMPTS to saved))
@@ -80,6 +97,17 @@ internal class PerchTest {
             val prefs = FakePrefs()
             CleanupPrompts.selectStyle(prefs, style)
             assertEquals(CleanupPrompts.selectedText(prefs), CleanupPrompts.options(prefs).single { it.title == style.title }.text)
+        }
+    }
+
+    @Test fun `an option gives its prompt in any tone, except Quick fix and a saved prompt`() {
+        val saved = """[{"id":"a","name":"My emails","text":"Write an email"}]"""
+        val prefs = FakePrefs(Prefs.CLEANUP_TONE to "casual", Prefs.CUSTOM_CLEANUP_PROMPTS to saved, Prefs.SIMPLE_FORMAT_LISTS to false)
+        for (option in CleanupPrompts.options(prefs)) {
+            val prompts = Tone.entries.map { option.prompt(it) }.toSet()
+            assertEquals(option.title, if (option.title in listOf("Quick fix", "My emails")) 1 else 4, prompts.size)
+            assertEquals(option.text, option.prompt(null))
+            assertEquals(option.text, option.prompt(Tone.CASUAL))
         }
     }
 
@@ -100,78 +128,136 @@ internal class PerchTest {
     }
 
     @Test fun `each step of the thumb is one row, both ways`() {
-        val menu = menu()
-        val nav = navigator(menu)
+        val nav = navigator()
         assertTrue(nav.move(0f, 24f))
-        assertEquals("Professional", nav.titleAt(menu))
+        assertEquals(PerchRow.TONE, nav.mainRow)
         assertFalse(nav.move(0f, 30f))
         assertTrue(nav.move(0f, 48f))
-        assertEquals("Dev", nav.titleAt(menu))
-        assertTrue(nav.move(0f, -24f))
-        assertEquals("Quick fix", nav.titleAt(menu))
-        nav.move(0f, 0f)
-        assertEquals("back on the style in use", PerchPick(null), nav.pick())
+        assertEquals(PerchRow.LANGUAGE, nav.mainRow)
+        assertTrue(nav.move(0f, 0f))
+        assertEquals(PerchRow.STYLE, nav.mainRow)
+        assertEquals("rows alone pick nothing", PerchPick(null), nav.pick())
     }
 
     @Test fun `a thumb between two rows doesn't flicker`() {
         val nav = navigator()
         nav.move(0f, 15f)
-        val at = nav.style
+        val at = nav.mainRow
         for (y in listOf(11f, 14f, 10f, 13f)) assertFalse(nav.move(0f, y))
-        assertEquals(at, nav.style)
+        assertEquals(at, nav.mainRow)
     }
 
     @Test fun `past the end of a list the way back starts at once`() {
         val nav = navigator()
         nav.move(0f, 24f * 30)
-        assertEquals(5, nav.style)
+        assertEquals(PerchRow.SETTINGS, nav.mainRow)
         nav.move(0f, 24f * 40)
         assertTrue(nav.move(0f, 24f * 39))
-        assertEquals(4, nav.style)
+        assertEquals(PerchRow.AS_SPOKEN, nav.mainRow)
     }
 
-    @Test fun `sliding inwards opens the languages, and back closes them`() {
+    @Test fun `a style is one slide inwards and one along`() {
         val menu = menu()
-        val nav = navigator(menu)
-        nav.move(0f, 24f)
-        assertTrue(nav.move(32f, 26f))
-        assertTrue(nav.inLanguages)
-        assertEquals(PerchPick(menu.styles[2], PerchLanguage.Original), nav.pick())
-        assertTrue(nav.move(34f, 50f))
-        assertEquals(PerchPick(menu.styles[2], PerchLanguage.Into("es")), nav.pick())
-        assertTrue(nav.move(5f, 50f))
-        assertFalse(nav.inLanguages)
-        assertEquals("the language goes, the style stays", PerchPick(menu.styles[2]), nav.pick())
+        val thumb = Thumb(navigator(menu)).into()
+        assertEquals(PerchList.STYLES, thumb.nav.list)
+        assertEquals("the style in use", PerchPick(null), thumb.nav.pick())
+        thumb.rows(1)
+        assertEquals("Polished", thumb.nav.description())
+        assertEquals(PerchPick(menu.cleanup(2)), thumb.nav.pick())
+        thumb.back()
+        assertEquals("Style, Polished", thumb.nav.description())
+        assertEquals("it stays picked", PerchPick(menu.cleanup(2)), thumb.nav.pick())
+        thumb.into().rows(-1)
+        assertEquals("and can be taken back", PerchPick(null), thumb.nav.pick())
     }
 
-    @Test fun `a slanting slide along the styles stays in the styles`() {
-        val menu = menu(options(*Array(20) { "Style $it" }))
-        for (slant in listOf(0.3f, 0.6f, 1f)) {
-            val nav = navigator(menu)
-            for (y in 1..300) nav.move(y * slant, y.toFloat())
-            assertFalse("slant $slant", nav.inLanguages)
-            assertTrue(nav.style > 10)
+    @Test fun `a tone alone goes with the style in use`() {
+        val menu = menu(tone = Tone.PROFESSIONAL)
+        val thumb = Thumb(navigator(menu)).rows(1).into()
+        assertEquals(PerchList.TONES, thumb.nav.list)
+        assertEquals("opens at the one in use", "Professional", thumb.nav.description())
+        assertEquals(PerchPick(null), thumb.nav.pick())
+        thumb.rows(1).back()
+        assertEquals(PerchPick(menu.cleanup(1), tone = Tone.FORMAL), thumb.nav.pick())
+    }
+
+    @Test fun `style, tone and language add up`() {
+        val menu = menu()
+        val thumb = Thumb(navigator(menu)).into().rows(1).back().rows(1).into().rows(2).back().rows(1).into().rows(1)
+        val all = PerchPick(menu.cleanup(2), PerchLanguage.Into("es"), Tone.PROFESSIONAL)
+        assertEquals(all, thumb.nav.pick())
+        thumb.back()
+        assertEquals("Language, Spanish", thumb.nav.description())
+        assertEquals(all, thumb.nav.pick())
+        thumb.rows(1)
+        assertEquals("As spoken keeps the language", PerchPick(PerchStyle.AsSpoken, PerchLanguage.Into("es")), thumb.nav.pick())
+        thumb.rows(1)
+        assertEquals(PerchPick(PerchStyle.Settings), thumb.nav.pick())
+    }
+
+    @Test fun `Quick fix and a saved prompt have no tone, and a tone picked before comes back with another style`() {
+        val menu = menu(four + StyleOption("My emails", "Write an email", false))
+        for (row in listOf(0, 4)) {
+            val thumb = Thumb(navigator(menu)).rows(1).into().rows(1).back().rows(-1).into().rows(row - 1).back()
+            assertEquals("None", thumb.nav.value(PerchRow.TONE))
+            assertEquals(PerchPick(menu.cleanup(row)), thumb.nav.pick())
+            assertNull(thumb.nav.opens(PerchRow.TONE))
+            thumb.rows(1).into()
+            assertEquals(PerchList.MAIN, thumb.nav.list)
+            thumb.back().rows(-1).into().rows(3 - row)
+            assertEquals(PerchPick(menu.cleanup(3), tone = Tone.CASUAL), thumb.nav.pick())
         }
     }
 
-    @Test fun `Settings has no languages`() {
-        val nav = navigator()
-        nav.move(0f, 24f * 10)
-        assertFalse(nav.opensLanguages)
-        assertFalse(nav.move(200f, 24f * 10))
-        assertFalse(nav.inLanguages)
+    @Test fun `in Never cleanup stays off until a style is picked, also the one in use`() {
+        val menu = menu(mode = Prefs.CLEANUP_NEVER)
+        val thumb = Thumb(navigator(menu))
+        assertEquals("Off", thumb.nav.value(PerchRow.STYLE))
+        assertNull(thumb.nav.opens(PerchRow.TONE))
+        thumb.rows(-1).into().rows(1).back()
+        assertEquals(PerchPick(null, PerchLanguage.Into("es")), thumb.nav.pick())
+        thumb.into().rows(-1).back().rows(-2)
+        assertEquals(PerchPick(null), thumb.nav.pick())
+        thumb.into().back()
+        assertEquals("Style, Everyday", thumb.nav.description())
+        assertEquals(PerchPick(menu.cleanup(1)), thumb.nav.pick())
+        thumb.rows(1).into().rows(1).back()
+        assertEquals(PerchPick(menu.cleanup(1), tone = Tone.CASUAL), thumb.nav.pick())
+        thumb.rows(2)
+        assertEquals("As spoken takes it back", PerchPick(null), thumb.nav.pick())
     }
 
-    @Test fun `a resting thumb scrolls on to the end and can turn back`() {
+    @Test fun `Add more is not kept when its list closes`() {
+        val thumb = Thumb(navigator()).rows(2).into().rows(20)
+        assertEquals(PerchLanguage.Add, thumb.nav.pick().language)
+        thumb.back()
+        assertEquals(PerchPick(null), thumb.nav.pick())
+    }
+
+    @Test fun `As spoken and Settings open nothing`() {
+        for (row in listOf(3, 4)) assertEquals(PerchList.MAIN, Thumb(navigator()).rows(row).into().nav.list)
+    }
+
+    @Test fun `a slanting slide along the main list stays in it`() {
+        for (slant in listOf(0.3f, 0.6f, 1f)) {
+            val nav = navigator()
+            for (y in 1..96) nav.move(y * slant, y.toFloat())
+            assertEquals("slant $slant", PerchList.MAIN, nav.list)
+            assertEquals(PerchRow.SETTINGS, nav.mainRow)
+        }
+    }
+
+    @Test fun `a resting thumb scrolls a long list to the end and can turn back`() {
         val menu = menu(options(*Array(12) { "Style $it" }))
         val nav = navigator(menu)
-        nav.move(0f, 16f)
+        nav.move(32f, 0f)
+        nav.move(32f, 16f)
         var steps = 0
         while (nav.nudge(1, 16f)) steps++
-        assertEquals(menu.styles.lastIndex, nav.style)
-        assertEquals(11, steps)
-        assertTrue(nav.move(0f, 0f))
-        assertEquals(menu.styles.lastIndex - 1, nav.style)
+        assertEquals(11, nav.row(PerchList.STYLES))
+        assertEquals(9, steps)
+        assertTrue(nav.move(32f, 0f))
+        assertEquals(10, nav.row(PerchList.STYLES))
     }
 
     // --- Place ---
@@ -188,7 +274,7 @@ internal class PerchTest {
         }
     }
 
-    @Test fun `both lists fit on the screen beside the button, wherever it is`() {
+    @Test fun `the lists fit on the screen beside the button, wherever it is`() {
         val long = menu(options(*Array(9) { "Style $it" }, selected = 7), listOf("es", "fr", "de", "it", "pl", "ja"))
         for ((width, height) in listOf(320 to 640, 360 to 760, 412 to 915, 760 to 320)) {
             val safe = Box(10, 24, 10 + width, 24 + height)
@@ -197,42 +283,48 @@ internal class PerchTest {
                 val centreX = ((if (rightEdge) safe.right - 36 else safe.left + 36) * density).toInt()
                 for (y in listOf(safe.top + 36, safe.top + height / 2, safe.bottom - 36)) {
                     val at = Perch.layout(menu, 180f * density, 150f * density, centreX, (y * density).toInt(), screen, rightEdge, density)
-                    for (box in listOf(at.styles, at.languages)) {
+                    for (box in at.boxes.values) {
                         assertTrue("$width×$height $rightEdge $y $box", box.left >= screen.left && box.right <= screen.right)
                         assertTrue("$width×$height $rightEdge $y $box", box.top >= screen.top && box.bottom <= screen.bottom)
                         assertTrue("wide enough: $box", box.width >= 80 * density)
                     }
-                    // Clear of the thumb, and the languages beyond the styles.
-                    if (rightEdge) assertTrue(at.styles.right <= centreX - 59 * density && at.languages.right < at.styles.left)
-                    else assertTrue(at.styles.left >= centreX + 59 * density && at.languages.left > at.styles.right)
+                    // Clear of the thumb, and the other lists beyond the main one.
+                    val main = at.boxes.getValue(PerchList.MAIN)
+                    for (list in PerchList.entries - PerchList.MAIN) {
+                        val beside = at.boxes.getValue(list)
+                        if (rightEdge) assertTrue(main.right <= centreX - 59 * density && beside.right < main.left)
+                        else assertTrue(main.left >= centreX + 59 * density && beside.left > main.right)
+                    }
                 }
             }
         }
     }
 
-    @Test fun `the languages keep their width while the styles give way`() {
-        val at = Perch.layout(menu(), 180f, 100f, 324, 380, Box(0, 0, 360, 760), rightEdge = true, density = 1f)
-        assertEquals(100, at.languages.width)
-        assertEquals(152, at.styles.width)
+    @Test fun `on a narrow screen the main list keeps its smallest width and the other gets the rest`() {
+        val at = Perch.layout(menu(), 170f, 170f, 324, 380, Box(0, 0, 360, 760), rightEdge = true, density = 1f)
+        for ((list, box) in at.boxes) assertEquals(if (list == PerchList.MAIN) 120 else 132, box.width)
     }
 
-    @Test fun `the style in use opens level with the button`() {
-        val at = Perch.layout(menu(), 140f, 100f, 324, 380, Box(0, 0, 360, 760), rightEdge = true, density = 1f)
-        assertEquals(380f, at.styles.top + Perch.PADDING_DP + 1.5f * Perch.ROW_DP, 1f)
-        assertEquals(5, at.styleRows)
-        assertEquals(4, at.languageRows)
+    @Test fun `the row the budgie starts on opens level with the button`() {
+        for ((mode, row) in listOf(Prefs.CLEANUP_HOLD to 0, Prefs.CLEANUP_NEVER to 3)) {
+            val at = Perch.layout(menu(mode = mode), 140f, 100f, 324, 380, Box(0, 0, 360, 760), rightEdge = true, density = 1f)
+            assertEquals(380f, at.boxes.getValue(PerchList.MAIN).top + Perch.PADDING_DP + (row + 0.5f) * PerchList.MAIN.rowDp, 1f)
+            assertEquals(mapOf(PerchList.MAIN to 5, PerchList.STYLES to 4, PerchList.TONES to 4, PerchList.LANGUAGES to 4), at.rows)
+        }
     }
 
     // --- TalkBack ---
 
-    @Test fun `TalkBack gets the languages, As spoken in Always, and the other styles`() {
-        fun labels(mode: String, offered: List<String> = listOf("de", "pl")) = Perch.actions(four, offered, mode).map(Perch::actionLabel)
+    @Test fun `TalkBack gets the languages, As spoken in Always, the other tones and the other styles`() {
+        fun labels(mode: String, offered: List<String> = listOf("de", "pl")) = Perch.actions(four, offered, mode, Tone.MINE).map(Perch::actionLabel)
         val languages = listOf("Dictate and translate into German", "Dictate and translate into Polish")
-        val others = listOf("Dictate as Quick fix", "Dictate as Professional", "Dictate as Dev")
-        assertEquals(languages + others, labels(Prefs.CLEANUP_HOLD))
-        assertEquals(languages + "Dictate without AI cleanup" + others, labels(Prefs.CLEANUP_ALWAYS))
-        assertEquals(listOf("Dictate as Quick fix", "Dictate as Everyday") + others.drop(1), labels(Prefs.CLEANUP_NEVER, emptyList()))
-        assertEquals(Perch.MAX_ACTIONS, Perch.actions(options(*Array(30) { "S$it" }), listOf("de"), Prefs.CLEANUP_HOLD).size)
+        val tones = listOf("Dictate in a casual tone", "Dictate in a professional tone", "Dictate in a formal tone")
+        val others = listOf("Dictate as Quick fix", "Dictate as Polished", "Dictate as Dev")
+        assertEquals(languages + tones + others, labels(Prefs.CLEANUP_HOLD))
+        assertEquals(languages + "Dictate without AI cleanup" + tones + others, labels(Prefs.CLEANUP_ALWAYS))
+        assertEquals(tones + "Dictate as Quick fix" + "Dictate as Everyday" + others.drop(1), labels(Prefs.CLEANUP_NEVER, emptyList()))
+        assertEquals(Perch.MAX_ACTIONS, Perch.actions(options(*Array(30) { "S$it" }), listOf("de"), Prefs.CLEANUP_HOLD, Tone.MINE).size)
+        assertEquals("Dictate in my own tone", Perch.actionLabel(Perch.actions(four, emptyList(), Prefs.CLEANUP_HOLD, Tone.CASUAL).first()))
     }
 
     @Test fun `TalkBack gets no styles without a provider`() {
