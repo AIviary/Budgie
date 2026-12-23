@@ -15,6 +15,7 @@ import android.text.TextUtils
 import android.view.View
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -61,14 +62,19 @@ internal class PerchView(context: Context) : View(context) {
     private val clearPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
 
     /**
-     * One list: its place in this view, its rows, which of them [open] another list, and the
-     * moving highlight and scroll position, in rows.
+     * One list: its place in this view and its rows, with the moving highlight and scroll position,
+     * in rows. [captions] stand over the labels of the main list, [open] marks the rows that open
+     * another list, and [muted] those that can't be used now.
      */
-    private class Column(
-        val title: String, val box: RectF, val rows: Int, val labels: Array<String>, val colors: IntArray,
-        val open: BooleanArray, var index: Int,
-    ) {
-        var first = Perch.scrolled(0, index, rows, labels.size)
+    private class Column(val list: PerchList, val box: RectF, val rows: Int, count: Int, var index: Int) {
+        val captions = arrayOfNulls<String>(count)
+        val labels = Array(count) { "" }
+        /** Of the text size, for a label that needs it to fit. */
+        val scales = FloatArray(count) { 1f }
+        val colors = IntArray(count) { SignalColors.CLEANUP }
+        val open = BooleanArray(count)
+        val muted = BooleanArray(count)
+        var first = Perch.scrolled(0, index, rows, count)
         var shownIndex = index.toFloat()
         var shownFirst = first.toFloat()
         val clip = Path()
@@ -76,15 +82,15 @@ internal class PerchView(context: Context) : View(context) {
 
     /** Empty while closed. */
     private var columns: Map<PerchList, Column> = emptyMap()
-    private var list = PerchList.STYLES
-    /** The list last opened beside the styles; still drawn while it slides away. */
+    private var list = PerchList.MAIN
+    /** The list last opened beside the main one; still drawn while it slides away. */
     private var beside: PerchList? = null
     private var inwards = -1f
-    /** 0: only the styles; 1: [beside] stands next to them. */
+    /** 0: only the main list; 1: [beside] stands next to it. */
     private var reveal = 0f
 
     /** The hop in progress: from which list and row, and since when. */
-    private var hopFrom = PerchList.STYLES
+    private var hopFrom = PerchList.MAIN
     private var hopFromIndex = 0
     private var hopStarted = 0L
     private var lastFrame = 0L
@@ -94,29 +100,27 @@ internal class PerchView(context: Context) : View(context) {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    /** The widths the styles and the list beside them would like, in pixels. */
+    /** The widths the main list and the one beside it would like, in pixels. */
     fun wantedWidths(menu: PerchMenu): Pair<Float, Float> {
         textPaint.typeface = bold
         fun widest(titles: List<String>) = titles.maxOf { textPaint.measureText(it) } + px(TEXT_START_DP + BIRD_ROOM_DP)
-        return widest(menu.styles.map(Perch::title)).coerceIn(px(120f), px(180f)) to
-            widest(menu.languages.map(Perch::title) + Tone.entries.map { it.label }).coerceIn(px(96f), px(150f))
+        // The main list shows the picks of all the others.
+        val choices = widest(menu.styles.map { it.title } + Tone.entries.map { it.label } + menu.languages.map(Perch::title))
+        return choices.coerceIn(px(Perch.MAIN_MIN_DP), px(170f)) to choices.coerceIn(px(96f), px(170f))
     }
 
-    fun open(menu: PerchMenu, layout: PerchLayout, rightEdge: Boolean) {
-        columns = mapOf(
-            PerchList.STYLES to column(
-                layout, PerchList.STYLES, menu.styles.map(Perch::title), menu.styles.map(Perch::color), menu.start,
-                menu.styles.map { menu.beside(it) != null },
-            ),
-            PerchList.TONES to column(
-                layout, PerchList.TONES, Tone.entries.map { it.label }, Tone.entries.map { SignalColors.CLEANUP }, menu.tone.ordinal,
-            ),
-            PerchList.LANGUAGES to column(
-                layout, PerchList.LANGUAGES, menu.languages.map(Perch::title), menu.languages.map(Perch::color), 0,
-            ),
-        )
+    fun open(menu: PerchMenu, layout: PerchLayout, navigator: PerchNavigator, rightEdge: Boolean) {
+        columns = PerchList.entries.associateWith { column(menu, layout, it, navigator.row(it)) }
+        for ((i, option) in menu.styles.withIndex()) columns.getValue(PerchList.STYLES).label(i, option.title)
+        for ((i, tone) in Tone.entries.withIndex()) columns.getValue(PerchList.TONES).label(i, tone.label)
+        for ((i, language) in menu.languages.withIndex()) {
+            val column = columns.getValue(PerchList.LANGUAGES)
+            column.label(i, Perch.title(language))
+            column.colors[i] = Perch.color(language)
+        }
+        showPicks(navigator)
         inwards = if (rightEdge) -1f else 1f
-        list = PerchList.STYLES
+        list = PerchList.MAIN
         beside = null
         reveal = 0f
         hopStarted = 0L
@@ -124,39 +128,50 @@ internal class PerchView(context: Context) : View(context) {
         invalidate()
     }
 
-    private fun column(
-        layout: PerchLayout, list: PerchList, titles: List<String>, colors: List<Int>, index: Int,
-        open: List<Boolean> = titles.map { false },
-    ): Column {
+    private fun column(menu: PerchMenu, layout: PerchLayout, list: PerchList, index: Int): Column {
         val box = layout.boxes.getValue(list)
         val place = RectF(
             (box.left - layout.window.left).toFloat(), (box.top - layout.window.top).toFloat(),
             (box.right - layout.window.left).toFloat(), (box.bottom - layout.window.top).toFloat(),
         )
-        val labels = Array(titles.size) { fitted(titles[it], place) }
-        return Column(list.title, place, layout.rows.getValue(list), labels, colors.toIntArray(), open.toBooleanArray(), index).also {
+        return Column(list, place, layout.rows.getValue(list), menu.size(list), index).also {
             it.clip.addRoundRect(place, px(CORNER_DP), px(CORNER_DP), Path.Direction.CW)
         }
     }
 
-    private fun fitted(title: String, place: RectF): String {
+    /** A label a little too long is written smaller; one longer than that is cut. */
+    private fun Column.label(row: Int, title: String) {
         textPaint.typeface = bold
-        val room = (place.width() - px(TEXT_START_DP + BIRD_ROOM_DP)).coerceAtLeast(0f)
-        return TextUtils.ellipsize(title, textPaint, room, TextUtils.TruncateAt.END).toString()
+        val room = (box.width() - px(TEXT_START_DP + BIRD_ROOM_DP)).coerceAtLeast(0f)
+        val scale = (room / textPaint.measureText(title).coerceAtLeast(1f)).coerceIn(SMALLEST, 1f)
+        labels[row] = TextUtils.ellipsize(title, textPaint, room / scale + 0.5f, TextUtils.TruncateAt.END).toString()
+        scales[row] = scale
+    }
+
+    /** The main list says what is picked in the others. */
+    private fun showPicks(navigator: PerchNavigator) {
+        val main = columns.getValue(PerchList.MAIN)
+        for (row in PerchRow.entries) {
+            val i = row.ordinal
+            val value = navigator.value(row)
+            main.captions[i] = row.title.uppercase(Locale.ROOT).takeIf { value != null }
+            main.label(i, value ?: row.title)
+            main.colors[i] = Perch.color(row, navigator.styleOn)
+            main.open[i] = navigator.opens(row) != null
+            main.muted[i] = row.opens != null && !main.open[i]
+        }
     }
 
     /** Follows [navigator] after it moved: the highlight slides and the budgie hops. */
-    fun follow(navigator: PerchNavigator, menu: PerchMenu) {
-        val styles = columns[PerchList.STYLES] ?: return
+    fun follow(navigator: PerchNavigator) {
+        val main = columns[PerchList.MAIN] ?: return
         hopFrom = list
         hopFromIndex = columns.getValue(list).index
         hopStarted = SystemClock.uptimeMillis()
-        styles.moveTo(navigator.row(PerchList.STYLES))
-        // The Language row names the language, which stays picked.
-        val row = menu.styles.indexOf(PerchStyle.Language)
-        styles.labels[row] = fitted(Perch.title(PerchStyle.Language, navigator.language), styles.box)
+        main.moveTo(navigator.row(PerchList.MAIN))
+        showPicks(navigator)
         // Leaving keeps the row lit where it was while the list slides away.
-        if (navigator.list != PerchList.STYLES) {
+        if (navigator.list != PerchList.MAIN) {
             val column = columns.getValue(navigator.list)
             column.moveTo(navigator.row(navigator.list))
             if (list != navigator.list) {
@@ -182,20 +197,20 @@ internal class PerchView(context: Context) : View(context) {
     // --- Drawing ---
 
     override fun onDraw(canvas: Canvas) {
-        val styles = columns[PerchList.STYLES] ?: return
+        val main = columns[PerchList.MAIN] ?: return
         val second = beside?.let(columns::get)
         val now = SystemClock.uptimeMillis()
         val moving = advance(now)
 
         if (reveal > 0.01f && second != null) {
-            // From behind the styles, outwards.
+            // From behind the main list, outwards.
             val hidden = (1 - reveal) * px(50f) * -inwards
             val layer = canvas.saveLayerAlpha(null, (255 * (reveal * 1.3f).coerceAtMost(1f)).toInt())
             canvas.withTranslation(hidden, 0f) { drawColumn(this, second, dim = 0f) }
             canvas.restoreToCount(layer)
         }
-        drawColumn(canvas, styles, dim = reveal)
-        drawChevron(canvas, styles)
+        drawColumn(canvas, main, dim = reveal)
+        drawChevron(canvas, main)
         val hopping = drawBird(canvas, now)
         if (moving || hopping) postInvalidateOnAnimation()
     }
@@ -216,60 +231,72 @@ internal class PerchView(context: Context) : View(context) {
             column.shownIndex = near(column.shownIndex, column.index.toFloat())
             column.shownFirst = near(column.shownFirst, column.first.toFloat())
         }
-        reveal = near(reveal, if (list != PerchList.STYLES) 1f else 0f)
+        reveal = near(reveal, if (list != PerchList.MAIN) 1f else 0f)
         lastFrame = if (moving) now else 0L
         return moving
     }
 
-    private fun Column.rowsTop() = box.top + px(Perch.PADDING_DP + Perch.TITLE_DP)
-    private fun Column.rowTop(row: Float) = rowsTop() + (row - shownFirst) * px(Perch.ROW_DP)
+    private fun Column.rowsTop() = box.top + px(list.headDp)
+    private fun Column.rowTop(row: Float) = rowsTop() + (row - shownFirst) * px(list.rowDp)
 
     /** [dim] 0..1: how far the rows that aren't picked step back. */
     private fun drawColumn(canvas: Canvas, column: Column, dim: Float) {
         val box = column.box
         canvas.drawRoundRect(box, px(CORNER_DP), px(CORNER_DP), panelPaint)
-        textPaint.typeface = bold
-        val size = textPaint.textSize
-        textPaint.textSize = px(TITLE_TEXT_DP)
-        textPaint.letterSpacing = 0.1f
-        textPaint.color = birdColor
-        textPaint.alpha = (255 * (1 - 0.4f * dim)).toInt()
-        canvas.drawText(column.title, box.left + px(TEXT_START_DP), column.rowsTop() - px(8f), textPaint)
-        textPaint.textSize = size
-        textPaint.letterSpacing = 0f
+        column.list.title?.let { drawSmall(canvas, it, TITLE_TEXT_DP, box, column.rowsTop() - px(8f), birdColor, 1 - 0.4f * dim) }
         canvas.withClip(column.clip) {
             // Rows scroll away under the title, not over it.
             clipRect(box.left, column.rowsTop(), box.right, box.bottom)
+            val height = px(column.list.rowDp)
             val top = column.rowTop(column.shownIndex)
             rowPaint.color = column.colors[column.index]
             rowPaint.alpha = (255 * (1 - 0.45f * dim)).toInt()
-            drawRoundRect(
-                box.left + px(6f), top + px(2f), box.right - px(6f), top + px(Perch.ROW_DP - 2f), px(14f), px(14f), rowPaint,
-            )
+            drawRoundRect(box.left + px(6f), top + px(2f), box.right - px(6f), top + height - px(2f), px(14f), px(14f), rowPaint)
             for (i in column.labels.indices) {
                 val rowTop = column.rowTop(i.toFloat())
-                if (rowTop > box.bottom || rowTop + px(Perch.ROW_DP) < box.top) continue
+                if (rowTop > box.bottom || rowTop + height < box.top) continue
                 val lit = (1 - abs(i - column.shownIndex)).coerceIn(0f, 1f)
                 val rest = 0.78f - 0.42f * dim
+                val alpha = (rest + (1 - rest) * lit) * if (column.muted[i]) 0.5f else 1f
+                val caption = column.captions[i]
+                if (caption != null) {
+                    drawSmall(this, caption, CAPTION_TEXT_DP, box, rowTop + px(17f), if (lit > 0.5f) textColor else birdColor, alpha)
+                }
                 textPaint.typeface = if (lit > 0.5f) bold else normal
                 textPaint.color = textColor
-                textPaint.alpha = (255 * (rest + (1 - rest) * lit)).toInt()
-                val baseline = rowTop + px(Perch.ROW_DP) / 2 - (textPaint.ascent() + textPaint.descent()) / 2
-                drawText(column.labels[i], box.left + px(TEXT_START_DP), baseline, textPaint)
+                textPaint.alpha = (255 * alpha).toInt()
+                val size = textPaint.textSize
+                textPaint.textSize = size * column.scales[i]
+                val middle = rowTop + height / 2 + if (caption != null) px(7.5f) else 0f
+                drawText(column.labels[i], box.left + px(TEXT_START_DP), middle - (textPaint.ascent() + textPaint.descent()) / 2, textPaint)
+                textPaint.textSize = size
                 // The lit row has the budgie there, and the larger arrow outside.
                 val arrow = if (column.open[i]) (rest - 0.2f) * (1 - lit) else 0f
-                if (arrow > 0f) drawArrow(this, box.right - px(16f), rowTop + px(Perch.ROW_DP) / 2, arrow)
+                if (arrow > 0f) drawArrow(this, box.right - px(16f), rowTop + height / 2, arrow)
             }
         }
         canvas.drawRoundRect(box, px(CORNER_DP), px(CORNER_DP), borderPaint)
     }
 
+    /** A title or a caption: small spaced capitals that don't follow the font size. */
+    private fun drawSmall(canvas: Canvas, text: String, sizeDp: Float, box: RectF, baseline: Float, color: Int, alpha: Float) {
+        val size = textPaint.textSize
+        textPaint.typeface = bold
+        textPaint.textSize = px(sizeDp)
+        textPaint.letterSpacing = 0.1f
+        textPaint.color = color
+        textPaint.alpha = (255 * alpha).toInt()
+        canvas.drawText(text, box.left + px(TEXT_START_DP), baseline, textPaint)
+        textPaint.textSize = size
+        textPaint.letterSpacing = 0f
+    }
+
     /** The arrow beside the picked row that says there is more on that side. */
-    private fun drawChevron(canvas: Canvas, styles: Column) {
+    private fun drawChevron(canvas: Canvas, main: Column) {
         val shown = (1 - reveal * 5).coerceIn(0f, 1f)
-        if (shown <= 0f || !styles.open[styles.index]) return
-        val x = (if (inwards < 0) styles.box.left else styles.box.right) + inwards * px(12f)
-        val y = styles.rowTop(styles.shownIndex) + px(Perch.ROW_DP) / 2
+        if (shown <= 0f || !main.open[main.index]) return
+        val x = (if (inwards < 0) main.box.left else main.box.right) + inwards * px(12f)
+        val y = main.rowTop(main.shownIndex) + px(PerchList.MAIN.rowDp) / 2
         rowPaint.color = menuColor
         rowPaint.alpha = (255 * shown).toInt()
         canvas.drawCircle(x, y, px(9f), rowPaint)
@@ -320,11 +347,13 @@ internal class PerchView(context: Context) : View(context) {
     private fun Column.birdX() = box.right - px(BIRD_ROOM_DP) / 2 - px(3f)
     /** Kept inside the list: a row the scroll hasn't brought in yet is still beyond its end. */
     private fun Column.birdY(row: Int): Float =
-        (rowTop(row.toFloat()) + px(Perch.ROW_DP) / 2).coerceIn(rowsTop() + px(Perch.ROW_DP) / 2, box.bottom - px(Perch.ROW_DP) / 2)
+        (rowTop(row.toFloat()) + px(list.rowDp) / 2).coerceIn(rowsTop() + px(list.rowDp) / 2, box.bottom - px(list.rowDp) / 2)
 
     private companion object {
         const val TEXT_DP = 14f
         const val TITLE_TEXT_DP = 11f
+        const val CAPTION_TEXT_DP = 9.5f
+        const val SMALLEST = 0.85f
         const val TEXT_START_DP = 14f
         const val BIRD_DP = 21f
         const val BIRD_ROOM_DP = 28f

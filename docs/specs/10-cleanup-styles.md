@@ -8,7 +8,7 @@ The rewrite level and the seven Simple switches are joined into one prompt, so t
 
 ## The model
 
-**Style and tone are two separate choices** (agreed 2026-12-23, after beta 1 had the tone inside the style and in Advanced, which confused): the style is how much changes, the tone is how it sounds. A new style keeps the tone.
+**Style and tone are two separate choices** (agreed 2026-12-23, after 2.0.0-beta.1 had the tone inside the style and in Advanced, which confused): the style is how much changes, the tone is how it sounds. A new style keeps the tone.
 
 A **style** is a preset, like the graphics presets of a game: it sets every option but the tone. **Advanced** shows those options with the values the style set. Changing one makes the style "Custom"; picking a style sets them all again, and Custom can be picked again too. Nobody has to open Advanced.
 
@@ -24,7 +24,7 @@ The levels below are what the styles are made of. In Advanced they are not one c
 - **Repairing misheard words is part of every level and has no switch.** It is the least cleanup does.
 - **Fillers** ("um", "hmm", "huh", "like" without a meaning) are their own category, not errors: Tidy and up remove them.
 - **Tones:** My tone (default: keeps the register the speaker used), Casual, Professional, Formal. They go with every style but Quick fix. Where the words are kept (Everyday, Dev), a tone replaces only the words that do not fit it.
-- **Built-in styles:** Quick fix (Fix), Everyday (Tidy), Polished (Polish; named Professional in beta 1), Dev (Tidy plus the technical rules), and As spoken (no AI cleanup). Saved prompts become styles.
+- **Built-in styles:** Quick fix (Fix), Everyday (Tidy), Polished (Polish; named Professional in 2.0.0-beta.1), Dev (Tidy plus the technical rules), and As spoken (no AI cleanup). Saved prompts become styles.
 - **Advanced:** wording, fillers, restarts, corrections, punctuation, question marks, spoken punctuation, lists, technical terms. Extra instructions apply to every style. There is one Custom, not one per style, and it is not named.
 
 ## The prompt
@@ -52,7 +52,7 @@ Code settles every setting first; only the rules that apply are written, so the 
 ## Choosing a style
 
 1. **By app, on from the start:** email gets Polished in the Professional tone, chat gets Everyday, a terminal gets Dev. A choice made by Budgie never goes past Polish. The button shows the active style while it records.
-2. **On the Perch (built):** a hold opens a scrolling list of all styles, and an inward slide the tones or the languages. See [11-perch.md](11-perch.md). It replaced a plan for 8 chips on the arc.
+2. **On the Perch (built):** a hold shows Style, Tone and Language, and an inward slide the choices of one. See [11-perch.md](11-perch.md). It replaced a plan for 8 chips on the arc.
 3. **By habit:** after the same pick three times in an app, Budgie asks once whether to always use it there.
 
 The provider learns the kind of app ("an email"), never its name. PRIVACY.md must say so when this is built.

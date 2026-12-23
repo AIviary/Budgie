@@ -15,13 +15,11 @@ internal data class StyleOption(val title: String, val text: String, val selecte
         if (tone == null || settings == null) text else CleanupComposer.compose(settings.copy(tone = tone))
 }
 
-/** One row of the Perch's first list. */
+/** What a pick does about cleanup. */
 internal sealed interface PerchStyle {
     data class Cleanup(val option: StyleOption) : PerchStyle
     /** This dictation without AI cleanup. */
     data object AsSpoken : PerchStyle
-    /** No style: the way to the languages. */
-    data object Language : PerchStyle
     /** Drop the recording and open the main screen. */
     data object Settings : PerchStyle
 }
@@ -39,19 +37,38 @@ internal data class PerchPick(
     val style: PerchStyle?, val language: PerchLanguage = PerchLanguage.Original, val tone: Tone? = null,
 )
 
-/** The Perch's lists: the styles, and one of the others beside them at a time. */
-internal enum class PerchList(val title: String) { STYLES("STYLE"), TONES("TONE"), LANGUAGES("LANGUAGE") }
+/** The Perch's lists: the main one beside the thumb, and one of the others beside it at a time. */
+internal enum class PerchList(val title: String?, val rowDp: Float) {
+    /** Its rows have two lines: what they set, and to what. */
+    MAIN(null, 46f), STYLES("STYLE", 36f), TONES("TONE", 36f), LANGUAGES("LANGUAGE", 36f);
 
-/** The Perch's rows; [start] is the style in use, where the budgie sits when it opens, and [tone] the tone in use. */
-internal data class PerchMenu(val styles: List<PerchStyle>, val start: Int, val languages: List<PerchLanguage>, val tone: Tone) {
-    /** The list that opens inwards from [style], or null. */
-    fun beside(style: PerchStyle): PerchList? = when (style) {
-        is PerchStyle.Cleanup -> PerchList.TONES.takeIf { style.option.settings != null }
-        PerchStyle.Language -> PerchList.LANGUAGES
-        PerchStyle.AsSpoken, PerchStyle.Settings -> null
-    }
+    /** Above the first row: padding and the title. */
+    val headDp: Float get() = Perch.PADDING_DP + if (title != null) Perch.TITLE_DP else 0f
+}
+
+/** The rows of the main list, and the list that opens inwards from each. */
+internal enum class PerchRow(val title: String, val opens: PerchList?) {
+    STYLE("Style", PerchList.STYLES),
+    TONE("Tone", PerchList.TONES),
+    LANGUAGE("Language", PerchList.LANGUAGES),
+    /** This dictation without AI cleanup. */
+    AS_SPOKEN("As spoken", null),
+    /** Drop the recording and open the main screen. */
+    SETTINGS("Settings", null),
+}
+
+/**
+ * What the Perch offers; [style] and [tone] are the ones in use. With [never] a hold records
+ * without cleanup, so no style is on until one is picked.
+ */
+internal data class PerchMenu(
+    val styles: List<StyleOption>, val style: Int, val languages: List<PerchLanguage>, val tone: Tone, val never: Boolean,
+) {
+    /** Where the budgie sits when the Perch opens: letting go there changes nothing. */
+    val start: PerchRow get() = if (never) PerchRow.AS_SPOKEN else PerchRow.STYLE
 
     fun size(list: PerchList): Int = when (list) {
+        PerchList.MAIN -> PerchRow.entries.size
         PerchList.STYLES -> styles.size
         PerchList.TONES -> Tone.entries.size
         PerchList.LANGUAGES -> languages.size
@@ -62,16 +79,14 @@ internal data class PerchMenu(val styles: List<PerchStyle>, val start: Int, val 
 internal data class PerchLayout(val window: Box, val boxes: Map<PerchList, Box>, val rows: Map<PerchList, Int>)
 
 /**
- * The menu of a hold: a list of styles beside the thumb and, further inwards, the tones or the languages
+ * The menu of a hold: Style, Tone and Language beside the thumb and, further inwards, the choices of one of them
  * (docs/specs/11-perch.md). Pure rules; [PerchNavigator] follows the thumb and [PerchView] draws.
  */
 internal object Perch {
-    const val ROW_DP = 36f
     /** Above the title and below the last row. */
     const val PADDING_DP = 8f
     /** The list's title, above its rows. */
     const val TITLE_DP = 22f
-    /** All of the presets, As spoken, Language and Settings. */
     const val MAX_ROWS = 7
     /** From the button's centre to the list: clear of the thumb. */
     const val OFFSET_DP = 60f
@@ -79,8 +94,8 @@ internal object Perch {
     const val EDGE_DP = 6f
     /** Around the lists, inside the window: shadows, the open animation and the budgie's hop. */
     const val MARGIN_DP = 20f
-    /** The styles keep this much width when a wide second list needs room. */
-    const val STYLE_MIN_DP = 108f
+    /** The main list keeps this much width when a wide second list needs room. */
+    const val MAIN_MIN_DP = 120f
 
     /** How far the thumb slides for one row; less than a row's height, so a list is a short slide. */
     const val STEP_DP = 24f
@@ -97,18 +112,14 @@ internal object Perch {
     const val MAX_ACTIONS = 16
 
     fun menu(options: List<StyleOption>, offered: List<String>, cleanupMode: String, tone: Tone): PerchMenu {
-        val styles = options.map { PerchStyle.Cleanup(it) } + PerchStyle.AsSpoken + PerchStyle.Language + PerchStyle.Settings
-        // In Never a hold records without cleanup, so that is where the budgie sits.
-        val start = if (cleanupMode == Prefs.CLEANUP_NEVER) options.size
-            else options.indexOfFirst { it.selected }.coerceAtLeast(0)
+        val style = options.indexOfFirst { it.selected }.coerceAtLeast(0)
         val languages = listOf(PerchLanguage.Original) + offered.map { PerchLanguage.Into(it) } + PerchLanguage.Add
-        return PerchMenu(styles, start, languages, tone)
+        return PerchMenu(options, style, languages, tone, never = cleanupMode == Prefs.CLEANUP_NEVER)
     }
 
     fun title(style: PerchStyle): String = when (style) {
         is PerchStyle.Cleanup -> style.option.title
         PerchStyle.AsSpoken -> "As spoken"
-        PerchStyle.Language -> "Language"
         PerchStyle.Settings -> "Settings"
     }
 
@@ -118,25 +129,18 @@ internal object Perch {
         PerchLanguage.Add -> "Add more"
     }
 
-    /** A row of the styles once [language] was picked: the Language row shows it. */
-    fun title(style: PerchStyle, language: PerchLanguage): String =
-        if (style == PerchStyle.Language && language is PerchLanguage.Into) title(language) else title(style)
-
     /** What TalkBack reads for a row under the thumb. */
-    fun description(style: PerchStyle, language: PerchLanguage): String =
-        if (style == PerchStyle.Language && language is PerchLanguage.Into) "Language, ${title(language)}" else title(style)
-
     fun description(language: PerchLanguage): String = when (language) {
         PerchLanguage.Original -> "Original language"
         PerchLanguage.Add -> "Add languages"
         is PerchLanguage.Into -> title(language)
     }
 
-    /** The row's color says what letting go there leads to. */
-    fun color(style: PerchStyle): Int = when (style) {
-        is PerchStyle.Cleanup, PerchStyle.Language -> SignalColors.CLEANUP
-        PerchStyle.AsSpoken -> SignalColors.RECORDING
-        PerchStyle.Settings -> SignalColors.RETRY
+    /** The row's color says what letting go there leads to; [styleOn] false: a dictation without cleanup. */
+    fun color(row: PerchRow, styleOn: Boolean): Int = when (row) {
+        PerchRow.STYLE, PerchRow.TONE, PerchRow.LANGUAGE -> if (styleOn) SignalColors.CLEANUP else SignalColors.RECORDING
+        PerchRow.AS_SPOKEN -> SignalColors.RECORDING
+        PerchRow.SETTINGS -> SignalColors.RETRY
     }
 
     fun color(language: PerchLanguage): Int = if (language == PerchLanguage.Add) SignalColors.RETRY else SignalColors.CLEANUP
@@ -181,38 +185,40 @@ internal object Perch {
 
     /**
      * The lists on the inner side of the button, the row at [PerchMenu.start] level with it where
-     * the safe area allows. Tones and languages share the place beside the styles. Without room for
-     * both, the styles get narrower first; long names are cut.
+     * the safe area allows. The other lists share the place beside the main one. Without room for
+     * both, the main one gets narrower first; long names are cut.
      */
     fun layout(
-        menu: PerchMenu, styleWidth: Float, besideWidth: Float,
+        menu: PerchMenu, mainWidth: Float, besideWidth: Float,
         centreX: Int, centreY: Int, safe: Box, rightEdge: Boolean, density: Float,
     ): PerchLayout {
         fun px(dp: Float) = dp * density
         val room = (if (rightEdge) centreX - safe.left else safe.right - centreX) - px(OFFSET_DP + GAP_DP + EDGE_DP)
-        val besideW = minOf(besideWidth, maxOf(room / 2, room - px(STYLE_MIN_DP)))
-        val styleW = minOf(styleWidth, room - besideW)
-        val fitting = ((safe.height - px(2 * (EDGE_DP + PADDING_DP) + TITLE_DP)) / px(ROW_DP)).toInt().coerceIn(1, MAX_ROWS)
-        val rows = PerchList.entries.associateWith { minOf(fitting, menu.size(it)) }
-        val styleRows = rows.getValue(PerchList.STYLES)
+        val besideW = minOf(besideWidth, maxOf(room / 2, room - px(MAIN_MIN_DP)))
+        val mainW = minOf(mainWidth, room - besideW)
+        val rows = PerchList.entries.associateWith {
+            val fitting = ((safe.height - px(2 * EDGE_DP + it.headDp + PADDING_DP)) / px(it.rowDp)).toInt().coerceIn(1, MAX_ROWS)
+            minOf(fitting, menu.size(it))
+        }
 
-        fun height(rows: Int) = px(rows * ROW_DP + 2 * PADDING_DP + TITLE_DP)
+        fun height(list: PerchList) = px(rows.getValue(list) * list.rowDp + list.headDp + PADDING_DP)
         // By the tallest list, so none of them leaves the screen.
-        val height = height(rows.values.max())
-        val row = menu.start - scrolled(0, menu.start, styleRows, menu.styles.size)
+        val height = PerchList.entries.maxOf(::height)
+        val start = menu.start.ordinal
+        val row = start - scrolled(0, start, rows.getValue(PerchList.MAIN), menu.size(PerchList.MAIN))
         val highest = safe.top + px(EDGE_DP)
-        val top = (centreY - px((row + 0.5f) * ROW_DP + PADDING_DP + TITLE_DP))
+        val top = (centreY - px((row + 0.5f) * PerchList.MAIN.rowDp + PerchList.MAIN.headDp))
             .coerceIn(highest, maxOf(highest, safe.bottom - px(EDGE_DP) - height))
 
-        fun box(near: Float, width: Float, rows: Int): Box {
+        fun box(list: PerchList, near: Float, width: Float): Box {
             val left = if (rightEdge) centreX - near - width else centreX + near
             return Box(
                 left.roundToInt(), top.roundToInt(), (left + width).roundToInt(),
-                (top + height(rows)).roundToInt(),
+                (top + height(list)).roundToInt(),
             )
         }
-        val boxes = rows.mapValues { (list, count) ->
-            if (list == PerchList.STYLES) box(px(OFFSET_DP), styleW, count) else box(px(OFFSET_DP + GAP_DP) + styleW, besideW, count)
+        val boxes = PerchList.entries.associateWith {
+            if (it == PerchList.MAIN) box(it, px(OFFSET_DP), mainW) else box(it, px(OFFSET_DP + GAP_DP) + mainW, besideW)
         }
         val margin = px(MARGIN_DP).roundToInt()
         val window = Box(
@@ -235,18 +241,42 @@ internal class PerchNavigator(
     private val exitPx: Float,
 ) {
     /** The list the thumb is in. */
-    var list: PerchList = PerchList.STYLES
+    var list: PerchList = PerchList.MAIN
         private set
     private val rows = mutableMapOf(
-        PerchList.STYLES to menu.start, PerchList.TONES to menu.tone.ordinal, PerchList.LANGUAGES to 0,
+        PerchList.MAIN to menu.start.ordinal, PerchList.STYLES to menu.style, PerchList.TONES to menu.tone.ordinal, PerchList.LANGUAGES to 0,
     )
 
-    /** The row picked in [list]. */
+    /** The row picked in [list]. It stays picked when the list closes, so the others can follow. */
     fun row(list: PerchList): Int = rows.getValue(list)
-    val style: PerchStyle get() = menu.styles[row(PerchList.STYLES)]
+    val mainRow: PerchRow get() = PerchRow.entries[row(PerchList.MAIN)]
+    val style: StyleOption get() = menu.styles[row(PerchList.STYLES)]
     val tone: Tone get() = Tone.entries[row(PerchList.TONES)]
-    /** Stays picked when its list closes, so a style and a tone can follow. */
     val language: PerchLanguage get() = menu.languages[row(PerchList.LANGUAGES)]
+
+    /** False in Never until the thumb was in the styles. */
+    var styleOn: Boolean = !menu.never
+        private set
+    private val takesTone get() = styleOn && style.settings != null
+
+    /** The list that opens inwards from [row] now, or null: Quick fix and saved prompts have no tone. */
+    fun opens(row: PerchRow): PerchList? = row.opens.takeIf { row != PerchRow.TONE || takesTone }
+
+    /** What [row] of the main list is set to, or null for a row that sets nothing. */
+    fun value(row: PerchRow): String? = when (row) {
+        PerchRow.STYLE -> if (styleOn) style.title else "Off"
+        PerchRow.TONE -> if (takesTone) tone.label else "None"
+        PerchRow.LANGUAGE -> Perch.title(language)
+        PerchRow.AS_SPOKEN, PerchRow.SETTINGS -> null
+    }
+
+    /** What TalkBack reads for the row under the thumb. */
+    fun description(): String = when (list) {
+        PerchList.MAIN -> listOfNotNull(mainRow.title, value(mainRow)).joinToString(", ")
+        PerchList.STYLES -> style.title
+        PerchList.TONES -> tone.label
+        PerchList.LANGUAGES -> Perch.description(language)
+    }
 
     /** Where the thumb counts as resting on the current row and list. */
     private var anchorInward = 0f
@@ -274,24 +304,26 @@ internal class PerchNavigator(
     }
 
     fun pick(): PerchPick {
-        val tone = tone.takeIf { list == PerchList.TONES && it != menu.tone }
-        // On the Language row the style stays; a tone needs its style named, also the one in use.
-        val picked = style.takeIf { it != PerchStyle.Language && (row(PerchList.STYLES) != menu.start || tone != null) }
-        return PerchPick(picked, language, tone)
+        if (list == PerchList.MAIN && mainRow == PerchRow.SETTINGS) return PerchPick(PerchStyle.Settings)
+        // In Never the dictation is as spoken already.
+        if (list == PerchList.MAIN && mainRow == PerchRow.AS_SPOKEN) return PerchPick(PerchStyle.AsSpoken.takeIf { !menu.never }, language)
+        val tone = tone.takeIf { takesTone && it != menu.tone }
+        // A tone needs its style named, also the one in use.
+        val changed = menu.never || tone != null || row(PerchList.STYLES) != menu.style
+        return PerchPick(if (styleOn && changed) PerchStyle.Cleanup(style) else null, language, tone)
     }
 
     private fun switchList(inward: Float, y: Float): Boolean {
         val to: PerchList
-        if (list == PerchList.STYLES) {
+        if (list == PerchList.MAIN) {
             anchorInward = minOf(anchorInward, inward)
             if (inward - anchorInward < enterPx) return false
-            to = menu.beside(style) ?: return false
-            // Every style's tones open at the one in use.
-            rows[PerchList.TONES] = menu.tone.ordinal
+            to = opens(mainRow) ?: return false
+            if (to == PerchList.STYLES) styleOn = true
         } else {
             anchorInward = maxOf(anchorInward, inward)
             if (anchorInward - inward < exitPx) return false
-            to = PerchList.STYLES
+            to = PerchList.MAIN
             // "Add more" is a way out, not a language to keep.
             if (language == PerchLanguage.Add) rows[PerchList.LANGUAGES] = 0
         }

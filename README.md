@@ -76,13 +76,13 @@ The status card at the top of the settings says whether Budgie is ready. While s
 |---|---|
 | Tap | Record. Tap again to stop. The button is red while you record. |
 | Hold | Record with AI cleanup. The button is purple. |
-| Hold, then slide up or down | Pick a cleanup style for this dictation. The budgie hops from name to name. **As spoken** skips AI cleanup, and the button turns red. |
-| …then slide inward | Pick a tone for that style: My tone, Casual, Professional or Formal. |
-| Hold, slide to **Language**, then inward | Pick a language to translate into. It stays picked when you slide back, so you can add a style and a tone. |
+| Hold, then slide inward | Pick a cleanup style for this dictation. The budgie hops from name to name. |
+| Hold, slide to **Tone** or **Language**, then inward | Pick a tone, or a language to translate into. |
+| Hold, then slide to **As spoken** | Skip AI cleanup. The button turns red. |
 | Orange button | Transcription failed. Tap to retry. Tap **✕** to discard. |
 | Hold while it transcribes | Stop waiting. The recording or transcript stays for a retry. |
 
-The menu you get by holding is the **Perch**. It lists the built-in styles, your saved prompts, **As spoken**, **Language** and **Settings**, and scrolls if there are more than seven rows. A small arrow marks the rows that open a second list. Only how far you slide counts, not where your thumb is, so it also works in a corner: rest your thumb at the top or bottom of the screen to scroll on. A pick counts for this dictation only, and a label beside the button shows it. Let go without moving to use your normal style and tone.
+The menu you get by holding is the **Perch**. It shows your **Style**, **Tone** and **Language**, then **As spoken** and **Settings**. Slide to one of the first three, then inward to its choices; your saved prompts are among the styles. Slide back and your pick stays, so you can set the others too. Let go when it looks right. **Tone** is dimmed for Quick fix and saved prompts, which have none. When cleanup is Never, Style says **Off** until you pick one. Only how far you slide counts, not where your thumb is, so it also works in a corner: rest your thumb at the top or bottom of the screen to scroll on. A pick counts for this dictation only, and a label beside the button shows it. Let go without moving to use your normal style and tone.
 
 The button shows while a text field has focus, including after you close the keyboard. It stays hidden over password fields and on the lock screen. **Button & insertion → Apps** hides it in the apps you pick, or shows it only in them. Drag it to either edge. Portrait and landscape keep separate spots.
 
