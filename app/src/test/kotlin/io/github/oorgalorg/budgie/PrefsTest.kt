@@ -369,7 +369,7 @@ class PrefsTest {
     @Test fun `the cleanup note follows the mode`() {
         val hold = "Tap the button for a plain dictation; hold it to dictate with cleanup (the button turns purple)."
         val always = "Every dictation is cleaned up (the button turns purple). " +
-            "To skip cleanup once, hold the button and slide onto the crossed-out sparkle."
+            "To skip cleanup once, hold the button and slide to As spoken."
         val never = "Dictations are inserted as recognized, without cleanup."
         assertEquals(hold, Prefs.cleanupHint("hold"))
         assertEquals(always, Prefs.cleanupHint("always"))

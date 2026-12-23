@@ -11,13 +11,13 @@ sealed interface GestureStep {
     data object None : GestureStep
     /** Move the window by this offset from where it was at the press; [started] only on the crossing event. */
     data class DragTo(val dx: Float, val dy: Float, val started: Boolean) : GestureStep
-    /** After the hold: the thumb's offset, for the arc. */
+    /** After the hold: the thumb's offset, for the Perch. */
     data class Track(val dx: Float, val dy: Float) : GestureStep
     /** The hold fired for the state the press began in. */
     data object Hold : GestureStep
     /** The hold fired after the state changed: stop the ring, nothing else. */
     data object StaleHold : GestureStep
-    /** The finger left after a hold: release the arc here, or with no choice (null) for a cancel. */
+    /** The finger left after a hold: let go on the Perch here, or with no choice (null) for a cancel. */
     data class Release(val dx: Float?, val dy: Float?) : GestureStep
     /** A drag ended: save the drop and snap to the edge. */
     data class Drop(val dx: Float, val dy: Float) : GestureStep

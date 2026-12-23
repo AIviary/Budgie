@@ -1,6 +1,6 @@
 # 10 — Cleanup styles
 
-Status: **direction agreed with the owner on 2026-12-23.** Steps 1–3 are built, except where step 2 says so. Steps 4 and 5 are not; the points under "Open" need an answer.
+Status: **direction agreed with the owner on 2026-12-23.** Steps 1–3 are built, except where step 2 says so, and so is picking a style while dictating ([11-perch.md](11-perch.md)). Styles by app and step 5 are not.
 
 ## Why
 
@@ -50,7 +50,7 @@ Code settles every setting first; only the rules that apply are written, so the 
 ## Choosing a style
 
 1. **By app, on from the start:** email gets Professional, chat gets Everyday, a terminal gets Dev. A choice made by Budgie never goes past Polish. The button shows the active style while it records.
-2. **On the arc:** up to 4 style chips (Everyday, Professional, Dev, As spoken) and 3 languages, then "⚙": 8 chips at most, 5 without languages. As spoken replaces the skip chip, and "+" goes away. Chips keep their places; the style in use is highlighted where it stands. Chips show icons, with the name above the arc.
+2. **On the Perch (built):** a hold opens a scrolling list of all styles, and an inward slide the languages. See [11-perch.md](11-perch.md). It replaced a plan for 8 chips on the arc.
 3. **By habit:** after the same pick three times in an app, Budgie asks once whether to always use it there.
 
 The provider learns the kind of app ("an email"), never its name. PRIVACY.md must say so when this is built.
@@ -59,8 +59,8 @@ The provider learns the kind of app ("an email"), never its name. PRIVACY.md mus
 
 1. **Misheard words (built).** `PostProcessor.REPAIR_RULE` in Simple at every rewrite level and in Dev, whatever the switches say. It is not added to saved prompts, which are sent as written. `Vocabulary.promptHint` names the terms as likely mishearings, not only as spellings. The filler rule covers "hmm", "huh", "like" and "you know". Light says "make only the corrections described here", which no switch contradicts. `scripts/cleanup_eval/` measures prompts on real models.
 2. **The composer (built).** `CleanupComposer`, with 1.13.1's level and switches carried over. **Not done:** the prompts have not been run on a real model, so the result check (too many new words) has no limit yet and is not built. The spoken punctuation rule is sent whenever its switch is on.
-3. **The style list and Advanced (built),** replacing the Simple switches. As spoken waits for step 4: outside the arc it is the same as cleanup "Never".
-4. **The arc, and styles by app.**
+3. **The style list and Advanced (built),** replacing the Simple switches. As spoken is only on the Perch: as a setting it is the same as cleanup "Never".
+4. **The Perch (built), and styles by app (not built).**
 5. **"Budgie, …" commands.**
 
 Later: sending the vocabulary to the transcriber, where a provider or model takes it; offering a vocabulary entry after the user corrects a word (this means reading the field after inserting, so it needs its own privacy decision).
@@ -68,4 +68,3 @@ Later: sending the vocabulary to the transcriber, where a provider or model take
 ## Open
 
 - Before a stable release: which cleanup model must pass the test set. If the small defaults can't repair misheard words, the default model or its thinking level has to change.
-- Step 4: people with more than 3 languages on the arc today. Proposed: all stay saved, and they choose which 3 show.

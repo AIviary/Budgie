@@ -5,10 +5,15 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ## Unreleased
 
 ### Added
+- **The Perch**, a new menu when you hold the button, replaces the arc. Slide up or down to pick a cleanup style by name, saved prompts included, and the budgie hops along. Slide inward to pick a language as well. The list scrolls, so it holds any number of styles. A pick counts for one dictation. Letting go without moving works as before.
+- **As spoken** on the Perch skips AI cleanup for one dictation in every cleanup mode. It replaces the crossed-out sparkle, which only showed when cleanup was Always.
+- A label beside the button shows the style and language you picked until the text is in.
+- TalkBack's actions menu on the button offers "Dictate as …" for each cleanup style.
 - **Cleanup styles** replace Simple cleanup and its switches: Quick fix, Everyday (the default), Professional and Dev. **Advanced** shows every setting the style uses. Change one and the style becomes Custom; pick a style again to set everything back.
 - **Tone** for cleanup that may polish or rewrite: My tone, Casual, Professional or Formal. **Rewrite** is new and restructures the text freely.
 
 ### Changed
+- With cleanup set to Never, a translation now fixes only errors, as Quick fix does, instead of using the selected style.
 - Your Simple settings carry over. The defaults are now called Everyday, and other switches show as Custom. The Light and Standard levels are now both "Keep my words", since the switches say what cleanup may do.
 - Cleanup settings no longer contradict each other: each one puts a single rule into the prompt, and one that is off tells the model to leave that part alone.
 - Dev follows the same rules as Everyday, plus the technical ones, and can be adjusted. It now also removes filler words and slips, and no longer corrects grammar unless you allow Polish.

@@ -321,7 +321,7 @@ object Prefs {
     /** The sentence after "A language model fixes …" for a cleanup mode; an unknown mode reads as hold. */
     fun cleanupHint(mode: String): String = when (mode) {
         CLEANUP_ALWAYS -> "Every dictation is cleaned up (the button turns purple). " +
-            "To skip cleanup once, hold the button and slide onto the crossed-out sparkle."
+            "To skip cleanup once, hold the button and slide to As spoken."
         CLEANUP_NEVER -> "Dictations are inserted as recognized, without cleanup."
         else -> "Tap the button for a plain dictation; hold it to dictate with cleanup (the button turns purple)."
     }

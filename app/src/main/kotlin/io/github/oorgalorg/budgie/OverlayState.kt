@@ -46,19 +46,6 @@ internal fun buttonDescription(state: Dictation, cleanupMode: String): ButtonDes
 fun recordingColor(cleanupThisDictation: Boolean): Int =
     if (cleanupThisDictation) SignalColors.CLEANUP else SignalColors.RECORDING
 
-/** D2: the button's extra TalkBack actions in Idle, one per offered language, then the skip choice in Always. */
-internal fun translateActions(offered: List<String>, cleanupMode: String): List<ArcChoice> {
-    val languages: List<ArcChoice> = offered.map { ArcChoice.Language(it) }
-    return if (RadialMenu.skipCleanupOnArc(cleanupMode)) languages + ArcChoice.SkipCleanup else languages
-}
-
-/** The label of one of [translateActions]. "+" and "⚙" are never actions. */
-internal fun actionLabel(choice: ArcChoice): String = when (choice) {
-    is ArcChoice.Language -> "Dictate and translate into ${Translation.languageName(choice.code)}"
-    ArcChoice.SkipCleanup -> "Dictate without AI cleanup"
-    ArcChoice.AddLanguage, ArcChoice.Settings -> throw IllegalArgumentException("$choice is not a TalkBack action")
-}
-
 /** The button's background, and with it the glyph color: the theme's, or a fixed signal color. */
 internal enum class ButtonTone { THEME, RECORDING, CLEANUP, BUSY, RETRY }
 
@@ -83,15 +70,20 @@ internal fun buttonLook(state: Dictation, cleanupThisDictation: Boolean): Button
 }
 
 /**
- * D2: the pref keys that [Translation.offered] (picked languages, spoken language, whether a cleanup
- * provider is set up) and the cleanup mode read. A change re-renders the idle button's actions.
+ * The pref keys that [Perch.actions] depends on: [Translation.offered] (picked languages, spoken
+ * language, whether a cleanup provider is set up), the cleanup mode and the styles. A change re-renders the idle button's actions.
  * The cleanup model is left out: it never decides whether a provider is set up.
  */
 internal val BUTTON_ACTION_KEYS: Set<String> =
     setOf(
         Prefs.TRANSLATION_LANGUAGES.key, Prefs.LANGUAGE.key, Prefs.CLEANUP_MODE.key, Prefs.USE_POST_PROCESSING.key,
         CloudTask.POST_PROCESSING.providerPref, CUSTOM_BASE_URL_PREF,
-    ) + CloudProvider.entries.map { it.keyPref }
+    ) + CloudProvider.entries.map { it.keyPref } + listOf(
+        Prefs.SELECTED_CLEANUP_PROMPT, Prefs.CUSTOM_CLEANUP_PROMPTS, Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE,
+        Prefs.CLEANUP_CUSTOM_STYLE, Prefs.SIMPLE_REWRITE_LEVEL, Prefs.CLEANUP_TONE, Prefs.SIMPLE_FIX_RECOGNITION,
+        Prefs.SIMPLE_QUESTION_MARKS, Prefs.SIMPLE_DROP_RESTARTS, Prefs.SIMPLE_KEEP_CORRECTIONS, Prefs.SIMPLE_REMOVE_FILLERS,
+        Prefs.SIMPLE_FORMAT_LISTS, Prefs.SIMPLE_SPOKEN_PUNCTUATION, Prefs.CLEANUP_TECHNICAL,
+    ).map { it.key }
 
 /** Keys the button reads in every state: they take effect at once, also mid-dictation. */
 internal val BUTTON_LOOK_KEYS: Set<String> = setOf(Prefs.KEEP_SCREEN_ON.key, Prefs.EDGE_GLOW.key)

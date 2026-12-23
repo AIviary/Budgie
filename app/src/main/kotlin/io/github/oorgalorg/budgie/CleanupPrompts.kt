@@ -103,13 +103,27 @@ object CleanupPrompts {
             ?: settings(prefs).style()?.title ?: CUSTOM_TITLE
     }
 
+    /** What the Perch offers: the presets, Custom if there is one, and the saved prompts, in the screen's order. */
+    internal fun options(prefs: SharedPreferences): List<StyleOption> {
+        val store = load(prefs)
+        val builtin = store.custom.none { it.id == store.selectedId }
+        val inUse = settings(prefs).style()
+        return buildList {
+            for (style in CleanupStyle.entries) {
+                add(StyleOption(style.title, CleanupComposer.compose(style.settings), builtin && style == inUse))
+            }
+            customSettings(prefs)?.let { add(StyleOption(CUSTOM_TITLE, CleanupComposer.compose(it), builtin && inUse == null)) }
+            store.custom.forEach { add(StyleOption(it.name, it.text, it.id == store.selectedId)) }
+        }
+    }
+
     /**
-     * The prompt sent for cleanup or translation: the selected text, then [hint] when present,
+     * The prompt sent for cleanup or translation: [picked] for one dictation, else the selected text, then [hint] when present,
      * then extra instructions when they are not blank. Extra text is never placed after
      * [Translation.prompt], so the closing translate instruction stays last.
      */
-    fun requestPrompt(prefs: SharedPreferences, hint: String?): String {
-        val prompt = selectedText(prefs)
+    fun requestPrompt(prefs: SharedPreferences, hint: String?, picked: String? = null): String {
+        val prompt = picked ?: selectedText(prefs)
         val withHint = if (hint.isNullOrBlank()) prompt else "$prompt\n\n$hint"
         val extra = prefs[Prefs.CLEANUP_EXTRA_INSTRUCTIONS]?.trim().orEmpty()
         return if (extra.isEmpty()) withHint else "$withHint\n\n$extra"

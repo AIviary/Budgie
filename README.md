@@ -76,18 +76,20 @@ The status card at the top of the settings says whether Budgie is ready. While s
 |---|---|
 | Tap | Record. Tap again to stop. The button is red while you record. |
 | Hold | Record with AI cleanup. The button is purple. |
-| Hold, then slide onto the crossed-out sparkle | Skip AI cleanup for this dictation. Cleanup must be Always. The button turns red. The next dictation uses Always again. |
-| Hold, then slide onto a language | Dictate and translate. The button shows the language code, for example **ES**. The chips always fit on the screen, also in a corner. |
+| Hold, then slide up or down | Pick a cleanup style for this dictation. The budgie hops from name to name. **As spoken** skips AI cleanup, and the button turns red. |
+| Hold, then slide inward | Pick a language to translate into, on top of the style. |
 | Orange button | Transcription failed. Tap to retry. Tap **✕** to discard. |
 | Hold while it transcribes | Stop waiting. The recording or transcript stays for a retry. |
+
+The menu you get by holding is the **Perch**. It lists the built-in styles, your saved prompts, **As spoken** and **Settings**, and scrolls if there are more than five. Only how far you slide counts, not where your thumb is, so it also works in a corner: rest your thumb at the top or bottom of the screen to scroll on. A pick counts for this dictation only, and a label beside the button shows it. Let go without moving to use your normal style.
 
 The button shows while a text field has focus, including after you close the keyboard. It stays hidden over password fields and on the lock screen. **Button & insertion → Apps** hides it in the apps you pick, or shows it only in them. Drag it to either edge. Portrait and landscape keep separate spots.
 
 The budgie on the button sings while you speak, nods while it transcribes, and flaps a wing during cleanup.
 
-A ring grows around the button while you hold it (0.8 s). A click, a double pulse, or a long buzz marks start, cleanup, and discard; a tick marks each chip on the arc. These vibrations also work with touch vibration turned off in Android's settings. Power saving mode mutes them.
+A ring grows around the button while you hold it (0.8 s). A click, a double pulse, or a long buzz marks start, cleanup, and discard; a tick marks each step on the menu. These vibrations also work with touch vibration turned off in Android's settings. Power saving mode mutes them.
 
-TalkBack names the button action in each state and reads the language names on the arc. While the button is idle, TalkBack's actions menu also offers "Dictate and translate into …" for each language on the arc and, when cleanup is Always, "Dictate without AI cleanup".
+TalkBack names the button action in each state and reads out the menu. While the button is idle, TalkBack's actions menu also offers "Dictate and translate into …" for each language, "Dictate as …" for each other cleanup style and, when cleanup is Always, "Dictate without AI cleanup".
 
 Add the **Budgie** Quick Settings tile to open settings from the notification shade.
 
@@ -177,7 +179,7 @@ You can also save **your own prompts** on this screen. A saved prompt is sent as
 
 If cleanup fails or exceeds 8 s plus 1 s per 100 characters, Budgie inserts the raw text. Custom servers keep their own timeouts.
 
-**Translation:** pick up to 6 languages under **AI cleanup → Translation**. The main screen and the Translation screen both pick the cleanup and translation provider and model, including Gemini. A change on one screen changes the other. Hold the button until the ring is full, then slide onto a language. Only languages Budgie can translate into are offered: your own language is left out, and without a cleanup provider only English is, which a multilingual Whisper model translates on the phone. Without a provider and without such a model, picking English shows a message saying what is missing, and the dictation goes on untranslated. The cleanup and translation model translates. A cleanup and translation key is enough even if cleanup is **Never**. When cleanup is **Always**, the arc also shows a crossed-out sparkle. Slide onto that chip to skip cleanup for that dictation. The next dictation uses Always again. Letting go on **+** or **⚙** drops the recording and opens languages or settings.
+**Translation:** pick up to 6 languages under **AI cleanup → Translation**. The main screen and the Translation screen both pick the cleanup and translation provider and model, including Gemini. A change on one screen changes the other. Hold the button until the ring is full, slide toward the middle of the screen, then down to a language. Only languages Budgie can translate into are offered: your own language is left out, and without a cleanup provider only English is, which a multilingual Whisper model translates on the phone. Without a provider and without such a model, picking English shows a message saying what is missing, and the dictation goes on untranslated. The cleanup and translation model translates. A cleanup and translation key is enough even if cleanup is **Never**. With **As spoken**, or when cleanup is **Never**, the translation only fixes errors. Letting go on **Add more** or **Settings** drops the recording and opens languages or settings.
 
 Without a cleanup and translation provider, only English is offered. An installed Whisper Base or Small translates that dictation offline. Whisper Small is more accurate than Base.
 

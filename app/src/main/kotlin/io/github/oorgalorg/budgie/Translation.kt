@@ -1,9 +1,11 @@
 package io.github.oorgalorg.budgie
 
+import android.content.SharedPreferences
+import io.github.oorgalorg.budgie.Prefs.translationLanguages
 import java.util.Locale
 
 /**
- * Translating a dictation picked on the arc: which languages are stored and offered, which method
+ * Translating a dictation picked on the Perch: which languages are stored and offered, which method
  * translates, and the prompt (docs/specs/05-button-and-arc.md, "Translation"). The settings' model
  * always transcribes; the cleanup provider's chat model translates, or without one an installed
  * multilingual Whisper translates into English.
@@ -18,7 +20,7 @@ internal object Translation {
         WHISPER,
     }
 
-    /** What a pick on the arc leads to. [CheckWhisper]: ask the model folders first, off the main thread. */
+    /** What a pick on the Perch leads to. [CheckWhisper]: ask the model folders first, off the main thread. */
     sealed class Pick {
         data class Use(val method: Method) : Pick()
         data object Refuse : Pick()
@@ -70,11 +72,15 @@ internal object Translation {
     }
 
     /**
-     * What the arc offers, in the stored order: never the spoken language, and without a cleanup
+     * What the Perch offers, in the stored order: never the spoken language, and without a cleanup
      * provider only English, which an installed Whisper may translate into.
      */
     fun offered(selected: List<String>, spoken: String, aiConfigured: Boolean): List<String> =
         selected.filter { it != spoken && (aiConfigured || it == ENGLISH) }
+
+    /** What the Perch offers with the settings in [prefs]. */
+    fun offered(prefs: SharedPreferences): List<String> =
+        offered(prefs.translationLanguages(), prefs[Prefs.LANGUAGE], prefs.postProcessingTarget().isConfigured)
 
     fun summary(selected: List<String>, spoken: String, aiConfigured: Boolean): Summary {
         val offer = offered(selected, spoken, aiConfigured)
@@ -115,7 +121,7 @@ internal object Translation {
      */
     fun statusText(selected: List<String>, spoken: String, aiConfigured: Boolean, whisperInstalled: Boolean?): String {
         val paragraphs = mutableListOf(
-            "Hold the button until the ring closes, then slide your thumb onto a language and let go. Budgie transcribes as usual, then translates the text.",
+            "Hold the button until the ring closes, then slide your thumb towards the middle of the screen, down to a language, and let go. Budgie transcribes as usual, then translates the text.",
         )
         when {
             aiConfigured -> {
@@ -142,9 +148,9 @@ internal object Translation {
 
     /** The Translation row's subtitle on the main screen. */
     fun mainSubtitle(selected: List<String>, spoken: String, aiConfigured: Boolean): String {
-        if (selected.isEmpty()) return "Hold, then slide onto a language: pick languages"
+        if (selected.isEmpty()) return "Hold the button, then slide inward: pick languages"
         val offer = offered(selected, spoken, aiConfigured)
-        if (offer.isEmpty()) return "Hold, then slide onto a language: none offered now"
-        return "Hold, then slide onto: " + offer.joinToString(" · ") { it.uppercase(Locale.ROOT) }
+        if (offer.isEmpty()) return "Hold the button, then slide inward: none offered now"
+        return "Hold the button, then slide inward: " + offer.joinToString(" · ") { it.uppercase(Locale.ROOT) }
     }
 }
