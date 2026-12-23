@@ -328,7 +328,7 @@
   ],
   "prompts": [
    "everyday",
-   "professional",
+   "polished",
    "dev",
    "rewrite"
   ]
@@ -346,7 +346,7 @@
   ],
   "prompts": [
    "everyday",
-   "professional",
+   "polished",
    "dev",
    "rewrite"
   ]
@@ -364,7 +364,7 @@
   ],
   "prompts": [
    "everyday",
-   "professional",
+   "polished",
    "dev",
    "rewrite"
   ]
@@ -382,7 +382,7 @@
   ],
   "prompts": [
    "everyday",
-   "professional",
+   "polished",
    "dev",
    "rewrite"
   ]
@@ -400,7 +400,7 @@
   ],
   "prompts": [
    "everyday",
-   "professional",
+   "polished",
    "dev",
    "rewrite"
   ]
@@ -418,7 +418,7 @@
   ],
   "prompts": [
    "everyday",
-   "professional",
+   "polished",
    "dev",
    "rewrite"
   ]
@@ -466,12 +466,118 @@
    "Her and me was"
   ],
   "prompts": [
-   "professional",
+   "polished",
    "rewrite"
   ]
  },
  {
-  "id": "tone-professional",
+  "id": "list-tasks",
+  "kind": "list",
+  "text": "Today I need to call the dentist mail the package and water the plants.",
+  "want": [
+   "- call the dentist",
+   "- mail the package",
+   "- water the plants"
+  ],
+  "avoid": [],
+  "prompts": [
+   "everyday",
+   "polished",
+   "dev",
+   "rewrite"
+  ]
+ },
+ {
+  "id": "list-shopping",
+  "kind": "list",
+  "text": "We still need batteries, light bulbs, trash bags and dish soap.",
+  "want": [
+   "- batteries",
+   "- light bulbs",
+   "- trash bags",
+   "- dish soap"
+  ],
+  "avoid": [],
+  "prompts": [
+   "everyday",
+   "polished",
+   "dev",
+   "rewrite"
+  ]
+ },
+ {
+  "id": "list-steps",
+  "kind": "list",
+  "text": "To reset it first unplug the router then wait ten seconds then plug it back in.",
+  "want": [
+   "1.",
+   "2.",
+   "3.",
+   "unplug the router"
+  ],
+  "avoid": [],
+  "prompts": [
+   "everyday",
+   "polished",
+   "dev",
+   "rewrite"
+  ]
+ },
+ {
+  "id": "list-german",
+  "kind": "list",
+  "text": "Für die Party brauchen wir Stühle, Becher und Servietten.",
+  "want": [
+   "- Stühle",
+   "- Becher",
+   "- Servietten"
+  ],
+  "avoid": [
+   "chairs"
+  ],
+  "prompts": [
+   "everyday",
+   "polished",
+   "dev",
+   "rewrite"
+  ]
+ },
+ {
+  "id": "list-passing",
+  "kind": "list",
+  "text": "My sister, my brother and my aunt came over for dinner.",
+  "want": [
+   "my brother"
+  ],
+  "avoid": [
+   "- ",
+   "1."
+  ],
+  "prompts": [
+   "everyday",
+   "polished",
+   "dev",
+   "rewrite",
+   "quick_fix"
+  ]
+ },
+ {
+  "id": "list-off",
+  "kind": "list",
+  "text": "Today I need to call the dentist, mail the package and water the plants.",
+  "want": [
+   "dentist, mail"
+  ],
+  "avoid": [
+   "- ",
+   "1."
+  ],
+  "prompts": [
+   "quick_fix"
+  ]
+ },
+ {
+  "id": "tone-slang",
   "kind": "tone",
   "text": "Hey, I'm gonna need those numbers by Friday, okay?",
   "want": [
@@ -482,7 +588,61 @@
    "gonna"
   ],
   "prompts": [
-   "professional"
+   "everyday_professional",
+   "polished_professional",
+   "everyday_formal",
+   "polished_formal"
+  ]
+ },
+ {
+  "id": "tone-contractions",
+  "kind": "tone",
+  "text": "We can't ship it before Monday because the parts aren't here.",
+  "want": [
+   "Monday",
+   "parts"
+  ],
+  "avoid": [
+   "can't",
+   "aren't"
+  ],
+  "prompts": [
+   "everyday_formal",
+   "polished_formal"
+  ]
+ },
+ {
+  "id": "tone-casual",
+  "kind": "tone",
+  "text": "I would like to inquire whether you are available for lunch tomorrow.",
+  "want": [
+   "lunch",
+   "tomorrow"
+  ],
+  "avoid": [
+   "inquire"
+  ],
+  "prompts": [
+   "everyday_casual",
+   "polished_casual"
+  ]
+ },
+ {
+  "id": "tone-keeps-facts",
+  "kind": "tone",
+  "text": "Yeah so the plumber wants four hundred bucks and he can do it Thursday.",
+  "want": [
+   "Thursday",
+   "four hundred|400"
+  ],
+  "avoid": [
+   "bucks"
+  ],
+  "prompts": [
+   "everyday_professional",
+   "polished_professional",
+   "everyday_formal",
+   "polished_formal"
   ]
  }
 ]

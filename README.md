@@ -77,11 +77,12 @@ The status card at the top of the settings says whether Budgie is ready. While s
 | Tap | Record. Tap again to stop. The button is red while you record. |
 | Hold | Record with AI cleanup. The button is purple. |
 | Hold, then slide up or down | Pick a cleanup style for this dictation. The budgie hops from name to name. **As spoken** skips AI cleanup, and the button turns red. |
-| Hold, then slide inward | Pick a language to translate into, on top of the style. |
+| …then slide inward | Pick a tone for that style: My tone, Casual, Professional or Formal. |
+| Hold, slide to **Language**, then inward | Pick a language to translate into. It stays picked when you slide back, so you can add a style and a tone. |
 | Orange button | Transcription failed. Tap to retry. Tap **✕** to discard. |
 | Hold while it transcribes | Stop waiting. The recording or transcript stays for a retry. |
 
-The menu you get by holding is the **Perch**. It lists the built-in styles, your saved prompts, **As spoken** and **Settings**, and scrolls if there are more than five. Only how far you slide counts, not where your thumb is, so it also works in a corner: rest your thumb at the top or bottom of the screen to scroll on. A pick counts for this dictation only, and a label beside the button shows it. Let go without moving to use your normal style.
+The menu you get by holding is the **Perch**. It lists the built-in styles, your saved prompts, **As spoken**, **Language** and **Settings**, and scrolls if there are more than seven rows. A small arrow marks the rows that open a second list. Only how far you slide counts, not where your thumb is, so it also works in a corner: rest your thumb at the top or bottom of the screen to scroll on. A pick counts for this dictation only, and a label beside the button shows it. Let go without moving to use your normal style and tone.
 
 The button shows while a text field has focus, including after you close the keyboard. It stays hidden over password fields and on the lock screen. **Button & insertion → Apps** hides it in the apps you pick, or shows it only in them. Drag it to either edge. Portrait and landscape keep separate spots.
 
@@ -89,7 +90,7 @@ The budgie on the button sings while you speak, nods while it transcribes, and f
 
 A ring grows around the button while you hold it (0.8 s). A click, a double pulse, or a long buzz marks start, cleanup, and discard; a tick marks each step on the menu. These vibrations also work with touch vibration turned off in Android's settings. Power saving mode mutes them.
 
-TalkBack names the button action in each state and reads out the menu. While the button is idle, TalkBack's actions menu also offers "Dictate and translate into …" for each language, "Dictate as …" for each other cleanup style and, when cleanup is Always, "Dictate without AI cleanup".
+TalkBack names the button action in each state and reads out the menu. While the button is idle, TalkBack's actions menu also offers "Dictate and translate into …" for each language, "Dictate in a … tone" for each other tone, "Dictate as …" for each other cleanup style and, when cleanup is Always, "Dictate without AI cleanup".
 
 Add the **Budgie** Quick Settings tile to open settings from the notification shade.
 
@@ -150,7 +151,7 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 **Vocabulary** on the main screen: each row is the spelling you want. You can add several heard spellings for that one word, for example `cloud code` and `clawed code` for `Claude Code`. **Edit as text** pastes a whole list. Replacements run as whole words in one pass, before and after cleanup. Cleanup also gets the spellings. A term whose capitals carry meaning (`iPhone`, `GPT4`) is also fixed when it is only spelled differently. A short all-capitals term such as `US` or `IT` is not, since "us" and "it" are words: give it heard spellings.
 
-**Export, import and sync**, on the Vocabulary and the Cleanup style screen, moves your words and saved prompts to another phone in one file, `budgie-prompts-vocabulary.json`. It holds no API keys and no other settings.
+**Export, import and sync**, on the Vocabulary and the Style and tone screen, moves your words and saved prompts to another phone in one file, `budgie-prompts-vocabulary.json`. It holds no API keys and no other settings.
 
 - **Import** asks whether to merge or replace. Merge keeps your lists and your selected prompt, and adds what is new. A prompt that differs is added as a second one. A word that both have keeps the heard spellings of both.
 - **Keep in sync** (off by default) works through a folder you pick, such as `Documents/Budgie`, that something else copies between your phones, for example Syncthing. An edit or a removal on one phone reaches the other. If both changed, the lists are merged. It runs only while Budgie's accessibility service is on.
@@ -162,24 +163,33 @@ A chat model fixes punctuation, grammar, and recognition errors. It keeps your l
 
 Hold the button for cleanup (default). You can set cleanup to always or never.
 
-**AI cleanup → Cleanup style** sets what cleanup does. Pick a style, like a graphics preset in a game:
+**AI cleanup → Style and tone** sets what cleanup does. **Style** is how much Budgie changes. Pick one, like a graphics preset in a game:
 
 - **Quick fix:** only errors: misheard words, typos and punctuation. Filler words stay.
-- **Everyday** (default): your words, without filler words and slips; lists where they help.
-- **Professional:** polished sentences for work and email.
+- **Everyday** (default): your words, without filler words and slips. Things you list off become a list.
+- **Polished:** also better grammar and smoother sentences.
 - **Dev:** for coding: technical names, spoken symbols, and "command …" for a shell command.
 
-**Advanced** shows every setting the style uses: how far cleanup may go (Keep my words, Polish, Rewrite), the tone (My tone, Casual, Professional, Formal; only with Polish or Rewrite), filler words, restarted phrases, corrections, punctuation, question marks, spoken punctuation, lists and technical terms. Change one and the style becomes **Custom**. Pick a style again to set everything back. Your Custom settings are kept, so you can pick Custom again.
+**Tone** is how the result sounds, and goes with every style but Quick fix:
+
+- **My tone** (default): however you were already talking.
+- **Casual:** like a message to a friend.
+- **Professional:** for a colleague or a client, polite and direct.
+- **Formal:** no contractions or everyday expressions.
+
+With Everyday and Dev, a tone replaces only the words that don't fit it. The tone stays when you change the style.
+
+**Advanced** shows every setting the style uses: how far cleanup may go (Keep my words, Polish, Rewrite), filler words, restarted phrases, corrections, punctuation, question marks, spoken punctuation, lists and technical terms. Change one and the style becomes **Custom**. Pick a style again to set everything back. Your Custom settings are kept, so you can pick Custom again.
 
 Every style also repairs misheard words: a word or name that makes no sense in its sentence becomes the similar-sounding one that does, and missing letters are filled in. This has no switch. Words in your Vocabulary are tried first.
 
-You can also save **your own prompts** on this screen. A saved prompt is sent as you wrote it, without the rule for misheard words and without the Advanced settings. The info button on a style shows its prompt, and **Copy to your prompts** there gives you a copy to edit. A copy doesn't follow later changes to the style. **Extra instructions** are added after the selected style or prompt.
+You can also save **your own prompts** on this screen. A saved prompt is sent as you wrote it, without the rule for misheard words and without a tone or the Advanced settings. The info button on a style shows its prompt, and **Copy to your prompts** there gives you a copy to edit. A copy doesn't follow later changes to the style. **Extra instructions** are added after the selected style or prompt.
 
 **AI cleanup → Gemini thinking** sets how much a Gemini or Gemma model thinks before it answers. The row shows when Gemini is the cleanup and translation provider. The default is the lowest level that model accepts: Minimal for `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` and the Gemma 4 models, and Low for `gemini-3.8-flash`. On Gemma 4, Minimal turns thinking off. The list offers only the levels the selected model accepts. A typed model ID that is not in the list uses the lowest safe level, and is asked again with Low if it rejects Minimal. An unknown family omits thinking. Medium and High wait longer for the answer (30 s more) and leave room for the thinking. A picked level resets to the default when you change the model or the provider. The Translation screen has the same row.
 
 If cleanup fails or exceeds 8 s plus 1 s per 100 characters, Budgie inserts the raw text. Custom servers keep their own timeouts.
 
-**Translation:** pick up to 6 languages under **AI cleanup → Translation**. The main screen and the Translation screen both pick the cleanup and translation provider and model, including Gemini. A change on one screen changes the other. Hold the button until the ring is full, slide toward the middle of the screen, then down to a language. Only languages Budgie can translate into are offered: your own language is left out, and without a cleanup provider only English is, which a multilingual Whisper model translates on the phone. Without a provider and without such a model, picking English shows a message saying what is missing, and the dictation goes on untranslated. The cleanup and translation model translates. A cleanup and translation key is enough even if cleanup is **Never**. With **As spoken**, or when cleanup is **Never**, the translation only fixes errors. Letting go on **Add more** or **Settings** drops the recording and opens languages or settings.
+**Translation:** pick up to 6 languages under **AI cleanup → Translation**. The main screen and the Translation screen both pick the cleanup and translation provider and model, including Gemini. A change on one screen changes the other. Hold the button until the ring is full, slide to **Language**, then toward the middle of the screen, then to a language. Only languages Budgie can translate into are offered: your own language is left out, and without a cleanup provider only English is, which a multilingual Whisper model translates on the phone. Without a provider and without such a model, picking English shows a message saying what is missing, and the dictation goes on untranslated. The cleanup and translation model translates. A cleanup and translation key is enough even if cleanup is **Never**. With **As spoken**, or when cleanup is **Never**, the translation only fixes errors. Letting go on **Add more** or **Settings** drops the recording and opens languages or settings.
 
 Without a cleanup and translation provider, only English is offered. An installed Whisper Base or Small translates that dictation offline. Whisper Small is more accurate than Base.
 
@@ -187,12 +197,12 @@ If translation fails, nothing is inserted. Tap to retry the translation.
 
 ## Settings
 
-The main screen holds status, setup, transcription (including vocabulary), and AI cleanup (including the cleanup style). The Translation screen also picks the cleanup and translation provider and model, including Gemini. Other pages:
+The main screen holds status, setup, transcription (including vocabulary), and AI cleanup (including style and tone). The Translation screen also picks the cleanup and translation provider and model, including Gemini. Other pages:
 
 | Page | Contents |
 |---|---|
 | **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
-| **Cleanup style** | *Quick fix*, *Everyday*, *Professional*, *Dev*, your *Custom* settings, or a prompt you saved. **Advanced** shows and changes what the style does. Extra instructions are added to any of them. |
+| **Style and tone** | The style: *Quick fix*, *Everyday*, *Polished*, *Dev*, your *Custom* settings, or a prompt you saved. The tone: *My tone*, *Casual*, *Professional* or *Formal*. **Advanced** shows and changes what the style does. Extra instructions are added to any of them. |
 | **API keys** | Provider keys and custom server address (https only) |
 | **Button & insertion** | When the button shows, and in which apps, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off |
 | **Advanced** | CPU threads (a fresh install uses half the cores, at least 1 and at most 4), CPU cores (Automatic, or one detected cluster: little cores save battery, big cores are fastest), idle unload (default 5 min; sleep time counts, and the phone is not woken), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |

@@ -315,8 +315,8 @@ internal class ButtonOverlay(
         // Once per opening: the safe area may have changed since the last placement.
         val safe = readScreen().safe
         val centre = buttonCentre(buttonSpot(ui))
-        val (styleWidth, languageWidth) = view.wantedWidths(menu)
-        val layout = Perch.layout(menu, styleWidth, languageWidth, centre.x, centre.y, safe, rightEdge, pxPerDp)
+        val (styleWidth, besideWidth) = view.wantedWidths(menu)
+        val layout = Perch.layout(menu, styleWidth, besideWidth, centre.x, centre.y, safe, rightEdge, pxPerDp)
         params.x = layout.window.left
         params.y = layout.window.top
         params.width = layout.window.width
@@ -1007,8 +1007,11 @@ internal class ButtonOverlay(
         // The Perch's window is untouchable, so Android doesn't report it to TalkBack: the button speaks.
         if (accessibility.isTouchExplorationEnabled) {
             announce(
-                if (navigator.inLanguages) Perch.description(open.menu.languages[navigator.language])
-                else Perch.title(open.menu.styles[navigator.style]),
+                when (navigator.list) {
+                    PerchList.STYLES -> Perch.description(navigator.style, navigator.language)
+                    PerchList.TONES -> navigator.tone.label
+                    PerchList.LANGUAGES -> Perch.description(navigator.language)
+                },
             )
         }
     }

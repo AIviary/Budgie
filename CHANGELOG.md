@@ -2,6 +2,23 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## 2.0.0-beta.2 – 2026-12-23
+
+This is a beta of 2.0.0.
+
+### Added
+- **Tone on the Perch.** Slide inward from a style to pick its tone for one dictation: My tone, Casual, Professional or Formal. Everyday and Dev take a tone too; cleanup then replaces only the words that don't fit it. Quick fix, As spoken and saved prompts have no tone.
+- TalkBack's actions menu on the button offers the other tones.
+
+### Changed
+- **Style and tone are two separate choices.** Style is how much Budgie changes, tone is how the result sounds. The settings screen, now called **Style and tone**, lists both; Tone is no longer in Advanced, and it stays when you change the style.
+- The Professional style is now called **Polished**, since Professional is a tone. If you used it, you now have Polished with the Professional tone, which does the same.
+- **Language** is a row of its own on the Perch. Slide inward from it to the languages. A language stays picked when you slide back, so you can add a style and a tone.
+- The Perch's lists have titles, small arrows mark the rows that open another list, and up to seven rows show at once.
+
+### Fixed
+- Cleanup now turns things you list off into a list, also when you said them in one sentence, and numbers steps that have an order. Two of its rules contradicted each other, so it often left them in the sentence. Things only mentioned in passing stay there.
+
 ## 2.0.0-beta.1 – 2026-12-23
 
 This is a beta of 2.0.0.
