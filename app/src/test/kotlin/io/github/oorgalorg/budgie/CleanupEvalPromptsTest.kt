@@ -1,0 +1,35 @@
+package io.github.oorgalorg.budgie
+
+import java.io.File
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/**
+ * scripts/cleanup_eval/run.py tests the prompts in prompts.json on a real model. This keeps them
+ * equal to what the app sends. After changing a prompt, run this test with
+ * `BUDGIE_WRITE_EVAL_PROMPTS=1` to write the file again.
+ */
+class CleanupEvalPromptsTest {
+    // The tests run in app/, or in the project folder from some IDEs.
+    private val file = listOf("../scripts/cleanup_eval/prompts.json", "scripts/cleanup_eval/prompts.json")
+        .map(::File).first { it.isFile }
+
+    private fun current(): Map<String, String> =
+        Prefs.REWRITE_CHOICES.associate { (level, _) ->
+            level to CleanupPrompts.composeSimple(SimpleCleanupRules(rewriteLevel = level))
+        } + ("dev" to PostProcessor.DEV_PROMPT)
+
+    @Test fun `the evaluated prompts are the app's`() {
+        val stored = JSONObject(file.readText(Charsets.UTF_8))
+        val hint = Vocabulary.parse("{terms}").promptHint()
+        if (System.getenv("BUDGIE_WRITE_EVAL_PROMPTS") == "1") {
+            stored.put("note", PostProcessor.TRANSCRIPT_NOTE).put("hint", hint)
+            for ((name, text) in current()) stored.getJSONObject("prompts").put(name, text)
+            file.writeText(stored.toString(1) + "\n", Charsets.UTF_8)
+        }
+        assertEquals(PostProcessor.TRANSCRIPT_NOTE, stored.getString("note"))
+        assertEquals(hint, stored.getString("hint"))
+        for ((name, text) in current()) assertEquals(name, text, stored.getJSONObject("prompts").optString(name))
+    }
+}

@@ -45,6 +45,8 @@ python3 scripts/inherited_lines.py --check   # fail if any inherited line remain
 
 `make integration-test` runs every catalog model through the desktop sherpa-onnx JNI on Linux x64. That desktop build uses sherpa-onnx's own ONNX Runtime. The APK uses Maven Central ONNX Runtime 1.32.0. See [CLAUDE.md](CLAUDE.md).
 
+After changing a built-in cleanup prompt, run `BUDGIE_WRITE_EVAL_PROMPTS=1 ./gradlew testDebugUnitTest --tests '*CleanupEvalPromptsTest'`, then `python3 scripts/cleanup_eval/run.py --provider gemini` (or `openai`, `anthropic`, `openrouter`). It sends made-up dictations to the provider and counts errors fixed and good text damaged. It needs that provider's API key, for example in `GEMINI_API_KEY`.
+
 `DOWNLOAD=1` also downloads Moonshine Tiny and Parakeet 110M for real through `ModelDownloader`, with one connection cut in each, and checks they install and transcribe. It needs the network, about 230 MB.
 
 `python3 scripts/inherited_lines.py --check` needs the full git history. It fails on any line that `git blame` attributes to Phone Whisper or evilknivel/phone-whisper, unless `scripts/inherited_allowlist.txt` lists that line. Write contributions fresh. Do not copy code from those projects or their forks.

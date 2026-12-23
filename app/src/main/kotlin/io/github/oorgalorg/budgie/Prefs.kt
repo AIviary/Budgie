@@ -234,7 +234,7 @@ object Prefs {
 
     /** Simple rewrite levels, labelled by how much the model may change the speaker's words. */
     val REWRITE_CHOICES: List<Pair<String, String>> = listOf(
-        Pair(REWRITE_LIGHT, "Light: punctuation and capitalization only"),
+        Pair(REWRITE_LIGHT, "Light: corrections only"),
         Pair(REWRITE_STANDARD, "Standard: Simple cleanup rules"),
         Pair(REWRITE_POLISHED, "Polished: clearer sentences"),
     )

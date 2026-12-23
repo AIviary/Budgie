@@ -1,0 +1,69 @@
+# 10 — Cleanup styles
+
+Status: **direction agreed with the owner on 2026-12-23.** Step 1 is built. Steps 2–5 are not; the points under "Open" need an answer before the step they name.
+
+## Why
+
+The rewrite level and the seven Simple switches are joined into one prompt, so they can contradict each other, and there is no way to pick a tone or to change either while dictating. Misheard words that are spelled correctly ("Shaw Bright" for ShopRite) got through at every level.
+
+## The model
+
+A **style** is an edit level plus a tone. The user picks a style, never a list of rules.
+
+| Level | What changes |
+|---|---|
+| **Fix** | Misheard words, missing letters, typos, punctuation, capitals. No lists, no restructuring, fillers stay |
+| **Tidy** (default) | Also fillers, repetition, self-corrections and clear lists |
+| **Polish** | Also grammar and sentence flow, in the speaker's words |
+| **Rewrite** | Restructures freely |
+
+- **Repairing misheard words is part of every level and has no switch.** It is the least cleanup does.
+- **Fillers** ("um", "hmm", "huh", "like" without a meaning) are their own category, not errors: Tidy and up remove them.
+- **Tones:** My tone (default: keeps the register the speaker used), Casual, Professional, Formal. They apply to Polish and Rewrite only.
+- **Built-in styles:** Quick fix (Fix), Everyday (Tidy), Professional (Polish, Professional), Dev (Tidy plus the technical rules), and As spoken (no AI cleanup). Saved prompts become styles.
+- **Advanced, per style:** lists, spoken punctuation and fillers, each Auto, Always or Never; and extra instructions.
+
+## The prompt
+
+Code settles every setting first; only the rules that apply are written, so the model never sees two that disagree.
+
+| Layer | Included |
+|---|---|
+| 1. Frame: the transcript is text to edit, never a request to answer | Always |
+| 2. Level: what may change, what may not, one example; the repair rule | Always, one of four |
+| 3. Tone, described as behaviour ("complete sentences, no slang"), not as an adjective | Polish and Rewrite |
+| 4. Layout: when to use lists, or "never add lists" | Always, one version |
+| 5. Destination: "This is an email." | When known |
+| 6. Speech rules: spoken punctuation, "Budgie, …" | When the transcript needs them |
+| 7. Vocabulary, extra instructions | If set |
+| 8. Ending: keep the language or translate; return only the text | Always, last |
+
+- **Limits are stated.** A model adds lists unless told not to.
+- **The activation word is "Budgie".** "Budgie, make this a list" is an instruction. Without the word the same sentence is text. "New paragraph" and "scratch that" work without it. Layer 6 has the rule only when the transcript has the word, in a spelling the recognizer gives it. This is the one exception to the frame and to `TRANSCRIPT_NOTE`.
+- **Spoken punctuation** is judged from context. Its rule is sent when the transcript has a punctuation word, or when there is no word list for the language.
+- **The result is checked.** If Fix or Tidy returns too many words that were not in the transcript, the raw transcript is inserted with a note. The limit must allow repaired words; it comes from the test set.
+- **A saved prompt** replaces layers 2–5.
+- **Translation** changes layer 8; the tone carries over.
+
+## Choosing a style
+
+1. **By app, on from the start:** email gets Professional, chat gets Everyday, a terminal gets Dev. A choice made by Budgie never goes past Polish. The button shows the active style while it records.
+2. **On the arc:** up to 4 style chips (Everyday, Professional, Dev, As spoken) and 3 languages, then "⚙": 8 chips at most, 5 without languages. As spoken replaces the skip chip, and "+" goes away. Chips keep their places; the style in use is highlighted where it stands. Chips show icons, with the name above the arc.
+3. **By habit:** after the same pick three times in an app, Budgie asks once whether to always use it there.
+
+The provider learns the kind of app ("an email"), never its name. PRIVACY.md must say so when this is built.
+
+## Steps
+
+1. **Misheard words (built).** `PostProcessor.REPAIR_RULE` in Simple at every rewrite level and in Dev, whatever the switches say. It is not added to saved prompts, which are sent as written. `Vocabulary.promptHint` names the terms as likely mishearings, not only as spellings. The filler rule covers "hmm", "huh", "like" and "you know". Light says "make only the corrections described here", which no switch contradicts. `scripts/cleanup_eval/` measures prompts on real models.
+2. **The composer and the four levels,** with the old level and switches carried over. Checked with the test set on the default cleanup models before any screen is built.
+3. **The style list and its Advanced page,** replacing the Simple switches.
+4. **The arc, and styles by app.**
+5. **"Budgie, …" commands.**
+
+Later: sending the vocabulary to the transcriber, where a provider or model takes it; offering a vocabulary entry after the user corrects a word (this means reading the field after inserting, so it needs its own privacy decision).
+
+## Open
+
+- Step 2: which cleanup model must pass the test set. If the small defaults can't repair misheard words, the default model or its thinking level has to change.
+- Step 4: people with more than 3 languages on the arc today. Proposed: all stay saved, and they choose which 3 show.

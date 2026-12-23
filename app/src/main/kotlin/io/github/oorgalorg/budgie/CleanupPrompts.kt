@@ -58,13 +58,15 @@ object CleanupPrompts {
     private const val SIMPLE_KEEP_LANGUAGE = "Keep the original meaning and the original language: never translate."
     private const val SIMPLE_RETURN = "Return only the cleaned text, with no quotes or labels."
 
-    private const val SIMPLE_FIX_RECOGNITION = "Fix punctuation, capitalization, and clear recognition errors."
+    private const val SIMPLE_FIX_RECOGNITION = "Fix punctuation and capitalization."
     private const val SIMPLE_QUESTION_MARKS = "End questions with \"?\"."
     private const val SIMPLE_SPOKEN_PUNCTUATION =
         "Replace a spoken punctuation word with its mark only when the speaker clearly dictates it " +
             "(\"hello comma world\" becomes \"hello, world\"); keep the word when it has its normal meaning " +
             "(\"a short period of time\")."
-    private const val SIMPLE_REMOVE_FILLERS = "Remove \"um\", \"uh\", and \"er\"."
+    private const val SIMPLE_REMOVE_FILLERS =
+        "Remove filler words such as \"um\", \"uh\", \"er\", \"hmm\", \"huh\", \"like\", and \"you know\"; " +
+            "keep a word that carries meaning (\"I like it\")."
     private const val SIMPLE_DROP_RESTARTS =
         "When the speaker restarts a phrase, keep only the restart (\"I need, I know we need eggs\" becomes " +
             "\"I know we need eggs\"); keep intended repetition such as \"very, very good\"."
@@ -78,7 +80,7 @@ object CleanupPrompts {
      * Level base sentences. The level sets this base; the switches still add or drop their
      * own rules even when a switch conflicts with the level.
      */
-    const val LIGHT_BASE = "Fix punctuation and capitalization only. Keep the speaker's words."
+    const val LIGHT_BASE = "Make only the corrections described here. Otherwise keep the speaker's words."
     const val STANDARD_BASE = "Apply the Simple cleanup rules in this prompt."
     const val POLISHED_BASE =
         "Apply the Simple cleanup rules in this prompt. Make the sentences clearer."
@@ -125,10 +127,10 @@ object CleanupPrompts {
     /**
      * Simple composed from [rules]. The rewrite level sets the base sentence. Each switch
      * still adds or drops its own rule, even when that rule conflicts with the level.
-     * Always-on lines stay in every result.
+     * Always-on lines, [PostProcessor.REPAIR_RULE] among them, stay in every result.
      */
     fun composeSimple(rules: SimpleCleanupRules): String {
-        val parts = mutableListOf(SIMPLE_OPENING, SIMPLE_TREAT_AS_TEXT, levelBase(rules.rewriteLevel))
+        val parts = mutableListOf(SIMPLE_OPENING, SIMPLE_TREAT_AS_TEXT, levelBase(rules.rewriteLevel), PostProcessor.REPAIR_RULE)
         if (rules.fixRecognition) parts += SIMPLE_FIX_RECOGNITION
         if (rules.questionMarks) parts += SIMPLE_QUESTION_MARKS
         if (rules.spokenPunctuation) parts += SIMPLE_SPOKEN_PUNCTUATION

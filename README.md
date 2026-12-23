@@ -164,11 +164,13 @@ Hold the button for cleanup (default). You can set cleanup to always or never.
 
 While Simple is selected, the screen shows a rewrite level and Simple switches. The level is labelled by how much the model may change the speaker's words:
 
-- **Light:** punctuation and capitalization only. Keep the speaker's words.
+- **Light:** corrections only. Otherwise keep the speaker's words.
 - **Standard** (default): the Simple cleanup rules.
 - **Polished:** Standard, plus clearer sentences. The language still stays.
 
-The switches default as follows: fix punctuation, capitalization, and recognition errors; end questions with a question mark; drop a restart and keep intended repetition; keep only the correction; put lists of 3+ items on separate lines; remove um, uh, and er. Spoken punctuation words become marks only when dictated: that switch is off by default. The level sets the base prompt. A switch still adds or drops its own rule, even when that rule conflicts with the level. View on Simple shows the composed text for the current level and switches.
+At every level, and in Dev, cleanup also repairs misheard words: a word or name that makes no sense in its sentence becomes the similar-sounding one that does, and missing letters are filled in. This has no switch. Words in your Vocabulary are tried first. A prompt you saved is sent as you wrote it, without this rule.
+
+The switches default as follows: fix punctuation and capitalization; end questions with a question mark; drop a restart and keep intended repetition; keep only the correction; put lists of 3+ items on separate lines; remove filler words such as um, hmm, and like. Spoken punctuation words become marks only when dictated: that switch is off by default. The level sets the base prompt. A switch still adds or drops its own rule, even when that rule conflicts with the level. View on Simple shows the composed text for the current level and switches.
 
 **Extra instructions** sit on the same screen. Empty adds nothing. Otherwise Budgie adds the text after the selected prompt and the vocabulary hint. Dev stays one preset. Switches and the rewrite level do not apply to Dev or to a custom prompt. Extra instructions may still append to Dev and to a custom prompt. **Insert Simple cleanup** in the add or edit dialog copies the composed Simple text for the current level and switches. Later level or switch changes do not rewrite a saved custom prompt. Dev cleanup turns "command mode …" into shell commands.
 

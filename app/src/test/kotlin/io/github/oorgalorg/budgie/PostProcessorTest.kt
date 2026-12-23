@@ -102,7 +102,7 @@ internal class PostProcessorTest {
     // --- The built-in prompts ---
 
     private val devRules = "Clean up this dictated transcript from a software developer. Fix spelling, grammar and punctuation. " +
-        "Speech recognition often gets technical words wrong: write the names of programs, programming languages, libraries, " +
+        "${PostProcessor.REPAIR_RULE} It gets technical words wrong most often: write the names of programs, programming languages, libraries, " +
         "services, commands and files the way they are normally written (for example \"GitHub\", \"PostgreSQL\", \"kubectl\", " +
         "\"README.md\"). Turn spoken symbols into symbols where they are meant as symbols (\"dash dash help\" becomes \"--help\", " +
         "\"dot env\" becomes \".env\", a \"colon\" at the end of a phrase becomes \":\"). Make an unclear phrase clearer only " +

@@ -2,6 +2,14 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
+## Unreleased
+
+### Changed
+- AI cleanup now looks for misheard words, also when they are spelled correctly: a word or name that makes no sense in its sentence becomes the similar-sounding one that does. It also completes words with missing letters. This is part of Simple cleanup at every rewrite level and of Dev cleanup, and has no switch. A prompt you saved stays as it is.
+- Cleanup uses your Vocabulary to recognize misheard words, not only to spell them.
+- Filler removal also covers "hmm", "huh", "like" and "you know" where they mean nothing.
+- The Light rewrite level no longer contradicts the Simple switches.
+
 ## 1.13.1-beta.1 – 2026-12-22
 
 This is a beta of 1.13.1.

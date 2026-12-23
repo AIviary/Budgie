@@ -403,7 +403,7 @@ Your own words and names. Stored in the `vocabulary` pref, one entry per line: `
 
 **`apply(text)`**: one pass, left to right; each match is replaced by the term its key maps to. The matched folded text, with its whitespace runs collapsed, is exactly one of the keys (the pattern's literals are the keys' words), so the lookup always finds it; were it ever missing, the original text of the match stays. A replacement is never matched again (no chains). No entries → `text` unchanged.
 
-**`promptHint()`**: null without entries; otherwise "Spell these words and names exactly as written here: " + the terms in order, joined by ", ", + ".". Only the parsed entries (so at most 500).
+**`promptHint()`**: null without entries; otherwise (changed by [10](10-cleanup-styles.md)) a sentence that names them as often misheard and asks for exactly this spelling + the terms in order, joined by ", ", + ". Never add one that was not said.". Only the parsed entries (so at most 500).
 
 **`format(entries)`**: one line per entry, `Term` or `Term = a, b`, joined with `\n`. `parse(format(x))` gives `x` back for entries the editor accepts.
 

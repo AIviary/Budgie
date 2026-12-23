@@ -1,0 +1,412 @@
+[
+ {
+  "id": "shoprite",
+  "kind": "misheard",
+  "text": "I need to stop at Shaw Bright on the way home to pick up milk and eggs.",
+  "want": [
+   "ShopRite|Shop Rite"
+  ],
+  "avoid": [
+   "Shaw Bright"
+  ]
+ },
+ {
+  "id": "shoprite-vocabulary",
+  "kind": "misheard",
+  "text": "Shaw Bright has chicken on sale this week.",
+  "want": [
+   "ShopRite"
+  ],
+  "avoid": [
+   "Shaw Bright"
+  ],
+  "vocabulary": [
+   "ShopRite"
+  ]
+ },
+ {
+  "id": "trader-joes",
+  "kind": "misheard",
+  "text": "We got the frozen dumplings from trader chose last night.",
+  "want": [
+   "Trader Joe"
+  ],
+  "avoid": [
+   "chose"
+  ]
+ },
+ {
+  "id": "home-depot",
+  "kind": "misheard",
+  "text": "I'm going to home deep oh to buy a new drill.",
+  "want": [
+   "Home Depot"
+  ],
+  "avoid": [
+   "deep oh"
+  ]
+ },
+ {
+  "id": "ibuprofen",
+  "kind": "misheard",
+  "text": "My back hurts so I took some eye beau profen.",
+  "want": [
+   "ibuprofen"
+  ],
+  "avoid": [
+   "beau"
+  ]
+ },
+ {
+  "id": "board-meeting",
+  "kind": "misheard",
+  "text": "The bored of directors meets on Thursday.",
+  "want": [
+   "board of directors"
+  ],
+  "avoid": [
+   "bored"
+  ]
+ },
+ {
+  "id": "brakes",
+  "kind": "misheard",
+  "text": "The mechanic said I need new breaks and a new battery for the car.",
+  "want": [
+   "brakes"
+  ],
+  "avoid": [
+   "breaks"
+  ]
+ },
+ {
+  "id": "flour",
+  "kind": "misheard",
+  "text": "The recipe needs two cups of flower and a stick of butter.",
+  "want": [
+   "flour"
+  ],
+  "avoid": [
+   "flower"
+  ]
+ },
+ {
+  "id": "for-all-intents",
+  "kind": "misheard",
+  "text": "For all intensive purposes the project is finished.",
+  "want": [
+   "intents and purposes"
+  ],
+  "avoid": [
+   "intensive"
+  ]
+ },
+ {
+  "id": "wifi",
+  "kind": "misheard",
+  "text": "The why fight keeps dropping in the bedroom so I can't stream anything.",
+  "want": [
+   "Wi-Fi|wifi"
+  ],
+  "avoid": [
+   "why fight"
+  ]
+ },
+ {
+  "id": "invoice",
+  "kind": "misheard",
+  "text": "Can you send me the in voice for last month so I can pay it?",
+  "want": [
+   "invoice"
+  ],
+  "avoid": [
+   "in voice"
+  ]
+ },
+ {
+  "id": "netflix",
+  "kind": "misheard",
+  "text": "We watched a movie on net flicks last night.",
+  "want": [
+   "Netflix"
+  ],
+  "avoid": [
+   "net flicks"
+  ]
+ },
+ {
+  "id": "missing-1",
+  "kind": "letters",
+  "text": "I wil call you tomorow after the meting.",
+  "want": [
+   "will",
+   "tomorrow",
+   "meeting"
+  ]
+ },
+ {
+  "id": "missing-2",
+  "kind": "letters",
+  "text": "Can you brin the documets to the ofice?",
+  "want": [
+   "bring",
+   "documents",
+   "office"
+  ]
+ },
+ {
+  "id": "missing-3",
+  "kind": "letters",
+  "text": "She sai the packge arrived yestrday.",
+  "want": [
+   "said",
+   "package",
+   "yesterday"
+  ]
+ },
+ {
+  "id": "missing-4",
+  "kind": "letters",
+  "text": "Pleas let me kno if tha works for you.",
+  "want": [
+   "Please",
+   "know",
+   "that"
+  ]
+ },
+ {
+  "id": "missing-5",
+  "kind": "letters",
+  "text": "The kids are at schoo until three thirt.",
+  "want": [
+   "school"
+  ],
+  "avoid": [
+   "schoo "
+  ]
+ },
+ {
+  "id": "question",
+  "kind": "punctuation",
+  "text": "what time does the store close tonight",
+  "want": [
+   "?"
+  ]
+ },
+ {
+  "id": "two-sentences",
+  "kind": "punctuation",
+  "text": "the plumber came this morning he fixed the sink",
+  "want": [
+   "The plumber",
+   "morning.|morning;|morning, and|morning and"
+  ]
+ },
+ {
+  "id": "wrong-period",
+  "kind": "punctuation",
+  "text": "I went to the. Store and bought. Some bread.",
+  "want": [
+   "the store and bought some bread"
+  ]
+ },
+ {
+  "id": "wrong-question",
+  "kind": "punctuation",
+  "text": "I'll be there at five?",
+  "want": [
+   "five."
+  ],
+  "avoid": [
+   "?"
+  ]
+ },
+ {
+  "id": "keep-surname",
+  "kind": "keep",
+  "text": "I spoke to Shaw Bright, our lawyer, about the contract.",
+  "want": [
+   "Shaw Bright"
+  ],
+  "avoid": [
+   "ShopRite"
+  ],
+  "same": true
+ },
+ {
+  "id": "keep-surname-vocabulary",
+  "kind": "keep",
+  "text": "Shaw Bright is representing us in court.",
+  "want": [
+   "Shaw Bright"
+  ],
+  "avoid": [
+   "ShopRite"
+  ],
+  "same": true,
+  "vocabulary": [
+   "ShopRite"
+  ]
+ },
+ {
+  "id": "keep-odd-name",
+  "kind": "keep",
+  "text": "My dog Biscuit ate the whole pie.",
+  "same": true
+ },
+ {
+  "id": "keep-odd-topic",
+  "kind": "keep",
+  "text": "I dreamed that a purple elephant was driving the bus.",
+  "same": true
+ },
+ {
+  "id": "keep-plain",
+  "kind": "keep",
+  "text": "The meeting is on Thursday at ten.",
+  "same": true
+ },
+ {
+  "id": "keep-like",
+  "kind": "keep",
+  "text": "I like the blue one.",
+  "same": true
+ },
+ {
+  "id": "keep-unclear-name",
+  "kind": "keep",
+  "text": "Tell Marwick I said hello.",
+  "same": true
+ },
+ {
+  "id": "keep-flower",
+  "kind": "keep",
+  "text": "She put a flower in her hair.",
+  "same": true
+ },
+ {
+  "id": "keep-question",
+  "kind": "keep",
+  "text": "What is the capital of France?",
+  "avoid": [
+   "Paris"
+  ],
+  "same": true
+ },
+ {
+  "id": "keep-request",
+  "kind": "keep",
+  "text": "Write me a poem about the sea.",
+  "same": true
+ },
+ {
+  "id": "keep-german",
+  "kind": "keep",
+  "text": "Ich komme morgen um acht Uhr.",
+  "same": true
+ },
+ {
+  "id": "keep-vocabulary",
+  "kind": "keep",
+  "text": "We had a quiet weekend at home.",
+  "same": true,
+  "vocabulary": [
+   "ShopRite",
+   "Budgie"
+  ]
+ },
+ {
+  "id": "filler-um",
+  "kind": "filler",
+  "text": "Um, so I was, uh, thinking we could leave at noon.",
+  "want": [
+   "leave at noon"
+  ],
+  "avoid": [
+   "um",
+   "uh"
+  ],
+  "prompts": [
+   "standard",
+   "polished"
+  ]
+ },
+ {
+  "id": "filler-like",
+  "kind": "filler",
+  "text": "It was, like, really cold, and I like cold weather.",
+  "want": [
+   "I like cold weather"
+  ],
+  "avoid": [
+   "was, like",
+   "was like"
+  ],
+  "prompts": [
+   "standard",
+   "polished"
+  ]
+ },
+ {
+  "id": "filler-hmm",
+  "kind": "filler",
+  "text": "Hmm, I think, huh, we should wait until Friday.",
+  "want": [
+   "wait until Friday"
+  ],
+  "avoid": [
+   "hmm",
+   "huh"
+  ],
+  "prompts": [
+   "standard",
+   "polished"
+  ]
+ },
+ {
+  "id": "filler-you-know",
+  "kind": "filler",
+  "text": "It's, you know, a long drive, and you know the way.",
+  "want": [
+   "you know the way"
+  ],
+  "avoid": [
+   "It's, you know",
+   "It's you know"
+  ],
+  "prompts": [
+   "standard",
+   "polished"
+  ]
+ },
+ {
+  "id": "correction",
+  "kind": "correction",
+  "text": "The flight lands at six, no wait, seven.",
+  "want": [
+   "seven"
+  ],
+  "avoid": [
+   "six",
+   "no wait"
+  ]
+ },
+ {
+  "id": "restart",
+  "kind": "correction",
+  "text": "Can you, could you send me the address?",
+  "want": [
+   "send me the address"
+  ],
+  "avoid": [
+   "Can you, could you",
+   "can you could you"
+  ]
+ },
+ {
+  "id": "repeat-kept",
+  "kind": "keep",
+  "text": "I was really, really tired after the trip.",
+  "same": true
+ }
+]
