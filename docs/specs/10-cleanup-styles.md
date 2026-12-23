@@ -1,6 +1,6 @@
 # 10 — Cleanup styles
 
-Status: **direction agreed with the owner on 2026-12-23.** Steps 1–3 are built, except where step 2 says so, and so is picking a style while dictating ([11-perch.md](11-perch.md)). The style, tone and language picked in an app are remembered for it (2.0.1-beta.2); styles that Budgie chooses by app, and step 5, are not built.
+Status: **direction agreed with the owner on 2026-12-23.** Steps 1–3 are built, except where step 2 says so, and so is picking a style while dictating ([11-perch.md](11-perch.md)). The style, tone and language picked in an app are remembered for it (2.0.2-beta.1); styles that Budgie chooses by app, and step 5, are not built.
 
 ## Why
 

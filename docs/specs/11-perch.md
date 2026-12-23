@@ -1,6 +1,6 @@
 # 11 — The Perch
 
-Status: **approved by the owner on 2026-12-23** from an animated mock-up, and built. The rows Style, Tone and Language came with 2.0.1-beta.1, at the owner's suggestion; 2.0.0-beta.1 had the styles in the first list and the languages in the second. The owner expects more revisions before 2.x is stable. Since 2.0.1-beta.2 it remembers picks, also asked for by the owner, who calls it the hot bar; that is its name in the app and the README, and Perch stays the name in the code. It replaces the arc of [05](05-button-and-arc.md) ("The arc", D1) and step 4's arc chips in [10](10-cleanup-styles.md).
+Status: **approved by the owner on 2026-12-23** from an animated mock-up, and built. The rows Style, Tone and Language came with 2.0.1-beta.1, at the owner's suggestion; 2.0.0-beta.1 had the styles in the first list and the languages in the second. The owner expects more revisions before 2.x is stable. Since 2.0.2-beta.1 it remembers picks, also asked for by the owner, who calls it the hot bar; that is its name in the app and the README, and Perch stays the name in the code. It replaces the arc of [05](05-button-and-arc.md) ("The arc", D1) and step 4's arc chips in [10](10-cleanup-styles.md).
 
 ## Why
 

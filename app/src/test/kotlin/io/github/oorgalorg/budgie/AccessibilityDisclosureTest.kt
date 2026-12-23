@@ -7,7 +7,7 @@ import org.junit.Test
 
 class AccessibilityDisclosureTest {
 
-    /** D2 (a), as the owner approved it, with the app list's words added in 1.13.1 and the hot bar's in 2.0.1: the text Google Play's prominent-disclosure rule is about. */
+    /** D2 (a), as the owner approved it, with the app list's words added in 1.13.1 and the hot bar's in 2.0.2: the text Google Play's prominent-disclosure rule is about. */
     @Test fun `the disclosure text`() {
         val parts = listOf(
             "Budgie uses Android's accessibility service for three things:",
