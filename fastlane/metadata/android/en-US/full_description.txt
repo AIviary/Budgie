@@ -2,7 +2,7 @@ Your voice, typed into any app. Offline by default. Optional AI cleanup. Your ke
 
 Budgie is a free, open-source voice typing app for Android. A floating button sits over the app you type in. Tap the button and speak. Budgie inserts the text into the focused field. Speech recognition runs on the phone by default, so the audio stays on the device.
 
-Hold the button to clean the text with an AI model. The model adds punctuation, applies corrections that you speak, and turns spoken lists into lists. Slide your thumb onto a language to insert a translation.
+Hold the button to clean the text with an AI model. The model adds punctuation, applies corrections that you speak, and turns spoken lists into lists. Slide your thumb to pick a style, a tone, or a language to translate into.
 
 Bring your own AI. Cleanup uses your API key for Claude, Gemini, OpenAI, OpenRouter, or a server that you run. Budgie has no account, no subscription, and no backend.
 

@@ -148,8 +148,8 @@ internal class ButtonOverlay(
     /** The satellite windows added now, so none is added twice or removed when it isn't there. */
     private val attached = mutableSetOf<View>()
 
-    /** The open Perch: its rows and the thumb's way through them. */
-    private class OpenPerch(val menu: PerchMenu, val navigator: PerchNavigator, val safe: Box)
+    /** The open Perch: the thumb's way through its rows. */
+    private class OpenPerch(val navigator: PerchNavigator, val safe: Box)
     private var perch: OpenPerch? = null
     /** Which way the resting thumb scrolls the Perch: -1 up, 1 down, 0 not. */
     private var autoScroll = 0
@@ -315,14 +315,15 @@ internal class ButtonOverlay(
         // Once per opening: the safe area may have changed since the last placement.
         val safe = readScreen().safe
         val centre = buttonCentre(buttonSpot(ui))
-        val (styleWidth, languageWidth) = view.wantedWidths(menu)
-        val layout = Perch.layout(menu, styleWidth, languageWidth, centre.x, centre.y, safe, rightEdge, pxPerDp)
+        val (mainWidth, besideWidth) = view.wantedWidths(menu)
+        val layout = Perch.layout(menu, mainWidth, besideWidth, centre.x, centre.y, safe, rightEdge, pxPerDp)
         params.x = layout.window.left
         params.y = layout.window.top
         params.width = layout.window.width
         params.height = layout.window.height
         view.animate().cancel()
-        view.open(menu, layout, rightEdge)
+        val navigator = PerchNavigator(menu, px(Perch.STEP_DP), px(Perch.ENTER_DP), px(Perch.EXIT_DP))
+        view.open(menu, layout, navigator, rightEdge)
         // It unfolds from the button.
         view.pivotX = if (rightEdge) layout.window.width.toFloat() else 0f
         view.pivotY = (centre.y - layout.window.top).toFloat()
@@ -334,7 +335,7 @@ internal class ButtonOverlay(
             view.clear()
             return false
         }
-        perch = OpenPerch(menu, PerchNavigator(menu, px(Perch.STEP_DP), px(Perch.ENTER_DP), px(Perch.EXIT_DP)), safe)
+        perch = OpenPerch(navigator, safe)
         autoScroll = 0
         view.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(PERCH_OPEN_MS).setInterpolator(OvershootInterpolator(1.2f)).start()
         return true
@@ -1002,13 +1003,12 @@ internal class ButtonOverlay(
 
     private fun perchMoved(open: OpenPerch) {
         val navigator = open.navigator
-        ui?.perch?.view?.follow(navigator, open.menu)
+        ui?.perch?.view?.follow(navigator)
         haptics.play(Haptic.TICK)
         // The Perch's window is untouchable, so Android doesn't report it to TalkBack: the button speaks.
         if (accessibility.isTouchExplorationEnabled) {
             announce(
-                if (navigator.inLanguages) Perch.description(open.menu.languages[navigator.language])
-                else Perch.title(open.menu.styles[navigator.style]),
+                navigator.description(),
             )
         }
     }

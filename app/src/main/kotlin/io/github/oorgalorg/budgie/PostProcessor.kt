@@ -121,6 +121,8 @@ internal object PostProcessor {
         // 1.13.1 and 1.13.2-beta.1, before the styles.
         "b7d82de9361356f6945d88b50f17adaae2e5e10eca41822bb69a21c8b5a70c95",
         "12a1a887f6c48322c6c56d7d19688a159bfe73e2391ec11ae77137d0535d7da9",
+        // Everyday in 2.0.0-beta.1.
+        "3f44088f1ab150a5f0626fcdb72801f7e88ff773a136bfa987d49e4b6b4abf07",
     )
     private val LEGACY_DEV_SHA256 = setOf(
         "fc48c8f2d65f6bf9f40b15b9a4472f5258229149996d618d4465d3d65fabff29",
@@ -128,6 +130,8 @@ internal object PostProcessor {
         // 1.13.0 and 1.13.1, then 1.13.2-beta.1, before the styles.
         "c58673f6c809d66fbb815d8ca3f64bffa363f36541b2c4b220845619b1c94574",
         "b6b8f8c94f58b2966895a49368596d4318a2060f2905d14382cc35c60a4786c3",
+        // 2.0.0-beta.1.
+        "7198eb6e77d6a3ef3fde715527caa56306cffbdce6c10b1b0b651812176179a9",
     )
 
     /**
