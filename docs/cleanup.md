@@ -1,36 +1,38 @@
 # AI cleanup and translation
 
-This file holds Simple cleanup, extra instructions, Gemini thinking, and translation rules. The short cleanup steps stay in [README.md](../README.md). Dictate actions stay in [using.md](using.md).
+This file holds cleanup styles, tones, extra instructions, Gemini thinking, and translation rules. The short cleanup steps stay in [README.md](../README.md). Dictate actions stay in [using.md](using.md).
 
-## Prompts
+## Styles and tones
 
-**AI cleanup → Cleanup prompt** opens the prompt list. Pick **Simple cleanup** (default), **Dev cleanup**, or a prompt you saved. You can keep several custom prompts and switch between them. The info button on a built-in prompt opens its full text. **Copy to your prompts** in that view puts the text in a custom prompt. Save then uses the custom prompt.
+**AI cleanup → Style and tone** sets what cleanup does. **Style** is how much Budgie changes:
+
+- **Quick fix:** only errors: misheard words, typos and punctuation. Filler words stay.
+- **Everyday** (default): your words, without filler words and slips. Things you list off become a list.
+- **Polished:** also better grammar and smoother sentences.
+- **Dev:** for coding: technical names, spoken symbols, and "command …" for a shell command.
+
+**Tone** is how the result sounds. It goes with every style except Quick fix:
+
+- **My tone** (default): however you were already talking.
+- **Casual:** like a message to a friend.
+- **Professional:** for a colleague or a client, polite and direct.
+- **Formal:** no contractions or everyday expressions.
+
+With Everyday and Dev, a tone replaces only the words that do not fit it. The tone stays when you change the style.
+
+**Advanced** shows every setting the style uses: how far cleanup may go (Keep my words, Polish, Rewrite), filler words, restarted phrases, corrections, punctuation, question marks, spoken punctuation, lists and technical terms. Change one and the style becomes **Custom**. Pick a style again to set everything back. Your Custom settings are kept, so you can pick Custom again.
+
+Every style also repairs misheard words. A word or name that makes no sense in its sentence becomes the similar-sounding one that does. Missing letters are filled in. This has no switch. Words in your Vocabulary are tried first.
+
+Without a provider, Budgie still lists the styles. A pick then says that cleanup is not set up.
+
+You can also save **your own prompts** on this screen. A saved prompt is sent as you wrote it, without the rule for misheard words and without a tone or the Advanced settings. The info button on a style shows its prompt. **Copy to your prompts** there gives you a copy to edit. A copy does not follow later changes to the style.
 
 Transcription and cleanup pick providers separately. The main screen and the Translation screen both pick the cleanup and translation provider and model, including Gemini. A change on one screen changes the other.
 
-## Simple cleanup
-
-While Simple is selected, the screen shows a rewrite level and Simple switches. The level is labelled by how much the model may change the speaker's words:
-
-- **Light:** corrections only. Otherwise keep the speaker's words.
-- **Standard** (default): the Simple cleanup rules.
-- **Polished:** Standard, plus clearer sentences. Cleanup still does not translate.
-
-At every level, and in Dev, cleanup also repairs misheard words: a word or name that makes no sense in its sentence becomes the similar-sounding one that does, and missing letters are filled in. This has no switch. Words in your Vocabulary are tried first. A prompt you saved is sent as you wrote it, without this rule.
-
-The switches default as follows: fix punctuation and capitalization; end questions with a question mark; drop a restart and keep intended repetition; keep only the correction; put lists of 3+ items on separate lines; remove filler words such as um, hmm, and like. Spoken punctuation words become marks only when dictated. That switch is off by default.
-
-The level sets the base prompt. A switch still adds or drops its own rule, even when that rule conflicts with the level. View on Simple shows the composed text for the current level and switches.
-
 ## Extra instructions
 
-**Extra instructions** sit on the same screen. Empty adds nothing. Otherwise Budgie adds the text after the selected prompt and the vocabulary hint.
-
-Dev stays one preset. Switches and the rewrite level do not apply to Dev or to a custom prompt. Extra instructions may still append to Dev and to a custom prompt.
-
-**Insert Simple cleanup** in the add or edit dialog copies the composed Simple text for the current level and switches. Later level or switch changes do not rewrite a saved custom prompt.
-
-Dev cleanup turns "command mode …" into shell commands.
+**Extra instructions** sit on the same screen. Empty adds nothing. Otherwise Budgie adds the text after the selected style or prompt.
 
 ## Gemini thinking
 
@@ -48,15 +50,15 @@ If cleanup fails or exceeds 8 s plus 1 s per 100 characters, Budgie inserts the 
 
 ## Translation
 
-Pick up to 6 languages under **AI cleanup → Translation**. Hold the button until the ring is full, then slide onto a language.
+Pick up to 6 languages under **AI cleanup → Translation**. Hold the button until the ring is full, slide to **Language**, then toward the middle of the screen, then to a language.
 
-Only languages Budgie can translate into are offered. Your own language is left out. Without a cleanup provider only English is offered. A multilingual Whisper model translates that dictation on the phone. An installed Whisper Base or Small does that work.
+Only languages Budgie can translate into are offered. Your own language is left out. Without a cleanup provider only English is offered. A multilingual Whisper model translates that dictation on the phone. An installed Whisper Base or Small does that work. Whisper Small is more accurate than Base.
 
 Without a provider and without such a model, picking English shows a message saying what is missing. The dictation goes on untranslated.
 
 The cleanup and translation model translates when a provider is set. A cleanup and translation key is enough even if cleanup is **Never**.
 
-When cleanup is **Always**, the arc also shows a crossed-out sparkle. Slide onto that chip to skip cleanup for that dictation. The next dictation uses Always again. Letting go on **+** or **⚙** drops the recording and opens languages or settings.
+With **As spoken**, or when cleanup is **Never**, the translation only fixes errors. Letting go on **Add more** or **Settings** drops the recording and opens languages or settings.
 
 If translation fails, nothing is inserted. Tap to retry the translation.
 

@@ -25,7 +25,7 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 ## Backup restore
 
-Android backup saves general settings, including vocabulary, custom cleanup prompts, Simple rewrite level, Simple switches, and extra instructions. A reinstall or a new phone restores those settings automatically.
+Android backup saves general settings, including vocabulary, saved cleanup prompts, the cleanup style and its settings, and extra instructions. A reinstall or a new phone restores those settings automatically.
 
 The backup does not include API keys, downloaded models, or the folder for **Keep in sync**. Enter the API keys again after a reinstall. Download local models again.
 

@@ -240,6 +240,8 @@ Only the first pointer counts (`actionMasked`). Other pointer events return fals
 
 ### The arc (D1 (a), decided)
 
+> Replaced on 2026-12-23 by the Perch: [11-perch.md](11-perch.md). This section, D1, and D2's list of actions describe versions up to 1.13.2-beta.1.
+
 **When it opens.** Only from Idle, after a hold has started a recording (the state is Recording). It isn't offered from TalkBack's long click.
 
 **Choices** (`choices`), in this order:

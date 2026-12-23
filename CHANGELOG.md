@@ -2,9 +2,41 @@
 
 All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper](https://github.com/evilknivel/phone-whisper) 1.3.0; the entries below it are evilknivel's. Versions before 1.0.0 were betas; 0.3.0 is the last version of the [original app](https://github.com/kafkasl/phone-whisper) by Pol Alvarez.
 
-## 1.13.2-beta.1 – 2026-12-23
+## 2.0.1-beta.1 – 2026-12-23
 
-This is a beta of 1.13.2.
+This is a beta of 2.0.1.
+
+### Added
+- **Tone on the Perch:** My tone, Casual, Professional or Formal for one dictation. Everyday and Dev take a tone too; cleanup then replaces only the words that don't fit it. Quick fix, As spoken and saved prompts have no tone.
+- TalkBack's actions menu on the button offers the other tones.
+
+### Changed
+- **The Perch opens with Style, Tone and Language,** each showing what it is set to, then As spoken and Settings. Slide to one, then inward to its choices. A pick stays when you slide back, so you can set the others too.
+- **Style and tone are two separate choices.** Style is how much Budgie changes, tone is how the result sounds. The settings screen, now called **Style and tone**, lists both; Tone is no longer in Advanced, and it stays when you change the style.
+- The Professional style is now called **Polished**, since Professional is a tone. If you used it, you now have Polished with the Professional tone, which does the same.
+
+### Fixed
+- Cleanup now turns things you list off into a list, also when you said them in one sentence, and numbers steps that have an order. Two of its rules contradicted each other, so it often left them in the sentence. Things only mentioned in passing stay there.
+
+## 2.0.0-beta.1 – 2026-12-23
+
+This is a beta of 2.0.0.
+
+### Added
+- **The Perch**, a new menu when you hold the button, replaces the arc. Slide up or down to pick a cleanup style by name, saved prompts included, and the budgie hops along. Slide inward to pick a language as well. The list scrolls, so it holds any number of styles. A pick counts for one dictation. Letting go without moving works as before.
+- **As spoken** on the Perch skips AI cleanup for one dictation in every cleanup mode. It replaces the crossed-out sparkle, which only showed when cleanup was Always.
+- A label beside the button shows the style and language you picked until the text is in.
+- TalkBack's actions menu on the button offers "Dictate as …" for each cleanup style.
+- **Cleanup styles** replace Simple cleanup and its switches: Quick fix, Everyday (the default), Professional and Dev. **Advanced** shows every setting the style uses. Change one and the style becomes Custom; pick a style again to set everything back.
+- **Tone** for cleanup that may polish or rewrite: My tone, Casual, Professional or Formal. **Rewrite** is new and restructures the text freely.
+
+### Changed
+- With cleanup set to Never, a translation now fixes only errors, as Quick fix does, instead of using the selected style.
+- Your Simple settings carry over. The defaults are now called Everyday, and other switches show as Custom. The Light and Standard levels are now both "Keep my words", since the switches say what cleanup may do.
+- Cleanup settings no longer contradict each other: each one puts a single rule into the prompt, and one that is off tells the model to leave that part alone.
+- Dev follows the same rules as Everyday, plus the technical ones, and can be adjusted. It now also removes filler words and slips, and no longer corrects grammar unless you allow Polish.
+
+## 1.13.2 – 2026-12-23
 
 ### Changed
 - AI cleanup now looks for misheard words, also when they are spelled correctly: a word or name that makes no sense in its sentence becomes the similar-sounding one that does. It also completes words with missing letters. This is part of Simple cleanup at every rewrite level and of Dev cleanup, and has no switch. A prompt you saved stays as it is.
@@ -14,6 +46,10 @@ This is a beta of 1.13.2.
 
 ### Fixed
 - The button now goes away when the text field does. In Telegram, Discord and other apps that switch from a chat to the chat list inside one window, it stayed on screen ([#78](https://github.com/AIviary/Budgie/issues/78)).
+
+## 1.13.2-beta.1 – 2026-12-23
+
+The beta of 1.13.2, with the same changes.
 
 ## 1.13.1 – 2026-12-23
 

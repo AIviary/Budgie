@@ -14,7 +14,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlin.concurrent.thread
 
 /**
- * "Export, import and sync", reached from Vocabulary and from Cleanup prompts: both lists in one
+ * "Export, import and sync", reached from Vocabulary and from Style and tone: both lists in one
  * file ([PromptVocabularyFile]), by hand or kept in sync through a folder ([PromptVocabularySync]).
  */
 internal class PromptVocabularyActivity : SettingsScreen() {
@@ -148,7 +148,7 @@ internal class PromptVocabularyActivity : SettingsScreen() {
 
     private fun export(write: (PromptVocabularyLists) -> Unit, saved: () -> Unit = {}) {
         val lists = PromptVocabularyFile.fromPhone(prefs())
-            ?: return toast("The saved prompts can't be read in full. Open Cleanup prompts first.")
+            ?: return toast("The saved prompts can't be read in full. Open Style and tone first.")
         inBackground({ write(lists) }) { done ->
             toast(if (done != null) "Saved" else "The file couldn't be saved")
             if (done != null) saved()

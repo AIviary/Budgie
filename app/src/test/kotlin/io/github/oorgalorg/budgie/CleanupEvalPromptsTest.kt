@@ -16,15 +16,20 @@ class CleanupEvalPromptsTest {
         .map(::File).first { it.isFile }
 
     private fun current(): Map<String, String> =
-        Prefs.REWRITE_CHOICES.associate { (level, _) ->
-            level to CleanupPrompts.composeSimple(SimpleCleanupRules(rewriteLevel = level))
-        } + ("dev" to PostProcessor.DEV_PROMPT)
+        (CleanupStyle.entries.associate { it.id to it.settings } + ("rewrite" to CleanupSettings(Wording.REWRITE)) + tones())
+            .mapValues { (_, settings) -> CleanupComposer.compose(settings) }
+
+    /** Each tone with the style that keeps the words and the one that may change them. */
+    private fun tones() = (Tone.entries - Tone.MINE).flatMap { tone ->
+        listOf(CleanupStyle.EVERYDAY, CleanupStyle.POLISHED).map { "${it.id}_${tone.stored}" to it.settings.copy(tone = tone) }
+    }
 
     @Test fun `the evaluated prompts are the app's`() {
         val stored = JSONObject(file.readText(Charsets.UTF_8))
         val hint = Vocabulary.parse("{terms}").promptHint()
         if (System.getenv("BUDGIE_WRITE_EVAL_PROMPTS") == "1") {
             stored.put("note", PostProcessor.TRANSCRIPT_NOTE).put("hint", hint)
+            for (old in stored.getJSONObject("prompts").keys().asSequence().toList()) if (old != "before") stored.getJSONObject("prompts").remove(old)
             for ((name, text) in current()) stored.getJSONObject("prompts").put(name, text)
             file.writeText(stored.toString(1) + "\n", Charsets.UTF_8)
         }

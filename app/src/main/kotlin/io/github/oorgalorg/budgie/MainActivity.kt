@@ -319,7 +319,7 @@ class MainActivity :
         aiRows.addView(cleanupProvider)
         aiRows.addView(modelRow(CloudTask.POST_PROCESSING, "Cleanup and translation model"))
         aiRows.addView(geminiThinkingRow())
-        val prompt = reportAsButton(navRow("Cleanup prompt", "", CleanupPromptsActivity::class.java, R.drawable.ic_sym_edit_note))
+        val prompt = reportAsButton(navRow("Style and tone", "", CleanupPromptsActivity::class.java, R.drawable.ic_sym_edit_note))
         val promptName = prompt.subtitle()
         aiRows.addView(prompt)
         page.addView(aiRows)
@@ -329,7 +329,7 @@ class MainActivity :
             languages.text = Translation.mainSubtitle(picked, prefs()[Prefs.LANGUAGE], reading.cleanup.isConfigured)
             languages.isVisible = languages.text.isNotEmpty()
             aiRows.isVisible = reading.cleanupMode != Prefs.CLEANUP_NEVER || picked.isNotEmpty()
-            promptName.text = CleanupPrompts.load(prefs()).selectedName()
+            promptName.text = CleanupPrompts.selectedStyleAndTone(prefs())
             promptName.isVisible = true
         }
     }

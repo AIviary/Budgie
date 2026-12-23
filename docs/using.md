@@ -8,17 +8,19 @@ Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off i
 
 ## Dictate extras
 
+The menu you get by holding is the **Perch**. It shows your **Style**, **Tone** and **Language**, then **As spoken** and **Settings**. Slide to one of the first three, then inward to its choices. The budgie hops from name to name. Your saved prompts are among the styles. Slide back and your pick stays. You can set the others too. Let go when it looks right.
+
+**Tone** is dimmed for Quick fix and saved prompts. Those have none. When cleanup is Never, Style says **Off** until you pick one.
+
+Only how far you slide counts. The thumb position does not change the pick. It also works in a corner. Rest your thumb at the top or bottom of the screen to scroll on. A pick counts for this dictation only. A label beside the button shows it. Let go without moving to use your normal style and tone.
+
 The button shows while a text field has focus. On Android 13 and later it still shows after you close the keyboard, if the field keeps focus. Portrait and landscape keep separate spots. Drag the button to either edge.
-
-Hold, then slide onto the crossed-out sparkle, to skip AI cleanup for this dictation. Cleanup must be Always. The button turns red. The next dictation uses Always again.
-
-The language chips stay on the screen, also when the button sits in a corner.
 
 The budgie on the button sings while you speak, nods while it transcribes, and flaps a wing during cleanup.
 
-A ring grows around the button while you hold it (0.8 s). A click, a double pulse, or a long buzz marks start, cleanup, and discard. A tick marks each chip on the arc. These vibrations also work with touch vibration turned off in Android's settings. Power saving mode mutes them.
+A ring grows around the button while you hold it (0.8 s). A click, a double pulse, or a long buzz marks start, cleanup, and discard. A tick marks each step on the Perch. These vibrations also work with touch vibration turned off in Android's settings. Power saving mode mutes them.
 
-TalkBack names the button action in each state and reads the language names on the arc. While the button is idle, TalkBack's actions menu also offers "Dictate and translate into …" for each language on the arc. When cleanup is Always, the menu also offers "Dictate without AI cleanup".
+TalkBack names the button action in each state and reads the Perch. While the button is idle, TalkBack's actions menu also offers "Dictate and translate into …" for each language, "Dictate in a … tone" for each other tone, "Dictate as …" for each other cleanup style, and, when cleanup is Always, "Dictate without AI cleanup".
 
 Add the **Budgie** Quick Settings tile to open settings from the notification shade.
 
@@ -72,7 +74,7 @@ Replacements run as whole words in one pass, before and after cleanup. Cleanup a
 
 ## Export, import and sync
 
-**Export, import and sync**, on the Vocabulary and the Cleanup prompts screen, moves both lists to another phone in one file, `budgie-prompts-vocabulary.json`. The file holds no API keys and no other settings.
+**Export, import and sync**, on the Vocabulary and the Style and tone screen, moves your words and saved prompts to another phone in one file, `budgie-prompts-vocabulary.json`. The file holds no API keys and no other settings.
 
 - **Import** asks whether to merge or replace. Merge keeps your lists and your selected prompt, and adds what is new. A prompt that differs is added as a second one. A word that both have keeps the heard spellings of both.
 - **Keep in sync** (off by default) works through a folder you pick, such as `Documents/Budgie`, that something else copies between your phones, for example Syncthing. An edit or a removal on one phone reaches the other. If both changed, the lists are merged. Sync runs only while Budgie's accessibility service is on.

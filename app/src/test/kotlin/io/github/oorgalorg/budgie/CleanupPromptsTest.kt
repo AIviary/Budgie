@@ -38,7 +38,6 @@ class CleanupPromptsTest {
         val dev = CleanupPrompts.migrate(null, null, PostProcessor.DEV_PROMPT, PostProcessor.SIMPLE_PROMPT, ::ids)
         assertEquals(CleanupPrompts.DEV, dev.selectedId)
         assertTrue(dev.custom.isEmpty())
-        assertEquals("Dev cleanup", dev.selectedName())
     }
 
     @Test fun `a custom active prompt becomes a saved prompt and stays selected`() {
@@ -48,7 +47,7 @@ class CleanupPromptsTest {
         assertEquals("Write as notes.", store.custom[0].text)
         assertEquals(store.custom[0].id, store.selectedId)
         assertEquals("Write as notes.", store.selectedText())
-        assertEquals("Custom", store.selectedName())
+        assertEquals("Custom", store.custom.single().name)
     }
 
     @Test fun `a leftover custom slot is kept when a preset is selected`() {
@@ -115,19 +114,19 @@ class CleanupPromptsTest {
         assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.builtinText(CleanupPrompts.SIMPLE))
         assertEquals(PostProcessor.DEV_PROMPT, CleanupPrompts.builtinText(CleanupPrompts.DEV))
         assertNull(CleanupPrompts.builtinText("custom"))
-        assertEquals("Simple cleanup copy", CleanupPrompts.copyName(CleanupPrompts.SIMPLE, emptyList()))
-        val taken = listOf(SavedCleanupPrompt("p1", "Simple cleanup copy", "Hi."))
-        assertEquals("Simple cleanup copy 2", CleanupPrompts.copyName(CleanupPrompts.SIMPLE, taken))
+        assertEquals("Everyday copy", CleanupPrompts.copyName("Everyday", emptyList()))
+        val taken = listOf(SavedCleanupPrompt("p1", "Everyday copy", "Hi."))
+        assertEquals("Everyday copy 2", CleanupPrompts.copyName("Everyday", taken))
     }
 
     @Test fun `saving a copied built-in prompt selects the custom prompt`() {
         val prefs = FakePrefs()
         CleanupPrompts.migratePrefs(prefs)
-        val copied = SavedCleanupPrompt("copy", "Simple cleanup copy", PostProcessor.SIMPLE_PROMPT)
+        val copied = SavedCleanupPrompt("copy", "Everyday copy", PostProcessor.SIMPLE_PROMPT)
         CleanupPrompts.upsert(prefs, copied)
         assertEquals("copy", prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT.key, null))
         assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.selectedText(prefs))
-        assertEquals("Simple cleanup copy", CleanupPrompts.load(prefs).selectedName())
+        assertEquals("Everyday copy", CleanupPrompts.selectedName(prefs))
     }
 
     @Test fun `migratePrefs keeps an old custom prompt from the string keys`() {
@@ -138,7 +137,7 @@ class CleanupPromptsTest {
         CleanupPrompts.migratePrefs(prefs)
         val store = CleanupPrompts.load(prefs)
         assertEquals("Use short sentences.", store.selectedText())
-        assertEquals("Custom", store.selectedName())
+        assertEquals("Custom", store.custom.single().name)
         assertEquals("Use short sentences.", prefs.getString(Prefs.POST_PROCESSING_PROMPT.key, null))
         // A second call does not add another copy.
         CleanupPrompts.migratePrefs(prefs)
@@ -323,12 +322,8 @@ class CleanupPromptsTest {
     }
 
     @Test fun `the current Simple prompt still covers what the old ones added`() {
-        for (phrase in listOf("restarts a phrase", "End questions", "corrects themselves", "numbered", "lists of 3+")) {
+        for (phrase in listOf("restarts a phrase", "End questions", "corrects themselves", "numbered", "lists off 3 or more")) {
             assertTrue(phrase, phrase in PostProcessor.SIMPLE_PROMPT)
         }
-    }
-
-    @Test fun `the Dev subtitle names what the Dev prompt is for`() {
-        assertEquals("For coding: technical names, symbols and commands", CleanupPrompts.DEV_SUBTITLE)
     }
 }

@@ -2,15 +2,10 @@ package io.github.oorgalorg.budgie
 
 import android.content.SharedPreferences
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
-import io.github.oorgalorg.budgie.Prefs.translationLanguages
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.hypot
 
 /** The overlay's rules added in review round 1 of docs/specs/05-button-and-arc.md. */
 class ButtonOverlayRulesTest {
@@ -87,11 +82,8 @@ class ButtonOverlayRulesTest {
         override fun contains(key: String): Boolean = inner.contains(key).also { keys += key }
     }
 
-    /** What the service computes for the idle button's D2 actions. */
-    private fun actionsInput(prefs: SharedPreferences): Pair<List<String>, String> {
-        val offered = Translation.offered(prefs.translationLanguages(), prefs[Prefs.LANGUAGE], prefs.postProcessingTarget().isConfigured)
-        return offered to prefs.cleanupMode()
-    }
+    /** The idle button's actions, and the mode, which also decides its hold action. */
+    private fun actionsInput(prefs: SharedPreferences): Pair<List<PerchPick>, String> = Perch.actions(prefs) to prefs.cleanupMode()
 
     private val providerValues: List<String?> = listOf(null, "", "unknown") + CloudProvider.entries.map { it.prefValue }
 
@@ -146,6 +138,17 @@ class ButtonOverlayRulesTest {
         assertTrue(input(mapOf(Prefs.USE_POST_PROCESSING to true)) != plain)
         assertTrue(input(mapOf(CloudTask.POST_PROCESSING.providerPref to "unknown")) != plain)
         assertTrue(input(mapOf(CUSTOM_BASE_URL_PREF to "")) != plain)
+        assertTrue(input(mapOf(Prefs.SELECTED_CLEANUP_PROMPT to "dev")) != plain)
+        assertTrue(input(mapOf(Prefs.CUSTOM_CLEANUP_PROMPTS to """[{"id":"a","name":"Mine","text":"Fix it"}]""")) != plain)
+        assertTrue(input(mapOf(Prefs.CUSTOM_CLEANUP_PROMPTS to "broken", Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE to
+            """[{"id":"a","name":"Mine","text":"Fix it"}]""")) != plain)
+        assertTrue(input(mapOf(Prefs.SIMPLE_REWRITE_LEVEL to "rewrite")) != plain)
+        assertTrue(input(mapOf(Prefs.CLEANUP_CUSTOM_STYLE to CleanupSettings(formatLists = false).encode())) != plain)
+        for (switch in listOf(
+            Prefs.SIMPLE_FIX_RECOGNITION, Prefs.SIMPLE_QUESTION_MARKS, Prefs.SIMPLE_DROP_RESTARTS, Prefs.SIMPLE_KEEP_CORRECTIONS,
+            Prefs.SIMPLE_REMOVE_FILLERS, Prefs.SIMPLE_FORMAT_LISTS,
+        )) assertTrue(switch.key, input(mapOf(switch to false)) != plain)
+        for (switch in listOf(Prefs.SIMPLE_SPOKEN_PUNCTUATION)) assertTrue(switch.key, input(mapOf(switch to true)) != plain)
         // A provider whose key is required: without the key only English is offered.
         val openAi = mapOf<Any, Any>(CloudTask.POST_PROCESSING.providerPref to CloudProvider.OPENAI.prefValue)
         assertTrue(input(openAi + (CloudProvider.OPENAI.keyPref to "key")) != input(openAi))
@@ -155,49 +158,6 @@ class ButtonOverlayRulesTest {
     fun `keep screen on and the glow re-render the button in any state`() {
         assertEquals(setOf("keep_screen_on", "edge_glow"), BUTTON_LOOK_KEYS)
         assertTrue((BUTTON_LOOK_KEYS intersect BUTTON_ACTION_KEYS).isEmpty())
-    }
-
-    // --- The arc ---
-
-    @Test
-    fun `chips fit beside a blocked inward direction, all on one side`() {
-        // A narrow safe area: at 100 dp straight inwards would cross the left edge, so the arc
-        // takes the range above or below it.
-        val safe = Box(0, 0, 150, 840)
-        val centreX = 150f - 8 - 28
-        val centreY = 420f
-        val layout = RadialMenu.fit(2, centreX, centreY, safe, rightEdge = true, density = 1f)
-        assertTrue(layout.fits)
-        assertEquals(100f, layout.radius, 1e-3f)
-        val clearance = RadialMenu.CHIP_DP * RadialMenu.HIGHLIGHT_SCALE / 2 + RadialMenu.EDGE_CLEARANCE_DP
-        for (i in layout.angles.indices) {
-            val x = centreX + layout.chipX(i)
-            val y = centreY + layout.chipY(i)
-            assertTrue("chip $i at x $x", x - clearance >= safe.left && x + clearance <= safe.right)
-            assertTrue("chip $i at y $y", y - clearance >= safe.top && y + clearance <= safe.bottom)
-            assertTrue("chip $i behind the button", x <= centreX)
-            // Away from straight inwards (π on the right edge), where it couldn't fit.
-            val offInward = atan2(abs(layout.chipY(i)), -layout.chipX(i))
-            assertTrue("chip $i straight inwards", offInward > 0.5f)
-        }
-        val above = layout.angles.indices.map { layout.chipY(it) < 0 }
-        assertTrue("on one side: $above", above.all { it } || above.none { it })
-        assertTrue(hypot(layout.chipX(1) - layout.chipX(0), layout.chipY(1) - layout.chipY(0)) >= RadialMenu.MIN_CENTRE_DISTANCE_DP - 1e-3f)
-    }
-
-    @Test
-    fun `exactly the dead zone's distance picks nothing`() {
-        val layout = RadialMenu.fit(2, 300f, 420f, Box(0, 0, 412, 840), rightEdge = true, density = 1f)
-        assertEquals(60f, layout.deadZone, 1e-3f)
-        for (i in layout.angles.indices) {
-            val dx = (layout.deadZone * kotlin.math.cos(layout.angles[i])).toFloat()
-            val dy = (layout.deadZone * kotlin.math.sin(layout.angles[i])).toFloat()
-            // Scaled onto the circle so float rounding can't put it just outside.
-            val scale = layout.deadZone / hypot(dx, dy)
-            assertEquals(-1, RadialMenu.hit(dx * scale, dy * scale, layout))
-        }
-        assertEquals(-1, RadialMenu.hit(-60f, 0f, ArcLayout(100f, listOf(PI), PI / 8, 60f, true)))
-        assertEquals(0, RadialMenu.hit(-61f, 0f, ArcLayout(100f, listOf(PI), PI / 8, 60f, true)))
     }
 
     // --- The gesture ---

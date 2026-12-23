@@ -174,17 +174,7 @@ class BudgieView(context: Context) : View(context) {
      * the gap under the wing filled in, and the gap moves with the wing, cleared out of that layer.
      */
     private fun drawFlapping(canvas: Canvas, angle: Float) {
-        if (angle == 0f) {
-            canvas.drawPath(glyph, glyphPaint)
-            return
-        }
-        val layer = canvas.saveLayer(-12f, -12f, 36f, 36f, null)
-        canvas.drawPath(shapes.backing, glyphPaint)
-        canvas.withRotation(angle, SHOULDER_X, SHOULDER_Y) {
-            drawPath(shapes.gap, clearPaint)
-            drawPath(shapes.wing, glyphPaint)
-        }
-        canvas.restoreToCount(layer)
+        shapes.drawFlapping(canvas, angle, glyphPaint, clearPaint)
     }
 
     /** Three song lines leaving the beak in turn, as strong as the voice; clear at any speaking voice. */
@@ -201,7 +191,7 @@ class BudgieView(context: Context) : View(context) {
     }
 
     /** The glyph cut into the parts that move, in glyph coordinates. */
-    private class Shapes(glyph: Path) {
+    internal class Shapes(private val glyph: Path) {
         private val perchRect = Path().apply { addRect(5.8f, 15.85f, 14.3f, 17.35f, Path.Direction.CW) }
         val perch = op(glyph, perchRect, Path.Op.INTERSECT)
         val bird = op(glyph, perchRect, Path.Op.DIFFERENCE)
@@ -231,6 +221,21 @@ class BudgieView(context: Context) : View(context) {
             polygon(15.45f, 14.95f, 14.9f, 13.2f, 15.6f, 12.2f, 20f, 12f, 20f, 15.6f, 16.5f, 15.6f, 16.1f, 15.35f),
             Path.Op.DIFFERENCE,
         )
+
+        /** The bird with its wing lifted by [angle] degrees (0: at rest); [clear] cuts the gap out. */
+        fun drawFlapping(canvas: Canvas, angle: Float, paint: Paint, clear: Paint) {
+            if (angle == 0f) {
+                canvas.drawPath(glyph, paint)
+                return
+            }
+            val layer = canvas.saveLayer(-12f, -12f, 36f, 36f, null)
+            canvas.drawPath(backing, paint)
+            canvas.withRotation(angle, SHOULDER_X, SHOULDER_Y) {
+                drawPath(gap, clear)
+                drawPath(wing, paint)
+            }
+            canvas.restoreToCount(layer)
+        }
 
         private fun op(a: Path, b: Path, op: Path.Op) = Path().apply { op(a, b, op) }
 
@@ -270,6 +275,9 @@ class BudgieView(context: Context) : View(context) {
 
         /** Three small flutters, then a rest. */
         private val FLAP = floatArrayOf(0f, 0f, .09f, -11f, .18f, -1.5f, .27f, -11f, .36f, -1.5f, .45f, -11f, .54f, 0f, 1f, 0f)
+
+        /** The budgie for another view, such as the Perch. */
+        internal fun glyph(context: Context): Shapes = Shapes(glyphPath(context))
 
         /** The outline of `ic_budgie`, read from the drawable so the two never differ. */
         @SuppressLint("ResourceType") // a vector drawable is an XML resource; getXml reads any of them

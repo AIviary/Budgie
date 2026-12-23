@@ -86,30 +86,4 @@ internal class OverlayStateTest {
             }
         }
     }
-
-    // --- D2: translating and skipping cleanup from TalkBack ---
-
-    @Test fun `without offered languages only Always has an action, to skip cleanup`() {
-        assertEquals(emptyList<ArcChoice>(), translateActions(emptyList(), Prefs.CLEANUP_HOLD))
-        assertEquals(emptyList<ArcChoice>(), translateActions(emptyList(), Prefs.CLEANUP_NEVER))
-        assertEquals(listOf(ArcChoice.SkipCleanup), translateActions(emptyList(), Prefs.CLEANUP_ALWAYS))
-    }
-
-    @Test fun `each offered language is an action, in the offered order, then the skip action in Always`() {
-        val offered = listOf("fr", "es", "en")
-        val languages = listOf(ArcChoice.Language("fr"), ArcChoice.Language("es"), ArcChoice.Language("en"))
-        assertEquals(languages, translateActions(offered, Prefs.CLEANUP_HOLD))
-        assertEquals(languages, translateActions(offered, Prefs.CLEANUP_NEVER))
-        assertEquals(languages + ArcChoice.SkipCleanup, translateActions(offered, Prefs.CLEANUP_ALWAYS))
-    }
-
-    @Test fun `the actions are named after the language and what they skip`() {
-        assertEquals("Dictate and translate into Spanish", actionLabel(ArcChoice.Language("es")))
-        assertEquals("Dictate and translate into English", actionLabel(ArcChoice.Language("en")))
-        assertEquals("Dictate without AI cleanup", actionLabel(ArcChoice.SkipCleanup))
-        assertEquals(
-            listOf("Dictate and translate into German", "Dictate and translate into Polish", "Dictate without AI cleanup"),
-            translateActions(listOf("de", "pl"), Prefs.CLEANUP_ALWAYS).map(::actionLabel),
-        )
-    }
 }

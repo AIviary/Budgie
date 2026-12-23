@@ -125,14 +125,18 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /**
      * This dictation's text goes through the cleanup model: set when it starts (Always, or a hold
-     * outside Never), cleared by the skip chip, kept for its retry.
+     * outside Never), changed by a pick on the Perch, kept for its retry.
      */
     @Volatile
     private var cleanupThisDictation: Boolean = false
 
-    /** The language picked on the arc for this dictation and its retry; null leaves the text as spoken. */
+    /** The language picked on the Perch for this dictation and its retry; null leaves the text as spoken. */
     @Volatile
     private var translateTo: String? = null
+
+    /** The style and tone picked on the Perch for this dictation and its retry; null uses those in the settings. */
+    @Volatile
+    private var pickThisDictation: PerchPick? = null
 
     // Declared before the overlay, which shares it.
     private val haptics = Haptics(this) { prefs()[Prefs.HAPTICS] }
@@ -143,13 +147,15 @@ class WhisperAccessibilityService : AccessibilityService() {
         override val cleanupThisDictation: Boolean get() = this@WhisperAccessibilityService.cleanupThisDictation
         override val translateTo: String? get() = this@WhisperAccessibilityService.translateTo
         override val cleanupMode: String get() = prefs().cleanupMode()
-        override val offeredLanguages: List<String> get() = offeredLanguages()
+        override val pickLabel: String?
+            get() = Perch.label(pickThisDictation, this@WhisperAccessibilityService.translateTo)
+        override val spokenActions: List<PerchPick> get() = Perch.actions(prefs())
         override fun onTap() = this@WhisperAccessibilityService.onTap()
         override fun onHold() = this@WhisperAccessibilityService.onHold()
-        override fun onArcRelease(choice: ArcChoice?) = this@WhisperAccessibilityService.onArcRelease(choice)
+        override fun onPerchRelease(pick: PerchPick?) = this@WhisperAccessibilityService.onPerchRelease(pick)
         override fun onDiscard() = discardFailed()
         override fun onAccessibilityLongClick() = this@WhisperAccessibilityService.onAccessibilityLongClick()
-        override fun onTranslateAction(choice: ArcChoice): Boolean = this@WhisperAccessibilityService.onTranslateAction(choice)
+        override fun onSpokenAction(pick: PerchPick): Boolean = this@WhisperAccessibilityService.onSpokenAction(pick)
         override fun evaluateVisibility() = requestEvaluate()
     })
 
@@ -440,7 +446,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             handler.post { if (!destroyed) overlay.rebuild() }
             return
         }
-        // Dark mode or a new wallpaper; the arc, if open, is recolored and stays.
+        // Dark mode or a new wallpaper; an open Perch has its own colors and stays.
         overlay.setColors(OverlayColors.from(this))
         // The window metrics follow the new configuration a moment later.
         handler.post { if (!destroyed) overlay.place(rotated = false) }
@@ -452,6 +458,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         instance = null
         onRunningChanged?.invoke()
         translateTo = null
+        pickThisDictation = null
         cleanupThisDictation = false
         cancelIdleRelease()
         // Also drops the watchdog and the recording timers.
@@ -789,8 +796,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             if (written !is Dictation.Recording) {
                 handler.removeCallbacks(recordingWarning)
                 handler.removeCallbacks(recordingLimit)
-                // The arc belongs to a recording; one that ended by itself takes its arc along.
-                overlay.dismissArc()
+                // The Perch belongs to a recording; one that ended by itself takes it along.
+                overlay.dismissPerch()
             }
             // A polishing copy is still Transcribing: its network step goes on.
             if (written !is Dictation.Transcribing) clearWatchdog()
@@ -847,7 +854,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         return handle
     }
 
-    // --- Taps, holds and the arc (docs/specs/05-button-and-arc.md) ---
+    // --- Taps, holds and the Perch (docs/specs/05-button-and-arc.md, 11-perch.md) ---
 
     /** The button shows the new state first; the visibility rule then decides whether it shows at all. */
     @MainThread
@@ -868,16 +875,16 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** The hold fired for the state the press began in; from Idle it opens the arc. */
+    /** The hold fired for the state the press began in; from Idle it opens the Perch. */
     @MainThread
     private fun onHold() {
         when (dictation) {
             Dictation.Idle -> {
                 startHeldRecording()
                 val recording = dictation as? Dictation.Recording ?: return
-                val offered = offeredLanguages()
-                val choices = RadialMenu.choices(offered, RadialMenu.skipCleanupOnArc(prefs().cleanupMode()))
-                if (!overlay.showArc(choices)) return
+                val offered = Translation.offered(prefs())
+                val menu = Perch.menu(CleanupPrompts.options(prefs()), offered, prefs().cleanupMode(), CleanupPrompts.tone(prefs()))
+                if (!overlay.showPerch(menu)) return
                 // English may be picked without a provider: ask the model folders now, off the main thread.
                 if ("en" in offered && !prefs().postProcessingTarget().isConfigured) checkWhisper(recording.sessionId)
             }
@@ -901,48 +908,51 @@ class WhisperAccessibilityService : AccessibilityService() {
         startRecording(cleanup = prefs().cleanupMode() != Prefs.CLEANUP_NEVER, held = true)
     }
 
-    /** TalkBack's double tap and hold: a hold without the arc. */
+    /** TalkBack's double tap and hold: a hold without the Perch. */
     @MainThread
     private fun onAccessibilityLongClick() {
-        // No thumb to pick a chip with, so Idle records without the arc (D2's actions translate).
+        // No thumb to slide with, so Idle records without the Perch (its choices are actions of the button).
         if (dictation is Dictation.Idle) startHeldRecording() else onHold()
     }
 
-    /** The arc was released over [choice], or over none. */
+    /** The thumb let go of the Perch on [pick], or the touch was cancelled (null). */
     @MainThread
-    private fun onArcRelease(choice: ArcChoice?) {
-        when (choice) {
-            null -> if (cleanupThisDictation && dictation is Dictation.Recording) showFeedback("Recording with AI cleanup", 1500)
-            is ArcChoice.Language -> pickTranslation(choice.code)
-            ArcChoice.SkipCleanup -> skipCleanupThisDictation()
-            ArcChoice.AddLanguage -> openSettings(TranslationSettingsActivity::class.java)
-            ArcChoice.Settings -> openSettings(MainActivity::class.java)
+    private fun onPerchRelease(pick: PerchPick?) {
+        if (dictation !is Dictation.Recording) return
+        when {
+            pick?.style == PerchStyle.Settings -> openSettings(MainActivity::class.java)
+            pick?.language == PerchLanguage.Add -> openSettings(TranslationSettingsActivity::class.java)
+            pick == null || pick == PerchPick(null) -> if (cleanupThisDictation) showFeedback("Recording with AI cleanup", 1500)
+            else -> applyPick(pick)
         }
+    }
+
+    /** For this dictation only: the saved mode, style and tone stay as they are. */
+    @MainThread
+    private fun applyPick(pick: PerchPick) {
+        if (pick.style != null) {
+            pickThisDictation = pick
+            cleanupThisDictation = pick.style is PerchStyle.Cleanup
+            overlay.render()
+            if (cleanupThisDictation && !prefs().postProcessingTarget().isConfigured) {
+                showFeedback("AI cleanup is not set up: add a provider and API key in Budgie", 4000)
+            }
+        }
+        (pick.language as? PerchLanguage.Into)?.let { pickTranslation(it.code) }
     }
 
     /**
-     * D2: start a recording as a hold does, then apply [choice] as a release would. False when
+     * Starts a recording as a hold does, then applies [pick] as letting go on it would. False when
      * nothing happened (not Idle, or the microphone refused), so TalkBack reports the action failed.
      */
     @MainThread
-    private fun onTranslateAction(choice: ArcChoice): Boolean {
+    private fun onSpokenAction(pick: PerchPick): Boolean {
         if (dictation !is Dictation.Idle) return false
-        when (choice) {
-            is ArcChoice.Language -> startHeldRecording()
-            // Without cleanup from the start, so the cleanup double pulse doesn't come first.
-            ArcChoice.SkipCleanup -> startRecording(cleanup = false, held = true)
-            // Never offered as actions.
-            ArcChoice.AddLanguage, ArcChoice.Settings -> return false
-        }
+        // With or without cleanup from the start, so the vibration fits.
+        if (pick.style == null) startHeldRecording() else startRecording(cleanup = pick.style is PerchStyle.Cleanup, held = true)
         if (dictation !is Dictation.Recording) return false
-        if (choice is ArcChoice.Language) pickTranslation(choice.code) else skipCleanupThisDictation()
+        applyPick(pick)
         return true
-    }
-
-    /** [Translation.offered] for the current prefs. */
-    private fun offeredLanguages(): List<String> {
-        val prefs = prefs()
-        return Translation.offered(prefs.translationLanguages(), prefs[Prefs.LANGUAGE], prefs.postProcessingTarget().isConfigured)
     }
 
     /**
@@ -1028,19 +1038,13 @@ class WhisperAccessibilityService : AccessibilityService() {
                 overlay.render()
                 // Whisper translates the whole recording after the stop: the live parts aren't needed.
                 if (pick.method == Translation.Method.WHISPER) captureSession?.live?.cancelLive()
-                val (text, duration) = Translation.pickMessage(code, pick.method)
-                showFeedback(text, duration)
+                // The label beside the button names the language; only who translates it is news.
+                if (pick.method == Translation.Method.WHISPER) {
+                    val (text, duration) = Translation.pickMessage(code, pick.method)
+                    showFeedback(text, duration)
+                }
             }
         }
-    }
-
-    /** This dictation only: the saved mode stays Always, and the next dictation is cleaned up again. */
-    @MainThread
-    private fun skipCleanupThisDictation() {
-        if (dictation !is Dictation.Recording) return
-        cleanupThisDictation = false
-        overlay.render()
-        showFeedback("Recording without AI cleanup", 1500)
     }
 
     /** Drop an active recording without starting transcription. Must run on the main thread. */
@@ -1048,13 +1052,14 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (!dictation.recording) return false
         val sessionId = advanceSession()
         translateTo = null
+        pickThisDictation = null
         cleanupThisDictation = false
         enter(Dictation.Idle, sessionId)
         releaseRecorder()?.live?.cancelLive()
         return true
     }
 
-    /** Drops the recording, then opens [screen] ("+" and "⚙" on the arc). */
+    /** Drops the recording, then opens [screen] ("Add more" and "Settings" on the Perch). */
     @MainThread
     private fun openSettings(screen: Class<*>) {
         abortRecording()
@@ -1067,6 +1072,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val kept = (dictation as? Dictation.Retry)?.payload ?: return
         val sessionId = advanceSession()
         translateTo = null
+        pickThisDictation = null
         cleanupThisDictation = false
         haptics.play(Haptic.DISCARD)
         enter(Dictation.Idle, sessionId) {
@@ -1126,6 +1132,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         captureSession = session
         cleanupThisDictation = cleanup
         translateTo = null
+        pickThisDictation = null
         captureTarget()
         val sessionId = advanceSession()
         enter(Dictation.Recording(sessionId), sessionId)
@@ -1669,7 +1676,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** English picked on the arc without a cleanup provider, and a multilingual Whisper installed. */
+    /** English picked on the Perch without a cleanup provider, and a multilingual Whisper installed. */
     @AnyThread
     private fun whisperTranslates(): Boolean {
         val language = translateTo ?: return false
@@ -1745,7 +1752,10 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     @AnyThread
     private fun translate(text: String, language: String, words: Vocabulary, sessionId: Long) {
-        val prompt = Translation.prompt(currentCleanupPrompt(words), prefs()[Prefs.LANGUAGE], language)
+        // Without cleanup the words stay as spoken: only errors are fixed on the way into the other language.
+        val style = if (cleanupThisDictation) currentCleanupPrompt(words)
+            else CleanupPrompts.requestPrompt(prefs(), words.promptHint(), CleanupComposer.compose(CleanupStyle.QUICK_FIX.settings))
+        val prompt = Translation.prompt(style, prefs()[Prefs.LANGUAGE], language)
         askModel(text, prompt, words, sessionId) { reply -> DictationFlow.afterTranslation(text, reply) }
     }
 
@@ -1779,12 +1789,15 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * The selected prompt, then the vocabulary hint, then extra instructions. Used for cleanup
+     * The picked or selected prompt, then the vocabulary hint, then extra instructions. Used for cleanup
      * and, inside [Translation.prompt], for translation, so the extra text still sits before
      * the closing translate instruction.
      */
     private fun currentCleanupPrompt(words: Vocabulary = vocabulary()): String =
-        CleanupPrompts.requestPrompt(prefs(), words.promptHint())
+        CleanupPrompts.requestPrompt(prefs(), words.promptHint(), pickedPrompt())
+
+    private fun pickedPrompt(): String? =
+        pickThisDictation?.let { pick -> (pick.style as? PerchStyle.Cleanup)?.option?.prompt(pick.tone) }
 
     /** Parsed once per change of the pref (the parse is cached by the raw text). */
     private fun vocabulary(): Vocabulary = Vocabulary.parse(prefs()[Prefs.VOCABULARY])

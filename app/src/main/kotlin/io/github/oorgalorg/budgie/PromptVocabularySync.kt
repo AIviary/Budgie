@@ -115,7 +115,7 @@ internal class PromptVocabularySync(private val context: Context) {
             if (current.loading) return "The folder is still loading"
             val prefs = Prefs.of(context)
             val phone = PromptVocabularyFile.fromPhone(prefs)
-                ?: return "The saved prompts on this phone can't be read in full. Open Cleanup prompts first."
+                ?: return "The saved prompts on this phone can't be read in full. Open Style and tone first."
             val content = current.file?.let { SharedFolder.read(context.contentResolver, it) } ?: PromptVocabularyContent.Empty
             val file = when (content) {
                 is PromptVocabularyContent.Lists -> content

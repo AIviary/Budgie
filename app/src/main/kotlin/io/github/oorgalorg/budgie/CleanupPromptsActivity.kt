@@ -12,24 +12,33 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.edit
 import androidx.core.os.bundleOf
+import androidx.core.view.isVisible
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.radiobutton.MaterialRadioButton
 
-/** Pick Simple, Dev, or a saved custom cleanup prompt, and edit the saved prompts. */
+/**
+ * "Style and tone": pick a built-in [CleanupStyle], Custom (settings of the user's own, made in
+ * [CleanupAdvancedActivity]) or a saved prompt, pick the [Tone], and edit the saved prompts.
+ */
 class CleanupPromptsActivity : SettingsScreen() {
 
     override fun buildScreen(savedInstanceState: Bundle?) = showScreen()
 
-    /** The selected prompt as of the last [refresh], read once for all rows (a JSON parse). */
+    /** The row in use as of the last [refresh], read once for all rows (a JSON parse). */
     private var selectedId = ""
 
     override fun refresh() {
-        selectedId = CleanupPrompts.load(prefs()).selectedId
+        val stored = CleanupPrompts.load(prefs()).selectedId
+        val saved = stored != CleanupPrompts.SIMPLE && stored != CleanupPrompts.DEV
+        selectedId = if (saved) stored else CleanupPrompts.settings(prefs()).style()?.id ?: CUSTOM_ID
         super.refresh()
     }
+
+    private val savedPromptSelected: Boolean
+        get() = selectedId != CUSTOM_ID && CleanupStyle.entries.none { it.id == selectedId }
 
     override val listPrefs = setOf(Prefs.CUSTOM_CLEANUP_PROMPTS.key, Prefs.SELECTED_CLEANUP_PROMPT.key)
 
@@ -42,50 +51,43 @@ class CleanupPromptsActivity : SettingsScreen() {
 
     private fun showScreen(keepPosition: Boolean = false) {
         shownPrompts = CleanupPrompts.customJson(prefs())
-        setScreen("Cleanup prompts", keepPosition = keepPosition) {
+        setScreen("Style and tone", keepPosition = keepPosition) {
             addView(note(
-                "The selected prompt is used for AI cleanup and for translation. " +
-                    "The info button on a built-in prompt shows its text. From there you can copy it to your prompts and edit it. " +
-                    "Simple cleanup uses the rewrite level and the switches below while it is selected."
+                "Style is how much Budgie changes. Tone is how the result sounds. Both are used for AI cleanup " +
+                    "and for translation. Every style repairs misheard words, missing letters and wrong punctuation."
             ))
 
-            addView(sectionHeader("Built-in"))
-            addView(builtinRow(
-                CleanupPrompts.SIMPLE, CleanupPrompts.SIMPLE_TITLE, CleanupPrompts.SIMPLE_SUBTITLE,
-            ))
-            addView(builtinRow(
-                CleanupPrompts.DEV, CleanupPrompts.DEV_TITLE, CleanupPrompts.DEV_SUBTITLE,
-            ))
+            addView(sectionHeader("Style"))
+            for (style in CleanupStyle.entries) {
+                addView(styleRow(style.id, style.title, style.subtitle) { CleanupPrompts.selectStyle(prefs(), style) })
+            }
+            val custom = styleRow(CUSTOM_ID, CleanupPrompts.CUSTOM_TITLE, "") { CleanupPrompts.selectCustom(prefs()) }
+            val customSummary = custom.subtitle()
+            addView(custom)
+            val advanced = navRow(
+                "Advanced", "See and change what the style does", CleanupAdvancedActivity::class.java, R.drawable.ic_sym_tune,
+            )
+            addView(advanced)
+            onRefresh {
+                val own = CleanupPrompts.customSettings(prefs())
+                custom.isVisible = own != null
+                customSummary.text = own?.summary().orEmpty()
+                customSummary.isVisible = own != null
+                // A saved prompt is sent as written: there is nothing to set.
+                advanced.isVisible = !savedPromptSelected
+            }
 
-            if (CleanupPrompts.load(prefs()).selectedId == CleanupPrompts.SIMPLE) {
-                addView(sectionHeader("Simple cleanup"))
-                addView(note(
-                    "The rewrite level sets the base prompt. The switches still add or drop their own rules, " +
-                        "even when a switch conflicts with the level. Misheard words are always repaired."
-                ))
-                addView(choiceRow(
-                    "How much the model may change the speaker's words",
-                    Prefs.REWRITE_CHOICES,
-                    current = { CleanupPrompts.rewriteLevel(prefs()) },
-                    onPick = { prefs().edit { put(Prefs.SIMPLE_REWRITE_LEVEL, it) } },
-                    unknownLabel = Prefs.REWRITE_CHOICES.first { it.first == Prefs.REWRITE_STANDARD }.second,
-                ))
-                addView(switchRow(
-                    "Fix punctuation and capitalization", "",
-                    Prefs.SIMPLE_FIX_RECOGNITION,
-                ))
-                addView(switchRow("End questions with a question mark", "", Prefs.SIMPLE_QUESTION_MARKS))
-                addView(switchRow("Drop a restart, keep intended repetition", "", Prefs.SIMPLE_DROP_RESTARTS))
-                addView(switchRow(
-                    "Keep only the correction when the speaker corrects themselves", "",
-                    Prefs.SIMPLE_KEEP_CORRECTIONS,
-                ))
-                addView(switchRow("Put lists of 3+ items on separate lines", "", Prefs.SIMPLE_FORMAT_LISTS))
-                addView(switchRow(
-                    "Spoken punctuation words become marks only when dictated", "",
-                    Prefs.SIMPLE_SPOKEN_PUNCTUATION,
-                ))
-                addView(switchRow("Remove filler words (um, hmm, like)", "", Prefs.SIMPLE_REMOVE_FILLERS))
+            addView(sectionHeader("Tone"))
+            val tones = Tone.entries.map { toneRow(it) }
+            tones.forEach(::addView)
+            val noTone = note("")
+            addView(noTone)
+            onRefresh {
+                val takesTone = CleanupPrompts.takesTone(prefs())
+                tones.forEach { it.isVisible = takesTone }
+                noTone.isVisible = !takesTone
+                noTone.text = if (savedPromptSelected) "A saved prompt is sent as you wrote it, so it has no tone."
+                    else "${CleanupStyle.QUICK_FIX.title} only corrects errors, so it has no tone. Pick another style to choose one."
             }
 
             addView(sectionHeader("Your prompts"))
@@ -157,18 +159,21 @@ class CleanupPromptsActivity : SettingsScreen() {
             setOnClickListener { onClick() }
         }
 
-    /** Simple or Dev: an info button that shows its text, and a radio; a tap on the row selects it. */
-    private fun builtinRow(id: String, title: String, subtitle: String): View {
-        val viewText = iconButton(R.drawable.ic_sym_info, "View $title") { showBuiltin(id) }
-        return selectableRow(id, title, subtitle, viewText)
+    /** A built-in style or Custom: an info button that shows its prompt, and a radio. */
+    private fun styleRow(id: String, title: String, subtitle: String, select: () -> Unit): LinearLayout {
+        val viewText = iconButton(R.drawable.ic_sym_info, "View $title") { showStyle(id) }
+        return selectableRow({ selectedId == id }, title, subtitle, viewText, select = select)
     }
+
+    private fun toneRow(tone: Tone): LinearLayout =
+        selectableRow({ CleanupPrompts.tone(prefs()) == tone }, tone.label, tone.subtitle) { CleanupPrompts.selectTone(prefs(), tone) }
 
     /** A saved prompt, previewed by its first non-blank line: edit and delete buttons, and a radio. */
     private fun customRow(prompt: SavedCleanupPrompt): View {
         val preview = CleanupPrompts.preview(prompt.text)
         val edit = iconButton(R.drawable.ic_sym_edit_note, "Edit ${prompt.name}") { editPrompt(prompt) }
         val delete = iconButton(R.drawable.ic_sym_delete, "Delete ${prompt.name}") { confirmDelete(prompt) }
-        val row = selectableRow(prompt.id, prompt.name, preview, edit, delete)
+        val row = selectableRow({ selectedId == prompt.id }, prompt.name, preview, edit, delete) { CleanupPrompts.select(prefs(), prompt.id) }
         row.subtitle().apply {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -177,29 +182,37 @@ class CleanupPromptsActivity : SettingsScreen() {
     }
 
     /**
-     * A prompt row: [buttons] and a radio on the right. The row reports the radio's state to
+     * A style, prompt or tone row: [buttons] and a radio on the right. The row reports the radio's state to
      * TalkBack itself, so the radio only shows it.
      */
-    private fun selectableRow(id: String, title: String, subtitle: String, vararg buttons: View): LinearLayout {
+    private fun selectableRow(
+        isChosen: () -> Boolean, title: String, subtitle: String, vararg buttons: View, select: () -> Unit,
+    ): LinearLayout {
         val radio = MaterialRadioButton(this).also { it.isClickable = false; it.isFocusable = false }
         val trailing = LinearLayout(this).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
         for (part in buttons) trailing.addView(part)
         trailing.addView(radio)
         val row = settingsRow(title, subtitle, trailing) {
-            CleanupPrompts.select(prefs(), id)
-            showScreen(keepPosition = true)
+            select()
+            refresh()
         }
         onRefresh {
-            val chosen = selectedId == id
+            val chosen = isChosen()
             radio.isChecked = chosen
             markCheckable(row, CheckableKind.RADIO, chosen)
         }
         return row
     }
 
-    private fun showBuiltin(id: String) {
-        val title = CleanupPrompts.builtinTitle(id) ?: return
-        val text = CleanupPrompts.builtinText(id, prefs()) ?: return
+    /** The title and prompt behind a style row; null for Custom once there is none. */
+    private fun titleAndPrompt(id: String): Pair<String, String>? {
+        val style = CleanupStyle.entries.firstOrNull { it.id == id }
+        val settings = style?.settings?.copy(tone = CleanupPrompts.tone(prefs())) ?: CleanupPrompts.customSettings(prefs()).takeIf { id == CUSTOM_ID } ?: return null
+        return (style?.title ?: CleanupPrompts.CUSTOM_TITLE) to CleanupComposer.compose(settings)
+    }
+
+    private fun showStyle(id: String) {
+        val (title, text) = titleAndPrompt(id) ?: return
         val body = promptTextView().apply {
             setPadding(0, 0, 0, 0)
             this.text = text
@@ -213,14 +226,13 @@ class CleanupPromptsActivity : SettingsScreen() {
         showDialog(MaterialAlertDialogBuilder(this)
             .setTitle(title)
             .setView(dialogContent(scroll))
-            .setPositiveButton("Copy to your prompts") { _, _ -> copyBuiltin(id) }
+            .setPositiveButton("Copy to your prompts") { _, _ -> copyStyle(title, text) }
             .setNegativeButton("Close", null)
             .create(), DialogTags.BUILTIN, bundleOf(DialogTags.ARG_ID to id))
     }
 
-    private fun copyBuiltin(id: String) {
-        val text = CleanupPrompts.builtinText(id, prefs()) ?: return
-        val name = CleanupPrompts.copyName(id, CleanupPrompts.load(prefs()).custom)
+    private fun copyStyle(title: String, text: String) {
+        val name = CleanupPrompts.copyName(title, CleanupPrompts.load(prefs()).custom)
         editPrompt(existing = null, name = name, text = text)
     }
 
@@ -237,15 +249,15 @@ class CleanupPromptsActivity : SettingsScreen() {
             gravity = Gravity.TOP or Gravity.START
             setText(startText)
         }
-        val insertSimple = MaterialButton(this)
-        insertSimple.setText("Insert Simple cleanup")
-        insertSimple.setOnClickListener {
-            promptField.input.setText(CleanupPrompts.composeSimple(CleanupPrompts.simpleRules(prefs())))
-        }
+        val builtIn = CleanupPrompts.settings(prefs())
+        val insertStyle = MaterialButton(this)
+        val insertLabel = "Insert the ${builtIn.style()?.title ?: CleanupPrompts.CUSTOM_TITLE} style"
+        insertStyle.text = insertLabel
+        insertStyle.setOnClickListener { promptField.input.setText(CleanupComposer.compose(builtIn)) }
         val adding = existing == null
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(if (adding) "Add prompt" else "Edit prompt")
-            .setView(dialogContent(nameField, promptField, insertSimple))
+            .setView(dialogContent(nameField, promptField, insertStyle))
             .setPositiveButton("Save", null)
             .setNegativeButton("Cancel", null)
             .create()
@@ -272,7 +284,7 @@ class CleanupPromptsActivity : SettingsScreen() {
     override fun reopenDialog(tag: String, args: Bundle) {
         val id = args.getString(DialogTags.ARG_ID)
         when (tag) {
-            DialogTags.BUILTIN -> showBuiltin(id ?: return)
+            DialogTags.BUILTIN -> showStyle(id ?: return)
             // A new prompt has no id; its name and text come back as the dialog's drafts.
             DialogTags.PROMPT -> editPrompt(
                 if (id == null) null else CleanupPrompts.load(prefs()).custom.firstOrNull { it.id == id } ?: return
@@ -285,7 +297,7 @@ class CleanupPromptsActivity : SettingsScreen() {
     private fun confirmDelete(prompt: SavedCleanupPrompt) {
         showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("Delete ${prompt.name}?")
-            .setMessage("This prompt is removed from the list. If it is selected, Simple cleanup is used instead.")
+            .setMessage("This prompt is removed from the list. If it is selected, the built-in style you used last is used instead.")
             .setPositiveButton("Delete") { _, _ ->
                 CleanupPrompts.delete(prefs(), prompt.id)
                 showScreen(keepPosition = true)
@@ -302,6 +314,8 @@ class CleanupPromptsActivity : SettingsScreen() {
     }
 
     private companion object {
+        /** The Custom row; a style's row has [CleanupStyle.id], a saved prompt's its own id. */
+        const val CUSTOM_ID = "custom"
         const val BUILTIN_MAX_HEIGHT_DP = 360
     }
 }

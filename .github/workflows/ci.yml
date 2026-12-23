@@ -1,14 +1,16 @@
 name: CI
 
 # Pushes to main, and pull requests: a branch with an open PR is built once, not once per event.
-# Changes to documentation or store metadata alone don't need a build. Pushes to beta, where the
-# rewrite pull requests are merged before main, run only the inherited-lines check.
+# A push that changes only documentation or store metadata still skips this workflow.
+# A pull request always starts, so the required check named build can report. When every
+# changed path is in the ignore list below, the build job reports success and skips Gradle.
+# Any other path runs the full build. Pushes to beta, where the rewrite pull requests are
+# merged before main, run only the inherited-lines check.
 on:
   push:
     branches: [main, beta]
     paths-ignore: ["**.md", "docs/**", "fastlane/**", "LICENSE", ".env.example"]
   pull_request:
-    paths-ignore: ["**.md", "docs/**", "fastlane/**", "LICENSE", ".env.example"]
 
 permissions:
   contents: read
@@ -52,14 +54,109 @@ jobs:
     timeout-minutes: 20
     steps:
       # Actions are pinned to commits; the comment names the release.
+      # Full history lets a pull request compare its base commit with its head commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
+          fetch-depth: 0
+      # Documentation-only means every changed path matches the push paths-ignore list.
+      # An empty list or a missing commit SHA runs the full build. A git error fails the
+      # job. A code change cannot take the short path.
+      - name: Classify pull request paths
+        id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import subprocess
+          import sys
+
+          base = os.environ.get("BASE_SHA", "").strip()
+          head = os.environ.get("HEAD_SHA", "").strip()
+          pr_number = os.environ.get("PR_NUMBER", "").strip()
+
+          def set_docs_only(value: str) -> None:
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+                  out.write(f"docs_only={value}\n")
+
+          def ignored(path: str) -> bool:
+              if path.endswith(".md"):
+                  return True
+              if path == "docs" or path.startswith("docs/"):
+                  return True
+              if path == "fastlane" or path.startswith("fastlane/"):
+                  return True
+              if path == "LICENSE" or path == ".env.example":
+                  return True
+              return False
+
+          if not base or not head:
+              print("Base or head commit is missing. Run the full build.")
+              set_docs_only("false")
+              sys.exit(0)
+
+          for sha in (base, head):
+              present = subprocess.run(
+                  ["git", "cat-file", "-e", f"{sha}^{{commit}}"],
+                  check=False,
+              )
+              if present.returncode != 0:
+                  fetch = subprocess.run(
+                      ["git", "fetch", "--no-tags", "origin", sha],
+                      check=False,
+                  )
+                  if fetch.returncode != 0 and pr_number:
+                      # A fork head is on the pull request ref, not always on origin by SHA.
+                      ref = "pull/{0}/head".format(pr_number) if sha == head else "pull/{0}/merge".format(pr_number)
+                      fetch = subprocess.run(
+                          ["git", "fetch", "--no-tags", "origin", ref],
+                          check=False,
+                      )
+                  present = subprocess.run(
+                      ["git", "cat-file", "-e", f"{sha}^{{commit}}"],
+                      check=False,
+                  )
+                  if present.returncode != 0:
+                      print(f"Cannot read commit {sha}. Fail the job.")
+                      sys.exit(1)
+
+          diff = subprocess.run(
+              ["git", "diff", "--name-only", "--no-renames", f"{base}...{head}"],
+              check=False,
+              capture_output=True,
+              text=True,
+          )
+          if diff.returncode != 0:
+              sys.stderr.write(diff.stderr)
+              print("Cannot list changed files. Fail the job.")
+              sys.exit(1)
+
+          files = [line for line in diff.stdout.splitlines() if line]
+          print("Changed files:")
+          for path in files:
+              print(path)
+
+          if files and all(ignored(path) for path in files):
+              print("Documentation-only pull request. Skip the full build.")
+              set_docs_only("true")
+          else:
+              print("Code or an empty file list. Run the full build.")
+              set_docs_only("false")
+          PY
+      - name: Report documentation-only success
+        if: steps.scope.outputs.docs_only == 'true'
+        run: echo "Documentation-only pull request. Check build reports success."
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           # Caching is done by actions/cache below. setup-gradle's open-source provider only
           # restores an exact match of the build files, and every release changes
@@ -70,6 +167,7 @@ jobs:
       # The key names the project's own build files: a "**" pattern would also walk the submodules.
       - name: Restore Gradle cache
         id: gradle-cache
+        if: steps.scope.outputs.docs_only != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -80,12 +178,14 @@ jobs:
             gradle-${{ runner.os }}-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}-
             gradle-${{ runner.os }}-
       - name: Install Android platform, CMake, and NDK r27c
+        if: steps.scope.outputs.docs_only != 'true'
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             --install "platforms;android-37.0" "cmake;3.22.1" "ndk;27.2.12479018" > /dev/null
       # Debug key on push and on pull_request. Fork pull requests receive no secrets; Gradle
       # then keeps the runner debug key. Never decode the release key on a pull request.
       - name: Decode debug signing key (when configured)
+        if: steps.scope.outputs.docs_only != 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
@@ -117,7 +217,8 @@ jobs:
       # The release build runs R8, which only fails here, not in a debug build.
       # On a pull request that release APK is the install build: not debuggable, test app ID,
       # signed with the debug key. The release key stays off pull request jobs.
-      - run: |
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
           ./gradlew testDebugUnitTest assembleDebug assembleRelease lintDebug
         env:
@@ -137,6 +238,7 @@ jobs:
       # APK must carry .apk, the version and the commit.
       - name: Name APKs with version and commit
         id: apk
+        if: steps.scope.outputs.docs_only != 'true'
         env:
           # The same commit as BUDGIE_GIT_SHA above.
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -157,12 +259,14 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "$install"
           echo "install=$install" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           path: ${{ steps.apk.outputs.debug }}
           archive: false
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           path: ${{ steps.apk.outputs.install }}
           archive: false

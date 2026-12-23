@@ -20,7 +20,7 @@ Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.m
 - Local transcription.
 - Optional cleanup and translation with your own API key. No Budgie account.
 - Inserts text into the field where you started. Never writes into a password field.
-- Vocabulary for names and spellings. Cleanup prompts you can switch.
+- Vocabulary for names and spellings. Cleanup styles you can switch and adjust.
 - Android backup restores general settings. API keys and models stay out of the backup.
 
 ## Install
@@ -67,8 +67,9 @@ The status card at the top of the settings says whether Budgie is ready. While s
 |---|---|
 | Tap | Record. Tap again to stop. The button is red while you record. |
 | Hold | Record with AI cleanup. The button is purple. |
-| Hold, then slide onto the crossed-out sparkle | Skip AI cleanup for this dictation. Cleanup must be Always. The button turns red. |
-| Hold, then slide onto a language | Dictate and translate. The button shows the language code, for example **ES**. |
+| Hold, then slide inward | Pick a cleanup style for this dictation. |
+| Hold, slide to **Tone** or **Language**, then inward | Pick a tone, or a language to translate into. |
+| Hold, then slide to **As spoken** | Skip AI cleanup. The button turns red. |
 | Orange button | Transcription failed. Tap to retry. Tap **✕** to discard. |
 | Hold while it transcribes | Stop waiting. The recording or transcript stays for a retry. |
 
@@ -129,21 +130,21 @@ API key notes: [docs/settings.md](docs/settings.md).
 
 **Vocabulary** on the main screen: each row is the spelling you want. You can add several heard spellings for that one word, for example `cloud code` and `clawed code` for `Claude Code`. **Edit as text** pastes a whole list. Vocabulary fixes names and spellings.
 
-**Export, import and sync**, on the Vocabulary and the Cleanup prompts screen, moves both lists to another phone in one file, `budgie-prompts-vocabulary.json`. **Import** asks whether to merge or replace. **Keep in sync** is off by default.
+**Export, import and sync**, on the Vocabulary and the Style and tone screen, moves your words and saved prompts to another phone in one file, `budgie-prompts-vocabulary.json`. **Import** asks whether to merge or replace. **Keep in sync** is off by default.
 
 Audio options, vocabulary, and sync: [docs/using.md](docs/using.md).
 
 ## AI cleanup and translation
 
-A chat model fixes punctuation, grammar, and recognition errors.
+A chat model fixes punctuation, grammar, and recognition errors. It keeps your language.
 
 Hold the button for cleanup (default). You can set cleanup to always or never.
 
-**AI cleanup → Cleanup prompt** opens the prompt list. Pick **Simple cleanup** (default), **Dev cleanup**, or a prompt you saved.
+**AI cleanup → Style and tone** sets the cleanup style and tone. Pick **Quick fix**, **Everyday** (default), **Polished**, **Dev**, **Custom**, or a prompt you saved.
 
 If cleanup fails, Budgie inserts the raw text.
 
-**Translation:** pick up to 6 languages under **AI cleanup → Translation**. Hold the button until the ring is full, then slide onto a language. Letting go on **+** or **⚙** drops the recording and opens languages or settings.
+**Translation:** pick up to 6 languages under **AI cleanup → Translation**. Hold the button until the ring is full, slide to **Language**, then inward to a language. Letting go on **Add more** or **Settings** drops the recording and opens languages or settings.
 
 If translation fails, nothing is inserted. Tap to retry the translation.
 
@@ -151,12 +152,12 @@ Cleanup and translation details: [docs/cleanup.md](docs/cleanup.md).
 
 ## Settings
 
-The main screen holds status, setup, transcription (including vocabulary), and AI cleanup (including the cleanup prompt). Other pages:
+The main screen holds status, setup, transcription (including vocabulary), and AI cleanup (including style and tone). Other pages:
 
 | Page | Contents |
 |---|---|
 | **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
-| **Cleanup prompt** | *Simple cleanup*, *Dev cleanup*, or a custom prompt you saved. |
+| **Style and tone** | The style: *Quick fix*, *Everyday*, *Polished*, *Dev*, your *Custom* settings, or a prompt you saved. The tone: *My tone*, *Casual*, *Professional* or *Formal*. **Advanced** shows and changes what the style does. Extra instructions are added to any of them. |
 | **API keys** | Provider keys and custom server address (https only) |
 | **Button & insertion** | When the button shows, and in which apps, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off |
 | **Advanced** | CPU threads, CPU cores, idle unload (default 5 min), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |
