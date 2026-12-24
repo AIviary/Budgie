@@ -68,6 +68,21 @@ internal class ButtonSettingsActivity : SettingsScreen() {
                 "Discards the recording, so audio from a pocket isn't transcribed",
                 Prefs.CANCEL_ON_SCREEN_OFF, R.drawable.ic_sym_lock,
             ))
+            val stepOptions = Perch.STEP_CHOICES.map { dp ->
+                Pair(dp, when (dp) {
+                    32 -> "Short (32 dp)"
+                    56 -> "Long (56 dp)"
+                    else -> "Medium (40 dp)"
+                })
+            }
+            addView(choiceRow(
+                "Hot bar slide", stepOptions, R.drawable.ic_sym_touch_app,
+                current = { Perch.stepDp(prefs()[Prefs.PERCH_STEP_DP]) },
+                onPick = { dp -> prefs().edit { put(Prefs.PERCH_STEP_DP, dp) } },
+            ))
+            addView(note(
+                "How far you slide to move to the next hot bar option. A longer slide is easier to stop on the name you want."
+            ))
 
             addView(sectionHeader("Insertion"))
             addView(note(

@@ -156,6 +156,8 @@ object Prefs {
     val HAPTICS = BooleanPref("haptics", default = true)
     val EDGE_GLOW = BooleanPref("edge_glow", default = false)
     val KEEP_SCREEN_ON = BooleanPref("keep_screen_on", default = true)
+    /** How far the thumb slides to move one hot-bar row, in dp ([Perch.STEP_CHOICES]). */
+    val PERCH_STEP_DP = IntPref("perch_step_dp", fixed = Perch.STEP_DP.toInt())
     val TRIM_SILENCE = BooleanPref("trim_silence", default = true)
     val CLEAN_AUDIO = BooleanPref("clean_audio", default = true)
     val LIVE_TRANSCRIPTION = BooleanPref("live_transcription", default = true)
@@ -200,7 +202,7 @@ object Prefs {
             COMPACT_LENGTH, REMEMBER_STYLE, REMEMBER_TONE, REMEMBER_LANGUAGE, HOT_BAR_APPS, HOT_BAR_LANGUAGE,
             OVERLAY_MODE,
             PROMPT_FILE_FOLDER, PROMPT_FILE_SYNC, PROMPT_FILE_SYNCED_HASH, APP_LIST, APP_LIST_MODE,
-            CANCEL_ON_SCREEN_OFF, HAPTICS, EDGE_GLOW, KEEP_SCREEN_ON, TRIM_SILENCE, CLEAN_AUDIO, LIVE_TRANSCRIPTION,
+            CANCEL_ON_SCREEN_OFF, HAPTICS, EDGE_GLOW, KEEP_SCREEN_ON, PERCH_STEP_DP, TRIM_SILENCE, CLEAN_AUDIO, LIVE_TRANSCRIPTION,
             NUM_THREADS, INSTALL_THREAD_DEFAULT, CPU_CLUSTER, MAX_RECORDING_MINUTES, IDLE_RELEASE_MINUTES,
             RELEASE_ON_SCREEN_OFF, LAZY_MODEL_LOAD, MIC_SOURCE, GEMINI_THINKING_LEVEL, CLEANUP_MODE,
             USE_POST_PROCESSING, TRANSLATION_LANGUAGES, SETUP_DONE, ACCESSIBILITY_CONSENT, RENAME_NOTICE_DONE,

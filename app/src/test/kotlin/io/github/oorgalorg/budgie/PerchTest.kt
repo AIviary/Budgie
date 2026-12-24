@@ -156,6 +156,42 @@ internal class PerchTest {
         assertEquals(PerchRow.AS_SPOKEN, nav.mainRow)
     }
 
+    @Test fun `sliding past the end keeps the last row until the finger lets go`() {
+        val nav = navigator()
+        nav.move(0f, 24f * 30)
+        assertEquals(PerchRow.SETTINGS, nav.mainRow)
+        // The menu is still open: a pick is only what letting go would use.
+        assertEquals(PerchPick(PerchStyle.Settings), nav.pick())
+        assertEquals(PerchList.MAIN, nav.list)
+        nav.move(0f, 24f * 29)
+        assertEquals(PerchRow.AS_SPOKEN, nav.mainRow)
+        assertEquals(PerchPick(PerchStyle.AsSpoken), nav.pick())
+    }
+
+    @Test fun `a longer slide step needs more travel for the same row`() {
+        val nav = PerchNavigator(menu(), stepPx = 40f, enterPx = 30f, exitPx = 24f)
+        assertFalse(nav.move(0f, 20f))
+        assertEquals(PerchRow.STYLE, nav.mainRow)
+        assertTrue(nav.move(0f, 40f))
+        assertEquals(PerchRow.TONE, nav.mainRow)
+        assertEquals(40, Perch.STEP_DP.toInt())
+        assertEquals(40, Perch.stepDp(40))
+        assertEquals(32, Perch.stepDp(32))
+        assertEquals(56, Perch.stepDp(56))
+        assertEquals(40, Perch.stepDp(24))
+        assertEquals(40, Perch.stepDp(0))
+    }
+
+    @Test fun `a submenu marks the style, tone and language already in use`() {
+        val menu = menu(tone = Tone.FORMAL)
+        assertEquals(-1, Perch.markedRow(menu, PerchList.MAIN))
+        assertEquals(1, Perch.markedRow(menu, PerchList.STYLES))
+        assertEquals(Tone.FORMAL.ordinal, Perch.markedRow(menu, PerchList.TONES))
+        assertEquals(0, Perch.markedRow(menu, PerchList.LANGUAGES))
+        val french = Perch.menu(four, listOf("es", "fr"), Prefs.CLEANUP_HOLD, Tone.MINE, "fr")
+        assertEquals(2, Perch.markedRow(french, PerchList.LANGUAGES))
+    }
+
     @Test fun `a style is one slide inwards and one along`() {
         val menu = menu()
         val thumb = Thumb(navigator(menu)).into()

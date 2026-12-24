@@ -99,8 +99,24 @@ internal object Perch {
     /** The main list keeps this much width when a wide second list needs room. */
     const val MAIN_MIN_DP = 120f
 
-    /** How far the thumb slides for one row; less than a row's height, so a list is a short slide. */
-    const val STEP_DP = 24f
+    /** Default slide for one row: longer than a 24 dp hop, so a list is not a flick. */
+    const val STEP_DP = 40f
+    /** Offered slide distances. An unknown stored value reads as [STEP_DP]. */
+    val STEP_CHOICES: List<Int> = listOf(32, 40, 56)
+
+    /** [stored] if it is one of [STEP_CHOICES], else the default. */
+    fun stepDp(stored: Int): Int = stored.takeIf { it in STEP_CHOICES } ?: STEP_DP.toInt()
+
+    /**
+     * The row a submenu marks as the choice already in use. The main list shows that as a subline.
+     * −1: nothing to mark.
+     */
+    fun markedRow(menu: PerchMenu, list: PerchList): Int = when (list) {
+        PerchList.MAIN -> -1
+        PerchList.STYLES -> menu.style
+        PerchList.TONES -> menu.tone.ordinal
+        PerchList.LANGUAGES -> menu.language
+    }
     /** How far inwards opens the second list, and how far back closes it. */
     const val ENTER_DP = 30f
     const val EXIT_DP = 24f
