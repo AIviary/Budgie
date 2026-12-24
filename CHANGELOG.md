@@ -11,6 +11,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ### Changed
 - **Hot bar** lists only the apps that already remember a pick. The list uses the same look as **Button & insertion → Apps**: app icons and a **Filter** field. Search filters those configured apps. **Add app** still picks an installed app or takes a package name. Tap a listed app to set its style, tone and language.
 
+### Fixed
+- Opening settings no longer crashes on Android 14 and later. Budgie now asks Android for the enabled keyboards. It no longer reads a setting that those versions block.
+
 ## 2.0.2-beta.3 – 2026-12-24
 
 This is a beta of 2.0.2.

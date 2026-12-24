@@ -24,11 +24,16 @@ internal fun inputPathStatus(floatingButtonOn: Boolean, keyboardVoiceTypingOn: B
     )
 
 /**
- * Whether [setting] (`ENABLED_INPUT_METHODS`) lists this input method.
- * Entries look like `pkg/cls;subtype:pkg/.Cls`. Subtype ids after `;` are ignored.
+ * Whether an enabled input method is this package and class.
+ * A class that starts with `.` is relative to the package.
  */
-internal fun isEnabledInputMethodListed(setting: String?, packageName: String, className: String): Boolean {
-    if (setting.isNullOrEmpty()) return false
-    val ids = setting.split(':').joinToString(":") { it.substringBefore(';') }
-    return isListed(ids, packageName, className)
+internal fun isThisInputMethod(
+    enabledPackage: String,
+    enabledClass: String,
+    packageName: String,
+    className: String,
+): Boolean {
+    if (enabledPackage != packageName) return false
+    val cls = if (enabledClass.startsWith('.')) enabledPackage + enabledClass else enabledClass
+    return cls == className
 }
