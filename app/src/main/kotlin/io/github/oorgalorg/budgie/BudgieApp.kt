@@ -31,6 +31,17 @@ class BudgieApp : Application() {
         }, "Budgie:prune").start()
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (shouldTrimModels(level)) DictationRuntime.owner?.onMemoryPressure("memory trim $level")
+    }
+
+    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        DictationRuntime.owner?.onMemoryPressure("low memory")
+    }
+
     // A field: SharedPreferences holds its listeners weakly.
     private val backupListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (SettingsBackup.affectsBackup(key)) SettingsBackup.requestBackup(this)

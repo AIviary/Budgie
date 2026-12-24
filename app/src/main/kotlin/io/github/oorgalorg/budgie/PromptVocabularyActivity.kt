@@ -98,7 +98,7 @@ internal class PromptVocabularyActivity : SettingsScreen() {
                 // Kept in sync, both would only repeat what happens anyway.
                 load.isVisible = folder != null && !syncing
                 // Shown for a problem too: saving over a damaged file repairs it.
-                save.isVisible = folder != null && (!syncing || WhisperAccessibilityService.instance?.promptSync?.problem != null)
+                save.isVisible = folder != null && (!syncing || DictationRuntime.promptSync?.problem != null)
             }
         }
     }
@@ -113,25 +113,27 @@ internal class PromptVocabularyActivity : SettingsScreen() {
 
     override fun onResume() {
         super.onResume()
-        WhisperAccessibilityService.instance?.promptSync?.onProblemChanged = ::refresh
+        DictationRuntime.promptSync?.onProblemChanged = ::refresh
         checkSync()
     }
 
     override fun onPause() {
-        WhisperAccessibilityService.instance?.promptSync?.onProblemChanged = null
+        DictationRuntime.promptSync?.onProblemChanged = null
         super.onPause()
     }
 
     private fun checkSync() {
-        WhisperAccessibilityService.instance?.promptSync?.check()
+        DictationRuntime.promptSync?.check()
     }
 
     private fun syncStatus(on: Boolean): String {
-        val service = WhisperAccessibilityService.instance
+        val sync = DictationRuntime.promptSync
+        val running = DictationRuntime.owner != null
         return when {
             !on -> "Edits here go to the file in the folder, and its edits come here"
-            service == null -> "Waiting: Budgie's accessibility service is off"
-            else -> service.promptSync.problem ?: "On"
+            // Until the voice input method is registered, this is the accessibility service.
+            !running -> "Waiting: Budgie's accessibility service is off"
+            else -> sync?.problem ?: "On"
         }
     }
 

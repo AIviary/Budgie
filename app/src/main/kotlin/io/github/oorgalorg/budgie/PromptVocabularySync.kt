@@ -13,7 +13,9 @@ import io.github.oorgalorg.budgie.PromptVocabularyFile.SyncStep
 
 /**
  * "Keep in sync": keeps the vocabulary and the cleanup prompts the same as the file in the picked
- * folder. The accessibility service owns it, so it runs only while that is on. Without the switch
+ * folder. The shared dictation owner runs it. It runs when the accessibility service is on, or
+ * when keyboard voice typing is on, and stops only when both are off. Until the voice input
+ * method is registered, that is the same as the accessibility service only. Without the switch
  * there is no thread and no watch. With it, the storage provider reports changes in the folder and
  * the prefs report changes here; nothing polls. Every check does the same thing: compare both
  * sides ([PromptVocabularyFile.syncStep]) and take one step.
