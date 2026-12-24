@@ -51,7 +51,11 @@ class MainActivity :
     private lateinit var cleanupProvider: View
 
     /** Read once per screen. */
-    private val versionName: String by lazy { installedVersion() }
+    private val installed: UpdateCheck.Installed by lazy { installedApp() }
+    private val versionName: String get() = installed.versionName
+
+    private lateinit var updatesRow: LinearLayout
+    private var updateCheckRunning = false
 
     override fun buildScreen(savedInstanceState: Bundle?) {
         // Read before the page is built, so the card opens with its real text, not a placeholder.
@@ -103,6 +107,7 @@ class MainActivity :
         Deletes.onEnded = deleteEnded
         // The base class attaches the rows and the service, then refreshes.
         super.onResume()
+        checkForUpdates()
     }
 
     override fun onPause() {
@@ -372,24 +377,69 @@ class MainActivity :
             settingsRow("About", "Budgie $versionName · started from Phone Whisper and evilknivel's fork", icon = R.drawable.ic_sym_info) { openRepo() },
         )
         for (row in links) page.addView(reportAsButton(row))
+        updatesRow = reportAsButton(settingsRow("Updates", UpdateCheck.QUIET_SUBTITLE, icon = R.drawable.ic_sym_download) { openUpdate() })
+        page.addView(updatesRow)
+        page.addView(switchRow(
+            "Include beta releases", "Also offer GitHub pre-releases", Prefs.INCLUDE_BETA_RELEASES, R.drawable.ic_sym_download,
+        ))
+        val updatesTitle = updatesRow.textColumn().getChildAt(0) as TextView
+        val updatesSub = updatesRow.subtitle()
+        onRefresh {
+            val offer = currentOffer()
+            updatesSub.text = UpdateCheck.rowSubtitle(offer)
+            updatesSub.isVisible = true
+            val highlight = offer != null
+            updatesTitle.setTextColor(attrColor(if (highlight) androidx.appcompat.R.attr.colorPrimary else MR.attr.colorOnSurface))
+            updatesSub.setTextColor(attrColor(if (highlight) androidx.appcompat.R.attr.colorPrimary else MR.attr.colorOnSurfaceVariant))
+        }
     }
 
     private fun openRepo() {
+        openUrl(REPO_URL)
+    }
+
+    private fun openUpdate() {
+        openUrl(UpdateCheck.openUrl(currentOffer()))
+    }
+
+    private fun openUrl(url: String) {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, REPO_URL.toUri()))
+            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
         } catch (_: ActivityNotFoundException) {
             toast("No browser installed")
         }
     }
 
-    private fun installedVersion(): String {
+    private fun currentOffer(): UpdateCheck.Release? {
+        val releases = UpdateCheck.cachedReleases(prefs()) ?: return null
+        return UpdateCheck.offer(releases, installed, prefs()[Prefs.INCLUDE_BETA_RELEASES])
+    }
+
+    /** Fetches GitHub Releases at most once a day. A failure leaves the row as it is. */
+    private fun checkForUpdates() {
+        val prefs = prefs()
+        if (updateCheckRunning || !UpdateCheck.needsCheck(UpdateCheck.lastCheckMs(prefs), System.currentTimeMillis())) return
+        updateCheckRunning = true
+        val appPrefs = Prefs.of(applicationContext)
+        UpdateCheck.fetch { releases ->
+            val now = System.currentTimeMillis()
+            if (releases != null) UpdateCheck.storeSuccess(appPrefs, releases, now)
+            else UpdateCheck.storeFailure(appPrefs, now)
+            Handler(Looper.getMainLooper()).post {
+                updateCheckRunning = false
+                if (!isDestroyed) refresh()
+            }
+        }
+    }
+
+    private fun installedApp(): UpdateCheck.Installed {
         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
         } else {
             @Suppress("DEPRECATION")
             packageManager.getPackageInfo(packageName, 0)
         }
-        return info.versionName.orEmpty()
+        return UpdateCheck.Installed(info.longVersionCode.toInt(), info.versionName.orEmpty())
     }
 
     private fun openDisclosure() {

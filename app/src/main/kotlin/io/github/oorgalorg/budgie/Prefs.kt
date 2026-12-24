@@ -181,6 +181,12 @@ object Prefs {
     val BUTTON_Y_PORTRAIT = FloatPref("button_y_portrait", default = 0.5f)
     /** Its default is the portrait default; [buttonPosition] falls back to the stored portrait value. */
     val BUTTON_Y_LANDSCAPE = FloatPref("button_y_landscape", default = 0.5f)
+    /** Offer GitHub pre-releases on the Updates row. Off: only the latest stable release. */
+    val INCLUDE_BETA_RELEASES = BooleanPref("include_beta_releases", default = false)
+    /** Epoch millis of the last GitHub Releases check, as a string. Stays on this phone. */
+    val UPDATE_CHECK_AT = OptionalStringPref("update_check_at", BackupRule.NEVER)
+    /** Last successful GitHub Releases list, as JSON. Stays on this phone. */
+    val UPDATE_CHECK_CACHE = OptionalStringPref("update_check_cache", BackupRule.NEVER)
 
     /** Every declaration above plus the cloud prefs of [CloudProvider] and [CloudTask]. */
     // Lazy: built on first use, when every declaration above is initialised.
@@ -199,6 +205,7 @@ object Prefs {
             RELEASE_ON_SCREEN_OFF, LAZY_MODEL_LOAD, MIC_SOURCE, GEMINI_THINKING_LEVEL, CLEANUP_MODE,
             USE_POST_PROCESSING, TRANSLATION_LANGUAGES, SETUP_DONE, ACCESSIBILITY_CONSENT, RENAME_NOTICE_DONE,
             BUTTON_RIGHT_EDGE_PORTRAIT, BUTTON_RIGHT_EDGE_LANDSCAPE, BUTTON_Y_PORTRAIT, BUTTON_Y_LANDSCAPE,
+            INCLUDE_BETA_RELEASES, UPDATE_CHECK_AT, UPDATE_CHECK_CACHE,
         )
         own + cloudDeclarations()
     }

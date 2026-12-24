@@ -30,7 +30,7 @@ Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.m
 3. If you installed from a file, open **Settings → Apps → Budgie → ⋮ → Allow restricted settings**.
 4. Open Budgie and follow the setup assistant.
 
-Later versions install over earlier ones.
+Later versions install over earlier ones. **Updates** at the bottom of the settings opens the GitHub release page. Budgie checks GitHub at most once a day. It does not download or install the APK. **Include beta releases** is off by default.
 
 If Phone Whisper is installed, turn off its accessibility service. Install notes: [docs/using.md](docs/using.md).
 
@@ -164,6 +164,7 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 | **Advanced** | CPU threads, CPU cores, idle unload (default 5 min), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |
 | **Keep running** | Maker battery settings |
 | **About** | Installed version. Builds from GitHub Actions also show the commit. Opens this repository. |
+| **Updates** | Opens GitHub Releases. Highlights a newer version when one exists. **Include beta releases** sits next to it. |
 
 Advanced also has screen-off unload (default off) and lazy load (default on). Advanced defaults: [docs/settings.md](docs/settings.md).
 
