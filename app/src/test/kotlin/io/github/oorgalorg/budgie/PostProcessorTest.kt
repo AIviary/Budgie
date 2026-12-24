@@ -102,16 +102,14 @@ internal class PostProcessorTest {
     // --- The built-in prompts ---
 
     /** Everything before the examples; CleanupStyleTest has the text itself. */
-    private val devRules = PostProcessor.DEV_PROMPT.substringBefore("\n\nExamples of")
+    private val devRules = PostProcessor.DEV_PROMPT.substringBefore("\n\nExamples:")
 
     private val devExamples = listOf(
-        "Examples of a dictated transcript and its cleaned text:",
+        "Examples:",
         "Dictated: the build fails because post gress isn't running can you restart it with cube control",
         "Cleaned: The build fails because Postgres isn't running. Can you restart it with kubectl?",
         "Dictated: run npm install dash dash save dev then open the dot env file",
         "Cleaned: Run npm install --save-dev, then open the .env file.",
-        "Dictated: why does git rebase change the commit hashes",
-        "Cleaned: Why does git rebase change the commit hashes?",
         "Dictated: command show the last twenty lines of server dot log",
         "Cleaned: tail -n 20 server.log",
     ).joinToString("\n")

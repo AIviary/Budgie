@@ -16,14 +16,10 @@ internal object PostProcessor {
 
     /**
      * Repairs what the recognizer misheard. Part of every built-in prompt, at every rewrite level,
-     * and not a switch: a wrong word is often a real word or name, so nothing but its sentence
-     * gives it away. The unchanged example keeps a model from "correcting" real names.
+     * and not a switch. Keep this short: one job, one repair example, one false-repair example.
      */
-    const val REPAIR_RULE = "The text comes from speech recognition, which mishears words. A wrong word usually sounds " +
-        "like the right one and is often a real word or name, so check that every word and name makes sense in its " +
-        "sentence. Where one does not, put the similar-sounding words that fit: \"We buy paper towels " +
-        "at Carl's Coe\" becomes \"We buy paper towels at Costco\". Complete words that are missing letters. If a name " +
-        "makes sense (\"I spoke to Carl Coe, our lawyer\") or nothing clearly fits, leave the words as they are."
+    const val REPAIR_RULE = "Repair a misheard word or missing letters when the sentence shows the right word " +
+        "(\"Carl's Coe\" becomes \"Costco\"). Leave a name that already makes sense (\"Carl Coe, our lawyer\")."
 
     /** The prompt of [CleanupStyle.EVERYDAY], the default. */
     val SIMPLE_PROMPT: String by lazy { CleanupComposer.compose(CleanupStyle.EVERYDAY.settings) }
@@ -42,30 +38,26 @@ internal object PostProcessor {
     /**
      * For [CleanupSettings.technical]: a developer's dictation. Names of the user's own belong in
      * the Vocabulary, whose hint is added to every cleanup prompt.
+     * Keep this short: one job per line, one example where a pattern is needed, no lectures.
      */
-    const val TECHNICAL_RULES = "The speaker is a software developer. Speech recognition gets technical words wrong most often: " +
-        "write the names of programs, programming languages, libraries, services, commands and files the way they are " +
-        "normally written (for example \"GitHub\", \"PostgreSQL\", \"kubectl\", \"README.md\"). Turn spoken symbols into " +
-        "symbols where they are meant as symbols (\"dash dash help\" becomes \"--help\", \"dot env\" becomes \".env\", a " +
-        "\"colon\" at the end of a phrase becomes \":\"). A question stays a question: tidy it up, never answer it. When the " +
-        "speaker explicitly asks for a shell or terminal command, return only that command (\"command: list all files in " +
-        "this folder\" becomes \"ls -a\")."
+    const val TECHNICAL_RULES = "The speaker is a software developer. Write program, language, library, service, command " +
+        "and file names as usual (GitHub, PostgreSQL, kubectl, README.md). Turn spoken symbols into symbols when meant as " +
+        "symbols (\"dash dash help\" becomes \"--help\", \"dot env\" becomes \".env\"). A question stays a question. " +
+        "When the speaker asks for a shell command, return only that command."
 
     /**
-     * Worked examples for [TECHNICAL_RULES]: a misheard technical name and a request that stays a
-     * request, spoken symbols, a question that stays one, and an explicit command.
+     * Worked examples for [TECHNICAL_RULES]: a misheard technical name, spoken symbols, and a
+     * shell command. Keep [TECHNICAL_KEEP_LANGUAGE] exact; translation drops that paragraph.
      */
-    const val TECHNICAL_EXAMPLES = "Examples of a dictated transcript and its cleaned text:\n" +
+    const val TECHNICAL_EXAMPLES = "Examples:\n" +
         "Dictated: the build fails because post gress isn't running can you restart it with cube control\n" +
         "Cleaned: The build fails because Postgres isn't running. Can you restart it with kubectl?\n" +
         "Dictated: run npm install dash dash save dev then open the dot env file\n" +
         "Cleaned: Run npm install --save-dev, then open the .env file.\n" +
-        "Dictated: why does git rebase change the commit hashes\n" +
-        "Cleaned: Why does git rebase change the commit hashes?\n" +
         "Dictated: command show the last twenty lines of server dot log\n" +
         "Cleaned: tail -n 20 server.log"
 
-    /** The built-in rule to keep the language, and what a translation keeps of it. */
+    /** The built-in rule to keep the language, and what a translation keeps of it. Keep [KEEP_LANGUAGE] exact. */
     const val KEEP_LANGUAGE = "Keep the original meaning and the original language: never translate."
     const val KEEP_MEANING = "Keep the original meaning."
 
@@ -123,6 +115,8 @@ internal object PostProcessor {
         "12a1a887f6c48322c6c56d7d19688a159bfe73e2391ec11ae77137d0535d7da9",
         // Everyday in 2.0.0-beta.1.
         "3f44088f1ab150a5f0626fcdb72801f7e88ff773a136bfa987d49e4b6b4abf07",
+        // Everyday from 2.0.1-beta.1 through 2.0.2-beta.1, before the shorter prompts.
+        "33c2f3ef9e4dfe9b3fb6e2ca6db6694dc4863c8d99299d84a50d5534e6eb57d7",
     )
     private val LEGACY_DEV_SHA256 = setOf(
         "fc48c8f2d65f6bf9f40b15b9a4472f5258229149996d618d4465d3d65fabff29",
@@ -132,6 +126,8 @@ internal object PostProcessor {
         "b6b8f8c94f58b2966895a49368596d4318a2060f2905d14382cc35c60a4786c3",
         // 2.0.0-beta.1.
         "7198eb6e77d6a3ef3fde715527caa56306cffbdce6c10b1b0b651812176179a9",
+        // Dev from 2.0.1-beta.1 through 2.0.2-beta.1, before the shorter prompts.
+        "aa2d64c1aa0728a691d646325db131f7b070e29274d0f14567447df9678b09ba",
     )
 
     /**
