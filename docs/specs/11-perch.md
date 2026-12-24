@@ -8,7 +8,7 @@ The arc held at most nine chips of two letters, and came from Phone Whisper. Sty
 
 ## What the user sees
 
-Holding the button starts a recording, as before, and opens a short list beside the thumb: Style, Tone and Language, each with what it is set to, then As spoken and Settings. The budgie sits on Style. It hops one row for every 24 dp the thumb slides, with a tick. Sliding inwards from Style, Tone or Language opens its choices; sliding back closes them and keeps the pick, which the row then shows. An arrow marks the rows that open a list. Letting go uses everything picked.
+Holding the button starts a recording, as before, and opens a short list beside the thumb: Style, Tone and Language, each with what it is set to, then As spoken and Settings. The budgie sits on Style. It hops one row for every slide step (40 dp by default; Button & insertion sets 32, 40 or 56), with a tick. Sliding inwards from Style, Tone or Language opens its choices; sliding back closes them and keeps the pick, which the row then shows. An arrow marks the rows that open a list. In a style, tone or language list, a faint outline marks the choice already in use. Letting go uses everything picked. Sliding past the last row keeps the menu open. A cancelled touch is not a release: the menu stays until the finger lifts.
 
 | Row | Letting go there |
 |---|---|
@@ -51,8 +51,8 @@ Holding the button starts a recording, as before, and opens a short list beside 
 ## Following the thumb (`PerchNavigator`)
 
 - **Only movement counts, not where the thumb is.** So the same slide always reaches the same style, and corners work.
-- **A row changes** at 0.6 of a step, so a thumb between two rows doesn't flicker.
-- **At the end of a list** the thumb may slide on; the way back counts from where it turned.
+- **A row changes** at 0.6 of a step, so a thumb between two rows doesn't flicker. The default step is 40 dp (`perch_step_dp`).
+- **At the end of a list** the thumb may slide on; the way back counts from where it turned. The menu stays open. A pick waits for the finger to lift. A cancel while the Perch is open is not a release.
 - **The second list opens** after 30 dp inwards. Every change of row starts that count again, because a thumb rarely slides straight up or down: a slant of up to 45° stays in the main list. 24 dp back closes it.
 - **Every list opens at the one in use, and every pick stays** when its list closes. Only Add more goes back to the language in use.
 - **At the screen's top or bottom** (20 dp) a resting thumb scrolls on: after 250 ms, then a row every 180 ms.
@@ -79,7 +79,9 @@ The idle button's actions menu offers each language but the one remembered for t
 
 ## Phone checklist
 
-- [ ] Slide 24 dp per row: comfortable, not jumpy. The number is `Perch.STEP_DP`.
+- [ ] Slide 40 dp per row by default: comfortable, not jumpy. Button & insertion can set 32, 40 or 56 dp (`perch_step_dp`).
+- [ ] Slide past the last row: the menu stays open until you lift your finger.
+- [ ] A style, tone or language list shows a faint outline on the choice already in use.
 - [ ] Long vertical slides with either thumb don't open a second list; a deliberate inward slide does.
 - [ ] Button near the top and bottom corner, left and right: the last row can be reached.
 - [ ] Landscape, and with the keyboard open.
