@@ -4,6 +4,10 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Added
+- **Hot bar apps by hand.** **AI cleanup → Hot bar** can add an app even when the list is empty. Pick an installed app, or type its package name. A new app starts with the current style, tone and language. Tap the app to change those, or to make it forget. A pick on the hot bar still remembers the app you dictate in. The button hide and show list is unchanged.
+- **App icons** beside the names on the Hot bar app list and on **Button & insertion → Apps**. Each icon is read once when the list opens. A missing app shows its name only.
+
 ## 2.0.2-beta.2 – 2026-12-23
 
 This is a beta of 2.0.2.
