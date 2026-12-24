@@ -191,9 +191,13 @@ class DownloadService : Service() {
             else -> Unit
         }
         if (state == DownloadState.Done || state is DownloadState.Error || state == DownloadState.Cancelled) handled -= model.archive
-        // Picked to be used: load it now, not at the service's next start.
-        val service = WhisperAccessibilityService.instance
-        if (state == DownloadState.Done && Prefs.of(this)[Prefs.MODEL_NAME] == model.archive) service?.loadSelectedModelNow()
+        // Picked to be used: load it now through the shared owner, even when only keyboard
+        // voice typing is on and the accessibility service is off.
+        if (state == DownloadState.Done &&
+            downloadShouldLoadModel(DictationRuntime.owner != null, Prefs.of(this)[Prefs.MODEL_NAME] == model.archive)
+        ) {
+            DictationRuntime.loadSelectedModelNow()
+        }
         if (SystemClock.elapsedRealtime() - lastRenewal > RENEW_AFTER_MS) renewWakeLock()
         val summary = summarizeDownloads(ModelDownloader.activeDownloads())
         when {
