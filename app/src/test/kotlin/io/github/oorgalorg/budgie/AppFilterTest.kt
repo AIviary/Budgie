@@ -81,6 +81,17 @@ class AppFilterTest {
         )
     }
 
+    @Test fun `the hot bar list keeps only the apps that already remember a pick`() {
+        val installed = listOf(
+            AppEntry("com.z", "zebra"), AppEntry("com.a", "Apple"), AppEntry("com.m", "Mail"),
+        )
+        assertEquals(
+            listOf(AppEntry("com.a", "Apple"), AppEntry("com.gone", "com.gone", installed = false)),
+            configuredApps(installed, setOf("com.a", "com.gone")),
+        )
+        assertEquals(emptyList<AppEntry>(), configuredApps(installed, emptySet()))
+    }
+
     @Test fun `the app in front is followed only when the answer needs it`() {
         for (hooks in listOf(true, false)) for (typing in listOf(true, false)) {
             assertFalse(followsFrontApp(typing, hooks, none))

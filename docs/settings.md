@@ -25,7 +25,7 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 ## Hot bar
 
-**AI cleanup → Hot bar** sets whether a picked style, tone or language is remembered for each app, for all apps, or only for one dictation. The screen lists the apps that remember a pick. **Add app** works even when that list is empty. Pick an installed app, or type its package name. A new app starts with the current style, tone and language. Tap an app to change those, or to make it forget. A pick on the hot bar still adds the app you dictate in. **As spoken** always counts for one dictation.
+**AI cleanup → Hot bar** sets whether a picked style, tone or language is remembered for each app, for all apps, or only for one dictation. The screen lists only the apps that remember a pick. Those rows use the same look as **Button & insertion → Apps**: app icons and a **Filter** field. Search filters the listed apps. **Add app** picks an installed app, or takes a package name. A new app starts with the current style, tone and language. Tap a listed app to change those, or to make it forget. A pick on the hot bar still adds the app you dictate in. **As spoken** always counts for one dictation.
 
 **Button & insertion → Hot bar slide** sets how far you slide to move to the next option: Short (32 dp), Medium (40 dp, the default) or Long (56 dp).
 

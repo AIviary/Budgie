@@ -1,30 +1,39 @@
 package io.github.oorgalorg.budgie
 
 import android.content.DialogInterface
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.text.InputType
 import android.util.Log
+import android.view.View
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.content.edit
 import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlin.concurrent.thread
 
 /** "Hot bar": what becomes of the style, tone and language picked there, and the apps that remember some ([HotBar]). */
 internal class HotBarActivity : SettingsScreen() {
 
+    private var query = ""
+    private var listed: Set<String> = emptySet()
     private lateinit var list: LinearLayout
-    /** What the list was built from, so a refresh that changes nothing keeps its rows. */
-    private var shown: List<Pair<String, String>>? = null
-    /** App names read so far, by package name; an app without one shows its package name. */
-    private val names = mutableMapOf<String, String>()
+    private lateinit var status: View
+    private lateinit var noMatch: View
+    private lateinit var none: TextView
+    private lateinit var forgetAll: View
+    /** One row per configured app, rebuilt when that set changes; the filter only hides and shows them. */
+    private var rows: List<Pair<AppEntry, LinearLayout>> = emptyList()
     /** Icons read once per package while this screen lives; a missing app has none. */
     private val icons = mutableMapOf<String, Drawable>()
     private val iconsTried = mutableSetOf<String>()
+    /** Launcher apps read once when the list opens, for names and for Add app. */
+    private var installed: List<AppEntry>? = null
+    private var shown: Set<String>? = null
+    private val names = mutableMapOf<String, String>()
 
     // A dictation in another window, or into this screen, can add an app.
     override val listPrefs = setOf(Prefs.HOT_BAR_APPS.key)
@@ -57,24 +66,37 @@ internal class HotBarActivity : SettingsScreen() {
             }
 
             addView(sectionHeader("Apps"))
-            val none = note("")
+            none = note("")
             addView(none)
+            val field = textField("Filter", placeholder = "Messages") {
+                isSingleLine = true
+                doAfterTextChanged {
+                    query = it?.toString().orEmpty().trim()
+                    applyFilter()
+                }
+            }
+            addView(field, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply {
+                setMargins(dp(16), dp(8), dp(16), dp(8))
+            })
+            status = note("Loading the apps…").also { addView(it) }
             list = vertical(0).also { addView(it) }
+            noMatch = note("No apps match this filter.").also { addView(it) }
+            noMatch.isVisible = false
             addView(reportAsButton(settingsRow("Add app", "Pick an installed app, or type a package name") { addApp() }))
-            val forgetAll = settingsRow("Forget all apps", "", icon = R.drawable.ic_sym_delete) { confirmForgetAll() }
+            forgetAll = settingsRow("Forget all apps", "", icon = R.drawable.ic_sym_delete) { confirmForgetAll() }
             addView(forgetAll)
             onRefresh {
-                val apps = rows()
+                listed = HotBar.apps(prefs()).keys
                 none.text = when {
                     !HotBar.remembersByApp(prefs()) -> "Nothing above is set to \"${Remember.BY_APP.label}\", so apps don't matter."
-                    apps.isEmpty() -> "None yet. Add an app, or pick something on the hot bar while you type in an app."
+                    listed.isEmpty() -> "None yet. Add an app, or pick something on the hot bar while you type in an app."
                     else -> "Tap an app to set its style, tone and language, or to make it forget."
                 }
-                forgetAll.isVisible = apps.size > 1
-                showApps(apps)
+                forgetAll.isVisible = listed.size > 1
+                showListed()
             }
         }
-        refresh()
+        loadApps()
     }
 
     private fun modeRow(title: String, icon: Int, pref: StringPref) = choiceRow(
@@ -82,55 +104,98 @@ internal class HotBarActivity : SettingsScreen() {
         current = { Remember.of(prefs()[pref]) }, onPick = { how -> prefs().edit { put(pref, how.stored) } },
     )
 
-    /** Package name and what it remembers; without the apps whose picks aren't used as things are set. */
-    private fun rows(): List<Pair<String, String>> = HotBar.apps(prefs())
-        .map { (app, picks) -> app to HotBar.describe(prefs(), picks) }
-        .filter { it.second.isNotEmpty() }
-        .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { nameOf(it.first) })
-
-    private fun nameOf(app: String) = names[app] ?: app
-
-    private fun showApps(apps: List<Pair<String, String>>) {
-        if (apps == shown) return
-        shown = apps
-        list.removeAllViews()
-        for ((app, picks) in apps) {
-            val row = settingsRow(nameOf(app), picks) { editApp(app) }
-            row.showAppIcon(icons[app])
-            list.addView(reportAsButton(row))
-        }
-        val unread = apps.map { it.first }.filter { it !in names || it !in iconsTried }
-        if (unread.isNotEmpty()) readNames(unread)
-    }
-
-    /** Reading a name or icon opens the app's resources, so it runs on a background thread. */
-    private fun readNames(apps: List<String>) {
+    /** Reading a few hundred app names takes a moment, so it runs on a background thread. */
+    private fun loadApps() {
         val packages = applicationContext.packageManager
+        val stored = HotBar.apps(prefs()).keys
         thread(name = "Budgie:app-names") {
-            val read = apps.associateWith { app ->
-                try {
-                    packages.getApplicationLabel(packages.getApplicationInfo(app, 0)).toString()
-                } catch (_: PackageManager.NameNotFoundException) {
-                    app
-                } catch (e: RuntimeException) {
-                    Log.w("Budgie", "Reading an app's name failed", e)
-                    app
-                }
+            val loaded = try {
+                val launchers = loadLauncherApps(packages)
+                val entries = configuredApps(launchers, stored)
+                val icons = entries.mapNotNull { entry -> loadAppIcon(packages, entry.app)?.let { entry.app to it } }.toMap()
+                Triple(launchers, entries, icons)
+            } catch (e: Exception) {
+                Log.w("Budgie", "Reading the installed apps failed", e)
+                null
             }
-            val readIcons = apps.associateWith { loadAppIcon(packages, it) }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                names += read
-                for ((app, icon) in readIcons) {
+                icons.clear()
+                iconsTried.clear()
+                icons += loaded?.third.orEmpty()
+                iconsTried += (loaded?.second ?: emptyList()).map { it.app }
+                installed = loaded?.first ?: emptyList()
+                names += (loaded?.second ?: configuredApps(emptyList(), stored)).associate { it.app to it.label }
+                status.isVisible = false
+                shown = null
+                showListed()
+                applyFilter()
+            }
+        }
+    }
+
+    /** Rebuilds the rows when the configured apps change. */
+    private fun showListed() {
+        val ready = installed ?: return
+        if (listed == shown) {
+            for ((entry, row) in rows) {
+                val detail = subtitle(entry)
+                row.subtitle().text = detail
+                row.subtitle().isVisible = detail.isNotEmpty()
+            }
+            applyFilter()
+            return
+        }
+        shown = listed
+        list.removeAllViews()
+        val entries = configuredApps(ready, listed)
+        names += entries.associate { it.app to it.label }
+        rows = entries.map { it to appRow(it) }
+        for ((_, row) in rows) list.addView(row)
+        refresh()
+        applyFilter()
+        val unread = listed.filter { it !in iconsTried }
+        if (unread.isNotEmpty()) readIcons(unread)
+    }
+
+    private fun readIcons(apps: List<String>) {
+        val packages = applicationContext.packageManager
+        thread(name = "Budgie:app-names") {
+            val read = apps.associateWith { loadAppIcon(packages, it) }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                for ((app, icon) in read) {
                     iconsTried += app
                     if (icon != null) icons[app] = icon
                 }
-                // Rebuilt with the names, in their order.
                 shown = null
-                refresh()
+                showListed()
             }
         }
     }
+
+    private fun appRow(entry: AppEntry): LinearLayout = settingsRow(entry.label, subtitle(entry)) {
+        editApp(entry.app)
+    }.also { it.showAppIcon(icons[entry.app]) }
+
+    private fun subtitle(entry: AppEntry): String {
+        val picks = HotBar.apps(prefs())[entry.app]
+        val described = picks?.let { HotBar.describe(prefs(), it) }.orEmpty()
+        return when {
+            described.isNotEmpty() -> described
+            !entry.installed -> "Not installed"
+            else -> "Tap to set its style, tone and language"
+        }
+    }
+
+    private fun applyFilter() {
+        for ((entry, row) in rows) {
+            row.isVisible = entry.label.contains(query, ignoreCase = true) || entry.app.contains(query, ignoreCase = true)
+        }
+        noMatch.isVisible = rows.isNotEmpty() && rows.none { it.second.isVisible }
+    }
+
+    private fun nameOf(app: String) = names[app] ?: app
 
     override fun reopenDialog(tag: String, args: Bundle) = when (tag) {
         DialogTags.HOT_BAR_ADD -> addApp()
@@ -153,30 +218,28 @@ internal class HotBarActivity : SettingsScreen() {
     private fun pickInstalled() {
         val packages = applicationContext.packageManager
         val stored = HotBar.apps(prefs()).keys
+        val ready = installed
         thread(name = "Budgie:app-names") {
             val entries = try {
-                val launchers = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                packages.queryIntentActivities(launchers, 0).map {
-                    val app = it.activityInfo.packageName
-                    app to it.activityInfo.applicationInfo.loadLabel(packages).toString()
-                }.distinctBy { it.first }
-                    .filter { it.first !in stored }
-                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.second })
+                val launchers = ready ?: loadLauncherApps(packages)
+                launchers.distinctBy { it.app }
+                    .filter { it.app !in stored }
+                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
             } catch (e: Exception) {
                 Log.w("Budgie", "Reading the installed apps failed", e)
                 emptyList()
             }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                names += entries
+                names += entries.associate { it.app to it.label }
                 if (entries.isEmpty()) {
                     toast("No other installed app to add.")
                     return@runOnUiThread
                 }
                 showDialog(MaterialAlertDialogBuilder(this)
                     .setTitle("Pick an installed app")
-                    .setItems(entries.map { it.second }.toTypedArray()) { _, which ->
-                        takeApp(entries[which].first)
+                    .setItems(entries.map { it.label }.toTypedArray()) { _, which ->
+                        takeApp(entries[which].app)
                     }
                     .setNegativeButton("Cancel", null)
                     .create(), DialogTags.HOT_BAR_PICK)
@@ -299,3 +362,7 @@ internal class HotBarActivity : SettingsScreen() {
             .create())
     }
 }
+
+/** The Hot bar list: only the apps that already remember a pick, by name. A gone app stays. */
+internal fun configuredApps(installed: List<AppEntry>, listed: Set<String>): List<AppEntry> =
+    appEntries(installed, listed).filter { it.app in listed }

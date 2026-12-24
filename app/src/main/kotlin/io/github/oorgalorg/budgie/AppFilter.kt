@@ -1,5 +1,6 @@
 package io.github.oorgalorg.budgie
 
+import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
@@ -52,6 +53,14 @@ internal fun appEntries(installed: List<AppEntry>, listed: Set<String>): List<Ap
     val known = installed.distinctBy { it.app }
     val missing = (listed - known.map { it.app }.toSet()).map { AppEntry(it, it, installed = false) }
     return (known + missing).sortedWith(compareBy<AppEntry> { it.app !in listed }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+}
+
+/** The apps that have a launcher icon. Reading their names takes a moment. */
+internal fun loadLauncherApps(packages: PackageManager): List<AppEntry> {
+    val launchers = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    return packages.queryIntentActivities(launchers, 0).map {
+        AppEntry(it.activityInfo.packageName, it.activityInfo.applicationInfo.loadLabel(packages).toString())
+    }
 }
 
 /** The launcher icon, or null when the app is gone or Android refuses the read. */

@@ -1,6 +1,5 @@
 package io.github.oorgalorg.budgie
 
-import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.util.Log
@@ -62,11 +61,7 @@ internal class AppListActivity : SettingsScreen() {
         val stored = AppFilter.parse(prefs()[Prefs.APP_LIST])
         thread(name = "Budgie:app-names") {
             val loaded = try {
-                val launchers = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                val installed = packages.queryIntentActivities(launchers, 0).map {
-                    AppEntry(it.activityInfo.packageName, it.activityInfo.applicationInfo.loadLabel(packages).toString())
-                }
-                val entries = appEntries(installed, stored)
+                val entries = appEntries(loadLauncherApps(packages), stored)
                 entries to entries.mapNotNull { entry -> loadAppIcon(packages, entry.app)?.let { entry.app to it } }.toMap()
             } catch (e: Exception) {
                 Log.w("Budgie", "Reading the installed apps failed", e)
