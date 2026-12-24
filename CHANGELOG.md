@@ -4,6 +4,10 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+## 2.0.2-beta.2 – 2026-12-23
+
+This is a beta of 2.0.2.
+
 ### Added
 - **Updates** at the bottom of the main settings. Budgie checks GitHub Releases at most once a day when settings open. A newer release highlights the row, for example "Update available: 1.13.3". A tap opens that release page. Budgie does not download or install the APK. **Include beta releases** is off by default: only the latest stable release is offered. Turn it on to see GitHub pre-releases. A failed check leaves the row quiet.
 

@@ -1,0 +1,1 @@
+Beta. Updates at the bottom of the main settings checks GitHub Releases at most once a day. A newer release highlights the row. Include beta releases is off by default. Built-in cleanup prompts are shorter. Each rule says its job once, with one example where a pattern is needed. A prompt you saved stays as you wrote it.
