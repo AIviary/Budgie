@@ -2,12 +2,12 @@ package io.github.oorgalorg.budgie
 
 import android.content.Context
 import android.inputmethodservice.InputMethodService
-import android.provider.Settings
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.google.android.material.R as MR
@@ -87,11 +87,17 @@ class VoiceInputMethodService : InputMethodService() {
     private fun dp(n: Int): Int = (n * resources.displayMetrics.density + 0.5f).toInt()
 
     companion object {
-        /** Whether the user turned keyboard voice typing on in Android keyboard settings. */
-        fun isEnabled(context: Context): Boolean = isEnabledInputMethodListed(
-            Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_INPUT_METHODS),
-            context.packageName,
-            VoiceInputMethodService::class.java.name,
-        )
+        /**
+         * Whether the user turned keyboard voice typing on in Android keyboard settings.
+         * Apps that target SDK 34+ cannot read `Settings.Secure.ENABLED_INPUT_METHODS`.
+         */
+        fun isEnabled(context: Context): Boolean {
+            val methods = context.getSystemService(InputMethodManager::class.java)
+                ?.enabledInputMethodList
+                ?: return false
+            val pkg = context.packageName
+            val cls = VoiceInputMethodService::class.java.name
+            return methods.any { isThisInputMethod(it.packageName, it.serviceName, pkg, cls) }
+        }
     }
 }
