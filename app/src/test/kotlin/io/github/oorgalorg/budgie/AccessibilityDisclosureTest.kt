@@ -16,8 +16,8 @@ class AccessibilityDisclosureTest {
                 "only then and never over a password field, and which app is in front, if you pick apps " +
                 "for the button\n" +
                 "• to see which app you are dictating into, so the style, tone and language you pick there can be " +
-                "used there again; only the name of an app you pick them in is saved, on your phone and in " +
-                "your Android backup",
+                "used there again; only the name of an app you pick them in, or add on the Hot bar screen, is saved, " +
+                "on your phone and in your Android backup",
             "Apart from noticing text fields and the keyboard, it does nothing until you use the button. " +
                 "To place your text at the cursor and check that it arrived, it reads the text of that one " +
                 "field, in memory only. It never logs, saves or sends what your text fields or your screen " +

@@ -45,8 +45,8 @@ Holding the button starts a recording, as before, and opens a short list beside 
 - **The app** is the one whose field takes input (the input-method hooks, or before Android 13 the focus lookup). Before 13 with the button always shown nothing names it, so the app in front is followed (`followsFrontApp`). An unknown app remembers nothing.
 - **What is gone counts as not remembered:** a deleted prompt, a Custom that no longer exists, a language that isn't offered. It is used again when it comes back.
 - **A language is stored only once it is known to work,** so a refused pick isn't refused again at every dictation.
-- **Changing the choice keeps what the apps remember,** and the screen lists only what is in use now. Tapping an app forgets it.
-- Privacy: the app's name is stored on the phone and in the Android backup, and never goes to a provider.
+- **Changing the choice keeps what the apps remember,** and the screen lists only what is in use now. **Add app** picks an installed launcher app or takes a typed package name. A new app starts with the current style, tone and language. Tapping an app sets those, or forgets it.
+- Privacy: the app's name is stored on the phone and in the Android backup, and never goes to a provider. An app added on the Hot bar screen is stored the same way.
 
 ## Following the thumb (`PerchNavigator`)
 

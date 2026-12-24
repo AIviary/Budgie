@@ -31,6 +31,10 @@ object DialogTags {
     const val ADDRESS: String = "address"
     const val IMPORT: String = "import"
     const val EXTRA: String = "extra"
+    const val HOT_BAR_ADD: String = "hot_bar_add"
+    const val HOT_BAR_PICK: String = "hot_bar_pick"
+    const val HOT_BAR_TYPE: String = "hot_bar_type"
+    const val HOT_BAR_APP: String = "hot_bar_app"
 
     const val ARG_TASK: String = "task"
     const val ARG_TITLE: String = "title"

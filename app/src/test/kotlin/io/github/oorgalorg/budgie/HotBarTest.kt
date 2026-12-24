@@ -1,6 +1,7 @@
 package io.github.oorgalorg.budgie
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -147,6 +148,43 @@ class HotBarTest {
         HotBar.rememberLanguage(prefs, chat, null)
         assertNull(HotBar.inUse(prefs, chat).language)
         assertEquals("Original", HotBar.describe(prefs, HotBar.apps(prefs).getValue(chat)))
+    }
+
+    @Test fun `an added app starts with the current style, tone and language`() {
+        val prefs = prefs(Prefs.REMEMBER_LANGUAGE to "everywhere", Prefs.HOT_BAR_LANGUAGE to "es")
+        CleanupPrompts.selectStyle(prefs, CleanupStyle.COMPACT)
+        CleanupPrompts.selectTone(prefs, Tone.CASUAL)
+        assertTrue(HotBar.add(prefs, "  $chat  "))
+        assertEquals(AppPicks("compact", Tone.CASUAL, "es"), HotBar.apps(prefs).getValue(chat))
+        assertEquals(InUse("compact", Tone.CASUAL, "es"), HotBar.inUse(prefs, chat))
+        assertEquals(InUse("compact", Tone.CASUAL, "es"), HotBar.inUse(prefs, mail))
+        prefs.edit().put(Prefs.REMEMBER_LANGUAGE, "app").apply()
+        assertEquals(InUse("compact", Tone.CASUAL, "es"), HotBar.inUse(prefs, chat))
+        assertEquals(InUse("compact", Tone.CASUAL, null), HotBar.inUse(prefs, mail))
+        assertFalse(HotBar.add(prefs, chat))
+        assertEquals(AppPicks("compact", Tone.CASUAL, "es"), HotBar.apps(prefs).getValue(chat))
+    }
+
+    @Test fun `settings can set one app without changing the others or the settings`() {
+        val prefs = prefs()
+        HotBar.add(prefs, chat)
+        HotBar.put(prefs, chat, AppPicks("polished", Tone.FORMAL, "fr"))
+        assertEquals(InUse("polished", Tone.FORMAL, "fr"), HotBar.inUse(prefs, chat))
+        assertEquals(InUse("everyday", Tone.MINE, null), HotBar.inUse(prefs, mail))
+        assertEquals("Everyday · My tone", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertEquals(AppPicks("polished", Tone.FORMAL, "fr"), HotBar.editPicks(prefs, chat))
+        HotBar.rememberLanguage(prefs, chat, null)
+        assertEquals("Polished · Formal · Original", HotBar.describe(prefs, HotBar.apps(prefs).getValue(chat)))
+    }
+
+    @Test fun `a typed package name is trimmed, and a bad one is refused`() {
+        assertEquals(chat, HotBar.packageName("  $chat  "))
+        for (bad in listOf("", "  ", "Messages", "org example chat", ".chat", "org.", "1org.chat")) {
+            assertNull(bad, HotBar.packageName(bad))
+        }
+        val prefs = prefs()
+        assertFalse(HotBar.add(prefs, "Messages"))
+        assertTrue(HotBar.apps(prefs).isEmpty())
     }
 
     @Test fun `apps are forgotten one by one or all at once`() {

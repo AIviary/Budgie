@@ -1,6 +1,9 @@
 package io.github.oorgalorg.budgie
 
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 
 /**
@@ -49,6 +52,16 @@ internal fun appEntries(installed: List<AppEntry>, listed: Set<String>): List<Ap
     val known = installed.distinctBy { it.app }
     val missing = (listed - known.map { it.app }.toSet()).map { AppEntry(it, it, installed = false) }
     return (known + missing).sortedWith(compareBy<AppEntry> { it.app !in listed }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+}
+
+/** The launcher icon, or null when the app is gone or Android refuses the read. */
+internal fun loadAppIcon(packages: PackageManager, app: String): Drawable? = try {
+    packages.getApplicationIcon(app)
+} catch (_: PackageManager.NameNotFoundException) {
+    null
+} catch (e: RuntimeException) {
+    Log.w("Budgie", "Reading an app's icon failed", e)
+    null
 }
 
 /**

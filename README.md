@@ -158,7 +158,7 @@ The main screen holds status, setup, transcription (including vocabulary), and A
 |---|---|
 | **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
 | **Style and tone** | The style: *Quick fix*, *Everyday*, *Polished*, *Compact* and its length, *Dev*, your *Custom* settings, or a prompt you saved. The tone: *My tone*, *Casual*, *Professional* or *Formal*. **Advanced** shows and changes what the style does. Extra instructions are added to any of them. |
-| **Hot bar** | Whether the style, tone and language you pick by holding the button are remembered for each app, for all apps, or only for one dictation |
+| **Hot bar** | Whether the style, tone and language you pick by holding the button are remembered for each app, for all apps, or only for one dictation. Add an app, and set those values for it |
 | **API keys** | Provider keys and custom server address (https only) |
 | **Button & insertion** | When the button shows, and in which apps, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off, hot bar slide distance |
 | **Advanced** | CPU threads, CPU cores, idle unload (default 5 min), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |

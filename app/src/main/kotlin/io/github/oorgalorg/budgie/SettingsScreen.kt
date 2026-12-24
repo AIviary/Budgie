@@ -502,6 +502,15 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         return row
     }
 
+    /** Puts [icon] at the start of a row from [settingsRow]. A missing icon leaves the name alone. */
+    protected fun LinearLayout.showAppIcon(icon: Drawable?) {
+        if (icon == null) return
+        addView(ImageView(this@SettingsScreen).apply {
+            setImageDrawable(icon)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, 0, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(16) })
+    }
+
     /** The subtitle view of a row made by [settingsRow]. */
     protected fun LinearLayout.subtitle(): TextView = (this as Row).subtitleView
 

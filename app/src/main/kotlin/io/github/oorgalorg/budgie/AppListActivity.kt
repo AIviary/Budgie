@@ -1,6 +1,7 @@
 package io.github.oorgalorg.budgie
 
 import android.content.Intent
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.util.Log
 import android.view.View
@@ -20,6 +21,8 @@ internal class AppListActivity : SettingsScreen() {
     private lateinit var noMatch: View
     /** One row per app, built once; the filter only hides and shows them. */
     private var rows: List<Pair<AppEntry, View>> = emptyList()
+    /** Icons read once when the list opens; a missing app has none. */
+    private var icons: Map<String, Drawable> = emptyMap()
 
     override fun buildScreen(savedInstanceState: Bundle?) {
         setScreen("Apps") {
@@ -58,17 +61,22 @@ internal class AppListActivity : SettingsScreen() {
         val packages = applicationContext.packageManager
         val stored = AppFilter.parse(prefs()[Prefs.APP_LIST])
         thread(name = "Budgie:app-names") {
-            val entries = try {
+            val loaded = try {
                 val launchers = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                 val installed = packages.queryIntentActivities(launchers, 0).map {
                     AppEntry(it.activityInfo.packageName, it.activityInfo.applicationInfo.loadLabel(packages).toString())
                 }
-                appEntries(installed, stored)
+                val entries = appEntries(installed, stored)
+                entries to entries.mapNotNull { entry -> loadAppIcon(packages, entry.app)?.let { entry.app to it } }.toMap()
             } catch (e: Exception) {
                 Log.w("Budgie", "Reading the installed apps failed", e)
                 null
             }
-            runOnUiThread { if (!isDestroyed) showApps(entries ?: appEntries(emptyList(), stored)) }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                icons = loaded?.second.orEmpty()
+                showApps(loaded?.first ?: appEntries(emptyList(), stored))
+            }
         }
     }
 
@@ -87,7 +95,7 @@ internal class AppListActivity : SettingsScreen() {
             val now = AppFilter.parse(prefs()[Prefs.APP_LIST])
             prefs().edit { put(Prefs.APP_LIST, AppFilter.format(if (on) now + entry.app else now - entry.app)) }
         },
-    )
+    ).also { it.showAppIcon(icons[entry.app]) }
 
     private fun applyFilter() {
         for ((entry, row) in rows) {
