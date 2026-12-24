@@ -3,6 +3,7 @@ package io.github.oorgalorg.budgie
 import android.content.Context
 import android.inputmethodservice.InputMethodService
 import android.provider.Settings
+import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -23,21 +24,23 @@ class VoiceInputMethodService : InputMethodService() {
     private var sessionClosed = false
 
     override fun onCreateInputView(): View {
+        // InputMethodService keeps the system IME theme. Material views need Theme.PhoneWhisper.
+        val themed = ContextThemeWrapper(this, R.style.Theme_PhoneWhisper)
         val pad = dp(16)
-        val title = TextView(this).apply {
+        val title = TextView(themed).apply {
             setTextAppearance(MR.style.TextAppearance_Material3_TitleMedium)
-            setTextColor(themeColor(MR.attr.colorOnSurface))
+            setTextColor(themeColor(themed, MR.attr.colorOnSurface))
             text = getString(R.string.keyboard_voice_typing)
         }
-        val close = MaterialButton(this).apply {
+        val close = MaterialButton(themed).apply {
             text = getString(R.string.voice_screen_close)
             setOnClickListener { closeSession() }
         }
-        return LinearLayout(this).apply {
+        return LinearLayout(themed).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(pad, pad, pad, pad)
-            setBackgroundColor(themeColor(MR.attr.colorSurfaceContainer))
+            setBackgroundColor(themeColor(themed, MR.attr.colorSurfaceContainer))
             addView(title, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(close, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = pad
@@ -78,7 +81,8 @@ class VoiceInputMethodService : InputMethodService() {
         if (!switchToPreviousInputMethod()) requestHideSelf(0)
     }
 
-    private fun themeColor(attr: Int): Int = MaterialColors.getColor(this, attr, javaClass.simpleName)
+    private fun themeColor(context: Context, attr: Int): Int =
+        MaterialColors.getColor(context, attr, javaClass.simpleName)
 
     private fun dp(n: Int): Int = (n * resources.displayMetrics.density + 0.5f).toInt()
 
