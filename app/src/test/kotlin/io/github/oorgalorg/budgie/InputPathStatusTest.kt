@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Status lines for the two input paths, and the enabled-IME setting parser. */
+/** Status lines for the two input paths, and the enabled input-method match. */
 class InputPathStatusTest {
 
     @Test
@@ -33,16 +33,14 @@ class InputPathStatusTest {
     }
 
     @Test
-    fun `enabled input methods ignore subtype ids`() {
+    fun `an enabled input method matches this package and class`() {
         val pkg = "io.github.oorgalorg.budgie"
         val cls = "io.github.oorgalorg.budgie.VoiceInputMethodService"
-        assertTrue(isEnabledInputMethodListed("$pkg/$cls", pkg, cls))
-        assertTrue(isEnabledInputMethodListed("$pkg/$cls;12345", pkg, cls))
-        assertTrue(isEnabledInputMethodListed("com.example/.LatinIME;1:$pkg/.VoiceInputMethodService;99", pkg, cls))
-        assertFalse(isEnabledInputMethodListed("com.example/.LatinIME;1", pkg, cls))
-        assertFalse(isEnabledInputMethodListed(null, pkg, cls))
-        assertFalse(isEnabledInputMethodListed("", pkg, cls))
-        assertFalse(isEnabledInputMethodListed("io.github.oorgalorg.budgie.test/$cls;1", pkg, cls))
+        assertTrue(isThisInputMethod(pkg, cls, pkg, cls))
+        assertTrue(isThisInputMethod(pkg, ".VoiceInputMethodService", pkg, cls))
+        assertFalse(isThisInputMethod("com.example", "com.example.LatinIME", pkg, cls))
+        assertFalse(isThisInputMethod("io.github.oorgalorg.budgie.test", cls, pkg, cls))
+        assertFalse(isThisInputMethod(pkg, "io.github.oorgalorg.budgie.OtherService", pkg, cls))
     }
 
     @Test
