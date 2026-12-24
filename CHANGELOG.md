@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Changed
+- **Hot bar** lists the installed apps the same way as **Button & insertion → Apps**. The list shows app icons, a search field, and the apps that remember a pick. Tap an app to set its style, tone and language. Type a package name for an app that has no launcher icon.
+
 ## 2.0.2-beta.3 – 2026-12-24
 
 This is a beta of 2.0.2.
