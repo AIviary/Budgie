@@ -43,6 +43,11 @@ internal class PerchView(context: Context) : View(context) {
         it.strokeWidth = px(1f)
         it.color = 0x24FFFFFF
     }
+    private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
+        it.style = Paint.Style.STROKE
+        it.strokeWidth = px(1.5f)
+        it.color = textColor
+    }
     private val rowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val chevronPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
         it.style = Paint.Style.STROKE
@@ -74,6 +79,8 @@ internal class PerchView(context: Context) : View(context) {
         val colors = IntArray(count) { SignalColors.CLEANUP }
         val open = BooleanArray(count)
         val muted = BooleanArray(count)
+        /** The choice already in use, marked with a faint outline. −1: none. */
+        var marked = -1
         var first = Perch.scrolled(0, index, rows, count)
         var shownIndex = index.toFloat()
         var shownFirst = first.toFloat()
@@ -111,6 +118,7 @@ internal class PerchView(context: Context) : View(context) {
 
     fun open(menu: PerchMenu, layout: PerchLayout, navigator: PerchNavigator, rightEdge: Boolean) {
         columns = PerchList.entries.associateWith { column(menu, layout, it, navigator.row(it)) }
+        for (list in PerchList.entries) columns.getValue(list).marked = Perch.markedRow(menu, list)
         for ((i, option) in menu.styles.withIndex()) columns.getValue(PerchList.STYLES).label(i, option.title)
         for ((i, tone) in Tone.entries.withIndex()) columns.getValue(PerchList.TONES).label(i, tone.label)
         for ((i, language) in menu.languages.withIndex()) {
@@ -255,6 +263,13 @@ internal class PerchView(context: Context) : View(context) {
             for (i in column.labels.indices) {
                 val rowTop = column.rowTop(i.toFloat())
                 if (rowTop > box.bottom || rowTop + height < box.top) continue
+                if (i == column.marked) {
+                    markPaint.alpha = (90 * (1 - 0.35f * dim)).toInt()
+                    drawRoundRect(
+                        box.left + px(6f), rowTop + px(2f), box.right - px(6f), rowTop + height - px(2f),
+                        px(14f), px(14f), markPaint,
+                    )
+                }
                 val lit = (1 - abs(i - column.shownIndex)).coerceIn(0f, 1f)
                 val rest = 0.78f - 0.42f * dim
                 val alpha = (rest + (1 - rest) * lit) * if (column.muted[i]) 0.5f else 1f

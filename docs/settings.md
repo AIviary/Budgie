@@ -27,6 +27,8 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 **AI cleanup → Hot bar** sets whether a picked style, tone or language is remembered for each app, for all apps, or only for one dictation. The screen lists the apps that remember a pick. **Add app** works even when that list is empty. Pick an installed app, or type its package name. A new app starts with the current style, tone and language. Tap an app to change those, or to make it forget. A pick on the hot bar still adds the app you dictate in. **As spoken** always counts for one dictation.
 
+**Button & insertion → Hot bar slide** sets how far you slide to move to the next option: Short (32 dp), Medium (40 dp, the default) or Long (56 dp).
+
 ## Backup restore
 
 Android backup saves general settings, including vocabulary, saved cleanup prompts, the cleanup style and its settings, extra instructions, and what the hot bar remembers for which app. A reinstall or a new phone restores those settings automatically.

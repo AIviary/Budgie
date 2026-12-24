@@ -72,6 +72,7 @@ class PrefsTest {
         Golden("haptics", BOOLEAN, true, BACKED_UP),
         Golden("edge_glow", BOOLEAN, false, BACKED_UP),
         Golden("keep_screen_on", BOOLEAN, true, BACKED_UP),
+        Golden("perch_step_dp", INT, 40, BACKED_UP),
         Golden("trim_silence", BOOLEAN, true, BACKED_UP),
         Golden("clean_audio", BOOLEAN, true, BACKED_UP),
         Golden("live_transcription", BOOLEAN, true, BACKED_UP),
@@ -159,6 +160,7 @@ class PrefsTest {
             Prefs.APP_LIST to "app_list", Prefs.APP_LIST_MODE to "app_list_mode",
             Prefs.CANCEL_ON_SCREEN_OFF to "cancel_on_screen_off", Prefs.HAPTICS to "haptics",
             Prefs.EDGE_GLOW to "edge_glow", Prefs.KEEP_SCREEN_ON to "keep_screen_on",
+            Prefs.PERCH_STEP_DP to "perch_step_dp",
             Prefs.TRIM_SILENCE to "trim_silence", Prefs.CLEAN_AUDIO to "clean_audio",
             Prefs.LIVE_TRANSCRIPTION to "live_transcription", Prefs.NUM_THREADS to "num_threads",
             Prefs.INSTALL_THREAD_DEFAULT to "install_thread_default", Prefs.CPU_CLUSTER to "cpu_cluster",
@@ -174,7 +176,7 @@ class PrefsTest {
             Prefs.INCLUDE_BETA_RELEASES to "include_beta_releases",
             Prefs.UPDATE_CHECK_AT to "update_check_at", Prefs.UPDATE_CHECK_CACHE to "update_check_cache",
         )
-        assertEquals(62, named.size)
+        assertEquals(63, named.size)
         for ((pref, key) in named) {
             assertEquals(key, pref.key)
             assertTrue(key, Prefs.declared.any { it === pref })

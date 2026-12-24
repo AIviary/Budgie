@@ -5,8 +5,16 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ## [Unreleased]
 
 ### Added
+- **Hot bar slide** under **Button & insertion**. It sets how far you slide to move to the next hot bar option: Short (32 dp), Medium (40 dp, the default) or Long (56 dp).
 - **Hot bar apps by hand.** **AI cleanup → Hot bar** can add an app even when the list is empty. Pick an installed app, or type its package name. A new app starts with the current style, tone and language. Tap the app to change those, or to make it forget. A pick on the hot bar still remembers the app you dictate in. The button hide and show list is unchanged.
 - **App icons** beside the names on the Hot bar app list and on **Button & insertion → Apps**. Each icon is read once when the list opens. A missing app shows its name only.
+
+### Changed
+- The hot bar now needs a longer slide to move to the next option. The old 24 dp hop was easy to overshoot.
+- In the style, tone and language lists, a faint outline marks the choice already in use.
+
+### Fixed
+- Sliding past the end of the hot bar no longer closes it. A pick counts only when you lift your finger. A cancelled touch, for example when the finger leaves the screen, keeps the menu open.
 
 ## 2.0.2-beta.2 – 2026-12-23
 

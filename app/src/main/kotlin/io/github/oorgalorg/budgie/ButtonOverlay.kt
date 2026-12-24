@@ -322,7 +322,8 @@ internal class ButtonOverlay(
         params.width = layout.window.width
         params.height = layout.window.height
         view.animate().cancel()
-        val navigator = PerchNavigator(menu, px(Perch.STEP_DP), px(Perch.ENTER_DP), px(Perch.EXIT_DP))
+        val stepDp = Perch.stepDp(Prefs.of(service)[Prefs.PERCH_STEP_DP])
+        val navigator = PerchNavigator(menu, px(stepDp.toFloat()), px(Perch.ENTER_DP), px(Perch.EXIT_DP))
         view.open(menu, layout, navigator, rightEdge)
         // It unfolds from the button.
         view.pivotX = if (rightEdge) layout.window.width.toFloat() else 0f
@@ -881,7 +882,12 @@ internal class ButtonOverlay(
                     if (!gesture.isActive || event.getPointerId(i) != pointerId) return false
                     if (pressUp(event.getRawX(i), event.getRawY(i))) view.performClick()
                 }
-                MotionEvent.ACTION_CANCEL -> if (gesture.isActive) pressCancel()
+                MotionEvent.ACTION_CANCEL -> if (gesture.isActive) {
+                    // Sliding past the end can take the finger off the screen. That cancel is not a
+                    // release: the Perch stays, and a later up still picks. A cancel with no Perch
+                    // ends the press as before.
+                    if (perch != null) holdPerchAfterCancel() else pressCancel()
+                }
                 // Only the first finger counts.
                 else -> return false
             }
@@ -937,6 +943,13 @@ internal class ButtonOverlay(
             GestureStep.RestoreDrag -> moveButton(pressSpot)
             else -> Unit
         }
+    }
+
+    /** The system cancelled the touch while the Perch was open: keep the hold, stop auto-scroll. */
+    private fun holdPerchAfterCancel() {
+        autoScroll = 0
+        handler.removeCallbacks(autoScrollStep)
+        stopRing()
     }
 
     /** Up and cancel: the scheduled hold goes, the ring stops, a placement held back runs. */
