@@ -12,6 +12,12 @@ Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off i
 
 **Updates** at the bottom of the main settings opens GitHub Releases. When a newer release exists, the row shows that version. Install the APK from that page. **Include beta releases** is off by default. A person on a beta turns it on to see the next beta.
 
+## Keyboard voice typing
+
+Turn **Keyboard voice typing** on in Android keyboard settings. Budgie has no in-app switch for this path. A keyboard microphone key can open Budgie when Budgie is the first voice shortcut. The voice screen shows. Close it to give the previous keyboard back. This version does not record from that screen.
+
+Main settings show **Floating button is on** or **Floating button is off**. They also show **Keyboard voice typing is on** or **Keyboard voice typing is off**. When keyboard voice typing is on, settings show this warning: when voice typing is on, Budgie can see the selected text field. Budgie does not read that field. The permission is required.
+
 ## Dictate extras
 
 The menu you get by holding is the **hot bar**. It shows your **Style**, **Tone** and **Language**, then **As spoken** and **Settings**. Slide to one of the first three, then inward to its choices. The budgie hops from name to name. Your saved prompts are among the styles. Slide back and your pick stays. You can set the others too. Let go when it looks right.

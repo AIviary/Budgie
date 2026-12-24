@@ -29,9 +29,9 @@ import io.github.oorgalorg.budgie.Prefs.cleanupMode
 import io.github.oorgalorg.budgie.Prefs.translationLanguages
 
 /**
- * The main settings screen: the status card, the next steps, transcription, AI cleanup, the
- * phone settings and the links to the other screens; it also runs the entry rules that start the
- * setup assistant (docs/specs/07-main-screen-and-setup.md).
+ * The main settings screen: the input-path status, the status card, the next steps, transcription,
+ * AI cleanup, the phone settings and the links to the other screens; it also runs the entry rules
+ * that start the setup assistant (docs/specs/07-main-screen-and-setup.md).
  */
 class MainActivity :
     StatusScreen() {
@@ -61,6 +61,7 @@ class MainActivity :
         // Read before the page is built, so the card opens with its real text, not a placeholder.
         reading = readSetup()
         setScreen("Budgie") {
+            addView(inputPathStatusView())
             addView(statusCardView())
             addView(nextStepsView())
             transcriptionSection(this)
@@ -126,6 +127,58 @@ class MainActivity :
     }
 
     // --- Status card and next steps ---
+
+    /**
+     * The two input-path lines at the top of main settings. The field warning shows only while
+     * keyboard voice typing is on. Android settings are the only enable control.
+     */
+    private fun inputPathStatusView(): View {
+        val floating = TextView(this).apply {
+            setTextAppearance(MR.style.TextAppearance_Material3_BodyLarge)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val voice = TextView(this).apply {
+            setTextAppearance(MR.style.TextAppearance_Material3_BodyLarge)
+            setPadding(0, dp(4), 0, 0)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val warning = TextView(this).apply {
+            setTextAppearance(MR.style.TextAppearance_Material3_BodySmall)
+            setPadding(0, dp(8), 0, 0)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val area = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            layoutParams = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { setMargins(dp(16), dp(8), dp(16), dp(8)) }
+            addView(floating)
+            addView(voice)
+            addView(warning)
+            isFocusable = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        fun fill() {
+            val status = inputPathStatus(
+                floatingButtonOn = reading.shown != ServiceShown.OFF,
+                keyboardVoiceTypingOn = VoiceInputMethodService.isEnabled(this),
+            )
+            floating.text = status.floatingButton
+            voice.text = status.keyboardVoiceTyping
+            warning.text = status.fieldWarning.orEmpty()
+            warning.isVisible = status.fieldWarning != null
+            val onSurface = attrColor(MR.attr.colorOnSurface)
+            floating.setTextColor(onSurface)
+            voice.setTextColor(onSurface)
+            warning.setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
+            area.background = rounded(attrColor(MR.attr.colorSurfaceBright), 24)
+            area.contentDescription = listOfNotNull(status.floatingButton, status.keyboardVoiceTyping, status.fieldWarning)
+                .joinToString(". ")
+        }
+        fill()
+        onRefresh { fill() }
+        return area
+    }
 
     /**
      * The badge and two lines, in theme colors by tone. One accessibility node ("title. line") and a

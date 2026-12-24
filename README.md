@@ -17,6 +17,7 @@ Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.m
 ## Features
 
 - Floating button over the focused text field. Tap to record. Hold to clean up or translate.
+- Keyboard voice typing. Turn it on in Android keyboard settings. A keyboard microphone key can open Budgie.
 - Local transcription.
 - Optional cleanup and translation with your own API key. No Budgie account.
 - Inserts text into the field where you started. Never writes into a password field.
@@ -59,9 +60,13 @@ Two optional pages open from the last page: **AI cleanup** (hold, always, or nev
 
 Skip the assistant if you prefer. Run it again under **More settings → Setup assistant**.
 
-The status card at the top of the settings says whether Budgie is ready. While something is missing, **Next steps** below it lists each item; tap one to fix it. When the card says **Ready**, open an app, tap a text field, and tap the button.
+The status area at the top of the settings shows whether the floating button and keyboard voice typing are on or off. When keyboard voice typing is on, a warning says that Budgie can see the selected text field. Budgie does not read that field. The permission is required. The status card below that says whether Budgie is ready. While something is missing, **Next steps** below it lists each item; tap one to fix it. When the card says **Ready**, open an app, tap a text field, and tap the button.
+
+Turn **Keyboard voice typing** on or off in Android keyboard settings. Budgie has no in-app switch for that path.
 
 ## Dictate
+
+Use the floating button, or turn on keyboard voice typing and use a keyboard microphone key. This version opens a voice screen from that key. Close the screen to give the previous keyboard back. Keyboard voice typing does not record in this version.
 
 | Action | Result |
 |---|---|
@@ -191,7 +196,7 @@ Maker screens change between versions. If a screen does not open, search the pho
 
 ## Accessibility
 
-Budgie does not replace your keyboard. It does not log field contents. It acts after you tap the button.
+Budgie does not replace your keyboard. It does not log field contents. The floating button acts after you tap it. Keyboard voice typing can see the selected text field when that path is on. This version does not read that field.
 
 Accessibility reads: [PRIVACY.md](PRIVACY.md).
 

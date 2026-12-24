@@ -46,6 +46,10 @@ I do not operate a relay server for these requests.
 
 Export writes your vocabulary, your saved cleanup prompts and which prompt is selected to a file that you choose. The file holds no API keys and no other settings. Budgie does not upload it. If you pick a folder and turn on "Keep in sync", Budgie reads and writes that file in the folder by itself while its accessibility service is on. An app that copies the folder, such as Syncthing or a cloud storage app, does so under its own terms.
 
+## Keyboard voice typing
+
+When you turn on Keyboard voice typing in Android keyboard settings, Android can give Budgie the selected text field. This version does not read that field. This version does not record audio from the voice screen. Budgie does not send that field content.
+
 ## Accessibility Service
 
 Before you are sent to the system's accessibility settings, the app explains what the service accesses and asks for your agreement.

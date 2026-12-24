@@ -99,5 +99,20 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <!-- Auxiliary voice input method. Android keyboard settings turn it on or off. -->
+        <service
+            android:name=".VoiceInputMethodService"
+            android:exported="true"
+            android:label="@string/keyboard_voice_typing"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:theme="@style/Theme.PhoneWhisper">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/voice_input_method" />
+        </service>
+
     </application>
 </manifest>
