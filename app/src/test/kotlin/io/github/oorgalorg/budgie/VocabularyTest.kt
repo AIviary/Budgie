@@ -91,10 +91,30 @@ class VocabularyTest {
 
     @Test fun `cleanup may not invent a term for an unrelated word`() {
         val v = Vocabulary.parse("Claude = cloud")
-        assertTrue(v.introducesTerm("I told his brother.", "I told Claude brother."))
-        assertFalse(v.introducesTerm("I told cloud brother.", "I told Claude brother."))
-        assertFalse(v.introducesTerm("I told Claude.", "I told Claude."))
-        assertFalse(Vocabulary.EMPTY.introducesTerm("I told his brother.", "I told Claude brother."))
+        assertEquals("I told his brother.", v.withoutInventedTerms("I told his brother.", "I told Claude brother."))
+        assertEquals("I told Claude brother.", v.withoutInventedTerms("I told cloud brother.", "I told Claude brother."))
+        assertEquals("I told Claude.", v.withoutInventedTerms("I told Claude.", "I told Claude."))
+        assertEquals(
+            "I told Claude brother.",
+            Vocabulary.EMPTY.withoutInventedTerms("I told his brother.", "I told Claude brother."),
+        )
+    }
+
+    @Test fun `an invented term goes back and the other cleanup edits stay`() {
+        val v = Vocabulary.parse("Claude = cloud")
+        assertEquals(
+            "I told his brother.",
+            v.withoutInventedTerms("i told his brother", "I told Claude brother."),
+        )
+        assertEquals(
+            "Ask Claude about his project.",
+            v.withoutInventedTerms("Ask Claude about his project.", "Ask Claude about Claude project."),
+        )
+        val code = Vocabulary.parse("Claude Code = cloud code")
+        assertEquals(
+            "I asked his team.",
+            code.withoutInventedTerms("i asked his team", "I asked Claude Code team."),
+        )
     }
 
     @Test fun `format writes the same lines parse reads`() {

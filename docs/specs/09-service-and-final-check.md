@@ -273,7 +273,7 @@ The rules of `afterTranscript`, in order:
 4. `PostProcessor.process(text, prompt, target, handle, geminiThinkingLevel)`. Its callback (OkHttp's thread, or at once on this thread): session not active → drop; otherwise act on `afterCleanup(text, reply, vocabulary)` or `afterTranslation(text, reply)`.
 
 The replies:
-- **`afterCleanup`**: a non-blank reply → `Insert(vocabulary.apply(reply))` (the model may still respell a term; the list wins). A blank or failed reply → `Insert(text, "AI cleanup failed ($reason). Raw text inserted.")`, `$reason` = `ErrorMessages.cloud(error, statusCode)`. A failed cleanup never costs the text.
+- **`afterCleanup`**: a non-blank reply → `Insert(vocabulary.withoutInventedTerms(text, reply))` (the model may still respell a term; the list wins. A term that the sent text did not hold goes back to the sent words; other cleanup edits stay). A blank or failed reply → `Insert(text, "AI cleanup failed ($reason). Raw text inserted.")`, `$reason` = `ErrorMessages.cloud(error, statusCode)`. A failed cleanup never costs the text.
 - **`afterTranslation`**: a non-blank reply → `Insert(reply)`, unchanged (no vocabulary on a translation). A blank or failed reply (a blank reply without an error included: `$reason` is then `ErrorMessages.cloud(null, null)`) → `KeepText(text, "Translation failed: $reason")`: nothing is inserted, the transcript is kept, and a tap repeats only the translation.
 - **`afterCloudTranscription`**: non-blank `text` → `Transcript(text)`, unchanged, even with an error; no text (null or blank) and no error → `Transcript(null)` (nothing recognized → "No speech detected"); otherwise (an error) → `Failed(ErrorMessages.cloud(error, statusCode))`. (tests prep) A blank text with an error is a failure.
 
@@ -725,7 +725,7 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
 
 **`DictationFlowTest`** (new):
 - `afterTranscript`: null, "" and "  " → `Finish("No speech detected")`; vocabulary applied for `RECOGNIZED`, not for `WHISPER_TRANSLATION` or `KEPT_TEXT`; `translateTo` with AI → `Translate`; without AI → `KeepText` with "Translation needs an AI cleanup provider (API key)"; `WHISPER_TRANSLATION` with `translateTo` set → `Insert`, not `Translate`; cleanup off → `Insert` without feedback; cleanup on, not configured → `Insert` with the not-set-up note; cleanup on and configured → `CleanUp`; translation wins over cleanup;
-- `afterCleanup`: reply text → `Insert(vocabulary applied)`; blank reply and error reply → `Insert(sent, "AI cleanup failed (<ErrorMessages.cloud>). Raw text inserted.")`;
+- `afterCleanup`: reply text → `Insert(vocabulary applied, invented term undone)`; blank reply and error reply → `Insert(sent, "AI cleanup failed (<ErrorMessages.cloud>). Raw text inserted.")`;
 - `afterTranslation`: reply → `Insert(reply)` with the vocabulary **not** applied; blank or error → `KeepText(sent, "Translation failed: …")`;
 - `afterCloudTranscription`: text, blank text without error (→ `Transcript(null)`), error with status (message from `ErrorMessages.cloud`);
 - `route`: the five rows of the table, and every combination of the four flags (16 cases);

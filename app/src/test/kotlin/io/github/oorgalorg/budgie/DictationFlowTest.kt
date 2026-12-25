@@ -111,6 +111,19 @@ class DictationFlowTest {
         assertEquals(TextStep.Insert("I told Claude.", null), DictationFlow.afterCleanup("I told cloud.", kept, vocabulary))
     }
 
+    @Test fun `an invented vocabulary term is undone and the other cleanup edits stay`() {
+        val reply = PostProcessor.Result("I told Claude brother.", null)
+        assertEquals(
+            TextStep.Insert("I told his brother.", null),
+            DictationFlow.afterCleanup("i told his brother", reply, vocabulary),
+        )
+        val mixed = PostProcessor.Result("Ask Claude about Claude project.", null)
+        assertEquals(
+            TextStep.Insert("Ask Claude about his project.", null),
+            DictationFlow.afterCleanup("Ask Claude about his project.", mixed, vocabulary),
+        )
+    }
+
     @Test fun `a blank cleanup reply inserts what was sent, with the reason`() {
         val reply = PostProcessor.Result("   ", null)
         val reason = ErrorMessages.cloud(null, null)
