@@ -186,6 +186,32 @@ internal fun insertMessage(result: InsertResult, feedback: String?): Pair<String
 private const val FEEDBACK_MS = 3500L
 
 /**
+ * Keyboard voice typing insert (issue 105). The input method types with `commitText` into the
+ * editor it already has. It does not walk accessibility fields. That walk belongs to the floating
+ * button path. This path must work with the accessibility service off.
+ *
+ * [startedInPassword] is the editor at the start of this input session. A password type then
+ * never types and never copies, even if the editor is a plain field now. A password type now
+ * is the same refusal. No accessibility password flag is needed. [InputTypes.isPassword] is the
+ * check: password, visible password, web password, and number password.
+ *
+ * [hasConnection] is false when the input method has no live connection, or when `commitText`
+ * failed. Copy the text then, same as a failed floating-button insert.
+ */
+internal fun imeInsert(
+    startedInPassword: Boolean,
+    currentInputType: Int?,
+    hasConnection: Boolean,
+): FirstStep {
+    val nowPassword = currentInputType != null && InputTypes.isPassword(currentInputType)
+    if (startedInPassword || nowPassword) {
+        return FirstStep.Stop(InsertResult.PASSWORD, copy = false)
+    }
+    if (!hasConnection) return FirstStep.Stop(InsertResult.FAILED, copy = true)
+    return FirstStep.TryCommit
+}
+
+/**
  * Lets a burst of requests run one background job: [request] is true only for the request that
  * must schedule it, and [begin], called when the job starts, lets the next request schedule again.
  * A request made after [begin] gets a new run, so it sees the state the job reads afresh.
