@@ -48,9 +48,10 @@ python3 scripts/prepare_release.py
 - next minor
 - next major
 - next beta of the next patch line
+- next beta of the next minor line
 - next beta number, when the current `versionName` is already a beta
 
-For a beta, pick a beta choice. Use the next beta of the next patch line, or the next beta number when the current `versionName` is already a beta. Do not type a free version.
+For a beta, pick a beta choice. Use the next beta of the next patch or minor line, or the next beta number when the current `versionName` is already a beta. Do not type a free version.
 
 4. The script sets `versionName` to that `x.y.z-beta.n`. It sets `versionCode` to one more than the highest `versionCode` on `main` and in the released tags. Android then installs the beta over the official app.
 5. After that beta, run the script again for the next beta or for the stable tag.
@@ -77,7 +78,7 @@ python3 scripts/prepare_release.py --dry-run
 
 1. Let the script write `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
 2. Use the integer `versionCode`. Do not use `versionName`. Do not pad the number.
-3. Keep that file non-empty. Keep it at most 500 characters. The script stops when the text is longer.
+3. Keep that file non-empty. Keep it at most 500 characters. The script makes it from the Unreleased items and stops when they are longer. Run it again with a short text of your own: `python3 scripts/prepare_release.py --notes "..."`.
 4. Put the user-visible notes in `CHANGELOG.md` before you run the script.
 5. The script writes `## <versionName> – <date>`, for example `## 1.14.0-beta.1 – 2026-12-22`.
 6. If the beta has no section of its own, the workflow uses `## x.y.z` or `## Unreleased`.

@@ -82,7 +82,7 @@ git submodule status
 python3 scripts/prepare_release.py
 ```
 
-The current branch must be `main`. The script prints the current `versionName`, `versionCode`, and tags.
+The current branch must be `main`, at the same commit as `origin/main`. The script prints the current `versionName`, `versionCode`, and tags.
 
 4. Pick one numbered choice. The script prints the exact `versionName` for each choice:
 
@@ -90,11 +90,12 @@ The current branch must be `main`. The script prints the current `versionName`, 
 - next minor
 - next major
 - next beta of the next patch line
+- next beta of the next minor line
 - next beta number, when the current `versionName` is already a beta
 
 Do not type a free version. The script sets `versionCode` to one more than the highest `versionCode` on `main` and in the released tags.
 
-5. The script writes the release files. It renames the Unreleased section in `CHANGELOG.md` to `## <versionName> – <date>`. It accepts `## Unreleased` and `## [Unreleased]`. For a beta it adds `This is a beta of <x.y.z>.` when that line is missing. It writes `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` from the Unreleased items. If that text is longer than 500 characters, the script stops and writes nothing.
+5. The script writes the release files. It renames the Unreleased section in `CHANGELOG.md` to `## <versionName> – <date>`. It accepts `## Unreleased` and `## [Unreleased]`. For a beta it adds `This is a beta of <x.y.z>.` when that line is missing. It writes `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` from the Unreleased items. If that text is longer than 500 characters, the script stops and writes nothing. Run it again with a short text of your own: `python3 scripts/prepare_release.py --notes "..."`.
 
 6. The script commits those files on `release/<versionName>` and opens a pull request against `main`. It does not request a review. If `gh` cannot open the pull request, the script prints the commands for the developer.
 

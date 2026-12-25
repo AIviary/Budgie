@@ -10,6 +10,10 @@ tag. A no, or a failed CI run, stops without a merge or a tag.
     python3 scripts/prepare_release.py --dry-run
     python3 scripts/prepare_release.py --self-check
     python3 scripts/prepare_release.py --choice 1 --dry-run
+    python3 scripts/prepare_release.py --notes "Short store text."
+
+The store text (Fastlane) is made from the Unreleased items. It may have 500
+characters; when the items are longer, pass a short text with --notes.
 
 Needs git. Commit, pull request, merge, and tag also need GitHub CLI (`gh`)
 with push rights. The script does not request a review.
@@ -114,11 +118,13 @@ def release_choices(current: Version, taken: Iterable[str]) -> list[Choice]:
         next_patch_line = unused_stable(Version(current.major, current.minor, current.patch + 1), used)
     else:
         next_patch_line = patch
+    next_minor_line = unused_stable(Version(current.major, current.minor + 1, 0), used)
     choices = [
         Choice("patch", "Next patch", patch),
         Choice("minor", "Next minor", minor),
         Choice("major", "Next major", major),
         Choice("patch-beta", "Next beta of the next patch line", unused_beta(next_patch_line, 1, used)),
+        Choice("minor-beta", "Next beta of the next minor line", unused_beta(next_minor_line, 1, used)),
     ]
     if current.is_beta:
         choices.append(
@@ -164,6 +170,8 @@ def changelog_items(section: str) -> list[str]:
     for line in section.splitlines():
         if line.startswith("- "):
             items.append(line[2:].strip())
+        elif items and line.startswith("  ") and line.strip():
+            items[-1] += " " + line.strip()
     return items
 
 
@@ -173,12 +181,14 @@ def plain_text(markdown: str) -> str:
     return text.replace("`", "").strip()
 
 
-def fastlane_text(section: str, version: Version) -> str:
+def fastlane_text(section: str, version: Version, notes: Optional[str] = None) -> str:
     items = [plain_text(item) for item in changelog_items(section)]
     items = [item for item in items if item]
     if not items:
         raise ValueError("Unreleased has no user-visible changelog items")
-    body = " ".join(items)
+    body = " ".join(items) if notes is None else notes.strip()
+    if not body:
+        raise ValueError("--notes is empty")
     if version.is_beta and not body.lower().startswith("beta."):
         body = f"Beta. {body}"
     return body
@@ -364,7 +374,12 @@ def prepare(args: argparse.Namespace, root: Path = ROOT) -> int:
     if problems:
         die("Cannot prepare a release:\n" + "\n".join(problems))
 
-    git(root, "fetch", "origin", "main", "--tags", check=False)
+    # Old tags or an old main would give a wrong version, versionCode or changelog.
+    fetched = git(root, "fetch", "origin", "main", "--tags", check=False)
+    if fetched.returncode != 0:
+        die(f"git fetch failed:\n{fetched.stderr.strip()}")
+    if git_out(root, "rev-parse", "HEAD") != git_out(root, "rev-parse", "FETCH_HEAD"):
+        die("main is not the same as origin/main. Run git pull origin main, and keep no commits of your own on it.")
     gradle_text = (root / GRADLE).read_text(encoding="utf-8")
     changelog = (root / CHANGELOG).read_text(encoding="utf-8")
     main_code, current_name = read_gradle_versions(gradle_text)
@@ -390,14 +405,14 @@ def prepare(args: argparse.Namespace, root: Path = ROOT) -> int:
 
     _, _, section = unreleased_span(changelog)
     try:
-        notes = fastlane_text(section, version)
+        notes = fastlane_text(section, version, args.notes)
         new_changelog = rename_changelog(changelog, version, date.today().isoformat())
     except ValueError as error:
         die(str(error))
     if len(notes) > FASTLANE_LIMIT:
         die(
             f"Fastlane changelog would have {len(notes)} characters; "
-            f"the limit is {FASTLANE_LIMIT}. Shorten the Unreleased items and run again."
+            f"the limit is {FASTLANE_LIMIT}. Run again with a short text: --notes \"...\""
         )
 
     new_gradle = set_gradle_versions(gradle_text, new_code, version.name)
@@ -481,10 +496,15 @@ def prepare(args: argparse.Namespace, root: Path = ROOT) -> int:
         print(pulled.stderr.strip() or "git pull failed")
         print("Merge the pull request onto main, then tag.")
         return 1
-    _, tagged_name = read_gradle_versions((root / GRADLE).read_text(encoding="utf-8"))
+    # The merge commit itself: main may already hold a later merge that isn't part of this release.
+    viewed = run_gh(root, "pr", "view", pr_url, "--json", "mergeCommit", "--jq", ".mergeCommit.oid", check=False)
+    commit = viewed.stdout.strip()
+    if viewed.returncode != 0 or not commit:
+        die(f"Can't read the merge commit of {pr_url}. Tag it by hand.")
+    _, tagged_name = read_gradle_versions(git_out(root, "show", f"{commit}:{GRADLE.as_posix()}"))
     if tagged_name != version.name:
-        die(f"main versionName is {tagged_name}, not {version.name}. Do not tag.")
-    git(root, "tag", "-a", f"v{version.name}", "-m", f"Budgie {version.name}")
+        die(f"versionName at {commit} is {tagged_name}, not {version.name}. Do not tag.")
+    git(root, "tag", "-a", f"v{version.name}", commit, "-m", f"Budgie {version.name}")
     pushed_tag = git(root, "push", "origin", f"v{version.name}", check=False)
     if pushed_tag.returncode != 0:
         print(pushed_tag.stderr.strip() or "git push of the tag failed")
@@ -498,14 +518,14 @@ def self_check() -> None:
     taken = {"2.0.2", "2.0.2-beta.1", "2.0.2-beta.2", "2.0.2-beta.3"}
     beta = parse_version("2.0.2-beta.3")
     names = [choice.version.name for choice in release_choices(beta, taken)]
-    assert names == ["2.0.3", "2.1.0", "3.0.0", "2.0.3-beta.1", "2.0.2-beta.4"], names
+    assert names == ["2.0.3", "2.1.0", "3.0.0", "2.0.3-beta.1", "2.1.0-beta.1", "2.0.2-beta.4"], names
 
     promote = [choice.version.name for choice in release_choices(beta, {"2.0.2-beta.3"})]
     assert promote[0] == "2.0.2", promote
 
     stable = parse_version("1.13.2")
     stable_names = [choice.version.name for choice in release_choices(stable, {"1.13.2"})]
-    assert stable_names == ["1.13.3", "1.14.0", "2.0.0", "1.13.3-beta.1"], stable_names
+    assert stable_names == ["1.13.3", "1.14.0", "2.0.0", "1.13.3-beta.1", "1.14.0-beta.1"], stable_names
 
     skipped = [choice.version.name for choice in release_choices(stable, {"1.13.2", "1.13.3", "1.13.3-beta.1"})]
     assert skipped[0] == "1.13.4", skipped
@@ -529,6 +549,8 @@ def self_check() -> None:
     long_section = "- " + ("word " * 200)
     long_notes = fastlane_text(long_section, parse_version("1.0.1"))
     assert len(long_notes) > FASTLANE_LIMIT
+    assert fastlane_text(long_section, parse_version("1.0.1-beta.1"), "Short.") == "Beta. Short."
+    assert changelog_items("- One\n  goes on.\n- Two.\n\n### Fixed\n") == ["One goes on.", "Two."]
 
     pending = [{"name": "build", "status": "IN_PROGRESS"}]
     assert checks_finished(pending) == (False, False)
@@ -542,6 +564,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Prepare the next Budgie release.")
     parser.add_argument("--dry-run", action="store_true", help="print the plan and write nothing")
     parser.add_argument("--choice", type=int, help="choice number from the printed list")
+    parser.add_argument("--notes", help=f"store text, at most {FASTLANE_LIMIT} characters, instead of the Unreleased items")
     parser.add_argument("--self-check", action="store_true", help="run the version-choice checks")
     args = parser.parse_args(argv)
     if args.self_check:
