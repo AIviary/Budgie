@@ -80,14 +80,6 @@ class InputPathStatusTest {
         assertTrue(fills.all { it == "#FFFFFFFF" })
         assertFalse(icon.contains("M0,0h108v108h-108z"))
         assertFalse(icon.contains("M0,0h24v24h-24z"))
-        val overlay = File("src/testApp/res/drawable/ic_ime_budgie.xml")
-        if (overlay.exists()) {
-            val testIcon = overlay.readText()
-            val testFills = Regex("""android:fillColor="([^"]+)"""").findAll(testIcon).map { it.groupValues[1] }.toList()
-            assertTrue(testFills.isNotEmpty())
-            assertTrue(testFills.all { it == "#FFFFFFFF" })
-            assertFalse(testIcon.contains("M0,0h108v108h-108z"))
-            assertFalse(testIcon.contains("M0,0h24v24h-24z"))
-        }
+        assertFalse(File("src/testApp/res/drawable/ic_ime_budgie.xml").exists())
     }
 }
