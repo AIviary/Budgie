@@ -15,7 +15,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ### Changed
 - **Hold** opens the hot bar. Recording starts when you lift your finger. The microphone stays off while you slide. A cancelled touch starts nothing.
 - **Settings** on the main screen use **Shared**, **Accessibility**, and **Voice screen**. **Apps** hides only the floating button.
-- **Hot bar** lists only the apps that already remember a pick. The list uses the same look as **Button & insertion → Apps**: app icons and a **Filter** field. Search filters those configured apps. **Add app** still picks an installed app or takes a package name. Tap a listed app to set its style, tone and language.
+- **Hot bar** lists only the apps that already remember a pick. The list uses the same look as **Button & insertion → Apps**: app icons and a **Search apps** field. Search finds every installed app, including apps with no saved settings. Pick an app to open its style, tone, and language. **Add app** still picks an installed app or takes a package name. Tap a listed app to set its style, tone and language.
 - The keyboard voice screen shows the Budgie name and icon. The budgie sings while you speak, the same animation as the floating button.
 - When Hot bar remember is only for one dictation, a dictation still starts with that app's saved style, tone, and language. A Hot bar pick then lasts for that dictation only.
 
@@ -23,6 +23,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Opening **Keyboard voice typing** no longer crashes Budgie. A keyboard microphone key can still open the voice screen. Close still returns to the previous keyboard.
 - Opening settings no longer crashes on Android 14 and later. Budgie now asks Android for the enabled keyboards. It no longer reads a setting that those versions block.
 - **Export, import and sync** now includes extra instructions. Android backup already saved that field.
+- **Export, import and sync** now includes the current cleanup style, including Custom. An old file without those fields still imports.
+- When keyboard voice typing cannot start because the floating button is dictating, the voice screen says **Finish dictation with the floating button**.
 - A keyboard dictation and the floating button no longer share Retry. Retry stays on the path that started the dictation. A second Retry tap does not crash.
 - Opening the keyboard microphone during a floating-button dictation no longer pretends to record. The second start waits until the first dictation ends.
 - The Hot bar app list shows each app's saved style, tone, and language, also when remember is only for one dictation.

@@ -40,8 +40,8 @@ internal class PromptVocabularyActivity : SettingsScreen() {
     override fun buildScreen(savedInstanceState: Bundle?) {
         setScreen("Export, import and sync") {
             addView(note(
-                "Moves your vocabulary and your cleanup prompts to another phone, in one file. It holds no API " +
-                    "keys. The file includes extra instructions. Android's backup already includes both lists and extra instructions."
+                "Moves your vocabulary, your cleanup prompts, and your cleanup style to another phone, in one file. It holds no API " +
+                    "keys. The file includes extra instructions. Android's backup already includes both lists, extra instructions, and the cleanup style."
             ))
             addView(sectionHeader("File"))
             addView(reportAsButton(settingsRow("Export", "Save both lists to a file", icon = R.drawable.ic_sym_download) {
@@ -193,7 +193,7 @@ internal class PromptVocabularyActivity : SettingsScreen() {
     private fun confirmReplace(lists: PromptVocabularyLists) {
         showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("Replace your lists?")
-            .setMessage("Your vocabulary, your saved prompts, and your extra instructions on this phone are deleted.")
+            .setMessage("Your vocabulary, your saved prompts, your extra instructions, and your cleanup style on this phone are deleted.")
             .setPositiveButton("Replace") { _, _ -> finishImport(lists, "Replaced") }
             .setNegativeButton("Cancel", null)
             .create())

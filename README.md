@@ -140,7 +140,7 @@ API key notes: [docs/settings.md](docs/settings.md).
 
 **Vocabulary** on the main screen: each row is the spelling you want. You can add several heard spellings for that one word, for example `cloud code` and `clawed code` for `Claude Code`. **Edit as text** pastes a whole list. Vocabulary fixes names and spellings.
 
-**Export, import and sync**, on the Vocabulary and the Style and tone screen, moves your words, saved prompts, and extra instructions to another phone in one file, `budgie-prompts-vocabulary.json`. **Import** asks whether to merge or replace. **Keep in sync** is off by default.
+**Export, import and sync**, on the Vocabulary and the Style and tone screen, moves your words, saved prompts, extra instructions, and cleanup style to another phone in one file, `budgie-prompts-vocabulary.json`. **Import** asks whether to merge or replace. **Keep in sync** is off by default.
 
 Audio options, vocabulary, and sync: [docs/using.md](docs/using.md).
 
@@ -168,7 +168,7 @@ The main screen holds status, setup, **Shared**, Transcription, AI cleanup, **Ac
 |---|---|
 | **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
 | **Style and tone** | The style: *Quick fix*, *Everyday*, *Polished*, *Compact* and its length, *Dev*, your *Custom* settings, or a prompt you saved. The tone: *My tone*, *Casual*, *Professional* or *Formal*. **Advanced** shows and changes what the style does. Extra instructions are added to any of them. |
-| **Hot bar** | Whether the style, tone and language you pick by holding the button are remembered for each app, for all apps, or only for one dictation. When a field is only for one dictation, a dictation still starts with that app's saved value. The list shows only apps that remember a pick, with icons and a filter |
+| **Hot bar** | Whether the style, tone and language you pick by holding the button are remembered for each app, for all apps, or only for one dictation. When a field is only for one dictation, a dictation still starts with that app's saved value. The list shows only apps that remember a pick, with icons and a **Search apps** field. Search finds every installed app |
 | **API keys** | Provider keys and custom server address (https only) |
 | **Button & insertion** | When the floating button shows, and in which apps, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off, hot bar slide distance, keep the button while the keyboard is open (on by default) |
 | **Advanced** | CPU threads, CPU cores, idle unload (default 5 min), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |

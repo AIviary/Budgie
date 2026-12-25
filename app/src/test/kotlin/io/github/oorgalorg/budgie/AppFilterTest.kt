@@ -92,6 +92,24 @@ class AppFilterTest {
         assertEquals(emptyList<AppEntry>(), configuredApps(installed, emptySet()))
     }
 
+    @Test fun `hot bar search finds installed apps with no saved settings`() {
+        val installed = listOf(
+            AppEntry("com.z", "zebra"), AppEntry("com.a", "Apple"), AppEntry("com.m", "Mail"),
+        )
+        assertEquals(
+            listOf(AppEntry("com.a", "Apple")),
+            hotBarVisibleApps(installed, setOf("com.a"), ""),
+        )
+        assertEquals(
+            listOf(AppEntry("com.m", "Mail")),
+            hotBarVisibleApps(installed, setOf("com.a"), "mail"),
+        )
+        assertEquals(
+            listOf(AppEntry("com.z", "zebra")),
+            hotBarVisibleApps(installed, emptySet(), "zeb"),
+        )
+    }
+
     @Test fun `the app in front is followed only when the answer needs it`() {
         for (hooks in listOf(true, false)) for (typing in listOf(true, false)) {
             assertFalse(followsFrontApp(typing, hooks, none))

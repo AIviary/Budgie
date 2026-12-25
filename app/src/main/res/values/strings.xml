@@ -13,7 +13,7 @@
     <string name="voice_screen_working">Transcribing…</string>
     <string name="voice_screen_retry_hint">Transcription failed. Tap Retry, or Discard.</string>
     <string name="voice_screen_password">Budgie does not type into a password field.</string>
-    <string name="voice_screen_busy">The floating button is dictating. Wait until it finishes.</string>
+    <string name="voice_screen_busy">Finish dictation with the floating button</string>
     <string name="voice_screen_open_settings">Open Budgie to allow the microphone or download a model.</string>
     <string name="cluster_thread_cap">Budgie can use %1$s of this cluster, so transcription uses %2$s. The saved count stays %3$d.</string>
     <string name="download_progress">Downloading: %1$d%%</string>

@@ -25,7 +25,7 @@ internal class HotBarActivity : SettingsScreen() {
     private lateinit var noMatch: View
     private lateinit var none: TextView
     private lateinit var forgetAll: View
-    /** One row per configured app, rebuilt when that set changes; the filter only hides and shows them. */
+    /** One row per shown app, rebuilt when the saved set or the search changes. */
     private var rows: List<Pair<AppEntry, LinearLayout>> = emptyList()
     /** Icons read once per package while this screen lives; a missing app has none. */
     private val icons = mutableMapOf<String, Drawable>()
@@ -68,11 +68,12 @@ internal class HotBarActivity : SettingsScreen() {
             addView(sectionHeader("Apps"))
             none = note("")
             addView(none)
-            val field = textField("Filter", placeholder = "Messages") {
+            val field = textField("Search apps", placeholder = "Search apps") {
                 isSingleLine = true
                 doAfterTextChanged {
                     query = it?.toString().orEmpty().trim()
-                    applyFilter()
+                    shown = null
+                    showListed()
                 }
             }
             addView(field, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply {
@@ -110,8 +111,8 @@ internal class HotBarActivity : SettingsScreen() {
         thread(name = "Budgie:app-names") {
             val loaded = try {
                 val launchers = loadLauncherApps(packages)
-                val entries = configuredApps(launchers, stored)
-                val icons = entries.mapNotNull { entry -> loadAppIcon(packages, entry.app)?.let { entry.app to it } }.toMap()
+                val entries = hotBarVisibleApps(launchers, stored, query)
+                val icons = launchers.mapNotNull { entry -> loadAppIcon(packages, entry.app)?.let { entry.app to it } }.toMap()
                 Triple(launchers, entries, icons)
             } catch (e: Exception) {
                 Log.w("Budgie", "Reading the installed apps failed", e)
@@ -125,15 +126,15 @@ internal class HotBarActivity : SettingsScreen() {
                 iconsTried += (loaded?.second ?: emptyList()).map { it.app }
                 installed = loaded?.first ?: emptyList()
                 names += (loaded?.second ?: configuredApps(emptyList(), stored)).associate { it.app to it.label }
+                iconsTried += loaded?.first.orEmpty().map { it.app }
                 status.isVisible = false
                 shown = null
                 showListed()
-                applyFilter()
             }
         }
     }
 
-    /** Rebuilds the rows when the configured apps change. */
+    /** Rebuilds the rows when the saved apps or the search change. */
     private fun showListed() {
         val ready = installed ?: return
         if (listed == shown) {
@@ -147,13 +148,13 @@ internal class HotBarActivity : SettingsScreen() {
         }
         shown = listed
         list.removeAllViews()
-        val entries = configuredApps(ready, listed)
+        val entries = hotBarVisibleApps(ready, listed, query)
         names += entries.associate { it.app to it.label }
         rows = entries.map { it to appRow(it) }
         for ((_, row) in rows) list.addView(row)
         refresh()
         applyFilter()
-        val unread = listed.filter { it !in iconsTried }
+        val unread = entries.map { it.app }.filter { it !in iconsTried }
         if (unread.isNotEmpty()) readIcons(unread)
     }
 
@@ -174,7 +175,7 @@ internal class HotBarActivity : SettingsScreen() {
     }
 
     private fun appRow(entry: AppEntry): LinearLayout = settingsRow(entry.label, subtitle(entry)) {
-        editApp(entry.app)
+        takeApp(entry.app)
     }.also { it.showAppIcon(icons[entry.app]) }
 
     private fun subtitle(entry: AppEntry): String {
@@ -188,10 +189,8 @@ internal class HotBarActivity : SettingsScreen() {
     }
 
     private fun applyFilter() {
-        for ((entry, row) in rows) {
-            row.isVisible = entry.label.contains(query, ignoreCase = true) || entry.app.contains(query, ignoreCase = true)
-        }
-        noMatch.isVisible = rows.isNotEmpty() && rows.none { it.second.isVisible }
+        noMatch.isVisible = query.isNotEmpty() && rows.isEmpty()
+        none.isVisible = query.isEmpty()
     }
 
     private fun nameOf(app: String) = names[app] ?: app
@@ -365,3 +364,14 @@ internal class HotBarActivity : SettingsScreen() {
 /** The Hot bar list: only the apps that already remember a pick, by name. A gone app stays. */
 internal fun configuredApps(installed: List<AppEntry>, listed: Set<String>): List<AppEntry> =
     appEntries(installed, listed).filter { it.app in listed }
+
+/**
+ * Saved-app rows with no search. A search shows every installed app whose name or package
+ * matches, including apps with no saved settings, plus a saved app that is gone.
+ */
+internal fun hotBarVisibleApps(installed: List<AppEntry>, listed: Set<String>, query: String): List<AppEntry> {
+    if (query.isEmpty()) return configuredApps(installed, listed)
+    return appEntries(installed, listed).filter {
+        it.label.contains(query, ignoreCase = true) || it.app.contains(query, ignoreCase = true)
+    }
+}

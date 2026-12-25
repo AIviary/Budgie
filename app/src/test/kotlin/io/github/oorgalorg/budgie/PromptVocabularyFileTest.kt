@@ -1,5 +1,6 @@
 package io.github.oorgalorg.budgie
 
+import androidx.core.content.edit
 import io.github.oorgalorg.budgie.PromptVocabularyFile.SyncStep
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,6 +39,7 @@ class PromptVocabularyFileTest {
                 }
               ],
               "selected": "dev",
+              "selected_cleanup_prompt": "dev",
               "extra_instructions": ""
             }
 
@@ -86,7 +88,7 @@ class PromptVocabularyFileTest {
             CUSTOM_BASE_URL_PREF to "https://secret.example/v1", *secrets.toTypedArray(),
         )
         val lists = PromptVocabularyFile.fromPhone(prefs)!!
-        assertEquals(PromptVocabularyLists("iPhone", listOf(notes), notes.id, "Keep names."), lists)
+        assertEquals(PromptVocabularyLists("iPhone", listOf(notes), notes.id, "Keep names.", PromptVocabularyStyle.DEFAULT), lists)
         assertFalse(PromptVocabularyFile.encode(lists).contains("secret"))
         assertTrue(PromptVocabularyFile.encode(lists).contains("Keep names."))
     }
@@ -94,6 +96,41 @@ class PromptVocabularyFileTest {
     @Test fun `an old file without extra instructions still loads`() {
         assertEquals("", parsed("""{"format":1}""").extraInstructions)
         assertEquals("Keep names.", parsed("""{"format":1,"extra_instructions":"Keep names."}""").extraInstructions)
+    }
+
+    @Test fun `an old file without a cleanup style still loads`() {
+        assertNull(parsed("""{"format":1}""").style)
+        assertNull(parsed("""{"format":1,"selected":"simple"}""").style)
+    }
+
+    @Test fun `a Custom style survives the round trip`() {
+        val custom = CleanupSettings(formatLists = false, tone = Tone.CASUAL)
+        val prefs = FakePrefs()
+        CleanupPrompts.changeSettings(prefs, custom)
+        prefs.edit { put(Prefs.CLEANUP_CUSTOM_STYLE, custom.encode()) }
+        assertEquals(CleanupPrompts.CUSTOM_TITLE, CleanupPrompts.selectedName(prefs))
+        val exported = PromptVocabularyFile.fromPhone(prefs)!!
+        val parsed = parsed(PromptVocabularyFile.encode(exported))
+        assertEquals(exported, parsed)
+        val other = FakePrefs(Prefs.SIMPLE_REWRITE_LEVEL to "standard")
+        PromptVocabularyFile.store(other, parsed)
+        assertEquals(CleanupPrompts.CUSTOM_TITLE, CleanupPrompts.selectedName(other))
+        assertEquals(custom.copy(tone = Tone.CASUAL), CleanupPrompts.settings(other))
+        assertEquals("simple", other[Prefs.SELECTED_CLEANUP_PROMPT])
+        assertEquals(custom.encode(), other[Prefs.CLEANUP_CUSTOM_STYLE])
+    }
+
+    @Test fun `importing an old file leaves the phone's Custom style`() {
+        val custom = CleanupSettings(formatLists = false)
+        val prefs = FakePrefs()
+        CleanupPrompts.changeSettings(prefs, custom)
+        PromptVocabularyFile.store(prefs, parsed("""{"format":1,"vocabulary":"iPhone"}"""))
+        assertEquals("iPhone", prefs[Prefs.VOCABULARY])
+        assertEquals(CleanupPrompts.CUSTOM_TITLE, CleanupPrompts.selectedName(prefs))
+    }
+
+    @Test fun `a damaged cleanup style is refused`() {
+        assertEquals("The cleanup style in this file is damaged", reason("""{"format":1,"simple_format_lists":"no"}"""))
     }
 
     // --- The phone's side ---
@@ -105,7 +142,7 @@ class PromptVocabularyFileTest {
     @Test fun `storing replaces both lists, and the hash only for a sync`() {
         val prefs = FakePrefs(Prefs.VOCABULARY to "old", Prefs.CUSTOM_CLEANUP_PROMPTS to CleanupPrompts.formatCustom(listOf(mail)))
         PromptVocabularyFile.store(prefs, base)
-        assertEquals(base, PromptVocabularyFile.fromPhone(prefs))
+        assertEquals(base.copy(style = PromptVocabularyStyle.DEFAULT), PromptVocabularyFile.fromPhone(prefs))
         assertNull(prefs[Prefs.PROMPT_FILE_SYNCED_HASH])
         PromptVocabularyFile.store(prefs, base, syncedHash = "h")
         assertEquals("h", prefs[Prefs.PROMPT_FILE_SYNCED_HASH])
