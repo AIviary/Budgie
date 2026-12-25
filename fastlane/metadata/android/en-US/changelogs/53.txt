@@ -1,0 +1,1 @@
+Keyboard voice typing. Turn it on in Android keyboard settings. A keyboard microphone key can open Budgie. Setup can finish with only that path on. Both paths share one dictation. The voice screen records, inserts, and returns to the previous keyboard. Retry and Close stay after a failed transcription. Compact length and word-change choices show a short description.
