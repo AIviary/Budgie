@@ -570,6 +570,20 @@ internal class DictationOwner(private val context: Context) {
     }
 
     /**
+     * Voice-screen Retry of a kept recording: drop the silent or failed audio and listen again.
+     * The user stops it. A text retry still uses [retry].
+     */
+    @MainThread
+    fun retryKeyboardRecording() {
+        val retry = dictation as? Dictation.Retry ?: return
+        if (!keyboardRetryListens(retry.payload)) return
+        if (dictationPath != DictationPath.KEYBOARD_VOICE_TYPING) return
+        val sessionId = advanceSession()
+        enter(Dictation.Idle, sessionId)
+        startKeyboardRecording()
+    }
+
+    /**
      * For this dictation, and remembered as the hot bar's settings say ([HotBar]). As spoken is for
      * this dictation only, and the cleanup mode stays as it is.
      */

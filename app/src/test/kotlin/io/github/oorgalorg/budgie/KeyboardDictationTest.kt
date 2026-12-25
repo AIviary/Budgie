@@ -74,6 +74,18 @@ class KeyboardDictationTest {
         assertTrue(pathControlsDictation(DictationPath.FLOATING_BUTTON, DictationPath.FLOATING_BUTTON, retry))
     }
 
+    @Test fun `an audio retry listens again, a text retry sends the kept text`() {
+        assertTrue(keyboardRetryListens(RetryPayload.Audio(ByteArray(4))))
+        assertFalse(keyboardRetryListens(RetryPayload.Text("hello")))
+    }
+
+    @Test fun `the voice screen uses the floating-button style and tone names`() {
+        val polished = PerchStyle.Cleanup(StyleOption("polished", "Polished", "", selected = true))
+        assertEquals("Polished · Formal", keyboardPickLabel(PerchPick(polished, tone = Tone.FORMAL)))
+        assertEquals("Everyday", keyboardPickLabel(PerchPick(PerchStyle.Cleanup(StyleOption("everyday", "Everyday", "", selected = true)))))
+        assertNull(keyboardPickLabel(null))
+    }
+
     @Test fun `dismiss stops only a dictation this path started`() {
         assertEquals(KeyboardDismissStop.NONE, keyboardDismissStop(owns = false, Dictation.Recording(1)))
         assertEquals(KeyboardDismissStop.NONE, keyboardDismissStop(owns = true, Dictation.Idle))

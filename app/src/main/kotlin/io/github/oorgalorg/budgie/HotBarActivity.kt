@@ -68,7 +68,7 @@ internal class HotBarActivity : SettingsScreen() {
             addView(sectionHeader("Apps"))
             none = note("")
             addView(none)
-            val field = textField("Search apps", placeholder = "Search apps") {
+            val field = textField("Search all apps", placeholder = "Search all apps") {
                 isSingleLine = true
                 doAfterTextChanged {
                     query = it?.toString().orEmpty().trim()

@@ -35,6 +35,15 @@ internal fun keyboardHostTakesOver(dictation: Dictation): Boolean = dictation is
 internal fun pathControlsDictation(owner: DictationPath?, path: DictationPath, dictation: Dictation): Boolean =
     dictation is Dictation.Idle || owner == path
 
+/**
+ * A kept recording is silence or a failed decode: Retry records again.
+ * Kept text is a failed cleanup or translation: Retry sends that text again.
+ */
+internal fun keyboardRetryListens(payload: RetryPayload): Boolean = payload is RetryPayload.Audio
+
+/** Style and tone beside the voice-screen icon. Same names as the floating-button label. */
+internal fun keyboardPickLabel(pick: PerchPick?): String? = Perch.label(pick, languageCode = null)
+
 /** What the voice screen does to its own dictation when it is dismissed, hidden, or finished. */
 internal enum class KeyboardDismissStop { NONE, ABORT, STOP_WAITING, DISCARD, STOP_INSERT }
 

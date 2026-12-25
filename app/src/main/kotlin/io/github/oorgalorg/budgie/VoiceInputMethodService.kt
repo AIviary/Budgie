@@ -45,6 +45,7 @@ class VoiceInputMethodService : InputMethodService() {
     private var startedInPassword = false
 
     private var statusView: TextView? = null
+    private var pickLabelView: TextView? = null
     private var recordButton: MaterialButton? = null
     private var retryButton: MaterialButton? = null
     private var discardButton: MaterialButton? = null
@@ -120,11 +121,19 @@ class VoiceInputMethodService : InputMethodService() {
             text = getString(R.string.app_name)
             setPadding(pad, 0, 0, 0)
         }
+        val pick = TextView(themed).apply {
+            setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
+            setTextColor(themeColor(themed, MR.attr.colorOnSurfaceVariant))
+            setPadding(pad, 0, 0, 0)
+            visibility = View.GONE
+        }
+        pickLabelView = pick
         val header = LinearLayout(themed).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(icon, LinearLayout.LayoutParams(dp(40), dp(40)))
             addView(title, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(pick, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
         val bird = BudgieView(themed).apply {
             inset = dp(8).toFloat()
@@ -297,15 +306,23 @@ class VoiceInputMethodService : InputMethodService() {
 
     private fun retryOwned() {
         val live = owner ?: return
-        if (!ownsDictation() || live.dictation !is Dictation.Retry) return
+        val retry = live.dictation as? Dictation.Retry ?: return
+        if (!ownsDictation()) return
         try {
             DictationRuntime.takeKeyboardHost()
-            live.retry()
+            if (keyboardRetryListens(retry.payload)) {
+                lastFeedback = null
+                live.retryKeyboardRecording()
+                startedDictation = live.dictation !is Dictation.Idle &&
+                    live.dictationPath == DictationPath.KEYBOARD_VOICE_TYPING
+            } else {
+                live.retry()
+            }
         } catch (t: Throwable) {
             Log.w(TAG, "Keyboard retry failed", t)
             lastFeedback = getString(R.string.voice_screen_retry_hint)
-            refreshUi()
         }
+        refreshUi()
     }
 
     private fun refreshUi() {
@@ -334,7 +351,23 @@ class VoiceInputMethodService : InputMethodService() {
         recordButton?.isVisible = !retry
         retryButton?.isVisible = retry
         discardButton?.isVisible = retry
+        val label = if (mine && dictation !is Dictation.Idle) voicePickLabel() else null
+        pickLabelView?.text = label
+        pickLabelView?.isVisible = label != null
         renderBudgie(if (mine) dictation else Dictation.Idle)
+    }
+
+    /** Style and tone in use for this dictation, with the floating-button label names. */
+    private fun voicePickLabel(): String? {
+        val live = owner ?: return null
+        live.pickThisDictation?.let { return keyboardPickLabel(it) }
+        if (!live.cleanupThisDictation) return null
+        val prefs = Prefs.of(this)
+        val app = live.appThisDictation ?: keyboardEditorApp(currentInputEditorInfo?.packageName)
+        val inUse = HotBar.inUse(prefs, app)
+        val option = CleanupPrompts.options(prefs, inUse.style, inUse.tone).firstOrNull { it.selected } ?: return null
+        val tone = inUse.tone.takeIf { option.settings != null }
+        return keyboardPickLabel(PerchPick(PerchStyle.Cleanup(option), tone = tone))
     }
 
     private fun renderBudgie(dictation: Dictation) {
