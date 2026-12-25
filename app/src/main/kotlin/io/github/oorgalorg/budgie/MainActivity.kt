@@ -62,6 +62,7 @@ class MainActivity :
         reading = readSetup()
         setScreen("Budgie") {
             addView(inputPathStatusView())
+            addView(keyboardVoiceTypingRow())
             addView(statusCardView())
             addView(nextStepsView())
             transcriptionSection(this)
@@ -178,6 +179,23 @@ class MainActivity :
         fill()
         onRefresh { fill() }
         return area
+    }
+
+    /** Opens Android keyboard settings. Budgie has no in-app switch for this path. */
+    private fun keyboardVoiceTypingRow(): View {
+        val row = reportAsButton(
+            settingsRow("Keyboard voice typing", "", icon = R.drawable.ic_sym_mic) {
+                openKeyboardVoiceTypingSettings()
+            },
+        )
+        val state = row.subtitle()
+        fun fill() {
+            state.text = keyboardVoiceTypingRowSubtitle(VoiceInputMethodService.isEnabled(this))
+            state.isVisible = true
+        }
+        fill()
+        onRefresh { fill() }
+        return row
     }
 
     /**

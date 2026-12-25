@@ -14,7 +14,7 @@ Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off i
 
 ## Keyboard voice typing
 
-Turn **Keyboard voice typing** on in Android keyboard settings. Budgie has no in-app switch for this path. A keyboard microphone key can open Budgie when Budgie is the first voice shortcut. The voice screen shows. Close it to give the previous keyboard back. This version does not record from that screen.
+Turn **Keyboard voice typing** on in Android keyboard settings. Budgie has no in-app switch for this path. Main settings have a **Keyboard voice typing** row under the status area. A tap opens those keyboard settings. A keyboard microphone key can open Budgie when Budgie is the first voice shortcut. The voice screen shows. Close it to give the previous keyboard back. This version does not record from that screen.
 
 Main settings show **Floating button is on** or **Floating button is off**. They also show **Keyboard voice typing is on** or **Keyboard voice typing is off**. When keyboard voice typing is on, settings show this warning: when voice typing is on, Budgie can see the selected text field. Budgie does not read that field. The permission is required.
 

@@ -9,6 +9,17 @@ import android.widget.Toast
 private const val SCREENS_TAG = "Budgie"
 
 /**
+ * Opens Android keyboard settings so the user can turn keyboard voice typing on or off.
+ * Tries input-method settings, then voice-input settings. A toast if none opens. Never crashes the tap.
+ */
+fun Activity.openKeyboardVoiceTypingSettings() {
+    startFirst(
+        KEYBOARD_VOICE_TYPING_SETTINGS_ACTIONS.map { Intent(it) },
+        KEYBOARD_VOICE_TYPING_SETTINGS_FAILED,
+    )
+}
+
+/**
  * Starts the first of [intents] that opens; `ActivityNotFoundException`, `SecurityException` and
  * any other `RuntimeException` move on to the next. If none opens, shows [failure] as a long toast
  * and returns false. Adds no flags (docs/specs/08-phone-makers.md, "startFirst").
