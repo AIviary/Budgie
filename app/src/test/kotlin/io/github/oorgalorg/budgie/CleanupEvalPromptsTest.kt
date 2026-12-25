@@ -27,7 +27,7 @@ class CleanupEvalPromptsTest {
 
     @Test fun `the evaluated prompts are the app's`() {
         val stored = JSONObject(file.readText(Charsets.UTF_8))
-        val hint = Vocabulary.parse("{terms}").promptHint()
+        val hint = Vocabulary.parse("{terms}").promptHint("{terms}")
         if (System.getenv("BUDGIE_WRITE_EVAL_PROMPTS") == "1") {
             stored.put("note", PostProcessor.TRANSCRIPT_NOTE).put("hint", hint)
             for (old in stored.getJSONObject("prompts").keys().asSequence().toList()) if (old != "before") stored.getJSONObject("prompts").remove(old)

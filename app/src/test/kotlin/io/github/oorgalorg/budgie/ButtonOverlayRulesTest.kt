@@ -143,7 +143,6 @@ class ButtonOverlayRulesTest {
         assertTrue(input(mapOf(Prefs.CUSTOM_CLEANUP_PROMPTS to "broken", Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE to
             """[{"id":"a","name":"Mine","text":"Fix it"}]""")) != plain)
         assertTrue(input(mapOf(Prefs.SIMPLE_REWRITE_LEVEL to "rewrite")) != plain)
-        assertTrue(input(mapOf(Prefs.CLEANUP_CUSTOM_STYLE to CleanupSettings(formatLists = false).encode())) != plain)
         for (switch in listOf(
             Prefs.SIMPLE_FIX_RECOGNITION, Prefs.SIMPLE_QUESTION_MARKS, Prefs.SIMPLE_DROP_RESTARTS, Prefs.SIMPLE_KEEP_CORRECTIONS,
             Prefs.SIMPLE_REMOVE_FILLERS, Prefs.SIMPLE_FORMAT_LISTS,
@@ -153,8 +152,10 @@ class ButtonOverlayRulesTest {
         val picks = Prefs.HOT_BAR_APPS to """{"chat":{"style":"dev","tone":"casual","language":"es"}}"""
         val remembered = input(mapOf(picks))
         assertTrue(remembered != plain)
+        // Once still starts from the saved app default, so the actions stay the same.
         for (mode in listOf(Prefs.REMEMBER_STYLE, Prefs.REMEMBER_TONE, Prefs.REMEMBER_LANGUAGE)) {
-            assertTrue(mode.key, input(mapOf(picks, mode to "once")) != remembered)
+            assertEquals(mode.key, remembered, input(mapOf(picks, mode to "once")))
+            assertTrue(mode.key, input(mapOf(picks, mode to "everywhere")) != remembered)
         }
         val everywhere = Prefs.REMEMBER_LANGUAGE to "everywhere"
         assertTrue(input(mapOf(everywhere, Prefs.HOT_BAR_LANGUAGE to "es")) != input(mapOf(everywhere)))

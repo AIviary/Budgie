@@ -3,6 +3,7 @@ package io.github.oorgalorg.budgie
 import android.accessibilityservice.AccessibilityService
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -55,8 +56,6 @@ internal class TextInserter(
 
     /** Insert thread only. Replaced, and its field freed, by the next capture. */
     private var target: StartTarget<Field> = StartTarget(null, null, false)
-
-    private val clipboard by lazy { service.getSystemService(ClipboardManager::class.java) }
 
     /**
      * Notes where a dictation starts: the app, the input-focused field and whether it is a password
@@ -200,15 +199,34 @@ internal class TextInserter(
         }
     }
 
+    private var lastFieldCheck = ""
+
+    /** Logged only when it changes: a check can run every 300 ms. Never the field's text or the app. */
+    @WorkerThread
+    private fun logFieldCheck(result: String) {
+        if (result == lastFieldCheck) return
+        lastFieldCheck = result
+        Log.i(TAG, "Field check: $result")
+    }
+
     /** A field kept in the window but hidden or scrolled away counts as gone: nobody can see it. */
     @WorkerThread
     private fun fieldPresence(app: String?): Boolean? {
-        val root = frontRoot() ?: return null
+        val root = frontRoot() ?: return null.also { logFieldCheck("unclear, no app window in front") }
         try {
-            if (app == null || root.packageName?.toString() != app) return null
-            val node = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+            if (app == null || root.packageName?.toString() != app) {
+                logFieldCheck("unclear, another app in front")
+                return null
+            }
+            val node = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                ?: return false.also { logFieldCheck("missing, nothing focused") }
             try {
-                return node.isVisibleToUser && (node.isEditable || isEditTextClass(node.className?.toString()))
+                val visible = node.isVisibleToUser
+                val editable = node.isEditable
+                val editText = isEditTextClass(node.className?.toString())
+                val present = visible && (editable || editText)
+                logFieldCheck("${if (present) "found" else "missing"}, visible=$visible editable=$editable editText=$editText")
+                return present
             } finally {
                 recycleNode(node)
             }
@@ -434,10 +452,7 @@ internal class TextInserter(
     /** Marked sensitive, so Android hides the text in its clipboard preview. */
     @WorkerThread
     private fun copy(text: String) {
-        val clip = ClipData.newPlainText(CLIP_LABEL, text)
-        clip.description.extras = PersistableBundle().apply { putBoolean(EXTRA_IS_SENSITIVE, true) }
-        val manager = clipboard
-        if (manager != null) manager.setPrimaryClip(clip) else Log.w(TAG, "No clipboard service")
+        copySensitiveText(service, text)
     }
 
     /**
@@ -584,6 +599,17 @@ internal class TextInserter(
         override fun equals(other: Any?): Boolean = other is Field && other.node == node
         override fun hashCode(): Int = node.hashCode()
     }
+}
+
+/**
+ * Put [text] on the clipboard with the label "budgie", marked sensitive.
+ * Keyboard voice typing and the floating button share this copy.
+ */
+internal fun copySensitiveText(context: Context, text: String) {
+    val clip = ClipData.newPlainText(CLIP_LABEL, text)
+    clip.description.extras = PersistableBundle().apply { putBoolean(EXTRA_IS_SENSITIVE, true) }
+    val manager = context.getSystemService(ClipboardManager::class.java)
+    if (manager != null) manager.setPrimaryClip(clip) else Log.w(TAG, "No clipboard service")
 }
 
 /** The field's accessibility password flag, or a password input type: some apps set only one. */

@@ -8,22 +8,22 @@ The arc held at most nine chips of two letters, and came from Phone Whisper. Sty
 
 ## What the user sees
 
-Holding the button starts a recording, as before, and opens a short list beside the thumb: Style, Tone and Language, each with what it is set to, then As spoken and Settings. The budgie sits on Style. It hops one row for every slide step (40 dp by default; Button & insertion sets 32, 40 or 56), with a tick. Sliding inwards from Style, Tone or Language opens its choices; sliding back closes them and keeps the pick, which the row then shows. An arrow marks the rows that open a list. In a style, tone or language list, a faint outline marks the choice already in use. Letting go uses everything picked. Sliding past the last row keeps the menu open. A cancelled touch is not a release: the menu stays until the finger lifts.
+Holding the button opens a short list beside the thumb: Style, Tone and Language, each with what it is set to, then As spoken and Settings. Recording starts when the finger lifts, after the pick. A release with no slide still starts the hold recording. The microphone stays off while the thumb slides. A cancelled touch starts nothing. The budgie sits on Style. It hops one row for every slide step (40 dp by default; Button & insertion sets 32, 40 or 56), with a tick. Sliding inwards from Style, Tone or Language opens its choices; sliding back closes them and keeps the pick, which the row then shows. An arrow marks the rows that open a list. In a style, tone or language list, a faint outline marks the choice already in use. Letting go uses everything picked. Sliding past the last row keeps the menu open. A cancelled touch is not a release: the menu stays until the finger lifts.
 
 | Row | Letting go there |
 |---|---|
 | Style, Tone, Language | Uses the picks so far; none means the dictation goes on as the settings say |
 | As spoken | No AI cleanup for this dictation; a picked language stays |
-| Settings | Drops the recording and opens the main screen |
-| A style: presets, Custom (if there is one), saved prompts | Cleans this dictation up in that style, also when cleanup is Never |
+| Settings | Opens the main screen. Recording does not start |
+| A style: presets, your own styles, saved prompts | Cleans this dictation up in that style, also when cleanup is Never |
 | A tone | The style in this tone |
 | Original | No translation |
 | A language ([Translation.offered]) | Translates into it |
-| Add more | Drops the recording and opens the Translation screen |
+| Add more | Opens the Translation screen. Recording does not start |
 
 - **Quick fix and saved prompts have no tone:** the Tone row is dimmed, says None and doesn't open. A tone picked before comes back with another style.
 - **When cleanup is Never** the budgie starts on As spoken, Style says Off and Tone None. Opening Style turns cleanup on for this dictation, also with the style in use; As spoken turns it off again.
-- **Letting go without moving changes nothing:** the dictation goes on as the settings say. So does a cancelled touch.
+- **Letting go without moving changes nothing:** the dictation goes on as the settings say. A cancelled touch that keeps the menu starts nothing until the finger lifts. A press that ends with no lift starts nothing.
 - **A pick is remembered** as the next section says. As spoken never is, and the cleanup mode stays as it is.
 - **The label** beside the button ("Polished · Formal · Spanish") says what was picked or is remembered and differs from the settings, until the text is in. It is hidden while the Perch is open. In Retry the ✕ takes its place and the badge on the button shows the language code.
 - **Colors** say where a row leads: purple for cleanup, red for as spoken, orange for leaving. The menu itself is in Budgie's navy, yellow and cream on every phone, not in the wallpaper's colors.
@@ -38,14 +38,14 @@ Holding the button starts a recording, as before, and opens a short list beside 
 |---|---|
 | Separately for each app (default) | Stored with the app's package name (`hot_bar_apps`, JSON), and used in that app until another pick there |
 | For all apps | A style or tone becomes the setting itself (`CleanupPrompts.selectId`, `selectTone`); a language goes to `hot_bar_language` |
-| No, only for one dictation | Nothing is stored |
+| No, only for one dictation | Nothing is stored. A dictation still starts with that app's saved style, tone and language. A pick lasts for that dictation only |
 
 - **When it applies:** to a dictation that is held or cleaned up. With "Only when I hold the button", a tap stays a plain dictation, untranslated. In Never, a remembered style is where the list opens, but doesn't turn cleanup on; a remembered language does translate a held dictation.
 - **Only what changed is stored.** A tone picked in an app leaves its style to the settings. Going back to the settings' own value, or to Original, is a pick like any other.
 - **The app** is the one whose field takes input (the input-method hooks, or before Android 13 the focus lookup). Before 13 with the button always shown nothing names it, so the app in front is followed (`followsFrontApp`). An unknown app remembers nothing.
-- **What is gone counts as not remembered:** a deleted prompt, a Custom that no longer exists, a language that isn't offered. It is used again when it comes back.
+- **What is gone counts as not remembered:** a deleted style or prompt, a language that isn't offered. It is used again when it comes back.
 - **A language is stored only once it is known to work,** so a refused pick isn't refused again at every dictation.
-- **Changing the choice keeps what the apps remember.** The Hot bar screen lists only the apps that already remember a pick. Those rows use the look of **Button & insertion → Apps**: icons and a **Filter** field. Search filters the listed apps. **Add app** picks an installed launcher app or takes a typed package name. Tap a listed app to set its style, tone and language, or to forget it. A new app starts with the current style, tone and language.
+- **Changing the choice keeps what the apps remember.** The Hot bar screen lists only the apps that already remember a pick. Those rows use the look of **Button & insertion → Apps**: icons and a **Search all apps** field. Search finds every installed app, including apps with no saved settings. Pick an app to open its style, tone, and language. **Add app** picks an installed launcher app or takes a typed package name. Tap a listed app to set its style, tone and language, or to forget it. A new app starts with the current style, tone and language.
 - Privacy: the app's name is stored on the phone and in the Android backup, and never goes to a provider. An app added on the Hot bar screen is stored the same way.
 
 ## Following the thumb (`PerchNavigator`)

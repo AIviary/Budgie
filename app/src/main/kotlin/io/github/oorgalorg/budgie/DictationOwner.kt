@@ -102,7 +102,7 @@ internal class DictationOwner(private val context: Context) {
         val run = folderSyncShouldRun(
             prefs()[Prefs.PROMPT_FILE_SYNC],
             floatingButtonAttached(),
-            keyboardVoiceTypingOn(bound = KeyboardVoiceTyping.bound),
+            keyboardPathOn(),
         )
         if (run) promptSync.update() else promptSync.stop()
     }
@@ -165,6 +165,11 @@ internal class DictationOwner(private val context: Context) {
 
     private fun floatingButtonAttached(): Boolean = DictationRuntime.attached(DictationPath.FLOATING_BUTTON)
 
+    /** Keyboard voice typing counts while the input method is bound or Android still lists it. */
+    private fun keyboardPathOn(): Boolean = keyboardVoiceTypingOn(
+        bound = KeyboardVoiceTyping.bound || VoiceInputMethodService.isEnabled(context),
+    )
+
     // --- The dictation and its sessions (DictationState.kt) ---
 
     /** The dictation, its sessions and the current network step's call, behind one lock. */
@@ -217,6 +222,10 @@ internal class DictationOwner(private val context: Context) {
 
     /** Main thread only: the app this dictation started in, which its picks are remembered for. */
     var appThisDictation: String? = null
+
+    /** The path that started this dictation, kept for its retry. Null while idle. */
+    @Volatile
+    var dictationPath: DictationPath? = null
 
     private val haptics = Haptics(context) { prefs()[Prefs.HAPTICS] }
 
@@ -279,7 +288,7 @@ internal class DictationOwner(private val context: Context) {
 
     /** Android calls it on the main thread, once per key whose value changed (null: all were cleared). */
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-        if (folderSyncShouldRun(prefs()[Prefs.PROMPT_FILE_SYNC], floatingButtonAttached(), keyboardVoiceTypingOn(bound = KeyboardVoiceTyping.bound))) {
+        if (folderSyncShouldRun(prefs()[Prefs.PROMPT_FILE_SYNC], floatingButtonAttached(), keyboardPathOn())) {
             promptSync.onPrefChanged(key)
         } else {
             promptSync.stop()
@@ -479,17 +488,19 @@ internal class DictationOwner(private val context: Context) {
     @AnyThread
     private fun enter(next: Dictation, sessionId: Long? = null, onEnter: () -> Unit = {}) {
         runOnMain {
+            val before = dictation
             val written = state.enter(next, sessionId) ?: return@runOnMain
             onEnter()
             if (written !is Dictation.Recording) {
                 handler.removeCallbacks(recordingWarning)
                 handler.removeCallbacks(recordingLimit)
-                // The Perch belongs to a recording; one that ended by itself takes it along.
-                host?.dismissPerch()
+                // A recording that ended by itself takes the Perch along. A hold opens it while Idle.
+                if (before is Dictation.Recording) host?.dismissPerch()
             }
             // A polishing copy is still Transcribing: its network step goes on.
             if (written !is Dictation.Transcribing) clearWatchdog()
             host?.onOwnerStateChanged()
+            if (written is Dictation.Idle) dictationPath = null
             if (written is Dictation.Idle || written is Dictation.Retry) {
                 val waited = releaseAfterDictation
                 releaseAfterDictation = null
@@ -546,6 +557,30 @@ internal class DictationOwner(private val context: Context) {
     @MainThread
     fun startHeldRecording() {
         startRecording(cleanup = prefs().cleanupMode() != Prefs.CLEANUP_NEVER, held = true)
+    }
+
+    /**
+     * A keyboard dictation uses the same Hold cleanup and Hot Bar defaults as a hold.
+     * The voice screen has no Perch and no extra cleanup control.
+     */
+    @MainThread
+    fun startKeyboardRecording() {
+        DictationRuntime.takeKeyboardHost()
+        startRecording(cleanup = keyboardCleansUp(prefs().cleanupMode()), held = true, path = DictationPath.KEYBOARD_VOICE_TYPING)
+    }
+
+    /**
+     * Voice-screen Retry of a kept recording: drop the silent or failed audio and listen again.
+     * The user stops it. A text retry still uses [retry].
+     */
+    @MainThread
+    fun retryKeyboardRecording() {
+        val retry = dictation as? Dictation.Retry ?: return
+        if (!keyboardRetryListens(retry.payload)) return
+        if (dictationPath != DictationPath.KEYBOARD_VOICE_TYPING) return
+        val sessionId = advanceSession()
+        enter(Dictation.Idle, sessionId)
+        startKeyboardRecording()
     }
 
     /**
@@ -722,7 +757,8 @@ internal class DictationOwner(private val context: Context) {
      * remembers applies to a dictation that is held or cleaned up; a plain tap stays plain.
      */
     @MainThread
-    fun startRecording(cleanup: Boolean, held: Boolean = false) {
+    fun startRecording(cleanup: Boolean, held: Boolean = false, path: DictationPath = DictationPath.FLOATING_BUTTON) {
+        if (!dictationCanStart(dictation)) return
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             showFeedback("Allow the microphone in the Budgie app", 3000)
             return
@@ -774,6 +810,7 @@ internal class DictationOwner(private val context: Context) {
         pickThisDictation = if (cleanup) HotBar.startPick(prefs(), app) else null
         host?.captureTarget()
         val sessionId = advanceSession()
+        dictationPath = path
         enter(Dictation.Recording(sessionId), sessionId)
         haptics.play(if (held && cleanup) Haptic.CLEANUP else Haptic.CLICK)
         if (limitMs != null) {
@@ -1045,10 +1082,7 @@ internal class DictationOwner(private val context: Context) {
     @MainThread
     fun retry() {
         val kept = (dictation as? Dictation.Retry)?.payload
-        if (kept == null) {
-            enter(Dictation.Idle)
-            return
-        }
+        if (kept == null) return
         val sessionId = advanceSession()
         host?.captureTarget()
         // The payload stays on the state: a hold or the watchdog during the retry keeps it.
@@ -1386,7 +1420,7 @@ internal class DictationOwner(private val context: Context) {
             is TextStep.Insert -> deliver(step.text, sessionId, step.feedback)
             is TextStep.KeepText -> failPostProcessing(step.text, step.message, sessionId)
             is TextStep.Translate -> translate(step.text, step.language, words, sessionId)
-            is TextStep.CleanUp -> askModel(step.text, currentCleanupPrompt(words), words, sessionId) { reply ->
+            is TextStep.CleanUp -> askModel(step.text, currentCleanupPrompt(words, step.text), words, sessionId) { reply ->
                 DictationFlow.afterCleanup(step.text, reply, words)
             }
         }
@@ -1395,8 +1429,8 @@ internal class DictationOwner(private val context: Context) {
     @AnyThread
     private fun translate(text: String, language: String, words: Vocabulary, sessionId: Long) {
         // Without cleanup the words stay as spoken: only errors are fixed on the way into the other language.
-        val style = if (cleanupThisDictation) currentCleanupPrompt(words)
-            else CleanupPrompts.requestPrompt(prefs(), words.promptHint(), CleanupComposer.compose(CleanupStyle.QUICK_FIX.settings))
+        val style = if (cleanupThisDictation) currentCleanupPrompt(words, text)
+            else CleanupPrompts.requestPrompt(prefs(), words.promptHint(text), CleanupComposer.compose(CleanupStyle.QUICK_FIX.settings))
         val prompt = Translation.prompt(style, prefs()[Prefs.LANGUAGE], language)
         askModel(text, prompt, words, sessionId) { reply -> DictationFlow.afterTranslation(text, reply) }
     }
@@ -1435,8 +1469,8 @@ internal class DictationOwner(private val context: Context) {
      * and, inside [Translation.prompt], for translation, so the extra text still sits before
      * the closing translate instruction.
      */
-    private fun currentCleanupPrompt(words: Vocabulary = vocabulary()): String =
-        CleanupPrompts.requestPrompt(prefs(), words.promptHint(), pickedPrompt())
+    private fun currentCleanupPrompt(words: Vocabulary, transcript: String): String =
+        CleanupPrompts.requestPrompt(prefs(), words.promptHint(transcript), pickedPrompt())
 
     private fun pickedPrompt(): String? =
         pickThisDictation?.let { pick -> (pick.style as? PerchStyle.Cleanup)?.option?.prompt(pick.tone) }
@@ -1493,7 +1527,7 @@ internal class DictationOwner(private val context: Context) {
             }
             val inserter = host
             if (inserter == null) {
-                // Keyboard insert is issue 105. Without a host the text is not typed.
+                // Without a host the text is not typed.
                 finish(sessionId = sessionId)
                 return@runOnMain
             }
@@ -1519,30 +1553,61 @@ internal object DictationRuntime {
     @Volatile var owner: DictationOwner? = null
         private set
 
+    private var floatingHost: DictationHost? = null
+    private var keyboardHost: DictationHost? = null
+
     fun attached(path: DictationPath): Boolean = synchronized(lock) { path in paths }
 
     fun attachedPaths(): Set<DictationPath> = synchronized(lock) { paths.toSet() }
 
     @MainThread
-    fun attachFloatingButton(context: Context, host: DictationHost): DictationOwner =
-        attach(context, DictationPath.FLOATING_BUTTON, host)
+    fun attachFloatingButton(context: Context, host: DictationHost): DictationOwner {
+        floatingHost = host
+        return attach(context, DictationPath.FLOATING_BUTTON, host)
+    }
 
     @MainThread
     fun detachFloatingButton() = detach(DictationPath.FLOATING_BUTTON)
 
-    /**
-     * Issue 102/104 call this when the voice input method starts. Until that service exists,
-     * nothing calls it, and [KEYBOARD_VOICE_TYPING_REGISTERED] stays false.
-     */
+    /** The voice input method started. The voice screen takes the host while it shows. */
     @MainThread
     fun attachKeyboardVoiceTyping(context: Context, host: DictationHost? = null): DictationOwner {
         KeyboardVoiceTyping.bound = true
+        if (host != null) keyboardHost = host
         return attach(context, DictationPath.KEYBOARD_VOICE_TYPING, host)
+    }
+
+    @MainThread
+    fun showKeyboardVoiceHost(host: DictationHost) {
+        keyboardHost = host
+        // A dictation that already runs keeps the host that started it.
+        val live = owner
+        if (live != null && (keyboardHostTakesOver(live.dictation) || live.dictationPath == DictationPath.KEYBOARD_VOICE_TYPING)) {
+            live.attachHost(host)
+        }
+    }
+
+    @MainThread
+    fun hideKeyboardVoiceHost() {
+        keyboardHost = null
+        val live = owner ?: return
+        if (live.dictation is Dictation.Idle) live.attachHost(floatingHost)
+    }
+
+    @MainThread
+    fun takeKeyboardHost() {
+        keyboardHost?.let { owner?.attachHost(it) }
+    }
+
+    @MainThread
+    fun takeFloatingHost() {
+        floatingHost?.let { owner?.attachHost(it) }
     }
 
     @MainThread
     fun detachKeyboardVoiceTyping() {
         KeyboardVoiceTyping.bound = false
+        keyboardHost = null
         detach(DictationPath.KEYBOARD_VOICE_TYPING)
     }
 
@@ -1577,10 +1642,22 @@ internal object DictationRuntime {
         }
         if (live == null) return
         if (path == DictationPath.FLOATING_BUTTON) {
-            live.attachHost(null)
-            if (!shouldUnloadOnDetach(remaining)) live.abandonButtonDictation()
+            floatingHost = null
+            if (keyboardHost != null) {
+                live.attachHost(keyboardHost)
+            } else {
+                live.attachHost(null)
+                if (!shouldUnloadOnDetach(remaining)) live.abandonButtonDictation()
+            }
+        }
+        if (path == DictationPath.KEYBOARD_VOICE_TYPING) {
+            live.attachHost(floatingHost)
         }
         live.updateFolderSync()
-        if (shouldUnloadOnDetach(remaining)) live.shutdown()
+        if (shouldUnloadOnDetach(remaining)) {
+            floatingHost = null
+            keyboardHost = null
+            live.shutdown()
+        }
     }
 }

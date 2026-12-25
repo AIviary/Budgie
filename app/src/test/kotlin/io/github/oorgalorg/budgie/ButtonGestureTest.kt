@@ -112,7 +112,7 @@ internal class ButtonGestureTest {
     }
 
     @Test fun `up after a hold releases even when the state changed meanwhile`() {
-        // The hold started a recording: the state is Recording at the up.
+        // The hold opened the hot bar; the state at the up does not cancel the release.
         assertEquals(Release(0f, 0f), held().up(x0, y0, recording))
     }
 

@@ -49,6 +49,39 @@ class SettingsBackupTest {
         assertEquals(setOf("a", "b"), backup.entries["some_set"])
     }
 
+    @Test fun `restore keeps a Custom cleanup style`() {
+        val custom = live + mapOf(
+            Prefs.SELECTED_CLEANUP_PROMPT.key to "simple",
+            Prefs.SIMPLE_REWRITE_LEVEL.key to "standard",
+            Prefs.SIMPLE_FIX_RECOGNITION.key to true,
+            Prefs.SIMPLE_QUESTION_MARKS.key to true,
+            Prefs.SIMPLE_DROP_RESTARTS.key to true,
+            Prefs.SIMPLE_KEEP_CORRECTIONS.key to true,
+            Prefs.SIMPLE_REMOVE_FILLERS.key to true,
+            Prefs.SIMPLE_FORMAT_LISTS.key to false,
+            Prefs.SIMPLE_SPOKEN_PUNCTUATION.key to false,
+            Prefs.CLEANUP_TONE.key to "casual",
+            Prefs.CLEANUP_TECHNICAL.key to false,
+            Prefs.CLEANUP_CUSTOM_STYLE.key to "standard,casual,1,1,1,1,1,0,0,0",
+            Prefs.COMPACT_LENGTH.key to "shorten",
+        )
+        val restore = SettingsBackup.restore(roundTrip(custom), model = "Pixel 8", cores = 8)
+        assertEquals("simple", restore.put[Prefs.SELECTED_CLEANUP_PROMPT.key])
+        assertEquals("standard", restore.put[Prefs.SIMPLE_REWRITE_LEVEL.key])
+        assertEquals(false, restore.put[Prefs.SIMPLE_FORMAT_LISTS.key])
+        assertEquals("casual", restore.put[Prefs.CLEANUP_TONE.key])
+        assertEquals(false, restore.put[Prefs.CLEANUP_TECHNICAL.key])
+        assertEquals("standard,casual,1,1,1,1,1,0,0,0", restore.put[Prefs.CLEANUP_CUSTOM_STYLE.key])
+        assertEquals("shorten", restore.put[Prefs.COMPACT_LENGTH.key])
+        assertTrue(Prefs.fitsDeclaredType(Prefs.SIMPLE_FORMAT_LISTS.key, false))
+        assertTrue(Prefs.fitsDeclaredType(Prefs.CLEANUP_CUSTOM_STYLE.key, "standard,casual,1,1,1,1,1,0,0,0"))
+        val prefs = FakePrefs()
+        SettingsBackup.applyRestore(prefs, SettingsBackup.encode(custom, "Pixel 8", 8), model = "Pixel 8", cores = 8)
+        // The next start.
+        CleanupPrompts.migratePrefs(prefs)
+        assertEquals(CleanupPrompts.CUSTOM_TITLE, CleanupPrompts.selectedName(prefs))
+    }
+
     @Test fun `backup leaves out API keys and the setup flags`() {
         val payload = String(SettingsBackup.encode(live, "Pixel 8", 8), Charsets.UTF_8)
         for (secret in listOf("sk-openai", "sk-or", "sk-ant", "AIza", "sk-custom")) {

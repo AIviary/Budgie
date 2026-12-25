@@ -33,13 +33,12 @@ import io.github.oorgalorg.budgie.Prefs.cleanupMode
 import java.util.Locale
 
 /**
- * The first-run setup assistant: six steps, then AI cleanup and Keep running as optional pages
+ * The first-run setup assistant: numbered steps, then AI cleanup and Keep running as optional pages
  * reached from the last one (docs/specs/07-main-screen-and-setup.md, D1 (b)).
  */
 class SetupWizardActivity :
     StatusScreen() {
 
-    override val modelRows = ModelRowBinder(this, RowStyle.SETUP)
 
     /** Typed keys and the typed address, per provider, for as long as the assistant lives. */
     private val drafts = KeyDrafts()
@@ -80,12 +79,12 @@ class SetupWizardActivity :
         pickedMode = savedInstanceState?.getString(STATE_PICKED_MODE)
         pickedProvider = CloudProvider.fromPrefValue(savedInstanceState?.getString(STATE_PICKED_PROVIDER))
         val named = savedInstanceState?.getString(STATE_STEP) ?: intent.getStringExtra(EXTRA_STEP)
-        val first = resolveSetupStep(parseSetupStep(named), useLocal())
-        val number = setupStepNumber(first, useLocal())
+        val first = resolveSetupStep(parseSetupStep(named), useLocal(), paths())
+        val number = setupStepNumber(first, useLocal(), paths())
         // A fresh start moves the bar onto its step; a recreated page shows it where it was. The
         // optional pages are reached from the last step, so Back from one moves on from there.
         barPosition = when {
-            number == null -> setupSteps(useLocal()).size
+            number == null -> setupSteps(useLocal(), paths()).size
             savedInstanceState == null -> number - 1
             else -> number
         }
@@ -99,7 +98,7 @@ class SetupWizardActivity :
 
     override fun onResume() {
         // The mode may have changed on the main screen meanwhile.
-        val fitting = resolveSetupStep(step, useLocal())
+        val fitting = resolveSetupStep(step, useLocal(), paths())
         if (fitting != step) openStep(fitting)
         // The base class attaches the rows and the service, then refreshes.
         super.onResume()
@@ -119,6 +118,8 @@ class SetupWizardActivity :
 
     private fun useLocal(): Boolean = prefs()[Prefs.USE_LOCAL]
 
+    private fun paths(): InputPaths = parseInputPaths(prefs()[Prefs.INPUT_PATHS])
+
     // --- Moving between pages ---
 
     /** A page: its title, the label of its Next button, and what fills it. */
@@ -130,7 +131,9 @@ class SetupWizardActivity :
         SetupStep.MODE -> Page("Offline or online?", NEXT, ::modePage)
         SetupStep.LOCAL_MODEL -> Page("Choose a model", NEXT, ::modelPage)
         SetupStep.CLOUD -> Page("Cloud provider", NEXT, ::cloudPage)
+        SetupStep.PATHS -> Page("How will you dictate?", NEXT, ::pathsPage)
         SetupStep.ACCESSIBILITY -> Page("Insert text into apps", NEXT, ::accessibilityPage)
+        SetupStep.KEYBOARD -> Page("Keyboard voice typing", NEXT, ::keyboardPage)
         SetupStep.DONE -> Page(doneTitle(toDoTitles()), "Finish", ::donePage)
         SetupStep.CLEANUP -> Page("AI cleanup", "Done", ::cleanupPage)
         SetupStep.BACKGROUND -> Page("Keep running", "Done", ::keepRunningPage)
@@ -168,7 +171,7 @@ class SetupWizardActivity :
     }
 
     private fun back() {
-        val earlier = previousSetupStep(step, useLocal())
+        val earlier = previousSetupStep(step, useLocal(), paths())
         // Back on the welcome page leaves without setup_done: the next launch starts the assistant again.
         if (earlier == null) finish() else openStep(earlier)
     }
@@ -187,7 +190,10 @@ class SetupWizardActivity :
             if (fields?.stored == true) openStep(step, keepPosition = true)
             return
         }
-        val following = nextSetupStep(step, useLocal())
+        if (step == SetupStep.PATHS && !prefs().contains(Prefs.INPUT_PATHS.key)) {
+            prefs().edit { put(Prefs.INPUT_PATHS, InputPaths.FLOATING.stored) }
+        }
+        val following = nextSetupStep(step, useLocal(), paths())
         if (following == null) complete() else openStep(following)
     }
 
@@ -219,12 +225,12 @@ class SetupWizardActivity :
 
     /** "Step n of m" under a progress bar that moves on from the step before; "Optional" on the extra pages. */
     private fun stepHeader(page: LinearLayout, target: SetupStep) {
-        val number = setupStepNumber(target, useLocal())
+        val number = setupStepNumber(target, useLocal(), paths())
         if (number == null) {
             page.addView(note("Optional"))
             return
         }
-        val total = setupSteps(useLocal()).size
+        val total = setupSteps(useLocal(), paths()).size
         val progress = LinearProgressIndicator(this).also {
             it.max = total
             it.progress = barPosition.coerceIn(0, total)
@@ -333,6 +339,47 @@ class SetupWizardActivity :
         page.addView(note(CLOUD_NOTE))
     }
 
+    private fun pathsPage(page: LinearLayout) {
+        page.addView(body("Pick the floating button, keyboard voice typing, or both. You can change this later by running the assistant again."))
+        page.addView(option(
+            "Floating button",
+            "A small button sits over the text field. This path needs the accessibility service.",
+            checked = { paths() == InputPaths.FLOATING },
+        ) { choosePaths(InputPaths.FLOATING) })
+        page.addView(option(
+            "Keyboard voice typing",
+            "A keyboard microphone key opens Budgie. Turn this path on in Android keyboard settings.",
+            checked = { paths() == InputPaths.KEYBOARD },
+        ) { choosePaths(InputPaths.KEYBOARD) })
+        page.addView(option(
+            "Both",
+            "Use the floating button and keyboard voice typing.",
+            checked = { paths() == InputPaths.BOTH },
+        ) { choosePaths(InputPaths.BOTH) })
+        page.addView(note("Budgie has no in-app switch for keyboard voice typing. Android keyboard settings are the only enable control."))
+    }
+
+    private fun choosePaths(paths: InputPaths) {
+        if (prefs()[Prefs.INPUT_PATHS] != paths.stored || !prefs().contains(Prefs.INPUT_PATHS.key)) {
+            prefs().edit { put(Prefs.INPUT_PATHS, paths.stored) }
+        }
+        openStep(SetupStep.PATHS, keepPosition = true)
+    }
+
+    private fun keyboardPage(page: LinearLayout) {
+        page.addView(body("Turn on Keyboard voice typing in Android keyboard settings. Budgie has no in-app switch for this path."))
+        val turnOn = reportAsButton(settingsRow("Turn on keyboard voice typing", "", icon = R.drawable.ic_sym_mic) {
+            openKeyboardVoiceTypingSettings()
+        })
+        val state = turnOn.subtitle()
+        page.addView(turnOn)
+        onRefresh {
+            state.text = keyboardVoiceTypingRowSubtitle(VoiceInputMethodService.isEnabled(this))
+            state.isVisible = true
+        }
+        page.addView(note(KEYBOARD_VOICE_TYPING_WARNING))
+    }
+
     private fun accessibilityPage(page: LinearLayout) {
         page.addView(body(AccessibilityDisclosure.TEXT))
         val agree = MaterialCheckBox(this)
@@ -398,7 +445,7 @@ class SetupWizardActivity :
             val mode = prefs.cleanupMode()
             val target = prefs.postProcessingTarget()
             val toDo = toDoTitles()
-            text.text = donePageText(mode, target.isConfigured, toDo)
+            text.text = donePageText(mode, target.isConfigured, toDo, paths())
             cleanupState.text = cleanupSummary(mode, target.provider?.label, target.isConfigured)
             cleanupState.isVisible = true
             retitle(doneTitle(toDo))
@@ -449,7 +496,7 @@ class SetupWizardActivity :
         }
         if (verdict == CleanupNext.PROCEED_WITH_NOTE) {
             val missing = prefs().postProcessingTarget().missingSetup ?: "API key"
-            toast("No $missing yet: held dictations are not cleaned up until you add it under API keys")
+            toast("No $missing yet: held dictations are not cleaned up until you add it under AI services")
         }
         return true
     }
@@ -626,7 +673,7 @@ class SetupWizardActivity :
         private val WELCOME_TEXT = listOf(
             "Budgie lets you dictate into almost any app, without changing your keyboard.",
             "• A small button appears while you type in a text field.\n• Tap it, speak, and tap again: your words appear in the field.",
-            "This assistant sets up the microphone, where your speech is turned into text, and the permission to insert text. AI cleanup and the settings that keep Budgie running come at the end, if you want them. It takes about two minutes.",
+            "This assistant sets up the microphone, where your speech is turned into text, and the path you dictate with. You can pick the floating button, keyboard voice typing, or both. AI cleanup and the settings that keep Budgie running come at the end, if you want them. It takes about two minutes.",
         ).joinToString("\n\n")
 
         private const val MODELS_NOTE = "Parakeet 0.6B and Ultra understand English and 24 more European languages; Whisper 99 languages; Parakeet 110M and Moonshine English only."

@@ -1,5 +1,7 @@
 package io.github.oorgalorg.budgie
 
+import android.content.SharedPreferences
+
 // The main screen's pure rules (docs/specs/07-main-screen-and-setup.md, D2 (b)): the service as
 // shown, the status card, the next steps, the row subtitles and the model pick. No Android types;
 // MainStatusTest pins them.
@@ -39,28 +41,48 @@ internal enum class StatusTone { READY, NEUTRAL, ATTENTION }
 
 internal data class StatusCard(val title: String, val line: String, val tone: StatusTone)
 
-/** [missing] is `missingSetup(...)`, with cleanup counted only in Always. */
-internal fun statusCard(missing: List<String>, shown: ServiceShown): StatusCard {
-    val line = setupStatusLine(missing, lineState(shown))
+/** Ready line of the status card, by the setup pick. */
+internal fun readyLine(paths: InputPaths): String = when (paths) {
+    InputPaths.FLOATING -> "Tap the Budgie button in any text field to dictate"
+    InputPaths.KEYBOARD -> "Tap the keyboard microphone key in any text field to dictate"
+    InputPaths.BOTH -> "Use the floating button or the keyboard microphone key to dictate"
+}
+
+/**
+ * [missing] is `missingSetup(...)`, with cleanup counted only in Always.
+ * When the pick does not need the floating button, [shown] is ignored for Starting and Not running.
+ */
+internal fun statusCard(
+    missing: List<String>, shown: ServiceShown, paths: InputPaths = InputPaths.FLOATING,
+): StatusCard {
+    val cardShown = if (paths.needsFloating) shown else ServiceShown.OFF
+    val line = setupStatusLine(missing, lineState(cardShown))
     return when {
         line != null && missing.isNotEmpty() -> StatusCard("Setup needed", line, StatusTone.ATTENTION)
         line != null -> StatusCard("Not running", line, StatusTone.ATTENTION)
-        shown == ServiceShown.STARTING -> StatusCard("Starting", "Budgie is starting. This takes a moment.", StatusTone.NEUTRAL)
-        else -> StatusCard("Ready", "Tap the Budgie button in any text field to dictate", StatusTone.READY)
+        cardShown == ServiceShown.STARTING -> StatusCard("Starting", "Budgie is starting. This takes a moment.", StatusTone.NEUTRAL)
+        else -> StatusCard("Ready", readyLine(paths), StatusTone.READY)
     }
 }
 
 /** The card for what [now] read. */
 internal fun statusCard(now: SetupReading): StatusCard = statusCard(
-    missingSetup(now.micGranted, lineState(now.shown), now.useLocal, now.hasLocalModel, now.transcription, now.cleanupAlways, now.cleanup),
+    missingSetup(
+        now.micGranted, lineState(now.shown), now.useLocal, now.hasLocalModel, now.transcription,
+        now.cleanupAlways, now.cleanup, now.keyboardVoiceTypingOn, now.paths,
+    ),
     now.shown,
+    now.paths,
 )
 
-internal enum class NextStepKind { MICROPHONE, TURN_ON, RESTART, KEEP_RUNNING, MODEL, TRANSCRIPTION, CLEANUP }
+internal enum class NextStepKind {
+    MICROPHONE, TURN_ON, RESTART, KEEP_RUNNING, TURN_ON_KEYBOARD, MODEL, TRANSCRIPTION, CLEANUP,
+}
 
 /** What a next step's tap does. */
 internal enum class NextStepTarget {
-    MIC_ROW, DISCLOSURE, BACKGROUND_SCREEN, MODEL_LIST, TRANSCRIPTION_PROVIDER, CLEANUP_PROVIDER, API_KEYS,
+    MIC_ROW, DISCLOSURE, BACKGROUND_SCREEN, KEYBOARD_SETTINGS, MODEL_LIST, TRANSCRIPTION_PROVIDER,
+    CLEANUP_PROVIDER, API_KEYS,
 }
 
 internal data class NextStep(val kind: NextStepKind, val title: String, val subtitle: String, val target: NextStepTarget)
@@ -71,9 +93,9 @@ internal fun nextSteps(now: SetupReading): List<NextStep> = buildList {
         add(NextStep(NextStepKind.MICROPHONE, "Allow the microphone", micRowSubtitle(false, now.micBlocked), NextStepTarget.MIC_ROW))
     }
     // The service's place in missingSetup's order; STARTING adds nothing.
-    when (now.shown) {
+    if (now.paths.needsFloating) when (now.shown) {
         ServiceShown.OFF -> add(NextStep(
-            NextStepKind.TURN_ON, "Turn on Budgie",
+            NextStepKind.TURN_ON, "Turn on the floating button",
             "In the accessibility settings. Budgie needs it to insert your text.", NextStepTarget.DISCLOSURE,
         ))
         ServiceShown.NOT_RUNNING -> {
@@ -88,12 +110,16 @@ internal fun nextSteps(now: SetupReading): List<NextStep> = buildList {
         }
         ServiceShown.STARTING, ServiceShown.ON -> Unit
     }
+    if (now.paths.needsKeyboard && !now.keyboardVoiceTypingOn) add(NextStep(
+        NextStepKind.TURN_ON_KEYBOARD, "Turn on keyboard voice typing",
+        "In Android keyboard settings. Budgie has no in-app switch.", NextStepTarget.KEYBOARD_SETTINGS,
+    ))
     if (now.useLocal) {
         if (!now.hasLocalModel) add(
             if (now.modelDownloading) NextStep(
                 NextStepKind.MODEL, "Wait for the model download",
-                "A download is running: see Local models below", NextStepTarget.MODEL_LIST,
-            ) else NextStep(NextStepKind.MODEL, "Download a model", "Pick one under Local models below", NextStepTarget.MODEL_LIST)
+                "A download is running: see Speech to text", NextStepTarget.MODEL_LIST,
+            ) else NextStep(NextStepKind.MODEL, "Download a model", "Pick one under Speech to text", NextStepTarget.MODEL_LIST)
         )
     } else {
         now.transcription.missingSetup?.let { what ->
@@ -121,6 +147,39 @@ internal fun serviceRowSubtitle(shown: ServiceShown): String = when (shown) {
         "On, but not running. Turn it off and on again, then check \"Keep running\" so it doesn't happen again."
     ServiceShown.OFF -> "Tap to turn on in settings"
 }
+
+// The values of the main screen's rows.
+
+internal fun speechSummary(now: SetupReading, selectedModel: String): String = when {
+    !now.useLocal -> now.transcription.provider?.let { "In the cloud, ${it.label}" } ?: "In the cloud, no service picked"
+    !now.hasLocalModel -> "On this phone, no model yet"
+    else -> "On this phone, ${MODEL_CATALOG.firstOrNull { it.archive == selectedModel }?.name ?: selectedModel}"
+}
+
+internal fun cleanupSummary(mode: String, styleAndTone: String): String = when (mode) {
+    Prefs.CLEANUP_NEVER -> "Off"
+    Prefs.CLEANUP_ALWAYS -> "Always: $styleAndTone"
+    // An unknown stored mode acts as Hold.
+    else -> "When you hold the button: $styleAndTone"
+}
+
+internal fun recordingSummary(micGranted: Boolean, limitMinutes: Int): String = when {
+    !micGranted -> "The microphone isn't allowed yet"
+    limitMinutes == 0 -> "No time limit"
+    else -> "Stops after $limitMinutes minutes"
+}
+
+internal fun appsSummary(apps: Set<String>): String = when (apps.size) {
+    0 -> "Every app works the same"
+    1 -> "1 app has settings of its own"
+    else -> "${apps.size} apps have settings of their own"
+}
+
+/** The services with a key, and the custom server once it has an address. */
+internal fun servicesSummary(prefs: SharedPreferences): String = CloudProvider.entries.filter {
+    val pref = if (it == CloudProvider.CUSTOM) CUSTOM_BASE_URL_PREF else it.keyPref
+    !prefs.getString(pref, null).isNullOrBlank()
+}.joinToString(", ") { it.label }.ifEmpty { "None added" }
 
 /** The archive to select, or null to leave `model_name` as it is. */
 internal fun modelToSelect(

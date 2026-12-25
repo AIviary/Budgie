@@ -117,7 +117,7 @@ internal class PromptVocabularySync(private val context: Context) {
             if (current.loading) return "The folder is still loading"
             val prefs = Prefs.of(context)
             val phone = PromptVocabularyFile.fromPhone(prefs)
-                ?: return "The saved prompts on this phone can't be read in full. Open Style and tone first."
+                ?: return "The saved prompts on this phone can't be read in full. Open Cleanup first."
             val content = current.file?.let { SharedFolder.read(context.contentResolver, it) } ?: PromptVocabularyContent.Empty
             val file = when (content) {
                 is PromptVocabularyContent.Lists -> content
@@ -165,7 +165,14 @@ internal class PromptVocabularySync(private val context: Context) {
     companion object {
         private const val TAG = "Budgie"
         private const val DELAY_MS = 1_500L
-        private val LIST_KEYS = setOf(Prefs.VOCABULARY.key, Prefs.CUSTOM_CLEANUP_PROMPTS.key, Prefs.SELECTED_CLEANUP_PROMPT.key)
+        private val LIST_KEYS = setOf(
+            Prefs.VOCABULARY.key, Prefs.CUSTOM_CLEANUP_PROMPTS.key, Prefs.SELECTED_CLEANUP_PROMPT.key,
+            Prefs.CLEANUP_EXTRA_INSTRUCTIONS.key,
+            Prefs.SIMPLE_REWRITE_LEVEL.key, Prefs.SIMPLE_FIX_RECOGNITION.key, Prefs.SIMPLE_QUESTION_MARKS.key,
+            Prefs.SIMPLE_DROP_RESTARTS.key, Prefs.SIMPLE_KEEP_CORRECTIONS.key, Prefs.SIMPLE_REMOVE_FILLERS.key,
+            Prefs.SIMPLE_FORMAT_LISTS.key, Prefs.SIMPLE_SPOKEN_PUNCTUATION.key, Prefs.CLEANUP_TONE.key,
+            Prefs.CLEANUP_TECHNICAL.key, Prefs.CLEANUP_CUSTOM_STYLE.key, Prefs.COMPACT_LENGTH.key,
+        )
         private val SWITCH_KEYS = setOf(Prefs.PROMPT_FILE_FOLDER.key, Prefs.PROMPT_FILE_SYNC.key)
     }
 }

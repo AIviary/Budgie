@@ -1,0 +1,63 @@
+package io.github.oorgalorg.budgie
+
+/**
+ * Keyboard voice typing rules that the JVM tests can run. The voice screen has no hot bar and no
+ * extra cleanup control. Hold cleanup and the hot bar are the same choice: a keyboard dictation
+ * uses the saved style, tone, language, and cleanup defaults, plus hot bar memory when the editor
+ * package name is known.
+ */
+internal fun keyboardCleansUp(mode: String): Boolean = mode != Prefs.CLEANUP_NEVER
+
+/** The editor package name for Hot Bar, or null when the keyboard path does not know the app. */
+internal fun keyboardEditorApp(packageName: String?): String? =
+    packageName?.trim()?.takeIf { it.isNotEmpty() }
+
+/** Open Budgie settings when the microphone or the local model is missing. */
+internal fun keyboardNeedsSettings(
+    micGranted: Boolean,
+    useLocal: Boolean,
+    hasLocalModel: Boolean,
+): Boolean = !micGranted || (useLocal && !hasLocalModel)
+
+/** After a finished insert, give the previous keyboard back. Retry stays on the voice screen. */
+internal fun keyboardReturnsAfter(dictation: Dictation): Boolean = dictation is Dictation.Idle
+
+/** A new start is allowed only when no dictation is under way, including a retry offer. */
+internal fun dictationCanStart(dictation: Dictation): Boolean = dictation is Dictation.Idle
+
+/** The model may unload only when no dictation still needs the native models. */
+internal fun idleUnloadAllowed(dictation: Dictation): Boolean = !dictation.holdsNative
+
+/** The voice screen takes insert and feedback only while no dictation is under way. */
+internal fun keyboardHostTakesOver(dictation: Dictation): Boolean = dictation is Dictation.Idle
+
+/** True when this path may start, stop, retry or discard the current dictation. */
+internal fun pathControlsDictation(owner: DictationPath?, path: DictationPath, dictation: Dictation): Boolean =
+    dictation is Dictation.Idle || owner == path
+
+/**
+ * A kept recording is silence or a failed decode: Retry records again.
+ * Kept text is a failed cleanup or translation: Retry sends that text again.
+ */
+internal fun keyboardRetryListens(payload: RetryPayload): Boolean = payload is RetryPayload.Audio
+
+/** Style and tone beside the voice-screen icon. Same names as the floating-button label. */
+internal fun keyboardPickLabel(pick: PerchPick?): String? = Perch.label(pick, languageCode = null)
+
+/** What the voice screen does to its own dictation when it is dismissed, hidden, or finished. */
+internal enum class KeyboardDismissStop { NONE, ABORT, STOP_WAITING, DISCARD, STOP_INSERT }
+
+/**
+ * The voice screen stops only a dictation it started. Hide, finish, Close, Back, and a
+ * keyboard switch all use this rule.
+ */
+internal fun keyboardDismissStop(owns: Boolean, dictation: Dictation): KeyboardDismissStop {
+    if (!owns) return KeyboardDismissStop.NONE
+    return when (dictation) {
+        is Dictation.Recording -> KeyboardDismissStop.ABORT
+        is Dictation.Transcribing -> KeyboardDismissStop.STOP_WAITING
+        is Dictation.Retry -> KeyboardDismissStop.DISCARD
+        is Dictation.Inserting -> KeyboardDismissStop.STOP_INSERT
+        Dictation.Idle -> KeyboardDismissStop.NONE
+    }
+}

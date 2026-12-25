@@ -11,7 +11,6 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
 import android.widget.LinearLayout
 import androidx.core.content.edit
-import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
@@ -29,7 +28,8 @@ internal class ApiKeysActivity : SettingsScreen() {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         localNetworkAsked = state?.getBoolean(STATE_LOCAL_NETWORK_ASKED) ?: false
-        setScreen("API keys") {
+        setScreen("AI services") {
+            addView(note("Add a service's key once, then pick the service under Speech to text or Cleanup. Dictating on this phone needs none."))
             addView(sectionHeader("Hosted providers"))
             for (provider in CloudProvider.entries.filter { it.fixedBaseUrl != null }) {
                 addView(keyRow(provider))
@@ -66,16 +66,6 @@ internal class ApiKeysActivity : SettingsScreen() {
     private fun savedKey(provider: CloudProvider): String = cleanApiKey(prefs().getString(provider.keyPref, null).orEmpty())
 
     // --- Keys ---
-
-    /** A row whose subtitle shows [value], read again on every refresh. */
-    private fun valueRow(title: String, icon: Int, value: () -> String, onClick: () -> Unit): LinearLayout =
-        settingsRow(title, "", icon = icon, onClick = onClick).also { row ->
-            val subtitle = row.subtitle()
-            onRefresh {
-                subtitle.isVisible = true
-                subtitle.text = value()
-            }
-        }
 
     private fun keyRow(provider: CloudProvider): LinearLayout = valueRow(
         provider.keyTitle, R.drawable.ic_sym_key,

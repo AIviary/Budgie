@@ -14,7 +14,7 @@ Features
 - AI cleanup and translation with Claude, Gemini, OpenAI, OpenRouter, or your server.
 - The button shows while you type in a text field. It does not show over password fields or the lock screen.
 - On Android 13 and later, Budgie types the text through the input connection. If that fails, it writes the text at the cursor. If that fails, it pastes the text. The text goes only into the app and the field where dictation started.
-- Budgie needs the Accessibility Service to insert text across apps. It does not replace the keyboard.
+- The floating button uses the Accessibility Service to insert text. Keyboard voice typing inserts through the voice input method. Setup can finish with only keyboard voice typing on. Budgie does not replace the keyboard.
 
 Budgie needs Android 11 or later. Budgie runs on arm64 phones only.
 

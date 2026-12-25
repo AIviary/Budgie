@@ -8,7 +8,7 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * The app list of "Button & insertion": the button is hidden in the listed apps, or shown only in
+ * The app list of "App by app": the button is hidden in the listed apps, or shown only in
  * them. An empty list changes nothing, in either mode, so turning the mode first can't make the
  * button vanish everywhere.
  */
@@ -22,10 +22,20 @@ internal data class AppFilter(val onlyListed: Boolean, val apps: Set<String>) {
 
     /** One line for the settings row that opens the list. */
     fun summary(): String {
-        if (!isActive) return "The button can show in every app"
+        if (!isActive) return "The floating button can show in every app"
         val count = if (apps.size == 1) "1 app" else "${apps.size} apps"
         return if (onlyListed) "Shown only in $count" else "Hidden in $count"
     }
+
+    /** What the list means for [app], as its row in the app's own settings says it. */
+    fun describe(app: String): String = when {
+        onlyListed && !isActive -> "Shows in every app. Tap to show it only in the apps you pick."
+        allows(app) -> "Shows here"
+        else -> "Hidden here"
+    }
+
+    /** Puts [app] on the list, or takes it off. */
+    fun toggled(app: String): Set<String> = if (app in apps) apps - app else apps + app
 
     companion object {
         fun from(prefs: SharedPreferences): AppFilter =
@@ -83,9 +93,10 @@ internal fun loadAppIcon(packages: PackageManager, app: String): Drawable? = try
  */
 internal fun wantedEvents(
     onlyWhileTyping: Boolean, hasHooks: Boolean, followsApp: Boolean, watchesField: Boolean = false,
+    watchesKeyboard: Boolean = false,
 ): Int {
     var events = 0
-    if (onlyWhileTyping || followsApp) events = events or AccessibilityEvent.TYPE_WINDOWS_CHANGED
+    if (onlyWhileTyping || followsApp || watchesKeyboard) events = events or AccessibilityEvent.TYPE_WINDOWS_CHANGED
     if (followsApp || (onlyWhileTyping && !hasHooks)) events = events or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
     if (onlyWhileTyping && !hasHooks) events = events or AccessibilityEvent.TYPE_VIEW_FOCUSED
     if (onlyWhileTyping && watchesField) events = events or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED

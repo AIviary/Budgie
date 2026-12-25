@@ -101,7 +101,7 @@ object CpuClusters {
     }
 
     /**
-     * The thread count a pick on Advanced writes, or null for no write. A small cluster shows
+     * The thread count a pick on Battery and speed writes, or null for no write. A small cluster shows
      * fewer threads than are saved; picking that shown count again keeps the higher saved one, so
      * it comes back when Automatic is picked again.
      */
@@ -112,7 +112,7 @@ object CpuClusters {
         return if (keepsSaved || picked == saved) null else picked
     }
 
-    /** Advanced's thread choices: "n of max", and without a cluster the default marked "(default)". */
+    /** The thread choices of Battery and speed: "n of max", and without a cluster the default marked "(default)". */
     fun threadChoices(cores: Int, clusterSize: Int?, default: Int): List<Pair<Int, String>> {
         val max = threadChoiceMax(cores, clusterSize)
         return (1..max).map { n ->
@@ -144,7 +144,7 @@ object CpuClusters {
     }
 
     /**
-     * Highest thread choice on Advanced. Automatic uses [processorCount].
+     * Highest thread choice on Battery and speed. Automatic uses [processorCount].
      * A selected cluster stops at that cluster size.
      */
     fun threadChoiceMax(processorCount: Int, clusterSize: Int?): Int {
@@ -152,7 +152,7 @@ object CpuClusters {
         return if (clusterSize == null || clusterSize <= 0) cores else minOf(cores, clusterSize)
     }
 
-    /** Thread count that Advanced shows. A cluster pin can show less than the saved count. */
+    /** Thread count that Battery and speed shows. A cluster pin can show less than the saved count. */
     fun shownThreads(saved: Int, processorCount: Int, clusterSize: Int?): Int =
         cappedThreads(saved, processorCount, clusterSize)
 

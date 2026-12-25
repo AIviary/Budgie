@@ -1,10 +1,11 @@
 package io.github.oorgalorg.budgie
 
 import android.os.Bundle
+import androidx.core.content.edit
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
 
 /**
- * What the main screen and the setup assistant share (docs/specs/07-main-screen-and-setup.md):
+ * What the main screen, the setup assistant and the screens with a status row share (docs/specs/07-main-screen-and-setup.md):
  * the service watch, the microphone asker, the model rows' listening, and one reading of the
  * setup state that both turn into the same next steps.
  */
@@ -13,15 +14,15 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
     internal val service = ServiceWatch(this)
     internal val mic = MicPermissionAsker(this) { code -> requestMicrophone(code) }
 
-    /** The screen's model rows; built with the screen, before [onCreate] runs. */
-    internal abstract val modelRows: ModelRowBinder
+    /** The screen's model rows, if it shows any; built with the screen, before [onCreate] runs. */
+    internal open val modelRows = ModelRowBinder(this, RowStyle.SETUP)
 
     /**
-     * PR 4's binder refreshes the screen only when a download is done. A failed or cancelled one
-     * ends "Wait for the model download" too, on both screens.
+     * The binder refreshes the screen only when a download of a model it shows is done. Any end
+     * ends "Wait for the model download", also on a screen without model rows.
      */
     private val downloadEnded: (Model, DownloadState) -> Unit = { _, state ->
-        if (state is DownloadState.Error || state == DownloadState.Cancelled) refresh()
+        if (state == DownloadState.Done || state is DownloadState.Error || state == DownloadState.Cancelled) refresh()
     }
 
     override fun onCreate(state: Bundle?) {
@@ -56,6 +57,23 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
         if (mic.onResult(requestCode, grantResults)) refresh()
     }
 
+    protected fun openDisclosure() {
+        AccessibilityDisclosure.open(this) { showDialog(it, DialogTags.DISCLOSURE) }
+    }
+
+    override fun reopenDialog(tag: String, args: Bundle) {
+        if (tag == DialogTags.DISCLOSURE) openDisclosure() else super.reopenDialog(tag, args)
+    }
+
+    /** Selects an installed model when the selected one is gone and not on its way; writes nothing otherwise. */
+    protected fun ensureModelSelected() {
+        val pick = modelToSelect(
+            prefs()[Prefs.MODEL_NAME], LocalTranscriber.availableModels(this),
+            ModelDownloader.activeDownloads().keys, MODEL_CATALOG.map { it.archive },
+        ) ?: return
+        prefs().edit { put(Prefs.MODEL_NAME, pick) }
+    }
+
     /** One read of everything the card, the next steps and the entry rules look at. */
     internal fun readSetup(): SetupReading {
         val prefs = prefs()
@@ -71,6 +89,9 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
             cleanupMode = prefs.cleanupMode(),
             cleanup = prefs.postProcessingTarget(),
             vendorLabel = KeepRunningScreens.current().label,
+            keyboardVoiceTypingOn = VoiceInputMethodService.isEnabled(this),
+            paths = parseInputPaths(prefs[Prefs.INPUT_PATHS]),
+            pathsPicked = prefs.contains(Prefs.INPUT_PATHS.key),
         )
     }
 }

@@ -136,7 +136,7 @@ object Prefs {
     /** [Tone.stored]. */
     val CLEANUP_TONE = StringPref("cleanup_tone", default = "mine")
     val CLEANUP_TECHNICAL = BooleanPref("cleanup_technical", default = false)
-    /** The user's own [CleanupSettings.encode] while a preset has replaced them, so Custom can be picked again. */
+    /** The user's own [CleanupSettings.encode] of versions up to 2.1.1, read by [CleanupPrompts.moveCustom] and then removed. */
     val CLEANUP_CUSTOM_STYLE = OptionalStringPref("cleanup_custom_style")
     /** [Wording.stored] of the length picked for [CleanupStyle.COMPACT]. */
     val COMPACT_LENGTH = StringPref("cleanup_compact_length", default = "shorten")
@@ -149,6 +149,11 @@ object Prefs {
     /** The language remembered for every app; absent leaves the text as spoken. */
     val HOT_BAR_LANGUAGE = OptionalStringPref("hot_bar_language")
     val OVERLAY_MODE = StringPref("overlay_mode", default = "keyboard")
+    /**
+     * When both paths are on, keep the floating button visible while the keyboard is open.
+     * Default on.
+     */
+    val KEEP_BUTTON_WITH_KEYBOARD = BooleanPref("keep_button_with_keyboard", default = true)
     /** Package names, one per line ([AppFilter]). */
     val APP_LIST = StringPref("app_list", default = "")
     val APP_LIST_MODE = StringPref("app_list_mode", default = "hide")
@@ -176,6 +181,11 @@ object Prefs {
     val TRANSLATION_LANGUAGES = OptionalStringPref("translation_languages")
     val SETUP_DONE = BooleanPref("setup_done", default = false, BackupRule.NEVER)
     val ACCESSIBILITY_CONSENT = BooleanPref("accessibility_consent", default = false, BackupRule.NEVER)
+    /**
+     * Setup pick: `floating`, `keyboard`, or `both`. Absent reads as `floating`, so an older
+     * install still needs the accessibility service. The assistant writes it on the path page.
+     */
+    val INPUT_PATHS = StringPref("setup_input_paths", default = InputPaths.FLOATING.stored)
     val RENAME_NOTICE_DONE = BooleanPref("rename_notice_done", default = false)
     val BUTTON_RIGHT_EDGE_PORTRAIT = BooleanPref("button_right_edge_portrait", default = true)
     /** Its default is the portrait default; [buttonPosition] falls back to the stored portrait value. */
@@ -200,12 +210,13 @@ object Prefs {
             SIMPLE_FORMAT_LISTS, SIMPLE_SPOKEN_PUNCTUATION, SIMPLE_REMOVE_FILLERS, CLEANUP_EXTRA_INSTRUCTIONS,
             SIMPLE_REWRITE_LEVEL, CLEANUP_TONE, CLEANUP_TECHNICAL, CLEANUP_CUSTOM_STYLE,
             COMPACT_LENGTH, REMEMBER_STYLE, REMEMBER_TONE, REMEMBER_LANGUAGE, HOT_BAR_APPS, HOT_BAR_LANGUAGE,
-            OVERLAY_MODE,
+            OVERLAY_MODE, KEEP_BUTTON_WITH_KEYBOARD,
             PROMPT_FILE_FOLDER, PROMPT_FILE_SYNC, PROMPT_FILE_SYNCED_HASH, APP_LIST, APP_LIST_MODE,
             CANCEL_ON_SCREEN_OFF, HAPTICS, EDGE_GLOW, KEEP_SCREEN_ON, PERCH_STEP_DP, TRIM_SILENCE, CLEAN_AUDIO, LIVE_TRANSCRIPTION,
             NUM_THREADS, INSTALL_THREAD_DEFAULT, CPU_CLUSTER, MAX_RECORDING_MINUTES, IDLE_RELEASE_MINUTES,
             RELEASE_ON_SCREEN_OFF, LAZY_MODEL_LOAD, MIC_SOURCE, GEMINI_THINKING_LEVEL, CLEANUP_MODE,
-            USE_POST_PROCESSING, TRANSLATION_LANGUAGES, SETUP_DONE, ACCESSIBILITY_CONSENT, RENAME_NOTICE_DONE,
+            USE_POST_PROCESSING, TRANSLATION_LANGUAGES, SETUP_DONE, ACCESSIBILITY_CONSENT, INPUT_PATHS,
+            RENAME_NOTICE_DONE,
             BUTTON_RIGHT_EDGE_PORTRAIT, BUTTON_RIGHT_EDGE_LANDSCAPE, BUTTON_Y_PORTRAIT, BUTTON_Y_LANDSCAPE,
             INCLUDE_BETA_RELEASES, UPDATE_CHECK_AT, UPDATE_CHECK_CACHE,
         )
@@ -318,7 +329,7 @@ object Prefs {
     }
 
     /**
-     * The count Advanced labels "(default)": what a seeded install started with (since 1.11), or
+     * The count Battery and speed labels "(default)": what a seeded install started with (since 1.11), or
      * the older fallback, never above [cores].
      */
     fun SharedPreferences.threadChoiceDefault(cores: Int): Int =

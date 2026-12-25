@@ -6,10 +6,10 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** What becomes of a style, tone or language picked on the hot bar. */
-internal enum class Remember(val stored: String, val label: String, val short: String) {
-    BY_APP("app", "Separately for each app", "each app"),
-    EVERYWHERE("everywhere", "For all apps", "all apps"),
-    ONCE("once", "No, only for one dictation", "one dictation");
+internal enum class Remember(val stored: String, val label: String) {
+    BY_APP("app", "Separately for each app"),
+    EVERYWHERE("everywhere", "For all apps"),
+    ONCE("once", "No, only for one dictation");
 
     companion object {
         /** What an unknown value reads as, too. */
@@ -37,9 +37,9 @@ internal object HotBar {
     fun toneMode(prefs: SharedPreferences): Remember = Remember.of(prefs[Prefs.REMEMBER_TONE])
     fun languageMode(prefs: SharedPreferences): Remember = Remember.of(prefs[Prefs.REMEMBER_LANGUAGE])
 
-    /** Whether the app a dictation goes to matters at all. */
+    /** Whether the app a dictation goes to matters at all. Once still starts from that app's saved default. */
     fun remembersByApp(prefs: SharedPreferences): Boolean =
-        Remember.BY_APP in listOf(styleMode(prefs), toneMode(prefs), languageMode(prefs))
+        listOf(styleMode(prefs), toneMode(prefs), languageMode(prefs)).any { it != Remember.EVERYWHERE }
 
     /** The prefs behind [remembersByApp]. */
     val MODE_KEYS: Set<String> = setOf(Prefs.REMEMBER_STYLE.key, Prefs.REMEMBER_TONE.key, Prefs.REMEMBER_LANGUAGE.key)
@@ -53,12 +53,12 @@ internal object HotBar {
      */
     fun inUse(prefs: SharedPreferences, app: String?): InUse {
         val picks = app?.let { apps(prefs)[it] }
-        val style = picks?.style?.takeIf { styleMode(prefs) == Remember.BY_APP && exists(prefs, it) }
-        val tone = picks?.tone?.takeIf { toneMode(prefs) == Remember.BY_APP }
+        // Once still starts from the app's saved default. A Hot Bar pick does not rewrite it.
+        val style = picks?.style?.takeIf { styleMode(prefs) != Remember.EVERYWHERE && exists(prefs, it) }
+        val tone = picks?.tone?.takeIf { toneMode(prefs) != Remember.EVERYWHERE }
         val language = when (languageMode(prefs)) {
-            Remember.BY_APP -> picks?.language
             Remember.EVERYWHERE -> prefs[Prefs.HOT_BAR_LANGUAGE]
-            Remember.ONCE -> null
+            Remember.BY_APP, Remember.ONCE -> picks?.language
         }
         return InUse(
             style ?: CleanupPrompts.selectedId(prefs), tone ?: CleanupPrompts.tone(prefs),
@@ -68,7 +68,6 @@ internal object HotBar {
 
     private fun exists(prefs: SharedPreferences, style: String) = when (style) {
         in CleanupStyle.entries.map { it.id } -> true
-        CleanupPrompts.CUSTOM_ID -> CleanupPrompts.customSettings(prefs) != null
         else -> CleanupPrompts.load(prefs).custom.any { it.id == style }
     }
 
@@ -131,15 +130,6 @@ internal object HotBar {
     fun forgetAll(prefs: SharedPreferences) = store(prefs, emptyMap())
 
     /**
-     * Style, tone and language with no app of its own: the settings, and the language used in
-     * every app when that is how language is remembered. A newly added app starts with these.
-     */
-    fun currentPicks(prefs: SharedPreferences): AppPicks {
-        val now = inUse(prefs, null)
-        return AppPicks(now.style, now.tone, now.language)
-    }
-
-    /**
      * A typed or picked package name, trimmed. Null when it is empty, has spaces, or is not a
      * dotted Android name.
      */
@@ -148,60 +138,22 @@ internal object HotBar {
         return name.takeIf { PACKAGE.matches(it) }
     }
 
-    /**
-     * Adds [app] with [currentPicks] if that package is not stored yet. False when the name is
-     * not a package, or the app is already stored.
-     */
-    fun add(prefs: SharedPreferences, app: String): Boolean {
-        val name = packageName(app) ?: return false
-        val apps = apps(prefs)
-        if (name in apps) return false
-        store(prefs, apps + (name to currentPicks(prefs)))
-        return true
-    }
-
     /** Replaces what [app] stores. Empty picks forget the app. A bad name is left alone. */
     fun put(prefs: SharedPreferences, app: String, picks: AppPicks) {
         val name = packageName(app) ?: return
         if (picks == AppPicks()) forget(prefs, name) else store(prefs, apps(prefs) + (name to picks))
     }
 
-    /**
-     * What the settings screen shows for [app]: stored fields, with a missing or gone style
-     * filled from what a dictation there uses now.
-     */
-    fun editPicks(prefs: SharedPreferences, app: String): AppPicks {
-        val stored = apps(prefs)[app]
-        val now = inUse(prefs, app)
-        return AppPicks(
-            style = stored?.style?.takeIf { exists(prefs, it) } ?: now.style,
-            tone = stored?.tone ?: now.tone,
-            language = stored?.language ?: now.language,
-        )
-    }
-
     private fun store(prefs: SharedPreferences, apps: Map<String, AppPicks>) =
         prefs.edit { put(Prefs.HOT_BAR_APPS, format(apps)) }
 
-    /** "Everyday · Casual · Spanish", from what is remembered by app now; empty when none of it is used. */
+    /** "Everyday · Casual · Spanish" from the style, tone and language saved for that app. */
     fun describe(prefs: SharedPreferences, picks: AppPicks): String {
-        val style = picks.style?.takeIf { styleMode(prefs) == Remember.BY_APP }
-            ?.let { id -> CleanupPrompts.options(prefs).firstOrNull { it.id == id }?.title }
-        val tone = picks.tone?.takeIf { toneMode(prefs) == Remember.BY_APP }?.label
-        val language = picks.language?.takeIf { languageMode(prefs) == Remember.BY_APP }
+        val style = picks.style?.let { id -> CleanupPrompts.options(prefs).firstOrNull { it.id == id }?.title }
+        val tone = picks.tone?.label
+        val language = picks.language
             ?.let { if (it.isEmpty()) Perch.title(PerchLanguage.Original) else Translation.languageName(it) }
         return listOfNotNull(style, tone, language).joinToString(" · ")
-    }
-
-    /** One line for the row that opens the screen. */
-    fun summary(prefs: SharedPreferences): String {
-        val kinds = listOf("Style" to styleMode(prefs), "tone" to toneMode(prefs), "language" to languageMode(prefs))
-        if (kinds.map { it.second }.distinct().size > 1) return kinds.joinToString(" · ") { (kind, how) -> "$kind: ${how.short}" }
-        return when (kinds.first().second) {
-            Remember.BY_APP -> "Remembers your picks for each app"
-            Remember.EVERYWHERE -> "Uses your last picks in every app"
-            Remember.ONCE -> "Picks count for one dictation"
-        }
     }
 
     /** Anything unreadable is left out, so a damaged entry costs only itself. */

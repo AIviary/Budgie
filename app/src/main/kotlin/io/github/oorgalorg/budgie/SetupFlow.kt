@@ -5,45 +5,90 @@ package io.github.oorgalorg.budgie
 // No Android types at runtime (constants only); SetupFlowTest pins them.
 
 /** The numbered steps first, then the two optional pages reached from [DONE]. */
-internal enum class SetupStep { WELCOME, MICROPHONE, MODE, LOCAL_MODEL, CLOUD, ACCESSIBILITY, DONE, CLEANUP, BACKGROUND }
+internal enum class SetupStep {
+    WELCOME, MICROPHONE, MODE, LOCAL_MODEL, CLOUD, PATHS, ACCESSIBILITY, KEYBOARD, DONE, CLEANUP, BACKGROUND,
+}
+
+/**
+ * Which dictation paths setup walks through. The stored value is the pref. An unknown or absent
+ * value is [FLOATING], so an older install keeps the accessibility service as the required path.
+ */
+internal enum class InputPaths(val stored: String) {
+    FLOATING("floating"),
+    KEYBOARD("keyboard"),
+    BOTH("both");
+
+    val needsFloating: Boolean get() = this != KEYBOARD
+    val needsKeyboard: Boolean get() = this != FLOATING
+}
+
+internal fun parseInputPaths(stored: String?): InputPaths =
+    InputPaths.entries.firstOrNull { it.stored == stored } ?: InputPaths.FLOATING
 
 /** A saved or passed step name; unknown, empty or null gives [SetupStep.WELCOME]. */
 internal fun parseSetupStep(name: String?): SetupStep =
     SetupStep.entries.firstOrNull { it.name == name } ?: SetupStep.WELCOME
 
-/** The numbered sequence: the model step in local mode, the cloud step in cloud mode. */
-internal fun setupSteps(useLocal: Boolean): List<SetupStep> = listOf(
-    SetupStep.WELCOME, SetupStep.MICROPHONE, SetupStep.MODE,
-    if (useLocal) SetupStep.LOCAL_MODEL else SetupStep.CLOUD,
-    SetupStep.ACCESSIBILITY, SetupStep.DONE,
-)
+/** The numbered sequence: the model step in local mode, the cloud step in cloud mode, then the picked paths. */
+internal fun setupSteps(useLocal: Boolean, paths: InputPaths = InputPaths.FLOATING): List<SetupStep> = buildList {
+    add(SetupStep.WELCOME)
+    add(SetupStep.MICROPHONE)
+    add(SetupStep.MODE)
+    add(if (useLocal) SetupStep.LOCAL_MODEL else SetupStep.CLOUD)
+    add(SetupStep.PATHS)
+    if (paths.needsFloating) add(SetupStep.ACCESSIBILITY)
+    if (paths.needsKeyboard) add(SetupStep.KEYBOARD)
+    add(SetupStep.DONE)
+}
 
 /** [SetupStep.CLEANUP] and [SetupStep.BACKGROUND]. */
 internal fun isOptionalStep(step: SetupStep): Boolean = step == SetupStep.CLEANUP || step == SetupStep.BACKGROUND
 
-/** The model and cloud steps follow the mode; every other step is itself. */
-internal fun resolveSetupStep(step: SetupStep, useLocal: Boolean): SetupStep = when (step) {
+/**
+ * The model and cloud steps follow the mode. A path step that the pick skipped moves to the
+ * matching remaining path step, or to [SetupStep.PATHS] when neither path step is in the sequence.
+ * Every other step is itself.
+ */
+internal fun resolveSetupStep(
+    step: SetupStep, useLocal: Boolean, paths: InputPaths = InputPaths.FLOATING,
+): SetupStep = when (step) {
     SetupStep.LOCAL_MODEL, SetupStep.CLOUD -> if (useLocal) SetupStep.LOCAL_MODEL else SetupStep.CLOUD
+    SetupStep.ACCESSIBILITY -> when {
+        paths.needsFloating -> SetupStep.ACCESSIBILITY
+        paths.needsKeyboard -> SetupStep.KEYBOARD
+        else -> SetupStep.PATHS
+    }
+    SetupStep.KEYBOARD -> when {
+        paths.needsKeyboard -> SetupStep.KEYBOARD
+        paths.needsFloating -> SetupStep.ACCESSIBILITY
+        else -> SetupStep.PATHS
+    }
     else -> step
 }
 
 /** Where [step] sits in the numbered sequence; -1 for an optional page. */
-private fun sequenceIndex(step: SetupStep, useLocal: Boolean): Int =
-    setupSteps(useLocal).indexOf(resolveSetupStep(step, useLocal))
+private fun sequenceIndex(step: SetupStep, useLocal: Boolean, paths: InputPaths): Int =
+    setupSteps(useLocal, paths).indexOf(resolveSetupStep(step, useLocal, paths))
 
 /** Null after the last step; an optional page leads to [SetupStep.DONE]. */
-internal fun nextSetupStep(step: SetupStep, useLocal: Boolean): SetupStep? =
+internal fun nextSetupStep(
+    step: SetupStep, useLocal: Boolean, paths: InputPaths = InputPaths.FLOATING,
+): SetupStep? =
     if (isOptionalStep(step)) SetupStep.DONE
-    else setupSteps(useLocal).getOrNull(sequenceIndex(step, useLocal) + 1)
+    else setupSteps(useLocal, paths).getOrNull(sequenceIndex(step, useLocal, paths) + 1)
 
 /** Null before the first step; an optional page leads to [SetupStep.DONE]. */
-internal fun previousSetupStep(step: SetupStep, useLocal: Boolean): SetupStep? =
+internal fun previousSetupStep(
+    step: SetupStep, useLocal: Boolean, paths: InputPaths = InputPaths.FLOATING,
+): SetupStep? =
     if (isOptionalStep(step)) SetupStep.DONE
-    else setupSteps(useLocal).getOrNull(sequenceIndex(step, useLocal) - 1)
+    else setupSteps(useLocal, paths).getOrNull(sequenceIndex(step, useLocal, paths) - 1)
 
 /** 1-based; null for an optional page. */
-internal fun setupStepNumber(step: SetupStep, useLocal: Boolean): Int? =
-    if (isOptionalStep(step)) null else sequenceIndex(step, useLocal) + 1
+internal fun setupStepNumber(
+    step: SetupStep, useLocal: Boolean, paths: InputPaths = InputPaths.FLOATING,
+): Int? =
+    if (isOptionalStep(step)) null else sequenceIndex(step, useLocal, paths) + 1
 
 /** The pages with key fields: [SetupStep.CLOUD] and [SetupStep.CLEANUP]. */
 internal fun securesWindow(step: SetupStep): Boolean = step == SetupStep.CLOUD || step == SetupStep.CLEANUP
@@ -64,16 +109,25 @@ internal data class SetupReading(
     val cleanupMode: String,
     val cleanup: CloudTarget,
     val vendorLabel: String,
+    val keyboardVoiceTypingOn: Boolean = false,
+    val paths: InputPaths = InputPaths.FLOATING,
+    val pathsPicked: Boolean = true,
 ) {
     val cleanupAlways: Boolean get() = cleanupMode == Prefs.CLEANUP_ALWAYS
 }
 
-/** The service switched on, and the mode's transcription in place (an installed model, or the cloud target). */
+/**
+ * A dictation path is ready, and the mode's transcription is in place. The floating button is
+ * ready when the service is switched on. Keyboard voice typing is ready when Android lists it.
+ * An unset pick still needs the floating button.
+ */
 internal fun isConfigured(now: SetupReading): Boolean {
+    val paths = if (now.pathsPicked) now.paths else InputPaths.FLOATING
     // Switched on is enough: the service may connect a moment after the screen starts.
-    val switchedOn = now.shown != ServiceShown.OFF
+    val floatingReady = !paths.needsFloating || now.shown != ServiceShown.OFF
+    val keyboardReady = !paths.needsKeyboard || now.keyboardVoiceTypingOn
     val transcribes = if (now.useLocal) now.hasLocalModel else now.transcription.isConfigured
-    return switchedOn && transcribes
+    return floatingReady && keyboardReady && transcribes
 }
 
 /** The first step whose work isn't done, for a first run started again. */
@@ -82,7 +136,9 @@ internal fun resumeSetupStep(now: SetupReading): SetupStep = when {
     // A download that is running finishes by itself; the model step has nothing left to do.
     now.useLocal && !now.hasLocalModel && !now.modelDownloading -> SetupStep.LOCAL_MODEL
     !now.useLocal && !now.transcription.isConfigured -> SetupStep.CLOUD
-    now.shown != ServiceShown.ON -> SetupStep.ACCESSIBILITY
+    !now.pathsPicked -> SetupStep.PATHS
+    now.paths.needsFloating && now.shown != ServiceShown.ON -> SetupStep.ACCESSIBILITY
+    now.paths.needsKeyboard && !now.keyboardVoiceTypingOn -> SetupStep.KEYBOARD
     else -> SetupStep.DONE
 }
 
@@ -126,7 +182,8 @@ internal fun entryActions(kind: EntryKind, setupDone: Boolean, now: SetupReading
     if (!setupDone) {
         if (!isConfigured(now)) {
             val start = when {
-                notice -> SetupStep.ACCESSIBILITY
+                notice && now.paths.needsFloating -> SetupStep.ACCESSIBILITY
+                notice -> resumeSetupStep(now)
                 kind == EntryKind.NEW_INTENT -> resumeSetupStep(now)
                 else -> SetupStep.WELCOME
             }
@@ -240,15 +297,28 @@ internal fun knownCleanupMode(mode: String): String =
 internal fun doneTitle(toDo: List<String>): String = if (toDo.isEmpty()) "All set" else "Almost done"
 
 /** The last page's text; [toDo] holds the titles of the main screen's next steps. */
-internal fun donePageText(mode: String, cleanupReady: Boolean, toDo: List<String>): String {
-    val howTo = "Open any app and tap into a text field. The Budgie button appears next to the keyboard. " +
-        "Tap it, speak, and tap again to stop."
+internal fun donePageText(
+    mode: String, cleanupReady: Boolean, toDo: List<String>, paths: InputPaths = InputPaths.FLOATING,
+): String {
+    val howTo = when (paths) {
+        InputPaths.FLOATING ->
+            "Open any app and tap into a text field. The Budgie button appears next to the keyboard. " +
+                "Tap it, speak, and tap again to stop."
+        InputPaths.KEYBOARD ->
+            "Open any app and tap into a text field. Tap the keyboard microphone key. " +
+                "Close the voice screen to give the previous keyboard back."
+        InputPaths.BOTH ->
+            "Open any app and tap into a text field. Use the floating button, or tap the keyboard microphone key."
+    }
     val unready = " AI cleanup isn't set up yet, so dictations are inserted as recognized until you set it up below."
     val cleanup = Prefs.cleanupHint(mode) + if (mode != Prefs.CLEANUP_NEVER && !cleanupReady) unready else ""
     val retry = "Orange button: something went wrong. Tap it to retry, or tap the ✕ next to it to discard."
     val closing = if (toDo.isEmpty()) "You can run this assistant again from the settings."
         else "Still to do:" + toDo.joinToString("") { "\n• $it" }
-    return listOf(howTo, cleanup, retry, closing).joinToString("\n\n")
+    val parts = mutableListOf(howTo, cleanup)
+    if (paths.needsFloating) parts += retry
+    parts += closing
+    return parts.joinToString("\n\n")
 }
 
 /** The subtitle of the last page's "AI cleanup" row. */

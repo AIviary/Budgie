@@ -70,17 +70,202 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
         return out?.append(text, copied, text.length)?.toString() ?: text
     }
 
-    /** For the cleanup prompt; only the parsed entries. */
-    fun promptHint(): String? {
-        if (entries.isEmpty()) return null
-        return HINT_START + entries.joinToString(", ") { it.term } + HINT_END
+    /**
+     * For the cleanup prompt: only entries whose term or a heard spelling is in [transcript],
+     * with their heard spellings. Null when none of them is in this transcript.
+     */
+    fun promptHint(transcript: String): String? {
+        val relevant = entries.filter { entry ->
+            containsSpelling(transcript, entry.term) || entry.heard.any { containsSpelling(transcript, it) }
+        }
+        if (relevant.isEmpty()) return null
+        return HINT_START + format(relevant).replace("\n", "; ") + HINT_END
+    }
+
+    /**
+     * [cleaned] with the vocabulary applied. A term that cleanup wrote where [sent] had neither
+     * that term nor one of its heard spellings goes back to the words [sent] had there. Other
+     * cleanup edits stay.
+     */
+    fun withoutInventedTerms(sent: String, cleaned: String): String {
+        val applied = apply(cleaned)
+        if (entries.isEmpty()) return applied
+        val undone = undoInvented(sent, applied)
+        return if (undone == applied) applied else apply(undone)
+    }
+
+    /** Whole-word match of [spelling] in [text], with the same fold and bounds as [apply]. */
+    internal fun containsSpelling(text: String, spelling: String): Boolean {
+        val key = keyOf(spelling)
+        if (key.isEmpty()) return false
+        val folded = fold(text)
+        val pattern = Pattern.compile(
+            "$NOT_AFTER_WORD(?:${key.split(' ').joinToString("$WHITESPACE+") { Pattern.quote(it) }})$NOT_BEFORE_WORD",
+        )
+        val found = pattern.matcher(folded)
+        var from = 0
+        while (found.find(from)) {
+            val start = found.start()
+            if (start > 0 && isWordChar(Character.codePointBefore(folded, start))) {
+                from = start + 1
+                continue
+            }
+            return true
+        }
+        return false
+    }
+
+    /** Each term and heard spelling, longest first, for aligning [sent] with the cleanup reply. */
+    private val spellingMatcher: Pattern? by lazy {
+        val keys = LinkedHashSet<String>()
+        for (entry in entries) {
+            keyOf(entry.term).takeIf { it.isNotEmpty() }?.let(keys::add)
+            for (heard in entry.heard) keyOf(heard).takeIf { it.isNotEmpty() }?.let(keys::add)
+        }
+        if (keys.isEmpty()) return@lazy null
+        val choices = keys.sortedByDescending { it.length }
+            .joinToString("|") { key -> key.split(' ').joinToString("$WHITESPACE+") { word -> Pattern.quote(word) } }
+        Pattern.compile("$NOT_AFTER_WORD(?:$choices)$NOT_BEFORE_WORD")
+    }
+
+    private data class Token(val start: Int, val end: Int, val folded: String)
+
+    private fun undoInvented(sent: String, cleaned: String): String {
+        val sentTokens = tokens(sent)
+        val cleanedTokens = tokens(cleaned)
+        val pairs = lcsPairs(sentTokens, cleanedTokens)
+        val out = StringBuilder(cleaned.length)
+        var copied = 0
+        var sentAt = 0
+        var cleanedAt = 0
+        fun takeChunk(sentTo: Int, cleanedTo: Int) {
+            if (cleanedAt >= cleanedTo) return
+            val start = cleanedTokens[cleanedAt].start
+            val end = cleanedTokens[cleanedTo - 1].end
+            out.append(cleaned, copied, start)
+            val cleanedChunk = cleaned.substring(start, end)
+            val sentChunk =
+                if (sentAt < sentTo) sent.substring(sentTokens[sentAt].start, sentTokens[sentTo - 1].end) else ""
+            if (keepsTerms(sentChunk, cleanedChunk)) {
+                out.append(cleanedChunk)
+                copied = end
+            } else if (sentChunk.isEmpty()) {
+                copied = dropInserted(cleaned, end, out)
+            } else {
+                out.append(sentChunk)
+                copied = end
+            }
+        }
+        for ((sentIndex, cleanedIndex) in pairs) {
+            takeChunk(sentIndex, cleanedIndex)
+            sentAt = sentIndex + 1
+            cleanedAt = cleanedIndex + 1
+        }
+        takeChunk(sentTokens.size, cleanedTokens.size)
+        return out.append(cleaned, copied, cleaned.length).toString()
+    }
+
+    /** True when every term in [cleanedChunk] is the term or a heard spelling from [sentChunk]. */
+    private fun keepsTerms(sentChunk: String, cleanedChunk: String): Boolean =
+        entries.none { entry ->
+            containsSpelling(cleanedChunk, entry.term) &&
+                !containsSpelling(sentChunk, entry.term) &&
+                entry.heard.none { containsSpelling(sentChunk, it) }
+        }
+
+    /** Drop an invented term that cleanup inserted, and one leftover space. */
+    private fun dropInserted(cleaned: String, end: Int, out: StringBuilder): Int {
+        if (end < cleaned.length && cleaned[end] == ' ' && (out.isEmpty() || out.last() == ' ')) return end + 1
+        if (out.isNotEmpty() && out.last() == ' ' && end == cleaned.length) {
+            out.setLength(out.length - 1)
+        }
+        return end
+    }
+
+    private fun tokens(text: String): List<Token> {
+        val spans = spellingSpans(text)
+        val out = ArrayList<Token>()
+        var at = 0
+        for (span in spans) {
+            addWords(text, at, span.first, out)
+            out.add(Token(span.first, span.second, fold(text.substring(span.first, span.second))))
+            at = span.second
+        }
+        addWords(text, at, text.length, out)
+        return out
+    }
+
+    private fun addWords(text: String, from: Int, to: Int, out: MutableList<Token>) {
+        var at = from
+        while (at < to) {
+            val point = text.codePointAt(at)
+            val size = Character.charCount(point)
+            if (!isWordChar(point)) {
+                at += size
+                continue
+            }
+            val start = at
+            at += size
+            while (at < to) {
+                val next = text.codePointAt(at)
+                if (!isWordChar(next)) break
+                at += Character.charCount(next)
+            }
+            out.add(Token(start, at, fold(text.substring(start, at))))
+        }
+    }
+
+    /** Non-overlapping whole-word spans of a term or a heard spelling, longest first. */
+    private fun spellingSpans(text: String): List<Pair<Int, Int>> {
+        val pattern = spellingMatcher ?: return emptyList()
+        val folded = fold(text)
+        val found = pattern.matcher(folded)
+        val spans = ArrayList<Pair<Int, Int>>()
+        var from = 0
+        while (found.find(from)) {
+            val start = found.start()
+            if (start > 0 && isWordChar(Character.codePointBefore(folded, start))) {
+                from = start + 1
+                continue
+            }
+            spans.add(start to found.end())
+            from = found.end()
+        }
+        return spans
+    }
+
+    private fun lcsPairs(sent: List<Token>, cleaned: List<Token>): List<Pair<Int, Int>> {
+        val n = sent.size
+        val m = cleaned.size
+        val dp = Array(n + 1) { IntArray(m + 1) }
+        for (i in n - 1 downTo 0) {
+            for (j in m - 1 downTo 0) {
+                dp[i][j] = if (sent[i].folded == cleaned[j].folded) dp[i + 1][j + 1] + 1
+                else maxOf(dp[i + 1][j], dp[i][j + 1])
+            }
+        }
+        val pairs = ArrayList<Pair<Int, Int>>()
+        var i = 0
+        var j = 0
+        while (i < n && j < m) {
+            when {
+                sent[i].folded == cleaned[j].folded -> {
+                    pairs.add(i to j)
+                    i++
+                    j++
+                }
+                dp[i + 1][j] >= dp[i][j + 1] -> i++
+                else -> j++
+            }
+        }
+        return pairs
     }
 
     companion object {
         const val MAX_ENTRIES = 500
 
-        private const val HINT_START = "The speaker uses these words and names, which are often misheard. Where a word or " +
-            "phrase sounds like one of them and it fits the sentence, use it, spelled exactly as here: "
+        private const val HINT_START = "Spell these words and names exactly as written here. Replace a word or phrase only " +
+            "when it is a heard spelling listed with that term. Do not replace an unrelated word: "
         private const val HINT_END = ". Never add one that was not said."
 
         /** The longest all-capitals term that isn't matched by itself. */

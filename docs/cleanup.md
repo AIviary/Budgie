@@ -4,12 +4,12 @@ This file holds cleanup styles, tones, extra instructions, Gemini thinking, and 
 
 ## Styles and tones
 
-**AI cleanup → Style and tone** sets what cleanup does. **Style** is how much Budgie changes:
+**Cleanup** sets what cleanup does. **Style** is how much Budgie changes:
 
 - **Quick fix:** only errors: misheard words, typos and punctuation. Filler words stay.
 - **Everyday** (default): your words, without filler words and slips. Things you list off become a list.
 - **Polished:** also better grammar and smoother sentences.
-- **Compact:** cuts rambling, repeats and side comments. It keeps every request, name, number and date. **Compact length** sets how short: short, natural sentences, or as few words as possible.
+- **Compact:** cuts rambling, repeats and side comments. It keeps every request, name, number and date. **Compact length** is used when Compact is the style. **Short, natural sentences** cuts rambling and keeps full sentences, requests, names, numbers, and dates. **As few words as possible** cuts to a short note. Fragments are fine. It keeps requests, names, numbers, and dates.
 - **Dev:** for coding: technical names, spoken symbols, and "command …" for a shell command.
 
 **Tone** is how the result sounds. It goes with every style except Quick fix:
@@ -21,15 +21,23 @@ This file holds cleanup styles, tones, extra instructions, Gemini thinking, and 
 
 With Everyday and Dev, a tone replaces only the words that do not fit it. The tone stays when you change the style.
 
-**Advanced** shows every setting the style uses: how far cleanup may go (Keep my words, Polish, Rewrite, Shorten, Minimal), filler words, restarted phrases, corrections, punctuation, question marks, spoken punctuation, lists and technical terms. Change one and the style becomes **Custom**. Pick a style again to set everything back. Your Custom settings are kept, so you can pick Custom again. Compact has two lengths. Both count as Compact, not as Custom.
+**Tap a style to open it.** Its page shows every setting it uses: **How much the words may change** (Keep my words, Better grammar and flow, Rewrite as written text, Short, natural sentences, As few words as possible), filler words, restarted phrases, corrections, punctuation, question marks, spoken punctuation, lists and technical terms. Keep my words changes only what the other settings name. Better grammar and flow fixes grammar and leaves nothing out. Rewrite as written text rebuilds spoken sentences and keeps every fact, name, number, and request. The last two choices are the Compact lengths.
 
-Every style also repairs misheard words. A word or name that makes no sense in its sentence becomes the similar-sounding one that does. Missing letters are filled in. This has no switch. Words in your Vocabulary are tried first.
+An example at the bottom changes with each setting. The example is written into the app. It is not a live AI result, and it does not show the tone.
+
+## Your own styles
+
+Change a setting of a built-in style and **Save as my own style** appears. Give it a name. The built-in style stays as it was. If you go back without saving, Budgie asks. **New style** in the list copies any style as a start.
+
+A change to a style of your own counts at once. **Rename** and **Delete** are at the end of its page. Your styles show on the hot bar and in **App by app**, and each goes with every tone. The Custom style of older versions is now the first of them, with the name Custom.
+
+Every style also repairs misheard words. A word or name that makes no sense in its sentence becomes the similar-sounding one that does. Missing letters are filled in. This has no switch. A Vocabulary term replaces only a listed heard spelling. Cleanup sees only the Vocabulary entries that appear in this dictation. Cleanup does not replace an unrelated word with a Vocabulary term. If cleanup still writes such a term, Budgie undoes that term and keeps the other cleanup edits.
 
 Without a provider, Budgie still lists the styles. A pick then says that cleanup is not set up.
 
-You can also save **your own prompts** on this screen. A saved prompt is sent as you wrote it, without the rule for misheard words and without a tone or the Advanced settings. The info button on a style shows its prompt. **Copy to your prompts** there gives you a copy to edit. A copy does not follow later changes to the style.
+You can also save **your own prompts** on this screen. A saved prompt is sent as you wrote it, without the rule for misheard words and without a tone or the settings of a style. The info button on a style shows its prompt. **Copy to your prompts** there gives you a copy to edit. A copy does not follow later changes to the style.
 
-Transcription and cleanup pick providers separately. The main screen and the Translation screen both pick the cleanup and translation provider and model, including Gemini. A change on one screen changes the other.
+Transcription and cleanup pick providers separately. **Speech to text** has the one for transcription. **Cleanup** has the one for cleanup and translation.
 
 ## Extra instructions
 
@@ -59,7 +67,7 @@ Without a provider and without such a model, picking English shows a message say
 
 The cleanup and translation model translates when a provider is set. A cleanup and translation key is enough even if cleanup is **Never**.
 
-With **As spoken**, or when cleanup is **Never**, the translation only fixes errors. Letting go on **Add more** or **Settings** drops the recording and opens languages or settings.
+With **As spoken**, or when cleanup is **Never**, the translation only fixes errors. Let go to start recording. Letting go on **Add more** or **Settings** opens languages or settings. Recording does not start.
 
 If translation fails, nothing is inserted. Tap to retry the translation.
 

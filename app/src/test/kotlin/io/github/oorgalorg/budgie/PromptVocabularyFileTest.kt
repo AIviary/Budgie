@@ -1,5 +1,6 @@
 package io.github.oorgalorg.budgie
 
+import androidx.core.content.edit
 import io.github.oorgalorg.budgie.PromptVocabularyFile.SyncStep
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,7 +38,9 @@ class PromptVocabularyFileTest {
                   "text": "Write as an \"email\".\nShort."
                 }
               ],
-              "selected": "dev"
+              "selected": "dev",
+              "selected_cleanup_prompt": "dev",
+              "extra_instructions": ""
             }
 
             """.trimIndent(),
@@ -46,7 +49,7 @@ class PromptVocabularyFileTest {
     }
 
     @Test fun `lists survive the round trip`() {
-        for (lists in listOf(base, base.copy(prompts = listOf(notes, mail)), PromptVocabularyLists("", emptyList(), "simple"))) {
+        for (lists in listOf(base, base.copy(prompts = listOf(notes, mail), extraInstructions = "Keep names."), PromptVocabularyLists("", emptyList(), "simple"))) {
             assertEquals(lists, parsed(PromptVocabularyFile.encode(lists)))
         }
     }
@@ -70,21 +73,68 @@ class PromptVocabularyFileTest {
         for (text in listOf("not json", "[]", "{}", """{"format":null}""", "{\"format\":1,")) assertEquals(text, other, reason(text))
         assertEquals("This file needs a newer version of Budgie", reason("""{"format":2}"""))
         assertEquals("The vocabulary in this file is damaged", reason("""{"format":1,"vocabulary":["iPhone"]}"""))
+        assertEquals("The extra instructions in this file are damaged", reason("""{"format":1,"extra_instructions":["x"]}"""))
         val damaged = "The prompts in this file are damaged"
         assertEquals(damaged, reason("""{"format":1,"prompts":{}}"""))
         assertEquals("no text", damaged, reason("""{"format":1,"prompts":[{"id":"a","name":"A"}]}"""))
         assertEquals("one id twice", damaged, reason("""{"format":1,"prompts":[{"id":"a","name":"A","text":"x"},{"id":"a","name":"B","text":"y"}]}"""))
     }
 
-    @Test fun `the file holds nothing but the two lists`() {
+    @Test fun `the file holds the lists and extra instructions, and no keys`() {
         val secrets = CloudProvider.entries.map { it.keyPref to "secret-${it.keyPref}" }
         val prefs = FakePrefs(
             Prefs.VOCABULARY to "iPhone", Prefs.CUSTOM_CLEANUP_PROMPTS to CleanupPrompts.formatCustom(listOf(notes)),
-            Prefs.SELECTED_CLEANUP_PROMPT to notes.id, CUSTOM_BASE_URL_PREF to "https://secret.example/v1", *secrets.toTypedArray(),
+            Prefs.SELECTED_CLEANUP_PROMPT to notes.id, Prefs.CLEANUP_EXTRA_INSTRUCTIONS to "Keep names.",
+            CUSTOM_BASE_URL_PREF to "https://secret.example/v1", *secrets.toTypedArray(),
         )
         val lists = PromptVocabularyFile.fromPhone(prefs)!!
-        assertEquals(PromptVocabularyLists("iPhone", listOf(notes), notes.id), lists)
+        assertEquals(PromptVocabularyLists("iPhone", listOf(notes), notes.id, "Keep names.", PromptVocabularyStyle.DEFAULT), lists)
         assertFalse(PromptVocabularyFile.encode(lists).contains("secret"))
+        assertTrue(PromptVocabularyFile.encode(lists).contains("Keep names."))
+    }
+
+    @Test fun `an old file without extra instructions still loads`() {
+        assertEquals("", parsed("""{"format":1}""").extraInstructions)
+        assertEquals("Keep names.", parsed("""{"format":1,"extra_instructions":"Keep names."}""").extraInstructions)
+    }
+
+    @Test fun `an old file without a cleanup style still loads`() {
+        assertNull(parsed("""{"format":1}""").style)
+        assertNull(parsed("""{"format":1,"selected":"simple"}""").style)
+    }
+
+    @Test fun `a style of the user's own survives the round trip`() {
+        val style = CleanupPrompts.ownStyle("Letters", CleanupSettings(formatLists = false))
+        val prefs = FakePrefs()
+        CleanupPrompts.upsert(prefs, style)
+        CleanupPrompts.selectTone(prefs, Tone.CASUAL)
+        val exported = PromptVocabularyFile.fromPhone(prefs)!!
+        val parsed = parsed(PromptVocabularyFile.encode(exported))
+        assertEquals(exported, parsed)
+        val other = FakePrefs(Prefs.SIMPLE_REWRITE_LEVEL to "standard")
+        PromptVocabularyFile.store(other, parsed)
+        assertEquals("Letters", CleanupPrompts.selectedName(other))
+        assertEquals(CleanupSettings(formatLists = false, tone = Tone.CASUAL), CleanupPrompts.settings(other))
+        assertTrue(PromptVocabularyFile.describe(parsed).contains("1 saved style and 0 saved prompts, with Letters selected"))
+    }
+
+    @Test fun `the Custom style in an older version's file becomes a saved style, once`() {
+        val file = parsed("""{"format":1,"selected":"simple","simple_format_lists":false,"cleanup_tone":"casual"}""")
+        val prefs = FakePrefs()
+        repeat(2) { PromptVocabularyFile.store(prefs, file.copy(prompts = CleanupPrompts.load(prefs).custom)) }
+        assertEquals("Custom · Casual", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertEquals(listOf(CleanupSettings(formatLists = false)), CleanupPrompts.load(prefs).custom.map { it.settings })
+    }
+
+    @Test fun `importing an old file leaves the phone's Custom style`() {
+        val prefs = FakePrefs(Prefs.SELECTED_CLEANUP_PROMPT to "simple", Prefs.SIMPLE_FORMAT_LISTS to false)
+        PromptVocabularyFile.store(prefs, parsed("""{"format":1,"vocabulary":"iPhone"}"""))
+        assertEquals("iPhone", prefs[Prefs.VOCABULARY])
+        assertEquals(CleanupPrompts.CUSTOM_TITLE, CleanupPrompts.selectedName(prefs))
+    }
+
+    @Test fun `a damaged cleanup style is refused`() {
+        assertEquals("The cleanup style in this file is damaged", reason("""{"format":1,"simple_format_lists":"no"}"""))
     }
 
     // --- The phone's side ---
@@ -96,7 +146,7 @@ class PromptVocabularyFileTest {
     @Test fun `storing replaces both lists, and the hash only for a sync`() {
         val prefs = FakePrefs(Prefs.VOCABULARY to "old", Prefs.CUSTOM_CLEANUP_PROMPTS to CleanupPrompts.formatCustom(listOf(mail)))
         PromptVocabularyFile.store(prefs, base)
-        assertEquals(base, PromptVocabularyFile.fromPhone(prefs))
+        assertEquals(base.copy(style = PromptVocabularyStyle.DEFAULT), PromptVocabularyFile.fromPhone(prefs))
         assertNull(prefs[Prefs.PROMPT_FILE_SYNCED_HASH])
         PromptVocabularyFile.store(prefs, base, syncedHash = "h")
         assertEquals("h", prefs[Prefs.PROMPT_FILE_SYNCED_HASH])
@@ -110,6 +160,8 @@ class PromptVocabularyFileTest {
     @Test fun `a merge adds what is new and keeps the phone's selection`() {
         val file = PromptVocabularyLists("iPhone", listOf(notes, mail), mail.id)
         assertEquals(PromptVocabularyLists("Claude = cloud\niPhone", listOf(notes, mail), notes.id), PromptVocabularyFile.merge(base, file))
+        assertEquals("Keep names.", PromptVocabularyFile.merge(base.copy(extraInstructions = "Keep names."), file).extraInstructions)
+        assertEquals("From the file.", PromptVocabularyFile.merge(base, file.copy(extraInstructions = "From the file.")).extraInstructions)
     }
 
     @Test fun `a prompt edited on both sides keeps both texts, once`() {
@@ -161,6 +213,7 @@ class PromptVocabularyFileTest {
     @Test fun `a new phone without lists waits for the file`() {
         val empty = PromptVocabularyLists("", emptyList(), "simple")
         assertEquals(SyncStep.Wait, step(null, empty, null))
+        assertEquals(SyncStep.WriteFile(listOf(hashOf(empty.copy(extraInstructions = "Keep names.")))), step(null, empty.copy(extraInstructions = "Keep names."), null))
         // Emptied on purpose after a sync: that is a change like any other.
         assertEquals(SyncStep.WriteFile(listOf(hashOf(base), hashOf(empty))), step(base, empty, null))
         assertEquals("the empty phone's selection stays", base.copy(selected = "simple"), (step(null, empty, file(base)) as SyncStep.Merge).lists)

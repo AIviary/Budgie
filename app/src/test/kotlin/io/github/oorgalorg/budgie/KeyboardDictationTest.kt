@@ -1,0 +1,97 @@
+package io.github.oorgalorg.budgie
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class KeyboardDictationTest {
+    @Test fun `hold and always clean up a keyboard dictation, never does not`() {
+        assertTrue(keyboardCleansUp(Prefs.CLEANUP_HOLD))
+        assertTrue(keyboardCleansUp(Prefs.CLEANUP_ALWAYS))
+        assertFalse(keyboardCleansUp(Prefs.CLEANUP_NEVER))
+        // An unknown stored mode acts as Hold, same as the floating button.
+        assertTrue(keyboardCleansUp("sometimes"))
+    }
+
+    @Test fun `the editor package name is the Hot Bar app when it is present`() {
+        assertEquals("com.example.chat", keyboardEditorApp("com.example.chat"))
+        assertEquals("com.example.chat", keyboardEditorApp("  com.example.chat  "))
+        assertNull(keyboardEditorApp(null))
+        assertNull(keyboardEditorApp(""))
+        assertNull(keyboardEditorApp("   "))
+    }
+
+    @Test fun `a missing microphone or local model opens Budgie settings`() {
+        assertTrue(keyboardNeedsSettings(micGranted = false, useLocal = true, hasLocalModel = true))
+        assertTrue(keyboardNeedsSettings(micGranted = true, useLocal = true, hasLocalModel = false))
+        assertFalse(keyboardNeedsSettings(micGranted = true, useLocal = true, hasLocalModel = true))
+        // Cloud mode does not need a local model.
+        assertFalse(keyboardNeedsSettings(micGranted = true, useLocal = false, hasLocalModel = false))
+        assertTrue(keyboardNeedsSettings(micGranted = false, useLocal = false, hasLocalModel = false))
+    }
+
+    @Test fun `a finished insert returns to the previous keyboard, a retry stays`() {
+        assertTrue(keyboardReturnsAfter(Dictation.Idle))
+        assertFalse(keyboardReturnsAfter(Dictation.Retry(RetryPayload.Text("hello"))))
+        assertFalse(keyboardReturnsAfter(Dictation.Recording(1)))
+        assertFalse(keyboardReturnsAfter(Dictation.Transcribing(1)))
+        assertFalse(keyboardReturnsAfter(Dictation.Inserting(1)))
+    }
+
+    @Test fun `a second start is blocked unless the dictation is idle`() {
+        assertTrue(dictationCanStart(Dictation.Idle))
+        assertFalse(dictationCanStart(Dictation.Recording(1)))
+        assertFalse(dictationCanStart(Dictation.Transcribing(1)))
+        assertFalse(dictationCanStart(Dictation.Inserting(1)))
+        assertFalse(dictationCanStart(Dictation.Retry(RetryPayload.Text("hello"))))
+    }
+
+    @Test fun `the model unloads only when no dictation holds it`() {
+        assertTrue(idleUnloadAllowed(Dictation.Idle))
+        assertTrue(idleUnloadAllowed(Dictation.Retry(RetryPayload.Audio(ByteArray(0)))))
+        assertFalse(idleUnloadAllowed(Dictation.Recording(1)))
+        assertFalse(idleUnloadAllowed(Dictation.Transcribing(1)))
+        assertFalse(idleUnloadAllowed(Dictation.Inserting(1)))
+    }
+
+    @Test fun `the keyboard view takes the host only while idle`() {
+        assertTrue(keyboardHostTakesOver(Dictation.Idle))
+        assertFalse(keyboardHostTakesOver(Dictation.Recording(1)))
+        assertFalse(keyboardHostTakesOver(Dictation.Transcribing(1)))
+        assertFalse(keyboardHostTakesOver(Dictation.Inserting(1)))
+        assertFalse(keyboardHostTakesOver(Dictation.Retry(RetryPayload.Text("hello"))))
+    }
+
+    @Test fun `only the path that started a dictation may control it`() {
+        val recording = Dictation.Recording(1)
+        val retry = Dictation.Retry(RetryPayload.Text("hello"))
+        assertTrue(pathControlsDictation(null, DictationPath.KEYBOARD_VOICE_TYPING, Dictation.Idle))
+        assertTrue(pathControlsDictation(DictationPath.KEYBOARD_VOICE_TYPING, DictationPath.KEYBOARD_VOICE_TYPING, recording))
+        assertFalse(pathControlsDictation(DictationPath.FLOATING_BUTTON, DictationPath.KEYBOARD_VOICE_TYPING, recording))
+        assertFalse(pathControlsDictation(DictationPath.KEYBOARD_VOICE_TYPING, DictationPath.FLOATING_BUTTON, retry))
+        assertTrue(pathControlsDictation(DictationPath.FLOATING_BUTTON, DictationPath.FLOATING_BUTTON, retry))
+    }
+
+    @Test fun `an audio retry listens again, a text retry sends the kept text`() {
+        assertTrue(keyboardRetryListens(RetryPayload.Audio(ByteArray(4))))
+        assertFalse(keyboardRetryListens(RetryPayload.Text("hello")))
+    }
+
+    @Test fun `the voice screen uses the floating-button style and tone names`() {
+        val polished = PerchStyle.Cleanup(StyleOption("polished", "Polished", "", selected = true))
+        assertEquals("Polished · Formal", keyboardPickLabel(PerchPick(polished, tone = Tone.FORMAL)))
+        assertEquals("Everyday", keyboardPickLabel(PerchPick(PerchStyle.Cleanup(StyleOption("everyday", "Everyday", "", selected = true)))))
+        assertNull(keyboardPickLabel(null))
+    }
+
+    @Test fun `dismiss stops only a dictation this path started`() {
+        assertEquals(KeyboardDismissStop.NONE, keyboardDismissStop(owns = false, Dictation.Recording(1)))
+        assertEquals(KeyboardDismissStop.NONE, keyboardDismissStop(owns = true, Dictation.Idle))
+        assertEquals(KeyboardDismissStop.ABORT, keyboardDismissStop(owns = true, Dictation.Recording(1)))
+        assertEquals(KeyboardDismissStop.STOP_WAITING, keyboardDismissStop(owns = true, Dictation.Transcribing(1)))
+        assertEquals(KeyboardDismissStop.DISCARD, keyboardDismissStop(owns = true, Dictation.Retry(RetryPayload.Text("hello"))))
+        assertEquals(KeyboardDismissStop.STOP_INSERT, keyboardDismissStop(owns = true, Dictation.Inserting(1)))
+    }
+}

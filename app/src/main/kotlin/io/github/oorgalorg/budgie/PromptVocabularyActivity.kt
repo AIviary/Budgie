@@ -14,7 +14,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlin.concurrent.thread
 
 /**
- * "Export, import and sync", reached from Vocabulary and from Style and tone: both lists in one
+ * "Backup and sync", reached from the main screen, Vocabulary and Cleanup: both lists in one
  * file ([PromptVocabularyFile]), by hand or kept in sync through a folder ([PromptVocabularySync]).
  */
 internal class PromptVocabularyActivity : SettingsScreen() {
@@ -38,10 +38,10 @@ internal class PromptVocabularyActivity : SettingsScreen() {
     }
 
     override fun buildScreen(savedInstanceState: Bundle?) {
-        setScreen("Export, import and sync") {
+        setScreen("Backup and sync") {
             addView(note(
-                "Moves your vocabulary and your cleanup prompts to another phone, in one file. It holds no API " +
-                    "keys and no other settings. Android's backup already includes both lists."
+                "Moves your vocabulary, your cleanup prompts, and your cleanup style to another phone, in one file. It holds no API " +
+                    "keys. The file includes extra instructions. Android's backup already includes both lists, extra instructions, and the cleanup style."
             ))
             addView(sectionHeader("File"))
             addView(reportAsButton(settingsRow("Export", "Save both lists to a file", icon = R.drawable.ic_sym_download) {
@@ -150,7 +150,7 @@ internal class PromptVocabularyActivity : SettingsScreen() {
 
     private fun export(write: (PromptVocabularyLists) -> Unit, saved: () -> Unit = {}) {
         val lists = PromptVocabularyFile.fromPhone(prefs())
-            ?: return toast("The saved prompts can't be read in full. Open Style and tone first.")
+            ?: return toast("The saved prompts can't be read in full. Open Cleanup first.")
         inBackground({ write(lists) }) { done ->
             toast(if (done != null) "Saved" else "The file couldn't be saved")
             if (done != null) saved()
@@ -181,8 +181,8 @@ internal class PromptVocabularyActivity : SettingsScreen() {
             )
             .setPositiveButton("Merge") { _, _ ->
                 // The phone's lists as they are now, not as they were when the file was read.
-                val store = CleanupPrompts.load(prefs())
-                val phone = PromptVocabularyLists(prefs()[Prefs.VOCABULARY].orEmpty(), store.custom, store.selectedId)
+                val phone = PromptVocabularyFile.fromPhone(prefs())
+                    ?: return@setPositiveButton toast("The saved prompts can't be read in full. Open Cleanup first.")
                 finishImport(PromptVocabularyFile.merge(phone, lists), "Merged")
             }
             .setNeutralButton("Replace") { _, _ -> confirmReplace(lists) }
@@ -193,7 +193,7 @@ internal class PromptVocabularyActivity : SettingsScreen() {
     private fun confirmReplace(lists: PromptVocabularyLists) {
         showDialog(MaterialAlertDialogBuilder(this)
             .setTitle("Replace your lists?")
-            .setMessage("Your vocabulary and your saved prompts on this phone are deleted.")
+            .setMessage("Your vocabulary, your saved prompts, your extra instructions, and your cleanup style on this phone are deleted.")
             .setPositiveButton("Replace") { _, _ -> finishImport(lists, "Replaced") }
             .setNegativeButton("Cancel", null)
             .create())

@@ -1,0 +1,1 @@
+Beta. AI cleanup replaces a word with a vocabulary term only when that word is a listed heard spelling. Cleanup sees only the vocabulary entries that appear in this dictation. If cleanup invents a term, Budgie undoes that term and keeps the other cleanup edits.

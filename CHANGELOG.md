@@ -4,16 +4,106 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+## 2.2.0-beta.1 – 2026-12-25
+
+This is a beta of 2.2.0.
+
 ### Added
-- **Keyboard voice typing.** Android keyboard settings can list Budgie as a voice input method. A keyboard microphone key can open Budgie when Budgie is the first shortcut. Close the voice screen to give the previous keyboard back. This version does not record from that screen. Budgie has no in-app switch for this path. Android keyboard settings are the only enable and disable control.
-- **Input path status** at the top of main settings. The lines say whether the floating button and keyboard voice typing are on or off. When keyboard voice typing is on, a warning says that Budgie can see the selected text field. Budgie does not read that field. The permission is required.
+- **Your own cleanup styles.** Tap a style under **Cleanup** to see every setting it is made of. An example at the bottom shows what each setting does. It is written into the app, so it needs no key and is not a live AI result.
+- Change a built-in style and Budgie offers to save it as your own, with a name. The built-in style stays as it was. **New style** starts from any style. Make as many as you like. They show on the hot bar and in **App by app**, and they go with every tone.
 
 ### Changed
-- **Hot bar** lists only the apps that already remember a pick. The list uses the same look as **Button & insertion → Apps**: app icons and a **Filter** field. Search filters those configured apps. **Add app** still picks an installed app or takes a package name. Tap a listed app to set its style, tone and language.
+- **Custom** is now the first of your own styles. You can rename or delete it. Apps that use it keep it. **Advanced cleanup** is gone: each style has those settings on its own page.
+- **Backup and sync** carries your own styles. An older Budgie that shares the file shows them as saved prompts. If it then writes the file, they stay prompts and can no longer be changed setting by setting.
+- **The settings are regrouped.** The main screen is now one short list in three groups, **Your text**, **Dictating** and **Budgie**, and each row shows what is in use. Your settings carry over, and none is gone.
+- **Speech to text** holds the choice between this phone and the cloud, your language, the models and the transcription service.
+- **Cleanup** holds when to clean up, the style and tone, your prompts, and the service for cleanup and translation.
+- **Button and hot bar** turns the floating button on and holds what the hot bar remembers. **Recording** holds everything about the microphone. **Keyboard voice typing** has a page of its own. Its field-read warning is there now.
+- **App by app** replaces the two separate app lists. One list shows where the button is hidden and the style, tone and language each app has of its own. **Same as everywhere** follows your settings. A new app no longer starts with a copy of today's settings. **Forget** also takes the app off the floating button's list.
+- **Battery and speed** replaces Advanced. **Save battery**, **Balanced** and **Always ready** set everything at once, and each setting stays below them. The values of the presets are not measured on phones yet.
+- New names: Trim silence is **Skip silence**, Clean up audio is **Even out the sound**, API keys is **AI services**, and Export, import and sync is **Backup and sync**.
+
+### Fixed
+- In "Only while typing in a text field", when Budgie can't tell whether the text field is still on screen, it now checks again up to three times. Before, the button could stay until the screen changed. The device log now shows the result of these checks, never the field's text ([#78](https://github.com/AIviary/Budgie/issues/78)).
+
+## 2.1.1-beta.1 – 2026-12-25
+
+This is a beta of 2.1.1.
+
+### Fixed
+- AI cleanup replaces a word with a vocabulary term only when that word is a listed heard spelling. Cleanup sees only the vocabulary entries that appear in this dictation. If cleanup invents a term, Budgie undoes that term and keeps the other cleanup edits.
+
+## 2.1.0 – 2026-12-25
+
+### Added
+
+- **Keyboard voice typing.** Android keyboard settings can list Budgie as a voice input method. A keyboard microphone key can open Budgie when Budgie is the first shortcut. HeliBoard opens the first voice shortcut. If the keyboard does not use Budgie, turn off other voice input methods, or check whether the keyboard can choose the voice input provider. HeliBoard currently cannot choose. Budgie cannot force the keyboard. Budgie has no in-app switch for this path. Android keyboard settings are the only enable and disable control.
+- **Keyboard voice typing dictation.** The voice screen records, transcribes, inserts with `commitText`, and returns to the previous keyboard. It uses the saved style, tone, language, and cleanup defaults. It has no hot bar. A missing microphone or local model opens Budgie settings. A failed transcription offers Retry and Close. A password field gets no text and no clipboard copy. A failed insert copies the text.
+- **Both paths.** When the floating button and keyboard voice typing are both on, only one dictation runs at a time. The paths share one loaded model and one idle timer. **Keep the floating button while the keyboard is open** is on by default.
+- **Input path status** at the top of main settings. The lines say whether the floating button and keyboard voice typing are on or off. When keyboard voice typing is on, a warning says that Budgie can see the selected text field. Budgie does not read that field. The permission is required.
+- **Keyboard voice typing** row under **Voice screen**. A tap opens Android keyboard settings. Budgie still has no in-app switch for this path.
+- **Setup paths.** The setup assistant lets you pick the floating button, keyboard voice typing, or both. It walks through each chosen path. A first run can finish without the accessibility explanation when you use only keyboard voice typing. The status card can say Ready when keyboard voice typing is on and the rest of setup is in place. Next-step titles are **Turn on the floating button** and **Turn on keyboard voice typing**.
+
+### Changed
+- **Hold** opens the hot bar. Recording starts when you lift your finger. The microphone stays off while you slide. A cancelled touch starts nothing.
+- **Settings** on the main screen use **Shared**, **Accessibility**, and **Voice screen**. **Apps** hides only the floating button.
+- **Hot bar** lists only the apps that already remember a pick. The list uses the same look as **Button & insertion → Apps**: app icons and a **Search all apps** field. Search finds every installed app, including apps with no saved settings. Pick an app to open its style, tone, and language. **Add app** still picks an installed app or takes a package name. Tap a listed app to set its style, tone and language.
+- The keyboard voice screen shows the Budgie name and icon. The budgie sings while you speak, the same animation as the floating button.
+- When Hot bar remember is only for one dictation, a dictation still starts with that app's saved style, tone, and language. A Hot bar pick then lasts for that dictation only.
+- **Compact length** and **How much the words may change** now show a short description under each choice. Compact length says the pick is used when Compact is the style. Advanced cleanup names the word-change choices by what they do. Stored settings and cleanup prompts are unchanged.
 
 ### Fixed
 - Opening **Keyboard voice typing** no longer crashes Budgie. A keyboard microphone key can still open the voice screen. Close still returns to the previous keyboard.
 - Opening settings no longer crashes on Android 14 and later. Budgie now asks Android for the enabled keyboards. It no longer reads a setting that those versions block.
+- **Export, import and sync** now includes extra instructions. Android backup already saved that field.
+- **Export, import and sync** now includes the current cleanup style, including Custom. An old file without those fields still imports.
+- When keyboard voice typing cannot start because the floating button is dictating, the voice screen says **Finish dictation with the floating button**.
+- A keyboard dictation and the floating button no longer share Retry. Retry stays on the path that started the dictation. A second Retry tap does not crash.
+- Opening the keyboard microphone during a floating-button dictation no longer pretends to record. The second start waits until the first dictation ends.
+- The Hot bar app list shows each app's saved style, tone, and language, also when remember is only for one dictation.
+- Keyboard voice typing no longer shows the floating button in an app that hides the button.
+- **Compact length** and **How much the words may change** now inset the title, the note, and the choice rows on the left, like the rest of the settings screens.
+- The keyboard selector and the voice subtype now show **Budgie**. Settings and setup still name the path Keyboard voice typing.
+- Hiding or finishing the voice screen now stops its recording and dictation. Close, Back, and a keyboard switch already did this.
+- The Hot bar app search field says **Search all apps**.
+- The voice screen shows the style and tone chosen for this dictation beside the Budgie icon.
+- Voice-screen Retry after no speech or a failed transcription listens again and stays listening until you stop.
+- The keyboard selector shows the white Budgie parrot next to the name. The icon uses the same glyph as the tile and overlay, on a transparent background.
+- After a failed voice-screen transcription, the screen offers Retry and Close. Close ends Retry and returns to the previous keyboard.
+
+## 2.0.2 – 2026-12-24
+
+### Added
+- **The hot bar**, a new menu when you hold the button, replaces the arc. Slide up or down to pick a cleanup style by name, saved prompts included, and the budgie hops along. Slide inward to pick a language as well. The list scrolls, so it holds any number of styles. Letting go without moving works as before.
+- **The hot bar remembers your picks.** The style, tone and language you pick there are used again the next time you dictate in that app, until you pick something else. **AI cleanup → Hot bar** sets this separately for style, tone and language: for each app, for all apps, or only for one dictation. As spoken still counts for one dictation.
+- **Hot bar** lists only the apps that already remember a pick. The list uses the same look as **Button & insertion → Apps**: app icons and a **Filter** field. Search filters those configured apps. **Add app** still picks an installed app or takes a package name. Tap a listed app to set its style, tone and language.
+- **Hot bar apps by hand.** **AI cleanup → Hot bar** can add an app even when the list is empty. Pick an installed app, or type its package name. A new app starts with the current style, tone and language. Tap the app to change those, or to make it forget. A pick on the hot bar still remembers the app you dictate in. The button hide and show list is unchanged.
+- **App icons** beside the names on the Hot bar app list and on **Button & insertion → Apps**. Each icon is read once when the list opens. A missing app shows its name only.
+- **As spoken** on the hot bar skips AI cleanup for one dictation in every cleanup mode. It replaces the crossed-out sparkle, which only showed when cleanup was Always.
+- A label beside the button shows the style, tone and language you picked until the text is in. It also shows a remembered pick, so you see it before you finish speaking.
+- TalkBack's actions menu on the button offers "Dictate as …" for each cleanup style, the other tones, and "Dictate without translation" where a language is remembered.
+- **Cleanup styles** replace Simple cleanup and its switches: Quick fix, Everyday (the default), Polished, Compact and Dev. **Advanced** shows every setting the style uses. Change one and the style becomes Custom; pick a style again to set everything back.
+- **Compact,** a new cleanup style that cuts the rambling and keeps what matters. **Style and tone → Compact length** sets how short: short, natural sentences, or as few words as possible.
+- **Tone** for cleanup that may polish or rewrite: My tone, Casual, Professional or Formal. Everyday and Dev take a tone too; cleanup then replaces only the words that don't fit it. Quick fix, As spoken and saved prompts have no tone. **Rewrite** is new and restructures the text freely.
+- **Hot bar slide** under **Button & insertion**. It sets how far you slide to move to the next hot bar option: Short (32 dp), Medium (40 dp, the default) or Long (56 dp).
+- **Updates** at the bottom of the main settings. Budgie checks GitHub Releases at most once a day when settings open. A newer release highlights the row, for example "Update available: 1.13.3". A tap opens that release page. Budgie does not download or install the APK. **Include beta releases** is off by default: only the latest stable release is offered. Turn it on to see GitHub pre-releases. A failed check leaves the row quiet.
+
+### Changed
+- **The hot bar opens with Style, Tone and Language,** each showing what it is set to, then As spoken and Settings. Slide to one, then inward to its choices. A pick stays when you slide back, so you can set the others too.
+- **Style and tone are two separate choices.** Style is how much Budgie changes, tone is how the result sounds. The settings screen, now called **Style and tone**, lists both; Tone is no longer in Advanced, and it stays when you change the style.
+- The Professional style is now called **Polished**, since Professional is a tone. If you used it, you now have Polished with the Professional tone, which does the same.
+- With cleanup set to Never, a translation now fixes only errors, as Quick fix does, instead of using the selected style.
+- Your Simple settings carry over. The defaults are now called Everyday, and other switches show as Custom. The Light and Standard levels are now both "Keep my words", since the switches say what cleanup may do.
+- Cleanup settings no longer contradict each other: each one puts a single rule into the prompt, and one that is off tells the model to leave that part alone.
+- Dev follows the same rules as Everyday, plus the technical ones, and can be adjusted. It now also removes filler words and slips, and no longer corrects grammar unless you allow Polish.
+- Built-in cleanup prompts are shorter. Each rule now says its job once, with one example where a pattern is needed. A prompt you saved stays as you wrote it.
+- The hot bar now needs a longer slide to move to the next option. The old 24 dp hop was easy to overshoot.
+- In the style, tone and language lists, a faint outline marks the choice already in use.
+- To remember picks by app, Budgie stores the names of the apps you pick something in, on the phone and in your Android backup. The accessibility notice and PRIVACY.md say so.
+
+### Fixed
+- Cleanup now turns things you list off into a list, also when you said them in one sentence, and numbers steps that have an order. Two of its rules contradicted each other, so it often left them in the sentence. Things only mentioned in passing stay there.
+- Sliding past the end of the hot bar no longer closes it. A pick counts only when you lift your finger. A cancelled touch, for example when the finger leaves the screen, keeps the menu open.
 
 ## 2.0.2-beta.3 – 2026-12-24
 

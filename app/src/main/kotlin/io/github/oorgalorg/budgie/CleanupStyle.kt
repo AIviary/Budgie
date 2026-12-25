@@ -1,14 +1,37 @@
 package io.github.oorgalorg.budgie
 
-/** How far cleanup may go from the speaker's words. [stored] is the value of `simple_rewrite_level`. */
-enum class Wording(val stored: String, val label: String) {
+/** How much cleanup may change the speaker's words. [stored] is the value of `simple_rewrite_level`. */
+enum class Wording(
+    val stored: String,
+    val label: String,
+    val description: String,
+    /** Compact length uses a shorter line. Other choices reuse [description]. */
+    val compactDescription: String = description,
+) {
     /** 1.13's Light and Standard: they differed only in what the switches say now. */
-    KEEP("standard", "Keep my words"),
-    POLISH("polished", "Polish: better grammar and flow"),
-    REWRITE("rewrite", "Rewrite: restructure freely"),
+    KEEP(
+        "standard", "Keep my words",
+        "Changes only what the other settings name. Other words and sentences stay.",
+    ),
+    POLISH(
+        "polished", "Better grammar and flow",
+        "Fixes grammar and smoother sentences. Keeps your words where they work. Leaves nothing out.",
+    ),
+    REWRITE(
+        "rewrite", "Rewrite as written text",
+        "Rebuilds spoken sentences so they read as written. Keeps every fact, name, number, and request. Adds nothing.",
+    ),
     /** The two lengths of [CleanupStyle.COMPACT]. */
-    SHORTEN("shorten", "Shorten: short, natural sentences"),
-    MINIMAL("minimal", "Minimal: as few words as possible");
+    SHORTEN(
+        "shorten", "Short, natural sentences",
+        "Cuts rambling, repeats, and side comments. Keeps full sentences and every request, name, number, and date.",
+        "Cuts rambling. Keeps full sentences, requests, names, numbers, and dates.",
+    ),
+    MINIMAL(
+        "minimal", "As few words as possible",
+        "Cuts to a short note. Fragments are fine. Keeps every request, name, number, and date.",
+        "Cuts to a short note. Fragments are fine. Keeps requests, names, numbers, and dates.",
+    );
 
     companion object {
         /** What "Compact length" offers. */
@@ -35,8 +58,7 @@ enum class Tone(val stored: String, val label: String, val subtitle: String) {
 
 /**
  * Everything that decides the built-in cleanup prompt. A [CleanupStyle] is a preset of these
- * values except the [tone], and settings that match no preset are the user's own ("Custom"),
- * like the graphics settings of a game.
+ * values except the [tone]; a style of the user's own is a [SavedCleanupPrompt] with any others.
  */
 data class CleanupSettings(
     val wording: Wording = Wording.KEEP,
@@ -53,22 +75,22 @@ data class CleanupSettings(
     /** Quick fix changes only errors, so there is nothing a tone could change. */
     val takesTone: Boolean get() = style() != CleanupStyle.QUICK_FIX
 
-    /** The preset with these values, whatever the tone and Compact's length, or null: Custom. */
+    /** The preset with these values, whatever the tone and Compact's length, or null. */
     fun style(): CleanupStyle? {
         val plain = copy(tone = Tone.MINE, wording = if (wording == Wording.MINIMAL) Wording.SHORTEN else wording)
         return CleanupStyle.entries.firstOrNull { it.settings == plain }
     }
 
-    /** One line for a list row, such as "Polish, no filler words, no lists". */
+    /** One line for a list row, such as "Better grammar and flow, no filler words, no lists". */
     fun summary(): String {
-        val parts = mutableListOf(wording.label.substringBefore(':'))
+        val parts = mutableListOf(wording.label)
         parts += if (removeFillers) "no filler words" else "keeps filler words"
         parts += if (formatLists) "lists" else "no lists"
         if (technical) parts += "technical terms"
         return parts.joinToString(", ")
     }
 
-    /** For the pref that remembers Custom while a preset is in use; [parse] reads it back. */
+    /** For a [SavedCleanupPrompt]; [parse] reads it back. */
     fun encode(): String = (listOf(wording.stored, tone.stored) + switches().map { if (it) "1" else "0" }).joinToString(",")
 
     private fun switches() = listOf(
@@ -86,7 +108,7 @@ data class CleanupSettings(
     }
 }
 
-/** The presets, in list order. [id] names them in saved dialogs; it is not stored in prefs. */
+/** The presets, in list order. [id] is what the hot bar remembers for an app. */
 enum class CleanupStyle(val id: String, val title: String, val subtitle: String, val settings: CleanupSettings) {
     QUICK_FIX(
         "quick_fix", "Quick fix", "Only errors: misheard words, typos and punctuation",

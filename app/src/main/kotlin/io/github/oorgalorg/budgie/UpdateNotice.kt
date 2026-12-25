@@ -25,6 +25,7 @@ object UpdateNotice {
         serviceEnabled: Boolean,
         notificationPermissionGranted: Boolean,
         alreadyHandled: Boolean = false,
-    ): Boolean = !alreadyHandled && (setupDone || accessibilityConsent) && !serviceEnabled &&
-        notificationPermissionGranted
+        floatingRequired: Boolean = true,
+    ): Boolean = !alreadyHandled && floatingRequired && (setupDone || accessibilityConsent) &&
+        !serviceEnabled && notificationPermissionGranted
 }

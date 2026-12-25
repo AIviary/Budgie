@@ -10,9 +10,10 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.view.isVisible
 import io.github.oorgalorg.budgie.Prefs.overlayKeyboardOnly
+import io.github.oorgalorg.budgie.Prefs.translationLanguages
 
-/** "Button & insertion": when the button shows, its feedback, and how the text gets into the field. */
-internal class ButtonSettingsActivity : SettingsScreen() {
+/** "Button and hot bar": the service, when the button shows, what the hot bar remembers, and feedback. */
+internal class ButtonSettingsActivity : StatusScreen() {
 
     /** Battery Saver turned on or off from the shade while this screen is open: the Vibrate text follows. */
     private val powerSaveChanges = object : BroadcastReceiver() {
@@ -20,8 +21,10 @@ internal class ButtonSettingsActivity : SettingsScreen() {
     }
 
     override fun buildScreen(savedInstanceState: Bundle?) {
-        setScreen("Button & insertion") {
-            addView(sectionHeader("Button"))
+        setScreen("Button and hot bar") {
+            addView(reportAsButton(valueRow(
+                "Floating button", R.drawable.ic_sym_accessibility_new, { serviceRowSubtitle(service.shown(service.state())) },
+            ) { openDisclosure() }))
             val showOptions = listOf(
                 Pair(Prefs.OVERLAY_KEYBOARD, "Only while typing in a text field"),
                 Pair(Prefs.OVERLAY_ALWAYS, "Always"),
@@ -37,12 +40,51 @@ internal class ButtonSettingsActivity : SettingsScreen() {
                     "over password fields or on the lock screen. While recording, transcribing or offering a " +
                     "retry, it stays visible. If it never shows in an app, choose \"Always\"."
             ))
-            val apps = navRow("Apps", "", AppListActivity::class.java, R.drawable.ic_sym_tune)
-            val appsSummary = apps.subtitle()
-            appsSummary.isVisible = true
-            onRefresh { appsSummary.text = AppFilter.from(prefs()).summary() }
-            addView(apps)
+            addView(reportAsButton(navRow("App by app", AppsActivity::class.java, R.drawable.ic_sym_tune) { AppFilter.from(prefs()).summary() }))
 
+            addView(sectionHeader("Hot bar"))
+            addView(note(
+                "The hot bar opens when you hold the button. Budgie can remember what you pick on it. " +
+                    "Remembered picks apply when you hold the button, and to every dictation if cleanup is set to Always."
+            ))
+            addView(rememberRow("Remember the style I pick", R.drawable.ic_sym_auto_awesome, Prefs.REMEMBER_STYLE))
+            addView(rememberRow("Remember the tone I pick", R.drawable.ic_sym_edit_note, Prefs.REMEMBER_TONE))
+            addView(rememberRow("Remember the language I pick", R.drawable.ic_sym_translate, Prefs.REMEMBER_LANGUAGE))
+            addView(note(
+                "With \"${Remember.EVERYWHERE.label}\", a style or tone you pick also becomes the one on the Cleanup " +
+                    "screen. As spoken always counts for one dictation."
+            ))
+            val language = valueRow("Language in use", R.drawable.ic_sym_language, {
+                "${Translation.languageName(languageEverywhere().orEmpty())}, in every app. Tap to stop translating."
+            }) {
+                prefs().edit { put(Prefs.HOT_BAR_LANGUAGE, null) }
+                refresh()
+            }
+            onRefresh { language.isVisible = languageEverywhere() != null }
+            addView(language)
+            val stepOptions = Perch.STEP_CHOICES.map { dp ->
+                Pair(dp, when (dp) {
+                    32 -> "Short (32 dp)"
+                    56 -> "Long (56 dp)"
+                    else -> "Medium (40 dp)"
+                })
+            }
+            addView(choiceRow(
+                "Slide distance", stepOptions, R.drawable.ic_sym_touch_app,
+                current = { Perch.stepDp(prefs()[Prefs.PERCH_STEP_DP]) },
+                onPick = { dp -> prefs().edit { put(Prefs.PERCH_STEP_DP, dp) } },
+            ))
+            addView(note(
+                "How far you slide to move to the next hot bar option. A longer slide is easier to stop on the name you want."
+            ))
+            addView(reportAsButton(navRow("Styles and tones on it", CleanupPromptsActivity::class.java, R.drawable.ic_sym_auto_awesome) {
+                CleanupPrompts.selectedStyleAndTone(prefs())
+            }))
+            addView(reportAsButton(navRow("Languages on it", TranslationSettingsActivity::class.java, R.drawable.ic_sym_translate) {
+                prefs().translationLanguages().joinToString(", ") { Translation.languageName(it) }.ifEmpty { "None picked" }
+            }))
+
+            addView(sectionHeader("Feedback"))
             val vibrate = switchRow("Vibrate", VIBRATE_NOTE, Prefs.HAPTICS, R.drawable.ic_sym_vibration)
             val vibrateNote = vibrate.subtitle()
             onRefresh {
@@ -58,33 +100,14 @@ internal class ButtonSettingsActivity : SettingsScreen() {
                     "when your thumb covers the button",
                 Prefs.EDGE_GLOW, R.drawable.ic_sym_crop_free,
             ))
-            addView(switchRow(
-                "Keep the screen on while dictating",
-                "The screen doesn't time out while you speak or the text is transcribed",
-                Prefs.KEEP_SCREEN_ON, R.drawable.ic_sym_brightness_high,
-            ))
-            addView(switchRow(
-                "Cancel when the screen turns off",
-                "Discards the recording, so audio from a pocket isn't transcribed",
-                Prefs.CANCEL_ON_SCREEN_OFF, R.drawable.ic_sym_lock,
-            ))
-            val stepOptions = Perch.STEP_CHOICES.map { dp ->
-                Pair(dp, when (dp) {
-                    32 -> "Short (32 dp)"
-                    56 -> "Long (56 dp)"
-                    else -> "Medium (40 dp)"
-                })
-            }
-            addView(choiceRow(
-                "Hot bar slide", stepOptions, R.drawable.ic_sym_touch_app,
-                current = { Perch.stepDp(prefs()[Prefs.PERCH_STEP_DP]) },
-                onPick = { dp -> prefs().edit { put(Prefs.PERCH_STEP_DP, dp) } },
-            ))
-            addView(note(
-                "How far you slide to move to the next hot bar option. A longer slide is easier to stop on the name you want."
-            ))
 
-            addView(sectionHeader("Insertion"))
+            addView(sectionHeader("If the button disappears"))
+            addView(reportAsButton(navRow(
+                "Keep running", "Background and battery settings for ${KeepRunningScreens.current().label}",
+                KeepRunningActivity::class.java, R.drawable.ic_sym_battery_full,
+            )))
+
+            addView(sectionHeader("How the text gets in"))
             addView(note(
                 "On Android 13 and later, Budgie types the text into the focused field the way a keyboard does. " +
                     "Where that isn't possible, it writes the text at the cursor, and pastes it from the clipboard " +
@@ -94,6 +117,15 @@ internal class ButtonSettingsActivity : SettingsScreen() {
             ))
         }
     }
+
+    private fun rememberRow(title: String, icon: Int, pref: StringPref) = choiceRow(
+        title, Remember.entries.map { it to it.label }, icon,
+        current = { Remember.of(prefs()[pref]) }, onPick = { how -> prefs().edit { put(pref, how.stored) } },
+    )
+
+    /** The language every dictation is translated into, or null. */
+    private fun languageEverywhere(): String? =
+        prefs()[Prefs.HOT_BAR_LANGUAGE].takeIf { HotBar.languageMode(prefs()) == Remember.EVERYWHERE }
 
     override fun onResume() {
         // Registered only while the screen is in front.

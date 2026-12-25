@@ -142,6 +142,19 @@ class TypingSignalsTest {
         assertTrue(t.isTyping())
     }
 
+    @Test fun `an unclear lookup is tried again a few times and never hides the button`() {
+        val t = withHooks()
+        t.onStartInput("com.chat", plainText)
+        t.onFieldLookup(t.inputId, present = true)
+        repeat(3) { assertTrue(t.onFieldLookup(t.inputId, present = null)) }
+        repeat(2) { assertFalse(t.onFieldLookup(t.inputId, present = null)) }
+        assertTrue(t.isTyping())
+        t.onFieldLookup(t.inputId, present = true)
+        assertTrue("a clear answer starts the count again", t.onFieldLookup(t.inputId, present = null))
+        repeat(2) { t.onFieldLookup(t.inputId, present = false) }
+        assertFalse("a field that is gone isn't looked for again", t.onFieldLookup(t.inputId, present = null))
+    }
+
     @Test fun `a field that comes back counts with the keyboard, and without it once found`() {
         val t = withHooks()
         t.onStartInput("com.chat", plainText)
@@ -245,5 +258,31 @@ class TypingSignalsTest {
                     expected, shouldShowButton(typingOnly, busy, locked, typing, allowed),
                 )
             }
+    }
+
+    @Test fun `both paths can hide the button while the keyboard is open`() {
+        assertTrue(shouldShowButton(
+            onlyWhileTyping = true, busy = false, locked = false, typing = true, allowedInApp = true,
+            bothPathsOn = true, keyboardOpen = true, keepButtonWithKeyboard = true,
+        ))
+        assertFalse(shouldShowButton(
+            onlyWhileTyping = true, busy = false, locked = false, typing = true, allowedInApp = true,
+            bothPathsOn = true, keyboardOpen = true, keepButtonWithKeyboard = false,
+        ))
+        // A busy dictation still shows the button.
+        assertTrue(shouldShowButton(
+            onlyWhileTyping = true, busy = true, locked = false, typing = true, allowedInApp = true,
+            bothPathsOn = true, keyboardOpen = true, keepButtonWithKeyboard = false,
+        ))
+        // One path on: the setting does not hide the button.
+        assertTrue(shouldShowButton(
+            onlyWhileTyping = true, busy = false, locked = false, typing = true, allowedInApp = true,
+            bothPathsOn = false, keyboardOpen = true, keepButtonWithKeyboard = false,
+        ))
+        // Keyboard voice typing must not pull the button into a hidden app.
+        assertFalse(shouldShowButton(
+            onlyWhileTyping = true, busy = true, locked = false, typing = true, allowedInApp = false,
+            busyKeepsButton = false,
+        ))
     }
 }

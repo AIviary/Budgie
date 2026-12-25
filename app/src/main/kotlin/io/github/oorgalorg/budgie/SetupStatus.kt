@@ -12,16 +12,22 @@ enum class AccessibilityState {
  * What is still missing before a dictation works, in the order the status line names it. Cleanup
  * counts only when it is part of every dictation ([usePostProcessing], "always"): with "hold", a
  * missing cleanup key or provider just leaves held dictations raw.
+ *
+ * [paths] is the setup pick. The floating button is required unless the pick is keyboard only.
+ * Keyboard voice typing is required when the pick includes it. An unset pick acts as the floating
+ * button, so an older install still needs the accessibility service.
  */
 internal fun missingSetup(
     audioGranted: Boolean, accessibility: AccessibilityState, useLocal: Boolean, hasLocalModel: Boolean,
     transcription: CloudTarget, usePostProcessing: Boolean, postProcessing: CloudTarget,
+    keyboardVoiceTypingOn: Boolean = false, paths: InputPaths = InputPaths.FLOATING,
 ): List<String> = buildList {
     if (!audioGranted) add("microphone permission")
     // On but not running isn't missing: setupStatusLine gives it a sentence of its own.
-    if (accessibility == AccessibilityState.OFF) add("accessibility service")
+    if (paths.needsFloating && accessibility == AccessibilityState.OFF) add("accessibility service")
+    if (paths.needsKeyboard && !keyboardVoiceTypingOn) add("keyboard voice typing")
     if (useLocal) {
-        if (!hasLocalModel) add("a local model (download one below)")
+        if (!hasLocalModel) add("a local model (download one under Speech to text)")
     } else {
         transcription.missingSetup?.let(::add)
     }

@@ -1,6 +1,5 @@
 package io.github.oorgalorg.budgie
 
-import android.content.Context
 import android.content.DialogInterface
 import android.content.res.ColorStateList
 import android.os.Bundle
@@ -13,15 +12,15 @@ import android.widget.TextView
 import androidx.core.content.edit
 import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
-import androidx.core.widget.NestedScrollView
 import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.radiobutton.MaterialRadioButton
+import io.github.oorgalorg.budgie.Prefs.cleanupMode
 
 /**
- * "Style and tone": pick a built-in [CleanupStyle], Custom (settings of the user's own, made in
- * [CleanupAdvancedActivity]) or a saved prompt, pick the [Tone], and edit the saved prompts.
+ * "Cleanup": when to clean up and with which service; pick a built-in [CleanupStyle], a style of
+ * the user's own or a saved prompt, open a style in [CleanupStyleActivity], pick the [Tone], and edit the saved prompts.
  */
 class CleanupPromptsActivity : SettingsScreen() {
 
@@ -32,11 +31,14 @@ class CleanupPromptsActivity : SettingsScreen() {
 
     override fun refresh() {
         selectedId = CleanupPrompts.selectedId(prefs())
+        saved = CleanupPrompts.load(prefs()).custom
         super.refresh()
     }
 
-    private val savedPromptSelected: Boolean
-        get() = selectedId != CUSTOM_ID && CleanupStyle.entries.none { it.id == selectedId }
+    /** The saved styles and prompts, read with [selectedId]. */
+    private var saved = emptyList<SavedCleanupPrompt>()
+
+    private val savedPromptSelected: Boolean get() = saved.any { it.id == selectedId && it.settings == null }
 
     override val listPrefs = setOf(Prefs.CUSTOM_CLEANUP_PROMPTS.key, Prefs.SELECTED_CLEANUP_PROMPT.key)
 
@@ -49,10 +51,24 @@ class CleanupPromptsActivity : SettingsScreen() {
 
     private fun showScreen(keepPosition: Boolean = false) {
         shownPrompts = CleanupPrompts.customJson(prefs())
-        setScreen("Style and tone", keepPosition = keepPosition) {
+        setScreen("Cleanup", keepPosition = keepPosition) {
+            addView(choiceRow(
+                "Clean up with AI", Prefs.CLEANUP_CHOICES, R.drawable.ic_sym_auto_awesome,
+                current = { prefs().cleanupMode() }, onPick = { mode -> prefs().edit { put(Prefs.CLEANUP_MODE, mode) } },
+                // An unknown stored mode acts as Hold.
+                unknownLabel = Prefs.CLEANUP_CHOICES.first { it.first == Prefs.CLEANUP_HOLD }.second,
+            ))
+            val modeNote = note("")
+            onRefresh {
+                // Not inlined: a template written straight into setText draws Lint's SetTextI18n warnings.
+                val explained = "A language model fixes punctuation, grammar and recognition errors. ${Prefs.cleanupHint(prefs().cleanupMode())}"
+                modeNote.text = explained
+            }
+            addView(modeNote)
+            addView(sectionHeader("Style: how much changes"))
             addView(note(
                 "Style is how much Budgie changes. Tone is how the result sounds. Both are used for AI cleanup " +
-                    "and for translation. Every style repairs misheard words, missing letters and wrong punctuation."
+                    "and for translation.\nTap a style to see and change what it does. Tap its circle to use it."
             ))
             val byApp = note(
                 "An app where you picked another style or tone on the hot bar keeps that one. What you choose here is " +
@@ -63,33 +79,25 @@ class CleanupPromptsActivity : SettingsScreen() {
                 byApp.isVisible = HotBar.apps(prefs()).values.any { HotBar.describe(prefs(), it.copy(language = null)).isNotEmpty() }
             }
 
-            addView(sectionHeader("Style"))
             for (style in CleanupStyle.entries) {
-                addView(styleRow(style.id, style.title, style.subtitle) { CleanupPrompts.selectStyle(prefs(), style) })
+                addView(styleRow(style.id, style.title, style.subtitle))
             }
-            val custom = styleRow(CUSTOM_ID, CleanupPrompts.CUSTOM_TITLE, "") { CleanupPrompts.selectCustom(prefs()) }
-            val customSummary = custom.subtitle()
-            addView(custom)
+            val (styles, prompts) = CleanupPrompts.load(prefs()).custom.partition { it.settings != null }
+            for (style in styles) addView(styleRow(style.id, style.name, style.settings!!.summary()))
+            addView(reportAsButton(settingsRow(
+                "New style", "Start from one of these and change what you like", icon = R.drawable.ic_sym_tune,
+            ) { newStyle() }))
             // Always there: Compact may be in use only in some apps.
             addView(choiceRow(
-                "Compact length", Wording.COMPACT.map { it to it.label.substringAfter(": ").replaceFirstChar(Char::uppercase) },
+                "Compact length", Wording.COMPACT.map { it to it.label },
                 R.drawable.ic_sym_content_cut,
                 current = { CleanupPrompts.compactLength(prefs()) }, onPick = { CleanupPrompts.setCompactLength(prefs(), it) },
+                descriptions = Wording.COMPACT.map { it.compactDescription },
+                message = "Used when Compact is the style.",
             ))
-            val advanced = navRow(
-                "Advanced", "See and change what the style does", CleanupAdvancedActivity::class.java, R.drawable.ic_sym_tune,
-            )
-            addView(advanced)
-            onRefresh {
-                val own = CleanupPrompts.customSettings(prefs())
-                custom.isVisible = own != null
-                customSummary.text = own?.summary().orEmpty()
-                customSummary.isVisible = own != null
-                // A saved prompt is sent as written: there is nothing to set.
-                advanced.isVisible = !savedPromptSelected
-            }
+            addView(note("Used when Compact is the style."))
 
-            addView(sectionHeader("Tone"))
+            addView(sectionHeader("Tone: how it sounds"))
             val tones = Tone.entries.map { toneRow(it) }
             tones.forEach(::addView)
             val noTone = note("")
@@ -103,20 +111,25 @@ class CleanupPromptsActivity : SettingsScreen() {
             }
 
             addView(sectionHeader("Your prompts"))
-            val store = CleanupPrompts.load(prefs())
-            if (store.custom.isEmpty()) {
+            if (prompts.isEmpty()) {
                 addView(note("No saved prompts yet. Add one to reuse it later."))
             } else {
-                for (prompt in store.custom) addView(customRow(prompt))
+                for (prompt in prompts) addView(customRow(prompt))
             }
             addView(settingsRow("Add prompt", "Name it and write the instructions", icon = R.drawable.ic_sym_edit_note) {
                 editPrompt(null)
             })
-            addView(sectionHeader("Extra instructions"))
+            addView(sectionHeader("For every style"))
             val extra = extraRow()
             addView(extra)
+            addView(sectionHeader("Done by"))
+            addView(providerRow(CloudTask.POST_PROCESSING, "Service"))
+            addView(modelRow(CloudTask.POST_PROCESSING, "Cleanup and translation model"))
+            addView(geminiThinkingRow())
+            addView(navRow("AI services", ApiKeysActivity::class.java, R.drawable.ic_sym_key) { servicesSummary(prefs()) })
+            addView(note("Translation uses the same service and model."))
             addView(navRow(
-                "Export, import and sync", "Move your prompts and words to another phone",
+                "Backup and sync", "Move your styles, prompts and words to another phone",
                 PromptVocabularyActivity::class.java, R.drawable.ic_sym_link,
             ))
         }
@@ -171,10 +184,37 @@ class CleanupPromptsActivity : SettingsScreen() {
             setOnClickListener { onClick() }
         }
 
-    /** A built-in style or Custom: an info button that shows its prompt, and a radio. */
-    private fun styleRow(id: String, title: String, subtitle: String, select: () -> Unit): LinearLayout {
-        val viewText = iconButton(R.drawable.ic_sym_info, "View $title") { showStyle(id) }
-        return selectableRow({ selectedId == id }, title, subtitle, viewText, select = select)
+    /** A style, built in or the user's own: a tap opens it. An info button shows its prompt, and the radio uses it. */
+    private fun styleRow(id: String, title: String, subtitle: String): LinearLayout {
+        val radio = MaterialRadioButton(this).apply {
+            contentDescription = "Use $title"
+            setOnClickListener {
+                CleanupPrompts.selectId(prefs(), id)
+                refresh()
+            }
+        }
+        onRefresh { radio.isChecked = selectedId == id }
+        val trailing = LinearLayout(this).apply {
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            addView(iconButton(R.drawable.ic_sym_info, "View $title") { showStyle(id) })
+            addView(radio)
+        }
+        return reportAsButton(settingsRow(title, subtitle, trailing) { startActivity(CleanupStyleActivity.intent(this, id)) })
+    }
+
+    /** Copies a style, which is then in use, and opens the copy. */
+    private fun newStyle() {
+        val styles = CleanupPrompts.options(prefs()).filter { option -> saved.none { it.id == option.id && it.settings == null } }
+        chooseOne("Start from", styles.map { it.title }, checked = -1) { index ->
+            val from = styles[index].id
+            val preset = CleanupStyle.entries.firstOrNull { it.id == from }
+            val own = saved.firstOrNull { it.id == from }
+            val name = if (preset != null) CleanupPrompts.ownName(preset, saved) else CleanupPrompts.copyName(styles[index].title, saved)
+            val settings = preset?.let { CleanupPrompts.preset(prefs(), it) } ?: own?.settings ?: return@chooseOne
+            val copy = CleanupPrompts.ownStyle(name, settings)
+            CleanupPrompts.upsert(prefs(), copy)
+            startActivity(CleanupStyleActivity.intent(this, copy.id))
+        }
     }
 
     private fun toneRow(tone: Tone): LinearLayout =
@@ -194,7 +234,7 @@ class CleanupPromptsActivity : SettingsScreen() {
     }
 
     /**
-     * A style, prompt or tone row: [buttons] and a radio on the right. The row reports the radio's state to
+     * A prompt or tone row: [buttons] and a radio on the right. The row reports the radio's state to
      * TalkBack itself, so the radio only shows it.
      */
     private fun selectableRow(
@@ -216,15 +256,8 @@ class CleanupPromptsActivity : SettingsScreen() {
         return row
     }
 
-    /** The title and prompt behind a style row; null for Custom once there is none. */
-    private fun titleAndPrompt(id: String): Pair<String, String>? {
-        val style = CleanupStyle.entries.firstOrNull { it.id == id }
-        val settings = style?.let { CleanupPrompts.preset(prefs(), it) } ?: CleanupPrompts.customSettings(prefs()).takeIf { id == CUSTOM_ID } ?: return null
-        return (style?.title ?: CleanupPrompts.CUSTOM_TITLE) to CleanupComposer.compose(settings)
-    }
-
     private fun showStyle(id: String) {
-        val (title, text) = titleAndPrompt(id) ?: return
+        val (_, title, text) = CleanupPrompts.options(prefs()).firstOrNull { it.id == id } ?: return
         val body = promptTextView().apply {
             setPadding(0, 0, 0, 0)
             this.text = text
@@ -263,7 +296,7 @@ class CleanupPromptsActivity : SettingsScreen() {
         }
         val builtIn = CleanupPrompts.settings(prefs())
         val insertStyle = MaterialButton(this)
-        val insertLabel = "Insert the ${builtIn.style()?.title ?: CleanupPrompts.CUSTOM_TITLE} style"
+        val insertLabel = "Insert the ${if (savedPromptSelected) builtIn.style()?.title.orEmpty() else CleanupPrompts.selectedName(prefs())} style"
         insertStyle.text = insertLabel
         insertStyle.setOnClickListener { promptField.input.setText(CleanupComposer.compose(builtIn)) }
         val adding = existing == null
@@ -318,15 +351,7 @@ class CleanupPromptsActivity : SettingsScreen() {
             .create())
     }
 
-    /** A scroll that wraps its content but is at most [cap] pixels tall, and at most what its parent offers. */
-    private class CappedScroll(context: Context, private val cap: Int) : NestedScrollView(context) {
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(cappedHeight(heightMeasureSpec, cap), MeasureSpec.AT_MOST))
-        }
-    }
-
     private companion object {
-        const val CUSTOM_ID = CleanupPrompts.CUSTOM_ID
         const val BUILTIN_MAX_HEIGHT_DP = 360
     }
 }

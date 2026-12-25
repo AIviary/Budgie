@@ -25,6 +25,7 @@ Everything that decides where a dictation's text goes, and puts it there:
 Not in scope:
 - The dictation state machine (`enter`, `finish`, `stopInserting`, sessions) is Budgie's, and PR 9 covers what's left of it.
 - `updateOverlayVisibility` and `requestEvaluate` are Budgie's. They change only where typing detection needs them to.
+- Keyboard voice typing recording and `DictationOwner` wiring (issue 104). Issue 105 adds only the insert.
 
 ## Behaviour
 
@@ -39,7 +40,7 @@ The rules for "a text field is taking input":
    - Budgie's own fields count like any other app's (since 1.13.1; before, they never did), so a cleanup prompt can be dictated. Its API key fields are password fields.
    - An editor that takes no text (input type exactly `TYPE_NULL`, which Android also reports for windows without a field) counts only while a keyboard window is on screen. A terminal app is an example. Any other value takes text, even with no input class: Termux with "enforce char-based input" reports a visible-password variation and a flag but no class, and that is neither "no text" nor a password.
    - Once input ends, the button hides at once, even while the keyboard window is still listed during its slide-out animation.
-   - (1.13.2, issue #78) **A field that disappears.** Android reports the end of input when the window goes inactive, not when the field only leaves its window (`InputMethodManager.finishInputLocked` tells no accessibility service). Telegram and Discord go from a chat to the chat list that way. So while the button shows for a text field with the keyboard closed, the service also asks for content changes, and at most every 300 ms looks on the insert thread for the visible input-focused field of that app. A field seen before and then missed twice in a row is gone, and the button hides. A field no lookup ever found is never missed. An open keyboard, or finding the field again, brings the button back.
+   - (1.13.2, issue #78) **A field that disappears.** Android reports the end of input when the window goes inactive, not when the field only leaves its window (`InputMethodManager.finishInputLocked` tells no accessibility service). Telegram and Discord go from a chat to the chat list that way. So while the button shows for a text field with the keyboard closed, the service also asks for content changes, and at most every 300 ms looks on the insert thread for the visible input-focused field of that app. A field seen before and then missed twice in a row is gone, and the button hides. A field no lookup ever found is never missed. A lookup that can't tell (no app window or another app in front, or an error) is tried again at most 3 times in a row. The log gets each changed result, never the field's text. An open keyboard, or finding the field again, brings the button back.
 2. **Android 11–12.** There are no callbacks. The input-focused field stands in for them.
    - An editable field counts as taking input, with its input type. `TYPE_NULL` is read as plain text here.
    - Without such a field, the open keyboard window decides.
@@ -155,6 +156,21 @@ The results that didn't insert show their own message even when the caller passe
 
 The result is logged as `Insert: <RESULT>`.
 
+### Keyboard voice typing insert (issue 105)
+
+The auxiliary voice input method types into the editor it already has. It uses `InputConnection.commitText`. It does not walk accessibility fields. That walk stays on the floating button path. The accessibility field walk is allowed for this path only when the accessibility service is also on. This part does not use that walk.
+
+The decision, in this order:
+
+1. **The input session started in a password field: `PASSWORD`, not typed and not copied.** A password is a text or number input type with a password variation: password, visible password, web password, or number password. The check uses the input type only. The accessibility service is not required.
+2. **The editor input type now is a password type: `PASSWORD`, not typed and not copied.**
+3. **`commitText` on the live input connection: `COMMITTED`.** The commit is for the field this input method edits.
+4. **No live connection, or `commitText` fails or throws: `FAILED`, copy.** The text goes on the clipboard, marked sensitive, same as a failed floating-button insert. A password case never copies.
+
+Issue 104 calls this insert after a dictation. This part does not record audio.
+
+- **`imeInsert(startedInPassword, currentInputType, hasConnection): FirstStep`** returns `Stop(PASSWORD, copy = false)`, `Stop(FAILED, copy = true)`, or `TryCommit`.
+
 ## Decision for the owner
 
 **D1. A field that already has text, when the keyboard commit isn't available** (Android 11–12, or apps where the commit doesn't apply).
@@ -257,6 +273,7 @@ Android-facing code (the insert thread, node lookups, the clipboard, performing 
   - `inputSnapshot` follows `onStartInput` and `onFinishInput`, and a snapshot taken in a password field keeps saying so after input moves to another field (deep review).
 - **Merged lookups:** a small pure helper (`CoalescedRequest` or similar) runs N requests made while one is pending as one.
 - **`insertMessage`:** every row of the table, with and without `feedback`.
+- **`imeInsert`:** a plain field with a live connection may commit; every password variation (password, visible password, web password, number password) is `PASSWORD` with no copy; a start in a password field stays `PASSWORD` even if the editor is plain now; no connection copies unless the start was a password; Termux char-based input is not a password.
 
 ## Phone checklist
 

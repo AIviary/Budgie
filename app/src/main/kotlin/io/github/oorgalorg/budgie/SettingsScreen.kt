@@ -202,14 +202,99 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
 
     /** A single-choice dialog: a pick calls [picked] with its index, closes and refreshes. */
     protected fun chooseOne(title: String, labels: List<String>, checked: Int, picked: (Int) -> Unit) {
+        chooseOne(title, labels, checked, descriptions = null, message = null, picked)
+    }
+
+    /**
+     * A single-choice dialog: a pick calls [picked] with its index, closes and refreshes.
+     * [descriptions], when given, sit under each label. [message] sits above the list.
+     */
+    protected fun chooseOne(
+        title: String, labels: List<String>, checked: Int,
+        descriptions: List<String>?, message: String?,
+        picked: (Int) -> Unit,
+    ) {
         val choices = MaterialAlertDialogBuilder(this).setTitle(title)
-        choices.setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
-            picked(which)
-            dialog.dismiss()
-            refresh()
+        if (message != null) choices.setMessage(message)
+        if (descriptions == null) {
+            choices.setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
+                picked(which)
+                dialog.dismiss()
+                refresh()
+            }
+        } else {
+            lateinit var dialog: AlertDialog
+            choices.setView(describedChoices(labels, descriptions, checked) { which ->
+                picked(which)
+                dialog.dismiss()
+                refresh()
+            })
+            choices.setNegativeButton(CANCEL) { _, _ -> }
+            dialog = choices.create()
+            showDialog(dialog)
+            insetDescribedDialog(dialog)
+            return
         }
         choices.setNegativeButton(CANCEL) { _, _ -> }
         showDialog(choices.create())
+    }
+
+    /** Radio rows with a label and a description, for a [chooseOne] that needs both. */
+    private fun describedChoices(
+        labels: List<String>, descriptions: List<String>, checked: Int, picked: (Int) -> Unit,
+    ): View {
+        // The custom panel has no side padding. 24 dp plus the row's 8 dp matches the 32 dp notes.
+        val list = vertical(0).apply { updatePadding(left = dp(24)) }
+        labels.forEachIndexed { index, label ->
+            val radio = MaterialRadioButton(this).also {
+                it.isClickable = false
+                it.isFocusable = false
+                it.isChecked = index == checked
+            }
+            val heading = TextView(this).apply {
+                setTextAppearance(MR.style.TextAppearance_Material3_BodyLarge)
+                setTextColor(attrColor(MR.attr.colorOnSurface))
+                text = label
+            }
+            val detail = TextView(this).apply {
+                setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
+                setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
+                updatePadding(top = dp(2))
+                text = descriptions[index]
+            }
+            val texts = vertical(0).apply {
+                addView(heading)
+                addView(detail)
+            }
+            val row = LinearLayout(this).apply {
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                minimumHeight = dp(64)
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                addView(texts, LinearLayout.LayoutParams(0, LP_WRAP, 1f))
+                addView(radio, LinearLayout.LayoutParams(LP_WRAP, LP_WRAP).apply { marginStart = dp(12) })
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { picked(index) }
+            }
+            markCheckable(row, CheckableKind.RADIO, index == checked)
+            list.addView(row)
+        }
+        // Cap the list so Cancel stays on screen in landscape or split screen.
+        return CappedScroll(this, dp(360)).apply {
+            addView(list)
+            layoutParams = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP)
+        }
+    }
+
+    /** Title and note already have 24 dp. Add 8 dp on the left so they match the 32 dp settings notes. */
+    private fun insetDescribedDialog(dialog: AlertDialog) {
+        val extra = dp(8)
+        dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.let {
+            it.updatePadding(left = it.paddingLeft + extra)
+        }
+        dialog.findViewById<TextView>(android.R.id.message)?.let {
+            it.updatePadding(left = it.paddingLeft + extra)
+        }
     }
 
     // --- Page ---
@@ -549,10 +634,14 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     protected fun <T> choiceRow(title: String,
         options: List<Pair<T, String>>, icon: Int? = null, current: () -> T, onPick: (T) -> Unit,
         unknownLabel: String = "",
+        descriptions: List<String>? = null, message: String? = null,
     ): LinearLayout {
         val row = settingsRow(title, "", icon = icon) {
             val now = current()
-            chooseOne(title, options.map { it.second }, options.indexOfFirst { it.first == now }) { index ->
+            chooseOne(
+                title, options.map { it.second }, options.indexOfFirst { it.first == now },
+                descriptions = descriptions, message = message,
+            ) { index ->
                 onPick(options[index].first)
             }
         }
@@ -568,6 +657,22 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     /** [choiceRow] bound to [pref]: reads it for the subtitle and writes a pick. */
     protected fun <T> choiceRow(title: String, options: List<Pair<T, String>>, icon: Int?, pref: Pref<T>): LinearLayout =
         choiceRow(title, options, icon, current = { prefs()[pref] }, onPick = { picked -> prefs().edit { put(pref, picked) } })
+
+    /** A row whose subtitle shows [value], read again on every refresh. */
+    protected fun valueRow(title: String, icon: Int, value: () -> String, onClick: () -> Unit): LinearLayout =
+        settingsRow(title, "", icon = icon, onClick = onClick).also { showValue(it, value) }
+
+    /** [navRow] whose subtitle shows [value], read again on every refresh. */
+    protected fun navRow(title: String, screen: Class<out SettingsScreen>, icon: Int, value: () -> String): LinearLayout =
+        navRow(title, "", screen, icon).also { showValue(it, value) }
+
+    private fun showValue(row: LinearLayout, value: () -> String) {
+        val subtitle = row.subtitle()
+        onRefresh {
+            subtitle.text = value()
+            subtitle.isVisible = subtitle.text.isNotEmpty()
+        }
+    }
 
     /** A row with a trailing chevron that opens [screen]. */
     protected fun navRow(title: String, subtitle: String, screen: Class<out SettingsScreen>, icon: Int? = null): LinearLayout {
@@ -812,7 +917,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         return row
     }
 
-    // --- The model row of the main screen's list and the assistant's model step ---
+    // --- The model row of the Speech to text list and the assistant's model step ---
 
     /**
      * Builds [model]'s row and hands its parts to [rows], which keeps them current and takes their
@@ -1051,6 +1156,13 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
 internal fun cappedHeight(heightSpec: Int, cap: Int): Int {
     val offered = View.MeasureSpec.getSize(heightSpec)
     return if (View.MeasureSpec.getMode(heightSpec) == View.MeasureSpec.UNSPECIFIED) cap else minOf(cap, offered)
+}
+
+/** A scroll that wraps its content but is at most [cap] pixels tall, and at most what its parent offers. */
+internal class CappedScroll(context: Context, private val cap: Int) : NestedScrollView(context) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(cappedHeight(heightMeasureSpec, cap), MeasureSpec.AT_MOST))
+    }
 }
 
 /** Android 16 replaced the boolean checked state with a three-state one; older versions have only the boolean. */
