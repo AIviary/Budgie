@@ -63,4 +63,14 @@ class KeyboardDictationTest {
         assertFalse(keyboardHostTakesOver(Dictation.Inserting(1)))
         assertFalse(keyboardHostTakesOver(Dictation.Retry(RetryPayload.Text("hello"))))
     }
+
+    @Test fun `only the path that started a dictation may control it`() {
+        val recording = Dictation.Recording(1)
+        val retry = Dictation.Retry(RetryPayload.Text("hello"))
+        assertTrue(pathControlsDictation(null, DictationPath.KEYBOARD_VOICE_TYPING, Dictation.Idle))
+        assertTrue(pathControlsDictation(DictationPath.KEYBOARD_VOICE_TYPING, DictationPath.KEYBOARD_VOICE_TYPING, recording))
+        assertFalse(pathControlsDictation(DictationPath.FLOATING_BUTTON, DictationPath.KEYBOARD_VOICE_TYPING, recording))
+        assertFalse(pathControlsDictation(DictationPath.KEYBOARD_VOICE_TYPING, DictationPath.FLOATING_BUTTON, retry))
+        assertTrue(pathControlsDictation(DictationPath.FLOATING_BUTTON, DictationPath.FLOATING_BUTTON, retry))
+    }
 }

@@ -88,7 +88,6 @@ internal class HotBarActivity : SettingsScreen() {
             onRefresh {
                 listed = HotBar.apps(prefs()).keys
                 none.text = when {
-                    !HotBar.remembersByApp(prefs()) -> "Nothing above is set to \"${Remember.BY_APP.label}\", so apps don't matter."
                     listed.isEmpty() -> "None yet. Add an app, or pick something on the hot bar while you type in an app."
                     else -> "Tap an app to set its style, tone and language, or to make it forget."
                 }

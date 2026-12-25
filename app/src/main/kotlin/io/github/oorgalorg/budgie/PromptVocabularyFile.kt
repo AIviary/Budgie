@@ -6,11 +6,12 @@ import org.json.JSONObject
 import java.security.MessageDigest
 import java.util.UUID
 
-/** The two lists that the file holds: the vocabulary's text, the saved prompts and the selected one. */
+/** What the file holds: vocabulary text, saved prompts, the selection, and extra instructions. */
 internal data class PromptVocabularyLists(
     val vocabulary: String,
     val prompts: List<SavedCleanupPrompt>,
     val selected: String,
+    val extraInstructions: String = "",
 )
 
 /** What a file holds. */
@@ -47,7 +48,8 @@ internal object PromptVocabularyFile {
         return "{\n  \"format\": $FORMAT,\n" +
             "  \"vocabulary\": ${JSONObject.quote(lists.vocabulary)},\n" +
             "  \"prompts\": [${if (rows.isEmpty()) "" else "$rows\n  "}],\n" +
-            "  \"selected\": ${JSONObject.quote(lists.selected)}" +
+            "  \"selected\": ${JSONObject.quote(lists.selected)},\n" +
+            "  \"extra_instructions\": ${JSONObject.quote(lists.extraInstructions)}" +
             (if (history.isEmpty()) "" else ",\n  \"history\": [${history.joinToString(", ", transform = JSONObject::quote)}]") + "\n}\n"
     }
 
@@ -90,15 +92,23 @@ internal object PromptVocabularyFile {
         } ?: return PromptVocabularyContent.Unreadable("The prompts in this file are damaged")
         // An id that is neither built in nor in the file means Simple, as in the app.
         val selected = CleanupPrompts.resolve(root.opt("selected") as? String, prompts).selectedId
+        val extra = when (val value = root.opt("extra_instructions")) {
+            null, JSONObject.NULL -> ""
+            is String -> value
+            else -> return PromptVocabularyContent.Unreadable("The extra instructions in this file are damaged")
+        }
         val history = root.optJSONArray("history")?.let { list -> (0 until list.length()).mapNotNull { list.opt(it) as? String } }
-        return PromptVocabularyContent.Lists(PromptVocabularyLists(vocabulary, prompts, selected), history.orEmpty())
+        return PromptVocabularyContent.Lists(PromptVocabularyLists(vocabulary, prompts, selected, extra), history.orEmpty())
     }
 
     /** This phone's lists, or null while its saved prompts can't be read in full: a file would miss some. */
     fun fromPhone(prefs: SharedPreferences): PromptVocabularyLists? {
         if (CleanupPrompts.losesData(CleanupPrompts.customJson(prefs))) return null
         val store = CleanupPrompts.load(prefs)
-        return PromptVocabularyLists(prefs[Prefs.VOCABULARY].orEmpty(), store.custom, store.selectedId)
+        return PromptVocabularyLists(
+            prefs[Prefs.VOCABULARY].orEmpty(), store.custom, store.selectedId,
+            prefs[Prefs.CLEANUP_EXTRA_INSTRUCTIONS].orEmpty(),
+        )
     }
 
     /**
@@ -108,6 +118,7 @@ internal object PromptVocabularyFile {
     fun store(prefs: SharedPreferences, lists: PromptVocabularyLists, syncedHash: String? = null) {
         CleanupPrompts.save(prefs, CleanupPromptStore(lists.selected, lists.prompts)) {
             put(Prefs.VOCABULARY, lists.vocabulary)
+            put(Prefs.CLEANUP_EXTRA_INSTRUCTIONS, lists.extraInstructions.ifEmpty { null })
             if (syncedHash != null) put(Prefs.PROMPT_FILE_SYNCED_HASH, syncedHash)
         }
     }
@@ -129,6 +140,7 @@ internal object PromptVocabularyFile {
             mergeVocabulary(phone.vocabulary, file.vocabulary),
             (phone.prompts + added).distinctBy { it.id },
             phone.selected,
+            phone.extraInstructions.ifBlank { file.extraInstructions },
         )
     }
 
@@ -186,7 +198,9 @@ internal object PromptVocabularyFile {
         val phoneHash = hash(phone)
         if (file == null) {
             // An empty file from a new phone would only compete with the real one.
-            if (syncedHash == null && phone.vocabulary.isBlank() && phone.prompts.isEmpty()) return SyncStep.Wait
+            if (syncedHash == null && phone.vocabulary.isBlank() && phone.prompts.isEmpty() &&
+                phone.extraInstructions.isBlank()
+            ) return SyncStep.Wait
             return SyncStep.WriteFile(listOfNotNull(syncedHash, phoneHash).distinct())
         }
         val fileHash = hash(file.lists)

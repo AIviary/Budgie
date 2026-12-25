@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
 import android.os.Looper
@@ -15,6 +16,7 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.MainThread
@@ -46,6 +48,7 @@ class VoiceInputMethodService : InputMethodService() {
     private var recordButton: MaterialButton? = null
     private var retryButton: MaterialButton? = null
     private var discardButton: MaterialButton? = null
+    private var budgieView: BudgieView? = null
 
     private val host = object : DictationHost {
         override fun showFeedback(text: String, durationMs: Long) {
@@ -55,11 +58,14 @@ class VoiceInputMethodService : InputMethodService() {
             }
         }
 
-        override fun setLevel(level: Float) = Unit
+        // The owner already posts the latest level to the main thread, at most one update at a time.
+        override fun setLevel(level: Float) {
+            budgieView?.takeIf { it.isVisible }?.setLevel(level)
+        }
 
         override fun onOwnerStateChanged() {
             main.post {
-                if (owner?.dictation is Dictation.Recording) lastFeedback = null
+                if (ownsDictation() && owner?.dictation is Dictation.Recording) lastFeedback = null
                 refreshUi()
             }
         }
@@ -98,11 +104,35 @@ class VoiceInputMethodService : InputMethodService() {
     override fun onCreateInputView(): View {
         val themed = ContextThemeWrapper(this, R.style.Theme_PhoneWhisper)
         val pad = dp(16)
+        val icon = ImageView(themed).apply {
+            setImageDrawable(packageManager.getApplicationIcon(applicationInfo))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(ContextCompat.getColor(themed, R.color.budgie_navy))
+            }
+            val inset = dp(6)
+            setPadding(inset, inset, inset, inset)
+            contentDescription = getString(R.string.app_name)
+        }
         val title = TextView(themed).apply {
             setTextAppearance(MR.style.TextAppearance_Material3_TitleMedium)
             setTextColor(themeColor(themed, MR.attr.colorOnSurface))
-            text = getString(R.string.keyboard_voice_typing)
+            text = getString(R.string.app_name)
+            setPadding(pad, 0, 0, 0)
         }
+        val header = LinearLayout(themed).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(icon, LinearLayout.LayoutParams(dp(40), dp(40)))
+            addView(title, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        val bird = BudgieView(themed).apply {
+            inset = dp(8).toFloat()
+            glyphColor = themeColor(themed, MR.attr.colorOnSurface)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            visibility = View.GONE
+        }
+        budgieView = bird
         val status = TextView(themed).apply {
             setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
             setTextColor(themeColor(themed, MR.attr.colorOnSurfaceVariant))
@@ -115,12 +145,13 @@ class VoiceInputMethodService : InputMethodService() {
         recordButton = record
         val retry = MaterialButton(themed).apply {
             text = getString(R.string.voice_screen_retry)
-            setOnClickListener { owner?.retry() }
+            setOnClickListener { retryOwned() }
         }
         retryButton = retry
         val discard = MaterialButton(themed).apply {
             text = getString(R.string.voice_screen_discard)
             setOnClickListener {
+                if (!ownsDictation()) return@setOnClickListener
                 owner?.discardFailed()
                 closeSession()
             }
@@ -135,16 +166,18 @@ class VoiceInputMethodService : InputMethodService() {
         }
         return LinearLayout(themed).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            minimumHeight = dp(280)
             setPadding(pad, pad, pad, pad)
             setBackgroundColor(themeColor(themed, MR.attr.colorSurfaceContainer))
-            addView(title, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(bird, LinearLayout.LayoutParams(dp(72), dp(72)).apply { topMargin = pad })
             addView(status, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(record, buttonParams(pad))
             addView(retry, buttonParams(pad / 2))
             addView(discard, buttonParams(pad / 2))
             addView(close, buttonParams(pad / 2))
-            contentDescription = getString(R.string.keyboard_voice_typing)
+            contentDescription = getString(R.string.app_name)
         }
     }
 
@@ -219,7 +252,9 @@ class VoiceInputMethodService : InputMethodService() {
     private fun tryStart() {
         val live = owner ?: return
         if (!dictationCanStart(live.dictation)) {
-            lastFeedback = getString(R.string.voice_screen_busy)
+            if (!pathControlsDictation(live.dictationPath, DictationPath.KEYBOARD_VOICE_TYPING, live.dictation)) {
+                lastFeedback = getString(R.string.voice_screen_busy)
+            }
             refreshUi()
             return
         }
@@ -235,50 +270,84 @@ class VoiceInputMethodService : InputMethodService() {
             return
         }
         live.startKeyboardRecording()
-        startedDictation = live.dictation !is Dictation.Idle
+        startedDictation = live.dictation !is Dictation.Idle &&
+            live.dictationPath == DictationPath.KEYBOARD_VOICE_TYPING
         refreshUi()
     }
 
     private fun onRecordTap() {
         val live = owner ?: return
+        if (!pathControlsDictation(live.dictationPath, DictationPath.KEYBOARD_VOICE_TYPING, live.dictation)) return
         when (live.dictation) {
             Dictation.Idle -> tryStart()
             is Dictation.Recording -> live.stopAndTranscribe()
-            is Dictation.Retry -> live.retry()
+            is Dictation.Retry -> retryOwned()
             is Dictation.Transcribing, is Dictation.Inserting -> Unit
+        }
+    }
+
+    private fun retryOwned() {
+        val live = owner ?: return
+        if (!ownsDictation() || live.dictation !is Dictation.Retry) return
+        try {
+            DictationRuntime.takeKeyboardHost()
+            live.retry()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Keyboard retry failed", t)
+            lastFeedback = getString(R.string.voice_screen_retry_hint)
+            refreshUi()
         }
     }
 
     private fun refreshUi() {
         val live = owner
         val dictation = live?.dictation ?: Dictation.Idle
-        if (startedDictation && keyboardReturnsAfter(dictation)) {
+        val mine = ownsDictation()
+        if (startedDictation && mine && keyboardReturnsAfter(dictation)) {
             startedDictation = false
             closeSession()
             return
         }
-        val recording = dictation is Dictation.Recording
-        val retry = dictation is Dictation.Retry
-        val busy = dictation is Dictation.Transcribing || dictation is Dictation.Inserting
+        val recording = mine && dictation is Dictation.Recording
+        val retry = mine && dictation is Dictation.Retry
+        val busy = mine && (dictation is Dictation.Transcribing || dictation is Dictation.Inserting)
+        val otherBusy = !mine && dictation !is Dictation.Idle
         statusView?.text = lastFeedback ?: when {
             startedInPassword -> getString(R.string.voice_screen_password)
+            otherBusy -> getString(R.string.voice_screen_busy)
             recording -> getString(R.string.voice_screen_recording)
             busy -> getString(R.string.voice_screen_working)
             retry -> getString(R.string.voice_screen_retry_hint)
             else -> getString(R.string.voice_screen_ready)
         }
-        recordButton?.text = when {
-            recording -> getString(R.string.voice_screen_stop)
-            retry -> getString(R.string.voice_screen_retry)
-            else -> getString(R.string.voice_screen_record)
-        }
-        recordButton?.isEnabled = !busy
+        recordButton?.text = if (recording) getString(R.string.voice_screen_stop) else getString(R.string.voice_screen_record)
+        recordButton?.isEnabled = !busy && !otherBusy && !retry
+        recordButton?.isVisible = !retry
         retryButton?.isVisible = retry
         discardButton?.isVisible = retry
+        renderBudgie(if (mine) dictation else Dictation.Idle)
+    }
+
+    private fun renderBudgie(dictation: Dictation) {
+        val bird = budgieView ?: return
+        val mode = buttonLook(dictation, owner?.cleanupThisDictation == true).budgie
+        if (mode == null) {
+            bird.visibility = View.GONE
+            return
+        }
+        val appearing = !bird.isVisible
+        val changed = bird.mode != mode
+        bird.mode = mode
+        if (appearing) bird.visibility = View.VISIBLE
+        if (appearing || changed) bird.reset()
     }
 
     private fun stopIfBusy() {
         val live = owner ?: return
+        if (!ownsDictation()) {
+            startedDictation = false
+            return
+        }
         when (live.dictation) {
             is Dictation.Recording -> live.abortRecording()
             is Dictation.Transcribing -> live.stopWaiting("Stopped")
@@ -286,6 +355,11 @@ class VoiceInputMethodService : InputMethodService() {
             else -> Unit
         }
         startedDictation = false
+    }
+
+    private fun ownsDictation(): Boolean {
+        val live = owner ?: return false
+        return live.dictationPath == DictationPath.KEYBOARD_VOICE_TYPING
     }
 
     private fun openBudgieSettings() {

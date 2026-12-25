@@ -103,7 +103,7 @@ class HotBarTest {
         prefs.remember(chat, "dev")
         prefs.edit().put(Prefs.REMEMBER_STYLE, "once").apply()
         assertEquals("everyday", HotBar.inUse(prefs, chat).style)
-        assertEquals("", HotBar.describe(prefs, HotBar.apps(prefs).getValue(chat)))
+        assertEquals("Dev", HotBar.describe(prefs, HotBar.apps(prefs).getValue(chat)))
         prefs.edit().put(Prefs.REMEMBER_STYLE, "app").apply()
         assertEquals("dev", HotBar.inUse(prefs, chat).style)
     }

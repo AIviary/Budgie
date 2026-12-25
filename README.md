@@ -69,7 +69,7 @@ Turn **Keyboard voice typing** on or off in Android keyboard settings. Budgie ha
 
 Use the floating button, or turn on keyboard voice typing and use a keyboard microphone key. HeliBoard opens the first voice shortcut. If the keyboard does not use Budgie, turn off other voice input methods, or check whether the keyboard can choose the voice input provider. HeliBoard currently cannot choose. Budgie cannot force the keyboard.
 
-The voice screen records, transcribes, and inserts the text. It uses the saved style, tone, language, and cleanup defaults. It has no hot bar and no extra cleanup control. Hold cleanup and the hot bar are the same choice. If the microphone or the local model is missing, Budgie settings open. After a finished dictation, Budgie returns to the previous keyboard. A failed transcription offers Retry and Discard. It does not retry by itself.
+The voice screen shows the Budgie name and icon. The budgie sings while you speak. The voice screen records, transcribes, and inserts the text. It uses the saved style, tone, language, and cleanup defaults. It has no hot bar and no extra cleanup control. Hold cleanup and the hot bar are the same choice. If the microphone or the local model is missing, Budgie settings open. After a finished dictation, Budgie returns to the previous keyboard. A failed transcription offers Retry and Discard. It does not retry by itself.
 
 When both paths are on, only one dictation can run at a time. The two paths share one loaded model and one idle timer. **Keep the floating button while the keyboard is open** is on by default.
 
@@ -140,7 +140,7 @@ API key notes: [docs/settings.md](docs/settings.md).
 
 **Vocabulary** on the main screen: each row is the spelling you want. You can add several heard spellings for that one word, for example `cloud code` and `clawed code` for `Claude Code`. **Edit as text** pastes a whole list. Vocabulary fixes names and spellings.
 
-**Export, import and sync**, on the Vocabulary and the Style and tone screen, moves your words and saved prompts to another phone in one file, `budgie-prompts-vocabulary.json`. **Import** asks whether to merge or replace. **Keep in sync** is off by default.
+**Export, import and sync**, on the Vocabulary and the Style and tone screen, moves your words, saved prompts, and extra instructions to another phone in one file, `budgie-prompts-vocabulary.json`. **Import** asks whether to merge or replace. **Keep in sync** is off by default.
 
 Audio options, vocabulary, and sync: [docs/using.md](docs/using.md).
 

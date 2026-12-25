@@ -183,12 +183,11 @@ internal object HotBar {
     private fun store(prefs: SharedPreferences, apps: Map<String, AppPicks>) =
         prefs.edit { put(Prefs.HOT_BAR_APPS, format(apps)) }
 
-    /** "Everyday · Casual · Spanish", from what is remembered by app now; empty when none of it is used. */
+    /** "Everyday · Casual · Spanish" from the style, tone and language saved for that app. */
     fun describe(prefs: SharedPreferences, picks: AppPicks): String {
-        val style = picks.style?.takeIf { styleMode(prefs) == Remember.BY_APP }
-            ?.let { id -> CleanupPrompts.options(prefs).firstOrNull { it.id == id }?.title }
-        val tone = picks.tone?.takeIf { toneMode(prefs) == Remember.BY_APP }?.label
-        val language = picks.language?.takeIf { languageMode(prefs) == Remember.BY_APP }
+        val style = picks.style?.let { id -> CleanupPrompts.options(prefs).firstOrNull { it.id == id }?.title }
+        val tone = picks.tone?.label
+        val language = picks.language
             ?.let { if (it.isEmpty()) Perch.title(PerchLanguage.Original) else Translation.languageName(it) }
         return listOfNotNull(style, tone, language).joinToString(" · ")
     }

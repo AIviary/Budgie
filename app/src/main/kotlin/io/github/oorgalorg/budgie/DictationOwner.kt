@@ -223,6 +223,10 @@ internal class DictationOwner(private val context: Context) {
     /** Main thread only: the app this dictation started in, which its picks are remembered for. */
     var appThisDictation: String? = null
 
+    /** The path that started this dictation, kept for its retry. Null while idle. */
+    @Volatile
+    var dictationPath: DictationPath? = null
+
     private val haptics = Haptics(context) { prefs()[Prefs.HAPTICS] }
 
     // --- Local model ---
@@ -496,6 +500,7 @@ internal class DictationOwner(private val context: Context) {
             // A polishing copy is still Transcribing: its network step goes on.
             if (written !is Dictation.Transcribing) clearWatchdog()
             host?.onOwnerStateChanged()
+            if (written is Dictation.Idle) dictationPath = null
             if (written is Dictation.Idle || written is Dictation.Retry) {
                 val waited = releaseAfterDictation
                 releaseAfterDictation = null
@@ -561,7 +566,7 @@ internal class DictationOwner(private val context: Context) {
     @MainThread
     fun startKeyboardRecording() {
         DictationRuntime.takeKeyboardHost()
-        startRecording(cleanup = keyboardCleansUp(prefs().cleanupMode()), held = true)
+        startRecording(cleanup = keyboardCleansUp(prefs().cleanupMode()), held = true, path = DictationPath.KEYBOARD_VOICE_TYPING)
     }
 
     /**
@@ -738,7 +743,7 @@ internal class DictationOwner(private val context: Context) {
      * remembers applies to a dictation that is held or cleaned up; a plain tap stays plain.
      */
     @MainThread
-    fun startRecording(cleanup: Boolean, held: Boolean = false) {
+    fun startRecording(cleanup: Boolean, held: Boolean = false, path: DictationPath = DictationPath.FLOATING_BUTTON) {
         if (!dictationCanStart(dictation)) return
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             showFeedback("Allow the microphone in the Budgie app", 3000)
@@ -791,6 +796,7 @@ internal class DictationOwner(private val context: Context) {
         pickThisDictation = if (cleanup) HotBar.startPick(prefs(), app) else null
         host?.captureTarget()
         val sessionId = advanceSession()
+        dictationPath = path
         enter(Dictation.Recording(sessionId), sessionId)
         haptics.play(if (held && cleanup) Haptic.CLEANUP else Haptic.CLICK)
         if (limitMs != null) {
@@ -1062,10 +1068,7 @@ internal class DictationOwner(private val context: Context) {
     @MainThread
     fun retry() {
         val kept = (dictation as? Dictation.Retry)?.payload
-        if (kept == null) {
-            enter(Dictation.Idle)
-            return
-        }
+        if (kept == null) return
         val sessionId = advanceSession()
         host?.captureTarget()
         // The payload stays on the state: a hold or the watchdog during the retry keeps it.
@@ -1564,7 +1567,10 @@ internal object DictationRuntime {
     fun showKeyboardVoiceHost(host: DictationHost) {
         keyboardHost = host
         // A dictation that already runs keeps the host that started it.
-        if (owner?.dictation?.let(::keyboardHostTakesOver) == true) owner?.attachHost(host)
+        val live = owner
+        if (live != null && (keyboardHostTakesOver(live.dictation) || live.dictationPath == DictationPath.KEYBOARD_VOICE_TYPING)) {
+            live.attachHost(host)
+        }
     }
 
     @MainThread

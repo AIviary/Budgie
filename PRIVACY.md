@@ -44,7 +44,7 @@ I do not operate a relay server for these requests.
 
 ## Prompts and vocabulary file
 
-Export writes your vocabulary, your saved cleanup prompts and which prompt is selected to a file that you choose. The file holds no API keys and no other settings. Budgie does not upload it. If you pick a folder and turn on "Keep in sync", Budgie reads and writes that file in the folder by itself while the floating button is on, or while keyboard voice typing is on. Sync stops only when both are off. An app that copies the folder, such as Syncthing or a cloud storage app, does so under its own terms.
+Export writes your vocabulary, your saved cleanup prompts, which prompt is selected, and extra instructions to a file that you choose. The file holds no API keys and no other settings. Budgie does not upload it. If you pick a folder and turn on "Keep in sync", Budgie reads and writes that file in the folder by itself while the floating button is on, or while keyboard voice typing is on. Sync stops only when both are off. An app that copies the folder, such as Syncthing or a cloud storage app, does so under its own terms.
 
 ## Keyboard voice typing
 

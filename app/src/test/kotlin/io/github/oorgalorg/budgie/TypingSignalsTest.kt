@@ -266,5 +266,10 @@ class TypingSignalsTest {
             onlyWhileTyping = true, busy = false, locked = false, typing = true, allowedInApp = true,
             bothPathsOn = false, keyboardOpen = true, keepButtonWithKeyboard = false,
         ))
+        // Keyboard voice typing must not pull the button into a hidden app.
+        assertFalse(shouldShowButton(
+            onlyWhileTyping = true, busy = true, locked = false, typing = true, allowedInApp = false,
+            busyKeepsButton = false,
+        ))
     }
 }

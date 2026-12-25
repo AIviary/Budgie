@@ -78,8 +78,10 @@ class WhisperAccessibilityService : AccessibilityService() {
         override fun onDiscard() { owner?.discardFailed() }
         override fun onAccessibilityLongClick() = this@WhisperAccessibilityService.onAccessibilityLongClick()
         override fun onSpokenAction(pick: PerchPick): Boolean {
-            if (owner?.dictation is Dictation.Idle) DictationRuntime.takeFloatingHost()
-            return owner?.onSpokenAction(pick) == true
+            val live = owner ?: return false
+            if (!pathControlsDictation(live.dictationPath, DictationPath.FLOATING_BUTTON, live.dictation)) return false
+            if (live.dictation is Dictation.Idle) DictationRuntime.takeFloatingHost()
+            return live.onSpokenAction(pick)
         }
         override fun evaluateVisibility() = requestEvaluate()
     })
@@ -302,7 +304,8 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private fun updateOverlayVisibility(graceOver: Boolean = false, startLookup: Boolean = true) {
         val onlyWhileTyping = prefs().overlayKeyboardOnly()
-        val busy = dictation.overlayBusy || overlay.perchOpen
+        val keyboardOwns = owner?.dictationPath == DictationPath.KEYBOARD_VOICE_TYPING
+        val busy = (!keyboardOwns && dictation.overlayBusy) || overlay.perchOpen
         val typingNow = onlyWhileTyping && !busy && isTyping(startLookup)
         if (followsApp && startLookup) requestFrontApp()
         refreshActions()
@@ -317,6 +320,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         val show = shouldShowButton(
             onlyWhileTyping = onlyWhileTyping, busy = busy, locked = locked, typing = typingNow, allowedInApp = allowed,
             bothPathsOn = bothPathsOn, keyboardOpen = typing.imeVisible, keepButtonWithKeyboard = keepWithKeyboard,
+            busyKeepsButton = !keyboardOwns,
         )
         watchField(show && !busy && onlyWhileTyping && typing.mayVanish() && !typing.imeVisible)
         if (show) {
@@ -426,6 +430,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     @MainThread
     private fun onTap() {
         val live = owner ?: return
+        if (!pathControlsDictation(live.dictationPath, DictationPath.FLOATING_BUTTON, live.dictation)) return
         when (live.dictation) {
             Dictation.Idle -> {
                 DictationRuntime.takeFloatingHost()
@@ -440,6 +445,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     @MainThread
     private fun onHold() {
         val live = owner ?: return
+        if (!pathControlsDictation(live.dictationPath, DictationPath.FLOATING_BUTTON, live.dictation)) return
         when (live.dictation) {
             Dictation.Idle -> {
                 // Recording waits for the finger to lift, after the hot bar pick.
@@ -461,6 +467,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     @MainThread
     private fun onAccessibilityLongClick() {
         val live = owner ?: return
+        if (!pathControlsDictation(live.dictationPath, DictationPath.FLOATING_BUTTON, live.dictation)) return
         if (live.dictation is Dictation.Idle) {
             DictationRuntime.takeFloatingHost()
             live.startHeldRecording()

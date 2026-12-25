@@ -37,7 +37,8 @@ class PromptVocabularyFileTest {
                   "text": "Write as an \"email\".\nShort."
                 }
               ],
-              "selected": "dev"
+              "selected": "dev",
+              "extra_instructions": ""
             }
 
             """.trimIndent(),
@@ -46,7 +47,7 @@ class PromptVocabularyFileTest {
     }
 
     @Test fun `lists survive the round trip`() {
-        for (lists in listOf(base, base.copy(prompts = listOf(notes, mail)), PromptVocabularyLists("", emptyList(), "simple"))) {
+        for (lists in listOf(base, base.copy(prompts = listOf(notes, mail), extraInstructions = "Keep names."), PromptVocabularyLists("", emptyList(), "simple"))) {
             assertEquals(lists, parsed(PromptVocabularyFile.encode(lists)))
         }
     }
@@ -70,21 +71,29 @@ class PromptVocabularyFileTest {
         for (text in listOf("not json", "[]", "{}", """{"format":null}""", "{\"format\":1,")) assertEquals(text, other, reason(text))
         assertEquals("This file needs a newer version of Budgie", reason("""{"format":2}"""))
         assertEquals("The vocabulary in this file is damaged", reason("""{"format":1,"vocabulary":["iPhone"]}"""))
+        assertEquals("The extra instructions in this file are damaged", reason("""{"format":1,"extra_instructions":["x"]}"""))
         val damaged = "The prompts in this file are damaged"
         assertEquals(damaged, reason("""{"format":1,"prompts":{}}"""))
         assertEquals("no text", damaged, reason("""{"format":1,"prompts":[{"id":"a","name":"A"}]}"""))
         assertEquals("one id twice", damaged, reason("""{"format":1,"prompts":[{"id":"a","name":"A","text":"x"},{"id":"a","name":"B","text":"y"}]}"""))
     }
 
-    @Test fun `the file holds nothing but the two lists`() {
+    @Test fun `the file holds the lists and extra instructions, and no keys`() {
         val secrets = CloudProvider.entries.map { it.keyPref to "secret-${it.keyPref}" }
         val prefs = FakePrefs(
             Prefs.VOCABULARY to "iPhone", Prefs.CUSTOM_CLEANUP_PROMPTS to CleanupPrompts.formatCustom(listOf(notes)),
-            Prefs.SELECTED_CLEANUP_PROMPT to notes.id, CUSTOM_BASE_URL_PREF to "https://secret.example/v1", *secrets.toTypedArray(),
+            Prefs.SELECTED_CLEANUP_PROMPT to notes.id, Prefs.CLEANUP_EXTRA_INSTRUCTIONS to "Keep names.",
+            CUSTOM_BASE_URL_PREF to "https://secret.example/v1", *secrets.toTypedArray(),
         )
         val lists = PromptVocabularyFile.fromPhone(prefs)!!
-        assertEquals(PromptVocabularyLists("iPhone", listOf(notes), notes.id), lists)
+        assertEquals(PromptVocabularyLists("iPhone", listOf(notes), notes.id, "Keep names."), lists)
         assertFalse(PromptVocabularyFile.encode(lists).contains("secret"))
+        assertTrue(PromptVocabularyFile.encode(lists).contains("Keep names."))
+    }
+
+    @Test fun `an old file without extra instructions still loads`() {
+        assertEquals("", parsed("""{"format":1}""").extraInstructions)
+        assertEquals("Keep names.", parsed("""{"format":1,"extra_instructions":"Keep names."}""").extraInstructions)
     }
 
     // --- The phone's side ---
@@ -110,6 +119,8 @@ class PromptVocabularyFileTest {
     @Test fun `a merge adds what is new and keeps the phone's selection`() {
         val file = PromptVocabularyLists("iPhone", listOf(notes, mail), mail.id)
         assertEquals(PromptVocabularyLists("Claude = cloud\niPhone", listOf(notes, mail), notes.id), PromptVocabularyFile.merge(base, file))
+        assertEquals("Keep names.", PromptVocabularyFile.merge(base.copy(extraInstructions = "Keep names."), file).extraInstructions)
+        assertEquals("From the file.", PromptVocabularyFile.merge(base, file.copy(extraInstructions = "From the file.")).extraInstructions)
     }
 
     @Test fun `a prompt edited on both sides keeps both texts, once`() {
@@ -161,6 +172,7 @@ class PromptVocabularyFileTest {
     @Test fun `a new phone without lists waits for the file`() {
         val empty = PromptVocabularyLists("", emptyList(), "simple")
         assertEquals(SyncStep.Wait, step(null, empty, null))
+        assertEquals(SyncStep.WriteFile(listOf(hashOf(empty.copy(extraInstructions = "Keep names.")))), step(null, empty.copy(extraInstructions = "Keep names."), null))
         // Emptied on purpose after a sync: that is a change like any other.
         assertEquals(SyncStep.WriteFile(listOf(hashOf(base), hashOf(empty))), step(base, empty, null))
         assertEquals("the empty phone's selection stays", base.copy(selected = "simple"), (step(null, empty, file(base)) as SyncStep.Merge).lists)

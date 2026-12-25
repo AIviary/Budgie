@@ -30,3 +30,7 @@ internal fun idleUnloadAllowed(dictation: Dictation): Boolean = !dictation.holds
 
 /** The voice screen takes insert and feedback only while no dictation is under way. */
 internal fun keyboardHostTakesOver(dictation: Dictation): Boolean = dictation is Dictation.Idle
+
+/** True when this path may start, stop, retry or discard the current dictation. */
+internal fun pathControlsDictation(owner: DictationPath?, path: DictationPath, dictation: Dictation): Boolean =
+    dictation is Dictation.Idle || owner == path
