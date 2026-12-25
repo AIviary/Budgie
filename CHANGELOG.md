@@ -4,6 +4,10 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+## 2.2.0-beta.1 – 2026-12-25
+
+This is a beta of 2.2.0.
+
 ### Added
 - **Your own cleanup styles.** Tap a style under **Cleanup** to see every setting it is made of. An example at the bottom shows what each setting does. It is written into the app, so it needs no key and is not a live AI result.
 - Change a built-in style and Budgie offers to save it as your own, with a name. The built-in style stays as it was. **New style** starts from any style. Make as many as you like. They show on the hot bar and in **App by app**, and they go with every tone.
