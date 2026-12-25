@@ -48,7 +48,7 @@ Export writes your vocabulary, your saved cleanup prompts and which prompt is se
 
 ## Keyboard voice typing
 
-When you turn on Keyboard voice typing in Android keyboard settings, Android can give Budgie the selected text field. This version does not read that field. This version does not record audio from the voice screen. Budgie does not send that field content.
+When you turn on Keyboard voice typing in Android keyboard settings, Android can give Budgie the selected text field. Budgie reads the field input type to refuse a password field. Budgie does not read the field text. This version does not record audio from the voice screen. Budgie does not send that field content. A password field gets no typed text and no clipboard copy. If insert fails, Budgie copies the text to the clipboard and marks it sensitive.
 
 ## Accessibility Service
 
