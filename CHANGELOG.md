@@ -31,6 +31,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - The Hot bar app list shows each app's saved style, tone, and language, also when remember is only for one dictation.
 - Keyboard voice typing no longer shows the floating button in an app that hides the button.
 - **Compact length** and **How much the words may change** now inset the title, the note, and the choice rows on the left, like the rest of the settings screens.
+- The keyboard selector and the voice subtype now show **Budgie**. Settings and setup still name the path Keyboard voice typing.
+- Hiding or finishing the voice screen now stops its recording and dictation. Close, Back, and a keyboard switch already did this.
 
 ## 2.0.2-beta.3 – 2026-12-24
 

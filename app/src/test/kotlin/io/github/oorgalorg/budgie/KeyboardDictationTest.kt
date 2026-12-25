@@ -73,4 +73,13 @@ class KeyboardDictationTest {
         assertFalse(pathControlsDictation(DictationPath.KEYBOARD_VOICE_TYPING, DictationPath.FLOATING_BUTTON, retry))
         assertTrue(pathControlsDictation(DictationPath.FLOATING_BUTTON, DictationPath.FLOATING_BUTTON, retry))
     }
+
+    @Test fun `dismiss stops only a dictation this path started`() {
+        assertEquals(KeyboardDismissStop.NONE, keyboardDismissStop(owns = false, Dictation.Recording(1)))
+        assertEquals(KeyboardDismissStop.NONE, keyboardDismissStop(owns = true, Dictation.Idle))
+        assertEquals(KeyboardDismissStop.ABORT, keyboardDismissStop(owns = true, Dictation.Recording(1)))
+        assertEquals(KeyboardDismissStop.STOP_WAITING, keyboardDismissStop(owns = true, Dictation.Transcribing(1)))
+        assertEquals(KeyboardDismissStop.DISCARD, keyboardDismissStop(owns = true, Dictation.Retry(RetryPayload.Text("hello"))))
+        assertEquals(KeyboardDismissStop.STOP_INSERT, keyboardDismissStop(owns = true, Dictation.Inserting(1)))
+    }
 }

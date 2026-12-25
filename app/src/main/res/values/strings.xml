@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">Budgie</string>
     <string name="accessibility_description">Dictation: records audio, transcribes, and inserts text into focused fields.</string>
-    <string name="keyboard_voice_typing">Keyboard voice typing</string>
     <string name="voice_screen_close">Close</string>
     <string name="voice_screen_record">Record</string>
     <string name="voice_screen_stop">Stop</string>

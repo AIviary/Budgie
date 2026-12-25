@@ -34,3 +34,21 @@ internal fun keyboardHostTakesOver(dictation: Dictation): Boolean = dictation is
 /** True when this path may start, stop, retry or discard the current dictation. */
 internal fun pathControlsDictation(owner: DictationPath?, path: DictationPath, dictation: Dictation): Boolean =
     dictation is Dictation.Idle || owner == path
+
+/** What the voice screen does to its own dictation when it is dismissed, hidden, or finished. */
+internal enum class KeyboardDismissStop { NONE, ABORT, STOP_WAITING, DISCARD, STOP_INSERT }
+
+/**
+ * The voice screen stops only a dictation it started. Hide, finish, Close, Back, and a
+ * keyboard switch all use this rule.
+ */
+internal fun keyboardDismissStop(owns: Boolean, dictation: Dictation): KeyboardDismissStop {
+    if (!owns) return KeyboardDismissStop.NONE
+    return when (dictation) {
+        is Dictation.Recording -> KeyboardDismissStop.ABORT
+        is Dictation.Transcribing -> KeyboardDismissStop.STOP_WAITING
+        is Dictation.Retry -> KeyboardDismissStop.DISCARD
+        is Dictation.Inserting -> KeyboardDismissStop.STOP_INSERT
+        Dictation.Idle -> KeyboardDismissStop.NONE
+    }
+}

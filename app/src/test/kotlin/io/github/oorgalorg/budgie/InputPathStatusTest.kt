@@ -65,6 +65,8 @@ class InputPathStatusTest {
         val xml = File("src/main/res/xml/voice_input_method.xml").readText()
         assertTrue(xml.contains("android:imeSubtypeMode=\"voice\""))
         assertTrue(xml.contains("android:isAuxiliary=\"true\""))
+        assertTrue(xml.contains("android:label=\"@string/app_name\""))
         assertFalse(xml.contains("imeSubtypeMode=\"keyboard\""))
+        assertFalse(xml.contains("Keyboard voice typing"))
     }
 }

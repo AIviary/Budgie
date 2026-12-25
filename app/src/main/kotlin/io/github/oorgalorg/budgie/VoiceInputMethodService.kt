@@ -206,11 +206,20 @@ class VoiceInputMethodService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
-        if (finishingInput) {
-            stopIfBusy()
-            DictationRuntime.hideKeyboardVoiceHost()
-            closeSession()
-        }
+        // Hidden or finished: stop this path's dictation. A later keyboard switch is the same.
+        stopIfBusy()
+        DictationRuntime.hideKeyboardVoiceHost()
+        if (finishingInput) closeSession()
+    }
+
+    override fun onFinishInput() {
+        stopIfBusy()
+        super.onFinishInput()
+    }
+
+    override fun onWindowHidden() {
+        stopIfBusy()
+        super.onWindowHidden()
     }
 
     /**
@@ -348,11 +357,12 @@ class VoiceInputMethodService : InputMethodService() {
             startedDictation = false
             return
         }
-        when (live.dictation) {
-            is Dictation.Recording -> live.abortRecording()
-            is Dictation.Transcribing -> live.stopWaiting("Stopped")
-            is Dictation.Retry -> live.discardFailed()
-            else -> Unit
+        when (keyboardDismissStop(owns = true, live.dictation)) {
+            KeyboardDismissStop.ABORT -> live.abortRecording()
+            KeyboardDismissStop.STOP_WAITING -> live.stopWaiting("Stopped")
+            KeyboardDismissStop.DISCARD -> live.discardFailed()
+            KeyboardDismissStop.STOP_INSERT -> live.stopInserting()
+            KeyboardDismissStop.NONE -> Unit
         }
         startedDictation = false
     }
