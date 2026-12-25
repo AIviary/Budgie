@@ -273,11 +273,11 @@ The rules of `afterTranscript`, in order:
 4. `PostProcessor.process(text, prompt, target, handle, geminiThinkingLevel)`. Its callback (OkHttp's thread, or at once on this thread): session not active → drop; otherwise act on `afterCleanup(text, reply, vocabulary)` or `afterTranslation(text, reply)`.
 
 The replies:
-- **`afterCleanup`**: a non-blank reply → `Insert(vocabulary.apply(reply))` (the model may still respell a term; the list wins). A blank or failed reply → `Insert(text, "AI cleanup failed ($reason). Raw text inserted.")`, `$reason` = `ErrorMessages.cloud(error, statusCode)`. A failed cleanup never costs the text.
+- **`afterCleanup`**: a non-blank reply → `Insert(vocabulary.withoutInventedTerms(text, reply))` (the model may still respell a term; the list wins. A term that the sent text did not hold goes back to the sent words; other cleanup edits stay). A blank or failed reply → `Insert(text, "AI cleanup failed ($reason). Raw text inserted.")`, `$reason` = `ErrorMessages.cloud(error, statusCode)`. A failed cleanup never costs the text.
 - **`afterTranslation`**: a non-blank reply → `Insert(reply)`, unchanged (no vocabulary on a translation). A blank or failed reply (a blank reply without an error included: `$reason` is then `ErrorMessages.cloud(null, null)`) → `KeepText(text, "Translation failed: $reason")`: nothing is inserted, the transcript is kept, and a tap repeats only the translation.
 - **`afterCloudTranscription`**: non-blank `text` → `Transcript(text)`, unchanged, even with an error; no text (null or blank) and no error → `Transcript(null)` (nothing recognized → "No speech detected"); otherwise (an error) → `Failed(ErrorMessages.cloud(error, statusCode))`. (tests prep) A blank text with an error is a failure.
 
-**`currentCleanupPrompt()`**: `CleanupPrompts.selectedText(prefs)`, plus, if the vocabulary has entries, a blank line and `vocabulary.promptHint()`. Used for cleanup and, inside `Translation.prompt`, for translation.
+**`currentCleanupPrompt(transcript)`**: `CleanupPrompts.selectedText(prefs)`, plus, if any vocabulary entry appears in this transcript, a blank line and `vocabulary.promptHint(transcript)`. Used for cleanup and, inside `Translation.prompt`, for translation.
 
 **`vocabulary()`**: `Vocabulary.parse(vocabulary pref)` (cached by the raw text, so this is cheap on every dictation).
 
@@ -403,7 +403,7 @@ Your own words and names. Stored in the `vocabulary` pref, one entry per line: `
 
 **`apply(text)`**: one pass, left to right; each match is replaced by the term its key maps to. The matched folded text, with its whitespace runs collapsed, is exactly one of the keys (the pattern's literals are the keys' words), so the lookup always finds it; were it ever missing, the original text of the match stays. A replacement is never matched again (no chains). No entries → `text` unchanged.
 
-**`promptHint()`**: null without entries; otherwise (changed by [10](10-cleanup-styles.md)) a sentence that names them as often misheard and asks for exactly this spelling + the terms in order, joined by ", ", + ". Never add one that was not said.". Only the parsed entries (so at most 500).
+**`promptHint(transcript)`**: null when no parsed entry has its term or a heard spelling in [transcript]; otherwise the spelling sentence plus those entries in order, each with its heard spellings, joined by "; ", + ". Never add one that was not said.". The exact replacer still uses the full list.
 
 **`format(entries)`**: one line per entry, `Term` or `Term = a, b`, joined with `\n`. `parse(format(x))` gives `x` back for entries the editor accepts.
 
@@ -690,7 +690,7 @@ Each `:`-separated entry is split at its first `/`; a class starting with `.` is
 data class VocabularyEntry(val term: String, val heard: List<String> = emptyList())
 class Vocabulary(val entries: List<VocabularyEntry>) {
     fun apply(text: String): String
-    fun promptHint(): String?
+    fun promptHint(transcript: String): String?
     companion object {
         const val MAX_ENTRIES = 500
         val EMPTY: Vocabulary
@@ -725,7 +725,7 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
 
 **`DictationFlowTest`** (new):
 - `afterTranscript`: null, "" and "  " → `Finish("No speech detected")`; vocabulary applied for `RECOGNIZED`, not for `WHISPER_TRANSLATION` or `KEPT_TEXT`; `translateTo` with AI → `Translate`; without AI → `KeepText` with "Translation needs an AI cleanup provider (API key)"; `WHISPER_TRANSLATION` with `translateTo` set → `Insert`, not `Translate`; cleanup off → `Insert` without feedback; cleanup on, not configured → `Insert` with the not-set-up note; cleanup on and configured → `CleanUp`; translation wins over cleanup;
-- `afterCleanup`: reply text → `Insert(vocabulary applied)`; blank reply and error reply → `Insert(sent, "AI cleanup failed (<ErrorMessages.cloud>). Raw text inserted.")`;
+- `afterCleanup`: reply text → `Insert(vocabulary applied, invented term undone)`; blank reply and error reply → `Insert(sent, "AI cleanup failed (<ErrorMessages.cloud>). Raw text inserted.")`;
 - `afterTranslation`: reply → `Insert(reply)` with the vocabulary **not** applied; blank or error → `KeepText(sent, "Translation failed: …")`;
 - `afterCloudTranscription`: text, blank text without error (→ `Transcript(null)`), error with status (message from `ErrorMessages.cloud`);
 - `route`: the five rows of the table, and every combination of the four flags (16 cases);
@@ -757,7 +757,7 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
 - The test-only helper that wrote a body to bytes (`wavFile`) is used only in this file; keep a private helper of its own.
 
 **`VocabularyTest`** (kept; add):
-- 501 entries: `parse` keeps 500, `acceptedEntries` 501, `promptHint` lists 500;
+- 501 entries: `parse` keeps 500, `acceptedEntries` 501, `promptHint` lists a kept entry only when it appears in the transcript;
 - `editorError` at 500 entries: adding refused, editing allowed; each message in its order (a term with `=` and `,` reports `=`);
 - the first entry wins for a heard spelling claimed twice;
 - a heard spelling split by a line break or several spaces in the text still matches; the replacement is the term;

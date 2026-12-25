@@ -61,7 +61,7 @@ The provider learns the kind of app ("an email"), never its name. PRIVACY.md mus
 
 ## Steps
 
-1. **Misheard words (built).** `PostProcessor.REPAIR_RULE` in Simple at every rewrite level and in Dev, whatever the switches say. It is not added to saved prompts, which are sent as written. `Vocabulary.promptHint` names the terms as likely mishearings, not only as spellings. The filler rule covers "hmm", "huh", "like" and "you know". Light says "make only the corrections described here", which no switch contradicts. `scripts/cleanup_eval/` measures prompts on real models.
+1. **Misheard words (built).** `PostProcessor.REPAIR_RULE` in Simple at every rewrite level and in Dev, whatever the switches say. It is not added to saved prompts, which are sent as written. `Vocabulary.promptHint` names only the entries that appear in this transcript, with their heard spellings. The filler rule covers "hmm", "huh", "like" and "you know". Light says "make only the corrections described here", which no switch contradicts. `scripts/cleanup_eval/` measures prompts on real models.
 2. **The composer (built).** `CleanupComposer`, with 1.13.1's level and switches carried over. **Not done:** the prompts have not been run on a real model, so the result check (too many new words) has no limit yet and is not built. The spoken punctuation rule is sent whenever its switch is on.
 3. **The style list and Advanced (built),** replacing the Simple switches. As spoken is only on the Perch: as a setting it is the same as cleanup "Never".
 4. **The Perch (built), with picks remembered by app (built), and styles that Budgie chooses by app (not built).**
