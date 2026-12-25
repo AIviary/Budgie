@@ -294,7 +294,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private fun updateOverlayVisibility(graceOver: Boolean = false, startLookup: Boolean = true) {
         val onlyWhileTyping = prefs().overlayKeyboardOnly()
-        val busy = dictation.overlayBusy
+        val busy = dictation.overlayBusy || overlay.perchOpen
         val typingNow = onlyWhileTyping && !busy && isTyping(startLookup)
         if (followsApp && startLookup) requestFrontApp()
         refreshActions()
@@ -424,12 +424,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         val live = owner ?: return
         when (live.dictation) {
             Dictation.Idle -> {
-                live.startHeldRecording()
-                val recording = live.dictation as? Dictation.Recording ?: return
-                if (!overlay.showPerch(Perch.menu(prefs(), live.appThisDictation))) return
-                if ("en" in Translation.offered(prefs()) && !prefs().postProcessingTarget().isConfigured) {
-                    live.requestWhisperCheck(recording.sessionId)
-                }
+                // Recording waits for the finger to lift, after the hot bar pick.
+                overlay.showPerch(Perch.menu(prefs(), currentApp()))
             }
             is Dictation.Retry -> live.discardFailed()
             is Dictation.Transcribing -> {
@@ -453,12 +449,24 @@ class WhisperAccessibilityService : AccessibilityService() {
     @MainThread
     private fun onPerchRelease(pick: PerchPick?) {
         val live = owner ?: return
-        if (live.dictation !is Dictation.Recording) return
-        when {
-            pick?.style == PerchStyle.Settings -> openSettings(MainActivity::class.java)
-            pick?.language == PerchLanguage.Add -> openSettings(TranslationSettingsActivity::class.java)
-            pick == null || pick == PerchPick(null) -> if (live.cleanupThisDictation) showFeedback("Recording with AI cleanup", 1500)
-            else -> live.applyPick(pick)
+        if (live.dictation !is Dictation.Idle) return
+        if (!Perch.startsHoldRecording(pick)) {
+            when {
+                pick?.style == PerchStyle.Settings -> openSettings(MainActivity::class.java)
+                pick?.language == PerchLanguage.Add -> openSettings(TranslationSettingsActivity::class.java)
+            }
+            return
+        }
+        val chosen = pick ?: return
+        live.startHeldRecording()
+        val recording = live.dictation as? Dictation.Recording ?: return
+        if ("en" in Translation.offered(prefs()) && !prefs().postProcessingTarget().isConfigured) {
+            live.requestWhisperCheck(recording.sessionId)
+        }
+        if (chosen == PerchPick(null)) {
+            if (live.cleanupThisDictation) showFeedback("Recording with AI cleanup", 1500)
+        } else {
+            live.applyPick(chosen)
         }
     }
 

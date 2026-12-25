@@ -23,7 +23,7 @@ internal sealed interface PerchStyle {
     data class Cleanup(val option: StyleOption) : PerchStyle
     /** This dictation without AI cleanup. */
     data object AsSpoken : PerchStyle
-    /** Drop the recording and open the main screen. */
+    /** Open the main screen. Recording does not start. */
     data object Settings : PerchStyle
 }
 
@@ -31,7 +31,7 @@ internal sealed interface PerchStyle {
 internal sealed interface PerchLanguage {
     data object Original : PerchLanguage
     data class Into(val code: String) : PerchLanguage
-    /** Drop the recording and open the Translation screen. */
+    /** Open the Translation screen. Recording does not start. */
     data object Add : PerchLanguage
 }
 
@@ -54,7 +54,7 @@ internal enum class PerchRow(val title: String, val opens: PerchList?) {
     LANGUAGE("Language", PerchList.LANGUAGES),
     /** This dictation without AI cleanup. */
     AS_SPOKEN("As spoken", null),
-    /** Drop the recording and open the main screen. */
+    /** Open the main screen. Recording does not start. */
     SETTINGS("Settings", null),
 }
 
@@ -128,6 +128,13 @@ internal object Perch {
 
     /** TalkBack's actions menu has no scrolling thumb: more styles than this would bury the languages. */
     const val MAX_ACTIONS = 16
+
+    /**
+     * After a hold, recording starts on a real release unless the pick opens Settings or Add more.
+     * A cancel ([pick] null) starts nothing.
+     */
+    fun startsHoldRecording(pick: PerchPick?): Boolean =
+        pick != null && pick.style != PerchStyle.Settings && pick.language != PerchLanguage.Add
 
     /** The menu for [app] with the settings in [prefs]. */
     fun menu(prefs: SharedPreferences, app: String?): PerchMenu {

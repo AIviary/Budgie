@@ -9,6 +9,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - **Input path status** at the top of main settings. The lines say whether the floating button and keyboard voice typing are on or off. When keyboard voice typing is on, a warning says that Budgie can see the selected text field. Budgie does not read that field. The permission is required.
 
 ### Changed
+- **Hold** opens the hot bar. Recording starts when you lift your finger. The microphone stays off while you slide. A cancelled touch starts nothing.
 - **Hot bar** lists only the apps that already remember a pick. The list uses the same look as **Button & insertion → Apps**: app icons and a **Filter** field. Search filters those configured apps. **Add app** still picks an installed app or takes a package name. Tap a listed app to set its style, tone and language.
 
 ### Fixed

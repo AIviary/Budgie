@@ -127,6 +127,15 @@ internal class PerchTest {
         assertEquals(PerchPick(null), nav.pick())
     }
 
+    @Test fun `a hold starts recording on release unless the pick leaves or the touch cancels`() {
+        assertTrue(Perch.startsHoldRecording(PerchPick(null)))
+        assertTrue(Perch.startsHoldRecording(PerchPick(PerchStyle.AsSpoken)))
+        assertTrue(Perch.startsHoldRecording(PerchPick(null, PerchLanguage.Into("es"))))
+        assertFalse(Perch.startsHoldRecording(null))
+        assertFalse(Perch.startsHoldRecording(PerchPick(PerchStyle.Settings)))
+        assertFalse(Perch.startsHoldRecording(PerchPick(null, PerchLanguage.Add)))
+    }
+
     @Test fun `each step of the thumb is one row, both ways`() {
         val nav = navigator()
         assertTrue(nav.move(0f, 24f))

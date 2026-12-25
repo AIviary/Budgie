@@ -67,6 +67,7 @@ internal class ButtonOverlay(
         fun onTap()
         fun onHold()
         /** The thumb let go of the Perch on [pick]; null for a cancel. */
+        /** The idle hold ended: [pick] from the Perch, [PerchPick] with no change, or null for a cancel. */
         fun onPerchRelease(pick: PerchPick?)
         fun onDiscard()
         fun onAccessibilityLongClick()
@@ -151,6 +152,10 @@ internal class ButtonOverlay(
     /** The open Perch: the thumb's way through its rows. */
     private class OpenPerch(val navigator: PerchNavigator, val safe: Box)
     private var perch: OpenPerch? = null
+    /** True while the Perch window is open. */
+    val perchOpen: Boolean get() = perch != null
+    /** The hold that is open began in Idle: recording waits for the finger to lift. */
+    private var idleHold = false
     /** Which way the resting thumb scrolls the Perch: -1 up, 1 down, 0 not. */
     private var autoScroll = 0
     private var perchY = 0f
@@ -175,7 +180,10 @@ internal class ButtonOverlay(
 
     private val holdFired = Runnable {
         when (gesture.holdElapsed(host.state::class)) {
-            GestureStep.Hold -> host.onHold()
+            GestureStep.Hold -> {
+                idleHold = host.state is Dictation.Idle
+                host.onHold()
+            }
             GestureStep.StaleHold -> stopRing()
             else -> Unit
         }
@@ -272,7 +280,7 @@ internal class ButtonOverlay(
         view.badge.isVisible = code != null
 
         // Only while native work runs; the button always shows then, so the flag takes effect.
-        setKeepScreenOn(ui, state.holdsNative && Prefs.of(service)[Prefs.KEEP_SCREEN_ON])
+        setKeepScreenOn(ui, (state.holdsNative || perch != null) && Prefs.of(service)[Prefs.KEEP_SCREEN_ON])
         updateDiscard(ui)
         updateLabel(ui)
         updateGlow(ui)
@@ -904,6 +912,7 @@ internal class ButtonOverlay(
         pressY = y
         val state = host.state
         gesture.down(x, y, state::class)
+        idleHold = false
         handler.postDelayed(holdFired, HOLD_MS)
         startRing(holdRingColor(state, host.cleanupMode))
     }
@@ -970,6 +979,7 @@ internal class ButtonOverlay(
         pointerId = MotionEvent.INVALID_POINTER_ID
         gesture.abandon()
         handler.removeCallbacks(holdFired)
+        idleHold = false
         runHeldBackPlacement()
         return dragged
     }
@@ -1031,12 +1041,19 @@ internal class ButtonOverlay(
 
     /** At the up event's offset from the down point, or without a choice (null) for a cancel. */
     private fun releasePerch(dx: Float?, dy: Float?) {
-        // Closed already (the recording ended by itself): a late release does nothing.
-        val open = perch ?: return
-        if (dx != null && dy != null && open.navigator.move(if (rightEdge) -dx else dx, dy)) perchMoved(open)
-        val pick = if (dx != null) open.navigator.pick() else null
-        dismissPerch()
-        host.onPerchRelease(pick)
+        val idle = idleHold
+        idleHold = false
+        val open = perch
+        if (open != null) {
+            if (dx != null && dy != null && open.navigator.move(if (rightEdge) -dx else dx, dy)) perchMoved(open)
+            val pick = if (dx != null) open.navigator.pick() else null
+            dismissPerch()
+            host.onPerchRelease(pick)
+            return
+        }
+        // The hold opened no Perch: a real up still starts the hold recording; a cancel starts nothing.
+        if (!idle) return
+        host.onPerchRelease(if (dx != null) PerchPick(null) else null)
     }
 
     // --- The hold ring ---
