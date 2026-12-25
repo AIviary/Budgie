@@ -14,7 +14,7 @@ Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off i
 
 ## Keyboard voice typing
 
-Turn **Keyboard voice typing** on in Android keyboard settings. Budgie has no in-app switch for this path. Main settings have a **Keyboard voice typing** row under the status area. A tap opens those keyboard settings. A keyboard microphone key can open Budgie when Budgie is the first voice shortcut. The voice screen shows. Close it to give the previous keyboard back. This version does not record from that screen.
+Turn **Keyboard voice typing** on in Android keyboard settings. Budgie has no in-app switch for this path. Main settings have a **Keyboard voice typing** row under the status area. A tap opens those keyboard settings. A keyboard microphone key can open Budgie when Budgie is the first voice shortcut. The voice screen shows. Close it to give the previous keyboard back. This version does not record from that screen. The voice input method can type into the field it edits. A password field gets no text and no clipboard copy. A failed insert copies the text.
 
 Main settings show **Floating button is on** or **Floating button is off**. They also show **Keyboard voice typing is on** or **Keyboard voice typing is off**. When keyboard voice typing is on, settings show this warning: when voice typing is on, Budgie can see the selected text field. Budgie does not read that field. The permission is required.
 
@@ -46,7 +46,9 @@ If a server does not answer in time, Budgie stops waiting and offers a retry.
 
 Budgie puts text only into the field and the app where you started. It never writes into a password field. Text you started dictating in a password field is never typed elsewhere or copied.
 
-Insert order:
+Keyboard voice typing types with the input connection of the field it edits. It does not use the floating-button insert steps below. A password input type gets no text and no clipboard copy. If that insert fails, Budgie copies the text.
+
+Insert order for the floating button:
 
 1. On Android 13 and later, type through the field's input connection, like a keyboard.
 2. Else, write at a known cursor, then read the field back.

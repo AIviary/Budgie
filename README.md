@@ -197,7 +197,7 @@ Maker screens change between versions. If a screen does not open, search the pho
 
 ## Accessibility
 
-Budgie does not replace your keyboard. It does not log field contents. The floating button acts after you tap it. Keyboard voice typing can see the selected text field when that path is on. This version does not read that field.
+Budgie does not replace your keyboard. It does not log field contents. The floating button acts after you tap it. Keyboard voice typing can see the selected text field when that path is on. Budgie reads the field input type to refuse a password field. Budgie does not read the field text. This version does not record from the voice screen.
 
 Accessibility reads: [PRIVACY.md](PRIVACY.md).
 

@@ -25,6 +25,7 @@ Everything that decides where a dictation's text goes, and puts it there:
 Not in scope:
 - The dictation state machine (`enter`, `finish`, `stopInserting`, sessions) is Budgie's, and PR 9 covers what's left of it.
 - `updateOverlayVisibility` and `requestEvaluate` are Budgie's. They change only where typing detection needs them to.
+- Keyboard voice typing recording and `DictationOwner` wiring (issue 104). Issue 105 adds only the insert.
 
 ## Behaviour
 
@@ -155,6 +156,21 @@ The results that didn't insert show their own message even when the caller passe
 
 The result is logged as `Insert: <RESULT>`.
 
+### Keyboard voice typing insert (issue 105)
+
+The auxiliary voice input method types into the editor it already has. It uses `InputConnection.commitText`. It does not walk accessibility fields. That walk stays on the floating button path. The accessibility field walk is allowed for this path only when the accessibility service is also on. This part does not use that walk.
+
+The decision, in this order:
+
+1. **The input session started in a password field: `PASSWORD`, not typed and not copied.** A password is a text or number input type with a password variation: password, visible password, web password, or number password. The check uses the input type only. The accessibility service is not required.
+2. **The editor input type now is a password type: `PASSWORD`, not typed and not copied.**
+3. **`commitText` on the live input connection: `COMMITTED`.** The commit is for the field this input method edits.
+4. **No live connection, or `commitText` fails or throws: `FAILED`, copy.** The text goes on the clipboard, marked sensitive, same as a failed floating-button insert. A password case never copies.
+
+Issue 104 calls this insert after a dictation. This part does not record audio.
+
+- **`imeInsert(startedInPassword, currentInputType, hasConnection): FirstStep`** returns `Stop(PASSWORD, copy = false)`, `Stop(FAILED, copy = true)`, or `TryCommit`.
+
 ## Decision for the owner
 
 **D1. A field that already has text, when the keyboard commit isn't available** (Android 11–12, or apps where the commit doesn't apply).
@@ -257,6 +273,7 @@ Android-facing code (the insert thread, node lookups, the clipboard, performing 
   - `inputSnapshot` follows `onStartInput` and `onFinishInput`, and a snapshot taken in a password field keeps saying so after input moves to another field (deep review).
 - **Merged lookups:** a small pure helper (`CoalescedRequest` or similar) runs N requests made while one is pending as one.
 - **`insertMessage`:** every row of the table, with and without `feedback`.
+- **`imeInsert`:** a plain field with a live connection may commit; every password variation (password, visible password, web password, number password) is `PASSWORD` with no copy; a start in a password field stays `PASSWORD` even if the editor is plain now; no connection copies unless the start was a password; Termux char-based input is not a password.
 
 ## Phone checklist
 
