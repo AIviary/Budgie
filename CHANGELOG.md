@@ -36,7 +36,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - The Hot bar app search field says **Search all apps**.
 - The voice screen shows the style and tone chosen for this dictation beside the Budgie icon.
 - Voice-screen Retry after no speech or a failed transcription listens again and stays listening until you stop.
-- The keyboard selector shows the Budgie parrot icon next to the name.
+- The keyboard selector shows the launcher parrot next to the name. The icon has no filled square, so a tinted selector row can show the bird.
 - After a failed voice-screen transcription, the screen offers Retry and Close. Close ends Retry and returns to the previous keyboard.
 
 ## 2.0.2-beta.3 – 2026-12-24

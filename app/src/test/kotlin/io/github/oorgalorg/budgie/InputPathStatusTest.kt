@@ -75,7 +75,9 @@ class InputPathStatusTest {
         assertTrue(service.contains("android:icon=\"@drawable/ic_ime_budgie\""))
         val icon = File("src/main/res/drawable/ic_ime_budgie.xml").readText()
         assertTrue(icon.contains("android:width=\"24dp\""))
-        assertTrue(icon.contains("@color/budgie_yellow"))
-        assertTrue(icon.contains("@color/budgie_cream"))
+        assertTrue(icon.contains("#FFFDC42C"))
+        assertTrue(icon.contains("#FFFDF7E7"))
+        assertTrue(icon.contains("#FF0F1E34"))
+        assertFalse(icon.contains("M0,0h108v108h-108z"))
     }
 }
