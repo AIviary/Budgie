@@ -1,6 +1,6 @@
 # Beta release
 
-This file tells an agent how to publish a Budgie beta.
+This file tells how to publish a Budgie beta. Run `python3 scripts/prepare_release.py` on current `main`.
 A beta is a GitHub pre-release from a tag on `main`.
 `.github/workflows/release.yml` builds that tag.
 The workflow signs the APK with the same key as a stable release.
@@ -24,25 +24,24 @@ Past betas used this path: `v1.4.7-beta.1`, `v1.4.8-beta.1`, and `v1.5.0-beta.1`
 ## 2. Version bump
 
 1. Start from current `main`.
-2. Set `versionName` to `x.y.z-beta.n`. Use the next unused `-beta.n` for that `x.y.z`.
-3. Raise `versionCode` above every published `versionCode`. Android then installs the beta over the official app.
-4. After that beta, raise `versionCode` again for the next beta or for the stable tag.
+2. Run `python3 scripts/prepare_release.py`.
+3. Pick a beta choice. Use the next beta of the next patch line, or the next beta number when the current `versionName` is already a beta.
+4. The script sets `versionName` to that `x.y.z-beta.n`. It raises `versionCode` above every published `versionCode`. Android then installs the beta over the official app.
+5. After that beta, run the script again for the next beta or for the stable tag.
 
 Example: `1.13.1` was published with `versionCode` 44, so `1.13.2-beta.1` uses 45. The later `1.13.2` stable then needs `versionCode` 46 or higher.
 
-Put the bump on `main` before the tag.
-Use a pull request against `main` when that is the usual path.
-Do not target `beta`.
+The script commits the bump, opens a pull request against `main`, and waits for CI. After CI passes it asks for a yes. A yes merges the pull request and tags `main`. Do not target `beta`. Do not merge or tag by hand unless the script cannot.
 
 ## 3. CHANGELOG and Fastlane notes
 
 `release.yml` requires a Fastlane changelog. It reads GitHub release notes from `CHANGELOG.md`.
 
-1. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
+1. Let the script write `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
 2. Use the integer `versionCode`. Do not use `versionName`. Do not pad the number.
-3. Keep that file non-empty. Keep it at most 500 characters.
-4. Put the user-visible notes in `CHANGELOG.md`.
-5. Prefer a section `## <versionName> – <date>`, for example `## 1.14.0-beta.1 – 2026-12-22`.
+3. Keep that file non-empty. Keep it at most 500 characters. The script stops when the text is longer.
+4. Put the user-visible notes in `CHANGELOG.md` before you run the script.
+5. The script writes `## <versionName> – <date>`, for example `## 1.14.0-beta.1 – 2026-12-22`.
 6. If the beta has no section of its own, the workflow uses `## x.y.z` or `## Unreleased`.
 7. A beta without any of those sections still publishes. The workflow logs a warning. Add the notes anyway.
 
@@ -52,12 +51,14 @@ The Fastlane file for the unused `1.13.0-beta.1` bump started with `Beta.` when 
 
 1. The tag name is `v` plus `versionName`.
 2. Example: `versionName` `1.14.0-beta.1` uses tag `v1.14.0-beta.1`.
-3. Create an annotated tag, as [docs/fdroid-release.md](fdroid-release.md) does for a stable release.
+3. After a yes, the script creates an annotated tag and pushes it, as [docs/fdroid-release.md](fdroid-release.md) does for a stable release.
 
 ```bash
 git tag -a v<versionName> -m "Budgie <versionName>"
 git push origin v<versionName>
 ```
+
+Use those commands only when the script cannot push the tag.
 
 ## 5. What `release.yml` checks
 
@@ -93,6 +94,8 @@ A push of a `v*` tag starts the release job. That job:
 
 ## 9. Checklist before tagging
 
+The script checks these items. Use this list when you finish a release by hand.
+
 1. The release commit is on `origin/main`.
 2. `git status --porcelain` prints nothing.
 3. Submodules match the pins. Each `git submodule status` line starts with a space.
@@ -102,7 +105,7 @@ A push of a `v*` tag starts the release job. That job:
 7. `CHANGELOG.md` has the beta section, the `x.y.z` section, or `## Unreleased`.
 8. Tag `v<versionName>` does not exist yet.
 9. `HEAD` is the release commit on `main`.
-10. After `git push origin v<versionName>`, open the GitHub Release.
+10. After the tag push, open the GitHub Release.
 11. Confirm that the release is a pre-release.
 12. Confirm that both files are attached.
 
