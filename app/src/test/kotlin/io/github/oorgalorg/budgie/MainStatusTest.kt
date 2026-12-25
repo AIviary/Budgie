@@ -101,9 +101,9 @@ class MainStatusTest {
 
     @Test
     fun `something missing while starting leaves out the not-running sentence`() {
-        val missing = listOf("a local model (download one below)")
+        val missing = listOf("a local model (download one under Speech to text)")
         val card = statusCard(missing, ServiceShown.STARTING)
-        assertEquals(StatusCard("Setup needed", "Missing: a local model (download one below)", StatusTone.ATTENTION), card)
+        assertEquals(StatusCard("Setup needed", "Missing: a local model (download one under Speech to text)", StatusTone.ATTENTION), card)
         assertEquals(setupStatusLine(missing, AccessibilityState.RUNNING), card.line)
     }
 
@@ -199,13 +199,13 @@ class MainStatusTest {
     @Test
     fun `a missing model, and one that is downloading`() {
         assertEquals(
-            listOf(NextStep(NextStepKind.MODEL, "Download a model", "Pick one under Local models below", NextStepTarget.MODEL_LIST)),
+            listOf(NextStep(NextStepKind.MODEL, "Download a model", "Pick one under Speech to text", NextStepTarget.MODEL_LIST)),
             steps(model = false),
         )
         assertEquals(
             listOf(NextStep(
                 NextStepKind.MODEL, "Wait for the model download",
-                "A download is running: see Local models below", NextStepTarget.MODEL_LIST,
+                "A download is running: see Speech to text", NextStepTarget.MODEL_LIST,
             )),
             steps(model = false, downloading = true),
         )
@@ -275,7 +275,7 @@ class MainStatusTest {
         val kindOf = mapOf(
             "microphone permission" to NextStepKind.MICROPHONE, "accessibility service" to NextStepKind.TURN_ON,
             "keyboard voice typing" to NextStepKind.TURN_ON_KEYBOARD,
-            "a local model (download one below)" to NextStepKind.MODEL,
+            "a local model (download one under Speech to text)" to NextStepKind.MODEL,
         )
         val targets = listOf(keyed, keyless, noProvider, noAddress)
         for (mic in listOf(true, false)) for ((shown, state) in services) for (local in listOf(true, false))
@@ -440,5 +440,24 @@ class MainStatusTest {
         assertEquals("parakeet-110m", modelToSelect("", listOf("whisper-base", "parakeet-110m"), emptySet(), catalog))
         assertEquals("pushed-a", modelToSelect("", listOf("pushed-a"), emptySet(), catalog))
         assertEquals("moonshine", modelToSelect("", listOf("moonshine"), setOf("whisper-base"), catalog))
+    }
+
+    @Test
+    fun `the rows say what is in use`() {
+        assertEquals("Off", cleanupSummary(Prefs.CLEANUP_NEVER, "Everyday"))
+        assertEquals("Always: Everyday", cleanupSummary(Prefs.CLEANUP_ALWAYS, "Everyday"))
+        assertEquals("When you hold the button: Everyday", cleanupSummary("sometimes", "Everyday"))
+        assertEquals("The microphone isn't allowed yet", recordingSummary(false, 10))
+        assertEquals("No time limit", recordingSummary(true, 0))
+        assertEquals("Stops after 10 minutes", recordingSummary(true, 10))
+        assertEquals("Every app works the same", appsSummary(emptySet()))
+        assertEquals("2 apps have settings of their own", appsSummary(setOf("a", "b")))
+        assertEquals("None added", servicesSummary(FakePrefs()))
+        // The custom server's key is optional, its address isn't.
+        assertEquals("None added", servicesSummary(FakePrefs(CloudProvider.CUSTOM.keyPref to "k")))
+        assertEquals(
+            "${CloudProvider.OPENAI.label}, ${CloudProvider.CUSTOM.label}",
+            servicesSummary(FakePrefs(CloudProvider.OPENAI.keyPref to "k", CUSTOM_BASE_URL_PREF to "https://host")),
+        )
     }
 }

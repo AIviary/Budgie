@@ -4,7 +4,7 @@ This file holds cleanup styles, tones, extra instructions, Gemini thinking, and 
 
 ## Styles and tones
 
-**AI cleanup → Style and tone** sets what cleanup does. **Style** is how much Budgie changes:
+**Cleanup** sets what cleanup does. **Style** is how much Budgie changes:
 
 - **Quick fix:** only errors: misheard words, typos and punctuation. Filler words stay.
 - **Everyday** (default): your words, without filler words and slips. Things you list off become a list.
@@ -29,7 +29,7 @@ Without a provider, Budgie still lists the styles. A pick then says that cleanup
 
 You can also save **your own prompts** on this screen. A saved prompt is sent as you wrote it, without the rule for misheard words and without a tone or the Advanced settings. The info button on a style shows its prompt. **Copy to your prompts** there gives you a copy to edit. A copy does not follow later changes to the style.
 
-Transcription and cleanup pick providers separately. The main screen and the Translation screen both pick the cleanup and translation provider and model, including Gemini. A change on one screen changes the other.
+Transcription and cleanup pick providers separately. **Speech to text** has the one for transcription. **Cleanup** has the one for cleanup and translation.
 
 ## Extra instructions
 

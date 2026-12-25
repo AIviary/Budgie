@@ -71,7 +71,7 @@ class VocabularyActivity : SettingsScreen() {
                 editAsText()
             })
             addView(navRow(
-                "Export, import and sync", "Move your words and prompts to another phone",
+                "Backup and sync", "Move your words and prompts to another phone",
                 PromptVocabularyActivity::class.java, R.drawable.ic_sym_link,
             ))
         }

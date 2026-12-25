@@ -9,8 +9,8 @@ import io.github.oorgalorg.budgie.Prefs.translationLanguages
 import kotlin.concurrent.thread
 
 /**
- * The Translation screen: how it works, the cleanup and translation provider and model, and the
- * target languages in the order the Perch offers them (docs/specs/11-perch.md).
+ * The Translation screen: how it works, the service it shares with cleanup, and the target languages
+ * in the order the Perch offers them (docs/specs/11-perch.md).
  */
 class TranslationSettingsActivity :
     SettingsScreen() {
@@ -34,19 +34,20 @@ class TranslationSettingsActivity :
             }
             addView(howItWorks)
 
-            addView(sectionHeader("Provider and model"))
-            addView(providerRow(CloudTask.POST_PROCESSING, "Cleanup and translation provider"))
-            addView(modelRow(CloudTask.POST_PROCESSING, "Cleanup and translation model"))
-            addView(geminiThinkingRow())
-            addView(note("AI cleanup uses the same provider and model. Google Gemini, Claude and the other providers clean up and translate with the model you pick here. Add the API key under More settings, then API keys."))
-
             addView(sectionHeader("Languages"))
-            addView(note("Pick up to 6. Budgie offers them in this order when you hold the button. Your own language (set on the main screen) is left out."))
+            addView(note("Pick up to 6. Budgie offers them in this order when you hold the button. Your own language (set under Speech to text) is left out."))
             Prefs.LANGUAGES.forEach { (code, name) ->
                 // The list's "" entry means detection, which is no target.
                 if (code.isEmpty()) return@forEach
                 addView(toggleRow(name, "", get = { prefs().translationLanguages().contains(code) }) { on -> switchLanguage(code, on) })
             }
+
+            addView(sectionHeader("Translated by"))
+            addView(reportAsButton(navRow("Service and model", CleanupPromptsActivity::class.java, R.drawable.ic_sym_auto_awesome) {
+                val target = prefs().postProcessingTarget()
+                val using = target.provider?.let { "${it.label}, ${target.model}" } ?: "No service picked"
+                "$using. The same as for cleanup, and set there."
+            }))
         }
     }
 

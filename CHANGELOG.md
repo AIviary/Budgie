@@ -4,6 +4,15 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Changed
+- **The settings are regrouped.** The main screen is now one short list in three groups, **Your text**, **Dictating** and **Budgie**, and each row shows what is in use. Your settings carry over, and none is gone.
+- **Speech to text** holds the choice between this phone and the cloud, your language, the models and the transcription service.
+- **Cleanup** holds when to clean up, the style and tone, your prompts, and the service for cleanup and translation.
+- **Button and hot bar** turns the floating button on and holds what the hot bar remembers. **Recording** holds everything about the microphone. **Keyboard voice typing** has a page of its own. Its field-read warning is there now.
+- **App by app** replaces the two separate app lists. One list shows where the button is hidden and the style, tone and language each app has of its own. **Same as everywhere** follows your settings. A new app no longer starts with a copy of today's settings. **Forget** also takes the app off the floating button's list.
+- **Battery and speed** replaces Advanced. **Save battery**, **Balanced** and **Always ready** set everything at once, and each setting stays below them. The values of the presets are not measured on phones yet.
+- New names: Trim silence is **Skip silence**, Clean up audio is **Even out the sound**, API keys is **AI services**, and Export, import and sync is **Backup and sync**.
+
 ## 2.1.1-beta.1 – 2026-12-25
 
 This is a beta of 2.1.1.

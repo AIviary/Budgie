@@ -1,6 +1,9 @@
 package io.github.oorgalorg.budgie
 
+import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.content.edit
 import okhttp3.OkHttpClient
 import org.json.JSONArray
@@ -46,6 +49,20 @@ internal object UpdateCheck {
     fun offer(releases: List<Release>, installed: Installed, includeBeta: Boolean): Release? =
         releases.filter { (includeBeta || !it.prerelease) && isNewer(it, installed) }
             .maxWithOrNull(::compareReleases)
+
+    /** [offer] from the releases the last check stored. */
+    fun currentOffer(prefs: SharedPreferences, installed: Installed): Release? =
+        cachedReleases(prefs)?.let { offer(it, installed, prefs[Prefs.INCLUDE_BETA_RELEASES]) }
+
+    fun installed(context: Context): Installed {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }
+        return Installed(info.longVersionCode.toInt(), info.versionName.orEmpty())
+    }
 
     fun isNewer(release: Release, installed: Installed): Boolean {
         val code = release.versionCode

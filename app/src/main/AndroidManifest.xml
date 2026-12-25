@@ -51,12 +51,15 @@
         <activity android:name=".SetupWizardActivity" android:exported="false" android:launchMode="singleTop" />
         <activity android:name=".ApiKeysActivity" android:exported="false" />
         <activity android:name=".ButtonSettingsActivity" android:exported="false" />
-        <activity android:name=".AppListActivity" android:exported="false" />
-        <activity android:name=".AdvancedSettingsActivity" android:exported="false" />
+        <activity android:name=".SpeechSettingsActivity" android:exported="false" />
+        <activity android:name=".KeyboardSettingsActivity" android:exported="false" />
+        <activity android:name=".RecordingSettingsActivity" android:exported="false" />
+        <activity android:name=".AppsActivity" android:exported="false" />
+        <activity android:name=".BatterySettingsActivity" android:exported="false" />
+        <activity android:name=".HelpActivity" android:exported="false" />
         <activity android:name=".TranslationSettingsActivity" android:exported="false" />
         <activity android:name=".CleanupPromptsActivity" android:exported="false" />
         <activity android:name=".CleanupAdvancedActivity" android:exported="false" />
-        <activity android:name=".HotBarActivity" android:exported="false" />
         <activity android:name=".VocabularyActivity" android:exported="false" />
         <activity android:name=".PromptVocabularyActivity" android:exported="false" />
         <activity android:name=".KeepRunningActivity" android:exported="false" />

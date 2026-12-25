@@ -329,7 +329,7 @@ object Prefs {
     }
 
     /**
-     * The count Advanced labels "(default)": what a seeded install started with (since 1.11), or
+     * The count Battery and speed labels "(default)": what a seeded install started with (since 1.11), or
      * the older fallback, never above [cores].
      */
     fun SharedPreferences.threadChoiceDefault(cores: Int): Int =

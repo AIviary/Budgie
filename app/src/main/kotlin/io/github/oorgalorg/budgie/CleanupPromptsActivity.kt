@@ -18,9 +18,10 @@ import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.radiobutton.MaterialRadioButton
+import io.github.oorgalorg.budgie.Prefs.cleanupMode
 
 /**
- * "Style and tone": pick a built-in [CleanupStyle], Custom (settings of the user's own, made in
+ * "Cleanup": when to clean up and with which service; pick a built-in [CleanupStyle], Custom (settings of the user's own, made in
  * [CleanupAdvancedActivity]) or a saved prompt, pick the [Tone], and edit the saved prompts.
  */
 class CleanupPromptsActivity : SettingsScreen() {
@@ -49,7 +50,21 @@ class CleanupPromptsActivity : SettingsScreen() {
 
     private fun showScreen(keepPosition: Boolean = false) {
         shownPrompts = CleanupPrompts.customJson(prefs())
-        setScreen("Style and tone", keepPosition = keepPosition) {
+        setScreen("Cleanup", keepPosition = keepPosition) {
+            addView(choiceRow(
+                "Clean up with AI", Prefs.CLEANUP_CHOICES, R.drawable.ic_sym_auto_awesome,
+                current = { prefs().cleanupMode() }, onPick = { mode -> prefs().edit { put(Prefs.CLEANUP_MODE, mode) } },
+                // An unknown stored mode acts as Hold.
+                unknownLabel = Prefs.CLEANUP_CHOICES.first { it.first == Prefs.CLEANUP_HOLD }.second,
+            ))
+            val modeNote = note("")
+            onRefresh {
+                // Not inlined: a template written straight into setText draws Lint's SetTextI18n warnings.
+                val explained = "A language model fixes punctuation, grammar and recognition errors. ${Prefs.cleanupHint(prefs().cleanupMode())}"
+                modeNote.text = explained
+            }
+            addView(modeNote)
+            addView(sectionHeader("Style: how much changes"))
             addView(note(
                 "Style is how much Budgie changes. Tone is how the result sounds. Both are used for AI cleanup " +
                     "and for translation. Every style repairs misheard words, missing letters and wrong punctuation."
@@ -63,7 +78,6 @@ class CleanupPromptsActivity : SettingsScreen() {
                 byApp.isVisible = HotBar.apps(prefs()).values.any { HotBar.describe(prefs(), it.copy(language = null)).isNotEmpty() }
             }
 
-            addView(sectionHeader("Style"))
             for (style in CleanupStyle.entries) {
                 addView(styleRow(style.id, style.title, style.subtitle) { CleanupPrompts.selectStyle(prefs(), style) })
             }
@@ -92,7 +106,7 @@ class CleanupPromptsActivity : SettingsScreen() {
                 advanced.isVisible = !savedPromptSelected
             }
 
-            addView(sectionHeader("Tone"))
+            addView(sectionHeader("Tone: how it sounds"))
             val tones = Tone.entries.map { toneRow(it) }
             tones.forEach(::addView)
             val noTone = note("")
@@ -115,11 +129,17 @@ class CleanupPromptsActivity : SettingsScreen() {
             addView(settingsRow("Add prompt", "Name it and write the instructions", icon = R.drawable.ic_sym_edit_note) {
                 editPrompt(null)
             })
-            addView(sectionHeader("Extra instructions"))
+            addView(sectionHeader("For every style"))
             val extra = extraRow()
             addView(extra)
+            addView(sectionHeader("Done by"))
+            addView(providerRow(CloudTask.POST_PROCESSING, "Service"))
+            addView(modelRow(CloudTask.POST_PROCESSING, "Cleanup and translation model"))
+            addView(geminiThinkingRow())
+            addView(navRow("AI services", ApiKeysActivity::class.java, R.drawable.ic_sym_key) { servicesSummary(prefs()) })
+            addView(note("Translation uses the same service and model."))
             addView(navRow(
-                "Export, import and sync", "Move your prompts and words to another phone",
+                "Backup and sync", "Move your prompts and words to another phone",
                 PromptVocabularyActivity::class.java, R.drawable.ic_sym_link,
             ))
         }

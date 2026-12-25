@@ -662,6 +662,22 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     protected fun <T> choiceRow(title: String, options: List<Pair<T, String>>, icon: Int?, pref: Pref<T>): LinearLayout =
         choiceRow(title, options, icon, current = { prefs()[pref] }, onPick = { picked -> prefs().edit { put(pref, picked) } })
 
+    /** A row whose subtitle shows [value], read again on every refresh. */
+    protected fun valueRow(title: String, icon: Int, value: () -> String, onClick: () -> Unit): LinearLayout =
+        settingsRow(title, "", icon = icon, onClick = onClick).also { showValue(it, value) }
+
+    /** [navRow] whose subtitle shows [value], read again on every refresh. */
+    protected fun navRow(title: String, screen: Class<out SettingsScreen>, icon: Int, value: () -> String): LinearLayout =
+        navRow(title, "", screen, icon).also { showValue(it, value) }
+
+    private fun showValue(row: LinearLayout, value: () -> String) {
+        val subtitle = row.subtitle()
+        onRefresh {
+            subtitle.text = value()
+            subtitle.isVisible = subtitle.text.isNotEmpty()
+        }
+    }
+
     /** A row with a trailing chevron that opens [screen]. */
     protected fun navRow(title: String, subtitle: String, screen: Class<out SettingsScreen>, icon: Int? = null): LinearLayout {
         val chevron = ImageView(this).apply {
@@ -905,7 +921,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         return row
     }
 
-    // --- The model row of the main screen's list and the assistant's model step ---
+    // --- The model row of the Speech to text list and the assistant's model step ---
 
     /**
      * Builds [model]'s row and hands its parts to [rows], which keeps them current and takes their

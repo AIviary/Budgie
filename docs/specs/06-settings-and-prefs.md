@@ -1,6 +1,9 @@
 # 06 — Settings screens and prefs
 
 Status: **approved on 2026-12-21. D1 (a): typed keys only. D2 (a): the proposed disclosure text.**
+
+**The settings were regrouped after 2.1.1-beta.1.** Which screen holds which setting, and the parts of the main screen below the next steps, are now as in the settings table of [README.md](../../README.md). The rules here (entry, status, prefs, model rows, setup assistant) still hold; the screen names and the main screen layout are kept for the record.
+
 Plan: [rewrite-plan.md](../rewrite-plan.md), PR 6. Review findings: [legacy-code-review.md](../legacy-code-review.md) §7.1, §7.2 (the preset items), §7.3, §7.4, §7.5, the `AccessibilityDisclosure.open` item of §6.7, and, because they sit in these files, §7.7 and the "request codes" item of §7's Minor.
 
 This description is the only source for the new code. It says what the code must do, not how the old code did it.
