@@ -17,6 +17,11 @@ class UpdateNoticeTest {
         assertFalse(UpdateNotice.shouldNotify(true, true, false, true, alreadyHandled = true))
     }
 
+    @Test fun `keyboard-only setup does not ask to turn the accessibility service back on`() {
+        assertFalse(UpdateNotice.shouldNotify(true, false, false, true, floatingRequired = false))
+        assertTrue(UpdateNotice.shouldNotify(true, false, false, true, floatingRequired = true))
+    }
+
     @Test fun `a fresh install of this version never posts, an older install does`() {
         // What PackageReplacedReceiver reads at the first update after setup, with the service off.
         fun notifies(prefs: FakePrefs) = UpdateNotice.shouldNotify(

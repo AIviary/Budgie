@@ -39,28 +39,48 @@ internal enum class StatusTone { READY, NEUTRAL, ATTENTION }
 
 internal data class StatusCard(val title: String, val line: String, val tone: StatusTone)
 
-/** [missing] is `missingSetup(...)`, with cleanup counted only in Always. */
-internal fun statusCard(missing: List<String>, shown: ServiceShown): StatusCard {
-    val line = setupStatusLine(missing, lineState(shown))
+/** Ready line of the status card, by the setup pick. */
+internal fun readyLine(paths: InputPaths): String = when (paths) {
+    InputPaths.FLOATING -> "Tap the Budgie button in any text field to dictate"
+    InputPaths.KEYBOARD -> "Tap the keyboard microphone key in any text field to dictate"
+    InputPaths.BOTH -> "Use the floating button or the keyboard microphone key to dictate"
+}
+
+/**
+ * [missing] is `missingSetup(...)`, with cleanup counted only in Always.
+ * When the pick does not need the floating button, [shown] is ignored for Starting and Not running.
+ */
+internal fun statusCard(
+    missing: List<String>, shown: ServiceShown, paths: InputPaths = InputPaths.FLOATING,
+): StatusCard {
+    val cardShown = if (paths.needsFloating) shown else ServiceShown.OFF
+    val line = setupStatusLine(missing, lineState(cardShown))
     return when {
         line != null && missing.isNotEmpty() -> StatusCard("Setup needed", line, StatusTone.ATTENTION)
         line != null -> StatusCard("Not running", line, StatusTone.ATTENTION)
-        shown == ServiceShown.STARTING -> StatusCard("Starting", "Budgie is starting. This takes a moment.", StatusTone.NEUTRAL)
-        else -> StatusCard("Ready", "Tap the Budgie button in any text field to dictate", StatusTone.READY)
+        cardShown == ServiceShown.STARTING -> StatusCard("Starting", "Budgie is starting. This takes a moment.", StatusTone.NEUTRAL)
+        else -> StatusCard("Ready", readyLine(paths), StatusTone.READY)
     }
 }
 
 /** The card for what [now] read. */
 internal fun statusCard(now: SetupReading): StatusCard = statusCard(
-    missingSetup(now.micGranted, lineState(now.shown), now.useLocal, now.hasLocalModel, now.transcription, now.cleanupAlways, now.cleanup),
+    missingSetup(
+        now.micGranted, lineState(now.shown), now.useLocal, now.hasLocalModel, now.transcription,
+        now.cleanupAlways, now.cleanup, now.keyboardVoiceTypingOn, now.paths,
+    ),
     now.shown,
+    now.paths,
 )
 
-internal enum class NextStepKind { MICROPHONE, TURN_ON, RESTART, KEEP_RUNNING, MODEL, TRANSCRIPTION, CLEANUP }
+internal enum class NextStepKind {
+    MICROPHONE, TURN_ON, RESTART, KEEP_RUNNING, TURN_ON_KEYBOARD, MODEL, TRANSCRIPTION, CLEANUP,
+}
 
 /** What a next step's tap does. */
 internal enum class NextStepTarget {
-    MIC_ROW, DISCLOSURE, BACKGROUND_SCREEN, MODEL_LIST, TRANSCRIPTION_PROVIDER, CLEANUP_PROVIDER, API_KEYS,
+    MIC_ROW, DISCLOSURE, BACKGROUND_SCREEN, KEYBOARD_SETTINGS, MODEL_LIST, TRANSCRIPTION_PROVIDER,
+    CLEANUP_PROVIDER, API_KEYS,
 }
 
 internal data class NextStep(val kind: NextStepKind, val title: String, val subtitle: String, val target: NextStepTarget)
@@ -71,9 +91,9 @@ internal fun nextSteps(now: SetupReading): List<NextStep> = buildList {
         add(NextStep(NextStepKind.MICROPHONE, "Allow the microphone", micRowSubtitle(false, now.micBlocked), NextStepTarget.MIC_ROW))
     }
     // The service's place in missingSetup's order; STARTING adds nothing.
-    when (now.shown) {
+    if (now.paths.needsFloating) when (now.shown) {
         ServiceShown.OFF -> add(NextStep(
-            NextStepKind.TURN_ON, "Turn on Budgie",
+            NextStepKind.TURN_ON, "Turn on the floating button",
             "In the accessibility settings. Budgie needs it to insert your text.", NextStepTarget.DISCLOSURE,
         ))
         ServiceShown.NOT_RUNNING -> {
@@ -88,6 +108,10 @@ internal fun nextSteps(now: SetupReading): List<NextStep> = buildList {
         }
         ServiceShown.STARTING, ServiceShown.ON -> Unit
     }
+    if (now.paths.needsKeyboard && !now.keyboardVoiceTypingOn) add(NextStep(
+        NextStepKind.TURN_ON_KEYBOARD, "Turn on keyboard voice typing",
+        "In Android keyboard settings. Budgie has no in-app switch.", NextStepTarget.KEYBOARD_SETTINGS,
+    ))
     if (now.useLocal) {
         if (!now.hasLocalModel) add(
             if (now.modelDownloading) NextStep(

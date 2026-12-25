@@ -53,20 +53,25 @@ The setup assistant walks through:
 2. Microphone permission
 3. Offline or online transcription
 4. A local model, or a cloud provider and API key
-5. Accessibility service, after an explanation and your agreement
-6. A last page that lists anything still to do
+5. Floating button, keyboard voice typing, or both
+6. Each chosen path. The floating button needs the accessibility service. Read the explanation and agree first. Keyboard voice typing opens Android keyboard settings. A keyboard-only first run skips the accessibility explanation.
+7. A last page that lists anything still to do
 
 Two optional pages open from the last page: **AI cleanup** (hold, always, or never, and its provider and key) and **Keep running** (the battery settings of your phone maker).
 
 Skip the assistant if you prefer. Run it again under **More settings → Setup assistant**.
 
-The status area at the top of the settings shows whether the floating button and keyboard voice typing are on or off. When keyboard voice typing is on, a warning says that Budgie can see the selected text field. Budgie does not read that field. The permission is required. Under that area, **Keyboard voice typing** opens Android keyboard settings. The status card below that says whether Budgie is ready. While something is missing, **Next steps** below it lists each item; tap one to fix it. When the card says **Ready**, open an app, tap a text field, and tap the button.
+The status area at the top of the settings shows whether the floating button and keyboard voice typing are on or off. When keyboard voice typing is on, a warning says that Budgie can see the selected text field. Budgie does not read that field. The permission is required. The status card below that says whether Budgie is ready. A path is ready when the accessibility service is on, or keyboard voice typing is on, and the rest of setup is in place. Setup does not list the accessibility service as missing when keyboard voice typing is on and the floating button is not required. While something is missing, **Next steps** below it lists each item; tap one to fix it. Next-step titles are **Turn on the floating button** and **Turn on keyboard voice typing**. When the card says **Ready**, open an app, tap a text field, and use the path you set up.
 
-Turn **Keyboard voice typing** on or off in Android keyboard settings. Budgie has no in-app switch for that path. Tap **Keyboard voice typing** under the status area to open those settings.
+Turn **Keyboard voice typing** on or off in Android keyboard settings. Budgie has no in-app switch for that path. Tap **Keyboard voice typing** under **Voice screen** to open those settings.
 
 ## Dictate
 
-Use the floating button, or turn on keyboard voice typing and use a keyboard microphone key. This version opens a voice screen from that key. Close the screen to give the previous keyboard back. Keyboard voice typing does not record in this version.
+Use the floating button, or turn on keyboard voice typing and use a keyboard microphone key. HeliBoard opens the first voice shortcut. If the keyboard does not use Budgie, turn off other voice input methods, or check whether the keyboard can choose the voice input provider. HeliBoard currently cannot choose. Budgie cannot force the keyboard.
+
+The voice screen shows the Budgie name and icon. The style and tone chosen for this dictation sit beside the icon. The budgie sings while you speak. The voice screen records, transcribes, and inserts the text. It uses the saved style, tone, language, and cleanup defaults. It has no hot bar and no extra cleanup control. Hold cleanup and the hot bar are the same choice. If the microphone or the local model is missing, Budgie settings open. After a finished dictation, Budgie returns to the previous keyboard. A failed transcription offers Retry and Close. Retry of a kept recording listens again. Retry of kept text sends that text again. It does not retry by itself.
+
+When both paths are on, only one dictation can run at a time. The two paths share one loaded model and one idle timer. **Keep the floating button while the keyboard is open** is on by default.
 
 | Action | Result |
 |---|---|
@@ -78,7 +83,7 @@ Use the floating button, or turn on keyboard voice typing and use a keyboard mic
 | Orange button | Transcription failed. Tap to retry. Tap **✕** to discard. |
 | Hold while it transcribes | Stop waiting. The recording or transcript stays for a retry. |
 
-The button shows while a text field has focus. It stays hidden over password fields and on the lock screen. **Button & insertion → Apps** hides it in the apps you pick, or shows it only in them. Drag it to either edge.
+The button shows while a text field has focus. It stays hidden over password fields and on the lock screen. **Button & insertion → Apps** hides only the floating button. It does not turn off keyboard voice typing. Drag the button to either edge.
 
 TalkBack names the button action in each state. More dictate notes: [docs/using.md](docs/using.md).
 
@@ -135,7 +140,7 @@ API key notes: [docs/settings.md](docs/settings.md).
 
 **Vocabulary** on the main screen: each row is the spelling you want. You can add several heard spellings for that one word, for example `cloud code` and `clawed code` for `Claude Code`. **Edit as text** pastes a whole list. Vocabulary fixes names and spellings.
 
-**Export, import and sync**, on the Vocabulary and the Style and tone screen, moves your words and saved prompts to another phone in one file, `budgie-prompts-vocabulary.json`. **Import** asks whether to merge or replace. **Keep in sync** is off by default.
+**Export, import and sync**, on the Vocabulary and the Style and tone screen, moves your words, saved prompts, extra instructions, and cleanup style to another phone in one file, `budgie-prompts-vocabulary.json`. **Import** asks whether to merge or replace. **Keep in sync** is off by default.
 
 Audio options, vocabulary, and sync: [docs/using.md](docs/using.md).
 
@@ -157,15 +162,15 @@ Cleanup and translation details: [docs/cleanup.md](docs/cleanup.md).
 
 ## Settings
 
-The main screen holds status, setup, transcription (including vocabulary), and AI cleanup (including style and tone). Other pages:
+The main screen holds status, setup, **Shared**, Transcription, AI cleanup, **Accessibility**, and **Voice screen**. Shared holds the microphone. Accessibility holds the floating button settings. Voice screen holds keyboard voice typing. Other pages:
 
 | Page | Contents |
 |---|---|
 | **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
 | **Style and tone** | The style: *Quick fix*, *Everyday*, *Polished*, *Compact* and its length, *Dev*, your *Custom* settings, or a prompt you saved. The tone: *My tone*, *Casual*, *Professional* or *Formal*. **Advanced** shows and changes what the style does. Extra instructions are added to any of them. |
-| **Hot bar** | Whether the style, tone and language you pick by holding the button are remembered for each app, for all apps, or only for one dictation. The list shows only apps that remember a pick, with icons and a filter |
+| **Hot bar** | Whether the style, tone and language you pick by holding the button are remembered for each app, for all apps, or only for one dictation. When a field is only for one dictation, a dictation still starts with that app's saved value. The list shows only apps that remember a pick, with icons and a **Search all apps** field. Search finds every installed app |
 | **API keys** | Provider keys and custom server address (https only) |
-| **Button & insertion** | When the button shows, and in which apps, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off, hot bar slide distance |
+| **Button & insertion** | When the floating button shows, and in which apps, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off, hot bar slide distance, keep the button while the keyboard is open (on by default) |
 | **Advanced** | CPU threads, CPU cores, idle unload (default 5 min), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |
 | **Keep running** | Maker battery settings |
 | **About** | Installed version. Builds from GitHub Actions also show the commit. Opens this repository. |
@@ -196,7 +201,7 @@ Maker screens change between versions. If a screen does not open, search the pho
 
 ## Accessibility
 
-Budgie does not replace your keyboard. It does not log field contents. The floating button acts after you tap it. Keyboard voice typing can see the selected text field when that path is on. Budgie reads the field input type to refuse a password field. Budgie does not read the field text. This version does not record from the voice screen.
+Budgie does not replace your keyboard. It does not log field contents. The floating button acts after you tap it. Keyboard voice typing can see the selected text field only while the voice input method is on. Budgie reads the field input type to refuse a password field. Budgie does not read the field text.
 
 Accessibility reads: [PRIVACY.md](PRIVACY.md).
 

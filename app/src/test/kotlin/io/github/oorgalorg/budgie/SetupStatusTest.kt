@@ -14,7 +14,8 @@ internal class SetupStatusTest {
     private fun missing(
         audio: Boolean = true, service: AccessibilityState = AccessibilityState.RUNNING, local: Boolean = false,
         model: Boolean = false, transcription: CloudTarget = keyed, cleanup: Boolean = false, cleanupTarget: CloudTarget = keyed,
-    ) = missingSetup(audio, service, local, model, transcription, cleanup, cleanupTarget)
+        keyboard: Boolean = false, paths: InputPaths = InputPaths.FLOATING,
+    ) = missingSetup(audio, service, local, model, transcription, cleanup, cleanupTarget, keyboard, paths)
 
     @Test fun `nothing is missing when every step is done`() {
         assertEquals(emptyList<String>(), missing())
@@ -82,5 +83,40 @@ internal class SetupStatusTest {
 
     @Test fun `the accessibility states`() {
         assertEquals(listOf("OFF", "ENABLED_NOT_RUNNING", "RUNNING"), AccessibilityState.entries.map { it.name })
+    }
+
+    @Test fun `floating button only still lists the accessibility service`() {
+        assertEquals(
+            listOf("accessibility service"),
+            missing(service = AccessibilityState.OFF, keyboard = true, paths = InputPaths.FLOATING),
+        )
+        assertEquals(emptyList<String>(), missing(service = AccessibilityState.RUNNING, paths = InputPaths.FLOATING))
+    }
+
+    @Test fun `keyboard voice typing on does not list the accessibility service when the floating button is not required`() {
+        assertEquals(
+            emptyList<String>(),
+            missing(service = AccessibilityState.OFF, keyboard = true, paths = InputPaths.KEYBOARD),
+        )
+        assertEquals(
+            listOf("keyboard voice typing"),
+            missing(service = AccessibilityState.OFF, keyboard = false, paths = InputPaths.KEYBOARD),
+        )
+    }
+
+    @Test fun `both paths list each path that is off`() {
+        assertEquals(
+            listOf("accessibility service", "keyboard voice typing"),
+            missing(service = AccessibilityState.OFF, keyboard = false, paths = InputPaths.BOTH),
+        )
+        assertEquals(
+            listOf("accessibility service"),
+            missing(service = AccessibilityState.OFF, keyboard = true, paths = InputPaths.BOTH),
+        )
+        assertEquals(
+            listOf("keyboard voice typing"),
+            missing(service = AccessibilityState.RUNNING, keyboard = false, paths = InputPaths.BOTH),
+        )
+        assertEquals(emptyList<String>(), missing(service = AccessibilityState.RUNNING, keyboard = true, paths = InputPaths.BOTH))
     }
 }

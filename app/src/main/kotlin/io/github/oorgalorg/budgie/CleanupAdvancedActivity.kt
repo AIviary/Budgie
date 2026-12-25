@@ -25,10 +25,11 @@ class CleanupAdvancedActivity : SettingsScreen() {
                     "pick a style again to go back. Misheard words and missing letters are always repaired."
             ))
 
-            addView(sectionHeader("Wording"))
+            addView(sectionHeader("Word changes"))
             addView(choiceRow(
-                "How far cleanup may go", Wording.entries.map { it to it.label },
+                "How much the words may change", Wording.entries.map { it to it.label },
                 current = { settings.wording }, onPick = { change(settings.copy(wording = it)) },
+                descriptions = Wording.entries.map { it.description },
             ))
 
             addView(sectionHeader("Speech"))

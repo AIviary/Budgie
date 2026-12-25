@@ -63,8 +63,8 @@ class AppFilterTest {
     }
 
     @Test fun `the summary counts the apps`() {
-        assertEquals("The button can show in every app", none.summary())
-        assertEquals("The button can show in every app", none.copy(onlyListed = true).summary())
+        assertEquals("The floating button can show in every app", none.summary())
+        assertEquals("The floating button can show in every app", none.copy(onlyListed = true).summary())
         assertEquals("Hidden in 2 apps", hidden.summary())
         assertEquals("Shown only in 1 app", only.summary())
     }
@@ -90,6 +90,24 @@ class AppFilterTest {
             configuredApps(installed, setOf("com.a", "com.gone")),
         )
         assertEquals(emptyList<AppEntry>(), configuredApps(installed, emptySet()))
+    }
+
+    @Test fun `hot bar search finds installed apps with no saved settings`() {
+        val installed = listOf(
+            AppEntry("com.z", "zebra"), AppEntry("com.a", "Apple"), AppEntry("com.m", "Mail"),
+        )
+        assertEquals(
+            listOf(AppEntry("com.a", "Apple")),
+            hotBarVisibleApps(installed, setOf("com.a"), ""),
+        )
+        assertEquals(
+            listOf(AppEntry("com.m", "Mail")),
+            hotBarVisibleApps(installed, setOf("com.a"), "mail"),
+        )
+        assertEquals(
+            listOf(AppEntry("com.z", "zebra")),
+            hotBarVisibleApps(installed, emptySet(), "zeb"),
+        )
     }
 
     @Test fun `the app in front is followed only when the answer needs it`() {
@@ -124,6 +142,11 @@ class AppFilterTest {
         val apps = TYPE_WINDOWS_CHANGED or TYPE_WINDOW_STATE_CHANGED
         assertEquals(apps, wantedEvents(onlyWhileTyping = false, hasHooks = true, followsApp = true))
         assertEquals(apps, wantedEvents(onlyWhileTyping = false, hasHooks = false, followsApp = true))
+        // Hide the button while the keyboard is open: window events, also in "always" mode.
+        assertEquals(
+            TYPE_WINDOWS_CHANGED,
+            wantedEvents(onlyWhileTyping = false, hasHooks = true, followsApp = false, watchesKeyboard = true),
+        )
     }
 
     @Test fun `which window changes matter`() {

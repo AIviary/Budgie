@@ -33,7 +33,8 @@ internal class AppListActivity : SettingsScreen() {
             )
             addView(choiceRow("What the list does", modes, R.drawable.ic_sym_touch_app, Prefs.APP_LIST_MODE))
             addView(note(
-                "With no app picked, the button can show everywhere. A dictation that already runs keeps the " +
+                "This list hides only the floating button. It does not turn off keyboard voice typing. " +
+                    "With no app picked, the button can show everywhere. A dictation that already runs keeps the " +
                     "button until it ends. The list stays on this phone and in your Android backup."
             ))
             addView(sectionHeader("Apps"))

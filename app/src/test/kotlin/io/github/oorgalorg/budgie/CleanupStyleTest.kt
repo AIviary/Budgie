@@ -304,8 +304,38 @@ class CleanupStyleTest {
     @Test fun `the summary names what Custom does`() {
         assertEquals("Keep my words, no filler words, lists", CleanupSettings().summary())
         assertEquals(
-            "Polish, keeps filler words, no lists, technical terms",
+            "Better grammar and flow, keeps filler words, no lists, technical terms",
             CleanupSettings(Wording.POLISH, Tone.FORMAL, removeFillers = false, formatLists = false, technical = true).summary(),
         )
+    }
+
+    @Test fun `wording labels stay with the stored values, and Compact uses the shorter descriptions`() {
+        assertEquals(
+            listOf("standard", "polished", "rewrite", "shorten", "minimal"),
+            Wording.entries.map { it.stored },
+        )
+        assertEquals(
+            listOf(
+                "Keep my words",
+                "Better grammar and flow",
+                "Rewrite as written text",
+                "Short, natural sentences",
+                "As few words as possible",
+            ),
+            Wording.entries.map { it.label },
+        )
+        assertEquals(listOf("Short, natural sentences", "As few words as possible"), Wording.COMPACT.map { it.label })
+        assertEquals(
+            listOf(
+                "Cuts rambling. Keeps full sentences, requests, names, numbers, and dates.",
+                "Cuts to a short note. Fragments are fine. Keeps requests, names, numbers, and dates.",
+            ),
+            Wording.COMPACT.map { it.compactDescription },
+        )
+        assertEquals(
+            "Cuts rambling, repeats, and side comments. Keeps full sentences and every request, name, number, and date.",
+            Wording.SHORTEN.description,
+        )
+        assertEquals(Wording.KEEP.description, Wording.KEEP.compactDescription)
     }
 }

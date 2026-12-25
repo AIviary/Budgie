@@ -72,10 +72,13 @@ class CleanupPromptsActivity : SettingsScreen() {
             addView(custom)
             // Always there: Compact may be in use only in some apps.
             addView(choiceRow(
-                "Compact length", Wording.COMPACT.map { it to it.label.substringAfter(": ").replaceFirstChar(Char::uppercase) },
+                "Compact length", Wording.COMPACT.map { it to it.label },
                 R.drawable.ic_sym_content_cut,
                 current = { CleanupPrompts.compactLength(prefs()) }, onPick = { CleanupPrompts.setCompactLength(prefs(), it) },
+                descriptions = Wording.COMPACT.map { it.compactDescription },
+                message = "Used when Compact is the style.",
             ))
+            addView(note("Used when Compact is the style."))
             val advanced = navRow(
                 "Advanced", "See and change what the style does", CleanupAdvancedActivity::class.java, R.drawable.ic_sym_tune,
             )

@@ -137,4 +137,14 @@ internal class TypingSignals {
  */
 internal fun shouldShowButton(
     onlyWhileTyping: Boolean, busy: Boolean, locked: Boolean, typing: Boolean, allowedInApp: Boolean,
-): Boolean = busy || (!locked && allowedInApp && (!onlyWhileTyping || typing))
+    bothPathsOn: Boolean = false, keyboardOpen: Boolean = false, keepButtonWithKeyboard: Boolean = true,
+    busyKeepsButton: Boolean = true,
+): Boolean {
+    // Keyboard voice typing does not pull the floating button into a hidden app.
+    if (busy && busyKeepsButton) return true
+    if (locked || !allowedInApp) return false
+    if (onlyWhileTyping && !typing) return false
+    // Both paths on: a setting can hide the button while the keyboard is open. Default keeps it.
+    if (bothPathsOn && keyboardOpen && !keepButtonWithKeyboard) return false
+    return true
+}

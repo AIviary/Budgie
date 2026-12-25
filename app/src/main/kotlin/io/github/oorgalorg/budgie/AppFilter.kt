@@ -22,7 +22,7 @@ internal data class AppFilter(val onlyListed: Boolean, val apps: Set<String>) {
 
     /** One line for the settings row that opens the list. */
     fun summary(): String {
-        if (!isActive) return "The button can show in every app"
+        if (!isActive) return "The floating button can show in every app"
         val count = if (apps.size == 1) "1 app" else "${apps.size} apps"
         return if (onlyListed) "Shown only in $count" else "Hidden in $count"
     }
@@ -83,9 +83,10 @@ internal fun loadAppIcon(packages: PackageManager, app: String): Drawable? = try
  */
 internal fun wantedEvents(
     onlyWhileTyping: Boolean, hasHooks: Boolean, followsApp: Boolean, watchesField: Boolean = false,
+    watchesKeyboard: Boolean = false,
 ): Int {
     var events = 0
-    if (onlyWhileTyping || followsApp) events = events or AccessibilityEvent.TYPE_WINDOWS_CHANGED
+    if (onlyWhileTyping || followsApp || watchesKeyboard) events = events or AccessibilityEvent.TYPE_WINDOWS_CHANGED
     if (followsApp || (onlyWhileTyping && !hasHooks)) events = events or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
     if (onlyWhileTyping && !hasHooks) events = events or AccessibilityEvent.TYPE_VIEW_FOCUSED
     if (onlyWhileTyping && watchesField) events = events or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED

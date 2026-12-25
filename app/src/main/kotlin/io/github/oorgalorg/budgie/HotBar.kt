@@ -37,9 +37,9 @@ internal object HotBar {
     fun toneMode(prefs: SharedPreferences): Remember = Remember.of(prefs[Prefs.REMEMBER_TONE])
     fun languageMode(prefs: SharedPreferences): Remember = Remember.of(prefs[Prefs.REMEMBER_LANGUAGE])
 
-    /** Whether the app a dictation goes to matters at all. */
+    /** Whether the app a dictation goes to matters at all. Once still starts from that app's saved default. */
     fun remembersByApp(prefs: SharedPreferences): Boolean =
-        Remember.BY_APP in listOf(styleMode(prefs), toneMode(prefs), languageMode(prefs))
+        listOf(styleMode(prefs), toneMode(prefs), languageMode(prefs)).any { it != Remember.EVERYWHERE }
 
     /** The prefs behind [remembersByApp]. */
     val MODE_KEYS: Set<String> = setOf(Prefs.REMEMBER_STYLE.key, Prefs.REMEMBER_TONE.key, Prefs.REMEMBER_LANGUAGE.key)
@@ -53,12 +53,12 @@ internal object HotBar {
      */
     fun inUse(prefs: SharedPreferences, app: String?): InUse {
         val picks = app?.let { apps(prefs)[it] }
-        val style = picks?.style?.takeIf { styleMode(prefs) == Remember.BY_APP && exists(prefs, it) }
-        val tone = picks?.tone?.takeIf { toneMode(prefs) == Remember.BY_APP }
+        // Once still starts from the app's saved default. A Hot Bar pick does not rewrite it.
+        val style = picks?.style?.takeIf { styleMode(prefs) != Remember.EVERYWHERE && exists(prefs, it) }
+        val tone = picks?.tone?.takeIf { toneMode(prefs) != Remember.EVERYWHERE }
         val language = when (languageMode(prefs)) {
-            Remember.BY_APP -> picks?.language
             Remember.EVERYWHERE -> prefs[Prefs.HOT_BAR_LANGUAGE]
-            Remember.ONCE -> null
+            Remember.BY_APP, Remember.ONCE -> picks?.language
         }
         return InUse(
             style ?: CleanupPrompts.selectedId(prefs), tone ?: CleanupPrompts.tone(prefs),
@@ -183,12 +183,11 @@ internal object HotBar {
     private fun store(prefs: SharedPreferences, apps: Map<String, AppPicks>) =
         prefs.edit { put(Prefs.HOT_BAR_APPS, format(apps)) }
 
-    /** "Everyday · Casual · Spanish", from what is remembered by app now; empty when none of it is used. */
+    /** "Everyday · Casual · Spanish" from the style, tone and language saved for that app. */
     fun describe(prefs: SharedPreferences, picks: AppPicks): String {
-        val style = picks.style?.takeIf { styleMode(prefs) == Remember.BY_APP }
-            ?.let { id -> CleanupPrompts.options(prefs).firstOrNull { it.id == id }?.title }
-        val tone = picks.tone?.takeIf { toneMode(prefs) == Remember.BY_APP }?.label
-        val language = picks.language?.takeIf { languageMode(prefs) == Remember.BY_APP }
+        val style = picks.style?.let { id -> CleanupPrompts.options(prefs).firstOrNull { it.id == id }?.title }
+        val tone = picks.tone?.label
+        val language = picks.language
             ?.let { if (it.isEmpty()) Perch.title(PerchLanguage.Original) else Translation.languageName(it) }
         return listOfNotNull(style, tone, language).joinToString(" · ")
     }

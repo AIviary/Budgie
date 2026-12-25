@@ -28,6 +28,7 @@ class PackageReplacedReceiver : BroadcastReceiver() {
                 serviceEnabled = WhisperAccessibilityService.isEnabled(context),
                 notificationPermissionGranted = notificationsAllowed(context),
                 alreadyHandled = alreadyHandled,
+                floatingRequired = parseInputPaths(prefs[Prefs.INPUT_PATHS]).needsFloating,
             )
         ) return
         post(context)
