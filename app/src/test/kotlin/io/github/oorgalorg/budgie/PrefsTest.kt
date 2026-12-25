@@ -90,6 +90,7 @@ class PrefsTest {
         Golden("translation_languages", STRING, null, BACKED_UP),
         Golden("setup_done", BOOLEAN, false, NEVER),
         Golden("accessibility_consent", BOOLEAN, false, NEVER),
+        Golden("setup_input_paths", STRING, "floating", BACKED_UP),
         Golden("rename_notice_done", BOOLEAN, false, BACKED_UP),
         Golden("button_right_edge_portrait", BOOLEAN, true, BACKED_UP),
         Golden("button_right_edge_landscape", BOOLEAN, true, BACKED_UP),
@@ -169,14 +170,15 @@ class PrefsTest {
             Prefs.MIC_SOURCE to "mic_source", Prefs.GEMINI_THINKING_LEVEL to "gemini_thinking_level",
             Prefs.CLEANUP_MODE to "cleanup_mode", Prefs.USE_POST_PROCESSING to "use_post_processing",
             Prefs.TRANSLATION_LANGUAGES to "translation_languages", Prefs.SETUP_DONE to "setup_done",
-            Prefs.ACCESSIBILITY_CONSENT to "accessibility_consent", Prefs.RENAME_NOTICE_DONE to "rename_notice_done",
+            Prefs.ACCESSIBILITY_CONSENT to "accessibility_consent", Prefs.INPUT_PATHS to "setup_input_paths",
+            Prefs.RENAME_NOTICE_DONE to "rename_notice_done",
             Prefs.BUTTON_RIGHT_EDGE_PORTRAIT to "button_right_edge_portrait",
             Prefs.BUTTON_RIGHT_EDGE_LANDSCAPE to "button_right_edge_landscape",
             Prefs.BUTTON_Y_PORTRAIT to "button_y_portrait", Prefs.BUTTON_Y_LANDSCAPE to "button_y_landscape",
             Prefs.INCLUDE_BETA_RELEASES to "include_beta_releases",
             Prefs.UPDATE_CHECK_AT to "update_check_at", Prefs.UPDATE_CHECK_CACHE to "update_check_cache",
         )
-        assertEquals(63, named.size)
+        assertEquals(64, named.size)
         for ((pref, key) in named) {
             assertEquals(key, pref.key)
             assertTrue(key, Prefs.declared.any { it === pref })

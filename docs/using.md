@@ -18,6 +18,8 @@ Turn **Keyboard voice typing** on in Android keyboard settings. Budgie has no in
 
 Main settings show **Floating button is on** or **Floating button is off**. They also show **Keyboard voice typing is on** or **Keyboard voice typing is off**. When keyboard voice typing is on, settings show this warning: when voice typing is on, Budgie can see the selected text field. Budgie does not read that field. The permission is required.
 
+Setup can finish with only keyboard voice typing on. In that case the status card can say Ready while the accessibility service is off.
+
 ## Dictate extras
 
 The menu you get by holding is the **hot bar**. Hold the button until the ring is full. The hot bar opens. The microphone stays off while you slide. Recording starts when you lift your finger. A cancelled touch starts nothing. The hot bar shows your **Style**, **Tone** and **Language**, then **As spoken** and **Settings**. Slide to one of the first three, then inward to its choices. The budgie hops from name to name. Your saved prompts are among the styles. Slide back and your pick stays. You can set the others too. Let go when it looks right.

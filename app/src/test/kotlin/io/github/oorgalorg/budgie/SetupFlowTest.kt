@@ -9,9 +9,11 @@ import io.github.oorgalorg.budgie.SetupStep.BACKGROUND
 import io.github.oorgalorg.budgie.SetupStep.CLEANUP
 import io.github.oorgalorg.budgie.SetupStep.CLOUD
 import io.github.oorgalorg.budgie.SetupStep.DONE
+import io.github.oorgalorg.budgie.SetupStep.KEYBOARD
 import io.github.oorgalorg.budgie.SetupStep.LOCAL_MODEL
 import io.github.oorgalorg.budgie.SetupStep.MICROPHONE
 import io.github.oorgalorg.budgie.SetupStep.MODE
+import io.github.oorgalorg.budgie.SetupStep.PATHS
 import io.github.oorgalorg.budgie.SetupStep.WELCOME
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,21 +25,35 @@ import org.junit.Test
 /** The setup assistant's pure rules (docs/specs/07-main-screen-and-setup.md, D1 (b)). */
 class SetupFlowTest {
 
-    private val localSequence = listOf(WELCOME, MICROPHONE, MODE, LOCAL_MODEL, ACCESSIBILITY, DONE)
-    private val cloudSequence = listOf(WELCOME, MICROPHONE, MODE, CLOUD, ACCESSIBILITY, DONE)
+    private val localSequence = listOf(WELCOME, MICROPHONE, MODE, LOCAL_MODEL, PATHS, ACCESSIBILITY, DONE)
+    private val cloudSequence = listOf(WELCOME, MICROPHONE, MODE, CLOUD, PATHS, ACCESSIBILITY, DONE)
+    private val localKeyboard = listOf(WELCOME, MICROPHONE, MODE, LOCAL_MODEL, PATHS, KEYBOARD, DONE)
+    private val localBoth = listOf(WELCOME, MICROPHONE, MODE, LOCAL_MODEL, PATHS, ACCESSIBILITY, KEYBOARD, DONE)
 
     /** Everything in place, in local mode, unless an argument says otherwise. */
     private fun facts(
         mic: Boolean = true, shown: ServiceShown = ON, local: Boolean = true,
         model: Boolean = true, downloading: Boolean = false, cloudReady: Boolean = true,
+        keyboard: Boolean = false, paths: InputPaths = InputPaths.FLOATING, pathsPicked: Boolean = true,
     ) = SetupReading(
         micGranted = mic, micBlocked = false, shown = shown, useLocal = local, hasLocalModel = model,
         modelDownloading = downloading,
         transcription = CloudTarget(CloudProvider.OPENAI, if (cloudReady) "sk-test" else "", "gpt-4o-mini-transcribe"),
         cleanupMode = Prefs.CLEANUP_HOLD, cleanup = CloudTarget(null, "", ""), vendorLabel = "",
+        keyboardVoiceTypingOn = keyboard, paths = paths, pathsPicked = pathsPicked,
     )
 
     // --- Steps and navigation ---
+
+    @Test
+    fun `an unknown or absent path pick is the floating button`() {
+        assertEquals(InputPaths.FLOATING, parseInputPaths(null))
+        assertEquals(InputPaths.FLOATING, parseInputPaths(""))
+        assertEquals(InputPaths.FLOATING, parseInputPaths("floating"))
+        assertEquals(InputPaths.KEYBOARD, parseInputPaths("keyboard"))
+        assertEquals(InputPaths.BOTH, parseInputPaths("both"))
+        assertEquals(InputPaths.FLOATING, parseInputPaths("other"))
+    }
 
     @Test
     fun `a missing, empty or unknown step name starts at the welcome page`() {
@@ -55,6 +71,8 @@ class SetupFlowTest {
     fun `the numbered sequence per mode, without the optional pages`() {
         assertEquals(localSequence, setupSteps(useLocal = true))
         assertEquals(cloudSequence, setupSteps(useLocal = false))
+        assertEquals(localKeyboard, setupSteps(useLocal = true, paths = InputPaths.KEYBOARD))
+        assertEquals(localBoth, setupSteps(useLocal = true, paths = InputPaths.BOTH))
         for (local in listOf(true, false)) {
             assertFalse(CLEANUP in setupSteps(local))
             assertFalse(BACKGROUND in setupSteps(local))
@@ -73,11 +91,13 @@ class SetupFlowTest {
         assertEquals(LOCAL_MODEL, resolveSetupStep(CLOUD, useLocal = true))
         assertEquals(LOCAL_MODEL, resolveSetupStep(LOCAL_MODEL, useLocal = true))
         assertEquals(CLOUD, resolveSetupStep(CLOUD, useLocal = false))
-        val others = SetupStep.entries - LOCAL_MODEL - CLOUD
+        val others = SetupStep.entries - LOCAL_MODEL - CLOUD - ACCESSIBILITY - KEYBOARD
         for (step in others) {
             assertEquals(step, resolveSetupStep(step, useLocal = true))
             assertEquals(step, resolveSetupStep(step, useLocal = false))
         }
+        assertEquals(ACCESSIBILITY, resolveSetupStep(ACCESSIBILITY, useLocal = true))
+        assertEquals(ACCESSIBILITY, resolveSetupStep(KEYBOARD, useLocal = true))
     }
 
     @Test
@@ -100,15 +120,15 @@ class SetupFlowTest {
 
     @Test
     fun `a step of the other mode navigates as the matching step`() {
-        assertEquals(ACCESSIBILITY, nextSetupStep(LOCAL_MODEL, useLocal = false))
+        assertEquals(PATHS, nextSetupStep(LOCAL_MODEL, useLocal = false))
         assertEquals(MODE, previousSetupStep(LOCAL_MODEL, useLocal = false))
         assertEquals(4, setupStepNumber(LOCAL_MODEL, useLocal = false))
-        assertEquals(ACCESSIBILITY, nextSetupStep(CLOUD, useLocal = true))
+        assertEquals(PATHS, nextSetupStep(CLOUD, useLocal = true))
         assertEquals(MODE, previousSetupStep(CLOUD, useLocal = true))
         assertEquals(4, setupStepNumber(CLOUD, useLocal = true))
         // From the step before or after, the mode decides which of the two comes.
         assertEquals(CLOUD, nextSetupStep(MODE, useLocal = false))
-        assertEquals(LOCAL_MODEL, previousSetupStep(ACCESSIBILITY, useLocal = true))
+        assertEquals(PATHS, previousSetupStep(ACCESSIBILITY, useLocal = true))
     }
 
     @Test
@@ -122,12 +142,15 @@ class SetupFlowTest {
     }
 
     @Test
-    fun `steps are numbered 1 to 6, optional pages not at all`() {
+    fun `steps are numbered 1 to 7, optional pages not at all`() {
         for ((local, sequence) in listOf(true to localSequence, false to cloudSequence)) {
-            assertEquals((1..6).toList(), sequence.map { setupStepNumber(it, local) })
+            assertEquals((1..7).toList(), sequence.map { setupStepNumber(it, local) })
             assertNull(setupStepNumber(CLEANUP, local))
             assertNull(setupStepNumber(BACKGROUND, local))
         }
+        assertEquals((1..8).toList(), localBoth.map { setupStepNumber(it, useLocal = true, paths = InputPaths.BOTH) })
+        assertEquals(KEYBOARD, resolveSetupStep(ACCESSIBILITY, useLocal = true, paths = InputPaths.KEYBOARD))
+        assertEquals(ACCESSIBILITY, resolveSetupStep(KEYBOARD, useLocal = true, paths = InputPaths.FLOATING))
     }
 
     @Test
@@ -144,6 +167,11 @@ class SetupFlowTest {
         assertFalse(isConfigured(facts(shown = OFF)))
         assertFalse(isConfigured(facts(model = false)))
         assertFalse(isConfigured(facts(local = false, cloudReady = false)))
+        assertTrue(isConfigured(facts(shown = OFF, keyboard = true, paths = InputPaths.KEYBOARD)))
+        assertFalse(isConfigured(facts(shown = OFF, keyboard = false, paths = InputPaths.KEYBOARD)))
+        assertFalse(isConfigured(facts(shown = ON, keyboard = false, paths = InputPaths.BOTH)))
+        assertTrue(isConfigured(facts(shown = ON, keyboard = true, paths = InputPaths.BOTH)))
+        assertFalse(isConfigured(facts(shown = OFF, keyboard = true, paths = InputPaths.FLOATING)))
     }
 
     @Test
@@ -176,6 +204,12 @@ class SetupFlowTest {
         assertEquals(ACCESSIBILITY, resumeSetupStep(facts(shown = OFF)))
         assertEquals(DONE, resumeSetupStep(facts()))
         assertEquals(DONE, resumeSetupStep(facts(local = false, model = false)))
+        assertEquals(PATHS, resumeSetupStep(facts(pathsPicked = false)))
+        assertEquals(KEYBOARD, resumeSetupStep(facts(shown = OFF, paths = InputPaths.KEYBOARD)))
+        assertEquals(DONE, resumeSetupStep(facts(shown = OFF, keyboard = true, paths = InputPaths.KEYBOARD)))
+        assertEquals(ACCESSIBILITY, resumeSetupStep(facts(shown = OFF, keyboard = true, paths = InputPaths.BOTH)))
+        assertEquals(KEYBOARD, resumeSetupStep(facts(shown = ON, keyboard = false, paths = InputPaths.BOTH)))
+        assertEquals(DONE, resumeSetupStep(facts(shown = ON, keyboard = true, paths = InputPaths.BOTH)))
     }
 
     @Test
@@ -185,6 +219,7 @@ class SetupFlowTest {
         assertEquals(MICROPHONE, resumeSetupStep(nothingDone.copy(useLocal = false)))
         assertEquals(LOCAL_MODEL, resumeSetupStep(nothingDone.copy(micGranted = true)))
         assertEquals(CLOUD, resumeSetupStep(nothingDone.copy(micGranted = true, useLocal = false)))
+        assertEquals(PATHS, resumeSetupStep(nothingDone.copy(micGranted = true, hasLocalModel = true, pathsPicked = false)))
         assertEquals(ACCESSIBILITY, resumeSetupStep(nothingDone.copy(micGranted = true, hasLocalModel = true)))
     }
 
@@ -254,6 +289,8 @@ class SetupFlowTest {
         assertEquals(atAccessibility, entry(EntryKind.FRESH, false, notConfigured, notice = true))
         // The notice starts the screen with NEW_TASK | CLEAR_TOP, so it can come as a new intent.
         assertEquals(atAccessibility, entry(EntryKind.NEW_INTENT, false, notConfigured, notice = true))
+        val keyboardOnly = facts(mic = false, shown = OFF, model = false, paths = InputPaths.KEYBOARD)
+        assertEquals(listOf(EntryAction.StartAssistant(MICROPHONE)), entry(EntryKind.FRESH, false, keyboardOnly, notice = true))
     }
 
     @Test
@@ -476,8 +513,8 @@ class SetupFlowTest {
     @Test
     fun `the last page's title says whether anything is left`() {
         assertEquals("All set", doneTitle(emptyList()))
-        assertEquals("Almost done", doneTitle(listOf("Turn on Budgie")))
-        assertEquals("Almost done", doneTitle(listOf("Allow the microphone", "Turn on Budgie")))
+        assertEquals("Almost done", doneTitle(listOf("Turn on the floating button")))
+        assertEquals("Almost done", doneTitle(listOf("Allow the microphone", "Turn on the floating button")))
     }
 
     @Test
@@ -503,8 +540,8 @@ class SetupFlowTest {
     fun `the last page lists what is still to do`() {
         val hold = Prefs.cleanupHint(Prefs.CLEANUP_HOLD)
         assertEquals(
-            listOf(howTo, hold, orange, "Still to do:\n• Turn on Budgie").joinToString("\n\n"),
-            donePageText(Prefs.CLEANUP_HOLD, cleanupReady = true, toDo = listOf("Turn on Budgie")),
+            listOf(howTo, hold, orange, "Still to do:\n• Turn on the floating button").joinToString("\n\n"),
+            donePageText(Prefs.CLEANUP_HOLD, cleanupReady = true, toDo = listOf("Turn on the floating button")),
         )
         assertEquals(
             listOf(howTo, hold, orange, "Still to do:\n• Allow the microphone\n• Wait for the model download").joinToString("\n\n"),

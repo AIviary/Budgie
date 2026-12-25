@@ -176,6 +176,11 @@ object Prefs {
     val TRANSLATION_LANGUAGES = OptionalStringPref("translation_languages")
     val SETUP_DONE = BooleanPref("setup_done", default = false, BackupRule.NEVER)
     val ACCESSIBILITY_CONSENT = BooleanPref("accessibility_consent", default = false, BackupRule.NEVER)
+    /**
+     * Setup pick: `floating`, `keyboard`, or `both`. Absent reads as `floating`, so an older
+     * install still needs the accessibility service. The assistant writes it on the path page.
+     */
+    val INPUT_PATHS = StringPref("setup_input_paths", default = InputPaths.FLOATING.stored)
     val RENAME_NOTICE_DONE = BooleanPref("rename_notice_done", default = false)
     val BUTTON_RIGHT_EDGE_PORTRAIT = BooleanPref("button_right_edge_portrait", default = true)
     /** Its default is the portrait default; [buttonPosition] falls back to the stored portrait value. */
@@ -205,7 +210,8 @@ object Prefs {
             CANCEL_ON_SCREEN_OFF, HAPTICS, EDGE_GLOW, KEEP_SCREEN_ON, PERCH_STEP_DP, TRIM_SILENCE, CLEAN_AUDIO, LIVE_TRANSCRIPTION,
             NUM_THREADS, INSTALL_THREAD_DEFAULT, CPU_CLUSTER, MAX_RECORDING_MINUTES, IDLE_RELEASE_MINUTES,
             RELEASE_ON_SCREEN_OFF, LAZY_MODEL_LOAD, MIC_SOURCE, GEMINI_THINKING_LEVEL, CLEANUP_MODE,
-            USE_POST_PROCESSING, TRANSLATION_LANGUAGES, SETUP_DONE, ACCESSIBILITY_CONSENT, RENAME_NOTICE_DONE,
+            USE_POST_PROCESSING, TRANSLATION_LANGUAGES, SETUP_DONE, ACCESSIBILITY_CONSENT, INPUT_PATHS,
+            RENAME_NOTICE_DONE,
             BUTTON_RIGHT_EDGE_PORTRAIT, BUTTON_RIGHT_EDGE_LANDSCAPE, BUTTON_Y_PORTRAIT, BUTTON_Y_LANDSCAPE,
             INCLUDE_BETA_RELEASES, UPDATE_CHECK_AT, UPDATE_CHECK_CACHE,
         )

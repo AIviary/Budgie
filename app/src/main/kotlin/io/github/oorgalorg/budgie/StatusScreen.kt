@@ -71,6 +71,9 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
             cleanupMode = prefs.cleanupMode(),
             cleanup = prefs.postProcessingTarget(),
             vendorLabel = KeepRunningScreens.current().label,
+            keyboardVoiceTypingOn = VoiceInputMethodService.isEnabled(this),
+            paths = parseInputPaths(prefs[Prefs.INPUT_PATHS]),
+            pathsPicked = prefs.contains(Prefs.INPUT_PATHS.key),
         )
     }
 }

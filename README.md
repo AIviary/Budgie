@@ -53,14 +53,15 @@ The setup assistant walks through:
 2. Microphone permission
 3. Offline or online transcription
 4. A local model, or a cloud provider and API key
-5. Accessibility service, after an explanation and your agreement
-6. A last page that lists anything still to do
+5. Floating button, keyboard voice typing, or both
+6. Each chosen path. The floating button needs the accessibility service. Read the explanation and agree first. Keyboard voice typing opens Android keyboard settings. A keyboard-only first run skips the accessibility explanation.
+7. A last page that lists anything still to do
 
 Two optional pages open from the last page: **AI cleanup** (hold, always, or never, and its provider and key) and **Keep running** (the battery settings of your phone maker).
 
 Skip the assistant if you prefer. Run it again under **More settings → Setup assistant**.
 
-The status area at the top of the settings shows whether the floating button and keyboard voice typing are on or off. When keyboard voice typing is on, a warning says that Budgie can see the selected text field. Budgie does not read that field. The permission is required. Under that area, **Keyboard voice typing** opens Android keyboard settings. The status card below that says whether Budgie is ready. While something is missing, **Next steps** below it lists each item; tap one to fix it. When the card says **Ready**, open an app, tap a text field, and tap the button.
+The status area at the top of the settings shows whether the floating button and keyboard voice typing are on or off. When keyboard voice typing is on, a warning says that Budgie can see the selected text field. Budgie does not read that field. The permission is required. Under that area, **Keyboard voice typing** opens Android keyboard settings. The status card below that says whether Budgie is ready. A path is ready when the accessibility service is on, or keyboard voice typing is on, and the rest of setup is in place. Setup does not list the accessibility service as missing when keyboard voice typing is on and the floating button is not required. While something is missing, **Next steps** below it lists each item; tap one to fix it. Next-step titles are **Turn on the floating button** and **Turn on keyboard voice typing**. When the card says **Ready**, open an app, tap a text field, and use the path you set up.
 
 Turn **Keyboard voice typing** on or off in Android keyboard settings. Budgie has no in-app switch for that path. Tap **Keyboard voice typing** under the status area to open those settings.
 

@@ -285,6 +285,7 @@ class MainActivity :
     private fun nextStepIcon(kind: NextStepKind): Int = when (kind) {
         NextStepKind.MICROPHONE -> R.drawable.ic_sym_mic
         NextStepKind.TURN_ON, NextStepKind.RESTART -> R.drawable.ic_sym_accessibility_new
+        NextStepKind.TURN_ON_KEYBOARD -> R.drawable.ic_sym_mic
         NextStepKind.KEEP_RUNNING -> R.drawable.ic_sym_battery_full
         NextStepKind.MODEL -> R.drawable.ic_sym_download
         NextStepKind.TRANSCRIPTION -> R.drawable.ic_sym_cloud
@@ -295,6 +296,7 @@ class MainActivity :
         when (target) {
             NextStepTarget.MIC_ROW -> mic.tap()
             NextStepTarget.DISCLOSURE -> openDisclosure()
+            NextStepTarget.KEYBOARD_SETTINGS -> openKeyboardVoiceTypingSettings()
             NextStepTarget.BACKGROUND_SCREEN -> startActivity(Intent(this, KeepRunningActivity::class.java))
             NextStepTarget.MODEL_LIST -> bringToTop(modelsHeading)
             NextStepTarget.TRANSCRIPTION_PROVIDER -> bringToTop(transcriptionProvider)
