@@ -1,6 +1,8 @@
 # F-Droid release checks
 
-This file describes how to prepare and tag the next Budgie release from a clean tree, and how to verify the published APK against a rebuild. It does not submit the app to F-Droid. A beta uses the same tag workflow. Follow [docs/beta-release.md](beta-release.md) for a beta tag.
+When a release from `main` is due, use `scripts/prepare_release.py`. Do not bump the version by hand.
+
+This file tells how to run that script, and how to verify the published APK against a rebuild. It does not submit the app to F-Droid. A beta uses the same script. Follow [docs/beta-release.md](beta-release.md) for a beta.
 
 The version of a tree is `versionName` and `versionCode` in `app/build.gradle.kts`.
 
@@ -52,35 +54,72 @@ fastlane/metadata/android/en-US/changelogs/37.txt
 
 Each release uses the next `versionCode`. Add `changelogs/<that-code>.txt` in the same commit that bumps `versionCode`. The release workflow fails when the file is missing or longer than 500 characters.
 
-## Prepare the release commit
+## Run the release script
 
-The release commit holds the version bump, the changelog and the Fastlane file. Make it on `main`, or on a branch that is merged before the tag.
+When a release from `main` is due, run this script. The script writes the version bump, the changelog, and the Fastlane file. Then it commits those files and opens a pull request.
 
 1. Start from the current `main` with its submodules.
 
 ```bash
 git checkout main
 git pull origin main
+git fetch origin --tags
 git submodule update --init --recursive
 ```
 
-2. Bump `versionCode` and `versionName` in `app/build.gradle.kts`. The tag name will be `v` plus the new `versionName`. `.github/workflows/release.yml` refuses a tag that does not match.
-
-3. Rename the `## Unreleased` section in `CHANGELOG.md` to `## <versionName> – <date>`. Keep user-visible changes only. The release workflow takes the release notes from that section and fails when a release tag has none.
-
-4. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` for the new `versionCode`.
-
-5. Run the unit tests and the release build.
+2. Confirm that the tree is clean.
 
 ```bash
-./gradlew testDebugUnitTest assembleRelease
+git status --porcelain
+git submodule status
 ```
 
-On a machine with `make`, `make test` runs the same unit tests.
+`git status --porcelain` must print nothing. Each `git submodule status` line must start with a space.
 
-6. Commit the version bump, the changelog and the Fastlane file, and get that commit onto `main` (push it, or merge its pull request).
+3. Run the release script.
+
+```bash
+python3 scripts/prepare_release.py
+```
+
+The current branch must be `main`, at the same commit as `origin/main`. The script prints the current `versionName`, `versionCode`, and tags.
+
+4. Pick one numbered choice. The script prints the exact `versionName` for each choice:
+
+- next patch
+- next minor
+- next major
+- next beta of the next patch line
+- next beta of the next minor line
+- next beta number, when the current `versionName` is already a beta
+
+Do not type a free version. The script sets `versionCode` to one more than the highest `versionCode` on `main` and in the released tags.
+
+5. The script writes the release files. It renames the Unreleased section in `CHANGELOG.md` to `## <versionName> – <date>`. It accepts `## Unreleased` and `## [Unreleased]`. For a beta it adds `This is a beta of <x.y.z>.` when that line is missing. It writes `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` from the Unreleased items. If that text is longer than 500 characters, the script stops and writes nothing. Run it again with a short text of your own: `python3 scripts/prepare_release.py --notes "..."`.
+
+6. The script commits those files on `release/<versionName>` and opens a pull request against `main`. It does not request a review. If `gh` cannot open the pull request, the script prints the commands for the developer.
+
+7. The script polls the pull request checks every 60 seconds until they finish. If CI fails, the script stops. It does not merge. It does not tag.
+
+8. If CI passes, the script asks you to confirm the release. Type `yes` to continue. A yes merges the pull request with a merge commit, then creates and pushes tag `v<versionName>`. Any other answer stops the script. It does not merge. It does not tag.
+
+`.github/workflows/release.yml` refuses a tag that does not match `versionName`. The tag workflow still runs the unit tests and the release build.
+
+To inspect the plan without writes:
+
+```bash
+python3 scripts/prepare_release.py --dry-run
+```
+
+To test the version choices:
+
+```bash
+python3 scripts/prepare_release.py --self-check
+```
 
 ## Tag from a clean tree
+
+The script creates and pushes the tag after CI passes and you type `yes`. Use this section only when the script cannot push the tag.
 
 Tag only when the release commit is on `main`. Do not tag a dirty tree or a checkout that lacks the submodules.
 
