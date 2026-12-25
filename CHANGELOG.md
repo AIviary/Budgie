@@ -7,6 +7,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ### Added
 - **Keyboard voice typing.** Android keyboard settings can list Budgie as a voice input method. A keyboard microphone key can open Budgie when Budgie is the first shortcut. Close the voice screen to give the previous keyboard back. This version does not record from that screen. Budgie has no in-app switch for this path. Android keyboard settings are the only enable and disable control.
 - **Input path status** at the top of main settings. The lines say whether the floating button and keyboard voice typing are on or off. When keyboard voice typing is on, a warning says that Budgie can see the selected text field. Budgie does not read that field. The permission is required.
+- **Keyboard voice typing** row under the status area. A tap opens Android keyboard settings. Budgie still has no in-app switch for this path.
 
 ### Changed
 - **Hold** opens the hot bar. Recording starts when you lift your finger. The microphone stays off while you slide. A cancelled touch starts nothing.

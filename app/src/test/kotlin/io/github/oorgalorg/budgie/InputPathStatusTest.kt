@@ -24,6 +24,23 @@ class InputPathStatusTest {
     }
 
     @Test
+    fun `keyboard settings open input-method settings first, then voice-input settings`() {
+        assertEquals(
+            listOf(
+                "android.settings.INPUT_METHOD_SETTINGS",
+                "android.settings.VOICE_INPUT_SETTINGS",
+            ),
+            KEYBOARD_VOICE_TYPING_SETTINGS_ACTIONS,
+        )
+        assertEquals(
+            "Can't open the keyboard settings on this phone",
+            KEYBOARD_VOICE_TYPING_SETTINGS_FAILED,
+        )
+        assertEquals("On", keyboardVoiceTypingRowSubtitle(on = true))
+        assertEquals("Tap to turn on in keyboard settings", keyboardVoiceTypingRowSubtitle(on = false))
+    }
+
+    @Test
     fun `the field warning shows only when keyboard voice typing is on`() {
         assertNull(inputPathStatus(floatingButtonOn = true, keyboardVoiceTypingOn = false).fieldWarning)
         assertEquals(

@@ -60,9 +60,9 @@ Two optional pages open from the last page: **AI cleanup** (hold, always, or nev
 
 Skip the assistant if you prefer. Run it again under **More settings → Setup assistant**.
 
-The status area at the top of the settings shows whether the floating button and keyboard voice typing are on or off. When keyboard voice typing is on, a warning says that Budgie can see the selected text field. Budgie does not read that field. The permission is required. The status card below that says whether Budgie is ready. While something is missing, **Next steps** below it lists each item; tap one to fix it. When the card says **Ready**, open an app, tap a text field, and tap the button.
+The status area at the top of the settings shows whether the floating button and keyboard voice typing are on or off. When keyboard voice typing is on, a warning says that Budgie can see the selected text field. Budgie does not read that field. The permission is required. Under that area, **Keyboard voice typing** opens Android keyboard settings. The status card below that says whether Budgie is ready. While something is missing, **Next steps** below it lists each item; tap one to fix it. When the card says **Ready**, open an app, tap a text field, and tap the button.
 
-Turn **Keyboard voice typing** on or off in Android keyboard settings. Budgie has no in-app switch for that path.
+Turn **Keyboard voice typing** on or off in Android keyboard settings. Budgie has no in-app switch for that path. Tap **Keyboard voice typing** under the status area to open those settings.
 
 ## Dictate
 

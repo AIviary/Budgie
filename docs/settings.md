@@ -4,7 +4,7 @@ This file holds Advanced defaults, backup restore of threads and cluster, and Ke
 
 ## Input path status
 
-The top of main settings shows **Floating button is on** or **Floating button is off**. It also shows **Keyboard voice typing is on** or **Keyboard voice typing is off**. Turn the floating button on in accessibility settings. Turn keyboard voice typing on in Android keyboard settings. Budgie has no in-app switch for keyboard voice typing. When that path is on, settings show the field-read warning.
+The top of main settings shows **Floating button is on** or **Floating button is off**. It also shows **Keyboard voice typing is on** or **Keyboard voice typing is off**. Turn the floating button on in accessibility settings. Turn keyboard voice typing on in Android keyboard settings. The **Keyboard voice typing** row under the status area opens those keyboard settings. Budgie has no in-app switch for keyboard voice typing. When that path is on, settings show the field-read warning.
 
 ## Advanced
 
