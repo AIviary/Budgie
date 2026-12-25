@@ -70,10 +70,16 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
         return out?.append(text, copied, text.length)?.toString() ?: text
     }
 
-    /** For the cleanup prompt; only the parsed entries, with their heard spellings. */
-    fun promptHint(): String? {
-        if (entries.isEmpty()) return null
-        return HINT_START + format(entries).replace("\n", "; ") + HINT_END
+    /**
+     * For the cleanup prompt: only entries whose term or a heard spelling is in [transcript],
+     * with their heard spellings. Null when none of them is in this transcript.
+     */
+    fun promptHint(transcript: String): String? {
+        val relevant = entries.filter { entry ->
+            containsSpelling(transcript, entry.term) || entry.heard.any { containsSpelling(transcript, it) }
+        }
+        if (relevant.isEmpty()) return null
+        return HINT_START + format(relevant).replace("\n", "; ") + HINT_END
     }
 
     /**

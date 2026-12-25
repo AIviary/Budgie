@@ -1420,7 +1420,7 @@ internal class DictationOwner(private val context: Context) {
             is TextStep.Insert -> deliver(step.text, sessionId, step.feedback)
             is TextStep.KeepText -> failPostProcessing(step.text, step.message, sessionId)
             is TextStep.Translate -> translate(step.text, step.language, words, sessionId)
-            is TextStep.CleanUp -> askModel(step.text, currentCleanupPrompt(words), words, sessionId) { reply ->
+            is TextStep.CleanUp -> askModel(step.text, currentCleanupPrompt(words, step.text), words, sessionId) { reply ->
                 DictationFlow.afterCleanup(step.text, reply, words)
             }
         }
@@ -1429,8 +1429,8 @@ internal class DictationOwner(private val context: Context) {
     @AnyThread
     private fun translate(text: String, language: String, words: Vocabulary, sessionId: Long) {
         // Without cleanup the words stay as spoken: only errors are fixed on the way into the other language.
-        val style = if (cleanupThisDictation) currentCleanupPrompt(words)
-            else CleanupPrompts.requestPrompt(prefs(), words.promptHint(), CleanupComposer.compose(CleanupStyle.QUICK_FIX.settings))
+        val style = if (cleanupThisDictation) currentCleanupPrompt(words, text)
+            else CleanupPrompts.requestPrompt(prefs(), words.promptHint(text), CleanupComposer.compose(CleanupStyle.QUICK_FIX.settings))
         val prompt = Translation.prompt(style, prefs()[Prefs.LANGUAGE], language)
         askModel(text, prompt, words, sessionId) { reply -> DictationFlow.afterTranslation(text, reply) }
     }
@@ -1469,8 +1469,8 @@ internal class DictationOwner(private val context: Context) {
      * and, inside [Translation.prompt], for translation, so the extra text still sits before
      * the closing translate instruction.
      */
-    private fun currentCleanupPrompt(words: Vocabulary = vocabulary()): String =
-        CleanupPrompts.requestPrompt(prefs(), words.promptHint(), pickedPrompt())
+    private fun currentCleanupPrompt(words: Vocabulary, transcript: String): String =
+        CleanupPrompts.requestPrompt(prefs(), words.promptHint(transcript), pickedPrompt())
 
     private fun pickedPrompt(): String? =
         pickThisDictation?.let { pick -> (pick.style as? PerchStyle.Cleanup)?.option?.prompt(pick.tone) }

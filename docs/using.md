@@ -94,7 +94,7 @@ The English-only Whisper Base of earlier versions stays usable while installed. 
 
 **Vocabulary** on the main screen: each row is the spelling you want. You can add several heard spellings for that one word, for example `cloud code` and `clawed code` for `Claude Code`. **Edit as text** pastes a whole list.
 
-Replacements run as whole words in one pass, before and after cleanup. Cleanup gets the terms and the heard spellings. Cleanup may replace a word with a term only when that word is a listed heard spelling. Cleanup leaves an unrelated word unchanged. If cleanup writes a term that the sent text did not have, Budgie puts the original words back for that term. Other cleanup edits stay. A term whose capitals carry meaning (`iPhone`, `GPT4`) is also fixed when it is only spelled differently. A short all-capitals term such as `US` or `IT` is matched through heard spellings. Give it heard spellings such as `US = u s`.
+Replacements run as whole words in one pass, before and after cleanup. Cleanup gets only the terms and heard spellings that appear in this dictation. Cleanup may replace a word with a term only when that word is a listed heard spelling. Cleanup leaves an unrelated word unchanged. If cleanup writes a term that the sent text did not have, Budgie puts the original words back for that term. Other cleanup edits stay. A term whose capitals carry meaning (`iPhone`, `GPT4`) is also fixed when it is only spelled differently. A short all-capitals term such as `US` or `IT` is matched through heard spellings. Give it heard spellings such as `US = u s`.
 
 ## Export, import and sync
 
