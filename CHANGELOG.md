@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- AI cleanup replaces a word with a vocabulary term only when that word is a listed heard spelling. An unrelated word stays unchanged.
+
 ## 2.1.0 – 2026-12-25
 
 ### Added

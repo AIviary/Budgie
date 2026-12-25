@@ -70,8 +70,11 @@ internal object DictationFlow {
     /** A failed cleanup never costs the text: [sent] goes in with the reason. */
     fun afterCleanup(sent: String, reply: PostProcessor.Result, vocabulary: Vocabulary): TextStep.Insert {
         val cleaned = reply.text
-        // The model may still respell a term: the list wins.
-        if (!cleaned.isNullOrBlank()) return TextStep.Insert(vocabulary.apply(cleaned))
+        // The model may still respell a term: the list wins. A term that [sent] did not hold is dropped.
+        if (!cleaned.isNullOrBlank()) {
+            if (vocabulary.introducesTerm(sent, cleaned)) return TextStep.Insert(vocabulary.apply(sent))
+            return TextStep.Insert(vocabulary.apply(cleaned))
+        }
         val reason = ErrorMessages.cloud(reply.error, reply.statusCode)
         return TextStep.Insert(sent, "AI cleanup failed ($reason). Raw text inserted.")
     }

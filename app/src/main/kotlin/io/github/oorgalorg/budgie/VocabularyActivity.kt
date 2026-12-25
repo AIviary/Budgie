@@ -40,8 +40,8 @@ class VocabularyActivity : SettingsScreen() {
         setScreen("Vocabulary", keepPosition = keepPosition) {
             addView(note(
                 "Each row is the spelling you want. Heard spellings are replaced with that term, " +
-                    "as whole words. AI cleanup is also told the terms. A name like iPhone is fixed " +
-                    "when only the capitals differ."
+                    "as whole words. AI cleanup may use a term only for a listed heard spelling. " +
+                    "A name like iPhone is fixed when only the capitals differ."
             ))
 
             val current = entries()

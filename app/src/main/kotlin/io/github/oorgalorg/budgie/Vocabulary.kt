@@ -70,17 +70,51 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
         return out?.append(text, copied, text.length)?.toString() ?: text
     }
 
-    /** For the cleanup prompt; only the parsed entries. */
+    /** For the cleanup prompt; only the parsed entries, with their heard spellings. */
     fun promptHint(): String? {
         if (entries.isEmpty()) return null
-        return HINT_START + entries.joinToString(", ") { it.term } + HINT_END
+        return HINT_START + format(entries).replace("\n", "; ") + HINT_END
+    }
+
+    /**
+     * True when [cleaned] holds a term that [sent] did not hold, and [sent] also held none of
+     * that term's heard spellings. Cleanup must not invent a vocabulary term for another word.
+     */
+    fun introducesTerm(sent: String, cleaned: String): Boolean {
+        val applied = apply(cleaned)
+        return entries.any { entry ->
+            containsSpelling(applied, entry.term) &&
+                !containsSpelling(sent, entry.term) &&
+                entry.heard.none { containsSpelling(sent, it) }
+        }
+    }
+
+    /** Whole-word match of [spelling] in [text], with the same fold and bounds as [apply]. */
+    internal fun containsSpelling(text: String, spelling: String): Boolean {
+        val key = keyOf(spelling)
+        if (key.isEmpty()) return false
+        val folded = fold(text)
+        val pattern = Pattern.compile(
+            "$NOT_AFTER_WORD(?:${key.split(' ').joinToString("$WHITESPACE+") { Pattern.quote(it) }})$NOT_BEFORE_WORD",
+        )
+        val found = pattern.matcher(folded)
+        var from = 0
+        while (found.find(from)) {
+            val start = found.start()
+            if (start > 0 && isWordChar(Character.codePointBefore(folded, start))) {
+                from = start + 1
+                continue
+            }
+            return true
+        }
+        return false
     }
 
     companion object {
         const val MAX_ENTRIES = 500
 
-        private const val HINT_START = "The speaker uses these words and names, which are often misheard. Where a word or " +
-            "phrase sounds like one of them and it fits the sentence, use it, spelled exactly as here: "
+        private const val HINT_START = "Spell these words and names exactly as written here. Replace a word or phrase only " +
+            "when it is a heard spelling listed with that term. Do not replace an unrelated word: "
         private const val HINT_END = ". Never add one that was not said."
 
         /** The longest all-capitals term that isn't matched by itself. */

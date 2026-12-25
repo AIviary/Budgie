@@ -1,0 +1,1 @@
+Beta. AI cleanup replaces a word with a vocabulary term only when that word is a listed heard spelling. An unrelated word stays unchanged.

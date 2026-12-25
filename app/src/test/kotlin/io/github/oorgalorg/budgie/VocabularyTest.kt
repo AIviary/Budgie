@@ -63,7 +63,7 @@ class VocabularyTest {
 
     @Test fun `prompt hint has the terms only, in order, up to the limit`() {
         val v = Vocabulary.parse("# names\nFastHTML = fast html, fast h t m l\n\nnbdev\nHetzner = hetsner")
-        assertEquals("${HINT_START}FastHTML, nbdev, Hetzner$HINT_END", v.promptHint())
+        assertEquals("${HINT_START}FastHTML = fast html, fast h t m l; nbdev; Hetzner = hetsner$HINT_END", v.promptHint())
         assertNull(Vocabulary.parse("# only a comment\n\n").promptHint())
         val many = Vocabulary.parse((1..Vocabulary.MAX_ENTRIES + 5).joinToString("\n") { "Term$it" })
         val hint = many.promptHint()!!
@@ -71,13 +71,30 @@ class VocabularyTest {
         assertFalse("Term${Vocabulary.MAX_ENTRIES + 1}" in hint)
     }
 
-    @Test fun `prompt hint lists the terms`() {
+    @Test fun `prompt hint lists the terms and their heard spellings`() {
         assertEquals(
-            "${HINT_START}Claude Code, Claude, iPhone, Will, GPT4, Ståle$HINT_END",
+            "${HINT_START}Claude Code = cloud code, clawed code; Claude = cloud; iPhone; Will; GPT4 = gpt for; Ståle = stolen$HINT_END",
             vocab.promptHint()
         )
         assertNull(Vocabulary.EMPTY.promptHint())
         assertEquals("unchanged", Vocabulary.EMPTY.apply("unchanged"))
+        val hint = vocab.promptHint()!!
+        assertFalse("sounds like" in hint)
+        assertTrue("Do not replace an unrelated word" in hint)
+    }
+
+    @Test fun `the exact replacer leaves an unrelated word unchanged`() {
+        val v = Vocabulary.parse("Claude = cloud")
+        assertEquals("I told his brother.", v.apply("I told his brother."))
+        assertEquals("I told Claude brother.", v.apply("I told cloud brother."))
+    }
+
+    @Test fun `cleanup may not invent a term for an unrelated word`() {
+        val v = Vocabulary.parse("Claude = cloud")
+        assertTrue(v.introducesTerm("I told his brother.", "I told Claude brother."))
+        assertFalse(v.introducesTerm("I told cloud brother.", "I told Claude brother."))
+        assertFalse(v.introducesTerm("I told Claude.", "I told Claude."))
+        assertFalse(Vocabulary.EMPTY.introducesTerm("I told his brother.", "I told Claude brother."))
     }
 
     @Test fun `format writes the same lines parse reads`() {
@@ -186,7 +203,7 @@ class VocabularyTest {
         assertEquals("Term500", Vocabulary.parse(raw).entries.last().term)
         assertEquals(501, Vocabulary.acceptedEntries(raw).size)
         val hint = Vocabulary.parse(raw).promptHint()!!
-        val listed = hint.removePrefix(HINT_START).removeSuffix(HINT_END).split(", ")
+        val listed = hint.removePrefix(HINT_START).removeSuffix(HINT_END).split("; ")
         assertEquals((1..500).map { "Term$it" }, listed)
     }
 
@@ -384,7 +401,7 @@ class VocabularyTest {
     }
 
     private companion object {
-        const val HINT_START = "The speaker uses these words and names, which are often misheard. Where a word or phrase sounds like one of them and it fits the sentence, use it, spelled exactly as here: "
+        const val HINT_START = "Spell these words and names exactly as written here. Replace a word or phrase only when it is a heard spelling listed with that term. Do not replace an unrelated word: "
         const val HINT_END = ". Never add one that was not said."
     }
 }

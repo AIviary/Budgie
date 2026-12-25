@@ -101,6 +101,16 @@ class DictationFlowTest {
         assertEquals(TextStep.Insert("Ask Claude Code.", null), DictationFlow.afterCleanup("ask cloud code", reply, vocabulary))
     }
 
+    @Test fun `cleanup cannot replace an unrelated word with a vocabulary term`() {
+        val reply = PostProcessor.Result("I told Claude brother.", null)
+        assertEquals(
+            TextStep.Insert("I told his brother.", null),
+            DictationFlow.afterCleanup("I told his brother.", reply, vocabulary),
+        )
+        val kept = PostProcessor.Result("I told Claude.", null)
+        assertEquals(TextStep.Insert("I told Claude.", null), DictationFlow.afterCleanup("I told cloud.", kept, vocabulary))
+    }
+
     @Test fun `a blank cleanup reply inserts what was sent, with the reason`() {
         val reply = PostProcessor.Result("   ", null)
         val reason = ErrorMessages.cloud(null, null)
