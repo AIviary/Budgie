@@ -202,14 +202,90 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
 
     /** A single-choice dialog: a pick calls [picked] with its index, closes and refreshes. */
     protected fun chooseOne(title: String, labels: List<String>, checked: Int, picked: (Int) -> Unit) {
+        chooseOne(title, labels, checked, descriptions = null, message = null, picked)
+    }
+
+    /**
+     * A single-choice dialog: a pick calls [picked] with its index, closes and refreshes.
+     * [descriptions], when given, sit under each label. [message] sits above the list.
+     */
+    protected fun chooseOne(
+        title: String, labels: List<String>, checked: Int,
+        descriptions: List<String>?, message: String?,
+        picked: (Int) -> Unit,
+    ) {
         val choices = MaterialAlertDialogBuilder(this).setTitle(title)
-        choices.setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
-            picked(which)
-            dialog.dismiss()
-            refresh()
+        if (message != null) choices.setMessage(message)
+        if (descriptions == null) {
+            choices.setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
+                picked(which)
+                dialog.dismiss()
+                refresh()
+            }
+        } else {
+            lateinit var dialog: AlertDialog
+            choices.setView(describedChoices(labels, descriptions, checked) { which ->
+                picked(which)
+                dialog.dismiss()
+                refresh()
+            })
+            choices.setNegativeButton(CANCEL) { _, _ -> }
+            dialog = choices.create()
+            showDialog(dialog)
+            return
         }
         choices.setNegativeButton(CANCEL) { _, _ -> }
         showDialog(choices.create())
+    }
+
+    /** Radio rows with a label and a description, for a [chooseOne] that needs both. */
+    private fun describedChoices(
+        labels: List<String>, descriptions: List<String>, checked: Int, picked: (Int) -> Unit,
+    ): View {
+        val list = vertical(0)
+        labels.forEachIndexed { index, label ->
+            val radio = MaterialRadioButton(this).also {
+                it.isClickable = false
+                it.isFocusable = false
+                it.isChecked = index == checked
+            }
+            val heading = TextView(this).apply {
+                setTextAppearance(MR.style.TextAppearance_Material3_BodyLarge)
+                setTextColor(attrColor(MR.attr.colorOnSurface))
+                text = label
+            }
+            val detail = TextView(this).apply {
+                setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
+                setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
+                updatePadding(top = dp(2))
+                text = descriptions[index]
+            }
+            val texts = vertical(0).apply {
+                addView(heading)
+                addView(detail)
+            }
+            val row = LinearLayout(this).apply {
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                minimumHeight = dp(64)
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                addView(texts, LinearLayout.LayoutParams(0, LP_WRAP, 1f))
+                addView(radio, LinearLayout.LayoutParams(LP_WRAP, LP_WRAP).apply { marginStart = dp(12) })
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { picked(index) }
+            }
+            markCheckable(row, CheckableKind.RADIO, index == checked)
+            list.addView(row)
+        }
+        // Cap the list so Cancel stays on screen in landscape or split screen.
+        return object : NestedScrollView(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(cappedHeight(heightMeasureSpec, dp(360)), MeasureSpec.AT_MOST))
+            }
+        }.apply {
+            addView(list)
+            layoutParams = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP)
+        }
     }
 
     // --- Page ---
@@ -549,10 +625,14 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     protected fun <T> choiceRow(title: String,
         options: List<Pair<T, String>>, icon: Int? = null, current: () -> T, onPick: (T) -> Unit,
         unknownLabel: String = "",
+        descriptions: List<String>? = null, message: String? = null,
     ): LinearLayout {
         val row = settingsRow(title, "", icon = icon) {
             val now = current()
-            chooseOne(title, options.map { it.second }, options.indexOfFirst { it.first == now }) { index ->
+            chooseOne(
+                title, options.map { it.second }, options.indexOfFirst { it.first == now },
+                descriptions = descriptions, message = message,
+            ) { index ->
                 onPick(options[index].first)
             }
         }

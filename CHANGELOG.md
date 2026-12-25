@@ -10,6 +10,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ### Changed
 - **Hot bar** lists only the apps that already remember a pick. The list uses the same look as **Button & insertion → Apps**: app icons and a **Filter** field. Search filters those configured apps. **Add app** still picks an installed app or takes a package name. Tap a listed app to set its style, tone and language.
+- **Compact length** and **How much the words may change** now show a short description under each choice. Compact length says the pick is used when Compact is the style. Advanced cleanup names the word-change choices by what they do. Stored settings and cleanup prompts are unchanged.
 
 ### Fixed
 - Opening **Keyboard voice typing** no longer crashes Budgie. A keyboard microphone key can still open the voice screen. Close still returns to the previous keyboard.
