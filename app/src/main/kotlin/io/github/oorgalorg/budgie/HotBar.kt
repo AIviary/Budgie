@@ -37,9 +37,9 @@ internal object HotBar {
     fun toneMode(prefs: SharedPreferences): Remember = Remember.of(prefs[Prefs.REMEMBER_TONE])
     fun languageMode(prefs: SharedPreferences): Remember = Remember.of(prefs[Prefs.REMEMBER_LANGUAGE])
 
-    /** Whether the app a dictation goes to matters at all. */
+    /** Whether the app a dictation goes to matters at all. Once still starts from that app's saved default. */
     fun remembersByApp(prefs: SharedPreferences): Boolean =
-        Remember.BY_APP in listOf(styleMode(prefs), toneMode(prefs), languageMode(prefs))
+        listOf(styleMode(prefs), toneMode(prefs), languageMode(prefs)).any { it != Remember.EVERYWHERE }
 
     /** The prefs behind [remembersByApp]. */
     val MODE_KEYS: Set<String> = setOf(Prefs.REMEMBER_STYLE.key, Prefs.REMEMBER_TONE.key, Prefs.REMEMBER_LANGUAGE.key)
@@ -53,12 +53,12 @@ internal object HotBar {
      */
     fun inUse(prefs: SharedPreferences, app: String?): InUse {
         val picks = app?.let { apps(prefs)[it] }
-        val style = picks?.style?.takeIf { styleMode(prefs) == Remember.BY_APP && exists(prefs, it) }
-        val tone = picks?.tone?.takeIf { toneMode(prefs) == Remember.BY_APP }
+        // Once still starts from the app's saved default. A Hot Bar pick does not rewrite it.
+        val style = picks?.style?.takeIf { styleMode(prefs) != Remember.EVERYWHERE && exists(prefs, it) }
+        val tone = picks?.tone?.takeIf { toneMode(prefs) != Remember.EVERYWHERE }
         val language = when (languageMode(prefs)) {
-            Remember.BY_APP -> picks?.language
             Remember.EVERYWHERE -> prefs[Prefs.HOT_BAR_LANGUAGE]
-            Remember.ONCE -> null
+            Remember.BY_APP, Remember.ONCE -> picks?.language
         }
         return InUse(
             style ?: CleanupPrompts.selectedId(prefs), tone ?: CleanupPrompts.tone(prefs),

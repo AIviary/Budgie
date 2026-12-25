@@ -17,6 +17,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - **Settings** on the main screen use **Shared**, **Accessibility**, and **Voice screen**. **Apps** hides only the floating button.
 - **Hot bar** lists only the apps that already remember a pick. The list uses the same look as **Button & insertion → Apps**: app icons and a **Filter** field. Search filters those configured apps. **Add app** still picks an installed app or takes a package name. Tap a listed app to set its style, tone and language.
 - The keyboard voice screen shows the Budgie name and icon. The budgie sings while you speak, the same animation as the floating button.
+- When Hot bar remember is only for one dictation, a dictation still starts with that app's saved style, tone, and language. A Hot bar pick then lasts for that dictation only.
 
 ### Fixed
 - Opening **Keyboard voice typing** no longer crashes Budgie. A keyboard microphone key can still open the voice screen. Close still returns to the previous keyboard.

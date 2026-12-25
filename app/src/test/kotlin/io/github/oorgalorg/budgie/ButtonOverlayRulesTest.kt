@@ -153,8 +153,10 @@ class ButtonOverlayRulesTest {
         val picks = Prefs.HOT_BAR_APPS to """{"chat":{"style":"dev","tone":"casual","language":"es"}}"""
         val remembered = input(mapOf(picks))
         assertTrue(remembered != plain)
+        // Once still starts from the saved app default, so the actions stay the same.
         for (mode in listOf(Prefs.REMEMBER_STYLE, Prefs.REMEMBER_TONE, Prefs.REMEMBER_LANGUAGE)) {
-            assertTrue(mode.key, input(mapOf(picks, mode to "once")) != remembered)
+            assertEquals(mode.key, remembered, input(mapOf(picks, mode to "once")))
+            assertTrue(mode.key, input(mapOf(picks, mode to "everywhere")) != remembered)
         }
         val everywhere = Prefs.REMEMBER_LANGUAGE to "everywhere"
         assertTrue(input(mapOf(everywhere, Prefs.HOT_BAR_LANGUAGE to "es")) != input(mapOf(everywhere)))

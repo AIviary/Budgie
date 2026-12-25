@@ -38,7 +38,7 @@ Holding the button opens a short list beside the thumb: Style, Tone and Language
 |---|---|
 | Separately for each app (default) | Stored with the app's package name (`hot_bar_apps`, JSON), and used in that app until another pick there |
 | For all apps | A style or tone becomes the setting itself (`CleanupPrompts.selectId`, `selectTone`); a language goes to `hot_bar_language` |
-| No, only for one dictation | Nothing is stored |
+| No, only for one dictation | Nothing is stored. A dictation still starts with that app's saved style, tone and language. A pick lasts for that dictation only |
 
 - **When it applies:** to a dictation that is held or cleaned up. With "Only when I hold the button", a tap stays a plain dictation, untranslated. In Never, a remembered style is where the list opens, but doesn't turn cleanup on; a remembered language does translate a held dictation.
 - **Only what changed is stored.** A tone picked in an app leaves its style to the settings. Going back to the settings' own value, or to Original, is a pick like any other.
