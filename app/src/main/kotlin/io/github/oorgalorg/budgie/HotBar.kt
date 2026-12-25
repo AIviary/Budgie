@@ -68,7 +68,6 @@ internal object HotBar {
 
     private fun exists(prefs: SharedPreferences, style: String) = when (style) {
         in CleanupStyle.entries.map { it.id } -> true
-        CleanupPrompts.CUSTOM_ID -> CleanupPrompts.customSettings(prefs) != null
         else -> CleanupPrompts.load(prefs).custom.any { it.id == style }
     }
 

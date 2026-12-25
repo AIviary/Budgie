@@ -58,8 +58,7 @@ enum class Tone(val stored: String, val label: String, val subtitle: String) {
 
 /**
  * Everything that decides the built-in cleanup prompt. A [CleanupStyle] is a preset of these
- * values except the [tone], and settings that match no preset are the user's own ("Custom"),
- * like the graphics settings of a game.
+ * values except the [tone]; a style of the user's own is a [SavedCleanupPrompt] with any others.
  */
 data class CleanupSettings(
     val wording: Wording = Wording.KEEP,
@@ -76,7 +75,7 @@ data class CleanupSettings(
     /** Quick fix changes only errors, so there is nothing a tone could change. */
     val takesTone: Boolean get() = style() != CleanupStyle.QUICK_FIX
 
-    /** The preset with these values, whatever the tone and Compact's length, or null: Custom. */
+    /** The preset with these values, whatever the tone and Compact's length, or null. */
     fun style(): CleanupStyle? {
         val plain = copy(tone = Tone.MINE, wording = if (wording == Wording.MINIMAL) Wording.SHORTEN else wording)
         return CleanupStyle.entries.firstOrNull { it.settings == plain }
@@ -91,7 +90,7 @@ data class CleanupSettings(
         return parts.joinToString(", ")
     }
 
-    /** For the pref that remembers Custom while a preset is in use; [parse] reads it back. */
+    /** For a [SavedCleanupPrompt]; [parse] reads it back. */
     fun encode(): String = (listOf(wording.stored, tone.stored) + switches().map { if (it) "1" else "0" }).joinToString(",")
 
     private fun switches() = listOf(
@@ -109,7 +108,7 @@ data class CleanupSettings(
     }
 }
 
-/** The presets, in list order. [id] names them in saved dialogs; it is not stored in prefs. */
+/** The presets, in list order. [id] is what the hot bar remembers for an app. */
 enum class CleanupStyle(val id: String, val title: String, val subtitle: String, val settings: CleanupSettings) {
     QUICK_FIX(
         "quick_fix", "Quick fix", "Only errors: misheard words, typos and punctuation",

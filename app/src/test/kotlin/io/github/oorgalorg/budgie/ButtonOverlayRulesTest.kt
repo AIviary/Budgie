@@ -143,7 +143,6 @@ class ButtonOverlayRulesTest {
         assertTrue(input(mapOf(Prefs.CUSTOM_CLEANUP_PROMPTS to "broken", Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE to
             """[{"id":"a","name":"Mine","text":"Fix it"}]""")) != plain)
         assertTrue(input(mapOf(Prefs.SIMPLE_REWRITE_LEVEL to "rewrite")) != plain)
-        assertTrue(input(mapOf(Prefs.CLEANUP_CUSTOM_STYLE to CleanupSettings(formatLists = false).encode())) != plain)
         for (switch in listOf(
             Prefs.SIMPLE_FIX_RECOGNITION, Prefs.SIMPLE_QUESTION_MARKS, Prefs.SIMPLE_DROP_RESTARTS, Prefs.SIMPLE_KEEP_CORRECTIONS,
             Prefs.SIMPLE_REMOVE_FILLERS, Prefs.SIMPLE_FORMAT_LISTS,

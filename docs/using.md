@@ -98,7 +98,7 @@ Replacements run as whole words in one pass, before and after cleanup. Cleanup g
 
 ## Backup and sync
 
-**Backup and sync** moves your words, saved prompts, extra instructions, and cleanup style to another phone in one file, `budgie-prompts-vocabulary.json`. The file holds no API keys. A Custom style round-trips. An old file without the style fields still imports.
+**Backup and sync** moves your words, your own styles, saved prompts, extra instructions, and cleanup style to another phone in one file, `budgie-prompts-vocabulary.json`. The file holds no API keys. A Budgie up to 2.1.1 that shares the file shows your own styles as saved prompts. An old file without the style fields still imports.
 
 - **Import** asks whether to merge or replace. Merge keeps your lists and your selected prompt, and adds what is new. A prompt that differs is added as a second one. A word that both have keeps the heard spellings of both.
 - **Keep in sync** (off by default) works through a folder you pick, such as `Documents/Budgie`, that something else copies between your phones, for example Syncthing. An edit or a removal on one phone reaches the other. If both changed, the lists are merged. Sync runs while the floating button is on, or while keyboard voice typing is on. It stops only when both are off.

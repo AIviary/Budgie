@@ -148,10 +148,12 @@ class HotBarTest {
         CleanupPrompts.delete(prefs, "a")
         prefs.edit().put(Prefs.TRANSLATION_LANGUAGES, "fr").apply()
         assertEquals(InUse("everyday", Tone.MINE, null), HotBar.inUse(prefs, chat))
-        val custom = prefs(Prefs.HOT_BAR_APPS to """{"$chat":{"style":"custom"}}""")
-        assertEquals("everyday", HotBar.inUse(custom, chat).style)
-        custom.edit().put(Prefs.CLEANUP_CUSTOM_STYLE, CleanupSettings(formatLists = false).encode()).apply()
+        val picks = Prefs.HOT_BAR_APPS to """{"$chat":{"style":"custom"}}"""
+        assertEquals("everyday", HotBar.inUse(prefs(picks), chat).style)
+        // Custom of an older version is a saved style now, under the id the app remembers.
+        val custom = prefs(picks, Prefs.CLEANUP_CUSTOM_STYLE to CleanupSettings(formatLists = false).encode())
         assertEquals("custom", HotBar.inUse(custom, chat).style)
+        assertEquals("Custom", Perch.label(HotBar.startPick(custom, chat), null))
     }
 
     @Test fun `a style without a tone starts without one`() {

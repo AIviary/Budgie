@@ -6,8 +6,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-/** A prompt the user saved. [id] is stable; [name] is the list title. */
-data class SavedCleanupPrompt(val id: String, val name: String, val text: String)
+/**
+ * A prompt the user saved, or with [settings] a style of their own. [id] is stable; [name] is the
+ * list title. A style's prompt is written from its settings, in the tone in use; its [text] is for
+ * versions up to 2.1.1, which share the list file and know only prompts.
+ */
+data class SavedCleanupPrompt(val id: String, val name: String, val text: String, val settings: CleanupSettings? = null)
 
 /**
  * The selected cleanup prompt and the user's saved prompts, as [CleanupPrompts.load] reads them
@@ -31,9 +35,12 @@ object CleanupPrompts {
     const val SIMPLE = "simple"
     /** Stored as the selection: [CleanupStyle.DEV]. Older versions, and phones that share the list file, know it too. */
     const val DEV = "dev"
-    /** The [StyleOption.id] of settings that match no [CleanupStyle]; never stored as the selection. */
+    /**
+     * The id of the one unnamed style of versions up to 2.1.1. [moveCustom] gives it to the saved
+     * style it makes of that one, so an app that remembers Custom on the hot bar keeps it.
+     */
     const val CUSTOM_ID = "custom"
-    /** The title of settings that match no [CleanupStyle]. */
+    /** The first name of that style. */
     const val CUSTOM_TITLE = "Custom"
     /** Pref that keeps a `custom_cleanup_prompts` value [parseCustom] could not read in full (declared in [Prefs]). */
     val UNREADABLE_BACKUP: String get() = Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE.key
@@ -48,7 +55,7 @@ object CleanupPrompts {
         else -> null
     }
 
-    /** The settings in the prefs. While Dev or a saved prompt is selected they wait for their return. */
+    /** The settings in the prefs: those of the preset in use or, for Dev and everything saved, of the one before. */
     private fun storedSettings(prefs: SharedPreferences) = CleanupSettings(
         wording = Wording.of(prefs[Prefs.SIMPLE_REWRITE_LEVEL]),
         tone = Tone.of(prefs[Prefs.CLEANUP_TONE]),
@@ -69,13 +76,36 @@ object CleanupPrompts {
     fun selectTone(prefs: SharedPreferences, tone: Tone) = prefs.edit { put(Prefs.CLEANUP_TONE, tone.stored) }
 
     /** The settings in use; for a saved prompt, which has none, those that apply once it isn't selected. */
-    fun settings(prefs: SharedPreferences): CleanupSettings =
-        if (prefs[Prefs.SELECTED_CLEANUP_PROMPT] == DEV) CleanupStyle.DEV.settings.copy(tone = tone(prefs)) else storedSettings(prefs)
+    fun settings(prefs: SharedPreferences): CleanupSettings = when (val selected = prefs[Prefs.SELECTED_CLEANUP_PROMPT]) {
+        SIMPLE -> storedSettings(prefs)
+        DEV -> CleanupStyle.DEV.settings.copy(tone = tone(prefs))
+        else -> load(prefs).custom.firstOrNull { it.id == selected }?.settings?.copy(tone = tone(prefs)) ?: storedSettings(prefs)
+    }
 
-    /** The user's own settings, in use or remembered, with the tone in use; null if there are none. */
-    fun customSettings(prefs: SharedPreferences): CleanupSettings? =
-        storedSettings(prefs).takeIf { it.style() == null }
-            ?: CleanupSettings.parse(prefs[Prefs.CLEANUP_CUSTOM_STYLE])?.copy(tone = tone(prefs))
+    /** A style of the user's own; it goes with every tone, so none is kept in it. */
+    fun ownStyle(name: String, settings: CleanupSettings, id: String = UUID.randomUUID().toString()): SavedCleanupPrompt {
+        val toneless = settings.copy(tone = Tone.MINE)
+        return SavedCleanupPrompt(id, name.trim(), CleanupComposer.compose(toneless), toneless)
+    }
+
+    /**
+     * Makes a saved style of Custom, the one style of their own that a user of versions up to 2.1.1
+     * could have, in use or remembered. Also after an import of their list file.
+     */
+    fun moveCustom(prefs: SharedPreferences) {
+        val live = storedSettings(prefs).takeIf { it.style() == null }
+        val custom = (live ?: CleanupSettings.parse(prefs[Prefs.CLEANUP_CUSTOM_STYLE]) ?: return).copy(tone = Tone.MINE)
+        val store = load(prefs)
+        val existing = store.custom.firstOrNull { it.settings == custom }
+        val style = existing ?: ownStyle(uniqueName(CUSTOM_TITLE, store.custom), custom).let { new ->
+            if (store.custom.none { it.id == CUSTOM_ID }) new.copy(id = CUSTOM_ID) else new
+        }
+        val inUse = live != null && store.selectedId == SIMPLE
+        save(prefs, CleanupPromptStore(if (inUse) style.id else store.selectedId, if (existing == null) store.custom + style else store.custom)) {
+            if (live != null) putSettings(CleanupStyle.EVERYDAY.settings.copy(tone = tone(prefs)))
+            put(Prefs.CLEANUP_CUSTOM_STYLE, null)
+        }
+    }
 
     /** The length picked for Compact. */
     fun compactLength(prefs: SharedPreferences): Wording =
@@ -95,43 +125,35 @@ object CleanupPrompts {
         return if (style == CleanupStyle.COMPACT) inTone.copy(wording = compactLength(prefs)) else inTone
     }
 
-    /** Uses [style] in the tone in use. Settings of the user's own that it replaces are remembered for [selectCustom]. */
-    fun selectStyle(prefs: SharedPreferences, style: CleanupStyle) {
-        val own = storedSettings(prefs).takeIf { it.style() == null }
-        changeSettings(prefs, preset(prefs, style)) {
-            if (own != null) put(Prefs.CLEANUP_CUSTOM_STYLE, own.encode())
-        }
-    }
+    /** Uses [style] in the tone in use. */
+    fun selectStyle(prefs: SharedPreferences, style: CleanupStyle) = changeSettings(prefs, preset(prefs, style))
 
-    fun selectCustom(prefs: SharedPreferences) {
-        changeSettings(prefs, customSettings(prefs) ?: return)
-    }
-
-    /** Uses [settings], stored so that [DEV] is selected exactly when they are Dev's. */
-    fun changeSettings(prefs: SharedPreferences, settings: CleanupSettings, alsoWrite: SharedPreferences.Editor.() -> Unit = {}) {
+    /** Uses a preset's [settings], stored so that [DEV] is selected exactly when they are Dev's. */
+    fun changeSettings(prefs: SharedPreferences, settings: CleanupSettings) {
         if (settings.style() == CleanupStyle.DEV) {
-            // The other settings stay as they were, so Custom can come back.
             save(prefs, load(prefs).copy(selectedId = DEV)) { put(Prefs.CLEANUP_TONE, settings.tone.stored) }
             return
         }
         save(prefs, load(prefs).copy(selectedId = SIMPLE)) {
-            put(Prefs.SIMPLE_REWRITE_LEVEL, settings.wording.stored)
-            // Changed in Advanced, the length counts for Compact from then on.
+            putSettings(settings)
             if (settings.style() == CleanupStyle.COMPACT) put(Prefs.COMPACT_LENGTH, settings.wording.stored)
-            put(Prefs.CLEANUP_TONE, settings.tone.stored)
-            put(Prefs.SIMPLE_FIX_RECOGNITION, settings.punctuation)
-            put(Prefs.SIMPLE_QUESTION_MARKS, settings.questionMarks)
-            put(Prefs.SIMPLE_DROP_RESTARTS, settings.dropRestarts)
-            put(Prefs.SIMPLE_KEEP_CORRECTIONS, settings.keepCorrections)
-            put(Prefs.SIMPLE_REMOVE_FILLERS, settings.removeFillers)
-            put(Prefs.SIMPLE_FORMAT_LISTS, settings.formatLists)
-            put(Prefs.SIMPLE_SPOKEN_PUNCTUATION, settings.spokenPunctuation)
-            put(Prefs.CLEANUP_TECHNICAL, settings.technical)
-            alsoWrite()
         }
     }
 
-    /** The [StyleOption.id] in use: a saved prompt's, a [CleanupStyle.id] or [CUSTOM_ID]. */
+    private fun SharedPreferences.Editor.putSettings(settings: CleanupSettings) {
+        put(Prefs.SIMPLE_REWRITE_LEVEL, settings.wording.stored)
+        put(Prefs.CLEANUP_TONE, settings.tone.stored)
+        put(Prefs.SIMPLE_FIX_RECOGNITION, settings.punctuation)
+        put(Prefs.SIMPLE_QUESTION_MARKS, settings.questionMarks)
+        put(Prefs.SIMPLE_DROP_RESTARTS, settings.dropRestarts)
+        put(Prefs.SIMPLE_KEEP_CORRECTIONS, settings.keepCorrections)
+        put(Prefs.SIMPLE_REMOVE_FILLERS, settings.removeFillers)
+        put(Prefs.SIMPLE_FORMAT_LISTS, settings.formatLists)
+        put(Prefs.SIMPLE_SPOKEN_PUNCTUATION, settings.spokenPunctuation)
+        put(Prefs.CLEANUP_TECHNICAL, settings.technical)
+    }
+
+    /** The [StyleOption.id] in use: a saved style's or prompt's, or a [CleanupStyle.id] ([CUSTOM_ID] only before [moveCustom]). */
     fun selectedId(prefs: SharedPreferences): String {
         val store = load(prefs)
         return store.custom.firstOrNull { it.id == store.selectedId }?.id ?: settings(prefs).style()?.id ?: CUSTOM_ID
@@ -142,12 +164,11 @@ object CleanupPrompts {
         val style = CleanupStyle.entries.firstOrNull { it.id == id }
         when {
             style != null -> selectStyle(prefs, style)
-            id == CUSTOM_ID -> selectCustom(prefs)
             load(prefs).custom.any { it.id == id } -> select(prefs, id)
         }
     }
 
-    /** The saved prompt's name, the style's title or [CUSTOM_TITLE]. */
+    /** The name of the saved style or prompt, or the preset's title. */
     fun selectedName(prefs: SharedPreferences): String {
         val store = load(prefs)
         return store.custom.firstOrNull { it.id == store.selectedId }?.name
@@ -157,7 +178,7 @@ object CleanupPrompts {
     /** True unless a saved prompt, which is sent as written, or Quick fix is selected. */
     fun takesTone(prefs: SharedPreferences): Boolean {
         val store = load(prefs)
-        return store.custom.none { it.id == store.selectedId } && settings(prefs).takesTone
+        return store.custom.none { it.id == store.selectedId && it.settings == null } && settings(prefs).takesTone
     }
 
     /** [selectedName] and the tone, if the style takes one: "Everyday · Casual". */
@@ -165,7 +186,7 @@ object CleanupPrompts {
         selectedName(prefs) + if (takesTone(prefs)) " · ${tone(prefs).label}" else ""
 
     /**
-     * What the Perch offers: the presets, Custom if there is one, and the saved prompts, in the
+     * What the Perch offers: the presets, the user's own styles and the saved prompts, in the
      * screen's order. [inUse] is the [StyleOption.id] in use and [tone] the tone: those of the
      * settings, unless the hot bar remembers others ([HotBar.inUse]).
      */
@@ -176,8 +197,9 @@ object CleanupPrompts {
             StyleOption(id, title, CleanupComposer.compose(settings), id == inUse, settings.takeIf { it.takesTone })
         return buildList {
             for (style in CleanupStyle.entries) add(option(style.id, style.title, preset(prefs, style).copy(tone = tone)))
-            customSettings(prefs)?.let { add(option(CUSTOM_ID, CUSTOM_TITLE, it.copy(tone = tone))) }
-            load(prefs).custom.forEach { add(StyleOption(it.id, it.name, it.text, it.id == inUse)) }
+            val (styles, prompts) = load(prefs).custom.partition { it.settings != null }
+            for (own in styles) add(option(own.id, own.name, own.settings!!.copy(tone = tone)))
+            for (prompt in prompts) add(StyleOption(prompt.id, prompt.name, prompt.text, prompt.id == inUse))
         }
     }
 
@@ -199,6 +221,9 @@ object CleanupPrompts {
     /** A name for a saved prompt copied from the style called [title]. */
     fun copyName(title: String, existing: List<SavedCleanupPrompt>): String = uniqueName("$title copy", existing)
 
+    /** A name for a style of the user's own that starts from [preset]. */
+    fun ownName(preset: CleanupStyle, existing: List<SavedCleanupPrompt>): String = uniqueName("My ${preset.title}", existing)
+
     /** [base], or [base] with the first number from 2 that no prompt in [existing] has. */
     private fun uniqueName(base: String, existing: List<SavedCleanupPrompt>): String {
         if (existing.none { it.name == base }) return base
@@ -218,7 +243,8 @@ object CleanupPrompts {
                     val name = obj.stringOrNull("name")?.trim().orEmpty()
                     val text = obj.stringOrNull("text")?.trim().orEmpty()
                     if (id.isEmpty() || name.isEmpty() || text.isEmpty()) continue
-                    add(SavedCleanupPrompt(id, name, text))
+                    // Settings this version can't read leave the text, which says the same.
+                    add(SavedCleanupPrompt(id, name, text, CleanupSettings.parse(obj.stringOrNull("settings"))))
                 }
             }
         } catch (_: Exception) {
@@ -244,6 +270,7 @@ object CleanupPrompts {
                     .put("id", prompt.id)
                     .put("name", prompt.name)
                     .put("text", prompt.text)
+                    .put("settings", prompt.settings?.encode())
             )
         }
         return array.toString()
@@ -276,7 +303,8 @@ object CleanupPrompts {
         val settings = settings(prefs)
         cache?.let { if (it.selected == selected && it.custom == custom && it.settings == settings) return it.text }
         val store = load(prefs)
-        val text = if (store.selectedId == SIMPLE || store.selectedId == DEV) CleanupComposer.compose(settings) else store.selectedText()
+        val own = store.custom.firstOrNull { it.id == store.selectedId }
+        val text = if (own == null || own.settings != null) CleanupComposer.compose(settings) else own.text
         cache = Cached(selected, custom, settings, text)
         return text
     }
@@ -358,7 +386,7 @@ object CleanupPrompts {
         save(prefs, CleanupPromptStore(if (index >= 0) store.selectedId else prompt.id, custom))
     }
 
-    /** Remove a saved prompt. If it was selected, the built-in prompt with the stored settings is used. */
+    /** Remove a saved style or prompt. If it was selected, the built-in prompt with the stored settings is used. */
     fun delete(prefs: SharedPreferences, id: String) {
         val store = load(prefs)
         val custom = store.custom.filter { it.id != id }
@@ -375,17 +403,18 @@ object CleanupPrompts {
         if (!selected.isNullOrBlank()) {
             val store = load(prefs)
             if (store.selectedId != selected) save(prefs, store)
-            return
-        }
-        save(
-            prefs,
-            migrate(
-                selectedId = null,
-                customJson = customJson(prefs),
-                activePrompt = prefs[Prefs.POST_PROCESSING_PROMPT],
-                legacyCustom = prefs[Prefs.CUSTOM_POST_PROCESSING_PROMPT],
+        } else {
+            save(
+                prefs,
+                migrate(
+                    selectedId = null,
+                    customJson = customJson(prefs),
+                    activePrompt = prefs[Prefs.POST_PROCESSING_PROMPT],
+                    legacyCustom = prefs[Prefs.CUSTOM_POST_PROCESSING_PROMPT],
+                )
             )
-        )
+        }
+        moveCustom(prefs)
     }
 
     fun newPrompt(name: String, text: String) =

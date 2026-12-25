@@ -280,11 +280,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             list.addView(row)
         }
         // Cap the list so Cancel stays on screen in landscape or split screen.
-        return object : NestedScrollView(this) {
-            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(cappedHeight(heightMeasureSpec, dp(360)), MeasureSpec.AT_MOST))
-            }
-        }.apply {
+        return CappedScroll(this, dp(360)).apply {
             addView(list)
             layoutParams = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP)
         }
@@ -1160,6 +1156,13 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
 internal fun cappedHeight(heightSpec: Int, cap: Int): Int {
     val offered = View.MeasureSpec.getSize(heightSpec)
     return if (View.MeasureSpec.getMode(heightSpec) == View.MeasureSpec.UNSPECIFIED) cap else minOf(cap, offered)
+}
+
+/** A scroll that wraps its content but is at most [cap] pixels tall, and at most what its parent offers. */
+internal class CappedScroll(context: Context, private val cap: Int) : NestedScrollView(context) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(cappedHeight(heightMeasureSpec, cap), MeasureSpec.AT_MOST))
+    }
 }
 
 /** Android 16 replaced the boolean checked state with a three-state one; older versions have only the boolean. */

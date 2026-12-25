@@ -6,9 +6,9 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * A cleanup style the Perch offers: a preset, Custom or a saved prompt. [text] is its whole prompt
+ * A cleanup style the Perch offers: a preset, a style of the user's own or a saved prompt. [text] is its whole prompt
  * in the tone in use; [settings] gives it in another, null for a style without tones. [id] is a
- * [CleanupStyle.id], [CleanupPrompts.CUSTOM_ID] or a saved prompt's: what the hot bar remembers.
+ * [CleanupStyle.id] or that of the [SavedCleanupPrompt]: what the hot bar remembers.
  */
 internal data class StyleOption(
     val id: String, val title: String, val text: String, val selected: Boolean, val settings: CleanupSettings? = null,

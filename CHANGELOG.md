@@ -4,7 +4,13 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Added
+- **Your own cleanup styles.** Tap a style under **Cleanup** to see every setting it is made of. An example at the bottom shows what each setting does. It is written into the app, so it needs no key and is not a live AI result.
+- Change a built-in style and Budgie offers to save it as your own, with a name. The built-in style stays as it was. **New style** starts from any style. Make as many as you like. They show on the hot bar and in **App by app**, and they go with every tone.
+
 ### Changed
+- **Custom** is now the first of your own styles. You can rename or delete it. Apps that use it keep it. **Advanced cleanup** is gone: each style has those settings on its own page.
+- **Backup and sync** carries your own styles. An older Budgie that shares the file shows them as saved prompts. If it then writes the file, they stay prompts and can no longer be changed setting by setting.
 - **The settings are regrouped.** The main screen is now one short list in three groups, **Your text**, **Dictating** and **Budgie**, and each row shows what is in use. Your settings carry over, and none is gone.
 - **Speech to text** holds the choice between this phone and the cloud, your language, the models and the transcription service.
 - **Cleanup** holds when to clean up, the style and tone, your prompts, and the service for cleanup and translation.
