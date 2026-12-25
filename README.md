@@ -71,7 +71,7 @@ Use the floating button, or turn on keyboard voice typing and use a keyboard mic
 | Action | Result |
 |---|---|
 | Tap | Record. Tap again to stop. The button is red while you record. |
-| Hold | Record with AI cleanup. The button is purple. |
+| Hold, then let go | The hot bar opens. Recording starts when you let go. AI cleanup runs. The button is purple. |
 | Hold, then slide inward | Pick a cleanup style. |
 | Hold, slide to **Tone** or **Language**, then inward | Pick a tone, or a language to translate into. |
 | Hold, then slide to **As spoken** | Skip AI cleanup. The button turns red. |
@@ -149,7 +149,7 @@ Hold the button for cleanup (default). You can set cleanup to always or never.
 
 If cleanup fails, Budgie inserts the raw text.
 
-**Translation:** pick up to 6 languages under **AI cleanup → Translation**. Hold the button until the ring is full, slide to **Language**, then inward to a language. Letting go on **Add more** or **Settings** drops the recording and opens languages or settings.
+**Translation:** pick up to 6 languages under **AI cleanup → Translation**. Hold the button until the ring is full, slide to **Language**, then inward to a language. Let go to start recording. Letting go on **Add more** or **Settings** opens languages or settings. Recording does not start.
 
 If translation fails, nothing is inserted. Tap to retry the translation.
 

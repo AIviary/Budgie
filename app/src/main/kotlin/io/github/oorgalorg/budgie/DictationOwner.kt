@@ -479,13 +479,14 @@ internal class DictationOwner(private val context: Context) {
     @AnyThread
     private fun enter(next: Dictation, sessionId: Long? = null, onEnter: () -> Unit = {}) {
         runOnMain {
+            val before = dictation
             val written = state.enter(next, sessionId) ?: return@runOnMain
             onEnter()
             if (written !is Dictation.Recording) {
                 handler.removeCallbacks(recordingWarning)
                 handler.removeCallbacks(recordingLimit)
-                // The Perch belongs to a recording; one that ended by itself takes it along.
-                host?.dismissPerch()
+                // A recording that ended by itself takes the Perch along. A hold opens it while Idle.
+                if (before is Dictation.Recording) host?.dismissPerch()
             }
             // A polishing copy is still Transcribing: its network step goes on.
             if (written !is Dictation.Transcribing) clearWatchdog()

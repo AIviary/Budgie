@@ -8,22 +8,22 @@ The arc held at most nine chips of two letters, and came from Phone Whisper. Sty
 
 ## What the user sees
 
-Holding the button starts a recording, as before, and opens a short list beside the thumb: Style, Tone and Language, each with what it is set to, then As spoken and Settings. The budgie sits on Style. It hops one row for every slide step (40 dp by default; Button & insertion sets 32, 40 or 56), with a tick. Sliding inwards from Style, Tone or Language opens its choices; sliding back closes them and keeps the pick, which the row then shows. An arrow marks the rows that open a list. In a style, tone or language list, a faint outline marks the choice already in use. Letting go uses everything picked. Sliding past the last row keeps the menu open. A cancelled touch is not a release: the menu stays until the finger lifts.
+Holding the button opens a short list beside the thumb: Style, Tone and Language, each with what it is set to, then As spoken and Settings. Recording starts when the finger lifts, after the pick. A release with no slide still starts the hold recording. The microphone stays off while the thumb slides. A cancelled touch starts nothing. The budgie sits on Style. It hops one row for every slide step (40 dp by default; Button & insertion sets 32, 40 or 56), with a tick. Sliding inwards from Style, Tone or Language opens its choices; sliding back closes them and keeps the pick, which the row then shows. An arrow marks the rows that open a list. In a style, tone or language list, a faint outline marks the choice already in use. Letting go uses everything picked. Sliding past the last row keeps the menu open. A cancelled touch is not a release: the menu stays until the finger lifts.
 
 | Row | Letting go there |
 |---|---|
 | Style, Tone, Language | Uses the picks so far; none means the dictation goes on as the settings say |
 | As spoken | No AI cleanup for this dictation; a picked language stays |
-| Settings | Drops the recording and opens the main screen |
+| Settings | Opens the main screen. Recording does not start |
 | A style: presets, Custom (if there is one), saved prompts | Cleans this dictation up in that style, also when cleanup is Never |
 | A tone | The style in this tone |
 | Original | No translation |
 | A language ([Translation.offered]) | Translates into it |
-| Add more | Drops the recording and opens the Translation screen |
+| Add more | Opens the Translation screen. Recording does not start |
 
 - **Quick fix and saved prompts have no tone:** the Tone row is dimmed, says None and doesn't open. A tone picked before comes back with another style.
 - **When cleanup is Never** the budgie starts on As spoken, Style says Off and Tone None. Opening Style turns cleanup on for this dictation, also with the style in use; As spoken turns it off again.
-- **Letting go without moving changes nothing:** the dictation goes on as the settings say. So does a cancelled touch.
+- **Letting go without moving changes nothing:** the dictation goes on as the settings say. A cancelled touch that keeps the menu starts nothing until the finger lifts. A press that ends with no lift starts nothing.
 - **A pick is remembered** as the next section says. As spoken never is, and the cleanup mode stays as it is.
 - **The label** beside the button ("Polished · Formal · Spanish") says what was picked or is remembered and differs from the settings, until the text is in. It is hidden while the Perch is open. In Retry the ✕ takes its place and the badge on the button shows the language code.
 - **Colors** say where a row leads: purple for cleanup, red for as spoken, orange for leaving. The menu itself is in Budgie's navy, yellow and cream on every phone, not in the wallpaper's colors.

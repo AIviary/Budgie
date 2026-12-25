@@ -20,7 +20,7 @@ Main settings show **Floating button is on** or **Floating button is off**. They
 
 ## Dictate extras
 
-The menu you get by holding is the **hot bar**. It shows your **Style**, **Tone** and **Language**, then **As spoken** and **Settings**. Slide to one of the first three, then inward to its choices. The budgie hops from name to name. Your saved prompts are among the styles. Slide back and your pick stays. You can set the others too. Let go when it looks right.
+The menu you get by holding is the **hot bar**. Hold the button until the ring is full. The hot bar opens. The microphone stays off while you slide. Recording starts when you lift your finger. A cancelled touch starts nothing. The hot bar shows your **Style**, **Tone** and **Language**, then **As spoken** and **Settings**. Slide to one of the first three, then inward to its choices. The budgie hops from name to name. Your saved prompts are among the styles. Slide back and your pick stays. You can set the others too. Let go when it looks right.
 
 **Tone** is dimmed for Quick fix and saved prompts. Those have none. When cleanup is Never, Style says **Off** until you pick one.
 

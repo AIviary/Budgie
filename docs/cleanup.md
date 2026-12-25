@@ -59,7 +59,7 @@ Without a provider and without such a model, picking English shows a message say
 
 The cleanup and translation model translates when a provider is set. A cleanup and translation key is enough even if cleanup is **Never**.
 
-With **As spoken**, or when cleanup is **Never**, the translation only fixes errors. Letting go on **Add more** or **Settings** drops the recording and opens languages or settings.
+With **As spoken**, or when cleanup is **Never**, the translation only fixes errors. Let go to start recording. Letting go on **Add more** or **Settings** opens languages or settings. Recording does not start.
 
 If translation fails, nothing is inserted. Tap to retry the translation.
 
