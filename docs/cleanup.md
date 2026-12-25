@@ -9,7 +9,7 @@ This file holds cleanup styles, tones, extra instructions, Gemini thinking, and 
 - **Quick fix:** only errors: misheard words, typos and punctuation. Filler words stay.
 - **Everyday** (default): your words, without filler words and slips. Things you list off become a list.
 - **Polished:** also better grammar and smoother sentences.
-- **Compact:** cuts rambling, repeats and side comments. It keeps every request, name, number and date. **Compact length** sets how short: short, natural sentences, or as few words as possible.
+- **Compact:** cuts rambling, repeats and side comments. It keeps every request, name, number and date. **Compact length** is used when Compact is the style. **Short, natural sentences** cuts rambling and keeps full sentences, requests, names, numbers, and dates. **As few words as possible** cuts to a short note. Fragments are fine. It keeps requests, names, numbers, and dates.
 - **Dev:** for coding: technical names, spoken symbols, and "command …" for a shell command.
 
 **Tone** is how the result sounds. It goes with every style except Quick fix:
@@ -21,7 +21,7 @@ This file holds cleanup styles, tones, extra instructions, Gemini thinking, and 
 
 With Everyday and Dev, a tone replaces only the words that do not fit it. The tone stays when you change the style.
 
-**Advanced** shows every setting the style uses: how far cleanup may go (Keep my words, Polish, Rewrite, Shorten, Minimal), filler words, restarted phrases, corrections, punctuation, question marks, spoken punctuation, lists and technical terms. Change one and the style becomes **Custom**. Pick a style again to set everything back. Your Custom settings are kept, so you can pick Custom again. Compact has two lengths. Both count as Compact, not as Custom.
+**Advanced** shows every setting the style uses: **How much the words may change** (Keep my words, Better grammar and flow, Rewrite as written text, Short, natural sentences, As few words as possible), filler words, restarted phrases, corrections, punctuation, question marks, spoken punctuation, lists and technical terms. Keep my words changes only what the other settings name. Better grammar and flow fixes grammar and leaves nothing out. Rewrite as written text rebuilds spoken sentences and keeps every fact, name, number, and request. The last two choices are the Compact lengths. Change one and the style becomes **Custom**. Pick a style again to set everything back. Your Custom settings are kept, so you can pick Custom again. Compact has two lengths. Both count as Compact, not as Custom.
 
 Every style also repairs misheard words. A word or name that makes no sense in its sentence becomes the similar-sounding one that does. Missing letters are filled in. This has no switch. Words in your Vocabulary are tried first.
 
