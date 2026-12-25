@@ -6,7 +6,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ### Added
 - **Keyboard voice typing.** Android keyboard settings can list Budgie as a voice input method. A keyboard microphone key can open Budgie when Budgie is the first shortcut. HeliBoard opens the first voice shortcut. If the keyboard does not use Budgie, turn off other voice input methods, or check whether the keyboard can choose the voice input provider. HeliBoard currently cannot choose. Budgie cannot force the keyboard. Budgie has no in-app switch for this path. Android keyboard settings are the only enable and disable control.
-- **Keyboard voice typing dictation.** The voice screen records, transcribes, inserts with `commitText`, and returns to the previous keyboard. It uses the saved style, tone, language, and cleanup defaults. It has no hot bar. A missing microphone or local model opens Budgie settings. A failed transcription offers Retry and Discard. A password field gets no text and no clipboard copy. A failed insert copies the text.
+- **Keyboard voice typing dictation.** The voice screen records, transcribes, inserts with `commitText`, and returns to the previous keyboard. It uses the saved style, tone, language, and cleanup defaults. It has no hot bar. A missing microphone or local model opens Budgie settings. A failed transcription offers Retry and Close. A password field gets no text and no clipboard copy. A failed insert copies the text.
 - **Both paths.** When the floating button and keyboard voice typing are both on, only one dictation runs at a time. The paths share one loaded model and one idle timer. **Keep the floating button while the keyboard is open** is on by default.
 - **Input path status** at the top of main settings. The lines say whether the floating button and keyboard voice typing are on or off. When keyboard voice typing is on, a warning says that Budgie can see the selected text field. Budgie does not read that field. The permission is required.
 - **Keyboard voice typing** row under **Voice screen**. A tap opens Android keyboard settings. Budgie still has no in-app switch for this path.
@@ -36,6 +36,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - The Hot bar app search field says **Search all apps**.
 - The voice screen shows the style and tone chosen for this dictation beside the Budgie icon.
 - Voice-screen Retry after no speech or a failed transcription listens again and stays listening until you stop.
+- The keyboard selector shows the Budgie parrot icon next to the name.
+- After a failed voice-screen transcription, the screen offers Retry and Close. Close ends Retry and returns to the previous keyboard.
 
 ## 2.0.2-beta.3 – 2026-12-24
 

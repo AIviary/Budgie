@@ -6,11 +6,10 @@
     <string name="voice_screen_record">Record</string>
     <string name="voice_screen_stop">Stop</string>
     <string name="voice_screen_retry">Retry</string>
-    <string name="voice_screen_discard">Discard</string>
     <string name="voice_screen_ready">Tap Record, speak, then tap Stop.</string>
     <string name="voice_screen_recording">Recording. Tap Stop when you finish.</string>
     <string name="voice_screen_working">Transcribing…</string>
-    <string name="voice_screen_retry_hint">Transcription failed. Tap Retry, or Discard.</string>
+    <string name="voice_screen_retry_hint">Transcription failed. Tap Retry, or Close.</string>
     <string name="voice_screen_password">Budgie does not type into a password field.</string>
     <string name="voice_screen_busy">Finish dictation with the floating button</string>
     <string name="voice_screen_open_settings">Open Budgie to allow the microphone or download a model.</string>

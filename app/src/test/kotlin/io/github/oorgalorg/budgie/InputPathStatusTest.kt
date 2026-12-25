@@ -66,7 +66,16 @@ class InputPathStatusTest {
         assertTrue(xml.contains("android:imeSubtypeMode=\"voice\""))
         assertTrue(xml.contains("android:isAuxiliary=\"true\""))
         assertTrue(xml.contains("android:label=\"@string/app_name\""))
+        assertTrue(xml.contains("android:icon=\"@drawable/ic_ime_budgie\""))
         assertFalse(xml.contains("imeSubtypeMode=\"keyboard\""))
         assertFalse(xml.contains("Keyboard voice typing"))
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        val service = manifest.substringAfter("android:name=\".VoiceInputMethodService\"")
+            .substringBefore("</service>")
+        assertTrue(service.contains("android:icon=\"@drawable/ic_ime_budgie\""))
+        val icon = File("src/main/res/drawable/ic_ime_budgie.xml").readText()
+        assertTrue(icon.contains("android:width=\"24dp\""))
+        assertTrue(icon.contains("@color/budgie_yellow"))
+        assertTrue(icon.contains("@color/budgie_cream"))
     }
 }

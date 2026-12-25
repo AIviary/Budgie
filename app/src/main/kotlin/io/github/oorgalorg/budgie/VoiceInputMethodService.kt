@@ -48,7 +48,6 @@ class VoiceInputMethodService : InputMethodService() {
     private var pickLabelView: TextView? = null
     private var recordButton: MaterialButton? = null
     private var retryButton: MaterialButton? = null
-    private var discardButton: MaterialButton? = null
     private var budgieView: BudgieView? = null
 
     private val host = object : DictationHost {
@@ -157,15 +156,6 @@ class VoiceInputMethodService : InputMethodService() {
             setOnClickListener { retryOwned() }
         }
         retryButton = retry
-        val discard = MaterialButton(themed).apply {
-            text = getString(R.string.voice_screen_discard)
-            setOnClickListener {
-                if (!ownsDictation()) return@setOnClickListener
-                owner?.discardFailed()
-                closeSession()
-            }
-        }
-        discardButton = discard
         val close = MaterialButton(themed).apply {
             text = getString(R.string.voice_screen_close)
             setOnClickListener {
@@ -184,7 +174,6 @@ class VoiceInputMethodService : InputMethodService() {
             addView(status, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(record, buttonParams(pad))
             addView(retry, buttonParams(pad / 2))
-            addView(discard, buttonParams(pad / 2))
             addView(close, buttonParams(pad / 2))
             contentDescription = getString(R.string.app_name)
         }
@@ -350,7 +339,6 @@ class VoiceInputMethodService : InputMethodService() {
         recordButton?.isEnabled = !busy && !otherBusy && !retry
         recordButton?.isVisible = !retry
         retryButton?.isVisible = retry
-        discardButton?.isVisible = retry
         val label = if (mine && dictation !is Dictation.Idle) voicePickLabel() else null
         pickLabelView?.text = label
         pickLabelView?.isVisible = label != null

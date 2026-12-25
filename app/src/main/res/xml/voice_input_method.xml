@@ -4,6 +4,7 @@
     android:settingsActivity="io.github.oorgalorg.budgie.MainActivity"
     android:supportsSwitchingToNextInputMethod="true">
     <subtype
+        android:icon="@drawable/ic_ime_budgie"
         android:label="@string/app_name"
         android:imeSubtypeLocale=""
         android:imeSubtypeMode="voice"
