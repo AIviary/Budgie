@@ -142,6 +142,19 @@ class TypingSignalsTest {
         assertTrue(t.isTyping())
     }
 
+    @Test fun `an unclear lookup is tried again a few times and never hides the button`() {
+        val t = withHooks()
+        t.onStartInput("com.chat", plainText)
+        t.onFieldLookup(t.inputId, present = true)
+        repeat(3) { assertTrue(t.onFieldLookup(t.inputId, present = null)) }
+        repeat(2) { assertFalse(t.onFieldLookup(t.inputId, present = null)) }
+        assertTrue(t.isTyping())
+        t.onFieldLookup(t.inputId, present = true)
+        assertTrue("a clear answer starts the count again", t.onFieldLookup(t.inputId, present = null))
+        repeat(2) { t.onFieldLookup(t.inputId, present = false) }
+        assertFalse("a field that is gone isn't looked for again", t.onFieldLookup(t.inputId, present = null))
+    }
+
     @Test fun `a field that comes back counts with the keyboard, and without it once found`() {
         val t = withHooks()
         t.onStartInput("com.chat", plainText)

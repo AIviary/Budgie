@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- In "Only while typing in a text field", when Budgie can't tell whether the text field is still on screen, it now checks again up to three times. Before, the button could stay until the screen changed. The device log now shows the result of these checks, never the field's text ([#78](https://github.com/AIviary/Budgie/issues/78)).
+
 ## 2.1.1-beta.1 – 2026-12-25
 
 This is a beta of 2.1.1.
