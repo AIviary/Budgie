@@ -4,6 +4,17 @@
     <string name="accessibility_description">Dictation: records audio, transcribes, and inserts text into focused fields.</string>
     <string name="keyboard_voice_typing">Keyboard voice typing</string>
     <string name="voice_screen_close">Close</string>
+    <string name="voice_screen_record">Record</string>
+    <string name="voice_screen_stop">Stop</string>
+    <string name="voice_screen_retry">Retry</string>
+    <string name="voice_screen_discard">Discard</string>
+    <string name="voice_screen_ready">Tap Record, speak, then tap Stop.</string>
+    <string name="voice_screen_recording">Recording. Tap Stop when you finish.</string>
+    <string name="voice_screen_working">Transcribing…</string>
+    <string name="voice_screen_retry_hint">Transcription failed. Tap Retry, or Discard.</string>
+    <string name="voice_screen_password">Budgie does not type into a password field.</string>
+    <string name="voice_screen_busy">The floating button is dictating. Wait until it finishes.</string>
+    <string name="voice_screen_open_settings">Open Budgie to allow the microphone or download a model.</string>
     <string name="cluster_thread_cap">Budgie can use %1$s of this cluster, so transcription uses %2$s. The saved count stays %3$d.</string>
     <string name="download_progress">Downloading: %1$d%%</string>
     <string name="installing">Installing…</string>

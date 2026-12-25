@@ -28,15 +28,14 @@ class DictationPathsTest {
         assertFalse(folderSyncShouldRun(false, floatingButtonOn = true, keyboardVoiceTypingOn = true))
     }
 
-    @Test fun `until the voice input method is registered, keyboard voice typing is off`() {
-        assertFalse(KEYBOARD_VOICE_TYPING_REGISTERED)
+    @Test fun `the registered voice input method counts when it is bound`() {
+        assertTrue(KEYBOARD_VOICE_TYPING_REGISTERED)
         assertFalse(keyboardVoiceTypingOn(registered = false, bound = true))
         assertFalse(keyboardVoiceTypingOn(registered = false, bound = false))
         assertTrue(keyboardVoiceTypingOn(registered = true, bound = true))
         assertFalse(keyboardVoiceTypingOn(registered = true, bound = false))
-        // Current sync: accessibility service only, because the hook reports keyboard off.
-        assertTrue(folderSyncShouldRun(true, floatingButtonOn = true, keyboardVoiceTypingOn = keyboardVoiceTypingOn(bound = true)))
-        assertFalse(folderSyncShouldRun(true, floatingButtonOn = false, keyboardVoiceTypingOn = keyboardVoiceTypingOn(bound = true)))
+        assertTrue(folderSyncShouldRun(true, floatingButtonOn = false, keyboardVoiceTypingOn = keyboardVoiceTypingOn(bound = true)))
+        assertFalse(folderSyncShouldRun(true, floatingButtonOn = false, keyboardVoiceTypingOn = keyboardVoiceTypingOn(bound = false)))
     }
 
     @Test fun `a finished download loads the model only while the owner is alive`() {

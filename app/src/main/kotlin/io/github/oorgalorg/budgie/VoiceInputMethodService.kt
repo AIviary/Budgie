@@ -1,7 +1,12 @@
 package io.github.oorgalorg.budgie
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.ContextThemeWrapper
 import android.view.Gravity
@@ -13,6 +18,8 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.MainThread
+import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
@@ -20,19 +27,75 @@ import com.google.android.material.color.MaterialColors
 private const val TAG = "Budgie"
 
 /**
- * Auxiliary voice input method. A keyboard microphone key can open this screen.
- * This part shows the screen and returns to the previous keyboard. It does not record.
- * Insert uses `commitText` on the live input connection. Issue 104 calls that insert.
+ * Auxiliary voice input method. A keyboard microphone key opens this screen.
+ * Recording, transcription, and cleanup run on the shared [DictationOwner].
+ * Insert uses `commitText` on the live input connection.
  */
 class VoiceInputMethodService : InputMethodService() {
 
+    private val main = Handler(Looper.getMainLooper())
+    private var owner: DictationOwner? = null
     private var sessionClosed = false
+    private var startedDictation = false
+    private var lastFeedback: String? = null
 
     /** True when this input session started in a password editor. Never cleared mid-session. */
     private var startedInPassword = false
 
+    private var statusView: TextView? = null
+    private var recordButton: MaterialButton? = null
+    private var retryButton: MaterialButton? = null
+    private var discardButton: MaterialButton? = null
+
+    private val host = object : DictationHost {
+        override fun showFeedback(text: String, durationMs: Long) {
+            main.post {
+                lastFeedback = text
+                statusView?.text = text
+            }
+        }
+
+        override fun setLevel(level: Float) = Unit
+
+        override fun onOwnerStateChanged() {
+            main.post {
+                if (owner?.dictation is Dictation.Recording) lastFeedback = null
+                refreshUi()
+            }
+        }
+
+        override fun onOwnerPrefsChanged(key: String?) = Unit
+
+        override fun dismissPerch() = Unit
+
+        override fun captureTarget() = Unit
+
+        override fun currentApp(): String? = keyboardEditorApp(currentInputEditorInfo?.packageName)
+
+        override fun insert(text: String, onResult: (InsertResult) -> Unit) {
+            main.post { onResult(insertDictatedText(text)) }
+        }
+
+        override fun reportInsert(result: InsertResult, feedback: String?) {
+            val (message, _) = insertMessage(result, feedback)
+            message?.let { showFeedback(it) }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        owner = DictationRuntime.attachKeyboardVoiceTyping(this)
+    }
+
+    override fun onDestroy() {
+        stopIfBusy()
+        DictationRuntime.hideKeyboardVoiceHost()
+        DictationRuntime.detachKeyboardVoiceTyping()
+        owner = null
+        super.onDestroy()
+    }
+
     override fun onCreateInputView(): View {
-        // InputMethodService keeps the system IME theme. Material views need Theme.PhoneWhisper.
         val themed = ContextThemeWrapper(this, R.style.Theme_PhoneWhisper)
         val pad = dp(16)
         val title = TextView(themed).apply {
@@ -40,9 +103,35 @@ class VoiceInputMethodService : InputMethodService() {
             setTextColor(themeColor(themed, MR.attr.colorOnSurface))
             text = getString(R.string.keyboard_voice_typing)
         }
+        val status = TextView(themed).apply {
+            setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
+            setTextColor(themeColor(themed, MR.attr.colorOnSurfaceVariant))
+            setPadding(0, pad / 2, 0, 0)
+        }
+        statusView = status
+        val record = MaterialButton(themed).apply {
+            setOnClickListener { onRecordTap() }
+        }
+        recordButton = record
+        val retry = MaterialButton(themed).apply {
+            text = getString(R.string.voice_screen_retry)
+            setOnClickListener { owner?.retry() }
+        }
+        retryButton = retry
+        val discard = MaterialButton(themed).apply {
+            text = getString(R.string.voice_screen_discard)
+            setOnClickListener {
+                owner?.discardFailed()
+                closeSession()
+            }
+        }
+        discardButton = discard
         val close = MaterialButton(themed).apply {
             text = getString(R.string.voice_screen_close)
-            setOnClickListener { closeSession() }
+            setOnClickListener {
+                stopIfBusy()
+                closeSession()
+            }
         }
         return LinearLayout(themed).apply {
             orientation = LinearLayout.VERTICAL
@@ -50,9 +139,11 @@ class VoiceInputMethodService : InputMethodService() {
             setPadding(pad, pad, pad, pad)
             setBackgroundColor(themeColor(themed, MR.attr.colorSurfaceContainer))
             addView(title, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(close, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = pad
-            })
+            addView(status, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(record, buttonParams(pad))
+            addView(retry, buttonParams(pad / 2))
+            addView(discard, buttonParams(pad / 2))
+            addView(close, buttonParams(pad / 2))
             contentDescription = getString(R.string.keyboard_voice_typing)
         }
     }
@@ -70,12 +161,28 @@ class VoiceInputMethodService : InputMethodService() {
         sessionClosed = false
         if (info != null && InputTypes.isPassword(info.inputType)) startedInPassword = true
         super.onStartInputView(info, restarting)
+        DictationRuntime.showKeyboardVoiceHost(host)
+        if (startedInPassword) {
+            lastFeedback = getString(R.string.voice_screen_password)
+            refreshUi()
+            return
+        }
+        if (!restarting) tryStart()
+        else refreshUi()
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        super.onFinishInputView(finishingInput)
+        if (finishingInput) {
+            stopIfBusy()
+            DictationRuntime.hideKeyboardVoiceHost()
+            closeSession()
+        }
     }
 
     /**
-     * Type [text] into the editor this input method has. Issue 104 calls this after a dictation.
-     * Call this on the main thread. A password input type gets no text and no clipboard copy.
-     * A failed commit copies the text. This path does not walk accessibility fields.
+     * Type [text] into the editor this input method has. Call this on the main thread.
+     * A password input type gets no text and no clipboard copy. A failed commit copies the text.
      */
     @MainThread
     internal fun insertDictatedText(text: String): InsertResult {
@@ -109,6 +216,85 @@ class VoiceInputMethodService : InputMethodService() {
         return InsertResult.FAILED
     }
 
+    private fun tryStart() {
+        val live = owner ?: return
+        if (!dictationCanStart(live.dictation)) {
+            lastFeedback = getString(R.string.voice_screen_busy)
+            refreshUi()
+            return
+        }
+        val prefs = Prefs.of(this)
+        val mic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        val hasModel = LocalTranscriber.availableModels(this).isNotEmpty()
+        if (keyboardNeedsSettings(mic, prefs[Prefs.USE_LOCAL], hasModel)) {
+            openBudgieSettings()
+            lastFeedback = getString(R.string.voice_screen_open_settings)
+            refreshUi()
+            closeSession()
+            return
+        }
+        live.startKeyboardRecording()
+        startedDictation = live.dictation !is Dictation.Idle
+        refreshUi()
+    }
+
+    private fun onRecordTap() {
+        val live = owner ?: return
+        when (live.dictation) {
+            Dictation.Idle -> tryStart()
+            is Dictation.Recording -> live.stopAndTranscribe()
+            is Dictation.Retry -> live.retry()
+            is Dictation.Transcribing, is Dictation.Inserting -> Unit
+        }
+    }
+
+    private fun refreshUi() {
+        val live = owner
+        val dictation = live?.dictation ?: Dictation.Idle
+        if (startedDictation && keyboardReturnsAfter(dictation)) {
+            startedDictation = false
+            closeSession()
+            return
+        }
+        val recording = dictation is Dictation.Recording
+        val retry = dictation is Dictation.Retry
+        val busy = dictation is Dictation.Transcribing || dictation is Dictation.Inserting
+        statusView?.text = lastFeedback ?: when {
+            startedInPassword -> getString(R.string.voice_screen_password)
+            recording -> getString(R.string.voice_screen_recording)
+            busy -> getString(R.string.voice_screen_working)
+            retry -> getString(R.string.voice_screen_retry_hint)
+            else -> getString(R.string.voice_screen_ready)
+        }
+        recordButton?.text = when {
+            recording -> getString(R.string.voice_screen_stop)
+            retry -> getString(R.string.voice_screen_retry)
+            else -> getString(R.string.voice_screen_record)
+        }
+        recordButton?.isEnabled = !busy
+        retryButton?.isVisible = retry
+        discardButton?.isVisible = retry
+    }
+
+    private fun stopIfBusy() {
+        val live = owner ?: return
+        when (live.dictation) {
+            is Dictation.Recording -> live.abortRecording()
+            is Dictation.Transcribing -> live.stopWaiting("Stopped")
+            is Dictation.Retry -> live.discardFailed()
+            else -> Unit
+        }
+        startedDictation = false
+    }
+
+    private fun openBudgieSettings() {
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        )
+    }
+
     private fun commit(connection: InputConnection?, text: String): Boolean = try {
         connection != null && connection.commitText(text, 1)
     } catch (e: Exception) {
@@ -133,15 +319,11 @@ class VoiceInputMethodService : InputMethodService() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
+            stopIfBusy()
             closeSession()
             return true
         }
         return super.onKeyDown(keyCode, event)
-    }
-
-    override fun onFinishInputView(finishingInput: Boolean) {
-        super.onFinishInputView(finishingInput)
-        if (finishingInput) closeSession()
     }
 
     /** Give the previous keyboard back. Hide this screen if Android has no previous method. */
@@ -150,6 +332,11 @@ class VoiceInputMethodService : InputMethodService() {
         sessionClosed = true
         if (!switchToPreviousInputMethod()) requestHideSelf(0)
     }
+
+    private fun buttonParams(top: Int) =
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = top
+        }
 
     private fun themeColor(context: Context, attr: Int): Int =
         MaterialColors.getColor(context, attr, javaClass.simpleName)

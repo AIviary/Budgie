@@ -5,14 +5,16 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ## [Unreleased]
 
 ### Added
-- **Keyboard voice typing.** Android keyboard settings can list Budgie as a voice input method. A keyboard microphone key can open Budgie when Budgie is the first shortcut. Close the voice screen to give the previous keyboard back. This version does not record from that screen. Budgie has no in-app switch for this path. Android keyboard settings are the only enable and disable control.
-- **Keyboard voice typing insert.** The voice input method can type with `commitText` into the field it edits. A password field gets no text and no clipboard copy. A failed insert copies the text. This version still does not record from that screen.
+- **Keyboard voice typing.** Android keyboard settings can list Budgie as a voice input method. A keyboard microphone key can open Budgie when Budgie is the first shortcut. HeliBoard opens the first voice shortcut. If the keyboard does not use Budgie, turn off other voice input methods, or check whether the keyboard can choose the voice input provider. HeliBoard currently cannot choose. Budgie cannot force the keyboard. Budgie has no in-app switch for this path. Android keyboard settings are the only enable and disable control.
+- **Keyboard voice typing dictation.** The voice screen records, transcribes, inserts with `commitText`, and returns to the previous keyboard. It uses the saved style, tone, language, and cleanup defaults. It has no hot bar. A missing microphone or local model opens Budgie settings. A failed transcription offers Retry and Discard. A password field gets no text and no clipboard copy. A failed insert copies the text.
+- **Both paths.** When the floating button and keyboard voice typing are both on, only one dictation runs at a time. The paths share one loaded model and one idle timer. **Keep the floating button while the keyboard is open** is on by default.
 - **Input path status** at the top of main settings. The lines say whether the floating button and keyboard voice typing are on or off. When keyboard voice typing is on, a warning says that Budgie can see the selected text field. Budgie does not read that field. The permission is required.
-- **Keyboard voice typing** row under the status area. A tap opens Android keyboard settings. Budgie still has no in-app switch for this path.
+- **Keyboard voice typing** row under **Voice screen**. A tap opens Android keyboard settings. Budgie still has no in-app switch for this path.
 - **Setup paths.** The setup assistant lets you pick the floating button, keyboard voice typing, or both. It walks through each chosen path. A first run can finish without the accessibility explanation when you use only keyboard voice typing. The status card can say Ready when keyboard voice typing is on and the rest of setup is in place. Next-step titles are **Turn on the floating button** and **Turn on keyboard voice typing**.
 
 ### Changed
 - **Hold** opens the hot bar. Recording starts when you lift your finger. The microphone stays off while you slide. A cancelled touch starts nothing.
+- **Settings** on the main screen use **Shared**, **Accessibility**, and **Voice screen**. **Apps** hides only the floating button.
 - **Hot bar** lists only the apps that already remember a pick. The list uses the same look as **Button & insertion → Apps**: app icons and a **Filter** field. Search filters those configured apps. **Add app** still picks an installed app or takes a package name. Tap a listed app to set its style, tone and language.
 
 ### Fixed

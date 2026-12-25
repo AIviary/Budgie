@@ -44,11 +44,11 @@ I do not operate a relay server for these requests.
 
 ## Prompts and vocabulary file
 
-Export writes your vocabulary, your saved cleanup prompts and which prompt is selected to a file that you choose. The file holds no API keys and no other settings. Budgie does not upload it. If you pick a folder and turn on "Keep in sync", Budgie reads and writes that file in the folder by itself while its accessibility service is on. An app that copies the folder, such as Syncthing or a cloud storage app, does so under its own terms.
+Export writes your vocabulary, your saved cleanup prompts and which prompt is selected to a file that you choose. The file holds no API keys and no other settings. Budgie does not upload it. If you pick a folder and turn on "Keep in sync", Budgie reads and writes that file in the folder by itself while the floating button is on, or while keyboard voice typing is on. Sync stops only when both are off. An app that copies the folder, such as Syncthing or a cloud storage app, does so under its own terms.
 
 ## Keyboard voice typing
 
-When you turn on Keyboard voice typing in Android keyboard settings, Android can give Budgie the selected text field. Budgie reads the field input type to refuse a password field. Budgie does not read the field text. This version does not record audio from the voice screen. Budgie does not send that field content. A password field gets no typed text and no clipboard copy. If insert fails, Budgie copies the text to the clipboard and marks it sensitive.
+Budgie sees the focused field only while the voice input method is on. When you turn on Keyboard voice typing in Android keyboard settings, Android can give Budgie the selected text field. Budgie reads the field input type to refuse a password field. Budgie does not read the field text. The voice screen records audio for that dictation. Local mode keeps the audio on the phone. Cloud mode sends the audio to the provider you pick. A password field gets no typed text and no clipboard copy. If insert fails, Budgie copies the text to the clipboard and marks it sensitive.
 
 ## Accessibility Service
 

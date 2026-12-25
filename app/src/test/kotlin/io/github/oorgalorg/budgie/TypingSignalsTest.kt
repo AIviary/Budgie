@@ -246,4 +246,25 @@ class TypingSignalsTest {
                 )
             }
     }
+
+    @Test fun `both paths can hide the button while the keyboard is open`() {
+        assertTrue(shouldShowButton(
+            onlyWhileTyping = true, busy = false, locked = false, typing = true, allowedInApp = true,
+            bothPathsOn = true, keyboardOpen = true, keepButtonWithKeyboard = true,
+        ))
+        assertFalse(shouldShowButton(
+            onlyWhileTyping = true, busy = false, locked = false, typing = true, allowedInApp = true,
+            bothPathsOn = true, keyboardOpen = true, keepButtonWithKeyboard = false,
+        ))
+        // A busy dictation still shows the button.
+        assertTrue(shouldShowButton(
+            onlyWhileTyping = true, busy = true, locked = false, typing = true, allowedInApp = true,
+            bothPathsOn = true, keyboardOpen = true, keepButtonWithKeyboard = false,
+        ))
+        // One path on: the setting does not hide the button.
+        assertTrue(shouldShowButton(
+            onlyWhileTyping = true, busy = false, locked = false, typing = true, allowedInApp = true,
+            bothPathsOn = false, keyboardOpen = true, keepButtonWithKeyboard = false,
+        ))
+    }
 }

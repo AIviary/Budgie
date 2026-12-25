@@ -77,7 +77,10 @@ class WhisperAccessibilityService : AccessibilityService() {
         override fun onPerchRelease(pick: PerchPick?) = this@WhisperAccessibilityService.onPerchRelease(pick)
         override fun onDiscard() { owner?.discardFailed() }
         override fun onAccessibilityLongClick() = this@WhisperAccessibilityService.onAccessibilityLongClick()
-        override fun onSpokenAction(pick: PerchPick): Boolean = owner?.onSpokenAction(pick) == true
+        override fun onSpokenAction(pick: PerchPick): Boolean {
+            if (owner?.dictation is Dictation.Idle) DictationRuntime.takeFloatingHost()
+            return owner?.onSpokenAction(pick) == true
+        }
         override fun evaluateVisibility() = requestEvaluate()
     })
 
@@ -117,7 +120,9 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Overlay prefs only: model, VAD, idle release and folder sync belong to the owner. */
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == null || key == Prefs.OVERLAY_MODE.key || key in AppFilter.KEYS || key in HotBar.MODE_KEYS) {
+        if (key == null || key == Prefs.OVERLAY_MODE.key || key == Prefs.KEEP_BUTTON_WITH_KEYBOARD.key ||
+            key in AppFilter.KEYS || key in HotBar.MODE_KEYS
+        ) {
             configureEvents()
             requestEvaluate()
         }
@@ -194,9 +199,12 @@ class WhisperAccessibilityService : AccessibilityService() {
         appFilter = AppFilter.from(prefs)
         followsApp = followsFrontApp(onlyWhileTyping, hasHooks, appFilter, HotBar.remembersByApp(prefs))
         if (!followsApp) frontApp = null
-        askEvents(wantedEvents(onlyWhileTyping, hasHooks, followsApp, watchesField))
+        askEvents(wantedEvents(onlyWhileTyping, hasHooks, followsApp, watchesField, watchesKeyboard()))
         imeDirty = true
     }
+
+    /** Hide-with-keyboard needs window events even in "always" mode. */
+    private fun watchesKeyboard(): Boolean = !prefs()[Prefs.KEEP_BUTTON_WITH_KEYBOARD]
 
     private fun askEvents(events: Int) {
         askedEvents = events
@@ -210,7 +218,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun watchField(watch: Boolean) {
         if (watch == watchesField) return
         watchesField = watch
-        askEvents(wantedEvents(prefs().overlayKeyboardOnly(), Build.VERSION.SDK_INT >= 33, followsApp, watch))
+        askEvents(wantedEvents(prefs().overlayKeyboardOnly(), Build.VERSION.SDK_INT >= 33, followsApp, watch, watchesKeyboard()))
         if (watch) requestFieldCheck()
     }
 
@@ -300,8 +308,15 @@ class WhisperAccessibilityService : AccessibilityService() {
         refreshActions()
         val allowed = appFilter.allows(if (onlyWhileTyping) typing.inputSnapshot().first ?: frontApp else frontApp)
         val locked = !busy && allowed && (!onlyWhileTyping || typingNow) && isLocked()
+        val bothPathsOn = VoiceInputMethodService.isEnabled(this)
+        val keepWithKeyboard = prefs().let { it[Prefs.KEEP_BUTTON_WITH_KEYBOARD] }
+        if (!keepWithKeyboard && imeDirty) {
+            imeDirty = false
+            typing.imeVisible = queryImeVisible()
+        }
         val show = shouldShowButton(
             onlyWhileTyping = onlyWhileTyping, busy = busy, locked = locked, typing = typingNow, allowedInApp = allowed,
+            bothPathsOn = bothPathsOn, keyboardOpen = typing.imeVisible, keepButtonWithKeyboard = keepWithKeyboard,
         )
         watchField(show && !busy && onlyWhileTyping && typing.mayVanish() && !typing.imeVisible)
         if (show) {
@@ -412,7 +427,10 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun onTap() {
         val live = owner ?: return
         when (live.dictation) {
-            Dictation.Idle -> live.startRecording(cleanup = prefs().cleanupMode() == Prefs.CLEANUP_ALWAYS)
+            Dictation.Idle -> {
+                DictationRuntime.takeFloatingHost()
+                live.startRecording(cleanup = prefs().cleanupMode() == Prefs.CLEANUP_ALWAYS)
+            }
             is Dictation.Recording -> live.stopAndTranscribe()
             is Dictation.Transcribing, is Dictation.Inserting -> Unit
             is Dictation.Retry -> live.retry()
@@ -443,7 +461,10 @@ class WhisperAccessibilityService : AccessibilityService() {
     @MainThread
     private fun onAccessibilityLongClick() {
         val live = owner ?: return
-        if (live.dictation is Dictation.Idle) live.startHeldRecording() else onHold()
+        if (live.dictation is Dictation.Idle) {
+            DictationRuntime.takeFloatingHost()
+            live.startHeldRecording()
+        } else onHold()
     }
 
     @MainThread
@@ -458,6 +479,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             return
         }
         val chosen = pick ?: return
+        DictationRuntime.takeFloatingHost()
         live.startHeldRecording()
         val recording = live.dictation as? Dictation.Recording ?: return
         if ("en" in Translation.offered(prefs()) && !prefs().postProcessingTarget().isConfigured) {

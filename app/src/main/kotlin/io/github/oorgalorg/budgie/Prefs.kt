@@ -149,6 +149,11 @@ object Prefs {
     /** The language remembered for every app; absent leaves the text as spoken. */
     val HOT_BAR_LANGUAGE = OptionalStringPref("hot_bar_language")
     val OVERLAY_MODE = StringPref("overlay_mode", default = "keyboard")
+    /**
+     * When both paths are on, keep the floating button visible while the keyboard is open.
+     * Default on.
+     */
+    val KEEP_BUTTON_WITH_KEYBOARD = BooleanPref("keep_button_with_keyboard", default = true)
     /** Package names, one per line ([AppFilter]). */
     val APP_LIST = StringPref("app_list", default = "")
     val APP_LIST_MODE = StringPref("app_list_mode", default = "hide")
@@ -205,7 +210,7 @@ object Prefs {
             SIMPLE_FORMAT_LISTS, SIMPLE_SPOKEN_PUNCTUATION, SIMPLE_REMOVE_FILLERS, CLEANUP_EXTRA_INSTRUCTIONS,
             SIMPLE_REWRITE_LEVEL, CLEANUP_TONE, CLEANUP_TECHNICAL, CLEANUP_CUSTOM_STYLE,
             COMPACT_LENGTH, REMEMBER_STYLE, REMEMBER_TONE, REMEMBER_LANGUAGE, HOT_BAR_APPS, HOT_BAR_LANGUAGE,
-            OVERLAY_MODE,
+            OVERLAY_MODE, KEEP_BUTTON_WITH_KEYBOARD,
             PROMPT_FILE_FOLDER, PROMPT_FILE_SYNC, PROMPT_FILE_SYNCED_HASH, APP_LIST, APP_LIST_MODE,
             CANCEL_ON_SCREEN_OFF, HAPTICS, EDGE_GLOW, KEEP_SCREEN_ON, PERCH_STEP_DP, TRIM_SILENCE, CLEAN_AUDIO, LIVE_TRANSCRIPTION,
             NUM_THREADS, INSTALL_THREAD_DEFAULT, CPU_CLUSTER, MAX_RECORDING_MINUTES, IDLE_RELEASE_MINUTES,

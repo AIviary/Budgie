@@ -37,6 +37,12 @@ internal class ButtonSettingsActivity : SettingsScreen() {
                     "over password fields or on the lock screen. While recording, transcribing or offering a " +
                     "retry, it stays visible. If it never shows in an app, choose \"Always\"."
             ))
+            addView(switchRow(
+                "Keep the floating button while the keyboard is open",
+                "When the floating button and keyboard voice typing are both on, the button stays visible " +
+                    "while the keyboard is open. This is on by default.",
+                Prefs.KEEP_BUTTON_WITH_KEYBOARD, R.drawable.ic_sym_touch_app,
+            ))
             val apps = navRow("Apps", "", AppListActivity::class.java, R.drawable.ic_sym_tune)
             val appsSummary = apps.subtitle()
             appsSummary.isVisible = true

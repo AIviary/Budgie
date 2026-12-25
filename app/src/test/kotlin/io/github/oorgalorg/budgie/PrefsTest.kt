@@ -63,6 +63,7 @@ class PrefsTest {
         Golden("hot_bar_apps", STRING, null, BACKED_UP),
         Golden("hot_bar_language", STRING, null, BACKED_UP),
         Golden("overlay_mode", STRING, "keyboard", BACKED_UP),
+        Golden("keep_button_with_keyboard", BOOLEAN, true, BACKED_UP),
         Golden("prompt_vocab_folder_uri", STRING, null, NEVER),
         Golden("prompt_vocab_folder_sync", BOOLEAN, false, NEVER),
         Golden("prompt_vocab_file_sha256", STRING, null, NEVER),
@@ -143,6 +144,7 @@ class PrefsTest {
             Prefs.CUSTOM_CLEANUP_PROMPTS to "custom_cleanup_prompts",
             Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE to "custom_cleanup_prompts_unreadable",
             Prefs.SELECTED_CLEANUP_PROMPT to "selected_cleanup_prompt", Prefs.OVERLAY_MODE to "overlay_mode",
+            Prefs.KEEP_BUTTON_WITH_KEYBOARD to "keep_button_with_keyboard",
             Prefs.SIMPLE_FIX_RECOGNITION to "simple_fix_recognition",
             Prefs.SIMPLE_QUESTION_MARKS to "simple_question_marks",
             Prefs.SIMPLE_DROP_RESTARTS to "simple_drop_restarts",
@@ -178,7 +180,7 @@ class PrefsTest {
             Prefs.INCLUDE_BETA_RELEASES to "include_beta_releases",
             Prefs.UPDATE_CHECK_AT to "update_check_at", Prefs.UPDATE_CHECK_CACHE to "update_check_cache",
         )
-        assertEquals(64, named.size)
+        assertEquals(65, named.size)
         for ((pref, key) in named) {
             assertEquals(key, pref.key)
             assertTrue(key, Prefs.declared.any { it === pref })

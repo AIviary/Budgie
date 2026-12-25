@@ -1,0 +1,32 @@
+package io.github.oorgalorg.budgie
+
+/**
+ * Keyboard voice typing rules that the JVM tests can run. The voice screen has no hot bar and no
+ * extra cleanup control. Hold cleanup and the hot bar are the same choice: a keyboard dictation
+ * uses the saved style, tone, language, and cleanup defaults, plus hot bar memory when the editor
+ * package name is known.
+ */
+internal fun keyboardCleansUp(mode: String): Boolean = mode != Prefs.CLEANUP_NEVER
+
+/** The editor package name for Hot Bar, or null when the keyboard path does not know the app. */
+internal fun keyboardEditorApp(packageName: String?): String? =
+    packageName?.trim()?.takeIf { it.isNotEmpty() }
+
+/** Open Budgie settings when the microphone or the local model is missing. */
+internal fun keyboardNeedsSettings(
+    micGranted: Boolean,
+    useLocal: Boolean,
+    hasLocalModel: Boolean,
+): Boolean = !micGranted || (useLocal && !hasLocalModel)
+
+/** After a finished insert, give the previous keyboard back. Retry stays on the voice screen. */
+internal fun keyboardReturnsAfter(dictation: Dictation): Boolean = dictation is Dictation.Idle
+
+/** A new start is allowed only when no dictation is under way, including a retry offer. */
+internal fun dictationCanStart(dictation: Dictation): Boolean = dictation is Dictation.Idle
+
+/** The model may unload only when no dictation still needs the native models. */
+internal fun idleUnloadAllowed(dictation: Dictation): Boolean = !dictation.holdsNative
+
+/** The voice screen takes insert and feedback only while no dictation is under way. */
+internal fun keyboardHostTakesOver(dictation: Dictation): Boolean = dictation is Dictation.Idle

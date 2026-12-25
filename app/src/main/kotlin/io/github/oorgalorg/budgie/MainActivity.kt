@@ -62,12 +62,13 @@ class MainActivity :
         reading = readSetup()
         setScreen("Budgie") {
             addView(inputPathStatusView())
-            addView(keyboardVoiceTypingRow())
             addView(statusCardView())
             addView(nextStepsView())
+            sharedSection(this)
             transcriptionSection(this)
             cleanupSection(this)
-            phoneSection(this)
+            accessibilitySection(this)
+            voiceScreenSection(this)
             moreSection(this)
         }
         // On every creation, a rotation too: a prune cut short would leave paused rows unshown.
@@ -417,24 +418,48 @@ class MainActivity :
         }
     }
 
-    private fun phoneSection(page: LinearLayout) {
-        page.addView(sectionHeader("Phone settings"))
+    private fun sharedSection(page: LinearLayout) {
+        page.addView(sectionHeader("Shared"))
         val microphone = reportAsButton(settingsRow("Microphone", "", icon = R.drawable.ic_sym_mic) { mic.tap() })
         val micState = microphone.subtitle()
         page.addView(microphone)
+        onRefresh {
+            micState.text = micRowSubtitle(reading.micGranted, reading.micBlocked)
+            micState.isVisible = true
+        }
+    }
+
+    private fun accessibilitySection(page: LinearLayout) {
+        page.addView(sectionHeader("Accessibility"))
         val accessibility = reportAsButton(settingsRow("Accessibility service", "", icon = R.drawable.ic_sym_accessibility_new) { openDisclosure() })
         val serviceState = accessibility.subtitle()
         page.addView(accessibility)
         onRefresh {
-            micState.text = micRowSubtitle(reading.micGranted, reading.micBlocked)
-            micState.isVisible = true
             serviceState.text = serviceRowSubtitle(reading.shown)
             serviceState.isVisible = true
         }
+        page.addView(reportAsButton(navRow(
+            "Button & insertion", "When the floating button shows, vibration, edge glow, screen on and off",
+            ButtonSettingsActivity::class.java, R.drawable.ic_sym_touch_app,
+        )))
         val vendor = KeepRunningScreens.current().label
         page.addView(reportAsButton(navRow(
             "Keep running", "Background and battery settings for $vendor", KeepRunningActivity::class.java, R.drawable.ic_sym_battery_full,
         )))
+    }
+
+    private fun voiceScreenSection(page: LinearLayout) {
+        page.addView(sectionHeader("Voice screen"))
+        page.addView(keyboardVoiceTypingRow())
+        page.addView(switchRow(
+            "Keep the floating button while the keyboard is open",
+            "When both paths are on, the floating button stays visible while the keyboard is open. Default on.",
+            Prefs.KEEP_BUTTON_WITH_KEYBOARD, R.drawable.ic_sym_mic,
+        ))
+        page.addView(note(
+            "A keyboard dictation uses the saved style, tone, language, and cleanup defaults. " +
+                "The voice screen has no hot bar and no extra cleanup control."
+        ))
     }
 
     private fun moreSection(page: LinearLayout) {
@@ -442,10 +467,6 @@ class MainActivity :
         val links = listOf(
             navRow("Setup assistant", "Walk through the setup again", SetupWizardActivity::class.java, R.drawable.ic_sym_rocket_launch),
             navRow("API keys", "OpenAI, OpenRouter, Anthropic, Gemini and custom server", ApiKeysActivity::class.java, R.drawable.ic_sym_key),
-            navRow(
-                "Button & insertion", "When the button shows, vibration, edge glow, screen on and off",
-                ButtonSettingsActivity::class.java, R.drawable.ic_sym_touch_app,
-            ),
             navRow("Advanced", "CPU threads, memory, silence trimming, microphone", AdvancedSettingsActivity::class.java, R.drawable.ic_sym_tune),
             settingsRow("About", "Budgie $versionName · started from Phone Whisper and evilknivel's fork", icon = R.drawable.ic_sym_info) { openRepo() },
         )
