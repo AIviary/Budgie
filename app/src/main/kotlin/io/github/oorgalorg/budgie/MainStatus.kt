@@ -1,5 +1,7 @@
 package io.github.oorgalorg.budgie
 
+import android.content.SharedPreferences
+
 // The main screen's pure rules (docs/specs/07-main-screen-and-setup.md, D2 (b)): the service as
 // shown, the status card, the next steps, the row subtitles and the model pick. No Android types;
 // MainStatusTest pins them.
@@ -116,8 +118,8 @@ internal fun nextSteps(now: SetupReading): List<NextStep> = buildList {
         if (!now.hasLocalModel) add(
             if (now.modelDownloading) NextStep(
                 NextStepKind.MODEL, "Wait for the model download",
-                "A download is running: see Local models below", NextStepTarget.MODEL_LIST,
-            ) else NextStep(NextStepKind.MODEL, "Download a model", "Pick one under Local models below", NextStepTarget.MODEL_LIST)
+                "A download is running: see Speech to text", NextStepTarget.MODEL_LIST,
+            ) else NextStep(NextStepKind.MODEL, "Download a model", "Pick one under Speech to text", NextStepTarget.MODEL_LIST)
         )
     } else {
         now.transcription.missingSetup?.let { what ->
@@ -145,6 +147,39 @@ internal fun serviceRowSubtitle(shown: ServiceShown): String = when (shown) {
         "On, but not running. Turn it off and on again, then check \"Keep running\" so it doesn't happen again."
     ServiceShown.OFF -> "Tap to turn on in settings"
 }
+
+// The values of the main screen's rows.
+
+internal fun speechSummary(now: SetupReading, selectedModel: String): String = when {
+    !now.useLocal -> now.transcription.provider?.let { "In the cloud, ${it.label}" } ?: "In the cloud, no service picked"
+    !now.hasLocalModel -> "On this phone, no model yet"
+    else -> "On this phone, ${MODEL_CATALOG.firstOrNull { it.archive == selectedModel }?.name ?: selectedModel}"
+}
+
+internal fun cleanupSummary(mode: String, styleAndTone: String): String = when (mode) {
+    Prefs.CLEANUP_NEVER -> "Off"
+    Prefs.CLEANUP_ALWAYS -> "Always: $styleAndTone"
+    // An unknown stored mode acts as Hold.
+    else -> "When you hold the button: $styleAndTone"
+}
+
+internal fun recordingSummary(micGranted: Boolean, limitMinutes: Int): String = when {
+    !micGranted -> "The microphone isn't allowed yet"
+    limitMinutes == 0 -> "No time limit"
+    else -> "Stops after $limitMinutes minutes"
+}
+
+internal fun appsSummary(apps: Set<String>): String = when (apps.size) {
+    0 -> "Every app works the same"
+    1 -> "1 app has settings of its own"
+    else -> "${apps.size} apps have settings of their own"
+}
+
+/** The services with a key, and the custom server once it has an address. */
+internal fun servicesSummary(prefs: SharedPreferences): String = CloudProvider.entries.filter {
+    val pref = if (it == CloudProvider.CUSTOM) CUSTOM_BASE_URL_PREF else it.keyPref
+    !prefs.getString(pref, null).isNullOrBlank()
+}.joinToString(", ") { it.label }.ifEmpty { "None added" }
 
 /** The archive to select, or null to leave `model_name` as it is. */
 internal fun modelToSelect(

@@ -9,7 +9,7 @@ import kotlin.math.sqrt
 
 /**
  * The audio format Budgie records in (16 kHz mono PCM16), the shared silence-trimming lengths, and
- * the "Clean up audio" steps: a high-pass filter while recording ([HighPass]) and a level
+ * the "Even out the sound" steps: a high-pass filter while recording ([HighPass]) and a level
  * adjustment before transcription ([normalize]).
  */
 object Audio {

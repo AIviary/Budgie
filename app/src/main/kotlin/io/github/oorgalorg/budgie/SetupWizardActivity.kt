@@ -39,7 +39,6 @@ import java.util.Locale
 class SetupWizardActivity :
     StatusScreen() {
 
-    override val modelRows = ModelRowBinder(this, RowStyle.SETUP)
 
     /** Typed keys and the typed address, per provider, for as long as the assistant lives. */
     private val drafts = KeyDrafts()
@@ -497,7 +496,7 @@ class SetupWizardActivity :
         }
         if (verdict == CleanupNext.PROCEED_WITH_NOTE) {
             val missing = prefs().postProcessingTarget().missingSetup ?: "API key"
-            toast("No $missing yet: held dictations are not cleaned up until you add it under API keys")
+            toast("No $missing yet: held dictations are not cleaned up until you add it under AI services")
         }
         return true
     }

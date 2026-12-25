@@ -2,15 +2,19 @@ package io.github.oorgalorg.budgie
 
 import android.os.Bundle
 import android.view.View
+import android.widget.LinearLayout
 import androidx.core.content.edit
+import androidx.core.view.isVisible
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.radiobutton.MaterialRadioButton
 import io.github.oorgalorg.budgie.Prefs.threadChoiceDefault
 
 /**
- * "Advanced": threads, cores and memory of the local model, and the audio settings. The thread
+ * "Battery and speed": the presets ([SpeedPreset]) and the settings they are made of. The thread
  * rules are the pure functions in [CpuClusters]. Screens only write prefs; the service reloads the
  * model itself when one of these changes what it was loaded with.
  */
-internal class AdvancedSettingsActivity : SettingsScreen() {
+internal class BatterySettingsActivity : SettingsScreen() {
 
     /** The count the backup and the service use too. */
     private val cores = Runtime.getRuntime().availableProcessors()
@@ -24,15 +28,25 @@ internal class AdvancedSettingsActivity : SettingsScreen() {
      */
     private var clusterSize: Int? = null
 
+    /** The preset the settings match as of the last refresh; null for the user's own mix. */
+    private var shownPreset: SpeedPreset? = null
+
     override fun refresh() {
+        shownPreset = SpeedPreset.of(prefs(), cores, clusters)
         val selected = CpuClusters.selectedCluster(prefs()[Prefs.CPU_CLUSTER], clusters)
         clusterSize = selected?.let { CpuLayout.usableCores(it) }?.takeIf { it > 0 }
         super.refresh()
     }
 
     override fun buildScreen(savedInstanceState: Bundle?) {
-        setScreen("Advanced") {
-            addView(sectionHeader("Local models"))
+        setScreen("Battery and speed") {
+            addView(note("These settings are for speech to text on this phone. The cloud doesn't use them."))
+            for (preset in SpeedPreset.entries) addView(presetRow(preset))
+            val own = settingsRow(SpeedPreset.OWN_MIX, "The settings below, as you set them", radio(checked = true))
+            markCheckable(own, CheckableKind.RADIO, true)
+            onRefresh { own.isVisible = shownPreset == null }
+            addView(own)
+            addView(sectionHeader("What it is made of"))
             val threads = settingsRow("CPU threads", "", icon = R.drawable.ic_sym_memory) { pickThreads() }
             val threadsShown = threads.subtitle()
             onRefresh {
@@ -83,7 +97,7 @@ internal class AdvancedSettingsActivity : SettingsScreen() {
             val live = switchRow(
                 "Transcribe while you speak",
                 "Each part is transcribed after a pause while you keep talking, so the text is ready sooner. " +
-                    "Needs \"Trim silence\".",
+                    "Needs \"Skip silence\" under Recording.",
                 Prefs.LIVE_TRANSCRIPTION, R.drawable.ic_sym_speed,
             )
             onRefresh {
@@ -94,33 +108,38 @@ internal class AdvancedSettingsActivity : SettingsScreen() {
             }
             addView(live)
 
-            addView(sectionHeader("Audio"))
-            addView(switchRow(
-                "Trim silence", "Cuts pauses before transcribing: faster, cheaper, and fewer invented words",
-                Prefs.TRIM_SILENCE, R.drawable.ic_sym_content_cut,
-            ))
-            addView(switchRow(
-                "Clean up audio", "Filters out low rumble and evens out the volume before transcribing",
-                Prefs.CLEAN_AUDIO, R.drawable.ic_sym_tune,
-            ))
-            val limitOptions = Prefs.MAX_RECORDING_CHOICES.map { Pair(it, if (it == 0) "Off" else "$it minutes") }
-            addView(choiceRow("Recording limit", limitOptions, R.drawable.ic_sym_timer, Prefs.MAX_RECORDING_MINUTES))
-            addView(note(
-                "A recording stops and is transcribed after this long, with a warning 30 seconds before. " +
-                    "OpenAI accepts about 13 minutes of audio."
-            ))
-            val micOptions = listOf(
-                Pair(Prefs.MIC_VOICE_RECOGNITION, "Speech recognition (recommended)"),
-                Pair(Prefs.MIC_RAW, "Standard microphone"),
-            )
-            addView(choiceRow(
-                "Microphone source", micOptions, R.drawable.ic_sym_mic,
-                // Only "mic" picks the raw microphone; anything else records for speech recognition.
-                current = { if (prefs()[Prefs.MIC_SOURCE] == Prefs.MIC_RAW) Prefs.MIC_RAW else Prefs.MIC_VOICE_RECOGNITION },
-                onPick = { source -> prefs().edit { put(Prefs.MIC_SOURCE, source) } },
-            ))
-            addView(note("Try \"Standard microphone\" if recordings are too quiet on your phone."))
         }
+    }
+
+    private fun radio(checked: Boolean) = MaterialRadioButton(this).also {
+        it.isClickable = false
+        it.isFocusable = false
+        it.isChecked = checked
+    }
+
+    private fun presetRow(preset: SpeedPreset): LinearLayout {
+        val radio = radio(checked = false)
+        val row = settingsRow(preset.title, preset.subtitle, radio) { pick(preset) }
+        onRefresh {
+            radio.isChecked = shownPreset == preset
+            markCheckable(row, CheckableKind.RADIO, radio.isChecked)
+        }
+        return row
+    }
+
+    /** A mix of the user's own is stored nowhere else, so replacing it asks first. */
+    private fun pick(preset: SpeedPreset) {
+        fun use() {
+            preset.apply(prefs(), cores, clusters)
+            refresh()
+        }
+        if (shownPreset != null) return use()
+        showDialog(MaterialAlertDialogBuilder(this)
+            .setTitle("Use ${preset.title}?")
+            .setMessage("This replaces the settings below, which you set yourself.")
+            .setPositiveButton("Replace") { _, _ -> use() }
+            .setNegativeButton("Cancel", null)
+            .create())
     }
 
     private fun shownThreads(): Int = CpuClusters.shownThreads(prefs()[Prefs.NUM_THREADS], cores, clusterSize)

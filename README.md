@@ -59,11 +59,11 @@ The setup assistant walks through:
 
 Two optional pages open from the last page: **AI cleanup** (hold, always, or never, and its provider and key) and **Keep running** (the battery settings of your phone maker).
 
-Skip the assistant if you prefer. Run it again under **More settings → Setup assistant**.
+Skip the assistant if you prefer. Run it again under **Help and about → Run setup again**.
 
-The status area at the top of the settings shows whether the floating button and keyboard voice typing are on or off. When keyboard voice typing is on, a warning says that Budgie can see the selected text field. Budgie does not read that field. The permission is required. The status card below that says whether Budgie is ready. A path is ready when the accessibility service is on, or keyboard voice typing is on, and the rest of setup is in place. Setup does not list the accessibility service as missing when keyboard voice typing is on and the floating button is not required. While something is missing, **Next steps** below it lists each item; tap one to fix it. Next-step titles are **Turn on the floating button** and **Turn on keyboard voice typing**. When the card says **Ready**, open an app, tap a text field, and use the path you set up.
+The status card at the top of the settings says whether Budgie is ready. A path is ready when the accessibility service is on, or keyboard voice typing is on, and the rest of setup is in place. Setup does not list the accessibility service as missing when keyboard voice typing is on and the floating button is not required. While something is missing, **Next steps** below it lists each item; tap one to fix it. Next-step titles are **Turn on the floating button** and **Turn on keyboard voice typing**. When the card says **Ready**, open an app, tap a text field, and use the path you set up.
 
-Turn **Keyboard voice typing** on or off in Android keyboard settings. Budgie has no in-app switch for that path. Tap **Keyboard voice typing** under **Voice screen** to open those settings.
+Turn **Keyboard voice typing** on or off in Android keyboard settings. Budgie has no in-app switch for that path. Tap **Keyboard voice typing** in the settings to get there. While it is on, that page warns that Budgie can see the selected text field. Budgie does not read that field. The permission is required.
 
 ## Dictate
 
@@ -83,7 +83,7 @@ When both paths are on, only one dictation can run at a time. The two paths shar
 | Orange button | Transcription failed. Tap to retry. Tap **✕** to discard. |
 | Hold while it transcribes | Stop waiting. The recording or transcript stays for a retry. |
 
-The button shows while a text field has focus. It stays hidden over password fields and on the lock screen. **Button & insertion → Apps** hides only the floating button. It does not turn off keyboard voice typing. Drag the button to either edge.
+The button shows while a text field has focus. It stays hidden over password fields and on the lock screen. **App by app** can hide the floating button in some apps. It does not turn off keyboard voice typing. Drag the button to either edge.
 
 TalkBack names the button action in each state. More dictate notes: [docs/using.md](docs/using.md).
 
@@ -128,19 +128,19 @@ Downloads: [docs/using.md](docs/using.md).
 | Google (Gemini) | `gemini-transcribe-1` | `gemini-3.1-flash-lite` |
 | Custom | `whisper-1` | `gpt-4o-mini` |
 
-Claude does cleanup and translation only. Gemini transcribes, cleans up and translates. Create a Claude key in the [Claude Console](https://platform.claude.com). Create a Gemini key in [Google AI Studio](https://aistudio.google.com). The same Gemini key works for transcription and for cleanup. A custom server such as `https://api.groq.com/openai/v1` may omit the key. Put keys under **More settings → API keys**.
+Claude does cleanup and translation only. Gemini transcribes, cleans up and translates. Create a Claude key in the [Claude Console](https://platform.claude.com). Create a Gemini key in [Google AI Studio](https://aistudio.google.com). The same Gemini key works for transcription and for cleanup. A custom server such as `https://api.groq.com/openai/v1` may omit the key. Put keys under **AI services**.
 
 API key notes: [docs/settings.md](docs/settings.md).
 
-**Trim silence** (on by default).
+**Skip silence** (on by default).
 
-**Clean up audio** (on by default).
+**Even out the sound** (on by default).
 
 **Transcribe while you speak** (on by default, local models).
 
 **Vocabulary** on the main screen: each row is the spelling you want. You can add several heard spellings for that one word, for example `cloud code` and `clawed code` for `Claude Code`. **Edit as text** pastes a whole list. Vocabulary fixes names and spellings.
 
-**Export, import and sync**, on the Vocabulary and the Style and tone screen, moves your words, saved prompts, extra instructions, and cleanup style to another phone in one file, `budgie-prompts-vocabulary.json`. **Import** asks whether to merge or replace. **Keep in sync** is off by default.
+**Backup and sync** moves your words, saved prompts, extra instructions, and cleanup style to another phone in one file, `budgie-prompts-vocabulary.json`. **Import** asks whether to merge or replace. **Keep in sync** is off by default.
 
 Audio options, vocabulary, and sync: [docs/using.md](docs/using.md).
 
@@ -150,11 +150,11 @@ A chat model fixes punctuation, grammar, and recognition errors. It keeps your l
 
 Hold the button for cleanup (default). You can set cleanup to always or never.
 
-**AI cleanup → Style and tone** sets the cleanup style and tone. Pick **Quick fix**, **Everyday** (default), **Polished**, **Compact**, **Dev**, **Custom**, or a prompt you saved.
+**Cleanup** sets the cleanup style and tone. Pick **Quick fix**, **Everyday** (default), **Polished**, **Compact**, **Dev**, a style of your own, or a prompt you saved. Tap a style to see and change what it does.
 
 If cleanup fails, Budgie inserts the raw text.
 
-**Translation:** pick up to 6 languages under **AI cleanup → Translation**. Hold the button until the ring is full, slide to **Language**, then inward to a language. Let go to start recording. Letting go on **Add more** or **Settings** opens languages or settings. Recording does not start.
+**Translation:** pick up to 6 languages under **Translation**. Hold the button until the ring is full, slide to **Language**, then inward to a language. Let go to start recording. Letting go on **Add more** or **Settings** opens languages or settings. Recording does not start.
 
 If translation fails, nothing is inserted. Tap to retry the translation.
 
@@ -162,21 +162,27 @@ Cleanup and translation details: [docs/cleanup.md](docs/cleanup.md).
 
 ## Settings
 
-The main screen holds status, setup, **Shared**, Transcription, AI cleanup, **Accessibility**, and **Voice screen**. Shared holds the microphone. Accessibility holds the floating button settings. Voice screen holds keyboard voice typing. Other pages:
+The main screen shows the status, then one row per topic with what is in use now.
 
 | Page | Contents |
 |---|---|
-| **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
-| **Style and tone** | The style: *Quick fix*, *Everyday*, *Polished*, *Compact* and its length, *Dev*, your *Custom* settings, or a prompt you saved. The tone: *My tone*, *Casual*, *Professional* or *Formal*. **Advanced** shows and changes what the style does. Extra instructions are added to any of them. |
-| **Hot bar** | Whether the style, tone and language you pick by holding the button are remembered for each app, for all apps, or only for one dictation. When a field is only for one dictation, a dictation still starts with that app's saved value. The list shows only apps that remember a pick, with icons and a **Search all apps** field. Search finds every installed app |
-| **API keys** | Provider keys and custom server address (https only) |
-| **Button & insertion** | When the floating button shows, and in which apps, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off, hot bar slide distance, keep the button while the keyboard is open (on by default) |
-| **Advanced** | CPU threads, CPU cores, idle unload (default 5 min), live transcription (default on), silence trim, audio cleanup, recording limit (default 10 min), microphone source |
-| **Keep running** | Maker battery settings |
-| **About** | Installed version. Builds from GitHub Actions also show the commit. Opens this repository. |
-| **Updates** | Opens GitHub Releases. Highlights a newer version when one exists. **Include beta releases** sits next to it. |
+| **Your text** | |
+| Speech to text | On this phone or in the cloud, your language, the local models, the cloud service and its model |
+| Cleanup | When to clean up (hold, always, never). The style: *Quick fix*, *Everyday*, *Polished*, *Compact* and its length, *Dev*, a style of your own, or a prompt you saved. Tap a style to see and change its settings. The tone: *My tone*, *Casual*, *Professional* or *Formal*. Extra instructions, and the service and model for cleanup and translation. |
+| Vocabulary | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
+| Translation | Up to 6 languages for the hot bar |
+| **Dictating** | |
+| Button and hot bar | Turns the floating button on, and sets when it shows. What the hot bar remembers, and the slide distance. Vibration, edge glow (off by default), and **Keep running** with the battery settings of your phone maker. |
+| Keyboard voice typing | Opens Android keyboard settings. Keep the button while the keyboard is open (on by default). |
+| Recording | Microphone access and mode, recording limit (default 10 min), keep the screen on (on by default), cancel on screen off, skip silence, even out the sound |
+| App by app | Where the floating button shows, and the style, tone and language an app has of its own |
+| **Budgie** | |
+| AI services | Provider keys and custom server address (https only) |
+| Battery and speed | *Save battery*, *Balanced* (default) or *Always ready*, and each setting they are made of. For speech to text on this phone. |
+| Backup and sync | Your words, prompts and style in one file |
+| Help and about | Run setup again, updates, beta releases, the installed version. Builds from GitHub Actions also show the commit. |
 
-Advanced also has screen-off unload (default off) and lazy load (default on). Advanced defaults: [docs/settings.md](docs/settings.md).
+What the presets set, and the defaults: [docs/settings.md](docs/settings.md).
 
 Android backup restores general settings. API keys and models stay out of the backup. Enter the API keys again after a reinstall. Download local models again. Full backup facts: [PRIVACY.md](PRIVACY.md).
 

@@ -136,7 +136,7 @@ object Prefs {
     /** [Tone.stored]. */
     val CLEANUP_TONE = StringPref("cleanup_tone", default = "mine")
     val CLEANUP_TECHNICAL = BooleanPref("cleanup_technical", default = false)
-    /** The user's own [CleanupSettings.encode] while a preset has replaced them, so Custom can be picked again. */
+    /** The user's own [CleanupSettings.encode] of versions up to 2.1.1, read by [CleanupPrompts.moveCustom] and then removed. */
     val CLEANUP_CUSTOM_STYLE = OptionalStringPref("cleanup_custom_style")
     /** [Wording.stored] of the length picked for [CleanupStyle.COMPACT]. */
     val COMPACT_LENGTH = StringPref("cleanup_compact_length", default = "shorten")
@@ -329,7 +329,7 @@ object Prefs {
     }
 
     /**
-     * The count Advanced labels "(default)": what a seeded install started with (since 1.11), or
+     * The count Battery and speed labels "(default)": what a seeded install started with (since 1.11), or
      * the older fallback, never above [cores].
      */
     fun SharedPreferences.threadChoiceDefault(cores: Int): Int =

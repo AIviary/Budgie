@@ -27,7 +27,7 @@ internal fun missingSetup(
     if (paths.needsFloating && accessibility == AccessibilityState.OFF) add("accessibility service")
     if (paths.needsKeyboard && !keyboardVoiceTypingOn) add("keyboard voice typing")
     if (useLocal) {
-        if (!hasLocalModel) add("a local model (download one below)")
+        if (!hasLocalModel) add("a local model (download one under Speech to text)")
     } else {
         transcription.missingSetup?.let(::add)
     }

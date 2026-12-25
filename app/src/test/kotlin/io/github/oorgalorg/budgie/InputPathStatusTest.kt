@@ -2,26 +2,12 @@ package io.github.oorgalorg.budgie
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Status lines for the two input paths, and the enabled input-method match. */
+/** The keyboard voice typing row, and the enabled input-method match. */
 class InputPathStatusTest {
-
-    @Test
-    fun `on and off lines use the user-facing names`() {
-        val bothOn = inputPathStatus(floatingButtonOn = true, keyboardVoiceTypingOn = true)
-        assertEquals("Floating button is on", bothOn.floatingButton)
-        assertEquals("Keyboard voice typing is on", bothOn.keyboardVoiceTyping)
-        assertEquals(KEYBOARD_VOICE_TYPING_WARNING, bothOn.fieldWarning)
-
-        val bothOff = inputPathStatus(floatingButtonOn = false, keyboardVoiceTypingOn = false)
-        assertEquals("Floating button is off", bothOff.floatingButton)
-        assertEquals("Keyboard voice typing is off", bothOff.keyboardVoiceTyping)
-        assertNull(bothOff.fieldWarning)
-    }
 
     @Test
     fun `keyboard settings open input-method settings first, then voice-input settings`() {
@@ -38,15 +24,6 @@ class InputPathStatusTest {
         )
         assertEquals("On", keyboardVoiceTypingRowSubtitle(on = true))
         assertEquals("Tap to turn on in keyboard settings", keyboardVoiceTypingRowSubtitle(on = false))
-    }
-
-    @Test
-    fun `the field warning shows only when keyboard voice typing is on`() {
-        assertNull(inputPathStatus(floatingButtonOn = true, keyboardVoiceTypingOn = false).fieldWarning)
-        assertEquals(
-            "When voice typing is on, Budgie can see the selected text field. Budgie does not read that field. The permission is required.",
-            inputPathStatus(floatingButtonOn = false, keyboardVoiceTypingOn = true).fieldWarning,
-        )
     }
 
     @Test

@@ -25,6 +25,7 @@ object DialogTags {
     const val MODEL: String = "model"
     const val BUILTIN: String = "builtin"
     const val PROMPT: String = "prompt"
+    const val STYLE_NAME: String = "style_name"
     const val ENTRY: String = "entry"
     const val TEXT: String = "text"
     const val DISCLOSURE: String = "disclosure"

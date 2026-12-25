@@ -1,6 +1,9 @@
 # 07 — Main screen and setup assistant
 
 Status: **approved on 2026-12-21. D1 (b): essentials first. D2 (b): status first.**
+
+**The settings were regrouped after 2.1.1-beta.1.** Which screen holds which setting, and the parts of the main screen below the next steps, are now as in the settings table of [README.md](../../README.md). The rules here (entry, status, prefs, model rows, setup assistant) still hold; the screen names and the main screen layout are kept for the record.
+
 Plan: [rewrite-plan.md](../rewrite-plan.md), PR 7. Review findings: [legacy-code-review.md](../legacy-code-review.md) §6.1–§6.6, §6.8, §6.9, the rest of §6.7, and §7.6. It also closes the test gaps of §6 and §7 that sit in these files (`startSetupOnFirstRun`'s "configured" check, the `ensureModelSelected` pick rule, the cleanup-provider copy).
 
 This description is the only source for the new code. It says what the code must do, not how the old code did it. "Behaviour" describes the decided options, D1 (b) and D2 (b). "Decisions" keeps the options not chosen, for the record.

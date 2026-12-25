@@ -103,27 +103,31 @@ class PromptVocabularyFileTest {
         assertNull(parsed("""{"format":1,"selected":"simple"}""").style)
     }
 
-    @Test fun `a Custom style survives the round trip`() {
-        val custom = CleanupSettings(formatLists = false, tone = Tone.CASUAL)
+    @Test fun `a style of the user's own survives the round trip`() {
+        val style = CleanupPrompts.ownStyle("Letters", CleanupSettings(formatLists = false))
         val prefs = FakePrefs()
-        CleanupPrompts.changeSettings(prefs, custom)
-        prefs.edit { put(Prefs.CLEANUP_CUSTOM_STYLE, custom.encode()) }
-        assertEquals(CleanupPrompts.CUSTOM_TITLE, CleanupPrompts.selectedName(prefs))
+        CleanupPrompts.upsert(prefs, style)
+        CleanupPrompts.selectTone(prefs, Tone.CASUAL)
         val exported = PromptVocabularyFile.fromPhone(prefs)!!
         val parsed = parsed(PromptVocabularyFile.encode(exported))
         assertEquals(exported, parsed)
         val other = FakePrefs(Prefs.SIMPLE_REWRITE_LEVEL to "standard")
         PromptVocabularyFile.store(other, parsed)
-        assertEquals(CleanupPrompts.CUSTOM_TITLE, CleanupPrompts.selectedName(other))
-        assertEquals(custom.copy(tone = Tone.CASUAL), CleanupPrompts.settings(other))
-        assertEquals("simple", other[Prefs.SELECTED_CLEANUP_PROMPT])
-        assertEquals(custom.encode(), other[Prefs.CLEANUP_CUSTOM_STYLE])
+        assertEquals("Letters", CleanupPrompts.selectedName(other))
+        assertEquals(CleanupSettings(formatLists = false, tone = Tone.CASUAL), CleanupPrompts.settings(other))
+        assertTrue(PromptVocabularyFile.describe(parsed).contains("1 saved style and 0 saved prompts, with Letters selected"))
+    }
+
+    @Test fun `the Custom style in an older version's file becomes a saved style, once`() {
+        val file = parsed("""{"format":1,"selected":"simple","simple_format_lists":false,"cleanup_tone":"casual"}""")
+        val prefs = FakePrefs()
+        repeat(2) { PromptVocabularyFile.store(prefs, file.copy(prompts = CleanupPrompts.load(prefs).custom)) }
+        assertEquals("Custom · Casual", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertEquals(listOf(CleanupSettings(formatLists = false)), CleanupPrompts.load(prefs).custom.map { it.settings })
     }
 
     @Test fun `importing an old file leaves the phone's Custom style`() {
-        val custom = CleanupSettings(formatLists = false)
-        val prefs = FakePrefs()
-        CleanupPrompts.changeSettings(prefs, custom)
+        val prefs = FakePrefs(Prefs.SELECTED_CLEANUP_PROMPT to "simple", Prefs.SIMPLE_FORMAT_LISTS to false)
         PromptVocabularyFile.store(prefs, parsed("""{"format":1,"vocabulary":"iPhone"}"""))
         assertEquals("iPhone", prefs[Prefs.VOCABULARY])
         assertEquals(CleanupPrompts.CUSTOM_TITLE, CleanupPrompts.selectedName(prefs))

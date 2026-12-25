@@ -24,7 +24,7 @@ internal class SetupStatusTest {
 
     @Test fun `each missing step is named, in order`() {
         val localMode = missing(audio = false, service = AccessibilityState.OFF, local = true, model = false, transcription = keyless)
-        assertEquals(listOf("microphone permission", "accessibility service", "a local model (download one below)"), localMode)
+        assertEquals(listOf("microphone permission", "accessibility service", "a local model (download one under Speech to text)"), localMode)
         val cloudMode = missing(audio = false, service = AccessibilityState.OFF, transcription = keyless, cleanup = true, cleanupTarget = keyless)
         assertEquals(listOf("microphone permission", "accessibility service", "OpenAI API key", "OpenAI API key for cleanup"), cloudMode)
     }
@@ -35,7 +35,7 @@ internal class SetupStatusTest {
 
     @Test fun `local mode doesn't need a cloud transcription target`() {
         assertEquals(emptyList<String>(), missing(local = true, model = true, transcription = keyless))
-        assertEquals(listOf("a local model (download one below)"), missing(local = true, transcription = keyless))
+        assertEquals(listOf("a local model (download one under Speech to text)"), missing(local = true, transcription = keyless))
     }
 
     @Test fun `each task needs the key of its own provider`() {
