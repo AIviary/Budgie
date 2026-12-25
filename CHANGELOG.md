@@ -30,6 +30,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Opening the keyboard microphone during a floating-button dictation no longer pretends to record. The second start waits until the first dictation ends.
 - The Hot bar app list shows each app's saved style, tone, and language, also when remember is only for one dictation.
 - Keyboard voice typing no longer shows the floating button in an app that hides the button.
+- **Compact length** and **How much the words may change** now inset the title, the note, and the choice rows on the left, like the rest of the settings screens.
 
 ## 2.0.2-beta.3 – 2026-12-24
 

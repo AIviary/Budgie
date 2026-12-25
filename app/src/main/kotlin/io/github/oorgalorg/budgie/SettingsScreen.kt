@@ -232,6 +232,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             choices.setNegativeButton(CANCEL) { _, _ -> }
             dialog = choices.create()
             showDialog(dialog)
+            insetDescribedDialog(dialog)
             return
         }
         choices.setNegativeButton(CANCEL) { _, _ -> }
@@ -242,7 +243,8 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     private fun describedChoices(
         labels: List<String>, descriptions: List<String>, checked: Int, picked: (Int) -> Unit,
     ): View {
-        val list = vertical(0)
+        // The custom panel has no side padding. 24 dp plus the row's 8 dp matches the 32 dp notes.
+        val list = vertical(0).apply { updatePadding(left = dp(24)) }
         labels.forEachIndexed { index, label ->
             val radio = MaterialRadioButton(this).also {
                 it.isClickable = false
@@ -285,6 +287,17 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         }.apply {
             addView(list)
             layoutParams = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP)
+        }
+    }
+
+    /** Title and note already have 24 dp. Add 8 dp on the left so they match the 32 dp settings notes. */
+    private fun insetDescribedDialog(dialog: AlertDialog) {
+        val extra = dp(8)
+        dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.let {
+            it.updatePadding(left = it.paddingLeft + extra)
+        }
+        dialog.findViewById<TextView>(android.R.id.message)?.let {
+            it.updatePadding(left = it.paddingLeft + extra)
         }
     }
 
