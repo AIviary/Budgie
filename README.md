@@ -150,7 +150,7 @@ A chat model fixes punctuation, grammar, and recognition errors. It keeps your l
 
 Hold the button for cleanup (default). You can set cleanup to always or never.
 
-**AI cleanup → Style and tone** sets the cleanup style and tone. Pick **Quick fix**, **Everyday** (default), **Polished**, **Compact**, **Dev**, **Custom**, or a prompt you saved.
+**AI cleanup → Style and tone** sets the cleanup style and tone. Pick **Quick fix**, **Everyday** (default), **Polished**, **Reworked**, **Compact**, **Dev**, **Custom**, or a prompt you saved.
 
 If cleanup fails, Budgie inserts the raw text.
 
@@ -167,7 +167,7 @@ The main screen holds status, setup, **Shared**, Transcription, AI cleanup, **Ac
 | Page | Contents |
 |---|---|
 | **Vocabulary** | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
-| **Style and tone** | The style: *Quick fix*, *Everyday*, *Polished*, *Compact* and its length, *Dev*, your *Custom* settings, or a prompt you saved. The tone: *My tone*, *Casual*, *Professional* or *Formal*. **Advanced** shows and changes what the style does. Extra instructions are added to any of them. |
+| **Style and tone** | The style: *Quick fix*, *Everyday*, *Polished*, *Reworked*, *Compact* and its length, *Dev*, your *Custom* settings, or a prompt you saved. The tone: *My tone*, *Casual*, *Professional* or *Formal*. **Advanced** shows and changes what the style does. Extra instructions are added to any of them. |
 | **Hot bar** | Whether the style, tone and language you pick by holding the button are remembered for each app, for all apps, or only for one dictation. When a field is only for one dictation, a dictation still starts with that app's saved value. The list shows only apps that remember a pick, with icons and a **Search all apps** field. Search finds every installed app |
 | **API keys** | Provider keys and custom server address (https only) |
 | **Button & insertion** | When the floating button shows, and in which apps, vibration, edge glow (off by default), keep screen on (on by default), cancel on screen off, hot bar slide distance, keep the button while the keyboard is open (on by default) |

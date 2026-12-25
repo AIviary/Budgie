@@ -6,7 +6,7 @@ which CleanupEvalPromptsTest keeps equal to what the app sends; "before" is the 
 1.13.1. The requests have the app's settings (temperature, thinking) but no retry with others.
 
     python3 scripts/cleanup_eval/run.py --provider openai|gemini|anthropic|openrouter \\
-        [--model ID] [--prompts before,quick_fix,everyday,polished,dev,rewrite] [--repeat 1] [-v]
+        [--model ID] [--prompts before,quick_fix,everyday,polished,reworked,dev] [--repeat 1] [-v]
 
 A prompt such as polished_formal is a style in a tone; it runs only the cases that name it, since a
 tone may change the words of any other.

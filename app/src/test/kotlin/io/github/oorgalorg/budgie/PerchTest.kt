@@ -81,7 +81,7 @@ internal class PerchTest {
         assertEquals("Everyday", plain.single { it.selected }.title)
 
         val custom = CleanupPrompts.options(FakePrefs(Prefs.SIMPLE_FORMAT_LISTS to false, Prefs.CUSTOM_CLEANUP_PROMPTS to saved))
-        assertEquals(listOf("Quick fix", "Everyday", "Polished", "Compact", "Dev", "Custom", "My emails"), custom.map { it.title })
+        assertEquals(listOf("Quick fix", "Everyday", "Polished", "Reworked", "Compact", "Dev", "Custom", "My emails"), custom.map { it.title })
         assertEquals("Custom", custom.single { it.selected }.title)
 
         val own = CleanupPrompts.options(FakePrefs(Prefs.SELECTED_CLEANUP_PROMPT to "a", Prefs.CUSTOM_CLEANUP_PROMPTS to saved))

@@ -330,7 +330,7 @@
    "everyday",
    "polished",
    "dev",
-   "rewrite"
+   "reworked"
   ]
  },
  {
@@ -348,7 +348,7 @@
    "everyday",
    "polished",
    "dev",
-   "rewrite"
+   "reworked"
   ]
  },
  {
@@ -366,7 +366,7 @@
    "everyday",
    "polished",
    "dev",
-   "rewrite"
+   "reworked"
   ]
  },
  {
@@ -384,7 +384,7 @@
    "everyday",
    "polished",
    "dev",
-   "rewrite"
+   "reworked"
   ]
  },
  {
@@ -402,7 +402,7 @@
    "everyday",
    "polished",
    "dev",
-   "rewrite"
+   "reworked"
   ]
  },
  {
@@ -420,7 +420,7 @@
    "everyday",
    "polished",
    "dev",
-   "rewrite"
+   "reworked"
   ]
  },
  {
@@ -467,7 +467,7 @@
   ],
   "prompts": [
    "polished",
-   "rewrite"
+   "reworked"
   ]
  },
  {
@@ -484,7 +484,7 @@
    "everyday",
    "polished",
    "dev",
-   "rewrite"
+   "reworked"
   ]
  },
  {
@@ -502,7 +502,7 @@
    "everyday",
    "polished",
    "dev",
-   "rewrite"
+   "reworked"
   ]
  },
  {
@@ -520,7 +520,7 @@
    "everyday",
    "polished",
    "dev",
-   "rewrite"
+   "reworked"
   ]
  },
  {
@@ -539,7 +539,7 @@
    "everyday",
    "polished",
    "dev",
-   "rewrite"
+   "reworked"
   ]
  },
  {
@@ -557,7 +557,7 @@
    "everyday",
    "polished",
    "dev",
-   "rewrite",
+   "reworked",
    "quick_fix"
   ]
  },
@@ -590,8 +590,10 @@
   "prompts": [
    "everyday_professional",
    "polished_professional",
+   "reworked_professional",
    "everyday_formal",
-   "polished_formal"
+   "polished_formal",
+   "reworked_formal"
   ]
  },
  {
@@ -608,7 +610,8 @@
   ],
   "prompts": [
    "everyday_formal",
-   "polished_formal"
+   "polished_formal",
+   "reworked_formal"
   ]
  },
  {
@@ -624,7 +627,8 @@
   ],
   "prompts": [
    "everyday_casual",
-   "polished_casual"
+   "polished_casual",
+   "reworked_casual"
   ]
  },
  {
@@ -641,8 +645,10 @@
   "prompts": [
    "everyday_professional",
    "polished_professional",
+   "reworked_professional",
    "everyday_formal",
-   "polished_formal"
+   "polished_formal",
+   "reworked_formal"
   ]
  },
  {
@@ -731,5 +737,78 @@
    "compact_minimal"
   ],
   "max_words": 4
+ },
+ {
+  "id": "reworked-ramble",
+  "kind": "reworked",
+  "text": "So the thing with the garage is that it's full, it's completely full, there's just no room in there, and my bike is outside, which by the way needs new tires, so I think maybe we should rent a storage unit for two months.",
+  "want": [
+   "garage",
+   "bike",
+   "storage unit",
+   "two months|2 months",
+   "think|maybe|might|could|perhaps"
+  ],
+  "avoid": [
+   "the thing with",
+   "by the way"
+  ],
+  "prompts": [
+   "reworked"
+  ],
+  "max_words": 34
+ },
+ {
+  "id": "reworked-keeps-points",
+  "kind": "reworked",
+  "text": "Okay so the client called and they want the blue version, and also they want it by the ninth, and oh yeah they asked if shipping is included, can you find that out?",
+  "want": [
+   "client",
+   "blue",
+   "ninth|9th|9",
+   "shipping",
+   "?"
+  ],
+  "avoid": [
+   "oh yeah"
+  ],
+  "prompts": [
+   "reworked",
+   "reworked_professional"
+  ]
+ },
+ {
+  "id": "reworked-unsure",
+  "kind": "reworked",
+  "text": "I might be wrong but I kind of feel like the second design is easier to read than the first one.",
+  "want": [
+   "second",
+   "might|may|think|feel|seems|could|perhaps"
+  ],
+  "avoid": [
+   "kind of feel like"
+  ],
+  "prompts": [
+   "reworked",
+   "reworked_professional"
+  ]
+ },
+ {
+  "id": "reworked-german",
+  "kind": "reworked",
+  "text": "Also das Treffen am Montag, das müssen wir verschieben, also ich kann da nicht, und Jana kann da auch nicht, vielleicht dann lieber Mittwoch.",
+  "want": [
+   "Montag",
+   "Jana",
+   "Mittwoch",
+   "vielleicht|eventuell|könnten"
+  ],
+  "avoid": [
+   "Monday",
+   "Wednesday"
+  ],
+  "prompts": [
+   "reworked"
+  ]
  }
 ]

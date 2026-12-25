@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Added
+- **Reworked,** a new cleanup style after Polished. Cleanup may use new words and a new order. It cuts repetition and side comments, and keeps every point, name, number and request, and how sure you sounded. It goes with every tone. If you had set **Rewrite as written text** in Advanced with nothing else changed, that is now Reworked instead of Custom.
+
 ## 2.1.1-beta.1 – 2026-12-25
 
 This is a beta of 2.1.1.
