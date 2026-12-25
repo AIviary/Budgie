@@ -60,6 +60,7 @@ internal class TypingSignals {
     /** A lookup found this input's field. One it never finds (some terminals and games) isn't missed. */
     private var fieldSeen = false
     private var fieldMisses = 0
+    private var unclearLookups = 0
     private val fieldGone get() = fieldMisses >= MISSES_UNTIL_GONE
 
     /**
@@ -78,6 +79,7 @@ internal class TypingSignals {
         inputId++
         fieldSeen = false
         fieldMisses = 0
+        unclearLookups = 0
     }
 
     fun onFinishInput() {
@@ -92,11 +94,14 @@ internal class TypingSignals {
 
     /**
      * Whether the field of input [id] is still on screen. A field that was seen and is then missed
-     * [MISSES_UNTIL_GONE] times in a row is gone; one miss can be an app too busy to answer. Returns
-     * true when another lookup must confirm a miss.
+     * [MISSES_UNTIL_GONE] times in a row is gone; one miss can be an app too busy to answer.
+     * Null means the lookup couldn't tell. Returns true when another lookup must confirm a miss, or
+     * try again after an unclear one, at most [MAX_UNCLEAR_RETRIES] times in a row.
      */
-    fun onFieldLookup(id: Int, present: Boolean): Boolean {
+    fun onFieldLookup(id: Int, present: Boolean?): Boolean {
         if (id != inputId || input == null) return false
+        if (present == null) return !fieldGone && unclearLookups++ < MAX_UNCLEAR_RETRIES
+        unclearLookups = 0
         if (present) {
             fieldSeen = true
             fieldMisses = 0
@@ -127,6 +132,7 @@ internal class TypingSignals {
 
     private companion object {
         const val MISSES_UNTIL_GONE = 2
+        const val MAX_UNCLEAR_RETRIES = 3
     }
 }
 

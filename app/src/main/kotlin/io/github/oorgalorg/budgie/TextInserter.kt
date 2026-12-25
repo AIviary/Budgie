@@ -199,15 +199,34 @@ internal class TextInserter(
         }
     }
 
+    private var lastFieldCheck = ""
+
+    /** Logged only when it changes: a check can run every 300 ms. Never the field's text or the app. */
+    @WorkerThread
+    private fun logFieldCheck(result: String) {
+        if (result == lastFieldCheck) return
+        lastFieldCheck = result
+        Log.i(TAG, "Field check: $result")
+    }
+
     /** A field kept in the window but hidden or scrolled away counts as gone: nobody can see it. */
     @WorkerThread
     private fun fieldPresence(app: String?): Boolean? {
-        val root = frontRoot() ?: return null
+        val root = frontRoot() ?: return null.also { logFieldCheck("unclear, no app window in front") }
         try {
-            if (app == null || root.packageName?.toString() != app) return null
-            val node = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+            if (app == null || root.packageName?.toString() != app) {
+                logFieldCheck("unclear, another app in front")
+                return null
+            }
+            val node = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                ?: return false.also { logFieldCheck("missing, nothing focused") }
             try {
-                return node.isVisibleToUser && (node.isEditable || isEditTextClass(node.className?.toString()))
+                val visible = node.isVisibleToUser
+                val editable = node.isEditable
+                val editText = isEditTextClass(node.className?.toString())
+                val present = visible && (editable || editText)
+                logFieldCheck("${if (present) "found" else "missing"}, visible=$visible editable=$editable editText=$editText")
+                return present
             } finally {
                 recycleNode(node)
             }
