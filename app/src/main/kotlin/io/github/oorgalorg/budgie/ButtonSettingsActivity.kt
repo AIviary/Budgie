@@ -4,13 +4,25 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.PowerManager
+import android.view.Gravity
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
+import androidx.core.widget.NestedScrollView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.slider.Slider
 import io.github.oorgalorg.budgie.Prefs.overlayKeyboardOnly
 import io.github.oorgalorg.budgie.Prefs.translationLanguages
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /** "Button and hot bar": the service, when the button shows, what the hot bar remembers, and feedback. */
 internal class ButtonSettingsActivity : StatusScreen() {
@@ -84,6 +96,17 @@ internal class ButtonSettingsActivity : StatusScreen() {
                 prefs().translationLanguages().joinToString(", ") { Translation.languageName(it) }.ifEmpty { "None picked" }
             }))
 
+            addView(sectionHeader("Look of the button"))
+            for (state in PaintedState.entries) addView(lookRow(state))
+            addView(note(
+                "The ring around the button and the glowing screen edge use these colors too, always solid. While Budgie " +
+                    "transcribes or offers a retry, the button is solid and keeps its own colors."
+            ))
+            addView(switchRow(
+                "Animations", "The budgie moves and the hot bar unfolds. The ring that shows how long to hold always fills.",
+                Prefs.ANIMATIONS, R.drawable.ic_sym_auto_awesome,
+            ))
+
             addView(sectionHeader("Feedback"))
             val vibrate = switchRow("Vibrate", VIBRATE_NOTE, Prefs.HAPTICS, R.drawable.ic_sym_vibration)
             val vibrateNote = vibrate.subtitle()
@@ -96,7 +119,7 @@ internal class ButtonSettingsActivity : StatusScreen() {
 
             addView(switchRow(
                 "Glowing screen edge",
-                "While recording, the screen edges glow red (purple with AI cleanup), so you see it even " +
+                "While recording, the screen edges glow in the button's color, so you see it even " +
                     "when your thumb covers the button",
                 Prefs.EDGE_GLOW, R.drawable.ic_sym_crop_free,
             ))
@@ -116,6 +139,125 @@ internal class ButtonSettingsActivity : StatusScreen() {
                     "copied. Text dictated in a password field is never typed or copied."
             ))
         }
+    }
+
+    /** A row with the button as it looks in [state]; a tap opens [pickLook]. */
+    private fun lookRow(state: PaintedState): LinearLayout {
+        val preview = buttonPreview()
+        val row = reportAsButton(settingsRow(state.title, " ", preview) { pickLook(state) })
+        val subtitle = row.subtitle()
+        onRefresh {
+            val color = state.customColor(prefs())
+            val opacity = state.opacity(prefs())
+            paint(preview, state, color, opacity)
+            subtitle.text = lookText(color, opacity)
+        }
+        return row
+    }
+
+    private fun lookText(color: Int?, opacity: Int): String {
+        val name = color?.let { String.format(Locale.ROOT, "#%06X", it and 0xFFFFFF) } ?: "Default color"
+        return "$name, $opacity% opacity"
+    }
+
+    private fun buttonPreview() = ImageView(this).apply {
+        setImageResource(R.drawable.ic_budgie)
+        scaleType = ImageView.ScaleType.CENTER_INSIDE
+        minimumWidth = dp(44)
+        minimumHeight = dp(44)
+        background = GradientDrawable().apply { shape = GradientDrawable.OVAL }
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    private fun paint(preview: ImageView, state: PaintedState, custom: Int?, opacity: Int) {
+        val palette = OverlayColors.from(this)
+        (preview.background as GradientDrawable).setColor(fillOf(state.tone, palette, custom))
+        preview.setColorFilter(glyphOf(state.tone, palette, custom))
+        preview.alpha = opacity / 100f
+    }
+
+    /**
+     * Color and opacity for [state]. [args] holds what is picked so far, so a rotation keeps it: the
+     * hue, saturation and brightness, whether they were touched (else the default stays), the opacity.
+     */
+    private fun pickLook(state: PaintedState, args: Bundle = lookArgs(state)) {
+        val hsv = args.getFloatArray(HSV) ?: return
+        val preview = buttonPreview()
+        val chart = HueChartView(this)
+        val brightness = percentSlider("Brightness", 0, (hsv[2] * 100).roundToInt())
+        val opacity = percentSlider("Opacity", PaintedState.MIN_OPACITY, args.getInt(OPACITY))
+        fun custom(): Int? = if (args.getBoolean(PICKED)) Color.HSVToColor(hsv) else null
+        fun show() = paint(preview, state, custom(), args.getInt(OPACITY))
+        fun colorPicked() {
+            hsv[0] = chart.hue
+            hsv[1] = chart.saturation
+            hsv[2] = brightness.value / 100
+            args.putBoolean(PICKED, true)
+            show()
+        }
+        chart.show(hsv[0], hsv[1])
+        chart.onPick = {
+            // A dark color to start from would hide what the chart does.
+            if (brightness.value == 0f) brightness.value = 100f
+            colorPicked()
+        }
+        brightness.addOnChangeListener { _, _, fromUser -> if (fromUser) colorPicked() }
+        opacity.addOnChangeListener { _, value, _ ->
+            args.putInt(OPACITY, value.roundToInt())
+            show()
+        }
+        show()
+        val content = dialogContent().apply {
+            addView(preview, LinearLayout.LayoutParams(dp(56), dp(56)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(16)
+            })
+            addView(chart, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(160)).apply { bottomMargin = dp(16) })
+            for (slider in listOf(brightness, opacity)) {
+                addView(note(slider.contentDescription.toString()).apply {
+                    setPadding(0, 0, 0, 0)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                })
+                addView(slider)
+            }
+        }
+        fun save(color: Int?, percent: Int) {
+            prefs().edit { state.save(this, color, percent) }
+            refresh()
+        }
+        showDialog(
+            MaterialAlertDialogBuilder(this)
+                .setTitle(state.title)
+                .setView(NestedScrollView(this).apply { addView(content) })
+                .setPositiveButton("Save") { _, _ -> save(custom(), args.getInt(OPACITY)) }
+                .setNegativeButton("Cancel", null)
+                .setNeutralButton("Use default") { _, _ -> save(null, 100) }
+                .create(),
+            DialogTags.BUTTON_LOOK, args,
+        )
+    }
+
+    private fun lookArgs(state: PaintedState): Bundle {
+        val hsv = FloatArray(3)
+        val custom = state.customColor(prefs())
+        Color.colorToHSV(fillOf(state.tone, OverlayColors.from(this), custom), hsv)
+        return bundleOf(
+            DialogTags.ARG_ID to state.name, HSV to hsv, PICKED to (custom != null), OPACITY to state.opacity(prefs()),
+        )
+    }
+
+    private fun percentSlider(name: String, from: Int, now: Int) = Slider(this).apply {
+        contentDescription = name
+        valueFrom = from.toFloat()
+        valueTo = 100f
+        value = now.toFloat().coerceIn(valueFrom, valueTo)
+        setLabelFormatter { "${it.roundToInt()}%" }
+    }
+
+    override fun reopenDialog(tag: String, args: Bundle) {
+        if (tag != DialogTags.BUTTON_LOOK) return super.reopenDialog(tag, args)
+        val state = PaintedState.entries.firstOrNull { it.name == args.getString(DialogTags.ARG_ID) } ?: return
+        pickLook(state, args)
     }
 
     private fun rememberRow(title: String, icon: Int, pref: StringPref) = choiceRow(
@@ -142,6 +284,10 @@ internal class ButtonSettingsActivity : StatusScreen() {
     }
 
     private companion object Texts {
+        const val HSV = "hsv"
+        const val PICKED = "picked"
+        const val OPACITY = "opacity"
+
         const val VIBRATE_NOTE = "Click when recording starts and stops, double pulse for AI cleanup, long buzz " +
             "when discarding. Battery Saver mutes it."
         const val VIBRATE_MUTED = "Muted while Battery Saver is on: Android silences app vibrations to save " +
