@@ -6,8 +6,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** The keyboard voice typing row, and the enabled input-method match. */
+/** The status lines of the two input paths, the keyboard voice typing row, and the enabled input-method match. */
 class InputPathStatusTest {
+
+    @Test
+    fun `on and off lines use the user-facing names`() {
+        assertEquals(
+            InputPathStatus("Floating button is on", "Keyboard voice typing is off"),
+            inputPathStatus(floatingButtonOn = true, keyboardVoiceTypingOn = false),
+        )
+        assertEquals(
+            InputPathStatus("Floating button is off", "Keyboard voice typing is on"),
+            inputPathStatus(floatingButtonOn = false, keyboardVoiceTypingOn = true),
+        )
+    }
 
     @Test
     fun `keyboard settings open input-method settings first, then voice-input settings`() {

@@ -8,6 +8,10 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - **Look of the button**, under **Button and hot bar**: pick a color on a color chart, a brightness and an opacity (20% to 100%), each on its own for the waiting button, a recording, and a recording with AI cleanup. The ring around the button and the glowing screen edge use your colors too. **Use default** brings the old look back ([#82](https://github.com/AIviary/Budgie/issues/82)).
 - **Animations** can be turned off there. The budgie then holds still, and the hot bar opens without unfolding. The ring that shows how long to hold still fills.
 
+### Fixed
+- The top of the main settings again says whether the floating button and keyboard voice typing are on or off. 2.2.0-beta.1 had dropped these lines ([#132](https://github.com/AIviary/Budgie/issues/132)).
+
+
 ## 2.2.0-beta.1 – 2026-12-25
 
 This is a beta of 2.2.0.
