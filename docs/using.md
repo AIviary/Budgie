@@ -20,7 +20,7 @@ The voice screen shows the Budgie name and icon. The style and tone chosen for t
 
 When both paths are on, a second start does nothing while the other path dictates. The paths share one model and one idle timer. **Keep the floating button while the keyboard is open** is on by default.
 
-Main settings show **Floating button is on** or **Floating button is off**. They also show **Keyboard voice typing is on** or **Keyboard voice typing is off**. When keyboard voice typing is on, its settings page shows this warning: when voice typing is on, Budgie can see the selected text field. Budgie does not read that field. The permission is required.
+Main settings show **Floating button is on** or **Floating button is off**. They also show **Keyboard voice typing is on** or **Keyboard voice typing is off**. The Keyboard voice typing settings page always says: Keyboard voice typing does not work with Gboard. The Floating button still works with Gboard. When keyboard voice typing is on, its settings page shows this warning: when voice typing is on, Budgie can see the selected text field. Budgie does not read that field. The permission is required.
 
 Setup can finish with only keyboard voice typing on. In that case the status card can say Ready while the accessibility service is off.
 

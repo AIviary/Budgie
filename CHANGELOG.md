@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Added
+- The Keyboard voice typing settings page always says: Keyboard voice typing does not work with Gboard. The Floating button still works with Gboard.
+
 ### Fixed
 - The top of the main settings again says whether the floating button and keyboard voice typing are on or off. 2.2.0-beta.1 had dropped these lines ([#132](https://github.com/AIviary/Budgie/issues/132)).
 
