@@ -9,6 +9,7 @@ internal class KeyboardSettingsActivity : SettingsScreen() {
     override fun buildScreen(savedInstanceState: Bundle?) {
         setScreen("Keyboard voice typing") {
             addView(note("Dictate with the microphone key of your keyboard. Budgie opens its voice screen in the keyboard's place."))
+            addView(note("Keyboard voice typing does not work with Gboard. The Floating button still works with Gboard."))
             addView(reportAsButton(valueRow(
                 "Keyboard voice typing", R.drawable.ic_sym_mic,
                 { keyboardVoiceTypingRowSubtitle(VoiceInputMethodService.isEnabled(this@KeyboardSettingsActivity)) },

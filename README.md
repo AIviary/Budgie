@@ -63,7 +63,7 @@ Skip the assistant if you prefer. Run it again under **Help and about → Run se
 
 The status card at the top of the settings says whether Budgie is ready. A path is ready when the accessibility service is on, or keyboard voice typing is on, and the rest of setup is in place. Setup does not list the accessibility service as missing when keyboard voice typing is on and the floating button is not required. While something is missing, **Next steps** below it lists each item; tap one to fix it. Next-step titles are **Turn on the floating button** and **Turn on keyboard voice typing**. When the card says **Ready**, open an app, tap a text field, and use the path you set up.
 
-Turn **Keyboard voice typing** on or off in Android keyboard settings. Budgie has no in-app switch for that path. Tap **Keyboard voice typing** in the settings to get there. While it is on, that page warns that Budgie can see the selected text field. Budgie does not read that field. The permission is required.
+Turn **Keyboard voice typing** on or off in Android keyboard settings. Budgie has no in-app switch for that path. Tap **Keyboard voice typing** in the settings to get there. That page always says: Keyboard voice typing does not work with Gboard. The Floating button still works with Gboard. While it is on, that page warns that Budgie can see the selected text field. Budgie does not read that field. The permission is required.
 
 ## Dictate
 

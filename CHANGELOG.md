@@ -5,6 +5,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ## [Unreleased]
 
 ### Added
+- The Keyboard voice typing settings page always says: Keyboard voice typing does not work with Gboard. The Floating button still works with Gboard.
 - **Look of the button**, under **Button and hot bar**: pick a color on a color chart, a brightness and an opacity (20% to 100%), each on its own for the waiting button, a recording, and a recording with AI cleanup. The ring around the button and the glowing screen edge use your colors too. **Use default** brings the old look back ([#82](https://github.com/AIviary/Budgie/issues/82)).
 - **Animations** can be turned off there. The budgie then holds still, and the hot bar opens without unfolding. The ring that shows how long to hold still fills.
 
