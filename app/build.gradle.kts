@@ -22,6 +22,9 @@ val onnxRuntimeAar = configurations.create("onnxRuntimeAar") {
 android {
     namespace = "io.github.oorgalorg.budgie"
     compileSdk = 37
+    buildFeatures {
+        resValues = true
+    }
     // Pin the NDK to r27c for byte-identical native builds (F-Droid reproducible).
     ndkVersion = "27.2.12479018"
 
@@ -50,6 +53,8 @@ android {
         }
         manifestPlaceholders["appLabel"] = if (testBuild) "Budgie Test" else "@string/app_name"
         manifestPlaceholders["appIcon"] = if (testBuild) "@mipmap/ic_launcher_test" else "@mipmap/ic_launcher"
+        // IME subtype label in keyboard settings (manifest ${appLabel} covers the service row).
+        resValue("string", "ime_subtype_label", if (testBuild) "Budgie Test" else "Budgie")
 
         // arm64-v8a only. ChromeOS x86_64 is omitted on purpose; app/lint.xml ignores that warning.
         ndk { abiFilters += "arm64-v8a" }

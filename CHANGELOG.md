@@ -7,6 +7,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ### Added
 - **Reworked,** a new cleanup style after Polished. Cleanup may use new words and a new order. It cuts repetition and side comments, and keeps every point, name, number and request, and how sure you sounded. It goes with every tone. Its instructions also apply to a style of your own that uses **Rewrite as written text**.
 
+### Fixed
+- Budgie Test pull request APKs now show **Budgie Test** in Android keyboard settings, with the full-colored launcher icon. The keyboard switcher under the keyboard still shows the white parrot.
+
 ## 2.2.0-beta.2 – 2026-12-26
 
 This is a beta of 2.2.0.
