@@ -1061,7 +1061,7 @@ internal class DictationOwner(private val context: Context) {
                 Log.i(TAG, "Live transcription: ${result.parts} part(s), $whileRecording while recording, $waited ms after stop")
                 handleTranscriptionResult(result.text, TranscriptSource.RECOGNIZED, sessionId)
             }
-            LiveSegmenter.Result.NoSpeech -> fail(pcm, "No speech detected", sessionId)
+            LiveSegmenter.Result.NoSpeech -> conclude(DictationFlow.noSpeech(), sessionId)
             LiveSegmenter.Result.Failed -> if (state.isActive(sessionId)) {
                 Log.w(TAG, "Live transcription failed; transcribing the whole recording")
                 transcribe(pcm, trim = true, sessionId = sessionId)
@@ -1091,7 +1091,7 @@ internal class DictationOwner(private val context: Context) {
         when (kept) {
             // With a language still picked it translates again; otherwise it is cleaned up again.
             is RetryPayload.Text -> handleTranscriptionResult(kept.text, TranscriptSource.KEPT_TEXT, sessionId)
-            // Untrimmed: if the VAD heard no speech, the user wants the raw audio tried.
+            // Untrimmed: a failed transcription retries the raw recording.
             is RetryPayload.Audio -> worker(kept.pcm, sessionId) { transcribe(kept.pcm, trim = false, sessionId = sessionId) }
         }
     }
@@ -1140,7 +1140,7 @@ internal class DictationOwner(private val context: Context) {
             if (!state.isActive(sessionId)) return
             return transcribeApi(pcm, level, sessionId)
         }
-        val samples = prepareSamples(pcm, trim, normalize) ?: return fail(pcm, DictationFlow.NO_SPEECH, sessionId)
+        val samples = prepareSamples(pcm, trim, normalize) ?: return conclude(DictationFlow.noSpeech(), sessionId)
         // Trimming can take a moment.
         if (!state.isActive(sessionId)) return
         when (route) {

@@ -166,6 +166,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
                 super.onStartInput(attribute, restarting)
                 typing.onStartInput(attribute.packageName, attribute.inputType)
+                Log.i(TAG, "Input ${typing.inputId} started: restarting=$restarting textField=${typing.hasTextField()}")
                 requestEvaluate()
                 requestFieldCheck()
             }
@@ -237,10 +238,10 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (!fieldLookup.request()) return
         val id = typing.inputId
         inserter.lookupFieldPresence(typing.inputSnapshot().first, onStart = fieldLookup::begin) { present ->
-            if (present != null) handler.post {
+            handler.post {
                 if (destroyed) return@post
                 if (typing.onFieldLookup(id, present)) requestFieldCheck()
-                requestEvaluate()
+                if (present != null) requestEvaluate()
             }
         }
     }

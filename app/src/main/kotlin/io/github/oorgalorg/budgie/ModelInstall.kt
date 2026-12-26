@@ -56,7 +56,6 @@ internal fun moveToTrash(filesDir: File, dir: File): File? {
 fun extractTarBz2(archive: File, outDir: File, checkCancelled: () -> Unit = {}) {
     if (!outDir.isDirectory && !outDir.mkdirs()) throw IOException("Can't create ${outDir.name}")
     val root = outDir.canonicalFile
-    val inside = root.path + File.separator
     // The file stream is closed by itself: the bz2 reader's constructor reads the header and may throw.
     FileInputStream(archive).use { raw ->
         val tar = damagedIfUnreadable { TarArchiveInputStream(BZip2CompressorInputStream(BufferedInputStream(raw, FETCH_CHUNK))) }
@@ -66,7 +65,7 @@ fun extractTarBz2(archive: File, outDir: File, checkCancelled: () -> Unit = {}) 
                 checkCancelled()
                 val entry: TarArchiveEntry = damagedIfUnreadable<TarArchiveEntry?> { tar.nextEntry } ?: break
                 val dest = File(root, entry.name).canonicalFile
-                if (dest != root && !dest.path.startsWith(inside)) throw UnsafeArchiveEntry(entry.name)
+                if (!dest.toPath().startsWith(root.toPath())) throw UnsafeArchiveEntry(entry.name)
                 when {
                     entry.isDirectory -> if (!dest.isDirectory && !dest.mkdirs()) throw IOException("Can't create ${entry.name}")
                     // By the type flag: isFile() also holds for FIFOs and devices.

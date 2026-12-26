@@ -40,6 +40,11 @@ class KeyboardDictationTest {
         assertFalse(keyboardReturnsAfter(Dictation.Inserting(1)))
     }
 
+    @Test fun `no speech ends idle, so keyboard voice typing returns to the previous keyboard`() {
+        assertTrue(keyboardReturnsAfter(DictationFlow.noSpeech().next))
+        assertFalse(keyboardReturnsAfter(Dictation.Retry(RetryPayload.Audio(ByteArray(4)))))
+    }
+
     @Test fun `a second start is blocked unless the dictation is idle`() {
         assertTrue(dictationCanStart(Dictation.Idle))
         assertFalse(dictationCanStart(Dictation.Recording(1)))

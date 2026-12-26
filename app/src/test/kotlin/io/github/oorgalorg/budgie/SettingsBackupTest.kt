@@ -77,6 +77,8 @@ class SettingsBackupTest {
         assertTrue(Prefs.fitsDeclaredType(Prefs.CLEANUP_CUSTOM_STYLE.key, "standard,casual,1,1,1,1,1,0,0,0"))
         val prefs = FakePrefs()
         SettingsBackup.applyRestore(prefs, SettingsBackup.encode(custom, "Pixel 8", 8), model = "Pixel 8", cores = 8)
+        // The next start.
+        CleanupPrompts.migratePrefs(prefs)
         assertEquals(CleanupPrompts.CUSTOM_TITLE, CleanupPrompts.selectedName(prefs))
     }
 

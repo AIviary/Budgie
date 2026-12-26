@@ -1,33 +1,42 @@
 # Settings
 
-This file holds Advanced defaults, backup restore of threads and cluster, and Keep running notes. The settings table stays in [README.md](../README.md). Backup fields stay in [PRIVACY.md](../PRIVACY.md).
+This file holds the Battery and speed presets and defaults, App by app and hot bar rules, backup restore of threads and cluster, and Keep running notes. The settings table stays in [README.md](../README.md). Backup fields stay in [PRIVACY.md](../PRIVACY.md).
 
-## Input path status
+## Main screen
 
-The top of main settings shows **Floating button is on** or **Floating button is off**. It also shows **Keyboard voice typing is on** or **Keyboard voice typing is off**. Turn the floating button on in accessibility settings. Turn keyboard voice typing on in Android keyboard settings. Budgie has no in-app switch for keyboard voice typing. When that path is on, settings show the field-read warning.
+Two lines at the top say whether the floating button and keyboard voice typing are on or off. The status card comes next, then **Next steps** while something is missing. Every row below shows what is in use now.
 
-The main screen has **Shared**, **Accessibility**, and **Voice screen**. The **Keyboard voice typing** row under **Voice screen** opens Android keyboard settings. **Keep the floating button while the keyboard is open** is on by default. It applies when both paths are on.
+Turn the floating button on under **Button and hot bar**, which opens the accessibility settings. **Keyboard voice typing** opens Android keyboard settings. Budgie has no in-app switch for that path. Its page always says: Keyboard voice typing does not work with Gboard. The Floating button still works with Gboard. When that path is on, its page shows the field-read warning. **Keep the floating button while the keyboard is open** is on by default. It applies when both paths are on.
 
 The setup assistant lets you pick the floating button, keyboard voice typing, or both. It walks through each chosen path. A first run can finish without the accessibility explanation when you use only keyboard voice typing. Next steps use **Turn on the floating button** and **Turn on keyboard voice typing**.
 
-**Button & insertion → Apps** hides only the floating button. It does not turn off keyboard voice typing.
+## Battery and speed
 
-## Advanced
+These settings are for speech to text on this phone. The cloud doesn't use them. A preset sets all of them at once:
 
-**Advanced** holds:
+| Setting | Save battery | Balanced (default) | Always ready |
+|---|---|---|---|
+| CPU threads | 2 | half the cores, at least 1 and at most 4 | 4 |
+| CPU cores | little cores | automatic | automatic |
+| Free model memory when idle | after 2 min | after 5 min | never |
+| Free the model when the screen turns off | on | off | off |
+| Load the model at the first dictation | on | on | off |
+| Transcribe while you speak | on | on | on |
 
-- CPU threads. A fresh install uses half the cores, at least 1 and at most 4.
-- CPU cores. Automatic, or one detected cluster. Little cores save battery. Big cores are fastest. **CPU cores** stays hidden when the app cannot read a core layout. A cluster choice can make transcription slower.
-- Idle unload (default 5 min). Sleep time counts. The phone is not woken for this work. Idle time always counts sleep.
-- Live transcription (default on)
-- Silence trim
-- Audio cleanup
+The thread count never goes above the number of cores. Change any setting by hand and the choice reads **My mix**. Budgie asks before a preset replaces your own mix.
+
+- The values of the presets are not measured on phones yet.
+- **CPU cores** stays hidden when the app cannot read a core layout. Little cores save battery. Big cores are fastest. A choice other than automatic can make transcription slower.
+- Idle time counts sleep. The phone is not woken for this work.
+
+## Recording
+
+- Microphone access, and the microphone mode
 - Recording limit (default 10 min). A recording at the limit warns 30 s before, then stops and transcribes.
-- Microphone source
-- Screen-off unload (default off)
-- Lazy load (default on)
+- **Keep the screen on while dictating** and **Cancel when the screen turns off**
+- **Skip silence** and **Even out the sound** (both on by default)
 
-## API keys
+## AI services
 
 A saved API key never shows again.
 
@@ -35,9 +44,28 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 ## Hot bar
 
-**AI cleanup → Hot bar** sets whether a picked style, tone or language is remembered for each app, for all apps, or only for one dictation. When a field is only for one dictation, a dictation still starts with that app's saved value. A pick then lasts for that dictation only. The screen lists only the apps that remember a pick. Those rows use the same look as **Button & insertion → Apps**: app icons and a **Search all apps** field. Search finds every installed app, including apps with no saved settings. Pick an app to open its style, tone, and language. **Add app** picks an installed app, or takes a package name. A new app starts with the current style, tone and language. Tap a listed app to change those, or to make it forget. A pick on the hot bar still adds the app you dictate in, unless that field is only for one dictation. **As spoken** always counts for one dictation.
+**Button and hot bar** sets whether a picked style, tone or language is remembered for each app, for all apps, or only for one dictation. When a field is only for one dictation, a dictation still starts with that app's saved value. A pick then lasts for that dictation only. **As spoken** always counts for one dictation.
 
-**Button & insertion → Hot bar slide** sets how far you slide to move to the next option: Short (32 dp), Medium (40 dp, the default) or Long (56 dp).
+**Slide distance** sets how far you slide to move to the next option: Short (32 dp), Medium (40 dp, the default) or Long (56 dp).
+
+## Look of the button
+
+**Button and hot bar** sets a color and an opacity for three states: **While waiting**, **While recording** and **While recording with AI cleanup**. Pick the hue and strength on the chart, then the brightness and the opacity. The opacity goes from 20% to 100%, so the button never vanishes. The budgie on it turns black on a light color.
+
+- The ring around the button and the glowing screen edge use your colors, always solid. The hot bar keeps its own colors.
+- While Budgie transcribes or offers a retry, the button is solid and keeps its own colors.
+- **Use default** goes back to the default: the theme's color while waiting, red for a recording, purple with AI cleanup.
+- **Animations** off: the budgie holds still on the button, on the hot bar and on the keyboard voice screen, and the hot bar opens without unfolding. The ring that shows how long to hold still fills.
+
+## App by app
+
+At the top, choose whether the floating button hides in the apps you pick, or shows only in them. This does not turn off keyboard voice typing.
+
+The list holds every app with settings of its own: a place on that list, or a style, tone or language. Tap an app to change them. **Same as everywhere** follows your settings. **Search all apps** finds every installed app. **Add app** picks an installed app, or takes a package name. Nothing is stored for an app until you change something. A pick on the hot bar adds the app you dictate in, unless that field is only for one dictation.
+
+**Forget** removes an app's style, tone and language, and takes it off the floating button's list.
+
+What you set to be remembered for all apps is the same in every app, whatever an app has here.
 
 ## Backup restore
 

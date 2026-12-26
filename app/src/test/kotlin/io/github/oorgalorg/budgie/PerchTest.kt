@@ -74,13 +74,15 @@ internal class PerchTest {
 
     // --- The styles offered ---
 
-    @Test fun `the presets are offered, then Custom and the saved prompts, one of them in use`() {
+    @Test fun `the presets are offered, then the own styles and the saved prompts, one of them in use`() {
         val saved = """[{"id":"a","name":"My emails","text":"Write an email"}]"""
         val plain = CleanupPrompts.options(FakePrefs())
         assertEquals(CleanupStyle.entries.map { it.title }, plain.map { it.title })
         assertEquals("Everyday", plain.single { it.selected }.title)
 
-        val custom = CleanupPrompts.options(FakePrefs(Prefs.SIMPLE_FORMAT_LISTS to false, Prefs.CUSTOM_CLEANUP_PROMPTS to saved))
+        val custom = CleanupPrompts.options(
+            FakePrefs(Prefs.SIMPLE_FORMAT_LISTS to false, Prefs.CUSTOM_CLEANUP_PROMPTS to saved).also { CleanupPrompts.migratePrefs(it) },
+        )
         assertEquals(listOf("Quick fix", "Everyday", "Polished", "Reworked", "Compact", "Dev", "Custom", "My emails"), custom.map { it.title })
         assertEquals("Custom", custom.single { it.selected }.title)
 
@@ -103,6 +105,7 @@ internal class PerchTest {
     @Test fun `an option gives its prompt in any tone, except Quick fix and a saved prompt`() {
         val saved = """[{"id":"a","name":"My emails","text":"Write an email"}]"""
         val prefs = FakePrefs(Prefs.CLEANUP_TONE to "casual", Prefs.CUSTOM_CLEANUP_PROMPTS to saved, Prefs.SIMPLE_FORMAT_LISTS to false)
+        CleanupPrompts.migratePrefs(prefs)
         for (option in CleanupPrompts.options(prefs)) {
             val prompts = Tone.entries.map { option.prompt(it) }.toSet()
             assertEquals(option.title, if (option.title in listOf("Quick fix", "My emails")) 1 else 4, prompts.size)

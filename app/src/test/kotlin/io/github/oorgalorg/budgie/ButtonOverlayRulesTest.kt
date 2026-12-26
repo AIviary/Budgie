@@ -143,7 +143,6 @@ class ButtonOverlayRulesTest {
         assertTrue(input(mapOf(Prefs.CUSTOM_CLEANUP_PROMPTS to "broken", Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE to
             """[{"id":"a","name":"Mine","text":"Fix it"}]""")) != plain)
         assertTrue(input(mapOf(Prefs.SIMPLE_REWRITE_LEVEL to "rewrite")) != plain)
-        assertTrue(input(mapOf(Prefs.CLEANUP_CUSTOM_STYLE to CleanupSettings(formatLists = false).encode())) != plain)
         for (switch in listOf(
             Prefs.SIMPLE_FIX_RECOGNITION, Prefs.SIMPLE_QUESTION_MARKS, Prefs.SIMPLE_DROP_RESTARTS, Prefs.SIMPLE_KEEP_CORRECTIONS,
             Prefs.SIMPLE_REMOVE_FILLERS, Prefs.SIMPLE_FORMAT_LISTS,
@@ -166,8 +165,14 @@ class ButtonOverlayRulesTest {
     }
 
     @Test
-    fun `keep screen on and the glow re-render the button in any state`() {
-        assertEquals(setOf("keep_screen_on", "edge_glow"), BUTTON_LOOK_KEYS)
+    fun `keep screen on, the glow, the colors and the opacity re-render the button in any state`() {
+        assertEquals(
+            setOf(
+                "keep_screen_on", "edge_glow", "button_color_idle", "button_color_recording", "button_color_cleanup",
+                "button_opacity_idle", "button_opacity_recording", "button_opacity_cleanup",
+            ),
+            BUTTON_LOOK_KEYS,
+        )
         assertTrue((BUTTON_LOOK_KEYS intersect BUTTON_ACTION_KEYS).isEmpty())
     }
 

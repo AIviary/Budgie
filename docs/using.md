@@ -1,6 +1,6 @@
 # Using Budgie
 
-This file holds dictate extras, the insert path, downloads, audio options, vocabulary, and export and sync. Install, setup, and the main dictate table stay in [README.md](../README.md). Cleanup and translation rules stay in [cleanup.md](cleanup.md). Advanced settings stay in [settings.md](settings.md).
+This file holds dictate extras, the insert path, downloads, audio options, vocabulary, and export and sync. Install, setup, and the main dictate table stay in [README.md](../README.md). Cleanup and translation rules stay in [cleanup.md](cleanup.md). Settings notes stay in [settings.md](settings.md).
 
 ## Install extras
 
@@ -14,13 +14,13 @@ Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off i
 
 ## Keyboard voice typing
 
-Turn **Keyboard voice typing** on in Android keyboard settings. Budgie has no in-app switch for this path. Main settings have a **Keyboard voice typing** row under **Voice screen**. A tap opens those keyboard settings. A keyboard microphone key can open Budgie when Budgie is the first voice shortcut. HeliBoard opens the first voice shortcut. If the keyboard does not use Budgie, turn off other voice input methods, or check whether the keyboard can choose the voice input provider. HeliBoard currently cannot choose. Budgie cannot force the keyboard.
+Turn **Keyboard voice typing** on in Android keyboard settings. Budgie has no in-app switch for this path. **Keyboard voice typing** in the settings opens them. A keyboard microphone key can open Budgie when Budgie is the first voice shortcut. HeliBoard opens the first voice shortcut. If the keyboard does not use Budgie, turn off other voice input methods, or check whether the keyboard can choose the voice input provider. HeliBoard currently cannot choose. Budgie cannot force the keyboard.
 
 The voice screen shows the Budgie name and icon. The style and tone chosen for this dictation sit beside the icon. The budgie on that screen sings while you speak. Tap Stop to transcribe. Budgie inserts the text, then returns to the previous keyboard. The screen uses the saved style, tone, language, and cleanup defaults. It has no hot bar. If Hot Bar remembers a pick for the editor app, that pick is used. If that app has no saved pick, the default is used. If the microphone or the local model is missing, Budgie settings open. A password field gets no text and no clipboard copy. A failed insert copies the text. A failed transcription offers **Retry** and **Close**. Retry of a kept recording listens again until you tap Stop. Retry of kept text sends that text again. Budgie does not retry by itself. If the floating button is dictating, the voice screen says **Finish dictation with the floating button**. Retry stays on the path that started the dictation.
 
 When both paths are on, a second start does nothing while the other path dictates. The paths share one model and one idle timer. **Keep the floating button while the keyboard is open** is on by default.
 
-Main settings show **Floating button is on** or **Floating button is off**. They also show **Keyboard voice typing is on** or **Keyboard voice typing is off**. When keyboard voice typing is on, settings show this warning: when voice typing is on, Budgie can see the selected text field. Budgie does not read that field. The permission is required.
+Main settings show **Floating button is on** or **Floating button is off**. They also show **Keyboard voice typing is on** or **Keyboard voice typing is off**. The Keyboard voice typing settings page always says: Keyboard voice typing does not work with Gboard. The Floating button still works with Gboard. When keyboard voice typing is on, its settings page shows this warning: when voice typing is on, Budgie can see the selected text field. Budgie does not read that field. The permission is required.
 
 Setup can finish with only keyboard voice typing on. In that case the status card can say Ready while the accessibility service is off.
 
@@ -30,9 +30,9 @@ The menu you get by holding is the **hot bar**. Hold the button until the ring i
 
 **Tone** is dimmed for Quick fix and saved prompts. Those have none. When cleanup is Never, Style says **Off** until you pick one.
 
-Only how far you slide counts. The thumb position does not change the pick. It also works in a corner. Rest your thumb at the top or bottom of the screen to scroll on. Sliding past the last option keeps the menu open. A pick counts when you let go. **Button & insertion → Hot bar slide** sets how far one step is (40 dp by default). In a style, tone or language list, a faint outline marks the choice already in use. A label beside the button shows what you picked. Let go without moving to change nothing.
+Only how far you slide counts. The thumb position does not change the pick. It also works in a corner. Rest your thumb at the top or bottom of the screen to scroll on. Sliding past the last option keeps the menu open. A pick counts when you let go. **Button and hot bar → Slide distance** sets how far one step is (40 dp by default). In a style, tone or language list, a faint outline marks the choice already in use. A label beside the button shows what you picked. Let go without moving to change nothing.
 
-**The hot bar remembers.** The style, tone and language you pick are used again the next time you hold the button in that app, until you pick something else there. If cleanup is Always, they also apply when you tap. **AI cleanup → Hot bar** sets this separately for style, tone and language: for each app, for all apps, or only for one dictation. When a field is only for one dictation, the dictation still starts with that app's saved value. A pick then lasts for that dictation only. The next dictation uses the saved app default again. A language can stay on everywhere while style and tone depend on the app. The same screen lists only the apps that remember a pick. Those rows use app icons and a **Search all apps** field, like **Button & insertion → Apps**. Search finds every installed app, including apps with no saved settings. Pick an app to open its style, tone, and language. **Add app** picks an installed app, or takes a package name. Tap a listed app to change its style, tone and language, or to make it forget. A new app starts with the current style, tone and language. **As spoken** always counts for one dictation. Before Android 13, with the button set to show always, Budgie watches which app is in front to know where you dictate.
+**The hot bar remembers.** The style, tone and language you pick are used again the next time you hold the button in that app, until you pick something else there. If cleanup is Always, they also apply when you tap. **Button and hot bar** sets this separately for style, tone and language: for each app, for all apps, or only for one dictation. When a field is only for one dictation, the dictation still starts with that app's saved value. A pick then lasts for that dictation only. The next dictation uses the saved app default again. A language can stay on everywhere while style and tone depend on the app. **App by app** lists the apps that remember a pick. Tap one to change its style, tone and language, or to make it forget. **As spoken** always counts for one dictation. Before Android 13, with the button set to show always, Budgie watches which app is in front to know where you dictate.
 
 The button shows while a text field has focus. On Android 13 and later it still shows after you close the keyboard, if the field keeps focus. Portrait and landscape keep separate spots. Drag the button to either edge.
 
@@ -84,11 +84,11 @@ The English-only Whisper Base of earlier versions stays usable while installed. 
 
 ## Audio options
 
-**Trim silence** (on by default) cuts pauses with Silero VAD. No speech means nothing is transcribed. Retry sends the untrimmed recording.
+**Skip silence** (on by default) cuts pauses with Silero VAD. When Budgie hears no speech, it transcribes nothing. The dictation ends in idle. The Floating button and Keyboard voice typing show no Retry and no ✕ after silence. Retry stays for a failed transcription that still has audio.
 
-**Clean up audio** (on by default) filters rumble at 80 Hz and evens the volume.
+**Even out the sound** (on by default) filters rumble at 80 Hz and evens the volume.
 
-**Transcribe while you speak** (on by default, local models) transcribes each pause while you keep talking. It needs silence trim.
+**Transcribe while you speak** (on by default, local models) transcribes each pause while you keep talking. It needs **Skip silence**.
 
 ## Vocabulary
 
@@ -96,9 +96,9 @@ The English-only Whisper Base of earlier versions stays usable while installed. 
 
 Replacements run as whole words in one pass, before and after cleanup. Cleanup gets only the terms and heard spellings that appear in this dictation. Cleanup may replace a word with a term only when that word is a listed heard spelling. Cleanup leaves an unrelated word unchanged. If cleanup writes a term that the sent text did not have, Budgie puts the original words back for that term. Other cleanup edits stay. A term whose capitals carry meaning (`iPhone`, `GPT4`) is also fixed when it is only spelled differently. A short all-capitals term such as `US` or `IT` is matched through heard spellings. Give it heard spellings such as `US = u s`.
 
-## Export, import and sync
+## Backup and sync
 
-**Export, import and sync**, on the Vocabulary and the Style and tone screen, moves your words, saved prompts, extra instructions, and cleanup style to another phone in one file, `budgie-prompts-vocabulary.json`. The file holds no API keys. A Custom style round-trips. An old file without the style fields still imports.
+**Backup and sync** moves your words, your own styles, saved prompts, extra instructions, and cleanup style to another phone in one file, `budgie-prompts-vocabulary.json`. The file holds no API keys. A Budgie up to 2.1.1 that shares the file shows your own styles as saved prompts. An old file without the style fields still imports.
 
 - **Import** asks whether to merge or replace. Merge keeps your lists and your selected prompt, and adds what is new. A prompt that differs is added as a second one. A word that both have keeps the heard spellings of both.
 - **Keep in sync** (off by default) works through a folder you pick, such as `Documents/Budgie`, that something else copies between your phones, for example Syncthing. An edit or a removal on one phone reaches the other. If both changed, the lists are merged. Sync runs while the floating button is on, or while keyboard voice typing is on. It stops only when both are off.

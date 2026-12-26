@@ -17,7 +17,7 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 
 // docs/specs/04-models-and-downloads.md, "The model row: built here, viewed in PR 7".
 
-/** [LIST]: the main screen's model list. [SETUP]: the setup assistant's model step. */
+/** [LIST]: the Speech to text screen's model list. [SETUP]: the setup assistant's model step. */
 enum class RowStyle { LIST, SETUP }
 
 /** Everything a model row depends on. [selected] is `model_name`, [pending] the pending selection. */

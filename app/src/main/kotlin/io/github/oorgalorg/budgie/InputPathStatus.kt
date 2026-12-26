@@ -1,6 +1,6 @@
 package io.github.oorgalorg.budgie
 
-// Pure status lines for the two input paths. Main settings shows them. No Android types.
+// Pure status lines of the two input paths and rules of keyboard voice typing in the settings. No Android types.
 
 internal const val FLOATING_BUTTON_ON = "Floating button is on"
 internal const val FLOATING_BUTTON_OFF = "Floating button is off"
@@ -21,23 +21,18 @@ internal val KEYBOARD_VOICE_TYPING_SETTINGS_ACTIONS = listOf(
 internal const val KEYBOARD_VOICE_TYPING_SETTINGS_FAILED =
     "Can't open the keyboard settings on this phone"
 
-internal data class InputPathStatus(
-    val floatingButton: String,
-    val keyboardVoiceTyping: String,
-    val fieldWarning: String?,
-)
+internal data class InputPathStatus(val floatingButton: String, val keyboardVoiceTyping: String)
 
-/** Subtitle of the main-settings row that opens keyboard settings. Android holds the only switch. */
-internal fun keyboardVoiceTypingRowSubtitle(on: Boolean): String =
-    if (on) "On" else "Tap to turn on in keyboard settings"
-
-/** [floatingButtonOn] is true while the accessibility service is switched on. */
+/** The lines at the top of main settings. [floatingButtonOn] is true while the accessibility service is switched on. */
 internal fun inputPathStatus(floatingButtonOn: Boolean, keyboardVoiceTypingOn: Boolean): InputPathStatus =
     InputPathStatus(
         floatingButton = if (floatingButtonOn) FLOATING_BUTTON_ON else FLOATING_BUTTON_OFF,
         keyboardVoiceTyping = if (keyboardVoiceTypingOn) KEYBOARD_VOICE_TYPING_ON else KEYBOARD_VOICE_TYPING_OFF,
-        fieldWarning = if (keyboardVoiceTypingOn) KEYBOARD_VOICE_TYPING_WARNING else null,
     )
+
+/** Subtitle of the row that opens keyboard settings. Android holds the only switch. */
+internal fun keyboardVoiceTypingRowSubtitle(on: Boolean): String =
+    if (on) "On" else "Tap to turn on in keyboard settings"
 
 /**
  * Whether an enabled input method is this package and class.

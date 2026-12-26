@@ -5,7 +5,43 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ## [Unreleased]
 
 ### Added
-- **Reworked,** a new cleanup style after Polished. Cleanup may use new words and a new order. It cuts repetition and side comments, and keeps every point, name, number and request, and how sure you sounded. It goes with every tone. If you had set **Rewrite as written text** in Advanced with nothing else changed, that is now Reworked instead of Custom.
+- **Reworked,** a new cleanup style after Polished. Cleanup may use new words and a new order. It cuts repetition and side comments, and keeps every point, name, number and request, and how sure you sounded. It goes with every tone. Its instructions also apply to a style of your own that uses **Rewrite as written text**.
+
+## 2.2.0-beta.2 – 2026-12-26
+
+This is a beta of 2.2.0.
+
+### Added
+- The Keyboard voice typing settings page always says: Keyboard voice typing does not work with Gboard. The Floating button still works with Gboard.
+- **Look of the button**, under **Button and hot bar**: pick a color on a color chart, a brightness and an opacity (20% to 100%), each on its own for the waiting button, a recording, and a recording with AI cleanup. The ring around the button and the glowing screen edge use your colors too. **Use default** brings the old look back ([#82](https://github.com/AIviary/Budgie/issues/82)).
+- **Animations** can be turned off there. The budgie then holds still, and the hot bar opens without unfolding. The ring that shows how long to hold still fills.
+
+### Fixed
+- The top of the main settings again says whether the floating button and keyboard voice typing are on or off. 2.2.0-beta.1 had dropped these lines ([#132](https://github.com/AIviary/Budgie/issues/132)).
+- After silence, the Floating button and Keyboard voice typing return to idle. Budgie shows "No speech detected". It does not show Retry or ✕. Retry stays when transcription fails and the recording still exists.
+
+
+## 2.2.0-beta.1 – 2026-12-25
+
+This is a beta of 2.2.0.
+
+### Added
+- **Your own cleanup styles.** Tap a style under **Cleanup** to see every setting it is made of. An example at the bottom shows what each setting does. It is written into the app, so it needs no key and is not a live AI result.
+- Change a built-in style and Budgie offers to save it as your own, with a name. The built-in style stays as it was. **New style** starts from any style. Make as many as you like. They show on the hot bar and in **App by app**, and they go with every tone.
+
+### Changed
+- **Custom** is now the first of your own styles. You can rename or delete it. Apps that use it keep it. **Advanced cleanup** is gone: each style has those settings on its own page.
+- **Backup and sync** carries your own styles. An older Budgie that shares the file shows them as saved prompts. If it then writes the file, they stay prompts and can no longer be changed setting by setting.
+- **The settings are regrouped.** The main screen is now one short list in three groups, **Your text**, **Dictating** and **Budgie**, and each row shows what is in use. Your settings carry over, and none is gone.
+- **Speech to text** holds the choice between this phone and the cloud, your language, the models and the transcription service.
+- **Cleanup** holds when to clean up, the style and tone, your prompts, and the service for cleanup and translation.
+- **Button and hot bar** turns the floating button on and holds what the hot bar remembers. **Recording** holds everything about the microphone. **Keyboard voice typing** has a page of its own. Its field-read warning is there now.
+- **App by app** replaces the two separate app lists. One list shows where the button is hidden and the style, tone and language each app has of its own. **Same as everywhere** follows your settings. A new app no longer starts with a copy of today's settings. **Forget** also takes the app off the floating button's list.
+- **Battery and speed** replaces Advanced. **Save battery**, **Balanced** and **Always ready** set everything at once, and each setting stays below them. The values of the presets are not measured on phones yet.
+- New names: Trim silence is **Skip silence**, Clean up audio is **Even out the sound**, API keys is **AI services**, and Export, import and sync is **Backup and sync**.
+
+### Fixed
+- In "Only while typing in a text field", when Budgie can't tell whether the text field is still on screen, it now checks again up to three times. Before, the button could stay until the screen changed. The device log now shows the result of these checks, never the field's text ([#78](https://github.com/AIviary/Budgie/issues/78)).
 
 ## 2.1.1-beta.1 – 2026-12-25
 

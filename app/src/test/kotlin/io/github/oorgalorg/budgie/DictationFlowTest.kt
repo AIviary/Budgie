@@ -4,6 +4,7 @@ import io.github.oorgalorg.budgie.TranscriptSource.KEPT_TEXT
 import io.github.oorgalorg.budgie.TranscriptSource.RECOGNIZED
 import io.github.oorgalorg.budgie.TranscriptSource.WHISPER_TRANSLATION
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -246,6 +247,15 @@ class DictationFlowTest {
     @Test fun `finishing goes idle with or without a message`() {
         assertEquals(Outcome(Dictation.Idle, "No speech detected", 2000L), DictationFlow.finished("No speech detected"))
         assertEquals(Outcome(Dictation.Idle, null, 2000L), DictationFlow.finished(null))
+    }
+
+    @Test fun `no speech ends idle without a retry`() {
+        val outcome = DictationFlow.noSpeech()
+        assertEquals(Dictation.Idle, outcome.next)
+        assertEquals("No speech detected", outcome.message)
+        assertEquals(2000L, outcome.durationMs)
+        assertFalse(outcome.next is Dictation.Retry)
+        assertFalse(outcome.message!!.contains(DictationFlow.RETRY_HINT))
     }
 
     @Test fun `a failure or a stop keeps the payload it had`() {

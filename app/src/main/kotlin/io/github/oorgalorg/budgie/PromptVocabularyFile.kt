@@ -97,7 +97,9 @@ internal object PromptVocabularyFile {
     /** Indented for reading, with a trailing newline. The same lists always give the same text. */
     fun encode(lists: PromptVocabularyLists, history: List<String> = emptyList()): String {
         val rows = lists.prompts.joinToString(",") { prompt ->
-            val fields = listOf("id" to prompt.id, "name" to prompt.name, "text" to prompt.text)
+            val fields = listOfNotNull(
+                "id" to prompt.id, "name" to prompt.name, "text" to prompt.text, prompt.settings?.let { "settings" to it.encode() },
+            )
             "\n    {\n" + fields.joinToString(",\n") { (key, value) -> "      \"$key\": ${JSONObject.quote(value)}" } + "\n    }"
         }
         // By hand: JSONObject keeps no key order, and the order must not change between writes.
@@ -241,6 +243,8 @@ internal object PromptVocabularyFile {
             lists.style?.let { writeStyle(it) }
             if (syncedHash != null) put(Prefs.PROMPT_FILE_SYNCED_HASH, syncedHash)
         }
+        // The file of an older version holds its Custom as loose settings.
+        CleanupPrompts.moveCustom(prefs)
     }
 
     private fun SharedPreferences.Editor.writeStyle(style: PromptVocabularyStyle) {
@@ -270,7 +274,7 @@ internal object PromptVocabularyFile {
             if (here == theirs) return@mapNotNull null
             // The id comes from the content: merging the same file again adds nothing.
             val id = UUID.nameUUIDFromBytes("${theirs.id}\n${theirs.name}\n${theirs.text}".toByteArray()).toString()
-            SavedCleanupPrompt(id, "${theirs.name} (from the file)", theirs.text)
+            theirs.copy(id = id, name = "${theirs.name} (from the file)")
         }
         return PromptVocabularyLists(
             mergeVocabulary(phone.vocabulary, file.vocabulary),
@@ -376,7 +380,9 @@ internal object PromptVocabularyFile {
                     "the ${settings.style()?.title ?: CleanupPrompts.CUSTOM_TITLE} style"
                 } ?: "a built-in style"
             }
-        return "The file has ${count(words, "vocabulary word")} and ${count(lists.prompts.size, "saved prompt")}, " +
+        val (styles, prompts) = lists.prompts.partition { it.settings != null }
+        val own = if (styles.isEmpty()) "" else ", ${count(styles.size, "saved style")}"
+        return "The file has ${count(words, "vocabulary word")}$own and ${count(prompts.size, "saved prompt")}, " +
             "with $selected selected."
     }
 }

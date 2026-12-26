@@ -25,6 +25,7 @@ object DialogTags {
     const val MODEL: String = "model"
     const val BUILTIN: String = "builtin"
     const val PROMPT: String = "prompt"
+    const val STYLE_NAME: String = "style_name"
     const val ENTRY: String = "entry"
     const val TEXT: String = "text"
     const val DISCLOSURE: String = "disclosure"
@@ -35,6 +36,7 @@ object DialogTags {
     const val HOT_BAR_PICK: String = "hot_bar_pick"
     const val HOT_BAR_TYPE: String = "hot_bar_type"
     const val HOT_BAR_APP: String = "hot_bar_app"
+    const val BUTTON_LOOK: String = "button_look"
 
     const val ARG_TASK: String = "task"
     const val ARG_TITLE: String = "title"

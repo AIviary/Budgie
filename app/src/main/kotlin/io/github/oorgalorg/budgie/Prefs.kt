@@ -136,7 +136,7 @@ object Prefs {
     /** [Tone.stored]. */
     val CLEANUP_TONE = StringPref("cleanup_tone", default = "mine")
     val CLEANUP_TECHNICAL = BooleanPref("cleanup_technical", default = false)
-    /** The user's own [CleanupSettings.encode] while a preset has replaced them, so Custom can be picked again. */
+    /** The user's own [CleanupSettings.encode] of versions up to 2.1.1, read by [CleanupPrompts.moveCustom] and then removed. */
     val CLEANUP_CUSTOM_STYLE = OptionalStringPref("cleanup_custom_style")
     /** [Wording.stored] of the length picked for [CleanupStyle.COMPACT]. */
     val COMPACT_LENGTH = StringPref("cleanup_compact_length", default = "shorten")
@@ -161,6 +161,16 @@ object Prefs {
     val HAPTICS = BooleanPref("haptics", default = true)
     val EDGE_GLOW = BooleanPref("edge_glow", default = false)
     val KEEP_SCREEN_ON = BooleanPref("keep_screen_on", default = true)
+    /** The button's colors as opaque ARGB; 0 (no opaque color) follows the theme or [SignalColors]. */
+    val COLOR_IDLE = IntPref("button_color_idle", fixed = 0)
+    val COLOR_RECORDING = IntPref("button_color_recording", fixed = 0)
+    val COLOR_CLEANUP = IntPref("button_color_cleanup", fixed = 0)
+    /** Percent; read through [PaintedState.opacity]. */
+    val OPACITY_IDLE = IntPref("button_opacity_idle", fixed = 100)
+    val OPACITY_RECORDING = IntPref("button_opacity_recording", fixed = 100)
+    val OPACITY_CLEANUP = IntPref("button_opacity_cleanup", fixed = 100)
+    /** The budgie moves and the hot bar unfolds; Android's own "remove animations" stops them too. */
+    val ANIMATIONS = BooleanPref("budgie_animations", default = true)
     /** How far the thumb slides to move one hot-bar row, in dp ([Perch.STEP_CHOICES]). */
     val PERCH_STEP_DP = IntPref("perch_step_dp", fixed = Perch.STEP_DP.toInt())
     val TRIM_SILENCE = BooleanPref("trim_silence", default = true)
@@ -212,7 +222,9 @@ object Prefs {
             COMPACT_LENGTH, REMEMBER_STYLE, REMEMBER_TONE, REMEMBER_LANGUAGE, HOT_BAR_APPS, HOT_BAR_LANGUAGE,
             OVERLAY_MODE, KEEP_BUTTON_WITH_KEYBOARD,
             PROMPT_FILE_FOLDER, PROMPT_FILE_SYNC, PROMPT_FILE_SYNCED_HASH, APP_LIST, APP_LIST_MODE,
-            CANCEL_ON_SCREEN_OFF, HAPTICS, EDGE_GLOW, KEEP_SCREEN_ON, PERCH_STEP_DP, TRIM_SILENCE, CLEAN_AUDIO, LIVE_TRANSCRIPTION,
+            CANCEL_ON_SCREEN_OFF, HAPTICS, EDGE_GLOW, KEEP_SCREEN_ON,
+            COLOR_IDLE, COLOR_RECORDING, COLOR_CLEANUP, OPACITY_IDLE, OPACITY_RECORDING, OPACITY_CLEANUP, ANIMATIONS,
+            PERCH_STEP_DP, TRIM_SILENCE, CLEAN_AUDIO, LIVE_TRANSCRIPTION,
             NUM_THREADS, INSTALL_THREAD_DEFAULT, CPU_CLUSTER, MAX_RECORDING_MINUTES, IDLE_RELEASE_MINUTES,
             RELEASE_ON_SCREEN_OFF, LAZY_MODEL_LOAD, MIC_SOURCE, GEMINI_THINKING_LEVEL, CLEANUP_MODE,
             USE_POST_PROCESSING, TRANSLATION_LANGUAGES, SETUP_DONE, ACCESSIBILITY_CONSENT, INPUT_PATHS,
@@ -329,7 +341,7 @@ object Prefs {
     }
 
     /**
-     * The count Advanced labels "(default)": what a seeded install started with (since 1.11), or
+     * The count Battery and speed labels "(default)": what a seeded install started with (since 1.11), or
      * the older fallback, never above [cores].
      */
     fun SharedPreferences.threadChoiceDefault(cores: Int): Int =

@@ -10,7 +10,7 @@ The rewrite level and the seven Simple switches are joined into one prompt, so t
 
 **Style and tone are two separate choices** (agreed 2026-12-23, after 2.0.0-beta.1 had the tone inside the style and in Advanced, which confused): the style is how much changes, the tone is how it sounds. A new style keeps the tone.
 
-A **style** is a preset, like the graphics presets of a game: it sets every option but the tone. **Advanced** shows those options with the values the style set. Changing one makes the style "Custom"; picking a style sets them all again, and Custom can be picked again too. Nobody has to open Advanced.
+A **style** is a preset, like the graphics presets of a game: it sets every option but the tone. Since 2026-12-25 (agreed with the owner, who could not find how to make a style of their own) **a style opens as a page** with those options and an example that changes with each. Changing a built-in style offers to save it as a named style of the user's own; the built-in one never changes. There can be any number of them. Nobody has to open one. This replaced the Advanced page and the single unnamed Custom, which became the first named style. "Advanced" below means that page. The tones are still fixed.
 
 The levels below are what the styles are made of. In Advanced they are not one control: "How far cleanup may go" has Keep my words (Fix and Tidy), Polish, Rewrite, Shorten and Minimal, and the switches for fillers, restarts, corrections and lists make the difference between Fix and Tidy. A second control for the same thing could contradict them.
 
@@ -26,8 +26,8 @@ The levels below are what the styles are made of. In Advanced they are not one c
 - **Repairing misheard words is part of every level and has no switch.** It is the least cleanup does.
 - **Fillers** ("um", "hmm", "huh", "like" without a meaning) are their own category, not errors: Tidy and up remove them.
 - **Tones:** My tone (default: keeps the register the speaker used), Casual, Professional, Formal. They go with every style but Quick fix. Where the words are kept (Everyday, Dev), a tone replaces only the words that do not fit it.
-- **Built-in styles:** Quick fix (Fix), Everyday (Tidy), Polished (Polish; named Professional in 2.0.0-beta.1), Reworked (Rewrite; asked for by the owner, since no tone may widen what a style changes), Compact (Shorten or Minimal, asked for by the owner for people who ramble; its length is a setting of its own, so both count as Compact and not as Custom), Dev (Tidy plus the technical rules), and As spoken (no AI cleanup). Saved prompts become styles.
-- **Advanced:** wording, fillers, restarts, corrections, punctuation, question marks, spoken punctuation, lists, technical terms. Extra instructions apply to every style. There is one Custom, not one per style, and it is not named.
+- **Built-in styles:** Quick fix (Fix), Everyday (Tidy), Polished (Polish; named Professional in 2.0.0-beta.1), Reworked (Rewrite; asked for by the owner, since no tone may widen what a style changes), Compact (Shorten or Minimal, asked for by the owner for people who ramble; its length is a setting of its own, so both count as Compact and not as a change), Dev (Tidy plus the technical rules), and As spoken (no AI cleanup). Saved prompts become styles.
+- **Advanced:** wording, fillers, restarts, corrections, punctuation, question marks, spoken punctuation, lists, technical terms. Extra instructions apply to every style. A style of the user's own is stored with the saved prompts, as its settings and, for older versions, their prompt.
 
 ## The prompt
 

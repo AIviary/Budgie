@@ -19,8 +19,8 @@
     <string name="loading_models">Loading models from %1$s…</string>
     <string name="model_list_load_failed">Couldn\'t load the model list (%1$s). Enter a model ID.</string>
     <string name="model_list_empty">empty</string>
-    <string name="set_server_address">Set the server address under API keys.</string>
-    <string name="set_https_server_address">Use an https server address under API keys.</string>
+    <string name="set_server_address">Set the server address under AI services.</string>
+    <string name="set_https_server_address">Use an https server address under AI services.</string>
     <string name="pick_provider_first">Pick a provider first.</string>
     <string name="set_openai_key_for_models">Set an OpenAI API key to load all models.</string>
     <string name="back">Back</string>

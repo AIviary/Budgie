@@ -69,6 +69,18 @@ class AppFilterTest {
         assertEquals("Shown only in 1 app", only.summary())
     }
 
+    @Test fun `an app's own row says what the list means there, and a tap turns it around`() {
+        assertEquals("Hidden here", hidden.describe("com.bank"))
+        assertEquals("Shows here", hidden.describe("com.chat"))
+        assertEquals("Shows here", only.describe("com.chat"))
+        assertEquals("Hidden here", only.describe("com.bank"))
+        // An empty list hides nothing, also in "only" mode.
+        assertEquals("Shows in every app. Tap to show it only in the apps you pick.", none.copy(onlyListed = true).describe("com.chat"))
+        assertEquals("Shows here", none.describe("com.chat"))
+        assertEquals(setOf("com.game"), hidden.toggled("com.bank"))
+        assertEquals(setOf("com.chat", "com.bank"), only.toggled("com.bank"))
+    }
+
     @Test fun `listed apps come first, by name, and one no longer installed stays`() {
         val installed = listOf(
             AppEntry("com.z", "zebra"), AppEntry("com.a", "Apple"), AppEntry("com.m", "Mail"),

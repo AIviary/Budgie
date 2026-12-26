@@ -1,6 +1,5 @@
 package io.github.oorgalorg.budgie
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -225,7 +224,7 @@ internal class PerchView(context: Context) : View(context) {
 
     /** Moves everything towards its target; true while something is still on its way. */
     private fun advance(now: Long): Boolean {
-        val animated = ValueAnimator.areAnimatorsEnabled()
+        val animated = BudgieView.animationsOn(context)
         // After a rest the clock starts again, with one frame's worth.
         val elapsed = if (lastFrame == 0L) 16L else (now - lastFrame).coerceIn(1L, 40L)
         val part = if (animated) 1 - exp(-elapsed / 1000f * SPEED) else 1f
@@ -336,7 +335,7 @@ internal class PerchView(context: Context) : View(context) {
         var turn = 0f
         val flies = hopFrom != list
         val progress = (now - hopStarted) / (if (flies) FLY_MS else HOP_MS).toFloat()
-        val hopping = progress in 0f..1f && ValueAnimator.areAnimatorsEnabled()
+        val hopping = progress in 0f..1f && BudgieView.animationsOn(context)
         if (hopping) {
             val from = columns.getValue(hopFrom)
             val eased = progress * progress * (3 - 2 * progress)

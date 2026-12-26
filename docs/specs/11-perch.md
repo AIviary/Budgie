@@ -15,7 +15,7 @@ Holding the button opens a short list beside the thumb: Style, Tone and Language
 | Style, Tone, Language | Uses the picks so far; none means the dictation goes on as the settings say |
 | As spoken | No AI cleanup for this dictation; a picked language stays |
 | Settings | Opens the main screen. Recording does not start |
-| A style: presets, Custom (if there is one), saved prompts | Cleans this dictation up in that style, also when cleanup is Never |
+| A style: presets, your own styles, saved prompts | Cleans this dictation up in that style, also when cleanup is Never |
 | A tone | The style in this tone |
 | Original | No translation |
 | A language ([Translation.offered]) | Translates into it |
@@ -43,7 +43,7 @@ Holding the button opens a short list beside the thumb: Style, Tone and Language
 - **When it applies:** to a dictation that is held or cleaned up. With "Only when I hold the button", a tap stays a plain dictation, untranslated. In Never, a remembered style is where the list opens, but doesn't turn cleanup on; a remembered language does translate a held dictation.
 - **Only what changed is stored.** A tone picked in an app leaves its style to the settings. Going back to the settings' own value, or to Original, is a pick like any other.
 - **The app** is the one whose field takes input (the input-method hooks, or before Android 13 the focus lookup). Before 13 with the button always shown nothing names it, so the app in front is followed (`followsFrontApp`). An unknown app remembers nothing.
-- **What is gone counts as not remembered:** a deleted prompt, a Custom that no longer exists, a language that isn't offered. It is used again when it comes back.
+- **What is gone counts as not remembered:** a deleted style or prompt, a language that isn't offered. It is used again when it comes back.
 - **A language is stored only once it is known to work,** so a refused pick isn't refused again at every dictation.
 - **Changing the choice keeps what the apps remember.** The Hot bar screen lists only the apps that already remember a pick. Those rows use the look of **Button & insertion → Apps**: icons and a **Search all apps** field. Search finds every installed app, including apps with no saved settings. Pick an app to open its style, tone, and language. **Add app** picks an installed launcher app or takes a typed package name. Tap a listed app to set its style, tone and language, or to forget it. A new app starts with the current style, tone and language.
 - Privacy: the app's name is stored on the phone and in the Android backup, and never goes to a provider. An app added on the Hot bar screen is stored the same way.

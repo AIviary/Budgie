@@ -73,6 +73,13 @@ class PrefsTest {
         Golden("haptics", BOOLEAN, true, BACKED_UP),
         Golden("edge_glow", BOOLEAN, false, BACKED_UP),
         Golden("keep_screen_on", BOOLEAN, true, BACKED_UP),
+        Golden("button_color_idle", INT, 0, BACKED_UP),
+        Golden("button_color_recording", INT, 0, BACKED_UP),
+        Golden("button_color_cleanup", INT, 0, BACKED_UP),
+        Golden("button_opacity_idle", INT, 100, BACKED_UP),
+        Golden("button_opacity_recording", INT, 100, BACKED_UP),
+        Golden("button_opacity_cleanup", INT, 100, BACKED_UP),
+        Golden("budgie_animations", BOOLEAN, true, BACKED_UP),
         Golden("perch_step_dp", INT, 40, BACKED_UP),
         Golden("trim_silence", BOOLEAN, true, BACKED_UP),
         Golden("clean_audio", BOOLEAN, true, BACKED_UP),
@@ -163,6 +170,10 @@ class PrefsTest {
             Prefs.APP_LIST to "app_list", Prefs.APP_LIST_MODE to "app_list_mode",
             Prefs.CANCEL_ON_SCREEN_OFF to "cancel_on_screen_off", Prefs.HAPTICS to "haptics",
             Prefs.EDGE_GLOW to "edge_glow", Prefs.KEEP_SCREEN_ON to "keep_screen_on",
+            Prefs.COLOR_IDLE to "button_color_idle", Prefs.COLOR_RECORDING to "button_color_recording",
+            Prefs.COLOR_CLEANUP to "button_color_cleanup", Prefs.OPACITY_IDLE to "button_opacity_idle",
+            Prefs.OPACITY_RECORDING to "button_opacity_recording", Prefs.OPACITY_CLEANUP to "button_opacity_cleanup",
+            Prefs.ANIMATIONS to "budgie_animations",
             Prefs.PERCH_STEP_DP to "perch_step_dp",
             Prefs.TRIM_SILENCE to "trim_silence", Prefs.CLEAN_AUDIO to "clean_audio",
             Prefs.LIVE_TRANSCRIPTION to "live_transcription", Prefs.NUM_THREADS to "num_threads",
@@ -180,7 +191,7 @@ class PrefsTest {
             Prefs.INCLUDE_BETA_RELEASES to "include_beta_releases",
             Prefs.UPDATE_CHECK_AT to "update_check_at", Prefs.UPDATE_CHECK_CACHE to "update_check_cache",
         )
-        assertEquals(65, named.size)
+        assertEquals(72, named.size)
         for ((pref, key) in named) {
             assertEquals(key, pref.key)
             assertTrue(key, Prefs.declared.any { it === pref })
