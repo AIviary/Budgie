@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- The top of the main settings again says whether the floating button and keyboard voice typing are on or off. 2.2.0-beta.1 had dropped these lines ([#132](https://github.com/AIviary/Budgie/issues/132)).
+
 ## 2.2.0-beta.1 – 2026-12-25
 
 This is a beta of 2.2.0.
