@@ -2,15 +2,22 @@
 """Prepare the next Budgie release from a clean main checkout.
 
 The script offers computed version choices, writes the release files, commits
-them, and opens a pull request. It polls CI every 60 seconds. After CI passes
-it asks for a yes. A yes merges the pull request, then creates and pushes the
-tag. A no, or a failed CI run, stops without a merge or a tag.
+them, and opens a pull request. It polls CI every 60 seconds. After CI fails,
+it keeps polling, because a re-run can still pass. After CI passes it asks for
+a yes. A yes merges the pull request, then creates and pushes the tag. A no
+stops without a merge or a tag.
+
+Use --resume when the release pull request is already open. Resume does not
+create a second branch or a second pull request. It waits for CI the same way,
+then asks for a yes.
 
     python3 scripts/prepare_release.py
     python3 scripts/prepare_release.py --dry-run
     python3 scripts/prepare_release.py --self-check
     python3 scripts/prepare_release.py --choice 1 --dry-run
     python3 scripts/prepare_release.py --notes "Short store text."
+    python3 scripts/prepare_release.py --resume
+    python3 scripts/prepare_release.py --resume 2.2.0
 
 The store text (Fastlane) is made from the Unreleased items. It may have 500
 characters; when the items are longer, pass a short text with --notes.
@@ -22,11 +29,13 @@ with push rights. The script does not request a review.
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import re
 import subprocess
 import sys
 import time
+from contextlib import redirect_stdout
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -343,19 +352,160 @@ def checks_finished(checks: list[dict]) -> tuple[bool, bool]:
     return False, False
 
 
-def poll_ci(root: Path, pr: str, sleeper: Callable[[float], None] = time.sleep) -> bool:
+def poll_ci(
+    root: Path,
+    pr: str,
+    sleeper: Callable[[float], None] = time.sleep,
+    fetch_checks: Optional[Callable[[], list[dict]]] = None,
+) -> bool:
+    """Wait until CI passes. A finished failure keeps the poll running."""
     print(f"Polling CI for {pr} every {CI_POLL_SECONDS} seconds.")
+    load = fetch_checks if fetch_checks is not None else (lambda: pr_checks(root, pr))
     while True:
-        checks = pr_checks(root, pr)
+        checks = load()
         finished, passed = checks_finished(checks)
         summary = ", ".join(
             f"{item.get('name') or item.get('context') or 'check'}={check_state(item) or 'PENDING'}"
             for item in checks
         ) or "no checks yet"
         print(summary)
+        if finished and passed:
+            return True
         if finished:
-            return passed
+            print("CI failed. A re-run can still pass.")
+            print(f"The script keeps polling every {CI_POLL_SECONDS} seconds.")
         sleeper(CI_POLL_SECONDS)
+
+
+def release_branch(version: str) -> str:
+    return f"release/{version}"
+
+
+def version_from_release_branch(branch: str) -> Optional[str]:
+    prefix = "release/"
+    if not branch.startswith(prefix):
+        return None
+    name = branch[len(prefix) :]
+    try:
+        parse_version(name)
+    except ValueError:
+        return None
+    return name
+
+
+def may_merge_and_tag(ci_passed: bool, confirmed: bool) -> bool:
+    return ci_passed and confirmed
+
+
+@dataclass(frozen=True)
+class ResumePlan:
+    version: str
+    branch: str
+    create_branch: bool
+    create_pull_request: bool
+    wait_for_ci: bool
+
+
+def resume_plan(version: str) -> ResumePlan:
+    parse_version(version)
+    return ResumePlan(
+        version=version,
+        branch=release_branch(version),
+        create_branch=False,
+        create_pull_request=False,
+        wait_for_ci=True,
+    )
+
+
+def resolve_resume_version(requested: Optional[str], current_branch: str) -> str:
+    if requested:
+        parse_version(requested)
+        return requested
+    found = version_from_release_branch(current_branch)
+    if found:
+        return found
+    raise ValueError("pass --resume VERSION, or check out release/<version>")
+
+
+def resume_tree_problems(root: Path) -> list[str]:
+    problems = []
+    branch = git_out(root, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    if branch != "main" and version_from_release_branch(branch) is None:
+        problems.append(f"current branch is {branch}; resume needs main or release/<version>")
+    porcelain = git_out(root, "status", "--porcelain")
+    if porcelain.strip():
+        problems.append("the tree is not clean:")
+        problems.extend(f"  {line}" for line in porcelain.splitlines())
+    return problems
+
+
+def open_release_pr(root: Path, version: str) -> str:
+    listed = run_gh(
+        root,
+        "pr",
+        "list",
+        "--head",
+        release_branch(version),
+        "--base",
+        "main",
+        "--state",
+        "open",
+        "--json",
+        "url,number",
+        check=False,
+    )
+    if listed.returncode != 0:
+        die(listed.stderr.strip() or "gh pr list failed")
+    items = json.loads(listed.stdout or "[]")
+    if not items:
+        die(f"no open pull request for {release_branch(version)}")
+    if len(items) > 1:
+        die(f"more than one open pull request for {release_branch(version)}")
+    url = items[0].get("url") or ""
+    if not url:
+        die(f"the open pull request for {release_branch(version)} has no URL")
+    return url
+
+
+def finish_release(root: Path, pr_url: str, version_name: str) -> int:
+    merged = run_gh(root, "pr", "merge", pr_url, "--merge", check=False)
+    if merged.returncode != 0:
+        print(merged.stderr.strip() or "gh pr merge failed")
+        print("Do not tag until the pull request is on main.")
+        return 1
+
+    git(root, "checkout", "main")
+    pulled = git(root, "pull", "origin", "main", check=False)
+    if pulled.returncode != 0:
+        print(pulled.stderr.strip() or "git pull failed")
+        print("Merge the pull request onto main, then tag.")
+        return 1
+    # The merge commit itself: main may already hold a later merge that isn't part of this release.
+    viewed = run_gh(root, "pr", "view", pr_url, "--json", "mergeCommit", "--jq", ".mergeCommit.oid", check=False)
+    commit = viewed.stdout.strip()
+    if viewed.returncode != 0 or not commit:
+        die(f"Can't read the merge commit of {pr_url}. Tag it by hand.")
+    _, tagged_name = read_gradle_versions(git_out(root, "show", f"{commit}:{GRADLE.as_posix()}"))
+    if tagged_name != version_name:
+        die(f"versionName at {commit} is {tagged_name}, not {version_name}. Do not tag.")
+    git(root, "tag", "-a", f"v{version_name}", commit, "-m", f"Budgie {version_name}")
+    pushed_tag = git(root, "push", "origin", f"v{version_name}", check=False)
+    if pushed_tag.returncode != 0:
+        print(pushed_tag.stderr.strip() or "git push of the tag failed")
+        print(f"Push the tag with: git push origin v{version_name}")
+        return 1
+    print(f"Merged and tagged v{version_name}.")
+    return 0
+
+
+def wait_then_finish(root: Path, pr_url: str, version_name: str) -> int:
+    poll_ci(root, pr_url)
+    print("CI passed.")
+    confirmed = ask_yes(f"Merge the pull request and tag v{version_name}? Type yes to confirm: ")
+    if not may_merge_and_tag(True, confirmed):
+        print("Stopped. The pull request stays open. No merge. No tag.")
+        return 0
+    return finish_release(root, pr_url, version_name)
 
 
 def print_manual_finish(branch: str, version: str) -> None:
@@ -363,6 +513,8 @@ def print_manual_finish(branch: str, version: str) -> None:
     print(f"  git push -u origin {branch}")
     print("  gh pr create --base main --fill")
     print("  wait until the pull request checks pass")
+    print("  a failed check can still pass after a re-run")
+    print(f"  python3 scripts/prepare_release.py --resume {version}")
     print("  gh pr merge --merge")
     print("  git checkout main && git pull origin main")
     print(f'  git tag -a v{version} -m "Budgie {version}"')
@@ -425,10 +577,13 @@ def prepare(args: argparse.Namespace, root: Path = ROOT) -> int:
         print("Dry run: no files written, no commit, no pull request, no merge, no tag.")
         return 0
 
-    branch = f"release/{version.name}"
+    branch = release_branch(version.name)
     existing = git(root, "rev-parse", "--verify", branch, check=False)
     if existing.returncode == 0:
-        die(f"branch {branch} already exists")
+        die(f"branch {branch} already exists. Resume with: python3 scripts/prepare_release.py --resume {version.name}")
+    remote = git(root, "ls-remote", "--heads", "origin", branch, check=False)
+    if remote.returncode == 0 and remote.stdout.strip():
+        die(f"branch {branch} already exists on origin. Resume with: python3 scripts/prepare_release.py --resume {version.name}")
     git(root, "checkout", "-b", branch)
     (root / GRADLE).write_text(new_gradle, encoding="utf-8")
     (root / CHANGELOG).write_text(new_changelog, encoding="utf-8")
@@ -474,44 +629,56 @@ def prepare(args: argparse.Namespace, root: Path = ROOT) -> int:
     pr_url = created.stdout.strip()
     print(pr_url)
 
-    passed = poll_ci(root, pr_url)
-    if not passed:
-        print("CI failed. Stop. Do not merge. Do not tag.")
-        return 1
+    return wait_then_finish(root, pr_url, version.name)
 
-    print("CI passed.")
-    if not ask_yes(f"Merge the pull request and tag v{version.name}? Type yes to confirm: "):
-        print("Stopped. The pull request stays open. No merge. No tag.")
+
+def resume(args: argparse.Namespace, root: Path = ROOT) -> int:
+    problems = resume_tree_problems(root)
+    if problems:
+        die("Cannot resume a release:\n" + "\n".join(problems))
+
+    fetched = git(root, "fetch", "origin", "main", "--tags", check=False)
+    if fetched.returncode != 0:
+        die(f"git fetch failed:\n{fetched.stderr.strip()}")
+
+    current_branch = git_out(root, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    try:
+        version_name = resolve_resume_version(args.resume or None, current_branch)
+    except ValueError as error:
+        die(str(error))
+    plan = resume_plan(version_name)
+    branch_version = version_from_release_branch(current_branch)
+    if branch_version and branch_version != plan.version:
+        die(f"current branch is {current_branch}, not {plan.branch}")
+    print(f"Resume {plan.version} from {plan.branch}.")
+    print("Resume does not create a branch or a pull request.")
+
+    if f"v{plan.version}" in tag_names(root):
+        die(f"tag v{plan.version} already exists")
+
+    fetched_branch = git(root, "fetch", "origin", plan.branch, check=False)
+    if fetched_branch.returncode != 0:
+        die(f"git fetch of {plan.branch} failed:\n{fetched_branch.stderr.strip()}")
+    shown = git(root, "show", f"FETCH_HEAD:{GRADLE.as_posix()}", check=False)
+    if shown.returncode != 0:
+        die(f"cannot read {GRADLE} on {plan.branch}")
+    try:
+        _, head_name = read_gradle_versions(shown.stdout)
+    except ValueError as error:
+        die(str(error))
+    if head_name != plan.version:
+        die(f"versionName on {plan.branch} is {head_name}, not {plan.version}. Do not merge. Do not tag.")
+
+    if args.dry_run:
+        print("Dry run: no wait, no merge, no tag.")
         return 0
 
-    merged = run_gh(root, "pr", "merge", pr_url, "--merge", check=False)
-    if merged.returncode != 0:
-        print(merged.stderr.strip() or "gh pr merge failed")
-        print("Do not tag until the pull request is on main.")
-        return 1
+    if not have_gh():
+        die("GitHub CLI (gh) is missing. Resume needs gh.")
 
-    git(root, "checkout", "main")
-    pulled = git(root, "pull", "origin", "main", check=False)
-    if pulled.returncode != 0:
-        print(pulled.stderr.strip() or "git pull failed")
-        print("Merge the pull request onto main, then tag.")
-        return 1
-    # The merge commit itself: main may already hold a later merge that isn't part of this release.
-    viewed = run_gh(root, "pr", "view", pr_url, "--json", "mergeCommit", "--jq", ".mergeCommit.oid", check=False)
-    commit = viewed.stdout.strip()
-    if viewed.returncode != 0 or not commit:
-        die(f"Can't read the merge commit of {pr_url}. Tag it by hand.")
-    _, tagged_name = read_gradle_versions(git_out(root, "show", f"{commit}:{GRADLE.as_posix()}"))
-    if tagged_name != version.name:
-        die(f"versionName at {commit} is {tagged_name}, not {version.name}. Do not tag.")
-    git(root, "tag", "-a", f"v{version.name}", commit, "-m", f"Budgie {version.name}")
-    pushed_tag = git(root, "push", "origin", f"v{version.name}", check=False)
-    if pushed_tag.returncode != 0:
-        print(pushed_tag.stderr.strip() or "git push of the tag failed")
-        print(f"Push the tag with: git push origin v{version.name}")
-        return 1
-    print(f"Merged and tagged v{version.name}.")
-    return 0
+    pr_url = open_release_pr(root, plan.version)
+    print(pr_url)
+    return wait_then_finish(root, pr_url, plan.version)
 
 
 def self_check() -> None:
@@ -557,6 +724,48 @@ def self_check() -> None:
     assert checks_finished([]) == (False, False)
     assert checks_finished([{"name": "build", "conclusion": "SUCCESS"}]) == (True, True)
     assert checks_finished([{"name": "build", "conclusion": "FAILURE"}]) == (True, False)
+    assert checks_finished(
+        [{"name": "build", "conclusion": "FAILURE"}, {"name": "other", "status": "IN_PROGRESS"}]
+    ) == (False, False)
+
+    snapshots = [
+        [{"name": "build", "conclusion": "FAILURE"}],
+        [{"name": "build", "status": "IN_PROGRESS"}],
+        [{"name": "build", "conclusion": "SUCCESS"}],
+    ]
+    index = {"n": 0}
+
+    def fetch_checks() -> list[dict]:
+        item = snapshots[index["n"]]
+        index["n"] += 1
+        return item
+
+    sleeps: list[float] = []
+    printed = io.StringIO()
+    with redirect_stdout(printed):
+        assert poll_ci(ROOT, "self-check", sleeper=sleeps.append, fetch_checks=fetch_checks) is True
+    assert sleeps == [CI_POLL_SECONDS, CI_POLL_SECONDS], sleeps
+    assert index["n"] == 3
+    assert "A re-run can still pass." in printed.getvalue()
+
+    assert version_from_release_branch("release/2.2.0") == "2.2.0"
+    assert version_from_release_branch("main") is None
+    assert release_branch("2.2.0") == "release/2.2.0"
+    assert resolve_resume_version("2.2.0", "main") == "2.2.0"
+    assert resolve_resume_version(None, "release/2.2.0") == "2.2.0"
+    try:
+        resolve_resume_version(None, "main")
+        raise AssertionError("resume on main without a version must fail")
+    except ValueError:
+        pass
+    plan = resume_plan("2.2.0")
+    assert plan.create_branch is False
+    assert plan.create_pull_request is False
+    assert plan.wait_for_ci is True
+    assert plan.branch == "release/2.2.0"
+    assert may_merge_and_tag(True, True) is True
+    assert may_merge_and_tag(True, False) is False
+    assert may_merge_and_tag(False, True) is False
     print("self-check passed")
 
 
@@ -566,10 +775,20 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--choice", type=int, help="choice number from the printed list")
     parser.add_argument("--notes", help=f"store text, at most {FASTLANE_LIMIT} characters, instead of the Unreleased items")
     parser.add_argument("--self-check", action="store_true", help="run the version-choice checks")
+    parser.add_argument(
+        "--resume",
+        nargs="?",
+        const="",
+        default=None,
+        metavar="VERSION",
+        help="wait on an open release pull request, then ask before merge and tag",
+    )
     args = parser.parse_args(argv)
     if args.self_check:
         self_check()
         return 0
+    if args.resume is not None:
+        return resume(args)
     return prepare(args)
 
 

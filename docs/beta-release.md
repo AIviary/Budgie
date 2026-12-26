@@ -60,9 +60,17 @@ Example: `1.13.1` was published with `versionCode` 44, so `1.13.2-beta.1` uses 4
 
 The script writes the files, commits them, and opens a pull request against `main`. It does not request a review. Do not target `beta`.
 
-The script polls the pull request checks every 60 seconds until they finish. If CI fails, the script stops. It does not merge. It does not tag.
+The script polls the pull request checks every 60 seconds. If CI fails, the script prints that a re-run can still pass. It keeps polling every 60 seconds. It does not merge. It does not tag.
 
-If CI passes, the script asks you to confirm the release. Type `yes` to continue. A yes merges the pull request and tags `main`. Any other answer stops the script. It does not merge. It does not tag.
+If a later check run goes pending and then passes, the script continues. If CI passes, the script asks you to confirm the release. Type `yes` to continue. A yes merges the pull request and tags `main`. Any other answer stops the script. It does not merge. It does not tag.
+
+If the first run already stopped, and `release/<versionName>` already exists, resume the open pull request:
+
+```bash
+python3 scripts/prepare_release.py --resume <versionName>
+```
+
+Resume waits for CI the same way. Then it asks for `yes` before merge and tag. Resume does not create a second release branch. Resume does not create a second pull request.
 
 Do not merge or tag by hand unless the script cannot.
 

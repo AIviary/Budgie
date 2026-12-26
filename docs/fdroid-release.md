@@ -11,7 +11,7 @@ The version of a tree is `versionName` and `versionCode` in `app/build.gradle.kt
 The native build reads pinned git submodules under `third_party/`. Clone with those submodules:
 
 ```bash
-git clone --recurse-submodules https://github.com/Oorgalorg/Budgie.git
+git clone --recurse-submodules https://github.com/AIviary/Budgie.git
 cd Budgie
 ```
 
@@ -99,9 +99,17 @@ Do not type a free version. The script sets `versionCode` to one more than the h
 
 6. The script commits those files on `release/<versionName>` and opens a pull request against `main`. It does not request a review. If `gh` cannot open the pull request, the script prints the commands for the developer.
 
-7. The script polls the pull request checks every 60 seconds until they finish. If CI fails, the script stops. It does not merge. It does not tag.
+7. The script polls the pull request checks every 60 seconds. If CI fails, the script prints that a re-run can still pass. It keeps polling every 60 seconds. It does not merge. It does not tag.
 
-8. If CI passes, the script asks you to confirm the release. Type `yes` to continue. A yes merges the pull request with a merge commit, then creates and pushes tag `v<versionName>`. Any other answer stops the script. It does not merge. It does not tag.
+8. If a later check run goes pending and then passes, the script continues. If CI passes, the script asks you to confirm the release. Type `yes` to continue. A yes merges the pull request with a merge commit, then creates and pushes tag `v<versionName>`. Any other answer stops the script. It does not merge. It does not tag.
+
+If the first run already stopped, and `release/<versionName>` already exists, resume the open pull request:
+
+```bash
+python3 scripts/prepare_release.py --resume <versionName>
+```
+
+Resume waits for CI the same way. Then it asks for `yes` before merge and tag. Resume does not create a second release branch. Resume does not create a second pull request.
 
 `.github/workflows/release.yml` refuses a tag that does not match `versionName`. The tag workflow still runs the unit tests and the release build.
 
@@ -182,7 +190,7 @@ F-Droid rebuilds the tagged source. It then copies the signature from the publis
 The published file is:
 
 ```text
-https://github.com/Oorgalorg/Budgie/releases/download/v<versionName>/budgie-v<versionName>.apk
+https://github.com/AIviary/Budgie/releases/download/v<versionName>/budgie-v<versionName>.apk
 ```
 
 Use the same tag, the same submodules, NDK `27.2.12479018`, and JDK 17 for the rebuild.
