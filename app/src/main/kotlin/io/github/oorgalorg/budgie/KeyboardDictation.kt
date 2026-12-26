@@ -36,7 +36,7 @@ internal fun pathControlsDictation(owner: DictationPath?, path: DictationPath, d
     dictation is Dictation.Idle || owner == path
 
 /**
- * A kept recording is silence or a failed decode: Retry records again.
+ * A kept recording is a failed decode: Retry records again.
  * Kept text is a failed cleanup or translation: Retry sends that text again.
  */
 internal fun keyboardRetryListens(payload: RetryPayload): Boolean = payload is RetryPayload.Audio
