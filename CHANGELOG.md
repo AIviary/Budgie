@@ -4,6 +4,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+## 2.2.0 – 2026-12-26
+
 ### Added
 - **Reworked,** a new cleanup style after Polished. Cleanup may use new words and a new order. It cuts repetition and side comments, and keeps every point, name, number and request, and how sure you sounded. It goes with every tone. Its instructions also apply to a style of your own that uses **Rewrite as written text**.
 - During a Floating button recording, hold the button to open the hot bar. A tap still stops and transcribes. The pick applies to this dictation only. Budgie does not save it, even when the hot bar remembers picks for each app or for all apps. The recording menu has no **Settings** and no **Add more**. Lift with no slide to keep recording with no change. TalkBack offers matching actions during the recording. An idle hold still opens the hot bar before recording, and still saves as the remember settings say.
