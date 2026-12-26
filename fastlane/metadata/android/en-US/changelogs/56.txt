@@ -1,0 +1,1 @@
+Beta. Look of the button: pick a color, brightness and opacity for waiting, recording, and recording with AI cleanup. Animations can be turned off. Keyboard voice typing does not work with Gboard; the Floating button still works. After silence, Budgie returns to idle and does not offer Retry. Main settings again show whether each input path is on.
