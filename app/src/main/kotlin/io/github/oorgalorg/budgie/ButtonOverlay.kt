@@ -253,7 +253,11 @@ internal class ButtonOverlay(
         val state = host.state
         val look = buttonLook(state, host.cleanupThisDictation)
 
-        val fill = fillOf(look.tone, palette)
+        val prefs = Prefs.of(service)
+        val painted = PaintedState.of(look.tone)
+        val custom = painted?.customColor(prefs)
+        view.alpha = (painted?.opacity(prefs) ?: 100) / 100f
+        val fill = fillOf(look.tone, palette, custom)
         if (fill != fillColor) {
             fillColor = fill
             buttonFill.setColor(fill)
@@ -267,7 +271,7 @@ internal class ButtonOverlay(
             faceIcon = icon
             if (icon == 0) face.setImageDrawable(null) else face.setImageResource(icon)
         }
-        val glyph = glyphOf(look.tone, palette)
+        val glyph = glyphOf(look.tone, palette, custom)
         if (glyph != faceTint) {
             faceTint = glyph
             face.imageTintList = ColorStateList.valueOf(glyph)
@@ -280,7 +284,7 @@ internal class ButtonOverlay(
         view.badge.isVisible = code != null
 
         // Only while native work runs; the button always shows then, so the flag takes effect.
-        setKeepScreenOn(ui, (state.holdsNative || perch != null) && Prefs.of(service)[Prefs.KEEP_SCREEN_ON])
+        setKeepScreenOn(ui, (state.holdsNative || perch != null) && prefs[Prefs.KEEP_SCREEN_ON])
         updateDiscard(ui)
         updateLabel(ui)
         updateGlow(ui)
@@ -347,7 +351,7 @@ internal class ButtonOverlay(
         perch = OpenPerch(navigator, safe)
         autoScroll = 0
         updateLabel(ui)
-        view.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(PERCH_OPEN_MS).setInterpolator(OvershootInterpolator(1.2f)).start()
+        view.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(perchMs(PERCH_OPEN_MS)).setInterpolator(OvershootInterpolator(1.2f)).start()
         return true
     }
 
@@ -360,7 +364,7 @@ internal class ButtonOverlay(
         ui?.perch?.view?.let {
             // Opening it again meanwhile cancels this, and with it the end action.
             it.animate().cancel()
-            it.animate().alpha(0f).scaleX(PERCH_SMALL).scaleY(PERCH_SMALL).setDuration(PERCH_CLOSE_MS)
+            it.animate().alpha(0f).scaleX(PERCH_SMALL).scaleY(PERCH_SMALL).setDuration(perchMs(PERCH_CLOSE_MS))
                 .setInterpolator(AccelerateInterpolator())
                 .withEndAction {
                     it.clear()
@@ -371,6 +375,8 @@ internal class ButtonOverlay(
         ui?.let(::updateLabel)
         return true
     }
+
+    private fun perchMs(ms: Long): Long = if (BudgieView.animationsOn(service)) ms else 0L
 
     @MainThread fun setColors(colors: OverlayColors) {
         this.colors = colors
@@ -694,20 +700,6 @@ internal class ButtonOverlay(
 
     // --- Rendering ---
 
-    private fun fillOf(tone: ButtonTone, palette: OverlayColors): Int = when (tone) {
-        ButtonTone.THEME -> palette.button
-        ButtonTone.RECORDING -> SignalColors.RECORDING
-        ButtonTone.CLEANUP -> SignalColors.CLEANUP
-        ButtonTone.BUSY -> palette.busy
-        ButtonTone.RETRY -> SignalColors.RETRY
-    }
-
-    private fun glyphOf(tone: ButtonTone, palette: OverlayColors): Int = when (tone) {
-        ButtonTone.THEME -> palette.onButton
-        ButtonTone.BUSY -> palette.onBusy
-        ButtonTone.RECORDING, ButtonTone.CLEANUP, ButtonTone.RETRY -> SignalColors.ON_SIGNAL
-    }
-
     private fun renderBudgie(ui: Attached, mode: BudgieView.Mode?, glyph: Int) {
         if (mode == null) {
             ui.budgie?.visibility = View.GONE
@@ -794,8 +786,9 @@ internal class ButtonOverlay(
 
     /** The four edge strips, attached only while recording with the glow on. */
     private fun updateGlow(ui: Attached) {
-        val want = host.state is Dictation.Recording && Prefs.of(service)[Prefs.EDGE_GLOW]
-        val color = recordingColor(host.cleanupThisDictation)
+        val prefs = Prefs.of(service)
+        val want = host.state is Dictation.Recording && prefs[Prefs.EDGE_GLOW]
+        val color = prefs.signalColor(recordingColor(host.cleanupThisDictation))
         for (glow in ui.glows) glow.view.setColor(color)
         if (want == glowing) return
         glowing = want
@@ -914,7 +907,7 @@ internal class ButtonOverlay(
         gesture.down(x, y, state::class)
         idleHold = false
         handler.postDelayed(holdFired, HOLD_MS)
-        startRing(holdRingColor(state, host.cleanupMode))
+        startRing(holdRingColor(state, host.cleanupMode)?.let(Prefs.of(service)::signalColor))
     }
 
     private fun pressMove(x: Float, y: Float) {

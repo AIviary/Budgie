@@ -86,4 +86,63 @@ internal class OverlayStateTest {
             }
         }
     }
+
+    // --- The user's own colors and opacity ---
+
+    private val palette = OverlayColors(button = 1, onButton = 2, busy = 3, onBusy = 4, bubble = 5, onBubble = 6)
+
+    @Test
+    fun `without a picked color every state keeps its own`() {
+        val prefs = FakePrefs()
+        for (state in PaintedState.entries) {
+            assertNull(state.customColor(prefs))
+            assertEquals(100, state.opacity(prefs))
+        }
+        for (signal in listOf(SignalColors.RECORDING, SignalColors.CLEANUP, SignalColors.RETRY)) {
+            assertEquals(signal, prefs.signalColor(signal))
+        }
+        assertEquals(1, fillOf(ButtonTone.THEME, palette, null))
+        assertEquals(2, glyphOf(ButtonTone.THEME, palette, null))
+        assertEquals(SignalColors.CLEANUP, fillOf(ButtonTone.CLEANUP, palette, null))
+        assertEquals(SignalColors.ON_SIGNAL, glyphOf(ButtonTone.CLEANUP, palette, null))
+    }
+
+    @Test
+    fun `a picked color changes its own state only, and the default brings the old one back`() {
+        val prefs = FakePrefs()
+        val teal = 0xFF0E6B6B.toInt()
+        prefs.edit().also { PaintedState.RECORDING.save(it, teal, 60) }.apply()
+        assertEquals(teal, prefs.signalColor(SignalColors.RECORDING))
+        assertEquals(60, PaintedState.RECORDING.opacity(prefs))
+        assertEquals(SignalColors.CLEANUP, prefs.signalColor(SignalColors.CLEANUP))
+        assertNull(PaintedState.IDLE.customColor(prefs))
+        prefs.edit().also { PaintedState.RECORDING.save(it, null, 100) }.apply()
+        assertEquals(SignalColors.RECORDING, prefs.signalColor(SignalColors.RECORDING))
+    }
+
+    @Test
+    fun `a stored opacity never hides the button`() {
+        val prefs = FakePrefs()
+        prefs.edit().put(Prefs.OPACITY_IDLE, 0).apply()
+        assertEquals(PaintedState.MIN_OPACITY, PaintedState.IDLE.opacity(prefs))
+        prefs.edit().put(Prefs.OPACITY_IDLE, 300).apply()
+        assertEquals(100, PaintedState.IDLE.opacity(prefs))
+    }
+
+    @Test
+    fun `transcribing and retry are not painted`() {
+        assertNull(PaintedState.of(ButtonTone.BUSY))
+        assertNull(PaintedState.of(ButtonTone.RETRY))
+    }
+
+    @Test
+    fun `the glyph stays readable on any picked color`() {
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        assertEquals(white, glyphOn(black))
+        assertEquals(black, glyphOn(white))
+        assertEquals(black, glyphOn(0xFFFFEB3B.toInt()))
+        assertEquals(white, glyphOn(SignalColors.RECORDING))
+        assertEquals(white, glyphOn(SignalColors.CLEANUP))
+    }
 }
