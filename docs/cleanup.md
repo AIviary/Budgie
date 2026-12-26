@@ -9,6 +9,7 @@ This file holds cleanup styles, tones, extra instructions, Gemini thinking, and 
 - **Quick fix:** only errors: misheard words, typos and punctuation. Filler words stay.
 - **Everyday** (default): your words, without filler words and slips. Things you list off become a list.
 - **Polished:** also better grammar and smoother sentences.
+- **Reworked:** says it better in new words and a new order. It cuts repetition and side comments, and keeps every point, name, number and request.
 - **Compact:** cuts rambling, repeats and side comments. It keeps every request, name, number and date. **Compact length** is used when Compact is the style. **Short, natural sentences** cuts rambling and keeps full sentences, requests, names, numbers, and dates. **As few words as possible** cuts to a short note. Fragments are fine. It keeps requests, names, numbers, and dates.
 - **Dev:** for coding: technical names, spoken symbols, and "command …" for a shell command.
 
@@ -21,7 +22,7 @@ This file holds cleanup styles, tones, extra instructions, Gemini thinking, and 
 
 With Everyday and Dev, a tone replaces only the words that do not fit it. The tone stays when you change the style.
 
-**Tap a style to open it.** Its page shows every setting it uses: **How much the words may change** (Keep my words, Better grammar and flow, Rewrite as written text, Short, natural sentences, As few words as possible), filler words, restarted phrases, corrections, punctuation, question marks, spoken punctuation, lists and technical terms. Keep my words changes only what the other settings name. Better grammar and flow fixes grammar and leaves nothing out. Rewrite as written text rebuilds spoken sentences and keeps every fact, name, number, and request. The last two choices are the Compact lengths.
+**Tap a style to open it.** Its page shows every setting it uses: **How much the words may change** (Keep my words, Better grammar and flow, Rewrite as written text, Short, natural sentences, As few words as possible), filler words, restarted phrases, corrections, punctuation, question marks, spoken punctuation, lists and technical terms. Keep my words changes only what the other settings name. Better grammar and flow fixes grammar and leaves nothing out. Rewrite as written text is what Reworked uses. The last two choices are the Compact lengths.
 
 An example at the bottom changes with each setting. The example is written into the app. It is not a live AI result, and it does not show the tone.
 

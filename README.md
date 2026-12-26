@@ -150,7 +150,7 @@ A chat model fixes punctuation, grammar, and recognition errors. It keeps your l
 
 Hold the button for cleanup (default). You can set cleanup to always or never.
 
-**Cleanup** sets the cleanup style and tone. Pick **Quick fix**, **Everyday** (default), **Polished**, **Compact**, **Dev**, a style of your own, or a prompt you saved. Tap a style to see and change what it does.
+**Cleanup** sets the cleanup style and tone. Pick **Quick fix**, **Everyday** (default), **Polished**, **Reworked**, **Compact**, **Dev**, a style of your own, or a prompt you saved. Tap a style to see and change what it does.
 
 If cleanup fails, Budgie inserts the raw text.
 
@@ -168,7 +168,7 @@ The main screen shows the status, then one row per topic with what is in use now
 |---|---|
 | **Your text** | |
 | Speech to text | On this phone or in the cloud, your language, the local models, the cloud service and its model |
-| Cleanup | When to clean up (hold, always, never). The style: *Quick fix*, *Everyday*, *Polished*, *Compact* and its length, *Dev*, a style of your own, or a prompt you saved. Tap a style to see and change its settings. The tone: *My tone*, *Casual*, *Professional* or *Formal*. Extra instructions, and the service and model for cleanup and translation. |
+| Cleanup | When to clean up (hold, always, never). The style: *Quick fix*, *Everyday*, *Polished*, *Reworked*, *Compact* and its length, *Dev*, a style of your own, or a prompt you saved. Tap a style to see and change its settings. The tone: *My tone*, *Casual*, *Professional* or *Formal*. Extra instructions, and the service and model for cleanup and translation. |
 | Vocabulary | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
 | Translation | Up to 6 languages for the hot bar |
 | **Dictating** | |

@@ -16,13 +16,13 @@ class CleanupEvalPromptsTest {
         .map(::File).first { it.isFile }
 
     private fun current(): Map<String, String> =
-        (CleanupStyle.entries.associate { it.id to it.settings } + ("rewrite" to CleanupSettings(Wording.REWRITE)) +
+        (CleanupStyle.entries.associate { it.id to it.settings } +
             ("compact_minimal" to CleanupStyle.COMPACT.settings.copy(wording = Wording.MINIMAL)) + tones())
             .mapValues { (_, settings) -> CleanupComposer.compose(settings) }
 
-    /** Each tone with the style that keeps the words and the one that may change them. */
+    /** Each tone with a style that keeps the words and the ones that may change them. */
     private fun tones() = (Tone.entries - Tone.MINE).flatMap { tone ->
-        listOf(CleanupStyle.EVERYDAY, CleanupStyle.POLISHED).map { "${it.id}_${tone.stored}" to it.settings.copy(tone = tone) }
+        listOf(CleanupStyle.EVERYDAY, CleanupStyle.POLISHED, CleanupStyle.REWORKED).map { "${it.id}_${tone.stored}" to it.settings.copy(tone = tone) }
     }
 
     @Test fun `the evaluated prompts are the app's`() {

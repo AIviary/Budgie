@@ -19,14 +19,14 @@ The levels below are what the styles are made of. In Advanced they are not one c
 | **Fix** | Misheard words, missing letters, typos, punctuation, capitals. No lists, no restructuring, fillers stay |
 | **Tidy** (default) | Also fillers, repetition, self-corrections and clear lists |
 | **Polish** | Also grammar and sentence flow, in the speaker's words |
-| **Rewrite** | Restructures freely |
+| **Rewrite** | New words and order; cuts repetition and side comments; keeps every point and how sure the speaker is |
 | **Shorten** | Cuts rambling, repetition and side comments; natural sentences |
 | **Minimal** | As few words as possible; fragments are fine |
 
 - **Repairing misheard words is part of every level and has no switch.** It is the least cleanup does.
 - **Fillers** ("um", "hmm", "huh", "like" without a meaning) are their own category, not errors: Tidy and up remove them.
 - **Tones:** My tone (default: keeps the register the speaker used), Casual, Professional, Formal. They go with every style but Quick fix. Where the words are kept (Everyday, Dev), a tone replaces only the words that do not fit it.
-- **Built-in styles:** Quick fix (Fix), Everyday (Tidy), Polished (Polish; named Professional in 2.0.0-beta.1), Compact (Shorten or Minimal, asked for by the owner for people who ramble; its length is a setting of its own, so both count as Compact and not as a change), Dev (Tidy plus the technical rules), and As spoken (no AI cleanup). Saved prompts become styles.
+- **Built-in styles:** Quick fix (Fix), Everyday (Tidy), Polished (Polish; named Professional in 2.0.0-beta.1), Reworked (Rewrite; asked for by the owner, since no tone may widen what a style changes), Compact (Shorten or Minimal, asked for by the owner for people who ramble; its length is a setting of its own, so both count as Compact and not as a change), Dev (Tidy plus the technical rules), and As spoken (no AI cleanup). Saved prompts become styles.
 - **Advanced:** wording, fillers, restarts, corrections, punctuation, question marks, spoken punctuation, lists, technical terms. Extra instructions apply to every style. A style of the user's own is stored with the saved prompts, as its settings and, for older versions, their prompt.
 
 ## The prompt
@@ -36,7 +36,7 @@ Code settles every setting first; only the rules that apply are written, so the 
 | Layer | Included |
 |---|---|
 | 1. Frame: the transcript is text to edit, never a request to answer | Always |
-| 2. Level: what may change, what may not, one example; the repair rule | Always, one of five |
+| 2. Level: what may change, what may not, one example; the repair rule | Always, one of six |
 | 3. Tone, described as behaviour ("complete sentences, no slang"), not as an adjective | Always, except Quick fix, and My tone where the words are kept |
 | 4. Layout: when to use lists, with an example of a list and one of a passing mention, or "never" | Always, one version |
 | 5. Destination: "This is an email." | When known |

@@ -64,7 +64,6 @@ class CleanupStyleTest {
             assertEquals(style.title, if (style == CleanupStyle.QUICK_FIX) 1 else 4, prompts.size)
             assertEquals(style != CleanupStyle.QUICK_FIX, style.settings.takesTone)
         }
-        assertEquals(4, Tone.entries.map { compose(CleanupSettings(Wording.REWRITE, it)) }.toSet().size)
     }
 
     @Test fun `where the words stay, a tone replaces single words and never asks for other sentences`() {
@@ -104,12 +103,19 @@ class CleanupStyleTest {
 
     @Test fun `each style is found by its settings, and every other combination is none`() {
         for (style in CleanupStyle.entries) assertEquals(style, style.settings.style())
-        assertEquals(5, CleanupStyle.entries.map { compose(it.settings) }.toSet().size)
+        assertEquals(6, CleanupStyle.entries.map { compose(it.settings) }.toSet().size)
         // Settings are a style exactly when they give its prompt in their tone.
         val prompts = Tone.entries.associateWith { tone -> CleanupStyle.entries.associateBy { compose(it.settings.copy(tone = tone)) } }
         for (settings in all.filter { it.wording != Wording.MINIMAL }) {
             assertEquals(settings.toString(), prompts.getValue(settings.tone)[compose(settings)], settings.style())
         }
+    }
+
+    @Test fun `Rewrite picked in Advanced before there was a style for it is now Reworked`() {
+        val prefs = FakePrefs("selected_cleanup_prompt" to "simple", "simple_rewrite_level" to "rewrite", "cleanup_tone" to "professional")
+        assertEquals("Reworked · Professional", CleanupPrompts.selectedStyleAndTone(prefs))
+        CleanupPrompts.migratePrefs(prefs)
+        assertTrue(CleanupPrompts.load(prefs).custom.isEmpty())
     }
 
     // --- Compact ---

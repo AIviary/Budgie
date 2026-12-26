@@ -19,7 +19,7 @@ enum class Wording(
     ),
     REWRITE(
         "rewrite", "Rewrite as written text",
-        "Rebuilds spoken sentences so they read as written. Keeps every fact, name, number, and request. Adds nothing.",
+        "Says it in new words and a new order. Cuts repeats and side comments. Keeps every point, name, number, and request. Adds nothing.",
     ),
     /** The two lengths of [CleanupStyle.COMPACT]. */
     SHORTEN(
@@ -116,6 +116,7 @@ enum class CleanupStyle(val id: String, val title: String, val subtitle: String,
     ),
     EVERYDAY("everyday", "Everyday", "Your words, without filler words and slips; lists where they help", CleanupSettings()),
     POLISHED("polished", "Polished", "Also better grammar and smoother sentences", CleanupSettings(wording = Wording.POLISH)),
+    REWORKED("reworked", "Reworked", "Says it better in new words, and keeps your points", CleanupSettings(wording = Wording.REWRITE)),
     /** Its length is a choice of the user's ([CleanupPrompts.preset]). */
     COMPACT("compact", "Compact", "Cuts the rambling and keeps what matters", CleanupSettings(wording = Wording.SHORTEN)),
     DEV(
@@ -145,7 +146,11 @@ internal object CleanupComposer {
         Wording.KEEP -> "Make only the changes named here. Keep the other words and sentences."
         Wording.POLISH -> "Improve grammar and sentence flow (\"me and him was looking for it\" becomes \"He and I were looking for it\"). " +
             "Keep the speaker's words where they work. Leave nothing out."
-        Wording.REWRITE -> "Rewrite so the text reads as written, not spoken. Keep every fact, name, number and request. Add nothing."
+        Wording.REWRITE -> "Rework the text freely so it reads as written, not spoken: choose better words, and merge, split or reorder sentences. " +
+            "Cut repetition and side comments. " +
+            "Keep every point, reason, request, question, decision, name, number, date and place, and how sure the speaker is. Add nothing. " +
+            "Example: \"so I looked at the numbers and they're not great, I mean really not great, and I think we should probably wait on hiring at least till March\" " +
+            "becomes \"The numbers aren't great, so I think we should probably hold off on hiring until at least March.\"."
         Wording.SHORTEN -> "Shorten to natural complete sentences. Cut rambling, repetition and side comments. " +
             "Keep every request, question, decision, name, number, date and place. Add nothing. " +
             "Example: \"so I was talking to Dave yesterday and he thinks we should push the launch to Friday because the testing isn't done so can you let the team know\" " +
