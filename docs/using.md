@@ -84,7 +84,7 @@ The English-only Whisper Base of earlier versions stays usable while installed. 
 
 ## Audio options
 
-**Skip silence** (on by default) cuts pauses with Silero VAD. No speech means nothing is transcribed. Retry sends the untrimmed recording.
+**Skip silence** (on by default) cuts pauses with Silero VAD. When Budgie hears no speech, it transcribes nothing. The dictation ends in idle. The Floating button and Keyboard voice typing show no Retry and no ✕ after silence. Retry stays for a failed transcription that still has audio.
 
 **Even out the sound** (on by default) filters rumble at 80 Hz and evens the volume.
 

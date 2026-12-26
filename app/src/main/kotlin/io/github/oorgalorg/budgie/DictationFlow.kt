@@ -107,6 +107,9 @@ internal object DictationFlow {
 
     fun finished(message: String?): Outcome = Outcome(Dictation.Idle, message, FINISHED_MS)
 
+    /** No speech after trim, or an empty transcript: nothing to keep, so the dictation ends idle. */
+    fun noSpeech(): Outcome = finished(NO_SPEECH)
+
     /**
      * A failure or a stop: [payload] is kept for a retry; without one (no recording, or no model
      * installed) the dictation ends.
