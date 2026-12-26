@@ -48,6 +48,15 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 **Slide distance** sets how far you slide to move to the next option: Short (32 dp), Medium (40 dp, the default) or Long (56 dp).
 
+## Look of the button
+
+**Button and hot bar** sets a color and an opacity for three states: **While waiting**, **While recording** and **While recording with AI cleanup**. Pick the hue and strength on the chart, then the brightness and the opacity. The opacity goes from 20% to 100%, so the button never vanishes. The budgie on it turns black on a light color.
+
+- The ring around the button and the glowing screen edge use your colors, always solid. The hot bar keeps its own colors.
+- While Budgie transcribes or offers a retry, the button is solid and keeps its own colors.
+- **Use default** goes back to the default: the theme's color while waiting, red for a recording, purple with AI cleanup.
+- **Animations** off: the budgie holds still on the button, on the hot bar and on the keyboard voice screen, and the hot bar opens without unfolding. The ring that shows how long to hold still fills.
+
 ## App by app
 
 At the top, choose whether the floating button hides in the apps you pick, or shows only in them. This does not turn off keyboard voice typing.

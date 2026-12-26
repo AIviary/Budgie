@@ -55,6 +55,7 @@ class SettingsLayoutTest {
         assertEquals("address", DialogTags.ADDRESS)
         assertEquals("import", DialogTags.IMPORT)
         assertEquals("extra", DialogTags.EXTRA)
+        assertEquals("button_look", DialogTags.BUTTON_LOOK)
         assertEquals("task", DialogTags.ARG_TASK)
         assertEquals("title", DialogTags.ARG_TITLE)
         assertEquals("id", DialogTags.ARG_ID)

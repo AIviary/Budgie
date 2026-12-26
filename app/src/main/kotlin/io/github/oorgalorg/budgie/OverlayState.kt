@@ -1,8 +1,11 @@
 package io.github.oorgalorg.budgie
 
+import android.content.SharedPreferences
+import kotlin.math.pow
+
 /**
- * The overlay's fixed colors: they carry meaning, so they don't follow the wallpaper. Everything
- * else comes from [OverlayColors].
+ * The overlay's signal colors: they carry meaning, so they don't follow the wallpaper; the user can
+ * change the first two ([PaintedState]). Everything else comes from [OverlayColors].
  */
 object SignalColors {
     /** A recording without AI cleanup. */
@@ -49,6 +52,62 @@ fun recordingColor(cleanupThisDictation: Boolean): Int =
 /** The button's background, and with it the glyph color: the theme's, or a fixed signal color. */
 internal enum class ButtonTone { THEME, RECORDING, CLEANUP, BUSY, RETRY }
 
+/** The states whose color and opacity the user can change. The others stay solid, in their own colors. */
+internal enum class PaintedState(val tone: ButtonTone, val title: String, val color: IntPref, private val opacityPref: IntPref) {
+    IDLE(ButtonTone.THEME, "While waiting", Prefs.COLOR_IDLE, Prefs.OPACITY_IDLE),
+    RECORDING(ButtonTone.RECORDING, "While recording", Prefs.COLOR_RECORDING, Prefs.OPACITY_RECORDING),
+    CLEANUP(ButtonTone.CLEANUP, "While recording with AI cleanup", Prefs.COLOR_CLEANUP, Prefs.OPACITY_CLEANUP);
+
+    /** The picked color, or null for the default. */
+    fun customColor(prefs: SharedPreferences): Int? = prefs[color].takeIf { it != 0 }
+
+    /** Percent, never so low that the button can't be found. */
+    fun opacity(prefs: SharedPreferences): Int = prefs[opacityPref].coerceIn(MIN_OPACITY, 100)
+
+    /** [color] null: the default. */
+    fun save(editor: SharedPreferences.Editor, color: Int?, opacity: Int) {
+        editor.put(this.color, color ?: 0).put(opacityPref, opacity)
+    }
+
+    companion object {
+        const val MIN_OPACITY = 20
+        fun of(tone: ButtonTone): PaintedState? = entries.firstOrNull { it.tone == tone }
+    }
+}
+
+/** The color to show for [signal], one of [SignalColors]: the user's own where one is picked. */
+internal fun SharedPreferences.signalColor(signal: Int): Int = when (signal) {
+    SignalColors.RECORDING -> PaintedState.RECORDING.customColor(this)
+    SignalColors.CLEANUP -> PaintedState.CLEANUP.customColor(this)
+    else -> null
+} ?: signal
+
+/** The button's fill in [tone]; [custom] is the user's color for it. */
+internal fun fillOf(tone: ButtonTone, palette: OverlayColors, custom: Int?): Int = custom ?: when (tone) {
+    ButtonTone.THEME -> palette.button
+    ButtonTone.RECORDING -> SignalColors.RECORDING
+    ButtonTone.CLEANUP -> SignalColors.CLEANUP
+    ButtonTone.BUSY -> palette.busy
+    ButtonTone.RETRY -> SignalColors.RETRY
+}
+
+/** The glyph's color on [fillOf]. */
+internal fun glyphOf(tone: ButtonTone, palette: OverlayColors, custom: Int?): Int = custom?.let(::glyphOn) ?: when (tone) {
+    ButtonTone.THEME -> palette.onButton
+    ButtonTone.BUSY -> palette.onBusy
+    ButtonTone.RECORDING, ButtonTone.CLEANUP, ButtonTone.RETRY -> SignalColors.ON_SIGNAL
+}
+
+/** White where it has a contrast of at least 3:1 on [fill] (WCAG's minimum for icons), else black. */
+internal fun glyphOn(fill: Int): Int {
+    fun linear(shift: Int): Double {
+        val c = (fill shr shift and 0xFF) / 255.0
+        return if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+    }
+    val luminance = 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+    return if (1.05 / (luminance + 0.05) >= 3) SignalColors.ON_SIGNAL else 0xFF000000.toInt()
+}
+
 /** The button's icon. */
 internal enum class ButtonIcon { BUDGIE, NONE, RETRY }
 
@@ -88,7 +147,10 @@ internal val BUTTON_ACTION_KEYS: Set<String> =
     ).map { it.key }
 
 /** Keys the button reads in every state: they take effect at once, also mid-dictation. */
-internal val BUTTON_LOOK_KEYS: Set<String> = setOf(Prefs.KEEP_SCREEN_ON.key, Prefs.EDGE_GLOW.key)
+internal val BUTTON_LOOK_KEYS: Set<String> = setOf(
+    Prefs.KEEP_SCREEN_ON, Prefs.EDGE_GLOW, Prefs.COLOR_IDLE, Prefs.COLOR_RECORDING, Prefs.COLOR_CLEANUP,
+    Prefs.OPACITY_IDLE, Prefs.OPACITY_RECORDING, Prefs.OPACITY_CLEANUP,
+).mapTo(mutableSetOf()) { it.key }
 
 /** When a refused button window is tried again (review §8.6). Pure, so the schedule is tested. */
 internal object ButtonRetry {

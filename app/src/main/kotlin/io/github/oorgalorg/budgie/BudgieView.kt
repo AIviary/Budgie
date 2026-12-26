@@ -26,7 +26,7 @@ import org.xmlpull.v1.XmlPullParser
  * Coordinates are those of `ic_budgie` (24 × 24), inside [inset] on each side. The moving parts
  * are cut from the glyph once with [Path.op], so their edges stay smooth. With animations turned
  * off in the system settings the bird holds still; singing still follows the level, since that
- * shows the microphone is live.
+ * shows the microphone is live. With [Prefs.ANIMATIONS] off it doesn't move at all.
  */
 class BudgieView(context: Context) : View(context) {
 
@@ -78,6 +78,7 @@ class BudgieView(context: Context) : View(context) {
      * falls smoothly.
      */
     fun setLevel(value: Float) {
+        if (!Prefs.of(context)[Prefs.ANIMATIONS]) return
         val v = MicLevel.loudness(value)
         level = if (v > level) v else level * 0.7f + v * 0.3f
         // While a frame is waiting it draws the new level soon enough; drawing here as well would
@@ -106,7 +107,9 @@ class BudgieView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val unit = (width - 2 * inset) / 24f
         if (unit <= 0f) return
-        val moving = ValueAnimator.areAnimatorsEnabled()
+        val moving = animationsOn(context)
+        // Still, but singing: it differs from the waiting button by more than its color.
+        if (!Prefs.of(context)[Prefs.ANIMATIONS]) level = STILL_LEVEL
         val t = if (moving) SystemClock.uptimeMillis() - started else 0L
 
         canvas.withTranslation(inset, inset) {
@@ -247,7 +250,12 @@ class BudgieView(context: Context) : View(context) {
     }
 
     companion object {
+        /** Whether anything may move: Budgie's own switch and Android's. */
+        internal fun animationsOn(context: Context): Boolean =
+            ValueAnimator.areAnimatorsEnabled() && Prefs.of(context)[Prefs.ANIMATIONS]
+
         private const val SING_FRAME_MS = 33L
+        private const val STILL_LEVEL = 0.6f
         private const val FEET_X = 8.4f
         private const val FEET_Y = 15.6f
         private const val NECK_X = 7.4f

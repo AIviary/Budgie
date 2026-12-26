@@ -165,8 +165,14 @@ class ButtonOverlayRulesTest {
     }
 
     @Test
-    fun `keep screen on and the glow re-render the button in any state`() {
-        assertEquals(setOf("keep_screen_on", "edge_glow"), BUTTON_LOOK_KEYS)
+    fun `keep screen on, the glow, the colors and the opacity re-render the button in any state`() {
+        assertEquals(
+            setOf(
+                "keep_screen_on", "edge_glow", "button_color_idle", "button_color_recording", "button_color_cleanup",
+                "button_opacity_idle", "button_opacity_recording", "button_opacity_cleanup",
+            ),
+            BUTTON_LOOK_KEYS,
+        )
         assertTrue((BUTTON_LOOK_KEYS intersect BUTTON_ACTION_KEYS).isEmpty())
     }
 

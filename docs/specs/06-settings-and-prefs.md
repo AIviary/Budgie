@@ -80,6 +80,9 @@ Backup rules: **Yes** (backed up and restored), **Never** (never leaves the phon
 | `cancel_on_screen_off` | Boolean | `true` | Yes | |
 | `haptics` | Boolean | `true` | Yes | |
 | `edge_glow` | Boolean | `false` | Yes | |
+| `button_color_idle`, `button_color_recording`, `button_color_cleanup` | Int | `0` | Yes | opaque ARGB; `0` = the default color |
+| `button_opacity_idle`, `button_opacity_recording`, `button_opacity_cleanup` | Int | `100` | Yes | percent; read as 20 to 100 |
+| `budgie_animations` | Boolean | `true` | Yes | |
 | `keep_screen_on` | Boolean | `true` | Yes | |
 | `trim_silence` | Boolean | `true` | Yes | |
 | `clean_audio` | Boolean | `true` | Yes | |
