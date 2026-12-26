@@ -4,7 +4,7 @@ This file holds the Battery and speed presets and defaults, App by app and hot b
 
 ## Main screen
 
-The status card comes first, then **Next steps** while something is missing. Every row below shows what is in use now.
+Two lines at the top say whether the floating button and keyboard voice typing are on or off. The status card comes next, then **Next steps** while something is missing. Every row below shows what is in use now.
 
 Turn the floating button on under **Button and hot bar**, which opens the accessibility settings. **Keyboard voice typing** opens Android keyboard settings. Budgie has no in-app switch for that path. When that path is on, its page shows the field-read warning. **Keep the floating button while the keyboard is open** is on by default. It applies when both paths are on.
 

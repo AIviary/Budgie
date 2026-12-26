@@ -16,7 +16,7 @@ import io.github.oorgalorg.budgie.Prefs.overlayKeyboardOnly
 import io.github.oorgalorg.budgie.Prefs.translationLanguages
 
 /**
- * The main settings screen: the status card, the next steps, and one row per topic that shows what
+ * The main settings screen: the two input-path lines, the status card, the next steps, and one row per topic that shows what
  * is in use and opens its screen; it also runs the entry rules that start the setup assistant (docs/specs/07-main-screen-and-setup.md).
  */
 class MainActivity : StatusScreen() {
@@ -35,6 +35,7 @@ class MainActivity : StatusScreen() {
         // Read before the page is built, so the card opens with its real text, not a placeholder.
         reading = readSetup()
         setScreen("Budgie") {
+            addView(inputPathStatusView())
             addView(statusCardView())
             addView(nextStepsView())
             sections(this)
@@ -86,7 +87,36 @@ class MainActivity : StatusScreen() {
         super.refresh()
     }
 
-    // --- Status card and next steps ---
+    // --- Input paths, status card and next steps ---
+
+    /** Whether each input path is on, at the top of the page. One accessibility node and a polite live region. */
+    private fun inputPathStatusView(): View {
+        fun line() = TextView(this).apply {
+            setTextAppearance(MR.style.TextAppearance_Material3_BodyLarge)
+            setTextColor(attrColor(MR.attr.colorOnSurface))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val floating = line()
+        val voice = line().apply { setPadding(0, dp(4), 0, 0) }
+        val area = vertical(dp(16)).apply {
+            layoutParams = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { setMargins(dp(16), dp(8), dp(16), dp(8)) }
+            background = rounded(attrColor(MR.attr.colorSurfaceBright), 24)
+            addView(floating)
+            addView(voice)
+            isFocusable = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        fun fill() {
+            val status = inputPathStatus(reading.shown != ServiceShown.OFF, reading.keyboardVoiceTypingOn)
+            floating.text = status.floatingButton
+            voice.text = status.keyboardVoiceTyping
+            area.contentDescription = "${status.floatingButton}. ${status.keyboardVoiceTyping}"
+        }
+        fill()
+        onRefresh { fill() }
+        return area
+    }
 
     /**
      * The badge and two lines, in theme colors by tone. One accessibility node ("title. line") and a
