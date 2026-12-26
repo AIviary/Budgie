@@ -206,6 +206,17 @@ internal class ButtonGestureTest {
         assertOver(gesture)
     }
 
+    @Test fun `a tap during recording is a tap, and a hold during recording tracks the Hot bar`() {
+        assertEquals(Tap, pressed(recording).up(x0, y0, recording))
+        val held = pressed(recording).also { assertEquals(Hold, it.holdElapsed(recording)) }
+        assertEquals(Track(0f, 0f), held.move(x0, y0))
+        // Lift with no slide: a release at the down point, not a tap that would stop the recording.
+        assertEquals(Release(0f, 0f), held.up(x0, y0, recording))
+        val slid = pressed(recording).also { it.holdElapsed(recording) }
+        assertEquals(Track(-40f, 24f), slid.move(x0 - 40f, y0 + 24f))
+        assertEquals(Release(-40f, 24f), slid.up(x0 - 40f, y0 + 24f, recording))
+    }
+
     @Test fun `a new down starts fresh after a tap, a hold, a drag, a cancel or an abandon`() {
         val endings: List<(ButtonGesture) -> Unit> = listOf(
             { it.up(x0, y0, idle) },

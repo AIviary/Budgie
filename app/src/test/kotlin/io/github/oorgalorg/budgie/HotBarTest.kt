@@ -80,6 +80,17 @@ class HotBarTest {
         assertTrue(HotBar.apps(prefs).isEmpty())
     }
 
+    @Test fun `a recording pick writes nothing, even when remember is by app or everywhere`() {
+        for (mode in listOf("app", "everywhere")) {
+            val prefs = prefs(Prefs.REMEMBER_STYLE to mode, Prefs.REMEMBER_TONE to mode, Prefs.REMEMBER_LANGUAGE to mode)
+            val before = prefs.all.toMap()
+            HotBar.rememberPick(prefs, chat, pick(prefs, chat, "compact", Tone.CASUAL), remember = false)
+            HotBar.rememberLanguage(prefs, chat, "es", remember = false)
+            assertEquals(mode, before, prefs.all.toMap())
+            assertEquals(InUse("everyday", Tone.MINE, null), HotBar.inUse(prefs, chat))
+        }
+    }
+
     @Test fun `once, nothing is kept, and an unknown app is the same`() {
         val once = prefs(Prefs.REMEMBER_STYLE to "once", Prefs.REMEMBER_TONE to "once", Prefs.REMEMBER_LANGUAGE to "once")
         for ((prefs, app) in listOf(once to chat, prefs() to null)) {

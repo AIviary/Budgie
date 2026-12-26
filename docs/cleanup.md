@@ -60,7 +60,7 @@ If cleanup fails or exceeds 8 s plus 1 s per 100 characters, Budgie inserts the 
 
 ## Translation
 
-Pick up to 6 languages under **AI cleanup → Translation**. Hold the button until the ring is full, slide to **Language**, then toward the middle of the screen, then to a language.
+Pick up to 6 languages under **AI cleanup → Translation**. Hold the button until the ring is full, slide to **Language**, then toward the middle of the screen, then to a language. During a Floating button recording, hold the button to open the same hot bar. The recording menu has no **Add more**. A language pick then applies to this dictation only.
 
 Only languages Budgie can translate into are offered. Your own language is left out. Without a cleanup provider only English is offered. A multilingual Whisper model translates that dictation on the phone. An installed Whisper Base or Small does that work. Whisper Small is more accurate than Base.
 

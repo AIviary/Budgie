@@ -801,7 +801,7 @@ internal class ButtonOverlay(
     private fun describe(view: View, state: Dictation, mode: String) {
         val description = buttonDescription(state, mode)
         // Rebuilt on every render; building them reads only prefs, never model folders.
-        val actions = if (state is Dictation.Idle) host.spokenActions else emptyList()
+        val actions = if (state is Dictation.Idle || state is Dictation.Recording) host.spokenActions else emptyList()
         val actionsChanged = description.click != tapLabel || description.longClick != holdLabel || actions != spokenActions
         tapLabel = description.click
         holdLabel = description.longClick
@@ -1044,7 +1044,8 @@ internal class ButtonOverlay(
             host.onPerchRelease(pick)
             return
         }
-        // The hold opened no Perch: a real up still starts the hold recording; a cancel starts nothing.
+        // The hold opened no Perch: a real up still starts the idle hold recording; a cancel starts nothing.
+        // During a recording a failed open changes nothing, and the recording goes on.
         if (!idle) return
         host.onPerchRelease(if (dx != null) PerchPick(null) else null)
     }

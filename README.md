@@ -82,6 +82,7 @@ When both paths are on, only one dictation can run at a time. The two paths shar
 | Hold, then slide to **As spoken** | Skip AI cleanup. The button turns red. |
 | Orange button | Transcription failed. Tap to retry. Tap **✕** to discard. |
 | Hold while it transcribes | Stop waiting. The recording or transcript stays for a retry. |
+| Hold while you record | The hot bar opens. A pick applies to this dictation only. A tap still stops and transcribes. |
 
 The button shows while a text field has focus. It stays hidden over password fields and on the lock screen. **App by app** can hide the floating button in some apps. It does not turn off keyboard voice typing. Drag the button to either edge.
 
