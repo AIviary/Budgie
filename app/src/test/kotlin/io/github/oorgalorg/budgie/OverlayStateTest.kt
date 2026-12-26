@@ -1,7 +1,9 @@
 package io.github.oorgalorg.budgie
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The overlay's pure rules: signal colors, the hold ring's color, TalkBack's description and actions (D2). */
@@ -52,6 +54,18 @@ internal class OverlayStateTest {
 
     @Test fun `a recording gets no ring`() {
         for (mode in modes) assertNull(holdRingColor(recording, mode))
+    }
+
+    @Test fun `a tap during recording stops and transcribes, and a hold opens the Hot bar`() {
+        assertTrue(tapStopsRecording(recording))
+        assertFalse(tapStopsRecording(Dictation.Idle))
+        assertTrue(holdOpensHotBar(Dictation.Idle))
+        assertTrue(holdOpensHotBar(recording))
+        assertFalse(holdOpensHotBar(transcribing))
+        assertFalse(recordingHotBarApplies(null))
+        assertFalse(recordingHotBarApplies(PerchPick(null)))
+        assertTrue(recordingHotBarApplies(PerchPick(PerchStyle.AsSpoken)))
+        assertTrue(recordingHotBarApplies(PerchPick(null, PerchLanguage.Into("es"))))
     }
 
     // --- TalkBack: the button's description and actions ---

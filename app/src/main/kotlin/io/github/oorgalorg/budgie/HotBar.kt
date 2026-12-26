@@ -89,8 +89,12 @@ internal object HotBar {
         return pick.copy(tone = inUse(prefs, app).tone.takeIf { it != CleanupPrompts.tone(prefs) })
     }
 
-    /** Remembers the style and tone of [pick], picked while [app] had the input. */
-    fun rememberPick(prefs: SharedPreferences, app: String?, pick: PerchPick) {
+    /**
+     * Remembers the style and tone of [pick], picked while [app] had the input.
+     * [remember] false: a recording pick; the prefs stay as they are.
+     */
+    fun rememberPick(prefs: SharedPreferences, app: String?, pick: PerchPick, remember: Boolean = true) {
+        if (!remember) return
         val option = (pick.style as? PerchStyle.Cleanup)?.option ?: return
         // A pick names its style also when only the tone is new.
         val newStyle = option.id.takeIf { it != inUse(prefs, app).style }
@@ -107,8 +111,9 @@ internal object HotBar {
         }
     }
 
-    /** Remembers the picked language, null for the text as spoken. */
-    fun rememberLanguage(prefs: SharedPreferences, app: String?, code: String?) {
+    /** Remembers the picked language, null for the text as spoken. [remember] false writes nothing. */
+    fun rememberLanguage(prefs: SharedPreferences, app: String?, code: String?, remember: Boolean = true) {
+        if (!remember) return
         when (languageMode(prefs)) {
             Remember.BY_APP -> change(prefs, app) { it.copy(language = code.orEmpty()) }
             Remember.EVERYWHERE -> prefs.edit { put(Prefs.HOT_BAR_LANGUAGE, code) }

@@ -44,7 +44,7 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 ## Hot bar
 
-**Button and hot bar** sets whether a picked style, tone or language is remembered for each app, for all apps, or only for one dictation. When a field is only for one dictation, a dictation still starts with that app's saved value. A pick then lasts for that dictation only. **As spoken** always counts for one dictation.
+**Button and hot bar** sets whether a picked style, tone or language is remembered for each app, for all apps, or only for one dictation. When a field is only for one dictation, a dictation still starts with that app's saved value. A pick then lasts for that dictation only. **As spoken** always counts for one dictation. A pick on the hot bar during a recording always lasts for that dictation only. Budgie does not save it.
 
 **Slide distance** sets how far you slide to move to the next option: Short (32 dp), Medium (40 dp, the default) or Long (56 dp).
 

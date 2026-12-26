@@ -584,14 +584,15 @@ internal class DictationOwner(private val context: Context) {
     }
 
     /**
-     * For this dictation, and remembered as the hot bar's settings say ([HotBar]). As spoken is for
-     * this dictation only, and the cleanup mode stays as it is.
+     * For this dictation, and remembered as the hot bar's settings say ([HotBar]) unless [remember]
+     * is false (a pick on the recording menu). As spoken is for this dictation only, and the
+     * cleanup mode stays as it is.
      */
     @MainThread
-    fun applyPick(pick: PerchPick) {
+    fun applyPick(pick: PerchPick, remember: Boolean = true) {
         if (pick.style != null) {
             pickThisDictation = HotBar.withTone(prefs(), appThisDictation, pick)
-            HotBar.rememberPick(prefs(), appThisDictation, pick)
+            HotBar.rememberPick(prefs(), appThisDictation, pick, remember)
             cleanupThisDictation = pick.style is PerchStyle.Cleanup
             host?.onOwnerStateChanged()
             if (cleanupThisDictation && !prefs().postProcessingTarget().isConfigured) {
@@ -599,9 +600,9 @@ internal class DictationOwner(private val context: Context) {
             }
         }
         when (val language = pick.language) {
-            is PerchLanguage.Into -> pickTranslation(language.code)
+            is PerchLanguage.Into -> pickTranslation(language.code, remember)
             PerchLanguage.Original -> {
-                HotBar.rememberLanguage(prefs(), appThisDictation, null)
+                HotBar.rememberLanguage(prefs(), appThisDictation, null, remember)
                 translateTo = null
                 // An answer for the remembered language must not bring it back.
                 whisperCheck?.waitingPick = null
@@ -612,11 +613,16 @@ internal class DictationOwner(private val context: Context) {
     }
 
     /**
-     * Starts a recording as a hold does, then applies [pick] as letting go on it would. False when
-     * nothing happened (not Idle, or the microphone refused), so TalkBack reports the action failed.
+     * Starts a recording as a hold does, then applies [pick] as letting go on it would. During a
+     * recording, applies [pick] for this dictation only. False when nothing happened, so TalkBack
+     * reports the action failed.
      */
     @MainThread
     fun onSpokenAction(pick: PerchPick): Boolean {
+        if (dictation is Dictation.Recording) {
+            applyPick(pick, remember = false)
+            return dictation is Dictation.Recording
+        }
         if (dictation !is Dictation.Idle) return false
         // With or without cleanup from the start, so the vibration fits.
         if (pick.style == null) startHeldRecording() else startRecording(cleanup = pick.style is PerchStyle.Cleanup, held = true)
@@ -632,6 +638,8 @@ internal class DictationOwner(private val context: Context) {
     private class WhisperCheck(val sessionId: Long) {
         var installed: Boolean? = null
         var waitingPick: String? = null
+        /** False when the waiting pick came from the recording menu. */
+        var waitingRemember: Boolean = true
     }
     private var whisperCheck: WhisperCheck? = null
 
@@ -668,11 +676,13 @@ internal class DictationOwner(private val context: Context) {
     private fun whisperChecked(check: WhisperCheck, found: Boolean) {
         check.installed = found
         val code = check.waitingPick ?: return
+        val remember = check.waitingRemember
         check.waitingPick = null
+        check.waitingRemember = true
         if (destroyed) return
         val current = dictation as? Dictation.Recording
         if (current != null && current.sessionId == check.sessionId && state.isActive(check.sessionId)) {
-            pickTranslation(code)
+            pickTranslation(code, remember)
             return
         }
         // A newer dictation is under way: a message about the old one would land in it.
@@ -694,7 +704,7 @@ internal class DictationOwner(private val context: Context) {
 
     /** Decides a language pick, or the remembered language, while recording; English without a provider asks the model folders off the main thread. */
     @MainThread
-    fun pickTranslation(code: String) {
+    fun pickTranslation(code: String, remember: Boolean = true) {
         val recording = dictation as? Dictation.Recording ?: return
         val aiConfigured = prefs().postProcessingTarget().isConfigured
         val known = whisperCheck?.takeIf { it.sessionId == recording.sessionId }?.installed
@@ -702,7 +712,10 @@ internal class DictationOwner(private val context: Context) {
             Translation.Pick.CheckWhisper -> {
                 val check = checkWhisper(recording.sessionId)
                 // A lookup that couldn't start has answered already: decide now rather than wait for nothing.
-                if (check.installed != null) pickTranslation(code) else check.waitingPick = code
+                if (check.installed != null) pickTranslation(code, remember) else {
+                    check.waitingPick = code
+                    check.waitingRemember = remember
+                }
             }
             Translation.Pick.Refuse -> {
                 // The dictation goes on untranslated.
@@ -711,7 +724,7 @@ internal class DictationOwner(private val context: Context) {
             }
             is Translation.Pick.Use -> {
                 // Only a language that works; the remembered one stays as it is.
-                HotBar.rememberLanguage(prefs(), appThisDictation, code)
+                HotBar.rememberLanguage(prefs(), appThisDictation, code, remember)
                 translateTo = code
                 host?.onOwnerStateChanged()
                 // Whisper translates the whole recording after the stop: the live parts aren't needed.

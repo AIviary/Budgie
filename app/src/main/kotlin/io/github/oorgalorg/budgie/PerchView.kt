@@ -70,7 +70,9 @@ internal class PerchView(context: Context) : View(context) {
      * in rows. [captions] stand over the labels of the main list, [open] marks the rows that open
      * another list, and [muted] those that can't be used now.
      */
-    private class Column(val list: PerchList, val box: RectF, val rows: Int, count: Int, var index: Int) {
+    private class Column(
+        val list: PerchList, val box: RectF, val rows: Int, count: Int, var index: Int, val headDp: Float,
+    ) {
         val captions = arrayOfNulls<String>(count)
         val labels = Array(count) { "" }
         /** Of the text size, for a label that needs it to fit. */
@@ -89,6 +91,10 @@ internal class PerchView(context: Context) : View(context) {
     /** Empty while closed. */
     private var columns: Map<PerchList, Column> = emptyMap()
     private var list = PerchList.MAIN
+    /** The main list's rows for this opening. */
+    private var mainRows: List<PerchRow> = PerchRow.entries
+    /** The recording hint, or null. */
+    private var hint: String? = null
     /** The list last opened beside the main one; still drawn while it slides away. */
     private var beside: PerchList? = null
     private var inwards = -1f
@@ -112,10 +118,13 @@ internal class PerchView(context: Context) : View(context) {
         fun widest(titles: List<String>) = titles.maxOf { textPaint.measureText(it) } + px(TEXT_START_DP + BIRD_ROOM_DP)
         // The main list shows the picks of all the others.
         val choices = widest(menu.styles.map { it.title } + Tone.entries.map { it.label } + menu.languages.map(Perch::title))
-        return choices.coerceIn(px(Perch.MAIN_MIN_DP), px(170f)) to choices.coerceIn(px(96f), px(170f))
+        val hintWidth = menu.hint?.let { textPaint.measureText(it) + px(TEXT_START_DP) } ?: 0f
+        return maxOf(choices, hintWidth).coerceIn(px(Perch.MAIN_MIN_DP), px(170f)) to choices.coerceIn(px(96f), px(170f))
     }
 
     fun open(menu: PerchMenu, layout: PerchLayout, navigator: PerchNavigator, rightEdge: Boolean) {
+        mainRows = menu.rows
+        hint = menu.hint
         columns = PerchList.entries.associateWith { column(menu, layout, it, navigator.row(it)) }
         for (list in PerchList.entries) columns.getValue(list).marked = Perch.markedRow(menu, list)
         for ((i, option) in menu.styles.withIndex()) columns.getValue(PerchList.STYLES).label(i, option.title)
@@ -141,7 +150,7 @@ internal class PerchView(context: Context) : View(context) {
             (box.left - layout.window.left).toFloat(), (box.top - layout.window.top).toFloat(),
             (box.right - layout.window.left).toFloat(), (box.bottom - layout.window.top).toFloat(),
         )
-        return Column(list, place, layout.rows.getValue(list), menu.size(list), index).also {
+        return Column(list, place, layout.rows.getValue(list), menu.size(list), index, menu.headDp(list)).also {
             it.clip.addRoundRect(place, px(CORNER_DP), px(CORNER_DP), Path.Direction.CW)
         }
     }
@@ -158,8 +167,7 @@ internal class PerchView(context: Context) : View(context) {
     /** The main list says what is picked in the others. */
     private fun showPicks(navigator: PerchNavigator) {
         val main = columns.getValue(PerchList.MAIN)
-        for (row in PerchRow.entries) {
-            val i = row.ordinal
+        for ((i, row) in mainRows.withIndex()) {
             val value = navigator.value(row)
             main.captions[i] = row.title.uppercase(Locale.ROOT).takeIf { value != null }
             main.label(i, value ?: row.title)
@@ -198,6 +206,7 @@ internal class PerchView(context: Context) : View(context) {
 
     fun clear() {
         columns = emptyMap()
+        hint = null
         invalidate()
     }
 
@@ -243,14 +252,15 @@ internal class PerchView(context: Context) : View(context) {
         return moving
     }
 
-    private fun Column.rowsTop() = box.top + px(list.headDp)
+    private fun Column.rowsTop() = box.top + px(headDp)
     private fun Column.rowTop(row: Float) = rowsTop() + (row - shownFirst) * px(list.rowDp)
 
     /** [dim] 0..1: how far the rows that aren't picked step back. */
     private fun drawColumn(canvas: Canvas, column: Column, dim: Float) {
         val box = column.box
         canvas.drawRoundRect(box, px(CORNER_DP), px(CORNER_DP), panelPaint)
-        column.list.title?.let { drawSmall(canvas, it, TITLE_TEXT_DP, box, column.rowsTop() - px(8f), birdColor, 1 - 0.4f * dim) }
+        val title = if (column.list == PerchList.MAIN) hint else column.list.title
+        title?.let { drawSmall(canvas, it, TITLE_TEXT_DP, box, column.rowsTop() - px(8f), birdColor, 1 - 0.4f * dim) }
         canvas.withClip(column.clip) {
             // Rows scroll away under the title, not over it.
             clipRect(box.left, column.rowsTop(), box.right, box.bottom)

@@ -71,7 +71,13 @@ class WhisperAccessibilityService : AccessibilityService() {
         override val cleanupMode: String get() = prefs().cleanupMode()
         override val pickLabel: String?
             get() = Perch.label(owner?.pickThisDictation, owner?.translateTo)
-        override val spokenActions: List<PerchPick> get() = Perch.actions(prefs(), currentApp())
+        override val spokenActions: List<PerchPick>
+            get() {
+                val live = owner
+                return if (live?.dictation is Dictation.Recording) {
+                    Perch.recordingActions(prefs(), currentApp(), live.pickThisDictation, live.cleanupThisDictation, live.translateTo)
+                } else Perch.actions(prefs(), currentApp())
+            }
         override fun onTap() = this@WhisperAccessibilityService.onTap()
         override fun onHold() = this@WhisperAccessibilityService.onHold()
         override fun onPerchRelease(pick: PerchPick?) = this@WhisperAccessibilityService.onPerchRelease(pick)
@@ -129,7 +135,9 @@ class WhisperAccessibilityService : AccessibilityService() {
             requestEvaluate()
         }
         if (key == null || key in BUTTON_LOOK_KEYS) handler.post { if (!destroyed) overlay.render() }
-        else if (key in BUTTON_ACTION_KEYS) handler.post { if (!destroyed && dictation is Dictation.Idle) overlay.render() }
+        else if (key in BUTTON_ACTION_KEYS) handler.post {
+            if (!destroyed && (dictation is Dictation.Idle || dictation is Dictation.Recording)) overlay.render()
+        }
     }
 
     override fun onServiceConnected() {
@@ -409,7 +417,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             handler.post {
                 if (destroyed) return@post
                 if (key == null || key in BUTTON_LOOK_KEYS) overlay.render()
-                else if (key in BUTTON_ACTION_KEYS && dictation is Dictation.Idle) overlay.render()
+                else if (key in BUTTON_ACTION_KEYS && (dictation is Dictation.Idle || dictation is Dictation.Recording)) overlay.render()
             }
         }
         override fun dismissPerch() {
@@ -452,6 +460,11 @@ class WhisperAccessibilityService : AccessibilityService() {
                 // Recording waits for the finger to lift, after the hot bar pick.
                 overlay.showPerch(Perch.menu(prefs(), currentApp()))
             }
+            is Dictation.Recording -> overlay.showPerch(
+                Perch.recordingMenu(
+                    prefs(), live.appThisDictation, live.pickThisDictation, live.cleanupThisDictation, live.translateTo,
+                ),
+            )
             is Dictation.Retry -> live.discardFailed()
             is Dictation.Transcribing -> {
                 haptics.play(Haptic.DISCARD)
@@ -461,7 +474,6 @@ class WhisperAccessibilityService : AccessibilityService() {
                 haptics.play(Haptic.DISCARD)
                 live.stopInserting()
             }
-            is Dictation.Recording -> live.stopAndTranscribe()
         }
     }
 
@@ -469,15 +481,24 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun onAccessibilityLongClick() {
         val live = owner ?: return
         if (!pathControlsDictation(live.dictationPath, DictationPath.FLOATING_BUTTON, live.dictation)) return
-        if (live.dictation is Dictation.Idle) {
-            DictationRuntime.takeFloatingHost()
-            live.startHeldRecording()
-        } else onHold()
+        when (live.dictation) {
+            Dictation.Idle -> {
+                DictationRuntime.takeFloatingHost()
+                live.startHeldRecording()
+            }
+            // TalkBack uses the recording actions. A long click does not open a menu it cannot slide.
+            is Dictation.Recording -> Unit
+            else -> onHold()
+        }
     }
 
     @MainThread
     private fun onPerchRelease(pick: PerchPick?) {
         val live = owner ?: return
+        if (live.dictation is Dictation.Recording) {
+            pick?.takeIf(::recordingHotBarApplies)?.let { live.applyPick(it, remember = false) }
+            return
+        }
         if (live.dictation !is Dictation.Idle) return
         if (!Perch.startsHoldRecording(pick)) {
             when {

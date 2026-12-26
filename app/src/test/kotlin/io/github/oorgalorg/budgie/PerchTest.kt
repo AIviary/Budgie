@@ -44,6 +44,39 @@ internal class PerchTest {
         assertEquals(listOf("Original", "Add more"), menu(offered = emptyList()).languages.map(Perch::title))
     }
 
+    @Test fun `the recording menu omits Settings and Add more, and later rows still come from the same builder`() {
+        val idle = menu()
+        val recording = Perch.menu(four, listOf("es", "fr"), Prefs.CLEANUP_HOLD, Tone.MINE, recording = true)
+        assertEquals(listOf(PerchRow.STYLE, PerchRow.TONE, PerchRow.LANGUAGE, PerchRow.AS_SPOKEN), recording.rows)
+        assertEquals(PerchRow.entries, idle.rows)
+        assertEquals(listOf("Original", "Spanish", "French"), recording.languages.map(Perch::title))
+        assertEquals(Perch.RECORDING_HINT, recording.hint)
+        assertNull(idle.hint)
+        assertFalse(PerchRow.SETTINGS in recording.rows)
+        assertFalse(PerchLanguage.Add in recording.languages)
+        // A new idle row would show on both, except the two exits the recording filter drops.
+        assertEquals(idle.rows.filter { it != PerchRow.SETTINGS }, recording.rows)
+        assertEquals(idle.languages.filter { it != PerchLanguage.Add }, recording.languages)
+        val nav = navigator(recording)
+        assertEquals(PerchRow.STYLE, nav.mainRow)
+        val thumb = Thumb(nav)
+        thumb.rows(20)
+        assertEquals(PerchRow.AS_SPOKEN, thumb.nav.mainRow)
+        assertEquals(PerchPick(PerchStyle.AsSpoken), thumb.nav.pick())
+        thumb.rows(-1).into().rows(20)
+        assertEquals(PerchLanguage.Into("fr"), thumb.nav.language)
+    }
+
+    @Test fun `Compact on the recording menu uses the saved Compact length`() {
+        val prefs = FakePrefs(Prefs.COMPACT_LENGTH to "minimal")
+        val compact = CleanupPrompts.options(prefs).single { it.id == CleanupStyle.COMPACT.id }
+        val recording = Perch.menu(CleanupPrompts.options(prefs), emptyList(), Prefs.CLEANUP_HOLD, Tone.MINE, recording = true)
+        val offered = recording.styles.single { it.id == CleanupStyle.COMPACT.id }
+        assertEquals(compact.text, offered.text)
+        assertEquals(CleanupComposer.compose(CleanupPrompts.preset(prefs, CleanupStyle.COMPACT)), offered.text)
+        assertTrue(offered.text != CleanupComposer.compose(CleanupStyle.COMPACT.settings))
+    }
+
     @Test fun `the budgie starts on Style, or on As spoken when cleanup is Never`() {
         assertEquals(PerchRow.STYLE, navigator().mainRow)
         assertEquals(PerchRow.STYLE, navigator(menu(mode = Prefs.CLEANUP_ALWAYS)).mainRow)
@@ -340,9 +373,10 @@ internal class PerchTest {
 
     @Test fun `the lists fit on the screen beside the button, wherever it is`() {
         val long = menu(options(*Array(9) { "Style $it" }, selected = 7), listOf("es", "fr", "de", "it", "pl", "ja"))
+        val recording = Perch.menu(four, listOf("es", "fr"), Prefs.CLEANUP_HOLD, Tone.MINE, recording = true)
         for ((width, height) in listOf(320 to 640, 360 to 760, 412 to 915, 760 to 320)) {
             val safe = Box(10, 24, 10 + width, 24 + height)
-            for (density in listOf(1f, 2.75f)) for (rightEdge in listOf(true, false)) for (menu in listOf(menu(), long)) {
+            for (density in listOf(1f, 2.75f)) for (rightEdge in listOf(true, false)) for (menu in listOf(menu(), long, recording)) {
                 val screen = Box((safe.left * density).toInt(), (safe.top * density).toInt(), (safe.right * density).toInt(), (safe.bottom * density).toInt())
                 val centreX = ((if (rightEdge) safe.right - 36 else safe.left + 36) * density).toInt()
                 for (y in listOf(safe.top + 36, safe.top + height / 2, safe.bottom - 36)) {
@@ -389,6 +423,16 @@ internal class PerchTest {
         assertEquals(tones + "Dictate as Quick fix" + "Dictate as Everyday" + others.drop(1), labels(Prefs.CLEANUP_NEVER, emptyList()))
         assertEquals(Perch.MAX_ACTIONS, Perch.actions(options(*Array(30) { "S$it" }), listOf("de"), Prefs.CLEANUP_HOLD, Tone.MINE).size)
         assertEquals("Dictate in my own tone", Perch.actionLabel(Perch.actions(four, emptyList(), Prefs.CLEANUP_HOLD, Tone.CASUAL).first()))
+    }
+
+    @Test fun `TalkBack recording actions match the recording menu`() {
+        fun labels(cleanup: Boolean) = Perch.recordingActions(four, listOf("de", "pl"), cleanup, Tone.MINE).map(Perch::actionLabel)
+        val languages = listOf("Dictate and translate into German", "Dictate and translate into Polish")
+        val tones = listOf("Dictate in a casual tone", "Dictate in a professional tone", "Dictate in a formal tone")
+        val others = listOf("Dictate as Quick fix", "Dictate as Polished", "Dictate as Dev")
+        assertEquals(languages + "Dictate without AI cleanup" + tones + others, labels(cleanup = true))
+        assertEquals(languages + tones + listOf("Dictate as Quick fix", "Dictate as Everyday") + others.drop(1), labels(cleanup = false))
+        assertFalse(labels(true).any { "Settings" in it || "Add more" in it })
     }
 
     @Test fun `TalkBack offers the way out of a remembered language instead of the language`() {

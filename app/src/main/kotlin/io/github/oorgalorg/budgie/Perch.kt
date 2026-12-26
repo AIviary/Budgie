@@ -65,16 +65,24 @@ internal enum class PerchRow(val title: String, val opens: PerchList?) {
 internal data class PerchMenu(
     val styles: List<StyleOption>, val style: Int, val languages: List<PerchLanguage>, val tone: Tone, val never: Boolean,
     val language: Int = 0,
+    /** The main list's rows. The recording menu leaves Settings out. */
+    val rows: List<PerchRow> = PerchRow.entries,
+    /** A short line over the main list, or null. The recording menu uses it. */
+    val hint: String? = null,
 ) {
     /** Where the budgie sits when the Perch opens: letting go there changes nothing. */
     val start: PerchRow get() = if (never) PerchRow.AS_SPOKEN else PerchRow.STYLE
 
     fun size(list: PerchList): Int = when (list) {
-        PerchList.MAIN -> PerchRow.entries.size
+        PerchList.MAIN -> rows.size
         PerchList.STYLES -> styles.size
         PerchList.TONES -> Tone.entries.size
         PerchList.LANGUAGES -> languages.size
     }
+
+    /** Above the first row of [list]: padding, a title, and the recording hint on the main list. */
+    fun headDp(list: PerchList): Float =
+        list.headDp + if (list == PerchList.MAIN && hint != null) Perch.TITLE_DP else 0f
 }
 
 /** Where the Perch goes, in screen pixels. The window holds every list and room for shadows and the hopping budgie. */
@@ -136,6 +144,9 @@ internal object Perch {
     fun startsHoldRecording(pick: PerchPick?): Boolean =
         pick != null && pick.style != PerchStyle.Settings && pick.language != PerchLanguage.Add
 
+    /** The recording menu's line: a pick there lasts for this dictation only. */
+    const val RECORDING_HINT = "For this dictation only"
+
     /** The menu for [app] with the settings in [prefs]. */
     fun menu(prefs: SharedPreferences, app: String?): PerchMenu {
         val inUse = HotBar.inUse(prefs, app)
@@ -143,12 +154,38 @@ internal object Perch {
         return menu(options, Translation.offered(prefs), prefs.cleanupMode(), inUse.tone, inUse.language)
     }
 
-    /** [language]: the code in use, or null for the text as spoken. */
-    fun menu(options: List<StyleOption>, offered: List<String>, cleanupMode: String, tone: Tone, language: String? = null): PerchMenu {
+    /**
+     * The recording menu for this dictation. It uses the same builder as the idle menu, then
+     * leaves out Settings and Add more. [cleanup] false: Style says Off, as in Never.
+     */
+    fun recordingMenu(
+        prefs: SharedPreferences, app: String?, pick: PerchPick?, cleanup: Boolean, language: String?,
+    ): PerchMenu {
+        val inUse = HotBar.inUse(prefs, app)
+        val style = (pick?.style as? PerchStyle.Cleanup)?.option?.id ?: inUse.style
+        val tone = pick?.tone ?: inUse.tone
+        val options = CleanupPrompts.options(prefs, style, tone)
+        val mode = if (cleanup) Prefs.CLEANUP_HOLD else Prefs.CLEANUP_NEVER
+        return menu(options, Translation.offered(prefs), mode, tone, language, recording = true)
+    }
+
+    /** [language]: the code in use, or null for the text as spoken. [recording]: omit Settings and Add more. */
+    fun menu(
+        options: List<StyleOption>, offered: List<String>, cleanupMode: String, tone: Tone, language: String? = null,
+        recording: Boolean = false,
+    ): PerchMenu {
         val style = options.indexOfFirst { it.selected }.coerceAtLeast(0)
-        val languages = listOf(PerchLanguage.Original) + offered.map { PerchLanguage.Into(it) } + PerchLanguage.Add
+        val languages = buildList {
+            add(PerchLanguage.Original)
+            offered.forEach { add(PerchLanguage.Into(it)) }
+            if (!recording) add(PerchLanguage.Add)
+        }
         val inUse = languages.indexOfFirst { it is PerchLanguage.Into && it.code == language }.coerceAtLeast(0)
-        return PerchMenu(options, style, languages, tone, never = cleanupMode == Prefs.CLEANUP_NEVER, language = inUse)
+        val rows = if (recording) PerchRow.entries.filter { it != PerchRow.SETTINGS } else PerchRow.entries
+        return PerchMenu(
+            options, style, languages, tone, never = cleanupMode == Prefs.CLEANUP_NEVER, language = inUse,
+            rows = rows, hint = RECORDING_HINT.takeIf { recording },
+        )
     }
 
     fun title(style: PerchStyle): String = when (style) {
@@ -207,6 +244,27 @@ internal object Perch {
         options.filter { !it.selected || cleanupMode == Prefs.CLEANUP_NEVER }.forEach { add(PerchPick(PerchStyle.Cleanup(it))) }
     }.take(MAX_ACTIONS)
 
+    /**
+     * TalkBack's actions for the recording menu. Same choices as the idle actions, built from
+     * this dictation: As spoken if cleanup is on, every style if it is off.
+     */
+    fun recordingActions(
+        options: List<StyleOption>, offered: List<String>, cleanup: Boolean, tone: Tone, language: String? = null,
+    ): List<PerchPick> = actions(
+        options, offered, if (cleanup) Prefs.CLEANUP_ALWAYS else Prefs.CLEANUP_NEVER, tone, language,
+    )
+
+    /** TalkBack's recording actions for [app] and this dictation. */
+    fun recordingActions(
+        prefs: SharedPreferences, app: String?, pick: PerchPick?, cleanup: Boolean, language: String?,
+    ): List<PerchPick> {
+        val inUse = HotBar.inUse(prefs, app)
+        val style = (pick?.style as? PerchStyle.Cleanup)?.option?.id ?: inUse.style
+        val toneNow = pick?.tone ?: inUse.tone
+        val styles = if (prefs.postProcessingTarget().isConfigured) CleanupPrompts.options(prefs, style, toneNow) else emptyList()
+        return recordingActions(styles, Translation.offered(prefs), cleanup, toneNow, language)
+    }
+
     fun actionLabel(pick: PerchPick): String = when {
         pick.language is PerchLanguage.Into -> "Dictate and translate into ${title(pick.language)}"
         pick.language == PerchLanguage.Original -> "Dictate without translation"
@@ -241,13 +299,13 @@ internal object Perch {
             minOf(fitting, menu.size(it))
         }
 
-        fun height(list: PerchList) = px(rows.getValue(list) * list.rowDp + list.headDp + PADDING_DP)
+        fun height(list: PerchList) = px(rows.getValue(list) * list.rowDp + menu.headDp(list) + PADDING_DP)
         // By the tallest list, so none of them leaves the screen.
         val height = PerchList.entries.maxOf(::height)
-        val start = menu.start.ordinal
+        val start = menu.rows.indexOf(menu.start).coerceAtLeast(0)
         val row = start - scrolled(0, start, rows.getValue(PerchList.MAIN), menu.size(PerchList.MAIN))
         val highest = safe.top + px(EDGE_DP)
-        val top = (centreY - px((row + 0.5f) * PerchList.MAIN.rowDp + PerchList.MAIN.headDp))
+        val top = (centreY - px((row + 0.5f) * PerchList.MAIN.rowDp + menu.headDp(PerchList.MAIN)))
             .coerceIn(highest, maxOf(highest, safe.bottom - px(EDGE_DP) - height))
 
         fun box(list: PerchList, near: Float, width: Float): Box {
@@ -284,13 +342,13 @@ internal class PerchNavigator(
     var list: PerchList = PerchList.MAIN
         private set
     private val rows = mutableMapOf(
-        PerchList.MAIN to menu.start.ordinal, PerchList.STYLES to menu.style, PerchList.TONES to menu.tone.ordinal,
-        PerchList.LANGUAGES to menu.language,
+        PerchList.MAIN to menu.rows.indexOf(menu.start).coerceAtLeast(0), PerchList.STYLES to menu.style,
+        PerchList.TONES to menu.tone.ordinal, PerchList.LANGUAGES to menu.language,
     )
 
     /** The row picked in [list]. It stays picked when the list closes, so the others can follow. */
     fun row(list: PerchList): Int = rows.getValue(list)
-    val mainRow: PerchRow get() = PerchRow.entries[row(PerchList.MAIN)]
+    val mainRow: PerchRow get() = menu.rows[row(PerchList.MAIN)]
     val style: StyleOption get() = menu.styles[row(PerchList.STYLES)]
     val tone: Tone get() = Tone.entries[row(PerchList.TONES)]
     val language: PerchLanguage get() = menu.languages[row(PerchList.LANGUAGES)]
