@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Changed
+- The privacy policy (PRIVACY.md) is rewritten for Google Play. It names the publisher, lists every data flow, adds a table of how long each type of data stays and how to delete it, and links `AIviary/Budgie`. The draft Play Data safety answers are in `docs/play-data-safety.md`.
+
 ## 2.3.0 – 2026-12-27
 
 ### Added
