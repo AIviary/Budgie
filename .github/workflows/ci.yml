@@ -219,79 +219,11 @@ jobs:
       # signed with the debug key. The release key stays off pull request jobs.
       # Only foss APKs are built: each variant has its own native build. play gets its unit
       # tests, a compile and Lint, none of which builds native code.
-      - name: "TEMP timing: unit tests, both flavors"
-        if: steps.scope.outputs.docs_only != 'true'
+      - if: steps.scope.outputs.docs_only != 'true'
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
-          ./gradlew testFossDebugUnitTest testPlayDebugUnitTest
-        env:
-          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
-          DEBUG_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}
-          DEBUG_KEY_PASSWORD: ${{ secrets.DEBUG_KEY_PASSWORD }}
-          RELEASE_KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEYSTORE_PASSWORD || '' }}
-          RELEASE_KEY_ALIAS: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_ALIAS || '' }}
-          RELEASE_KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_PASSWORD || '' }}
-          # About then shows <version>-abc1234, so a sideloaded CI build names its commit. For a
-          # pull request that is the PR's head: github.sha is the temporary merge commit there,
-          # which is in no branch.
-          BUDGIE_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          BUDGIE_TEST_BUILD: ${{ github.event_name == 'pull_request' && '1' || '' }}
-      - name: "TEMP timing: foss debug APK"
-        if: steps.scope.outputs.docs_only != 'true'
-        run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
-          ./gradlew assembleFossDebug
-        env:
-          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
-          DEBUG_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}
-          DEBUG_KEY_PASSWORD: ${{ secrets.DEBUG_KEY_PASSWORD }}
-          RELEASE_KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEYSTORE_PASSWORD || '' }}
-          RELEASE_KEY_ALIAS: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_ALIAS || '' }}
-          RELEASE_KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_PASSWORD || '' }}
-          # About then shows <version>-abc1234, so a sideloaded CI build names its commit. For a
-          # pull request that is the PR's head: github.sha is the temporary merge commit there,
-          # which is in no branch.
-          BUDGIE_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          BUDGIE_TEST_BUILD: ${{ github.event_name == 'pull_request' && '1' || '' }}
-      - name: "TEMP timing: foss release APK"
-        if: steps.scope.outputs.docs_only != 'true'
-        run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
-          ./gradlew assembleFossRelease
-        env:
-          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
-          DEBUG_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}
-          DEBUG_KEY_PASSWORD: ${{ secrets.DEBUG_KEY_PASSWORD }}
-          RELEASE_KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEYSTORE_PASSWORD || '' }}
-          RELEASE_KEY_ALIAS: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_ALIAS || '' }}
-          RELEASE_KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_PASSWORD || '' }}
-          # About then shows <version>-abc1234, so a sideloaded CI build names its commit. For a
-          # pull request that is the PR's head: github.sha is the temporary merge commit there,
-          # which is in no branch.
-          BUDGIE_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          BUDGIE_TEST_BUILD: ${{ github.event_name == 'pull_request' && '1' || '' }}
-      - name: "TEMP timing: Lint foss, compile and Lint play"
-        if: steps.scope.outputs.docs_only != 'true'
-        run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
-          ./gradlew lintFossDebug compilePlayDebugKotlin lintPlayDebug
-        env:
-          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
-          DEBUG_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}
-          DEBUG_KEY_PASSWORD: ${{ secrets.DEBUG_KEY_PASSWORD }}
-          RELEASE_KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEYSTORE_PASSWORD || '' }}
-          RELEASE_KEY_ALIAS: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_ALIAS || '' }}
-          RELEASE_KEY_PASSWORD: ${{ github.event_name == 'push' && secrets.RELEASE_KEY_PASSWORD || '' }}
-          # About then shows <version>-abc1234, so a sideloaded CI build names its commit. For a
-          # pull request that is the PR's head: github.sha is the temporary merge commit there,
-          # which is in no branch.
-          BUDGIE_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          BUDGIE_TEST_BUILD: ${{ github.event_name == 'pull_request' && '1' || '' }}
-      - name: "TEMP timing: play release bundle"
-        if: steps.scope.outputs.docs_only != 'true'
-        run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
-          ./gradlew bundlePlayRelease
+          ./gradlew testFossDebugUnitTest testPlayDebugUnitTest assembleFossDebug assembleFossRelease \
+            lintFossDebug compilePlayDebugKotlin lintPlayDebug
         env:
           DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
           DEBUG_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}
