@@ -34,7 +34,7 @@ The app has two product flavors with the same `applicationId`:
 - `foss`: the GitHub release and F-Droid. It has no Google Play library. Each `foss` build runs `checkFossDependencies`, which fails when a `com.google.android.play` module gets into `foss`.
 - `play`: Google Play. It adds Play's In-App Updates library (`com.google.android.play:app-update-ktx`).
 
-Gradle task names contain the flavor: `assembleFossDebug`, `assembleFossRelease`, `testFossDebugUnitTest`, `testPlayDebugUnitTest`, `lintPlayDebug`, `bundlePlayRelease`. A task without a flavor, such as `assembleDebug`, builds both flavors and runs two native builds.
+Gradle task names contain the flavor: `assembleFossDebug`, `assembleFossRelease`, `testFossDebugUnitTest`, `testPlayDebugUnitTest`, `lintPlayDebug`, `bundlePlayRelease`. A task without a flavor, such as `assembleDebug`, builds both flavors. Both flavors share one native build for each build type, because their CMake settings are the same.
 
 ## Native libraries
 

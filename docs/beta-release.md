@@ -157,4 +157,4 @@ The script merges and tags only after CI passes and you type `yes`. Use this lis
 11. Confirm that the release is a pre-release.
 12. Confirm that both files are attached.
 
-Wait until the release workflow ends. The job stops after 30 minutes.
+Wait until the release workflow ends. A successful job takes about 8 minutes. The job stops after 20 minutes.

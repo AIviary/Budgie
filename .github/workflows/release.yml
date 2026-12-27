@@ -23,8 +23,9 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    # Stop a hung job after 30 minutes. The foss APK and the play bundle each run a native build.
-    timeout-minutes: 30
+    # Stop a hung job after 20 minutes. Successful jobs finish in about 8 minutes: the play
+    # bundle reuses the foss native build.
+    timeout-minutes: 20
     # Only this job may write, to create the release.
     permissions:
       contents: write

@@ -49,7 +49,7 @@ jobs:
     # both meant for main only.
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Stop a hung job after 20 minutes. Successful jobs finish in about 8 minutes (the native
+    # Stop a hung job after 20 minutes. Successful jobs finish in about 11 minutes (the native
     # build is most of it; app/.cxx isn't cached, since checkout makes every source look newer).
     timeout-minutes: 20
     steps:
@@ -217,8 +217,8 @@ jobs:
       # The release build runs R8, which only fails here, not in a debug build.
       # On a pull request that release APK is the install build: not debuggable, test app ID,
       # signed with the debug key. The release key stays off pull request jobs.
-      # Only foss APKs are built: each variant has its own native build. play gets its unit
-      # tests, a compile and Lint, none of which builds native code.
+      # Only foss APKs are built. play gets its unit tests, a compile and Lint. A play APK
+      # would reuse the foss native build, so it would add only about a minute.
       - if: steps.scope.outputs.docs_only != 'true'
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
