@@ -4,6 +4,11 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- The voice screen returns to the previous keyboard after a dictation again. It stayed open.
+- The voice screen's **Record** button no longer records at a password field. Before, the speech was recorded and, in online mode, sent for transcription, and the text was then dropped.
+- When the voice screen can't insert the text, or AI cleanup failed, the message now shows as a toast, since the screen closes.
+
 ## 2.3.0 – 2026-12-27
 
 ### Added

@@ -19,6 +19,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.annotation.MainThread
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
@@ -64,7 +65,16 @@ class VoiceInputMethodService : InputMethodService() {
         }
 
         override fun onOwnerStateChanged() {
+            // Read now: the owner forgets the path right after this call when the dictation ends.
+            val ended = startedDictation && ownsDictation() &&
+                owner?.dictation?.let(::keyboardReturnsAfter) == true
             main.post {
+                // A stop from a hide or Close has cleared startedDictation by now: no return then.
+                if (ended && startedDictation) {
+                    startedDictation = false
+                    closeSession()
+                    return@post
+                }
                 if (ownsDictation() && owner?.dictation is Dictation.Recording) lastFeedback = null
                 refreshUi()
             }
@@ -84,7 +94,8 @@ class VoiceInputMethodService : InputMethodService() {
 
         override fun reportInsert(result: InsertResult, feedback: String?) {
             val (message, _) = insertMessage(result, feedback)
-            message?.let { showFeedback(it) }
+            // The screen returns to the previous keyboard in this turn, so its status line is gone.
+            message?.let { Toast.makeText(this@VoiceInputMethodService, it, Toast.LENGTH_LONG).show() }
         }
     }
 
@@ -258,6 +269,8 @@ class VoiceInputMethodService : InputMethodService() {
 
     private fun tryStart() {
         val live = owner ?: return
+        // Nothing is recorded or sent for a password field: the text would be dropped anyway.
+        if (startedInPassword) return
         if (!dictationCanStart(live.dictation)) {
             if (!pathControlsDictation(live.dictationPath, DictationPath.KEYBOARD_VOICE_TYPING, live.dictation)) {
                 lastFeedback = getString(R.string.voice_screen_busy)
@@ -296,7 +309,7 @@ class VoiceInputMethodService : InputMethodService() {
     private fun retryOwned() {
         val live = owner ?: return
         val retry = live.dictation as? Dictation.Retry ?: return
-        if (!ownsDictation()) return
+        if (!ownsDictation() || startedInPassword) return
         try {
             DictationRuntime.takeKeyboardHost()
             if (keyboardRetryListens(retry.payload)) {
@@ -318,11 +331,6 @@ class VoiceInputMethodService : InputMethodService() {
         val live = owner
         val dictation = live?.dictation ?: Dictation.Idle
         val mine = ownsDictation()
-        if (startedDictation && mine && keyboardReturnsAfter(dictation)) {
-            startedDictation = false
-            closeSession()
-            return
-        }
         val recording = mine && dictation is Dictation.Recording
         val retry = mine && dictation is Dictation.Retry
         val busy = mine && (dictation is Dictation.Transcribing || dictation is Dictation.Inserting)
@@ -336,7 +344,7 @@ class VoiceInputMethodService : InputMethodService() {
             else -> getString(R.string.voice_screen_ready)
         }
         recordButton?.text = if (recording) getString(R.string.voice_screen_stop) else getString(R.string.voice_screen_record)
-        recordButton?.isEnabled = !busy && !otherBusy && !retry
+        recordButton?.isEnabled = !busy && !otherBusy && !retry && !startedInPassword
         recordButton?.isVisible = !retry
         retryButton?.isVisible = retry
         val label = if (mine && dictation !is Dictation.Idle) voicePickLabel() else null
