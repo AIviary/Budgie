@@ -4,6 +4,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+## 2.3.0 – 2026-12-27
+
 ### Added
 - **Text size** under **Button and hot bar** sets the size of the hot bar text: Default (100%), Large (115%), Larger (130%) or Largest (150%). The rows get taller with the text. Fewer rows then show at a time, and the hot bar scrolls to the others. The label beside the button uses the same size. Android's font size still applies on top, up to 125%.
 - The hot bar follows Android's **Bold text** setting (Android 12 and later).

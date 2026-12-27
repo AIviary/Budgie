@@ -41,8 +41,8 @@ android {
         minSdk = 30
         targetSdk = 37
         // Must grow with every release, or the APK won't install over the previous one.
-        versionCode = 57
-        versionName = "2.2.0"
+        versionCode = 58
+        versionName = "2.3.0"
         // CI sets BUDGIE_GIT_SHA so About shows which commit a test APK contains.
         System.getenv("BUDGIE_GIT_SHA")?.take(7)?.takeIf { it.isNotEmpty() }?.let {
             versionNameSuffix = "-$it"
