@@ -83,6 +83,7 @@ Backup rules: **Yes** (backed up and restored), **Never** (never leaves the phon
 | `button_color_idle`, `button_color_recording`, `button_color_cleanup` | Int | `0` | Yes | opaque ARGB; `0` = the default color |
 | `button_opacity_idle`, `button_opacity_recording`, `button_opacity_cleanup` | Int | `100` | Yes | percent; read as 20 to 100 |
 | `budgie_animations` | Boolean | `true` | Yes | |
+| `perch_text_percent` | Int | `100` | Yes | hot bar text size: 100, 115, 130 or 150; any other value reads as 100 |
 | `keep_screen_on` | Boolean | `true` | Yes | |
 | `trim_silence` | Boolean | `true` | Yes | |
 | `clean_audio` | Boolean | `true` | Yes | |

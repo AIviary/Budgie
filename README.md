@@ -173,7 +173,7 @@ The main screen shows the status, then one row per topic with what is in use now
 | Vocabulary | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
 | Translation | Up to 6 languages for the hot bar |
 | **Dictating** | |
-| Button and hot bar | Turns the floating button on, and sets when it shows. What the hot bar remembers, and the slide distance. The color and opacity of the button, and its animations. Vibration, edge glow (off by default), and **Keep running** with the battery settings of your phone maker. |
+| Button and hot bar | Turns the floating button on, and sets when it shows. What the hot bar remembers, the slide distance, and the text size. The color and opacity of the button, and its animations. Vibration, edge glow (off by default), and **Keep running** with the battery settings of your phone maker. |
 | Keyboard voice typing | Opens Android keyboard settings. Keep the button while the keyboard is open (on by default). |
 | Recording | Microphone access and mode, recording limit (default 10 min), keep the screen on (on by default), cancel on screen off, skip silence, even out the sound |
 | App by app | Where the floating button shows, and the style, tone and language an app has of its own |

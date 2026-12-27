@@ -173,6 +173,8 @@ object Prefs {
     val ANIMATIONS = BooleanPref("budgie_animations", default = true)
     /** How far the thumb slides to move one hot-bar row, in dp ([Perch.STEP_CHOICES]). */
     val PERCH_STEP_DP = IntPref("perch_step_dp", fixed = Perch.STEP_DP.toInt())
+    /** Hot-bar text and row height, in percent ([Perch.TEXT_CHOICES]). */
+    val PERCH_TEXT_PERCENT = IntPref("perch_text_percent", fixed = Perch.TEXT_PERCENT)
     val TRIM_SILENCE = BooleanPref("trim_silence", default = true)
     val CLEAN_AUDIO = BooleanPref("clean_audio", default = true)
     val LIVE_TRANSCRIPTION = BooleanPref("live_transcription", default = true)
@@ -224,7 +226,7 @@ object Prefs {
             PROMPT_FILE_FOLDER, PROMPT_FILE_SYNC, PROMPT_FILE_SYNCED_HASH, APP_LIST, APP_LIST_MODE,
             CANCEL_ON_SCREEN_OFF, HAPTICS, EDGE_GLOW, KEEP_SCREEN_ON,
             COLOR_IDLE, COLOR_RECORDING, COLOR_CLEANUP, OPACITY_IDLE, OPACITY_RECORDING, OPACITY_CLEANUP, ANIMATIONS,
-            PERCH_STEP_DP, TRIM_SILENCE, CLEAN_AUDIO, LIVE_TRANSCRIPTION,
+            PERCH_STEP_DP, PERCH_TEXT_PERCENT, TRIM_SILENCE, CLEAN_AUDIO, LIVE_TRANSCRIPTION,
             NUM_THREADS, INSTALL_THREAD_DEFAULT, CPU_CLUSTER, MAX_RECORDING_MINUTES, IDLE_RELEASE_MINUTES,
             RELEASE_ON_SCREEN_OFF, LAZY_MODEL_LOAD, MIC_SOURCE, GEMINI_THINKING_LEVEL, CLEANUP_MODE,
             USE_POST_PROCESSING, TRANSLATION_LANGUAGES, SETUP_DONE, ACCESSIBILITY_CONSENT, INPUT_PATHS,

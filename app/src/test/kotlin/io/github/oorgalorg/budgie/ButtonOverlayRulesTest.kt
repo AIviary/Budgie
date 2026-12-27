@@ -165,11 +165,11 @@ class ButtonOverlayRulesTest {
     }
 
     @Test
-    fun `keep screen on, the glow, the colors and the opacity re-render the button in any state`() {
+    fun `keep screen on, the glow, the colors, the opacity and the hot bar text size re-render the button in any state`() {
         assertEquals(
             setOf(
                 "keep_screen_on", "edge_glow", "button_color_idle", "button_color_recording", "button_color_cleanup",
-                "button_opacity_idle", "button_opacity_recording", "button_opacity_cleanup",
+                "button_opacity_idle", "button_opacity_recording", "button_opacity_cleanup", "perch_text_percent",
             ),
             BUTTON_LOOK_KEYS,
         )
