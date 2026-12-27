@@ -519,7 +519,7 @@ Rules:
 
 After this PR no line of the app comes from Phone Whisper or its fork. The About row says "Budgie `<versionName>` · based on evilknivel/phone-whisper", and the README's Credits and License say Budgie "grew from" those projects and "Copyright of the original code: Pol Alvarez". The credits stay (plan); the wording should become accurate.
 
-**About row subtitle** (PR 7's row; tap still opens https://github.com/Oorgalorg/Budgie):
+**About row subtitle** (PR 7's row; tap still opens https://github.com/AIviary/Budgie):
 - (a) **Recommended:** "Budgie `<versionName>` · started from Phone Whisper and evilknivel's fork". Accurate after the rewrite and names both. It may wrap to two lines.
 - (b) "Budgie `<versionName>` · grew from Phone Whisper by Pol Alvarez". Shorter; leaves evilknivel to the README.
 - (c) "Budgie `<versionName>` · credits on GitHub". Shortest; no names in the app.

@@ -4,6 +4,14 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Added
+- **Help and about** has a **Privacy policy** row. The setup welcome page links the policy too. The link opens [aiviary.github.io/Budgie/PRIVACY.html](https://aiviary.github.io/Budgie/PRIVACY.html).
+
+### Changed
+- The accessibility explanation now covers only what the accessibility service does. The offline or online setup page says where your recording goes.
+- The accessibility service description in Android settings no longer says that it records audio.
+- **About** and the store text link the new project page, [github.com/AIviary/Budgie](https://github.com/AIviary/Budgie).
+
 ## 2.3.0 – 2026-12-27
 
 ### Added
