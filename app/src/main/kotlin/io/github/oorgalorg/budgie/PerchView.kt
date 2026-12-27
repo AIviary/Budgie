@@ -1,6 +1,7 @@
 package io.github.oorgalorg.budgie
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -8,6 +9,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Build
 import android.os.SystemClock
 import android.text.TextPaint
 import android.text.TextUtils
@@ -54,12 +56,26 @@ internal class PerchView(context: Context) : View(context) {
         it.strokeCap = Paint.Cap.ROUND
         it.strokeJoin = Paint.Join.ROUND
     }
-    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).also {
-        // Follows the font size as far as a row has room for it.
-        it.textSize = px(TEXT_DP) * resources.configuration.fontScale.coerceIn(1f, 1.25f)
+    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    /** [PerchLayout.scale] of this opening: the rows' text and height. */
+    private var scale = 1f
+    private fun rowPx(list: PerchList) = px(list.rowDp * scale)
+    // The system font size, read again at each opening ([readSystemText]).
+    private var systemText = px(TEXT_DP)
+    private var normal: Typeface = Typeface.DEFAULT
+    private var bold: Typeface = Typeface.DEFAULT_BOLD
+
+    /** Android's font size, as far as a row has room for it, and its Bold text setting. */
+    private fun readSystemText() {
+        val config = resources.configuration
+        systemText = px(TEXT_DP) * config.fontScale.coerceIn(1f, 1.25f)
+        val heavier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            config.fontWeightAdjustment != Configuration.FONT_WEIGHT_ADJUSTMENT_UNDEFINED
+        ) config.fontWeightAdjustment else 0
+        fun weight(base: Int) = Typeface.create(Typeface.DEFAULT, (base + heavier).coerceIn(1, 1000), false)
+        normal = weight(MEDIUM)
+        bold = weight(BOLD)
     }
-    private val normal: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    private val bold: Typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
 
     private val bird = BudgieView.glyph(context)
     private val birdPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -112,17 +128,22 @@ internal class PerchView(context: Context) : View(context) {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    /** The widths the main list and the one beside it would like, in pixels. */
-    fun wantedWidths(menu: PerchMenu): Pair<Float, Float> {
+    /** The widths the main list and the one beside it would like at [scale], in pixels. */
+    fun wantedWidths(menu: PerchMenu, scale: Float): Pair<Float, Float> {
+        readSystemText()
         textPaint.typeface = bold
+        textPaint.textSize = systemText * scale
         fun widest(titles: List<String>) = titles.maxOf { textPaint.measureText(it) } + px(TEXT_START_DP + BIRD_ROOM_DP)
         // The main list shows the picks of all the others.
         val choices = widest(menu.styles.map { it.title } + Tone.entries.map { it.label } + menu.languages.map(Perch::title))
         val hintWidth = menu.hint?.let { textPaint.measureText(it) + px(TEXT_START_DP) } ?: 0f
-        return maxOf(choices, hintWidth).coerceIn(px(Perch.MAIN_MIN_DP), px(170f)) to choices.coerceIn(px(96f), px(170f))
+        val widest = px(MAX_WIDTH_DP * scale)
+        return maxOf(choices, hintWidth).coerceIn(px(Perch.MAIN_MIN_DP), widest) to choices.coerceIn(px(96f), widest)
     }
 
     fun open(menu: PerchMenu, layout: PerchLayout, navigator: PerchNavigator, rightEdge: Boolean) {
+        scale = layout.scale
+        textPaint.textSize = systemText * scale
         mainRows = menu.rows
         hint = menu.hint
         columns = PerchList.entries.associateWith { column(menu, layout, it, navigator.row(it)) }
@@ -253,7 +274,7 @@ internal class PerchView(context: Context) : View(context) {
     }
 
     private fun Column.rowsTop() = box.top + px(headDp)
-    private fun Column.rowTop(row: Float) = rowsTop() + (row - shownFirst) * px(list.rowDp)
+    private fun Column.rowTop(row: Float) = rowsTop() + (row - shownFirst) * rowPx(list)
 
     /** [dim] 0..1: how far the rows that aren't picked step back. */
     private fun drawColumn(canvas: Canvas, column: Column, dim: Float) {
@@ -264,7 +285,7 @@ internal class PerchView(context: Context) : View(context) {
         canvas.withClip(column.clip) {
             // Rows scroll away under the title, not over it.
             clipRect(box.left, column.rowsTop(), box.right, box.bottom)
-            val height = px(column.list.rowDp)
+            val height = rowPx(column.list)
             val top = column.rowTop(column.shownIndex)
             rowPaint.color = column.colors[column.index]
             rowPaint.alpha = (255 * (1 - 0.45f * dim)).toInt()
@@ -284,14 +305,14 @@ internal class PerchView(context: Context) : View(context) {
                 val alpha = (rest + (1 - rest) * lit) * if (column.muted[i]) 0.5f else 1f
                 val caption = column.captions[i]
                 if (caption != null) {
-                    drawSmall(this, caption, CAPTION_TEXT_DP, box, rowTop + px(17f), if (lit > 0.5f) textColor else birdColor, alpha)
+                    drawSmall(this, caption, CAPTION_TEXT_DP * scale, box, rowTop + px(17f * scale), if (lit > 0.5f) textColor else birdColor, alpha)
                 }
                 textPaint.typeface = if (lit > 0.5f) bold else normal
                 textPaint.color = textColor
                 textPaint.alpha = (255 * alpha).toInt()
                 val size = textPaint.textSize
                 textPaint.textSize = size * column.scales[i]
-                val middle = rowTop + height / 2 + if (caption != null) px(7.5f) else 0f
+                val middle = rowTop + height / 2 + if (caption != null) px(7.5f * scale) else 0f
                 drawText(column.labels[i], box.left + px(TEXT_START_DP), middle - (textPaint.ascent() + textPaint.descent()) / 2, textPaint)
                 textPaint.textSize = size
                 // The lit row has the budgie there, and the larger arrow outside.
@@ -302,7 +323,7 @@ internal class PerchView(context: Context) : View(context) {
         canvas.drawRoundRect(box, px(CORNER_DP), px(CORNER_DP), borderPaint)
     }
 
-    /** A title or a caption: small spaced capitals that don't follow the font size. */
+    /** A title or a caption: small spaced capitals that don't follow the system font size. */
     private fun drawSmall(canvas: Canvas, text: String, sizeDp: Float, box: RectF, baseline: Float, color: Int, alpha: Float) {
         val size = textPaint.textSize
         textPaint.typeface = bold
@@ -320,7 +341,7 @@ internal class PerchView(context: Context) : View(context) {
         val shown = (1 - reveal * 5).coerceIn(0f, 1f)
         if (shown <= 0f || !main.open[main.index]) return
         val x = (if (inwards < 0) main.box.left else main.box.right) + inwards * px(12f)
-        val y = main.rowTop(main.shownIndex) + px(PerchList.MAIN.rowDp) / 2
+        val y = main.rowTop(main.shownIndex) + rowPx(PerchList.MAIN) / 2
         rowPaint.color = menuColor
         rowPaint.alpha = (255 * shown).toInt()
         canvas.drawCircle(x, y, px(9f), rowPaint)
@@ -371,10 +392,15 @@ internal class PerchView(context: Context) : View(context) {
     private fun Column.birdX() = box.right - px(BIRD_ROOM_DP) / 2 - px(3f)
     /** Kept inside the list: a row the scroll hasn't brought in yet is still beyond its end. */
     private fun Column.birdY(row: Int): Float =
-        (rowTop(row.toFloat()) + px(list.rowDp) / 2).coerceIn(rowsTop() + px(list.rowDp) / 2, box.bottom - px(list.rowDp) / 2)
+        (rowTop(row.toFloat()) + rowPx(list) / 2).coerceIn(rowsTop() + rowPx(list) / 2, box.bottom - rowPx(list) / 2)
 
     private companion object {
         const val TEXT_DP = 14f
+        /** Widest a list asks to be at the default size; the layout may give it less. */
+        const val MAX_WIDTH_DP = 170f
+        /** Font weights of a row and of the lit row, before Android's Bold text adds to them. */
+        const val MEDIUM = 500
+        const val BOLD = 700
         const val TITLE_TEXT_DP = 11f
         const val CAPTION_TEXT_DP = 9.5f
         const val SMALLEST = 0.85f

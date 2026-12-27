@@ -376,16 +376,21 @@ internal class PerchTest {
         val recording = Perch.menu(four, listOf("es", "fr"), Prefs.CLEANUP_HOLD, Tone.MINE, recording = true)
         for ((width, height) in listOf(320 to 640, 360 to 760, 412 to 915, 760 to 320)) {
             val safe = Box(10, 24, 10 + width, 24 + height)
-            for (density in listOf(1f, 2.75f)) for (rightEdge in listOf(true, false)) for (menu in listOf(menu(), long, recording)) {
+            for (density in listOf(1f, 2.75f)) for (rightEdge in listOf(true, false)) for (menu in listOf(menu(), long, recording))
+            for (percent in Perch.TEXT_CHOICES) {
+                val scale = Perch.textScale(percent)
                 val screen = Box((safe.left * density).toInt(), (safe.top * density).toInt(), (safe.right * density).toInt(), (safe.bottom * density).toInt())
                 val centreX = ((if (rightEdge) safe.right - 36 else safe.left + 36) * density).toInt()
+                val edge = Perch.EDGE_DP * density - 1
                 for (y in listOf(safe.top + 36, safe.top + height / 2, safe.bottom - 36)) {
-                    val at = Perch.layout(menu, 180f * density, 150f * density, centreX, (y * density).toInt(), screen, rightEdge, density)
+                    val at = Perch.layout(menu, 180f * density * scale, 150f * density * scale, centreX, (y * density).toInt(), screen, rightEdge, density, scale)
+                    val where = "$width×$height $density $rightEdge $percent% $y"
                     for (box in at.boxes.values) {
-                        assertTrue("$width×$height $rightEdge $y $box", box.left >= screen.left && box.right <= screen.right)
-                        assertTrue("$width×$height $rightEdge $y $box", box.top >= screen.top && box.bottom <= screen.bottom)
+                        assertTrue("$where $box", box.left >= screen.left && box.right <= screen.right)
+                        assertTrue("$where $box", box.top >= screen.top + edge && box.bottom <= screen.bottom - edge)
                         assertTrue("wide enough: $box", box.width >= 80 * density)
                     }
+                    for ((list, rows) in at.rows) assertTrue("$where $list", rows >= 2)
                     // Clear of the thumb, and the other lists beyond the main one.
                     val main = at.boxes.getValue(PerchList.MAIN)
                     for (list in PerchList.entries - PerchList.MAIN) {
@@ -396,6 +401,23 @@ internal class PerchTest {
                 }
             }
         }
+    }
+
+    @Test fun `the text size is one of the offered sizes, else the default`() {
+        assertEquals(listOf(1f, 1.15f, 1.3f, 1.5f), Perch.TEXT_CHOICES.map(Perch::textScale))
+        for (stored in listOf(0, 99, 120, 200, -1)) assertEquals(1f, Perch.textScale(stored))
+    }
+
+    @Test fun `at the largest text size the rows are taller, fewer show, and the start row still opens level with the button`() {
+        val largest = Perch.textScale(Perch.TEXT_CHOICES.last())
+        val at = Perch.layout(menu(), 140f, 100f, 324, 380, Box(0, 0, 360, 760), rightEdge = true, density = 1f, scale = largest)
+        assertEquals(380f, at.boxes.getValue(PerchList.MAIN).top + Perch.PADDING_DP + 0.5f * PerchList.MAIN.rowDp * largest, 1f)
+        assertEquals(largest, at.scale)
+        // In landscape the recording menu's hint takes room; the rows that show still fit under it.
+        val recording = Perch.menu(four, listOf("es", "fr"), Prefs.CLEANUP_HOLD, Tone.MINE, recording = true)
+        val low = Perch.layout(recording, 140f, 100f, 700, 160, Box(0, 0, 760, 320), rightEdge = true, density = 1f, scale = largest)
+        assertEquals(3, low.rows.getValue(PerchList.MAIN))
+        assertTrue(low.boxes.getValue(PerchList.MAIN).bottom <= 320 - Perch.EDGE_DP)
     }
 
     @Test fun `on a narrow screen the main list keeps its smallest width and the other gets the rest`() {

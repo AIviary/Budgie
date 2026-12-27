@@ -327,14 +327,16 @@ internal class ButtonOverlay(
         // Once per opening: the safe area may have changed since the last placement.
         val safe = readScreen().safe
         val centre = buttonCentre(buttonSpot(ui))
-        val (mainWidth, besideWidth) = view.wantedWidths(menu)
-        val layout = Perch.layout(menu, mainWidth, besideWidth, centre.x, centre.y, safe, rightEdge, pxPerDp)
+        val prefs = Prefs.of(service)
+        val scale = Perch.textScale(prefs[Prefs.PERCH_TEXT_PERCENT])
+        val (mainWidth, besideWidth) = view.wantedWidths(menu, scale)
+        val layout = Perch.layout(menu, mainWidth, besideWidth, centre.x, centre.y, safe, rightEdge, pxPerDp, scale)
         params.x = layout.window.left
         params.y = layout.window.top
         params.width = layout.window.width
         params.height = layout.window.height
         view.animate().cancel()
-        val stepDp = Perch.stepDp(Prefs.of(service)[Prefs.PERCH_STEP_DP])
+        val stepDp = Perch.stepDp(prefs[Prefs.PERCH_STEP_DP])
         val navigator = PerchNavigator(menu, px(stepDp.toFloat()), px(Perch.ENTER_DP), px(Perch.EXIT_DP))
         view.open(menu, layout, navigator, rightEdge)
         // It unfolds from the button.
@@ -549,7 +551,7 @@ internal class ButtonOverlay(
         val perchParams = windowParams(0, 0, UNTOUCHABLE or WindowParams.FLAG_LAYOUT_NO_LIMITS)
 
         val label = TextView(context).also {
-            it.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            it.setTextSize(TypedValue.COMPLEX_UNIT_SP, LABEL_TEXT_SP)
             it.setTypeface(it.typeface, Typeface.BOLD)
             it.setTextColor(context.getColor(R.color.budgie_cream))
             it.background = rounded(context.getColor(R.color.perch_menu), LABEL_CORNER_DP)
@@ -765,6 +767,8 @@ internal class ButtonOverlay(
             return
         }
         if (view.text.toString() != text) view.text = text
+        // It repeats the hot bar's picks, so it has the hot bar's text size.
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, LABEL_TEXT_SP * Perch.textScale(Prefs.of(service)[Prefs.PERCH_TEXT_PERCENT]))
         placeLabel(ui)
         val appearing = view !in attached
         if (appearing) view.alpha = 0f
@@ -1222,6 +1226,7 @@ internal class ButtonOverlay(
         /** The Perch grows from, and shrinks to, this share of its size. */
         const val PERCH_SMALL = 0.5f
         const val LABEL_CORNER_DP = 15
+        const val LABEL_TEXT_SP = 12f
         const val LABEL_MAX_WIDTH = 0.6f
 
         /** Announcements kept while the button is hidden, and how long they stay worth reading. */

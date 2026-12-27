@@ -89,6 +89,15 @@ internal class ButtonSettingsActivity : StatusScreen() {
             addView(note(
                 "How far you slide to move to the next hot bar option. A longer slide is easier to stop on the name you want."
             ))
+            val sizeNames = listOf("Default", "Large", "Larger", "Largest")
+            addView(choiceRow(
+                "Text size", Perch.TEXT_CHOICES.zip(sizeNames) { percent, name -> percent to "$name ($percent%)" },
+                R.drawable.ic_sym_spellcheck, Prefs.PERCH_TEXT_PERCENT,
+            ))
+            addView(note(
+                "The size of the hot bar text and the label beside the button. Larger rows show fewer options at a time. " +
+                    "Slide on to see the others. Android's font size and Bold text settings also apply."
+            ))
             addView(reportAsButton(navRow("Styles and tones on it", CleanupPromptsActivity::class.java, R.drawable.ic_sym_auto_awesome) {
                 CleanupPrompts.selectedStyleAndTone(prefs())
             }))

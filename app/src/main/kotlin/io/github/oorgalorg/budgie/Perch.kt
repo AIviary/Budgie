@@ -85,8 +85,11 @@ internal data class PerchMenu(
         list.headDp + if (list == PerchList.MAIN && hint != null) Perch.TITLE_DP else 0f
 }
 
-/** Where the Perch goes, in screen pixels. The window holds every list and room for shadows and the hopping budgie. */
-internal data class PerchLayout(val window: Box, val boxes: Map<PerchList, Box>, val rows: Map<PerchList, Int>)
+/**
+ * Where the Perch goes, in screen pixels. The window holds every list and room for shadows and the hopping budgie.
+ * [scale] is the rows' text size ([Perch.textScale]).
+ */
+internal data class PerchLayout(val window: Box, val boxes: Map<PerchList, Box>, val rows: Map<PerchList, Int>, val scale: Float = 1f)
 
 /**
  * The menu of a hold: Style, Tone and Language beside the thumb and, further inwards, the choices of one of them
@@ -114,6 +117,14 @@ internal object Perch {
 
     /** [stored] if it is one of [STEP_CHOICES], else the default. */
     fun stepDp(stored: Int): Int = stored.takeIf { it in STEP_CHOICES } ?: STEP_DP.toInt()
+
+    /** Default text size of the rows, in percent. */
+    const val TEXT_PERCENT = 100
+    /** Offered text sizes: Android's own font size steps up to 150%. An unknown stored value reads as [TEXT_PERCENT]. */
+    val TEXT_CHOICES: List<Int> = listOf(100, 115, 130, 150)
+
+    /** The factor for the rows' text and height: [stored] percent if it is one of [TEXT_CHOICES], else 1. */
+    fun textScale(stored: Int): Float = (stored.takeIf { it in TEXT_CHOICES } ?: TEXT_PERCENT) / 100f
 
     /**
      * The row a submenu marks as the choice already in use. The main list shows that as a subline.
@@ -284,28 +295,30 @@ internal object Perch {
     /**
      * The lists on the inner side of the button, the row at [PerchMenu.start] level with it where
      * the safe area allows. The other lists share the place beside the main one. Without room for
-     * both, the main one gets narrower first; long names are cut.
+     * both, the main one gets narrower first; long names are cut. [scale] ([textScale]) makes
+     * the rows taller; fewer of them then show, and the rest scroll.
      */
     fun layout(
         menu: PerchMenu, mainWidth: Float, besideWidth: Float,
-        centreX: Int, centreY: Int, safe: Box, rightEdge: Boolean, density: Float,
+        centreX: Int, centreY: Int, safe: Box, rightEdge: Boolean, density: Float, scale: Float = 1f,
     ): PerchLayout {
         fun px(dp: Float) = dp * density
+        fun rowDp(list: PerchList) = list.rowDp * scale
         val room = (if (rightEdge) centreX - safe.left else safe.right - centreX) - px(OFFSET_DP + GAP_DP + EDGE_DP)
         val besideW = minOf(besideWidth, maxOf(room / 2, room - px(MAIN_MIN_DP)))
         val mainW = minOf(mainWidth, room - besideW)
         val rows = PerchList.entries.associateWith {
-            val fitting = ((safe.height - px(2 * EDGE_DP + it.headDp + PADDING_DP)) / px(it.rowDp)).toInt().coerceIn(1, MAX_ROWS)
+            val fitting = ((safe.height - px(2 * EDGE_DP + menu.headDp(it) + PADDING_DP)) / px(rowDp(it))).toInt().coerceIn(1, MAX_ROWS)
             minOf(fitting, menu.size(it))
         }
 
-        fun height(list: PerchList) = px(rows.getValue(list) * list.rowDp + menu.headDp(list) + PADDING_DP)
+        fun height(list: PerchList) = px(rows.getValue(list) * rowDp(list) + menu.headDp(list) + PADDING_DP)
         // By the tallest list, so none of them leaves the screen.
         val height = PerchList.entries.maxOf(::height)
         val start = menu.rows.indexOf(menu.start).coerceAtLeast(0)
         val row = start - scrolled(0, start, rows.getValue(PerchList.MAIN), menu.size(PerchList.MAIN))
         val highest = safe.top + px(EDGE_DP)
-        val top = (centreY - px((row + 0.5f) * PerchList.MAIN.rowDp + menu.headDp(PerchList.MAIN)))
+        val top = (centreY - px((row + 0.5f) * rowDp(PerchList.MAIN) + menu.headDp(PerchList.MAIN)))
             .coerceIn(highest, maxOf(highest, safe.bottom - px(EDGE_DP) - height))
 
         fun box(list: PerchList, near: Float, width: Float): Box {
@@ -323,7 +336,7 @@ internal object Perch {
             boxes.values.minOf { it.left } - margin, boxes.values.minOf { it.top } - margin,
             boxes.values.maxOf { it.right } + margin, boxes.values.maxOf { it.bottom } + margin,
         )
-        return PerchLayout(window, boxes, rows)
+        return PerchLayout(window, boxes, rows, scale)
     }
 }
 

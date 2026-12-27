@@ -48,6 +48,13 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 **Slide distance** sets how far you slide to move to the next option: Short (32 dp), Medium (40 dp, the default) or Long (56 dp).
 
+**Text size** sets the size of the hot bar text: Default (100%), Large (115%), Larger (130%) or Largest (150%). The steps are the same as the Android font size steps.
+
+- The rows get taller with the text. Fewer rows show at a time. Slide on, or rest your thumb at the top or bottom of the screen, to see the others.
+- The label beside the button uses the same size.
+- Android's font size applies on top of this setting, up to 125%. Android's **Bold text** setting also applies.
+- The hot bar keeps its own colors at every size. The list titles and the budgie keep their size.
+
 ## Look of the button
 
 **Button and hot bar** sets a color and an opacity for three states: **While waiting**, **While recording** and **While recording with AI cleanup**. Pick the hue and strength on the chart, then the brightness and the opacity. The opacity goes from 20% to 100%, so the button never vanishes. The budgie on it turns black on a light color.

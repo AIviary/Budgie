@@ -81,6 +81,7 @@ class PrefsTest {
         Golden("button_opacity_cleanup", INT, 100, BACKED_UP),
         Golden("budgie_animations", BOOLEAN, true, BACKED_UP),
         Golden("perch_step_dp", INT, 40, BACKED_UP),
+        Golden("perch_text_percent", INT, 100, BACKED_UP),
         Golden("trim_silence", BOOLEAN, true, BACKED_UP),
         Golden("clean_audio", BOOLEAN, true, BACKED_UP),
         Golden("live_transcription", BOOLEAN, true, BACKED_UP),
@@ -174,7 +175,7 @@ class PrefsTest {
             Prefs.COLOR_CLEANUP to "button_color_cleanup", Prefs.OPACITY_IDLE to "button_opacity_idle",
             Prefs.OPACITY_RECORDING to "button_opacity_recording", Prefs.OPACITY_CLEANUP to "button_opacity_cleanup",
             Prefs.ANIMATIONS to "budgie_animations",
-            Prefs.PERCH_STEP_DP to "perch_step_dp",
+            Prefs.PERCH_STEP_DP to "perch_step_dp", Prefs.PERCH_TEXT_PERCENT to "perch_text_percent",
             Prefs.TRIM_SILENCE to "trim_silence", Prefs.CLEAN_AUDIO to "clean_audio",
             Prefs.LIVE_TRANSCRIPTION to "live_transcription", Prefs.NUM_THREADS to "num_threads",
             Prefs.INSTALL_THREAD_DEFAULT to "install_thread_default", Prefs.CPU_CLUSTER to "cpu_cluster",
@@ -191,7 +192,7 @@ class PrefsTest {
             Prefs.INCLUDE_BETA_RELEASES to "include_beta_releases",
             Prefs.UPDATE_CHECK_AT to "update_check_at", Prefs.UPDATE_CHECK_CACHE to "update_check_cache",
         )
-        assertEquals(72, named.size)
+        assertEquals(73, named.size)
         for ((pref, key) in named) {
             assertEquals(key, pref.key)
             assertTrue(key, Prefs.declared.any { it === pref })

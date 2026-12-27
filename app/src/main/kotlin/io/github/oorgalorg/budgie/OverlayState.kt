@@ -163,7 +163,7 @@ internal val BUTTON_ACTION_KEYS: Set<String> =
 /** Keys the button reads in every state: they take effect at once, also mid-dictation. */
 internal val BUTTON_LOOK_KEYS: Set<String> = setOf(
     Prefs.KEEP_SCREEN_ON, Prefs.EDGE_GLOW, Prefs.COLOR_IDLE, Prefs.COLOR_RECORDING, Prefs.COLOR_CLEANUP,
-    Prefs.OPACITY_IDLE, Prefs.OPACITY_RECORDING, Prefs.OPACITY_CLEANUP,
+    Prefs.OPACITY_IDLE, Prefs.OPACITY_RECORDING, Prefs.OPACITY_CLEANUP, Prefs.PERCH_TEXT_PERCENT,
 ).mapTo(mutableSetOf()) { it.key }
 
 /** When a refused button window is tried again (review §8.6). Pure, so the schedule is tested. */
