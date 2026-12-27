@@ -98,7 +98,7 @@ A lawyer, or JagerSprinkles, must decide these items before the form goes in.
 4. **Android backup.** The backup holds app names (App by app, hot bar memory), the vocabulary and the prompts. Android sends it to the user's Google account. Budgie cannot read the backup copy. This draft does not declare it. The safe choice: declare "Installed apps" and "Other user-generated content" as collected for backup, optional, App functionality.
 5. **API keys.** The key goes only to its own provider, to authenticate the user there. This draft does not declare it. The safe choice: "Personal info: Other info", collected, optional, App functionality.
 6. **Deletion request.** This draft answers No, because the developer holds no data. A Yes needs a mechanism, for example a contact email. The policy tells users how to delete data on the phone and at each provider.
-7. **GitHub issues as contact.** Play requires a privacy contact. A public issue list can expose private data. Use a contact email.
+7. **GitHub issues as contact.** Play requires a privacy contact. A public issue list can expose private data. Decision (JagerSprinkles, December 27, 2026): keep GitHub issues for now, and add a contact email later.
 
 ## Enter by hand in Play Console
 
@@ -110,7 +110,7 @@ Only the Play Console owner can do these steps. Path: **App content** > **Data s
 4. Data usage and handling: enter the four values under [Declared](#declared) for each type.
 5. Preview: compare the summary with PRIVACY.md, then select **Submit**.
 
-Also enter the privacy policy URL under **App content** > **Privacy policy**.
+Also enter the privacy policy URL under **App content** > **Privacy policy**: `https://aiviary.github.io/Budgie/PRIVACY.html`. The workflow `.github/workflows/pages.yml` publishes PRIVACY.md there after each change on `main`. Open the URL before you enter it.
 
 ## Keep this file current
 
