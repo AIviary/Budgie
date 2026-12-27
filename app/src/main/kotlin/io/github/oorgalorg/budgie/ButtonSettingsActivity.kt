@@ -74,6 +74,16 @@ internal class ButtonSettingsActivity : StatusScreen() {
             }
             onRefresh { language.isVisible = languageEverywhere() != null }
             addView(language)
+            val holdNames = listOf("Short", "Normal", "Long")
+            addView(choiceRow(
+                "Hold time", OverlaySizes.HOLD_CHOICES.zip(holdNames) { ms, name -> ms to "$name (${ms / 1000.0} s)" },
+                R.drawable.ic_sym_timer,
+                current = { OverlaySizes.holdMs(prefs()[Prefs.HOLD_MS]).toInt() },
+                onPick = { ms -> prefs().edit { put(Prefs.HOLD_MS, ms) } },
+            ))
+            addView(note(
+                "How long you hold the button before the hot bar opens. The ring around the button fills in this time."
+            ))
             val stepOptions = Perch.STEP_CHOICES.map { dp ->
                 Pair(dp, when (dp) {
                     32 -> "Short (32 dp)"
@@ -106,10 +116,27 @@ internal class ButtonSettingsActivity : StatusScreen() {
             }))
 
             addView(sectionHeader("Look of the button"))
+            val sizeOptions = OverlaySizes.BUTTON_CHOICES.zip(listOf("Normal", "Large", "Extra large")) { dp, name -> dp to "$name ($dp dp)" }
+            addView(choiceRow(
+                "Button size", sizeOptions, R.drawable.ic_sym_crop_free,
+                current = { OverlaySizes.buttonDp(prefs()[Prefs.BUTTON_SIZE_DP]) },
+                onPick = { dp -> prefs().edit { put(Prefs.BUTTON_SIZE_DP, dp) } },
+            ))
+            addView(note("The ring around the button grows with it."))
             for (state in PaintedState.entries) addView(lookRow(state))
             addView(note(
                 "The ring around the button and the glowing screen edge use these colors too, always solid. While Budgie " +
-                    "transcribes or offers a retry, the button is solid and keeps its own colors."
+                    "transcribes or offers a retry, the button is solid and keeps its own colors. A recording with " +
+                    "AI cleanup also shows a sparkle on the button."
+            ))
+            addView(switchRow(
+                "Outline", "A thin black or white ring around the button, so you see it on any background.",
+                Prefs.BUTTON_OUTLINE, R.drawable.ic_sym_brightness_high,
+            ))
+            addView(switchRow(
+                "Show the state in words",
+                "A label beside the button says Recording, Recording with cleanup, Working or Tap to retry.",
+                Prefs.BUTTON_STATE_WORDS, R.drawable.ic_sym_spellcheck,
             ))
             addView(switchRow(
                 "Animations", "The budgie moves and the hot bar unfolds. The ring that shows how long to hold always fills.",
@@ -126,11 +153,21 @@ internal class ButtonSettingsActivity : StatusScreen() {
             }
             addView(vibrate)
 
-            addView(switchRow(
-                "Glowing screen edge",
+            val glowOptions = listOf(0 to "Off") +
+                OverlaySizes.GLOW_CHOICES.zip(listOf("Thin", "Wide")) { dp, name -> dp to "$name ($dp dp)" }
+            addView(choiceRow(
+                "Glowing screen edge", glowOptions, R.drawable.ic_sym_crop_free,
+                current = { if (prefs()[Prefs.EDGE_GLOW]) OverlaySizes.glowDp(prefs()[Prefs.EDGE_GLOW_WIDTH_DP]) else 0 },
+                onPick = { dp ->
+                    prefs().edit {
+                        put(Prefs.EDGE_GLOW, dp != 0)
+                        if (dp != 0) put(Prefs.EDGE_GLOW_WIDTH_DP, dp)
+                    }
+                },
+            ))
+            addView(note(
                 "While recording, the screen edges glow in the button's color, so you see it even " +
-                    "when your thumb covers the button",
-                Prefs.EDGE_GLOW, R.drawable.ic_sym_crop_free,
+                    "when your thumb covers the button."
             ))
 
             addView(sectionHeader("If the button disappears"))

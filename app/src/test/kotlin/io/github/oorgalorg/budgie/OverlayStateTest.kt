@@ -159,4 +159,62 @@ internal class OverlayStateTest {
         assertEquals(white, glyphOn(SignalColors.RECORDING))
         assertEquals(white, glyphOn(SignalColors.CLEANUP))
     }
+
+    @Test
+    fun `the retry icon is black on orange, and red and purple keep white`() {
+        assertEquals(0xFF000000.toInt(), glyphOf(ButtonTone.RETRY, palette, null))
+        assertEquals(SignalColors.ON_SIGNAL, glyphOf(ButtonTone.RECORDING, palette, null))
+        assertEquals(SignalColors.ON_SIGNAL, glyphOf(ButtonTone.CLEANUP, palette, null))
+    }
+
+    // --- Sizes and times ---
+
+    @Test
+    fun `the defaults are today's sizes and an unknown value reads as the default`() {
+        assertEquals(44, OverlaySizes.buttonDp(Prefs.BUTTON_SIZE_DP.default))
+        assertEquals(1f, OverlaySizes.scale(Prefs.BUTTON_SIZE_DP.default))
+        assertEquals(14, OverlaySizes.glowDp(Prefs.EDGE_GLOW_WIDTH_DP.default))
+        assertEquals(800L, OverlaySizes.holdMs(Prefs.HOLD_MS.default))
+        for (stored in listOf(0, -1, 50, 1000)) {
+            assertEquals(44, OverlaySizes.buttonDp(stored))
+            assertEquals(14, OverlaySizes.glowDp(stored))
+            assertEquals(800L, OverlaySizes.holdMs(stored))
+        }
+    }
+
+    @Test
+    fun `every offered size and time is kept`() {
+        assertEquals(listOf(1f, 56 / 44f, 72 / 44f), listOf(44, 56, 72).map(OverlaySizes::scale))
+        assertEquals(listOf(14, 32), listOf(14, 32).map(OverlaySizes::glowDp))
+        assertEquals(listOf(600L, 800L, 1200L), listOf(600, 800, 1200).map(OverlaySizes::holdMs))
+    }
+
+    // --- The label beside the button ---
+
+    @Test
+    fun `the state in words names each busy state`() {
+        assertNull(stateWords(Dictation.Idle, cleanupThisDictation = true))
+        assertEquals("Recording", stateWords(Dictation.Recording(1), false))
+        assertEquals("Recording with cleanup", stateWords(Dictation.Recording(1), true))
+        assertEquals("Working", stateWords(Dictation.Transcribing(1), false))
+        assertEquals("Working", stateWords(Dictation.Inserting(1), true))
+        assertEquals("Tap to retry", stateWords(Dictation.Retry(RetryPayload.Text("t")), false))
+    }
+
+    @Test
+    fun `without the state in words the label shows only the picks, as before`() {
+        assertNull(buttonLabel(Dictation.Recording(1), true, null, showState = false))
+        assertEquals("Polished", buttonLabel(Dictation.Recording(1), true, "Polished", showState = false))
+        assertEquals("Polished", buttonLabel(Dictation.Inserting(1), true, "Polished", showState = false))
+        assertNull(buttonLabel(Dictation.Retry(RetryPayload.Text("t")), true, "Polished", showState = false))
+        assertNull(buttonLabel(Dictation.Idle, true, "Polished", showState = false))
+    }
+
+    @Test
+    fun `with the state in words the label says the state, then the picks`() {
+        assertEquals("Recording", buttonLabel(Dictation.Recording(1), false, null, showState = true))
+        assertEquals("Recording with cleanup · Polished", buttonLabel(Dictation.Recording(1), true, "Polished", showState = true))
+        assertEquals("Tap to retry", buttonLabel(Dictation.Retry(RetryPayload.Text("t")), true, "Polished", showState = true))
+        assertNull(buttonLabel(Dictation.Idle, false, null, showState = true))
+    }
 }

@@ -15,6 +15,7 @@ import android.os.SystemClock
 import android.text.TextUtils
 import android.util.Log
 import android.util.TypedValue
+import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -34,6 +35,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.AnyThread
 import androidx.annotation.MainThread
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.edit
 import androidx.core.view.isVisible
 import io.github.oorgalorg.budgie.Prefs.buttonPosition
@@ -93,6 +95,16 @@ internal class ButtonOverlay(
     private fun px(dp: Int): Int = (dp * pxPerDp).roundToInt()
     private fun px(dp: Float): Float = dp * pxPerDp
 
+    /** Read at each attach from [Prefs.BUTTON_SIZE_DP]; a change rebuilds the overlay. */
+    private var buttonDp = OverlaySizes.BUTTON_DP
+    private var sizeScale = 1f
+    /** The button window: the circle plus room for its shadow. */
+    private val windowDp: Int get() = buttonDp + SHADOW_ROOM_DP
+    /** [dp] grown with the button, in pixels. */
+    private fun scaled(dp: Int): Int = (dp * sizeScale * pxPerDp).roundToInt()
+    /** How long the press in progress must last to be a hold; read at the press. */
+    private var holdMs = OverlaySizes.HOLD_MS.toLong()
+
     /** [attach] was called and no [detach] since: only then may a rebuild attach. */
     private var attachWanted = false
 
@@ -122,6 +134,8 @@ internal class ButtonOverlay(
     /** The button's circle, made once and recolored only when its color changes. */
     private val buttonFill = GradientDrawable().also { it.shape = GradientDrawable.OVAL }
     private var fillColor: Int? = null
+    /** Null: no outline. */
+    private var outlineColor: Int? = null
     private var faceIcon = 0
     private var faceTint: Int? = null
     private var shown = false
@@ -241,7 +255,7 @@ internal class ButtonOverlay(
         placedScreen = screen
         val position = Prefs.of(service).buttonPosition(screen.landscape)
         rightEdge = position.rightEdge
-        moveButton(OverlayGeometry.buttonSpot(screen.safe, position, px(BUTTON_WINDOW_DP), px(EDGE_MARGIN_DP)))
+        moveButton(OverlayGeometry.buttonSpot(screen.safe, position, px(windowDp), px(EDGE_MARGIN_DP)))
     }
 
     /** Shows the host's state on the button, the badge, the ✕, the glow and the TalkBack actions. */
@@ -262,6 +276,12 @@ internal class ButtonOverlay(
             fillColor = fill
             buttonFill.setColor(fill)
         }
+        val outline = glyphOn(fill).takeIf { prefs[Prefs.BUTTON_OUTLINE] }
+        if (outline != outlineColor) {
+            outlineColor = outline
+            buttonFill.setStroke(if (outline == null) 0 else scaled(OUTLINE_DP), outline ?: 0)
+        }
+        view.mark.isVisible = look.cleanupMark
         val icon = when (look.icon) {
             ButtonIcon.BUDGIE -> R.drawable.ic_budgie
             ButtonIcon.NONE -> 0
@@ -310,7 +330,11 @@ internal class ButtonOverlay(
     }
 
     @AnyThread fun showFeedback(text: String, durationMs: Long = 2000L) {
-        handler.post { presentMessage(text, durationMs, speak = true) }
+        handler.post {
+            // Android's "Time to take action" setting may ask for longer; without it the time stays.
+            val readingMs = accessibility.getRecommendedTimeoutMillis(durationMs.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT)
+            presentMessage(text, readingMs.toLong(), speak = true)
+        }
     }
 
     /** The microphone level for the budgie and the glow. */
@@ -391,6 +415,8 @@ internal class ButtonOverlay(
             view.background = background
             view.setTextColor(colors.onBubble)
         }
+        ui.button.view.mark.background = circle(colors.bubble)
+        ui.button.view.mark.imageTintList = ColorStateList.valueOf(colors.onBubble)
         render()
     }
 
@@ -403,9 +429,12 @@ internal class ButtonOverlay(
      */
     private fun attachButton(counted: Boolean) {
         pxPerDp = service.resources.displayMetrics.density
+        val stored = Prefs.of(service)[Prefs.BUTTON_SIZE_DP]
+        buttonDp = OverlaySizes.buttonDp(stored)
+        sizeScale = OverlaySizes.scale(stored)
         gesture = ButtonGesture(px(SLOP_DP.toFloat()))
         val view = buildButton(service)
-        val size = px(BUTTON_WINDOW_DP)
+        val size = px(windowDp)
         // Hidden until the service decides, so "only while typing" doesn't flash it. Split touch:
         // a second finger elsewhere on the screen isn't held back by this window.
         val params = windowParams(
@@ -475,19 +504,29 @@ internal class ButtonOverlay(
 
     private fun buildButton(context: Context): OverlayButton {
         val face = ImageView(context).also {
-            val pad = px(BUTTON_PADDING_DP)
+            val normal = sizeScale == 1f
+            val pad = if (normal) px(BUTTON_PADDING_DP) else scaled(GLYPH_PADDING_DP)
             it.setPadding(pad, pad, pad, pad)
-            // The 24 dp glyphs keep their size instead of filling the padded 28 dp.
-            it.scaleType = ImageView.ScaleType.CENTER_INSIDE
+            // The 24 dp glyphs keep their size instead of filling the padded 28 dp; a larger button scales them.
+            it.scaleType = if (normal) ImageView.ScaleType.CENTER_INSIDE else ImageView.ScaleType.FIT_CENTER
             // Its shadow follows the circle it is drawn on.
             it.background = buttonFill
             it.elevation = px(3f)
             it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         val code = TextView(context).also {
-            it.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+            it.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f * sizeScale)
             it.setTypeface(it.typeface, Typeface.BOLD)
-            it.setPadding(px(4), 0, px(4), 0)
+            it.setPadding(scaled(4), 0, scaled(4), 0)
+            it.elevation = px(4f)
+            it.visibility = View.GONE
+            it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val mark = ImageView(context).also {
+            // The symbol's theme tint needs the app theme, which the service's context lacks.
+            it.setImageDrawable(AppCompatResources.getDrawable(ContextThemeWrapper(context, R.style.Theme_PhoneWhisper), R.drawable.ic_sym_auto_awesome))
+            val pad = scaled(MARK_PADDING_DP)
+            it.setPadding(pad, pad, pad, pad)
             it.elevation = px(4f)
             it.visibility = View.GONE
             it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -495,6 +534,7 @@ internal class ButtonOverlay(
         val frame = OverlayButton(context)
         frame.face = face
         frame.badge = code
+        frame.mark = mark
         frame.isClickable = true
         frame.setOnClickListener { host.onTap() }
         frame.setOnLongClickListener {
@@ -507,10 +547,13 @@ internal class ButtonOverlay(
         frame.isSoundEffectsEnabled = false
         frame.setOnTouchListener(touchListener)
         frame.accessibilityDelegate = buttonAccessibility
-        frame.addView(face, FrameLayout.LayoutParams(px(BUTTON_DP), px(BUTTON_DP), Gravity.CENTER))
+        frame.addView(face, FrameLayout.LayoutParams(px(buttonDp), px(buttonDp), Gravity.CENTER))
         val wrap = FrameLayout.LayoutParams.WRAP_CONTENT
         frame.addView(code, FrameLayout.LayoutParams(wrap, wrap, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        frame.addView(mark, FrameLayout.LayoutParams(scaled(MARK_DP), scaled(MARK_DP), Gravity.TOP or Gravity.END))
         fillColor = null
+        outlineColor = null
+        buttonFill.setStroke(0, 0)
         faceIcon = 0
         faceTint = null
         return frame
@@ -519,8 +562,11 @@ internal class ButtonOverlay(
     // The glow's gravity names screen edges, which don't swap in a right-to-left language.
     @SuppressLint("RtlHardcoded")
     private fun buildSatellites(context: Context, button: Win<OverlayButton>): Attached {
-        val ringSize = px(RING_DP)
-        val ring = HoldRingView(context).also { it.visibility = View.INVISIBLE }
+        val ringSize = scaled(RING_DP)
+        val ring = HoldRingView(context).also {
+            it.visibility = View.INVISIBLE
+            it.strokeScale = sizeScale
+        }
         // No limits: the ring reaches past the screen edge and must stay centred on the button.
         val ringParams = windowParams(ringSize, ringSize, UNTOUCHABLE or WindowParams.FLAG_LAYOUT_NO_LIMITS)
 
@@ -562,12 +608,11 @@ internal class ButtonOverlay(
         }
         val labelParams = windowParams(WindowParams.WRAP_CONTENT, WindowParams.WRAP_CONTENT, UNTOUCHABLE)
 
-        val depth = px(EdgeGlowView.THICKNESS_DP)
         val glows = EdgeGlowView.Edge.entries.map { edge ->
-            val along = edge == EdgeGlowView.Edge.TOP || edge == EdgeGlowView.Edge.BOTTOM
+            // The depth is set each time the glow shows (updateGlow).
             val params = windowParams(
-                width = if (along) WindowParams.MATCH_PARENT else depth,
-                height = if (along) depth else WindowParams.MATCH_PARENT,
+                width = WindowParams.MATCH_PARENT,
+                height = WindowParams.MATCH_PARENT,
                 // No limits, as the glow always had: the strips reach the very edge of the display.
                 flags = UNTOUCHABLE or WindowParams.FLAG_LAYOUT_NO_LIMITS,
             )
@@ -658,7 +703,7 @@ internal class ButtonOverlay(
 
     /** The centre of the button window at [spot]. */
     private fun buttonCentre(spot: Spot): Spot {
-        val half = px(BUTTON_WINDOW_DP) / 2
+        val half = px(windowDp) / 2
         return Spot(spot.x + half, spot.y + half)
     }
 
@@ -670,7 +715,7 @@ internal class ButtonOverlay(
 
     /** The ✕ beside the button at [button], on the inner side. */
     private fun crossSpot(button: Spot, params: WindowParams): Spot =
-        OverlayGeometry.discardSpot(button, px(BUTTON_WINDOW_DP), params.width, rightEdge)
+        OverlayGeometry.discardSpot(button, px(windowDp), params.width, rightEdge)
 
     private fun WindowParams.moveTo(spot: Spot) {
         x = spot.x
@@ -719,12 +764,12 @@ internal class ButtonOverlay(
     /** Made when a state first needs it, between the button and the badge. */
     private fun createBudgie(ui: Attached): BudgieView {
         val bird = BudgieView(service).also {
-            it.inset = px(BUTTON_PADDING_DP).toFloat()
+            it.inset = scaled(BUTTON_PADDING_DP).toFloat()
             it.elevation = px(4f)
             it.visibility = View.GONE
             it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        ui.button.view.addView(bird, 1, FrameLayout.LayoutParams(px(BUTTON_DP), px(BUTTON_DP), Gravity.CENTER))
+        ui.button.view.addView(bird, 1, FrameLayout.LayoutParams(px(buttonDp), px(buttonDp), Gravity.CENTER))
         ui.budgie = bird
         return bird
     }
@@ -753,13 +798,20 @@ internal class ButtonOverlay(
         }
     }
 
-    /** The style and language picked for this dictation, from the pick until the text is in. */
+    /**
+     * The style and language picked for this dictation, from the pick until the text is in, and with
+     * [Prefs.BUTTON_STATE_WORDS] the state in words ([buttonLabel]).
+     */
     private fun updateLabel(ui: Attached) {
+        val state = host.state
         // The open Perch, in the same place, says it itself.
-        val text = host.pickLabel?.takeIf { host.state.holdsNative && perch == null }
-        // The label's window is untouchable, so TalkBack can't reach it: the button reads it out.
-        if (text != null && text != labelText) announce(text)
-        labelText = text
+        val pick = host.pickLabel?.takeIf { state.holdsNative && perch == null }
+        // The label's window is untouchable, so TalkBack can't reach it: the button reads the picks out.
+        // The state needs no announcement: the button's description says it.
+        if (pick != null && pick != labelText) announce(pick)
+        labelText = pick
+        val words = Prefs.of(service)[Prefs.BUTTON_STATE_WORDS]
+        val text = if (perch == null) buttonLabel(state, host.cleanupThisDictation, host.pickLabel, words) else null
         val view = ui.label.view
         if (text == null || !shown) {
             view.animate().cancel()
@@ -767,6 +819,11 @@ internal class ButtonOverlay(
             return
         }
         if (view.text.toString() != text) view.text = text
+        // The state and the picks together may need a second line.
+        if (view.maxLines != (if (words) 2 else 1)) {
+            view.isSingleLine = !words
+            view.maxLines = if (words) 2 else 1
+        }
         // It repeats the hot bar's picks, so it has the hot bar's text size.
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, LABEL_TEXT_SP * Perch.textScale(Prefs.of(service)[Prefs.PERCH_TEXT_PERCENT]))
         placeLabel(ui)
@@ -783,9 +840,10 @@ internal class ButtonOverlay(
         view.maxWidth = ((placedScreen ?: return).safe.width * LABEL_MAX_WIDTH).toInt()
         val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         view.measure(any, any)
-        params.moveTo(
-            OverlayGeometry.besideSpot(buttonSpot(ui), px(BUTTON_WINDOW_DP), view.measuredWidth, view.measuredHeight, rightEdge),
-        )
+        val beside = OverlayGeometry.besideSpot(buttonSpot(ui), px(windowDp), view.measuredWidth, view.measuredHeight, rightEdge)
+        // In Retry the ✕ takes the place beside the button: the label goes past it.
+        val skip = if (ui.discard.view in attached) ui.discard.params.width else 0
+        params.moveTo(Spot(if (rightEdge) beside.x - skip else beside.x + skip, beside.y))
     }
 
     /** The four edge strips, attached only while recording with the glow on. */
@@ -796,8 +854,12 @@ internal class ButtonOverlay(
         for (glow in ui.glows) glow.view.setColor(color)
         if (want == glowing) return
         glowing = want
+        val depth = px(OverlaySizes.glowDp(prefs[Prefs.EDGE_GLOW_WIDTH_DP]))
         for (glow in ui.glows) {
             glow.view.setLevel(0f)
+            val along = glow.view.edge == EdgeGlowView.Edge.TOP || glow.view.edge == EdgeGlowView.Edge.BOTTOM
+            glow.params.width = if (along) WindowParams.MATCH_PARENT else depth
+            glow.params.height = if (along) depth else WindowParams.MATCH_PARENT
             if (want) attachWindow(glow) else detachWindow(glow.view)
         }
     }
@@ -910,7 +972,8 @@ internal class ButtonOverlay(
         val state = host.state
         gesture.down(x, y, state::class)
         idleHold = false
-        handler.postDelayed(holdFired, HOLD_MS)
+        holdMs = OverlaySizes.holdMs(Prefs.of(service)[Prefs.HOLD_MS])
+        handler.postDelayed(holdFired, holdMs)
         startRing(holdRingColor(state, host.cleanupMode)?.let(Prefs.of(service)::signalColor))
     }
 
@@ -922,7 +985,7 @@ internal class ButtonOverlay(
                     stopRing()
                 }
                 val safe = pressScreen?.safe ?: return
-                moveButton(OverlayGeometry.dragSpot(pressSpot, step.dx, step.dy, safe, px(BUTTON_WINDOW_DP)))
+                moveButton(OverlayGeometry.dragSpot(pressSpot, step.dx, step.dy, safe, px(windowDp)))
             }
             is GestureStep.Track -> trackPerch(step.dx, step.dy)
             else -> Unit
@@ -990,7 +1053,7 @@ internal class ButtonOverlay(
 
     private fun drop(dx: Float, dy: Float) {
         val screen = pressScreen ?: return
-        val window = px(BUTTON_WINDOW_DP)
+        val window = px(windowDp)
         val dropped = OverlayGeometry.dragSpot(pressSpot, dx, dy, screen.safe, window)
         val position = OverlayGeometry.droppedPosition(dropped, screen.safe, window)
         // Saved for the orientation of the press, then snapped to its edge.
@@ -1084,7 +1147,7 @@ internal class ButtonOverlay(
         attachWindow(ui.ring)
         // The animator's own easing, which the ring always had: slow at both ends.
         ringFill = ValueAnimator.ofFloat(0f, 1f).also {
-            it.duration = HOLD_MS - HOLD_RING_DELAY_MS
+            it.duration = holdMs - HOLD_RING_DELAY_MS
             it.addUpdateListener { animation -> view.progress = animation.animatedValue as Float }
             it.start()
         }
@@ -1158,7 +1221,7 @@ internal class ButtonOverlay(
         }
         val at = OverlayGeometry.feedbackSpot(
             buttonCentreY = buttonCentre(buttonSpot(ui)).y,
-            ringPx = px(RING_DP),
+            ringPx = scaled(RING_DP),
             gapPx = px(MESSAGE_GAP_DP),
             marginPx = margin,
             safe = safe,
@@ -1195,15 +1258,20 @@ internal class ButtonOverlay(
     private companion object {
         const val TAG = "Budgie"
 
-        /** The 44 dp button plus room for its shadow. */
-        const val BUTTON_WINDOW_DP = 56
-        const val BUTTON_DP = 44
+        /** Room for the button's shadow, added to its size to give its window. */
+        const val SHADOW_ROOM_DP = 12
+        /** At the default size; a larger button scales it, and the glyph fills a padding of [GLYPH_PADDING_DP]. */
         const val BUTTON_PADDING_DP = 8
+        const val GLYPH_PADDING_DP = 10
+        /** The sparkle of a cleanup recording, in the window's top end corner. */
+        const val MARK_DP = 16
+        const val MARK_PADDING_DP = 2
+        const val OUTLINE_DP = 2
         /** Between the button window (and the messages) and the safe area's edges. */
         const val EDGE_MARGIN_DP = 8
         /** A wobble below this, as |dx| + |dy|, doesn't move the button. */
         const val SLOP_DP = 10
-        /** The hold ring's window: the ring's diameter. */
+        /** The hold ring's window at the default button size: the ring's diameter. */
         const val RING_DP = 128
         /** Between the ring and a message. */
         const val MESSAGE_GAP_DP = 8
@@ -1214,8 +1282,6 @@ internal class ButtonOverlay(
         const val DISCARD_TOUCH_DP = 48
         const val DISCARD_CIRCLE_DP = 36
 
-        /** Longer than Android's long-press timeout (about 0.4 s), so the ring visibly fills first. */
-        const val HOLD_MS: Long = 800
         const val HOLD_RING_DELAY_MS: Long = 150
         const val RING_CONFIRM_MS: Long = 400
         const val RING_FADE_MS: Long = 150
@@ -1256,6 +1322,7 @@ private class OverlayButton(context: Context) : FrameLayout(context) {
     // Set by buildButton: a constructor taking them would trip Lint's ViewConstructor check.
     lateinit var face: ImageView
     lateinit var badge: TextView
+    lateinit var mark: ImageView
 
     // The touch listener calls it for a tap; TalkBack's double tap arrives here too.
     override fun performClick(): Boolean {

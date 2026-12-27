@@ -46,6 +46,8 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 **Button and hot bar** sets whether a picked style, tone or language is remembered for each app, for all apps, or only for one dictation. When a field is only for one dictation, a dictation still starts with that app's saved value. A pick then lasts for that dictation only. **As spoken** always counts for one dictation. A pick on the hot bar during a recording always lasts for that dictation only. Budgie does not save it.
 
+**Hold time** sets how long you hold the button before the hot bar opens: Short (0.6 s), Normal (0.8 s, the default) or Long (1.2 s). The ring around the button fills in this time. A long hold gives you more time to see the ring and its color. The same time applies to a hold that discards or stops waiting.
+
 **Slide distance** sets how far you slide to move to the next option: Short (32 dp), Medium (40 dp, the default) or Long (56 dp).
 
 **Text size** sets the size of the hot bar text: Default (100%), Large (115%), Larger (130%) or Largest (150%). The steps are the same as the Android font size steps.
@@ -57,12 +59,24 @@ On Android 17, a custom server on your home network needs the local-network perm
 
 ## Look of the button
 
+**Button size** sets the size of the button: Normal (44 dp, the default), Large (56 dp) or Extra large (72 dp). The hold ring, the glyph and the language badge grow with the button.
+
 **Button and hot bar** sets a color and an opacity for three states: **While waiting**, **While recording** and **While recording with AI cleanup**. Pick the hue and strength on the chart, then the brightness and the opacity. The opacity goes from 20% to 100%, so the button never vanishes. The budgie on it turns black on a light color.
 
 - The ring around the button and the glowing screen edge use your colors, always solid. The hot bar keeps its own colors.
 - While Budgie transcribes or offers a retry, the button is solid and keeps its own colors.
 - **Use default** goes back to the default: the theme's color while waiting, red for a recording, purple with AI cleanup.
+- A recording with AI cleanup also shows a sparkle on the button for the full recording. You do not need to tell red from purple.
+- On orange (retry), the retry icon is black. On red and purple, the budgie is white.
+- **Outline** (off by default) puts a thin black or white ring around the button. The ring contrasts with the button color, so the button shows on any background. The opacity applies to the outline too.
+- **Show the state in words** (off by default) adds a label beside the button: Recording, Recording with cleanup, Working or Tap to retry. Your hot bar picks follow the state on the same label. The label can use two lines.
 - **Animations** off: the budgie holds still on the button, on the hot bar and on the keyboard voice screen, and the hot bar opens without unfolding. The ring that shows how long to hold still fills.
+
+## Feedback
+
+**Glowing screen edge** is Off (the default), Thin (14 dp) or Wide (32 dp). While you record, the screen edges glow in the button color. A wide glow is easier to see from the side of your eye. A glow that was on before this setting came stays Thin.
+
+Messages above the button stay for 1 to 4 seconds. If you set a longer **Time to take action** in Android's accessibility settings, the messages stay for that time.
 
 ## App by app
 

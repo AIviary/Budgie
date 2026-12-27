@@ -80,6 +80,11 @@ Backup rules: **Yes** (backed up and restored), **Never** (never leaves the phon
 | `cancel_on_screen_off` | Boolean | `true` | Yes | |
 | `haptics` | Boolean | `true` | Yes | |
 | `edge_glow` | Boolean | `false` | Yes | |
+| `edge_glow_width_dp` | Int | `14` | Yes | glow depth while `edge_glow` is on: 14 or 32; any other value reads as 14 |
+| `button_size_dp` | Int | `44` | Yes | button diameter: 44, 56 or 72; any other value reads as 44; a change rebuilds the overlay |
+| `button_outline` | Boolean | `false` | Yes | black or white outline (`glyphOn` of the fill) |
+| `button_state_words` | Boolean | `false` | Yes | the label beside the button says the state (`buttonLabel`) |
+| `hold_ms` | Int | `800` | Yes | hold time: 600, 800 or 1200; any other value reads as 800 |
 | `button_color_idle`, `button_color_recording`, `button_color_cleanup` | Int | `0` | Yes | opaque ARGB; `0` = the default color |
 | `button_opacity_idle`, `button_opacity_recording`, `button_opacity_cleanup` | Int | `100` | Yes | percent; read as 20 to 100 |
 | `budgie_animations` | Boolean | `true` | Yes | |
@@ -250,6 +255,7 @@ Title "Button & insertion".
 - **Show the button** (icon `ic_sym_touch_app`): "Only while typing in a text field" (`keyboard`), "Always" (`always`). Note: "The button shows while a text field is focused, even if you close the keyboard. It never shows over password fields or on the lock screen. While recording, transcribing or offering a retry, it stays visible. If it never shows in an app, choose "Always"."
 - **Vibrate** (switch, `haptics`, icon `ic_sym_vibration`): "Click when recording starts and stops, double pulse for AI cleanup, long buzz when discarding. Battery Saver mutes it." While Battery Saver is on (`PowerManager.isPowerSaveMode`), the subtitle is instead: "Muted while Battery Saver is on: Android silences app vibrations to save battery. Turn Battery Saver off to feel the clicks again." **Kept**: Android mutes app vibrations, including Budgie's accessibility-usage ones, under Battery Saver; without the note the switch looks broken. **New (§7.7):** while the screen is resumed it listens for `ACTION_POWER_SAVE_MODE_CHANGED` and refreshes, so toggling Battery Saver from the shade updates the text.
 - **Glowing screen edge** (switch, `edge_glow`, icon `ic_sym_crop_free`): "While recording, the screen edges glow red (purple with AI cleanup), so you see it even when your thumb covers the button".
+  (after 2.2.0) A choice row replaces the switch on "Button and hot bar": Off, Thin (14 dp), Wide (32 dp). Off writes `edge_glow` false and keeps `edge_glow_width_dp`. Thin and Wide write `edge_glow` true and the width. `edge_glow` keeps its meaning (glow on or off), so a glow that was on reads as Thin.
 - **Keep the screen on while dictating** (switch, `keep_screen_on`, icon `ic_sym_brightness_high`): "The screen doesn't time out while you speak or the text is transcribed".
 - **Cancel when the screen turns off** (switch, `cancel_on_screen_off`, icon `ic_sym_lock`): "Discards the recording, so audio from a pocket isn't transcribed".
 - Header "Insertion", then the note, **reworded (§7.5, and PR 1's rules)**: "On Android 13 and later, Budgie types the text into the focused field the way a keyboard does. Where that isn't possible, it writes the text at the cursor, and pastes it from the clipboard only as a last resort. Copied text is marked sensitive, so Android hides it in the clipboard preview. If you switch to another app or field while Budgie transcribes, the text is only copied. Text dictated in a password field is never typed or copied."
@@ -479,7 +485,7 @@ Names are a proposal; the implementation agent may refine them, but the tests mu
 10. **Dialogs survive a rotation** with typed text: model picker, prompt editor, built-in view, vocabulary entry, Edit as text. The API key dialog closes instead.
 11. **TalkBack:** a switch row is one stop and reads its state; the cleanup prompt rows read "selected"/"not selected" and their info, edit and delete buttons by name; the model picker announces "Loading…" and then the result.
 12. **Tile:** opens the settings; after an update notice, the notice still opens the disclosure.
-13. **Retry icon:** make a transcription fail (airplane mode, online): the orange button shows the new refresh glyph in white.
+13. **Retry icon:** make a transcription fail (airplane mode, online): the orange button shows the new refresh glyph in black (after 2.2.0; white before).
 14. **Advanced:** on a phone with clusters, pick a small cluster: the cap note shows; pick Automatic: the saved count is back.
 
 ## Implementation notes

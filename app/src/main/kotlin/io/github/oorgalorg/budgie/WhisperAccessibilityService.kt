@@ -134,6 +134,8 @@ class WhisperAccessibilityService : AccessibilityService() {
             configureEvents()
             requestEvaluate()
         }
+        // Every overlay size follows the button's, read when the overlay is built.
+        if (key == Prefs.BUTTON_SIZE_DP.key) handler.post { if (!destroyed) overlay.rebuild() }
         if (key == null || key in BUTTON_LOOK_KEYS) handler.post { if (!destroyed) overlay.render() }
         else if (key in BUTTON_ACTION_KEYS) handler.post {
             if (!destroyed && (dictation is Dictation.Idle || dictation is Dictation.Recording)) overlay.render()

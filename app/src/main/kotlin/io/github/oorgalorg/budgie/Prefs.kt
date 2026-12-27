@@ -160,6 +160,15 @@ object Prefs {
     val CANCEL_ON_SCREEN_OFF = BooleanPref("cancel_on_screen_off", default = true)
     val HAPTICS = BooleanPref("haptics", default = true)
     val EDGE_GLOW = BooleanPref("edge_glow", default = false)
+    /** How deep the glow reaches while [EDGE_GLOW] is on, in dp ([OverlaySizes.GLOW_CHOICES]). */
+    val EDGE_GLOW_WIDTH_DP = IntPref("edge_glow_width_dp", fixed = OverlaySizes.GLOW_DP)
+    /** The button's diameter in dp ([OverlaySizes.BUTTON_CHOICES]). */
+    val BUTTON_SIZE_DP = IntPref("button_size_dp", fixed = OverlaySizes.BUTTON_DP)
+    val BUTTON_OUTLINE = BooleanPref("button_outline", default = false)
+    /** The label beside the button also says the state ([buttonLabel]). */
+    val BUTTON_STATE_WORDS = BooleanPref("button_state_words", default = false)
+    /** How long a press must last to count as a hold, in ms ([OverlaySizes.HOLD_CHOICES]). */
+    val HOLD_MS = IntPref("hold_ms", fixed = OverlaySizes.HOLD_MS)
     val KEEP_SCREEN_ON = BooleanPref("keep_screen_on", default = true)
     /** The button's colors as opaque ARGB; 0 (no opaque color) follows the theme or [SignalColors]. */
     val COLOR_IDLE = IntPref("button_color_idle", fixed = 0)
@@ -224,7 +233,8 @@ object Prefs {
             COMPACT_LENGTH, REMEMBER_STYLE, REMEMBER_TONE, REMEMBER_LANGUAGE, HOT_BAR_APPS, HOT_BAR_LANGUAGE,
             OVERLAY_MODE, KEEP_BUTTON_WITH_KEYBOARD,
             PROMPT_FILE_FOLDER, PROMPT_FILE_SYNC, PROMPT_FILE_SYNCED_HASH, APP_LIST, APP_LIST_MODE,
-            CANCEL_ON_SCREEN_OFF, HAPTICS, EDGE_GLOW, KEEP_SCREEN_ON,
+            CANCEL_ON_SCREEN_OFF, HAPTICS, EDGE_GLOW, EDGE_GLOW_WIDTH_DP, BUTTON_SIZE_DP, BUTTON_OUTLINE,
+            BUTTON_STATE_WORDS, HOLD_MS, KEEP_SCREEN_ON,
             COLOR_IDLE, COLOR_RECORDING, COLOR_CLEANUP, OPACITY_IDLE, OPACITY_RECORDING, OPACITY_CLEANUP, ANIMATIONS,
             PERCH_STEP_DP, PERCH_TEXT_PERCENT, TRIM_SILENCE, CLEAN_AUDIO, LIVE_TRANSCRIPTION,
             NUM_THREADS, INSTALL_THREAD_DEFAULT, CPU_CLUSTER, MAX_RECORDING_MINUTES, IDLE_RELEASE_MINUTES,
