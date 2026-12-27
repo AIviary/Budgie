@@ -74,9 +74,18 @@ android {
         }
     }
 
+    // foss: GitHub and F-Droid, with no Google Play library. play: Google Play. Both keep one
+    // applicationId, so a Play install and a GitHub install are the same app.
+    flavorDimensions += "store"
+    productFlavors {
+        create("foss") { dimension = "store" }
+        create("play") { dimension = "store" }
+    }
+
     // Release builds are signed with a fixed key from the environment (see .github/workflows/release.yml),
     // so new versions install over old ones. Local release builds without it fall back to the debug
-    // key; the release workflow refuses to build without it.
+    // key; the release workflow refuses to build without it. For the play bundle, the release
+    // workflow puts the Play upload key in the same variables (docs/play-release.md).
     // CI debug builds, and pull request install builds, use DEBUG_KEYSTORE_FILE when that file
     // exists. The release key never signs those builds. When the debug keystore is absent, the
     // plugin keeps the default per-machine debug key.
@@ -174,6 +183,8 @@ dependencies {
     implementation("androidx.coordinatorlayout:coordinatorlayout:1.4.0")
     implementation("com.google.android.material:material:1.14.0")
     implementation("org.apache.commons:commons-compress:1.28.0")
+    // Play's In-App Updates. checkFossDependencies keeps every Play library out of foss.
+    "playImplementation"("com.google.android.play:app-update-ktx:2.1.0")
     // The AAR is resolved only by onnxRuntimeAar. CMake links and copies libonnxruntime.so.
     // An implementation dependency would package the same .so a second time.
 
@@ -195,6 +206,25 @@ val extractOnnxRuntime = tasks.register<Sync>("extractOnnxRuntime") {
 }
 
 tasks.named("preBuild").configure { dependsOn(extractOnnxRuntime) }
+
+// F-Droid refuses Google Play libraries, so every foss build fails when one gets into foss.
+val checkFossDependencies = tasks.register("checkFossDependencies") {
+    group = "verification"
+    description = "Fail when a foss runtime classpath contains com.google.android.play."
+    val classpaths = listOf("fossDebugRuntimeClasspath", "fossReleaseRuntimeClasspath")
+        .map { configurations.named(it) }
+    doLast {
+        val found = classpaths.flatMap { cp ->
+            cp.get().incoming.resolutionResult.allComponents
+                .mapNotNull { it.moduleVersion }
+                .filter { it.group.startsWith("com.google.android.play") }
+                .map { "${cp.name}: $it" }
+        }
+        if (found.isNotEmpty()) throw GradleException("Google Play libraries in foss:\n" + found.joinToString("\n"))
+    }
+}
+tasks.matching { it.name.startsWith("preFoss") && it.name.endsWith("Build") }
+    .configureEach { dependsOn(checkFossDependencies) }
 tasks.matching { it.name.startsWith("configureCMake") || it.name.startsWith("buildCMake") }
     .configureEach { dependsOn(extractOnnxRuntime) }
 
