@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- **Keep in sync:** a new phone that joins a shared folder now takes the file's cleanup style, tone and selected prompt. Before, its own defaults went into the file and reset the other phones.
+
 ## 2.3.0 – 2026-12-27
 
 ### Added

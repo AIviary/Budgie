@@ -339,11 +339,12 @@ internal object PromptVocabularyFile {
         val phoneHash = hash(phone)
         if (file == null) {
             // An empty file from a new phone would only compete with the real one.
-            if (syncedHash == null && phone.vocabulary.isBlank() && phone.prompts.isEmpty() &&
-                phone.extraInstructions.isBlank() && phone.styleIsIdle()
-            ) return SyncStep.Wait
+            if (syncedHash == null && phone.isUntouched()) return SyncStep.Wait
             return SyncStep.WriteFile(listOfNotNull(syncedHash, phoneHash).distinct())
         }
+        // A new phone has nothing to add. Merged, its default style and selection would go into
+        // the file and from there to every other phone.
+        if (syncedHash == null && phone.isUntouched()) return SyncStep.LoadFile(file.lists)
         val fileHash = hash(file.lists)
         return when {
             phoneHash == fileHash -> SyncStep.InSync
@@ -353,9 +354,10 @@ internal object PromptVocabularyFile {
         }
     }
 
-    /** True when the style is absent or the pref defaults, so a new phone still waits for the file. */
-    private fun PromptVocabularyLists.styleIsIdle(): Boolean =
-        style == null || style == PromptVocabularyStyle.DEFAULT
+    /** A phone never synced, with no lists and the default style: it takes the file, or waits for one. */
+    private fun PromptVocabularyLists.isUntouched(): Boolean =
+        vocabulary.isBlank() && prompts.isEmpty() && extraInstructions.isBlank() &&
+            (style == null || style == PromptVocabularyStyle.DEFAULT)
 
     /** What the import dialog says about [lists]. */
     fun describe(lists: PromptVocabularyLists): String {
