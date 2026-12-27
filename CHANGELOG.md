@@ -4,6 +4,15 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Added
+- **The setup assistant asks whether you want AI cleanup**, with a before and after example. A yes walks you through the service and its key, when to clean up, the style (with the same live example as in the settings) and the tone. **Not now** and **Set up later** go straight on, and set cleanup to Never.
+- **Try it**: the last page of the setup assistant has a field for a first dictation, once Budgie is ready.
+- **Get a key** in the setup assistant opens the page of the service's website where you make an API key.
+
+### Changed
+- The setup assistant uses the names, icons and rows of the settings, in plainer words. Its last page has the status card and the next steps of the main screen, and opens the real settings pages. It recommends speech to text on the phone, the floating button, and cleanup set to Always.
+- If you use only keyboard voice typing, the last page of the setup assistant no longer explains cleanup with the floating button.
+
 ## 2.3.0 – 2026-12-27
 
 ### Added

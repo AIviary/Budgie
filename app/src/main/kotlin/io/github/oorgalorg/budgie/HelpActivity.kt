@@ -1,10 +1,7 @@
 package io.github.oorgalorg.budgie
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.os.Bundle
 import android.widget.TextView
-import androidx.core.net.toUri
 import com.google.android.material.R as MR
 
 /** "Help and about": the setup assistant again, updates, and the project page. */
@@ -34,14 +31,6 @@ internal class HelpActivity : SettingsScreen() {
                 "About", "Budgie ${installed.versionName} · started from Phone Whisper and evilknivel's fork",
                 icon = R.drawable.ic_sym_info,
             ) { openUrl(REPO_URL) }))
-        }
-    }
-
-    private fun openUrl(url: String) {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-        } catch (_: ActivityNotFoundException) {
-            toast("No browser installed")
         }
     }
 

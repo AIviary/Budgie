@@ -238,6 +238,24 @@ So one dismissal never opens app info, a permission blocked from before opens it
 
 `MicPermissionAsker` (Android-facing, not unit-tested) holds the memory and `rationaleBefore`, saves and restores them, makes the request, and runs `micResult`; both screens own one and forward `onRequestPermissionsResult` to it, then refresh.
 
+### The setup assistant, now: D1 (c)
+
+**This section replaces the steps, the cleanup page and the last page of D1 (b) below** (after 2.3.0). The entry rules, key drafts, `saveCloud`, window security and TalkBack rules below still hold.
+
+```
+Welcome → Microphone → Speech to text → Pick a speech model | Speech service → How will you dictate?
+  → Floating button and/or Keyboard voice typing → AI cleanup? ─ not now ──────────────────────→ All set
+                                                              └ yes → Cleanup service → When → Style → Tone ┘
+```
+
+- **Every page is numbered**; there are no optional pages any more. `setupSteps(useLocal, paths, cleanup)` takes the cleanup pages from `cleanupSteps(wanted, paths, takesTone)`. An answer on a page can change the "of m" in place.
+- **`CLEANUP`** asks yes or no. Before an answer it shows Yes only where cleanup is on already (`cleanupWanted`: a stored mode other than Never, or the default Hold with a service in place), so a restored install or a rerun doesn't lose its cleanup to a tap on Next. Not now stores Never. Yes stores nothing itself; the answer is saved state until a page behind it stores the mode.
+- **`CLEANUP_SERVICE`** needs a ready service to go on; Next then stores the picked provider (`cleanupProviderOnNext`). While none is ready, "Set up later" stores Never and goes to the last page. Viewing the page writes nothing.
+- **`CLEANUP_WHEN`** offers Always (recommended) and Hold. Always is checked unless Hold is in use (`proposedCleanupMode`); Next stores what is checked. It is left out with keyboard voice typing only, where both do the same; the service page then stores the mode.
+- **`CLEANUP_STYLE`** lists the presets, then the user's own styles and saved prompts, with the example bar of the style screen above the buttons. **`CLEANUP_TONE`** is left out for a style that takes no tone. Both write at once, as in the settings.
+- **`DONE`** is laid out like the main screen, from the same code in `StatusScreen`: the status card, the next steps, then rows that open the real settings screens. "Try it", a text field that nothing reads, shows only while the card says Ready.
+- `resumeSetupStep` ends at `CLEANUP` while no cleanup mode is stored (`SetupReading.cleanupAnswered`).
+
 ### The setup assistant (D1 (b))
 
 Each step is one page built with `setScreen` (title, the page, and a bottom bar with Back and Next). A page shows "Step n of m" under a progress bar that moves from the previous step's position (animated). The bar is hidden from accessibility, since the note says the same in words (TalkBack read it twice, 1.11). The optional pages show the note "Optional" and no bar.
