@@ -168,10 +168,15 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
     /** True when every term in [cleanedChunk] is the term or a heard spelling from [sentChunk]. */
     private fun keepsTerms(sentChunk: String, cleanedChunk: String): Boolean =
         entries.none { entry ->
-            containsSpelling(cleanedChunk, entry.term) &&
+            writesTerm(cleanedChunk, entry.term) &&
                 !containsSpelling(sentChunk, entry.term) &&
                 entry.heard.none { containsSpelling(sentChunk, it) }
         }
+
+    /** [term] in [chunk]. A short word in capitals ("AM") counts only as written: "am" is an everyday word. */
+    private fun writesTerm(chunk: String, term: String): Boolean =
+        if (shortCapitals(term)) Regex(NOT_AFTER_WORD + Regex.escape(term) + NOT_BEFORE_WORD).containsMatchIn(chunk)
+        else containsSpelling(chunk, term)
 
     /** Drop an invented term that cleanup inserted, and one leftover space. */
     private fun dropInserted(cleaned: String, end: Int, out: StringBuilder): Int {
@@ -375,9 +380,12 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
          * everyday word, so only its heard spellings are matched (deep review).
          */
         fun enforcesCase(term: String): Boolean {
-            if (term.length <= SHORT_CAPITALS && term.all(Char::isUpperCase)) return false
+            if (shortCapitals(term)) return false
             return term.drop(1).any(Char::isUpperCase) || term.any(Char::isDigit)
         }
+
+        private fun shortCapitals(term: String): Boolean =
+            term.length <= SHORT_CAPITALS && term.all(Char::isUpperCase)
 
         /** `Term`, or `Term = a, b`; a comment, a blank line or an empty term gives null. */
         private fun parseLine(line: String): VocabularyEntry? {
