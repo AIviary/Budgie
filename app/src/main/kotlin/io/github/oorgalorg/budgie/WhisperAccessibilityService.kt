@@ -61,11 +61,16 @@ class WhisperAccessibilityService : AccessibilityService() {
     private val dictation: Dictation get() = owner?.dictation ?: Dictation.Idle
     private val destroyed: Boolean get() = owner == null || owner?.destroyed == true
 
+    /** False while keyboard voice typing owns the dictation: the button neither shows nor changes it. */
+    private fun controlsDictation(): Boolean =
+        pathControlsDictation(owner?.dictationPath, DictationPath.FLOATING_BUTTON, dictation)
+
     private val haptics = Haptics(this) { prefs()[Prefs.HAPTICS] }
 
     /** The button and its satellite windows (docs/specs/05-button-and-arc.md). */
     private val overlay = ButtonOverlay(this, haptics, object : ButtonOverlay.Host {
-        override val state: Dictation get() = dictation
+        // The voice screen shows its own dictation; the button stays idle through it.
+        override val state: Dictation get() = if (controlsDictation()) dictation else Dictation.Idle
         override val cleanupThisDictation: Boolean get() = owner?.cleanupThisDictation == true
         override val translateTo: String? get() = owner?.translateTo
         override val cleanupMode: String get() = prefs().cleanupMode()
@@ -81,7 +86,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         override fun onTap() = this@WhisperAccessibilityService.onTap()
         override fun onHold() = this@WhisperAccessibilityService.onHold()
         override fun onPerchRelease(pick: PerchPick?) = this@WhisperAccessibilityService.onPerchRelease(pick)
-        override fun onDiscard() { owner?.discardFailed() }
+        override fun onDiscard() { if (controlsDictation()) owner?.discardFailed() }
         override fun onAccessibilityLongClick() = this@WhisperAccessibilityService.onAccessibilityLongClick()
         override fun onSpokenAction(pick: PerchPick): Boolean {
             val live = owner ?: return false
@@ -497,6 +502,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     @MainThread
     private fun onPerchRelease(pick: PerchPick?) {
         val live = owner ?: return
+        if (!controlsDictation()) return
         if (live.dictation is Dictation.Recording) {
             pick?.takeIf(::recordingHotBarApplies)?.let { live.applyPick(it, remember = false) }
             return

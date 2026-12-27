@@ -44,12 +44,13 @@ internal fun keyboardRetryListens(payload: RetryPayload): Boolean = payload is R
 /** Style and tone beside the voice-screen icon. Same names as the floating-button label. */
 internal fun keyboardPickLabel(pick: PerchPick?): String? = Perch.label(pick, languageCode = null)
 
-/** What the voice screen does to its own dictation when it is dismissed, hidden, or finished. */
+/** What a path does to its own dictation when it goes away: the voice screen dismissed, hidden or finished, the service ended. */
 internal enum class KeyboardDismissStop { NONE, ABORT, STOP_WAITING, DISCARD, STOP_INSERT }
 
 /**
- * The voice screen stops only a dictation it started. Hide, finish, Close, Back, and a
- * keyboard switch all use this rule.
+ * A path stops only a dictation it started. Hide, finish, Close, Back, a keyboard switch and the
+ * end of the accessibility service all use this rule. Each step ends in Idle; after
+ * [KeyboardDismissStop.STOP_WAITING] the kept recording or text is discarded too.
  */
 internal fun keyboardDismissStop(owns: Boolean, dictation: Dictation): KeyboardDismissStop {
     if (!owns) return KeyboardDismissStop.NONE
