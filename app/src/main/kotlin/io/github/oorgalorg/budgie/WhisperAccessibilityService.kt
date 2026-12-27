@@ -322,12 +322,13 @@ class WhisperAccessibilityService : AccessibilityService() {
         refreshActions()
         val allowed = appFilter.allows(if (onlyWhileTyping) typing.inputSnapshot().first ?: frontApp else frontApp)
         val locked = !busy && allowed && (!onlyWhileTyping || typingNow) && isLocked()
-        val bothPathsOn = VoiceInputMethodService.isEnabled(this)
         val keepWithKeyboard = prefs().let { it[Prefs.KEEP_BUTTON_WITH_KEYBOARD] }
         if (!keepWithKeyboard && imeDirty) {
             imeDirty = false
             typing.imeVisible = queryImeVisible()
         }
+        // Asked only where the answer can hide the button: it is a call to the input method manager.
+        val bothPathsOn = !keepWithKeyboard && typing.imeVisible && VoiceInputMethodService.isEnabled(this)
         val show = shouldShowButton(
             onlyWhileTyping = onlyWhileTyping, busy = busy, locked = locked, typing = typingNow, allowedInApp = allowed,
             bothPathsOn = bothPathsOn, keyboardOpen = typing.imeVisible, keepButtonWithKeyboard = keepWithKeyboard,
