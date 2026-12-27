@@ -19,8 +19,11 @@ class ButtonOverlayRulesTest {
     }
 
     @Test
-    fun `recording sings in purple with cleanup and in red without`() {
-        assertEquals(ButtonLook(ButtonTone.CLEANUP, ButtonIcon.NONE, BudgieView.Mode.SING), buttonLook(Dictation.Recording(1), true))
+    fun `recording sings in purple with the cleanup mark with cleanup, and in red without`() {
+        assertEquals(
+            ButtonLook(ButtonTone.CLEANUP, ButtonIcon.NONE, BudgieView.Mode.SING, cleanupMark = true),
+            buttonLook(Dictation.Recording(1), true),
+        )
         assertEquals(ButtonLook(ButtonTone.RECORDING, ButtonIcon.NONE, BudgieView.Mode.SING), buttonLook(Dictation.Recording(1), false))
     }
 
@@ -165,11 +168,12 @@ class ButtonOverlayRulesTest {
     }
 
     @Test
-    fun `keep screen on, the glow, the colors, the opacity and the hot bar text size re-render the button in any state`() {
+    fun `keep screen on, the glow, the colors, the opacity, the text size, the outline and the state words re-render the button in any state`() {
         assertEquals(
             setOf(
                 "keep_screen_on", "edge_glow", "button_color_idle", "button_color_recording", "button_color_cleanup",
                 "button_opacity_idle", "button_opacity_recording", "button_opacity_cleanup", "perch_text_percent",
+                "button_outline", "button_state_words",
             ),
             BUTTON_LOOK_KEYS,
         )

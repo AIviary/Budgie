@@ -72,6 +72,11 @@ class PrefsTest {
         Golden("cancel_on_screen_off", BOOLEAN, true, BACKED_UP),
         Golden("haptics", BOOLEAN, true, BACKED_UP),
         Golden("edge_glow", BOOLEAN, false, BACKED_UP),
+        Golden("edge_glow_width_dp", INT, 14, BACKED_UP),
+        Golden("button_size_dp", INT, 44, BACKED_UP),
+        Golden("button_outline", BOOLEAN, false, BACKED_UP),
+        Golden("button_state_words", BOOLEAN, false, BACKED_UP),
+        Golden("hold_ms", INT, 800, BACKED_UP),
         Golden("keep_screen_on", BOOLEAN, true, BACKED_UP),
         Golden("button_color_idle", INT, 0, BACKED_UP),
         Golden("button_color_recording", INT, 0, BACKED_UP),
@@ -171,6 +176,9 @@ class PrefsTest {
             Prefs.APP_LIST to "app_list", Prefs.APP_LIST_MODE to "app_list_mode",
             Prefs.CANCEL_ON_SCREEN_OFF to "cancel_on_screen_off", Prefs.HAPTICS to "haptics",
             Prefs.EDGE_GLOW to "edge_glow", Prefs.KEEP_SCREEN_ON to "keep_screen_on",
+            Prefs.EDGE_GLOW_WIDTH_DP to "edge_glow_width_dp", Prefs.BUTTON_SIZE_DP to "button_size_dp",
+            Prefs.BUTTON_OUTLINE to "button_outline", Prefs.BUTTON_STATE_WORDS to "button_state_words",
+            Prefs.HOLD_MS to "hold_ms",
             Prefs.COLOR_IDLE to "button_color_idle", Prefs.COLOR_RECORDING to "button_color_recording",
             Prefs.COLOR_CLEANUP to "button_color_cleanup", Prefs.OPACITY_IDLE to "button_opacity_idle",
             Prefs.OPACITY_RECORDING to "button_opacity_recording", Prefs.OPACITY_CLEANUP to "button_opacity_cleanup",
@@ -192,7 +200,7 @@ class PrefsTest {
             Prefs.INCLUDE_BETA_RELEASES to "include_beta_releases",
             Prefs.UPDATE_CHECK_AT to "update_check_at", Prefs.UPDATE_CHECK_CACHE to "update_check_cache",
         )
-        assertEquals(73, named.size)
+        assertEquals(78, named.size)
         for ((pref, key) in named) {
             assertEquals(key, pref.key)
             assertTrue(key, Prefs.declared.any { it === pref })

@@ -7,8 +7,16 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ### Added
 - **Text size** under **Button and hot bar** sets the size of the hot bar text: Default (100%), Large (115%), Larger (130%) or Largest (150%). The rows get taller with the text. Fewer rows then show at a time, and the hot bar scrolls to the others. The label beside the button uses the same size. Android's font size still applies on top, up to 125%.
 - The hot bar follows Android's **Bold text** setting (Android 12 and later).
+- **Button size** under **Button and hot bar**: Normal (44 dp), Large (56 dp) or Extra large (72 dp). The hold ring, the glyph and the language badge grow with the button.
+- **Outline** under **Button and hot bar** puts a thin black or white ring around the button. The button then shows on any background.
+- **Show the state in words** under **Button and hot bar**: the label beside the button says Recording, Recording with cleanup, Working or Tap to retry. The label can then use two lines.
+- **Hold time** under **Button and hot bar**: Short (0.6 s), Normal (0.8 s) or Long (1.2 s). The ring fills in this time.
+- **Glowing screen edge** now has a width: Off, Thin (14 dp) or Wide (32 dp). A glow that was on stays Thin.
+- A recording with AI cleanup shows a sparkle on the button for the full recording. Red and purple are no longer the only difference.
+- Messages above the button stay longer when you set a longer **Time to take action** in Android's accessibility settings.
 
 ### Fixed
+- The retry icon on the orange button is black. White on orange had too little contrast.
 - The recording hot bar keeps a space for its line "For this dictation only". On a short landscape screen, its last row no longer touches the screen edge.
 
 ## 2.2.0 – 2026-12-26

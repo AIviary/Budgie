@@ -68,9 +68,7 @@ class EdgeGlowView(context: Context, val edge: Edge) : View(context) {
         glowPaint.shader = LinearGradient(x0, y0, x1, y1, solid, solid and CLEAR_MASK, Shader.TileMode.CLAMP)
     }
 
-    companion object {
-        /** How deep each strip reaches into the screen. */
-        const val THICKNESS_DP: Int = 14
+    private companion object {
         private const val MIN_ALPHA = 140
         private const val OPAQUE = 0xFF000000.toInt()
         private const val CLEAR_MASK = 0x00FFFFFF

@@ -11,12 +11,20 @@ import android.view.View
  * the top, clockwise, over [progress] of a full turn; nothing at 0.
  */
 internal class HoldRingView(context: Context) : View(context) {
-    private val strokePx = STROKE_DP * resources.displayMetrics.density
+    private var strokePx = STROKE_DP * resources.displayMetrics.density
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).also {
         it.style = Paint.Style.STROKE
         it.strokeCap = Paint.Cap.ROUND
         it.strokeWidth = strokePx
     }
+
+    /** The stroke grows with the button by this factor; set before the window is added. */
+    var strokeScale: Float = 1f
+        set(value) {
+            field = value
+            strokePx = STROKE_DP * resources.displayMetrics.density * value
+            ringPaint.strokeWidth = strokePx
+        }
     /** The stroke's middle line, inset so the round caps stay inside the window. */
     private val track = RectF()
 

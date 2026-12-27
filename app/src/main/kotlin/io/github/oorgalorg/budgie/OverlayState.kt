@@ -14,8 +14,28 @@ object SignalColors {
     const val CLEANUP: Int = 0xFF8B5CF6.toInt()
     /** Retry, discard and stop. */
     const val RETRY: Int = 0xFFF59E0B.toInt()
-    /** Glyphs on the three colors above. */
+    /** White glyphs; [glyphOn] gives black where white has too little contrast (the orange). */
     const val ON_SIGNAL: Int = 0xFFFFFFFF.toInt()
+}
+
+/** The sizes and times the user can pick for the button (docs/specs/05-button-and-arc.md). */
+internal object OverlaySizes {
+    /** The button's diameter; the hold ring, the padding and the badge scale with it. */
+    const val BUTTON_DP: Int = 44
+    val BUTTON_CHOICES: List<Int> = listOf(44, 56, 72)
+    /** How deep the edge glow reaches. */
+    const val GLOW_DP: Int = 14
+    val GLOW_CHOICES: List<Int> = listOf(14, 32)
+    /** Longer than Android's long-press timeout (about 0.4 s), so the ring visibly fills first. */
+    const val HOLD_MS: Int = 800
+    val HOLD_CHOICES: List<Int> = listOf(600, 800, 1200)
+
+    /** [stored] if it is one of [BUTTON_CHOICES], else the default. */
+    fun buttonDp(stored: Int): Int = stored.takeIf { it in BUTTON_CHOICES } ?: BUTTON_DP
+    /** The factor for what scales with the button: 1 at the default size. */
+    fun scale(stored: Int): Float = buttonDp(stored) / BUTTON_DP.toFloat()
+    fun glowDp(stored: Int): Int = stored.takeIf { it in GLOW_CHOICES } ?: GLOW_DP
+    fun holdMs(stored: Int): Long = (stored.takeIf { it in HOLD_CHOICES } ?: HOLD_MS).toLong()
 }
 
 /** What TalkBack reads for the button, and the labels of its tap and hold actions (null: no such action). */
@@ -30,7 +50,7 @@ internal fun holdRingColor(state: Dictation, cleanupMode: String): Int? = when (
     is Dictation.Retry, is Dictation.Transcribing, is Dictation.Inserting -> SignalColors.RETRY
 }
 
-/** A hold of [ButtonOverlay.HOLD_MS] in this state opens the Hot bar. */
+/** A hold of [OverlaySizes.holdMs] in this state opens the Hot bar. */
 internal fun holdOpensHotBar(state: Dictation): Boolean =
     state is Dictation.Idle || state is Dictation.Recording
 
@@ -109,7 +129,7 @@ internal fun fillOf(tone: ButtonTone, palette: OverlayColors, custom: Int?): Int
 internal fun glyphOf(tone: ButtonTone, palette: OverlayColors, custom: Int?): Int = custom?.let(::glyphOn) ?: when (tone) {
     ButtonTone.THEME -> palette.onButton
     ButtonTone.BUSY -> palette.onBusy
-    ButtonTone.RECORDING, ButtonTone.CLEANUP, ButtonTone.RETRY -> SignalColors.ON_SIGNAL
+    ButtonTone.RECORDING, ButtonTone.CLEANUP, ButtonTone.RETRY -> glyphOn(fillOf(tone, palette, null))
 }
 
 /** White where it has a contrast of at least 3:1 on [fill] (WCAG's minimum for icons), else black. */
@@ -125,14 +145,20 @@ internal fun glyphOn(fill: Int): Int {
 /** The button's icon. */
 internal enum class ButtonIcon { BUDGIE, NONE, RETRY }
 
-/** How the button looks in one state: [budgie] null keeps the animated budgie hidden. */
-internal data class ButtonLook(val tone: ButtonTone, val icon: ButtonIcon, val budgie: BudgieView.Mode?)
+/**
+ * How the button looks in one state: [budgie] null keeps the animated budgie hidden. [cleanupMark]
+ * shows the sparkle, so a cleanup recording differs from a plain one by more than its color.
+ */
+internal data class ButtonLook(
+    val tone: ButtonTone, val icon: ButtonIcon, val budgie: BudgieView.Mode?, val cleanupMark: Boolean = false,
+)
 
 /** The appearance table of docs/specs/05-button-and-arc.md, "The button window". */
 internal fun buttonLook(state: Dictation, cleanupThisDictation: Boolean): ButtonLook = when (state) {
     Dictation.Idle -> ButtonLook(ButtonTone.THEME, ButtonIcon.BUDGIE, budgie = null)
     is Dictation.Recording -> ButtonLook(
         if (cleanupThisDictation) ButtonTone.CLEANUP else ButtonTone.RECORDING, ButtonIcon.NONE, BudgieView.Mode.SING,
+        cleanupMark = cleanupThisDictation,
     )
     // The wing flaps once the text is with the cleanup or translation model.
     is Dictation.Transcribing -> ButtonLook(
@@ -141,6 +167,24 @@ internal fun buttonLook(state: Dictation, cleanupThisDictation: Boolean): Button
     is Dictation.Inserting -> ButtonLook(ButtonTone.BUSY, ButtonIcon.NONE, BudgieView.Mode.BOB)
     is Dictation.Retry -> ButtonLook(ButtonTone.RETRY, ButtonIcon.RETRY, budgie = null)
 }
+
+/** The state in words for [Prefs.BUTTON_STATE_WORDS]; null in Idle. */
+internal fun stateWords(state: Dictation, cleanupThisDictation: Boolean): String? = when (state) {
+    Dictation.Idle -> null
+    is Dictation.Recording -> if (cleanupThisDictation) "Recording with cleanup" else "Recording"
+    is Dictation.Transcribing, is Dictation.Inserting -> "Working"
+    is Dictation.Retry -> "Tap to retry"
+}
+
+/**
+ * The label beside the button: the state in words when [showState], then the picks ([pickLabel])
+ * while native work runs. Null: no label.
+ */
+internal fun buttonLabel(state: Dictation, cleanupThisDictation: Boolean, pickLabel: String?, showState: Boolean): String? =
+    listOfNotNull(
+        stateWords(state, cleanupThisDictation)?.takeIf { showState },
+        pickLabel?.takeIf { state.holdsNative },
+    ).joinToString(" · ").ifEmpty { null }
 
 /**
  * The pref keys that [Perch.actions] depends on: [Translation.offered] (picked languages, spoken
@@ -164,6 +208,7 @@ internal val BUTTON_ACTION_KEYS: Set<String> =
 internal val BUTTON_LOOK_KEYS: Set<String> = setOf(
     Prefs.KEEP_SCREEN_ON, Prefs.EDGE_GLOW, Prefs.COLOR_IDLE, Prefs.COLOR_RECORDING, Prefs.COLOR_CLEANUP,
     Prefs.OPACITY_IDLE, Prefs.OPACITY_RECORDING, Prefs.OPACITY_CLEANUP, Prefs.PERCH_TEXT_PERCENT,
+    Prefs.BUTTON_OUTLINE, Prefs.BUTTON_STATE_WORDS,
 ).mapTo(mutableSetOf()) { it.key }
 
 /** When a refused button window is tried again (review §8.6). Pure, so the schedule is tested. */

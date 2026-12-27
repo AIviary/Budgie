@@ -90,17 +90,30 @@ The PR is done when the script reports zero for items 1–6.
   | Recording | purple if this dictation is cleaned up, else red | none | white | `SING` |
   | Transcribing (not polishing), Inserting | theme `busy` | none | theme `onBusy` | `BOB` |
   | Transcribing, polishing | theme `busy` | none | theme `onBusy` | `FLAP` |
-  | Retry | orange | `ic_retry` | white | hidden |
+  | Retry | orange | `ic_retry` | black (`glyphOn`) | hidden |
 
   - The budgie is `reset()` when it becomes visible or its mode changes.
   - The badge shows `translateTo` in capitals while a translation is set and the state isn't Idle. It has the bubble colors.
   - The background is one `GradientDrawable` oval made once. Its color is set only when it changes.
 - (after 2.2.0-beta.1) The user can pick a color and an opacity for Idle, Recording and Recording with cleanup (`PaintedState`, `signalColor`); the values below are the defaults. The ring and the glow take the color, never the opacity. Busy and Retry can't be changed.
-- **Signal colors** are fixed, because they carry meaning: red `0xFFE5484D` (recording), purple `0xFF8B5CF6` (recording with AI cleanup), orange `0xFFF59E0B` (retry, discard, stop), white `0xFFFFFFFF` on them. They are named constants in one place (`SignalColors` in `OverlayState.kt`), used by the button, the ring, the glow and the arc. Everything else comes from `OverlayColors` (wallpaper or Budgie colors), read when the service connects and again on every configuration change.
+- **Signal colors** are fixed, because they carry meaning: red `0xFFE5484D` (recording), purple `0xFF8B5CF6` (recording with AI cleanup), orange `0xFFF59E0B` (retry, discard, stop). (after 2.2.0) The glyph on them is `glyphOn(fill)`: white on red and purple, black on orange (white on orange is about 2.1:1, below WCAG's 3:1 for icons). They are named constants in one place (`SignalColors` in `OverlayState.kt`), used by the button, the ring, the glow and the arc. Everything else comes from `OverlayColors` (wallpaper or Budgie colors), read when the service connects and again on every configuration change.
 - **Shown or hidden** (`setShown`): hidden means `View.GONE` plus `FLAG_NOT_TOUCHABLE` on the window, never removed. A hidden window would otherwise swallow taps meant for the app below, and it keeps its place. One `updateViewLayout` only when the visibility changes.
 - **Keep the screen on.** While the state holds native work (Recording, Transcribing, Inserting) and `keep_screen_on` is on, the button window carries `FLAG_KEEP_SCREEN_ON`. It is set or cleared only when it changes. The button always shows in those states, so the flag takes effect.
 - (review round 1) **Pref changes re-render the button.** `keep_screen_on` and `edge_glow` (`BUTTON_LOOK_KEYS`) take effect at once in any state, also mid-dictation. The keys behind D2's actions (`BUTTON_ACTION_KEYS`, below) re-render it while Idle.
 - (review round 1) **Its own feedback only.** The button view has haptic feedback and sound effects off: the vibrations below are its feedback, so TalkBack's long click doesn't buzz twice, and a tap that starts a recording plays no click sound for the microphone to pick up.
+
+### Low-vision options (after 2.2.0)
+
+The defaults keep the look and behaviour of 2.2.0, except the retry glyph, the cleanup mark and the message time, which have no setting.
+
+- **Retry glyph:** see "Signal colors" above.
+- **Cleanup mark:** `ButtonLook.cleanupMark` is true for a recording with cleanup. The button window then shows `ic_sym_auto_awesome` in its top end corner: 16 dp, 2 dp padding, a bubble-colored circle, tinted `onBubble`, elevation 4 dp. It stays for the full recording. The drawable is loaded through the app theme, because the service's context has none.
+- **Message time:** `showFeedback` passes each time through `AccessibilityManager.getRecommendedTimeoutMillis(ms, FLAG_CONTENT_TEXT)`. Without a user setting, the time stays. A message shown again after a rebuild keeps its remaining time.
+- **Button size** (`button_size_dp`, `OverlaySizes`): 44, 56 or 72 dp, read at each attach. The window is the size plus 12 dp for the shadow. The factor `size / 44` scales the hold ring (128 dp), its stroke (6 dp), the budgie's inset (8 dp), the badge's text (9 sp) and padding, the mark and the outline. At 44 dp the face keeps its 8 dp padding and `CENTER_INSIDE`. A larger face uses a padding of 10 dp times the factor and `FIT_CENTER`, so the glyph grows. A change rebuilds the overlay (`rebuild`), as a display-size change does.
+- **Outline** (`button_outline`): a stroke of 2 dp times the factor on the button's oval, in `glyphOn(fill)`. The view's opacity applies to it.
+- **State in words** (`button_state_words`, `stateWords`, `buttonLabel`): the label beside the button says "Recording", "Recording with cleanup", "Working" (Transcribing, Inserting) or "Tap to retry", then " · " and the picks while native work runs. It then has at most two lines, else one. In Retry it sits past the ✕. Only the picks are announced; the button's description says the state.
+- **Glow width** (`edge_glow_width_dp`): 14 or 32 dp, set on the four glow windows each time the glow shows.
+- **Hold time** (`hold_ms`): 600, 800 or 1200 ms, read at each press. The hold fires after it, and the ring fills over the hold time less the 150 ms delay. It applies to every hold (Idle, Recording, Retry, Transcribing, Inserting).
 
 ### Screen coordinates and the safe area
 
