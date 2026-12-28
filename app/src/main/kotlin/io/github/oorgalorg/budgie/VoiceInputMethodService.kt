@@ -70,7 +70,8 @@ class VoiceInputMethodService : InputMethodService() {
                 owner?.dictation?.let(::keyboardReturnsAfter) == true
             main.post {
                 // A stop from a hide or Close has cleared startedDictation by now: no return then.
-                if (ended && startedDictation) {
+                // A retry passes through Idle and is recording again by now: no return either.
+                if (ended && startedDictation && owner?.dictation is Dictation.Idle) {
                     startedDictation = false
                     closeSession()
                     return@post
@@ -195,13 +196,13 @@ class VoiceInputMethodService : InputMethodService() {
         if (!restarting) {
             startedInPassword = info != null && InputTypes.isPassword(info.inputType)
         } else if (info != null && InputTypes.isPassword(info.inputType)) {
-            startedInPassword = true
+            enterPassword()
         }
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         sessionClosed = false
-        if (info != null && InputTypes.isPassword(info.inputType)) startedInPassword = true
+        if (info != null && InputTypes.isPassword(info.inputType)) enterPassword()
         super.onStartInputView(info, restarting)
         DictationRuntime.showKeyboardVoiceHost(host)
         if (startedInPassword) {
@@ -265,6 +266,12 @@ class VoiceInputMethodService : InputMethodService() {
         copyFailed(text)
         Log.i(TAG, "Keyboard insert: ${InsertResult.FAILED}")
         return InsertResult.FAILED
+    }
+
+    /** The field became a password field: its text would be dropped, so a recording stops unsent. */
+    private fun enterPassword() {
+        if (!startedInPassword) stopIfBusy()
+        startedInPassword = true
     }
 
     private fun tryStart() {
@@ -346,7 +353,7 @@ class VoiceInputMethodService : InputMethodService() {
         recordButton?.text = if (recording) getString(R.string.voice_screen_stop) else getString(R.string.voice_screen_record)
         recordButton?.isEnabled = !busy && !otherBusy && !retry && !startedInPassword
         recordButton?.isVisible = !retry
-        retryButton?.isVisible = retry
+        retryButton?.isVisible = retry && !startedInPassword
         val label = if (mine && dictation !is Dictation.Idle) voicePickLabel() else null
         pickLabelView?.text = label
         pickLabelView?.isVisible = label != null
