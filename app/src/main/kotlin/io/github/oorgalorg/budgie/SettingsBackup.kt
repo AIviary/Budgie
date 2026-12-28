@@ -138,7 +138,7 @@ object SettingsBackup {
         return Restore(put, remove)
     }
 
-    /** Applies a restored payload to the live settings. Commits: Android ends the process after a restore. */
+    /** Applies a restored payload to the live settings, then upgrades them. Commits: Android may end the process after a restore. */
     fun applyRestore(prefs: SharedPreferences, bytes: ByteArray, model: String, cores: Int) {
         val backup = decode(bytes) ?: return
         val changes = restore(backup, model, cores)
@@ -155,6 +155,8 @@ object SettingsBackup {
                 }
             }
         }
+        // The upgrades ran at process start, before this: a backup of an older version needs them now.
+        Prefs.upgrade(prefs)
     }
 
     fun deviceModel(): String = Build.MODEL.orEmpty()
