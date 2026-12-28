@@ -361,7 +361,7 @@ Recommendation: **(a)**. One declaration per pref is the point of the redesign; 
   ```
   (Lines joined with `\n`, one blank line between the parts, no trailing newline.)
 
-  Issue 149 (Play build) removed the last two sentences of the approved text: "Your recording goes only where you chose: nowhere in offline mode, to your chosen provider in online mode. AI cleanup and translation send the text, not the recording, to your chosen provider." Play wants the disclosure about the accessibility use only. The setup assistant's offline/online page now says where the recording and the text go, and the Cleanup screen says that cleanup and translation send text only.
+  Issue 149 (Play build) removed the last two sentences of the approved text: "Your recording goes only where you chose: nowhere in offline mode, to your chosen provider in online mode. AI cleanup and translation send the text, not the recording, to your chosen provider." Play wants the disclosure about the accessibility use only. The setup assistant's offline/online page now says where the recording and the text go, and a note under "Done by" on the Cleanup screen says that the text of a cleaned-up or translated dictation goes to that service, and the recording does not.
 - **(b) Same meaning as today, new words only.** No new facts. Smaller visible change, but the disclosure keeps omitting what cleanup sends.
 
 ## Lessons kept (decisions made since the fork, with their reasons)
