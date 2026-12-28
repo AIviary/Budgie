@@ -51,6 +51,20 @@ internal fun holdRingColor(state: Dictation, cleanupMode: String): Int? = when (
 }
 
 /**
+ * The pick TalkBack named by [action]. The id maps to the pick last put on the node ([advertised]).
+ * Null when that id was not advertised, or when the pick is no longer in [current].
+ */
+internal fun spokenActionPick(
+    action: Int,
+    ids: IntArray,
+    advertised: List<PerchPick>,
+    current: List<PerchPick>,
+): PerchPick? {
+    val pick = advertised.getOrNull(ids.indexOf(action)) ?: return null
+    return pick.takeIf { it in current }
+}
+
+/**
  * After a recording Hot bar hold: a cancel or a lift with no slide changes nothing.
  * A real pick applies to this dictation only.
  */
