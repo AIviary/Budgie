@@ -1,12 +1,15 @@
 package io.github.oorgalorg.budgie
 
-// The setup assistant's pure rules (docs/specs/07-main-screen-and-setup.md, D1 (b)): its steps and
-// navigation, when it starts and where, the key drafts, the cleanup page and the last page's texts.
+// The setup assistant's pure rules (docs/specs/07-main-screen-and-setup.md, D1 (c)): its steps and
+// navigation, when it starts and where, the key drafts, the cleanup pages and the last page's texts.
 // No Android types at runtime (constants only); SetupFlowTest pins them.
 
-/** The numbered steps first, then the two optional pages reached from [DONE]. */
+/** In order; [setupSteps] leaves out those that a choice makes pointless. */
 internal enum class SetupStep {
-    WELCOME, MICROPHONE, MODE, LOCAL_MODEL, CLOUD, PATHS, ACCESSIBILITY, KEYBOARD, DONE, CLEANUP, BACKGROUND,
+    WELCOME, MICROPHONE, MODE, LOCAL_MODEL, CLOUD, PATHS, ACCESSIBILITY, KEYBOARD,
+    /** The yes or no question; the four after it are the walkthrough behind a yes. */
+    CLEANUP, CLEANUP_SERVICE, CLEANUP_WHEN, CLEANUP_STYLE, CLEANUP_TONE,
+    DONE,
 }
 
 /**
@@ -29,8 +32,23 @@ internal fun parseInputPaths(stored: String?): InputPaths =
 internal fun parseSetupStep(name: String?): SetupStep =
     SetupStep.entries.firstOrNull { it.name == name } ?: SetupStep.WELCOME
 
-/** The numbered sequence: the model step in local mode, the cloud step in cloud mode, then the picked paths. */
-internal fun setupSteps(useLocal: Boolean, paths: InputPaths = InputPaths.FLOATING): List<SetupStep> = buildList {
+/** The pages after the cleanup question: none without a yes ([wanted]). */
+internal fun cleanupSteps(wanted: Boolean, paths: InputPaths, takesTone: Boolean): List<SetupStep> = buildList {
+    if (!wanted) return@buildList
+    add(SetupStep.CLEANUP_SERVICE)
+    // Keyboard voice typing cleans up in Hold as in Always: nothing to pick ([keyboardCleansUp]).
+    if (paths.needsFloating) add(SetupStep.CLEANUP_WHEN)
+    add(SetupStep.CLEANUP_STYLE)
+    if (takesTone) add(SetupStep.CLEANUP_TONE)
+}
+
+/**
+ * The sequence: the model step in local mode, the cloud step in cloud mode, the picked paths, then
+ * the cleanup question and its pages ([cleanup], from [cleanupSteps]).
+ */
+internal fun setupSteps(
+    useLocal: Boolean, paths: InputPaths = InputPaths.FLOATING, cleanup: List<SetupStep> = emptyList(),
+): List<SetupStep> = buildList {
     add(SetupStep.WELCOME)
     add(SetupStep.MICROPHONE)
     add(SetupStep.MODE)
@@ -38,19 +56,18 @@ internal fun setupSteps(useLocal: Boolean, paths: InputPaths = InputPaths.FLOATI
     add(SetupStep.PATHS)
     if (paths.needsFloating) add(SetupStep.ACCESSIBILITY)
     if (paths.needsKeyboard) add(SetupStep.KEYBOARD)
+    add(SetupStep.CLEANUP)
+    addAll(cleanup)
     add(SetupStep.DONE)
 }
-
-/** [SetupStep.CLEANUP] and [SetupStep.BACKGROUND]. */
-internal fun isOptionalStep(step: SetupStep): Boolean = step == SetupStep.CLEANUP || step == SetupStep.BACKGROUND
 
 /**
  * The model and cloud steps follow the mode. A path step that the pick skipped moves to the
  * matching remaining path step, or to [SetupStep.PATHS] when neither path step is in the sequence.
- * Every other step is itself.
+ * A cleanup page that isn't in the sequence moves to the question. Every other step is itself.
  */
 internal fun resolveSetupStep(
-    step: SetupStep, useLocal: Boolean, paths: InputPaths = InputPaths.FLOATING,
+    step: SetupStep, useLocal: Boolean, paths: InputPaths = InputPaths.FLOATING, cleanup: List<SetupStep> = emptyList(),
 ): SetupStep = when (step) {
     SetupStep.LOCAL_MODEL, SetupStep.CLOUD -> if (useLocal) SetupStep.LOCAL_MODEL else SetupStep.CLOUD
     SetupStep.ACCESSIBILITY -> when {
@@ -63,35 +80,32 @@ internal fun resolveSetupStep(
         paths.needsFloating -> SetupStep.ACCESSIBILITY
         else -> SetupStep.PATHS
     }
+    SetupStep.CLEANUP_SERVICE, SetupStep.CLEANUP_WHEN, SetupStep.CLEANUP_STYLE, SetupStep.CLEANUP_TONE ->
+        if (step in cleanup) step else SetupStep.CLEANUP
     else -> step
 }
 
-/** Where [step] sits in the numbered sequence; -1 for an optional page. */
-private fun sequenceIndex(step: SetupStep, useLocal: Boolean, paths: InputPaths): Int =
-    setupSteps(useLocal, paths).indexOf(resolveSetupStep(step, useLocal, paths))
+/** Where [step] sits in the sequence. */
+private fun sequenceIndex(step: SetupStep, useLocal: Boolean, paths: InputPaths, cleanup: List<SetupStep>): Int =
+    setupSteps(useLocal, paths, cleanup).indexOf(resolveSetupStep(step, useLocal, paths, cleanup))
 
-/** Null after the last step; an optional page leads to [SetupStep.DONE]. */
+/** Null after the last step. */
 internal fun nextSetupStep(
-    step: SetupStep, useLocal: Boolean, paths: InputPaths = InputPaths.FLOATING,
-): SetupStep? =
-    if (isOptionalStep(step)) SetupStep.DONE
-    else setupSteps(useLocal, paths).getOrNull(sequenceIndex(step, useLocal, paths) + 1)
+    step: SetupStep, useLocal: Boolean, paths: InputPaths = InputPaths.FLOATING, cleanup: List<SetupStep> = emptyList(),
+): SetupStep? = setupSteps(useLocal, paths, cleanup).getOrNull(sequenceIndex(step, useLocal, paths, cleanup) + 1)
 
-/** Null before the first step; an optional page leads to [SetupStep.DONE]. */
+/** Null before the first step. */
 internal fun previousSetupStep(
-    step: SetupStep, useLocal: Boolean, paths: InputPaths = InputPaths.FLOATING,
-): SetupStep? =
-    if (isOptionalStep(step)) SetupStep.DONE
-    else setupSteps(useLocal, paths).getOrNull(sequenceIndex(step, useLocal, paths) - 1)
+    step: SetupStep, useLocal: Boolean, paths: InputPaths = InputPaths.FLOATING, cleanup: List<SetupStep> = emptyList(),
+): SetupStep? = setupSteps(useLocal, paths, cleanup).getOrNull(sequenceIndex(step, useLocal, paths, cleanup) - 1)
 
-/** 1-based; null for an optional page. */
+/** 1-based. */
 internal fun setupStepNumber(
-    step: SetupStep, useLocal: Boolean, paths: InputPaths = InputPaths.FLOATING,
-): Int? =
-    if (isOptionalStep(step)) null else sequenceIndex(step, useLocal, paths) + 1
+    step: SetupStep, useLocal: Boolean, paths: InputPaths = InputPaths.FLOATING, cleanup: List<SetupStep> = emptyList(),
+): Int = sequenceIndex(step, useLocal, paths, cleanup) + 1
 
-/** The pages with key fields: [SetupStep.CLOUD] and [SetupStep.CLEANUP]. */
-internal fun securesWindow(step: SetupStep): Boolean = step == SetupStep.CLOUD || step == SetupStep.CLEANUP
+/** The pages with key fields: [SetupStep.CLOUD] and [SetupStep.CLEANUP_SERVICE]. */
+internal fun securesWindow(step: SetupStep): Boolean = step == SetupStep.CLOUD || step == SetupStep.CLEANUP_SERVICE
 
 /**
  * One read of the setup state, made by the screen: the entry rules, the resume step, the status
@@ -112,6 +126,8 @@ internal data class SetupReading(
     val keyboardVoiceTypingOn: Boolean = false,
     val paths: InputPaths = InputPaths.FLOATING,
     val pathsPicked: Boolean = true,
+    /** A cleanup mode is stored: the assistant's question was answered, or the settings were used. */
+    val cleanupAnswered: Boolean = true,
 ) {
     val cleanupAlways: Boolean get() = cleanupMode == Prefs.CLEANUP_ALWAYS
 }
@@ -139,6 +155,7 @@ internal fun resumeSetupStep(now: SetupReading): SetupStep = when {
     !now.pathsPicked -> SetupStep.PATHS
     now.paths.needsFloating && now.shown != ServiceShown.ON -> SetupStep.ACCESSIBILITY
     now.paths.needsKeyboard && !now.keyboardVoiceTypingOn -> SetupStep.KEYBOARD
+    !now.cleanupAnswered -> SetupStep.CLEANUP
     else -> SetupStep.DONE
 }
 
@@ -180,7 +197,8 @@ internal fun entryActions(kind: EntryKind, setupDone: Boolean, now: SetupReading
     val notice = disclosureAsked && kind != EntryKind.FROM_HISTORY
     val actions = mutableListOf<EntryAction>()
     if (!setupDone) {
-        if (!isConfigured(now)) {
+        // A tile tap ends the assistant: a configured first run still resumes at the cleanup question.
+        if (!isConfigured(now) || (kind == EntryKind.NEW_INTENT && !now.cleanupAnswered)) {
             val start = when {
                 notice && now.paths.needsFloating -> SetupStep.ACCESSIBILITY
                 notice -> resumeSetupStep(now)
@@ -241,7 +259,18 @@ internal class KeyDrafts {
     }
 }
 
-/** The cleanup provider the page shows as checked; it writes nothing (Done writes it, see [writesProposal]). */
+/**
+ * Whether the cleanup question shows Yes before an answer: cleanup is on, by a stored mode or by
+ * the default with a service in place. A restored install has the mode but no key: still a yes.
+ */
+internal fun cleanupWanted(mode: String, modeStored: Boolean, configured: Boolean): Boolean =
+    mode != Prefs.CLEANUP_NEVER && (modeStored || configured)
+
+/** The mode the "when" page shows as checked: the one in use ([inUse]), else the recommended Always. */
+internal fun proposedCleanupMode(mode: String, inUse: Boolean): String =
+    if (!inUse || mode == Prefs.CLEANUP_NEVER) Prefs.CLEANUP_ALWAYS else knownCleanupMode(mode)
+
+/** The cleanup provider the page shows as checked; it writes nothing (Next does, see [cleanupProviderOnNext]). */
 internal fun proposedCleanupProvider(
     stored: CloudProvider?, prefSet: Boolean, useLocal: Boolean, transcription: CloudProvider?,
 ): CloudProvider? = when {
@@ -251,16 +280,20 @@ internal fun proposedCleanupProvider(
     else -> CloudTask.POST_PROCESSING.defaultProvider
 }
 
-/** Done writes the proposal: the pref unset, the mode not Never, and the proposal not the default. */
-internal fun writesProposal(prefSet: Boolean, mode: String, proposal: CloudProvider?): Boolean =
-    !prefSet && mode != Prefs.CLEANUP_NEVER && proposal != null && proposal != CloudTask.POST_PROCESSING.defaultProvider
-
 /**
- * The provider Done on the cleanup page writes, or null for none: the one picked on the page, else
- * the proposal when [writesProposal] says so. Never with mode Never, which shows no provider.
+ * The provider Next on the service page writes, or null for none: the one picked on the page, else
+ * the proposal while the pref is unset, unless it is the default, which an unset pref means anyway.
  */
-internal fun cleanupProviderOnDone(mode: String, picked: CloudProvider?, prefSet: Boolean, proposal: CloudProvider?): CloudProvider? =
-    if (mode == Prefs.CLEANUP_NEVER) null else picked ?: proposal.takeIf { writesProposal(prefSet, mode, it) }
+internal fun cleanupProviderOnNext(picked: CloudProvider?, prefSet: Boolean, proposal: CloudProvider?): CloudProvider? =
+    picked ?: proposal.takeIf { !prefSet && it != CloudTask.POST_PROCESSING.defaultProvider }
+
+/** The line under a provider's name on the key pages. */
+internal fun providerHint(provider: CloudProvider, keySaved: Boolean): String = when {
+    keySaved -> "Key already added"
+    provider == CloudProvider.OPENROUTER -> "One key for the models of many companies"
+    provider == CloudProvider.CUSTOM -> "For experts: your own server, or a service such as Groq"
+    else -> ""
+}
 
 /** How the assistant's save of a provider and key ended. */
 internal enum class CloudSave {
@@ -274,21 +307,6 @@ internal enum class CloudSave {
     REFUSED,
 }
 
-internal enum class CleanupNext { PROCEED, STAY, PROCEED_WITH_NOTE }
-
-/** The cleanup page's Next, after `saveCloud` ([saved] is null when nothing was saved). */
-internal fun cleanupNext(mode: String, saved: CloudSave?): CleanupNext = when (mode) {
-    Prefs.CLEANUP_NEVER -> CleanupNext.PROCEED
-    // Every dictation needs the provider: no way past it without one.
-    Prefs.CLEANUP_ALWAYS -> if (saved == CloudSave.SAVED) CleanupNext.PROCEED else CleanupNext.STAY
-    // Hold, and modes this version doesn't know: a held dictation without a key is just inserted raw.
-    else -> when (saved) {
-        CloudSave.SAVED -> CleanupNext.PROCEED
-        CloudSave.REFUSED -> CleanupNext.STAY
-        CloudSave.INCOMPLETE, null -> CleanupNext.PROCEED_WITH_NOTE
-    }
-}
-
 /** A stored cleanup mode as the screens show it: one this version doesn't know acts as Hold. */
 internal fun knownCleanupMode(mode: String): String =
     if (Prefs.CLEANUP_CHOICES.any { it.first == mode }) mode else Prefs.CLEANUP_HOLD
@@ -296,38 +314,27 @@ internal fun knownCleanupMode(mode: String): String =
 /** "All set", or "Almost done" while [toDo] isn't empty. */
 internal fun doneTitle(toDo: List<String>): String = if (toDo.isEmpty()) "All set" else "Almost done"
 
-/** The last page's text; [toDo] holds the titles of the main screen's next steps. */
-internal fun donePageText(
-    mode: String, cleanupReady: Boolean, toDo: List<String>, paths: InputPaths = InputPaths.FLOATING,
-): String {
+/** The last page's text under the status card: how to dictate, what cleanup does, and the orange button. */
+internal fun donePageText(mode: String, cleanupReady: Boolean, paths: InputPaths = InputPaths.FLOATING): String {
     val howTo = when (paths) {
         InputPaths.FLOATING ->
-            "Open any app and tap into a text field. The Budgie button appears next to the keyboard. " +
+            "Tap into a text field in any app. The Budgie button appears next to the keyboard. " +
                 "Tap it, speak, and tap again to stop."
         InputPaths.KEYBOARD ->
-            "Open any app and tap into a text field. Tap the keyboard microphone key. " +
+            "Tap into a text field in any app, then tap the keyboard microphone key. " +
                 "Close the voice screen to give the previous keyboard back."
         InputPaths.BOTH ->
-            "Open any app and tap into a text field. Use the floating button, or tap the keyboard microphone key."
+            "Tap into a text field in any app. Use the floating button, or tap the keyboard microphone key."
     }
-    val unready = " AI cleanup isn't set up yet, so dictations are inserted as recognized until you set it up below."
-    val cleanup = Prefs.cleanupHint(mode) + if (mode != Prefs.CLEANUP_NEVER && !cleanupReady) unready else ""
+    val cleanup = when {
+        mode == Prefs.CLEANUP_NEVER -> null
+        !cleanupReady -> "AI cleanup isn't set up yet, so dictations are inserted as recognized."
+        // The hint is about the button.
+        paths == InputPaths.KEYBOARD -> "Every dictation is cleaned up before it is inserted."
+        else -> Prefs.cleanupHint(mode)
+    }
     val retry = "Orange button: something went wrong. Tap it to retry, or tap the ✕ next to it to discard."
-    val closing = if (toDo.isEmpty()) "You can run this assistant again from the settings."
-        else "Still to do:" + toDo.joinToString("") { "\n• $it" }
-    val parts = mutableListOf(howTo, cleanup)
-    if (paths.needsFloating) parts += retry
-    parts += closing
-    return parts.joinToString("\n\n")
-}
-
-/** The subtitle of the last page's "AI cleanup" row. */
-internal fun cleanupSummary(mode: String, providerLabel: String?, configured: Boolean): String {
-    if (mode == Prefs.CLEANUP_NEVER) return "Never"
-    val shown = knownCleanupMode(mode)
-    val modeLabel = Prefs.CLEANUP_CHOICES.first { it.first == shown }.second
-    val where = if (configured && providerLabel != null) providerLabel else "not set up yet"
-    return "$modeLabel · $where"
+    return listOfNotNull(howTo, cleanup, retry.takeIf { paths.needsFloating }).joinToString("\n\n")
 }
 
 /** The subtitle of the last page's "Keep running" row. */
