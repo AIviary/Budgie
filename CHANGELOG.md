@@ -4,6 +4,10 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- Settings restored from a backup of an older Budgie version are brought up to date right after the restore, not at the next start of the app.
+- A list of saved cleanup prompts that Budgie could not read in full no longer brings back an older copy of the list in place of newer prompts.
+
 ## 2.3.0 – 2026-12-27
 
 ### Added

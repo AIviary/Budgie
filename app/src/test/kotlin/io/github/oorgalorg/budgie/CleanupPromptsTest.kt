@@ -231,6 +231,20 @@ class CleanupPromptsTest {
         assertEquals(backup, prefs.getString(CleanupPrompts.UNREADABLE_BACKUP, null))
     }
 
+    @Test fun `an older unreadable copy does not replace a newer list that reads as much`() {
+        val old = """[{"id":"a","name":"Notes","text":"Keep names."},{"id":"x"}]"""
+        val newer = """[{"id":"b","name":"Mail","text":"Write as an email."},{"id":"y"}]"""
+        val prefs = FakePrefs(
+            Prefs.SELECTED_CLEANUP_PROMPT.key to "b",
+            Prefs.CUSTOM_CLEANUP_PROMPTS.key to newer,
+            CleanupPrompts.UNREADABLE_BACKUP to old,
+        )
+        assertEquals(listOf("b"), CleanupPrompts.load(prefs).custom.map { it.id })
+        CleanupPrompts.upsert(prefs, SavedCleanupPrompt("c", "Short", "Be brief."))
+        assertEquals(listOf("b", "c"), CleanupPrompts.load(prefs).custom.map { it.id })
+        assertEquals(old, prefs.getString(CleanupPrompts.UNREADABLE_BACKUP, null))
+    }
+
     @Test fun `an old preset with stray whitespace is still that preset`() {
         val oldSimple = "Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious " +
             "speech-to-text errors. Keep the original meaning. Return only the cleaned text."
