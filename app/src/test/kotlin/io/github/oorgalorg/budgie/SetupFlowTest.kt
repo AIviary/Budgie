@@ -572,13 +572,20 @@ class SetupFlowTest {
     @Test
     fun `restricted settings exist only from Android 13`() {
         for (sdk in 30..32) {
-            for (shown in ServiceShown.entries) assertFalse("$sdk $shown", showsRestrictedSettings(sdk, shown))
+            for (shown in ServiceShown.entries) assertFalse("$sdk $shown", showsRestrictedSettings(sdk, shown, play = false))
         }
         for (sdk in listOf(33, 34, 37)) {
-            assertTrue(showsRestrictedSettings(sdk, ServiceShown.OFF))
-            assertTrue(showsRestrictedSettings(sdk, ServiceShown.NOT_RUNNING))
-            assertFalse(showsRestrictedSettings(sdk, ServiceShown.ON))
-            assertFalse(showsRestrictedSettings(sdk, ServiceShown.STARTING))
+            assertTrue(showsRestrictedSettings(sdk, ServiceShown.OFF, play = false))
+            assertTrue(showsRestrictedSettings(sdk, ServiceShown.NOT_RUNNING, play = false))
+            assertFalse(showsRestrictedSettings(sdk, ServiceShown.ON, play = false))
+            assertFalse(showsRestrictedSettings(sdk, ServiceShown.STARTING, play = false))
+        }
+    }
+
+    @Test
+    fun `a Play build never shows restricted settings`() {
+        for (sdk in 30..37) {
+            for (shown in ServiceShown.entries) assertFalse("$sdk $shown", showsRestrictedSettings(sdk, shown, play = true))
         }
     }
 

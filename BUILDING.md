@@ -1,6 +1,6 @@
 # Building Budgie
 
-This file holds the build-from-source steps, the test commands, CI APK details, and the signed release build. User install steps stay in [README.md](README.md). Architecture stays in [CLAUDE.md](CLAUDE.md). F-Droid tag and rebuild checks stay in [docs/fdroid-release.md](docs/fdroid-release.md). Beta tags are in [docs/beta-release.md](docs/beta-release.md).
+This file holds the build-from-source steps, the test commands, CI APK details, and the signed release build. Google Play steps are in [docs/play-release.md](docs/play-release.md). User install steps stay in [README.md](README.md). Architecture stays in [CLAUDE.md](CLAUDE.md). F-Droid tag and rebuild checks stay in [docs/fdroid-release.md](docs/fdroid-release.md). Beta tags are in [docs/beta-release.md](docs/beta-release.md).
 
 ## Requirements
 
@@ -25,7 +25,16 @@ If the repository is already cloned, run `git submodule update --init --recursiv
 make build
 ```
 
-The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. With a phone on ADB, `make adb-install` builds and installs it. That path skips the restricted-settings prompt.
+The debug APK is `app/build/outputs/apk/foss/debug/app-foss-debug.apk`. With a phone on ADB, `make adb-install` builds and installs it. That path skips the restricted-settings prompt.
+
+## Flavors
+
+The app has two product flavors with the same `applicationId`:
+
+- `foss`: the GitHub release and F-Droid. It has no Google Play, Play services or Firebase library. Each `foss` build runs `checkFossDependencies`, which fails when a `com.google.android.play`, `com.google.android.gms` or `com.google.firebase` module gets into `foss`.
+- `play`: Google Play. It adds Play's In-App Updates library (`com.google.android.play:app-update-ktx`).
+
+Gradle task names contain the flavor: `assembleFossDebug`, `assembleFossRelease`, `testFossDebugUnitTest`, `testPlayDebugUnitTest`, `lintPlayDebug`, `bundlePlayRelease`. A task without a flavor, such as `assembleDebug`, builds both flavors. Both flavors share one native build for each build type, because their CMake settings are the same.
 
 ## Native libraries
 
@@ -34,8 +43,8 @@ Gradle builds the sherpa-onnx v1.13.8 JNI library from the pinned submodules und
 ## Commands
 
 ```bash
-make build             # debug APK
-make test              # unit tests
+make build             # foss debug APK
+make test              # unit tests of both flavors
 make integration-test MODELS=/dir WAV=en.wav [WAV_DE=de.wav] [DOWNLOAD=1]
 make adb-install       # build + install via ADB
 make clean
@@ -45,7 +54,7 @@ python3 scripts/inherited_lines.py --check   # fail if any inherited line remain
 
 `make integration-test` runs every catalog model through the desktop sherpa-onnx JNI on Linux x64. That desktop build uses sherpa-onnx's own ONNX Runtime. The APK uses Maven Central ONNX Runtime 1.32.0. See [CLAUDE.md](CLAUDE.md).
 
-After changing a built-in cleanup prompt, run `BUDGIE_WRITE_EVAL_PROMPTS=1 ./gradlew testDebugUnitTest --tests '*CleanupEvalPromptsTest'`, then `python3 scripts/cleanup_eval/run.py --provider gemini` (or `openai`, `anthropic`, `openrouter`). It sends made-up dictations to the provider and counts errors fixed and good text damaged. It needs that provider's API key, for example in `GEMINI_API_KEY`.
+After changing a built-in cleanup prompt, run `BUDGIE_WRITE_EVAL_PROMPTS=1 ./gradlew testFossDebugUnitTest --tests '*CleanupEvalPromptsTest'`, then `python3 scripts/cleanup_eval/run.py --provider gemini` (or `openai`, `anthropic`, `openrouter`). It sends made-up dictations to the provider and counts errors fixed and good text damaged. It needs that provider's API key, for example in `GEMINI_API_KEY`.
 
 `DOWNLOAD=1` also downloads Moonshine Tiny and Parakeet 110M for real through `ModelDownloader`, with one connection cut in each, and checks they install and transcribe. It needs the network, about 230 MB.
 
@@ -57,11 +66,19 @@ A signed release APK needs your own keystore:
 
 ```bash
 RELEASE_KEYSTORE_FILE=/path/to/release.keystore RELEASE_KEYSTORE_PASSWORD=... \
-RELEASE_KEY_ALIAS=... RELEASE_KEY_PASSWORD=... ./gradlew assembleRelease
-# → app/build/outputs/apk/release/app-release.apk
+RELEASE_KEY_ALIAS=... RELEASE_KEY_PASSWORD=... ./gradlew assembleFossRelease
+# → app/build/outputs/apk/foss/release/app-foss-release.apk
 ```
 
-Release builds are reproducible: two clean builds from the same commit produce a byte-identical APK, so F-Droid can verify the published binary.
+`foss` release builds are reproducible: two clean builds from the same commit produce a byte-identical APK, so F-Droid can verify the published binary. The `play` bundle does not have to be reproducible, because Play signs it again.
+
+The same variables sign the `play` App Bundle:
+
+```bash
+RELEASE_KEYSTORE_FILE=/path/to/upload.keystore RELEASE_KEYSTORE_PASSWORD=... \
+RELEASE_KEY_ALIAS=... RELEASE_KEY_PASSWORD=... ./gradlew bundlePlayRelease
+# → app/build/outputs/bundle/playRelease/app-play-release.aab
+```
 
 ## Store listing files
 
@@ -71,6 +88,7 @@ Store listing text, the 512×512 icon, phone screenshots and the changelog for e
 
 GitHub Actions keeps APKs for 7 days.
 
+- CI APKs are `foss` builds. CI builds no `play` APK or bundle. It runs the `play` unit tests, a `play` compile and `play` Lint.
 - A push to `main` uploads `budgie-<version>-debug-<commit>.apk` and `budgie-<version>-release-<commit>.apk`.
 - A pull request uploads `budgie-<version>-debug-<commit>.apk` and `budgie-<version>-test-<commit>.apk`.
 - Install the `test` file from a pull request. That file is the smaller build. It is not debuggable.
@@ -80,7 +98,7 @@ When the `DEBUG_*` secrets exist, CI signs debug APKs and pull request test APKs
 
 The `main` app ID is `io.github.oorgalorg.budgie`. A pull request APK uses `io.github.oorgalorg.budgie.test`, the launcher name Budgie Test, and a launcher icon with teal background `#0E6B6B` and coral accent `#FF7A59`. The same name and icon appear in Android keyboard settings. The keyboard switcher under the keyboard keeps the white parrot. The store app keeps the navy `#0F1E34` and yellow `#FDC42C` icon. That test app installs beside `main` or a GitHub Release. Run setup on the test app. Download models again. Turn its accessibility service on. If two buttons appear, turn one service off. Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off its accessibility service.
 
-CI runs unit tests, debug and release builds, and Android Lint on pull requests and on pushes to `main`. A second job, `inherited-lines`, runs `python3 scripts/inherited_lines.py --check` on those events and on pushes to `beta`. A push to `beta` runs only that check. The build job skips those pushes, so nothing is signed or cached for them. A `main` APK is named with the version, debug or release, and the commit. A pull request install APK is named with the version, `test`, and the commit. A documentation-only pull request reports required check `build` as success and skips the Gradle build. A pull request that changes any other path runs the full build. A documentation-only push to `main` still skips CI. CodeQL skips a documentation-only pull request and a documentation-only push to `main`. A change that touches any other path runs every CodeQL language scan, including C++. A `v*` tag builds a signed GitHub release. See [`.github/workflows/release.yml`](.github/workflows/release.yml) for release signing secrets. Debug signing secrets are `DEBUG_KEYSTORE_BASE64`, `DEBUG_KEYSTORE_PASSWORD`, `DEBUG_KEY_ALIAS`, and `DEBUG_KEY_PASSWORD`.
+CI runs unit tests, debug and release builds, and Android Lint on pull requests and on pushes to `main`. A second job, `inherited-lines`, runs `python3 scripts/inherited_lines.py --check` on those events and on pushes to `beta`. A push to `beta` runs only that check. The build job skips those pushes, so nothing is signed or cached for them. A `main` APK is named with the version, debug or release, and the commit. A pull request install APK is named with the version, `test`, and the commit. A documentation-only pull request reports required check `build` as success and skips the Gradle build. A pull request that changes any other path runs the full build. A documentation-only push to `main` still skips CI. CodeQL skips a documentation-only pull request and a documentation-only push to `main`. A change that touches any other path runs every CodeQL language scan, including C++. A `v*` tag builds a signed GitHub release with the `foss` APK. The same job builds the `play` App Bundle and keeps it as a workflow artifact only. See [`.github/workflows/release.yml`](.github/workflows/release.yml) for release signing secrets, and [docs/play-release.md](docs/play-release.md) for the Play upload key. Debug signing secrets are `DEBUG_KEYSTORE_BASE64`, `DEBUG_KEYSTORE_PASSWORD`, `DEBUG_KEY_ALIAS`, and `DEBUG_KEY_PASSWORD`.
 
 Merge pull requests with a merge commit, never squash. Merge the base branch into the pull request first, so the merge tree is the pull request's own. A squash, or a merge whose tree differs, can give rewritten lines back to the old commits in `git blame`. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
