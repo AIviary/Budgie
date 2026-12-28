@@ -133,7 +133,7 @@ internal class PromptVocabularyActivity : SettingsScreen() {
             !on -> "Edits here go to the file in the folder, and its edits come here"
             // Until the voice input method is registered, this is the accessibility service.
             !running -> "Waiting: Budgie's accessibility service is off"
-            else -> sync?.problem ?: "On"
+            else -> sync.problem ?: "On"
         }
     }
 
