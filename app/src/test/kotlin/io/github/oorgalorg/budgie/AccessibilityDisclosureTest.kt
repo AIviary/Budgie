@@ -7,7 +7,7 @@ import org.junit.Test
 
 class AccessibilityDisclosureTest {
 
-    /** D2 (a), as the owner approved it, with the app list's words added in 1.13.1 and the hot bar's in 2.0.2: the text Google Play's prominent-disclosure rule is about. */
+    /** D2 (a), as the owner approved it, with the app list's words added in 1.13.1 and the hot bar's in 2.0.2, and the recording sentences moved to the mode page (issue 149): the text Google Play's prominent-disclosure rule is about. */
     @Test fun `the disclosure text`() {
         val parts = listOf(
             "Budgie uses Android's accessibility service for three things:",
@@ -21,11 +21,16 @@ class AccessibilityDisclosureTest {
             "Apart from noticing text fields and the keyboard, it does nothing until you use the button. " +
                 "To place your text at the cursor and check that it arrived, it reads the text of that one " +
                 "field, in memory only. It never logs, saves or sends what your text fields or your screen " +
-                "contain. Your recording goes only where you chose: nowhere in offline mode, to your chosen " +
-                "provider in online mode. AI cleanup and translation send the text, not the recording, to " +
-                "your chosen provider.",
+                "contain.",
         )
         assertEquals(parts.joinToString("\n\n"), AccessibilityDisclosure.TEXT)
+    }
+
+    /** Play wants the disclosure about the accessibility use only; the setup's mode page says where audio goes. */
+    @Test fun `the disclosure says nothing about audio`() {
+        for (word in listOf("record", "audio", "microphone", "provider")) {
+            assertFalse(word, AccessibilityDisclosure.TEXT.contains(word, ignoreCase = true))
+        }
     }
 
     @Test fun `consent is the stored pref, absent means none (review round 1)`() {

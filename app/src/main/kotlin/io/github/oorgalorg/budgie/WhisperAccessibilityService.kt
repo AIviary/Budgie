@@ -258,17 +258,6 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        if (shouldTrimModels(level)) owner?.onMemoryPressure("memory trim $level")
-    }
-
-    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
-    override fun onLowMemory() {
-        super.onLowMemory()
-        owner?.onMemoryPressure("low memory")
-    }
-
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (destroyed) return
@@ -410,17 +399,11 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private val host = object : DictationHost {
         override fun showFeedback(text: String, durationMs: Long) = this@WhisperAccessibilityService.showFeedback(text, durationMs)
+        override fun clearFeedback(text: String) = overlay.clearFeedback(text)
         override fun setLevel(level: Float) = overlay.setLevel(level)
         override fun onOwnerStateChanged() {
             overlay.render()
             updateOverlayVisibility(graceOver = false)
-        }
-        override fun onOwnerPrefsChanged(key: String?) {
-            handler.post {
-                if (destroyed) return@post
-                if (key == null || key in BUTTON_LOOK_KEYS) overlay.render()
-                else if (key in BUTTON_ACTION_KEYS && (dictation is Dictation.Idle || dictation is Dictation.Recording)) overlay.render()
-            }
         }
         override fun dismissPerch() {
             overlay.dismissPerch()
@@ -545,7 +528,15 @@ internal fun keepPayload(current: Dictation, next: Dictation): Dictation {
     return next
 }
 
-internal fun recordingLimitMs(minutes: Int): Long? = if (minutes > 0) minutes * 60_000L else null
+/**
+ * When a recording stops by itself: at the limit, and with or without one once the audio fills an
+ * eighth of the heap ([maxHeapBytes]). A non-live transcription holds about 5 times the PCM at once,
+ * so a larger recording would end in "Not enough memory". About 17 minutes on a 256 MB heap.
+ */
+internal fun recordingLimitMs(minutes: Int, maxHeapBytes: Long): Long {
+    val ceiling = maxHeapBytes / 8 / (Audio.SAMPLE_RATE * 2) * 1000
+    return if (minutes > 0) minOf(minutes * 60_000L, ceiling) else ceiling
+}
 
 internal fun recordingWarningMs(limitMs: Long): Long? =
     if (limitMs > 2 * RECORDING_WARNING_MS) limitMs - RECORDING_WARNING_MS else null
@@ -557,6 +548,11 @@ internal fun shouldTrimModels(level: Int): Boolean =
     level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
         level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
         level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+
+/** The levels at which Android is about to end processes: a kept recording is given up then. */
+@Suppress("DEPRECATION")
+internal fun isSevereTrim(level: Int): Boolean =
+    level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL || level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE
 
 internal fun isListed(setting: String?, packageName: String, className: String): Boolean {
     if (setting.isNullOrEmpty()) return false

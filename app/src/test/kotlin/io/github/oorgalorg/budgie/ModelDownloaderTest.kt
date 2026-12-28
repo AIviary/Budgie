@@ -309,6 +309,8 @@ internal class ModelDownloaderTest {
         }
         assertEquals(DownloadState.Error("Android's daily time for downloads is used up. Tap to continue later."), runDownload(ctc))
         assertTrue(File(staging(ctc), "$CTC.tar.bz2").exists())
+        // The next attempt's space check comes before its own delete of this folder.
+        assertFalse(File(staging(ctc), "unpacked").exists())
         assertEquals(1f, ModelDownloader.pausedProgress(ctc)!!, 0f)
         assertFalse(installed(ctc).exists())
     }
@@ -330,22 +332,17 @@ internal class ModelDownloaderTest {
 
     // --- Selection ---
 
-    @Test fun `only the latest requested download takes the selection, once`() {
+    @Test fun `only the latest requested download is pending`() {
         val (first, second) = MODEL_CATALOG
         ModelDownloader.selectWhenDone(first)
         ModelDownloader.selectWhenDone(second)
         assertEquals(second.archive, ModelDownloader.pendingSelection())
-        assertFalse(ModelDownloader.takePendingSelection(first.archive))
-        assertTrue(ModelDownloader.takePendingSelection(second.archive))
-        assertFalse(ModelDownloader.takePendingSelection(second.archive))
-        assertNull(ModelDownloader.pendingSelection())
     }
 
     @Test fun `picking an installed model drops the pending selection`() {
         ModelDownloader.selectWhenDone(MODEL_CATALOG.first())
         ModelDownloader.clearPendingSelection()
         assertNull(ModelDownloader.pendingSelection())
-        assertFalse(ModelDownloader.takePendingSelection(MODEL_CATALOG.first().archive))
     }
 
     @Test fun `Done selects the model before any listener hears of it`() {

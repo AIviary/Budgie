@@ -314,6 +314,9 @@ class SetupWizardActivity : StatusScreen() {
         page.addView(settingsRow("AI cleanup", "If you like: tidies up what you said", icon = R.drawable.ic_sym_auto_awesome))
         page.addView(note("You can change all of it later in the settings."))
         page.addView(reportAsButton(settingsRow("Skip setup", "Set everything up yourself in the settings", icon = R.drawable.ic_sym_tune) { complete() }))
+        page.addView(reportAsButton(settingsRow(
+            "Privacy policy", "What Budgie keeps on your phone and what it sends", icon = R.drawable.ic_sym_lock,
+        ) { openUrl(HelpActivity.PRIVACY_URL) }))
     }
 
     private fun microphonePage(page: LinearLayout) {
@@ -333,6 +336,7 @@ class SetupWizardActivity : StatusScreen() {
         page.addView(option("On this phone (recommended)", offline, R.drawable.ic_sym_memory, checked = { useLocal() }) { chooseMode(local = true) })
         val online = "Best for many languages, and no download. Your recording goes to a service you pick. Needs an API key and costs a little per minute."
         page.addView(option("In the cloud", online, R.drawable.ic_sym_cloud, checked = { !useLocal() }) { chooseMode(local = false) })
+        page.addView(note(AUDIO_NOTE))
     }
 
     /** Writes the mode only when it changes; the service loads or frees the model itself. */
@@ -769,6 +773,9 @@ class SetupWizardActivity : StatusScreen() {
         private const val NEXT = "Next"
 
         private const val KEY_EXPLAINED = "The key is like a password for your account there. Budgie keeps it on this phone and sends it only to that service."
+
+        private const val AUDIO_NOTE = "On this phone: your recording stays here. In the cloud: Budgie sends your recording " +
+            "to the provider you pick. AI cleanup and translation send the text, not the recording, to the provider you pick."
 
         private const val RESTRICTED_NOTE = "Only needed if you installed the APK yourself. If the ⋮ menu doesn't offer it, go on with step 2: some Android versions show it only after Android has refused once (\"App was denied access\")."
     }

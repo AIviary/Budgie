@@ -4,7 +4,7 @@ SHELL := /bin/bash
 # JAVA_HOME and ANDROID_HOME included.
 -include .env
 
-APK        := app/build/outputs/apk/debug/app-debug.apk
+APK        := app/build/outputs/apk/foss/debug/app-foss-debug.apk
 
 # The desktop (Linux x64) JNI build of sherpa-onnx v1.13.8, for make integration-test.
 SHERPA_VERSION      := 1.13.8
@@ -30,13 +30,13 @@ SHERPA_LINUX_JNI  := build/$(SHERPA_LINUX_NAME)/lib
 
 .PHONY: build test integration-test install adb-install push-model clean
 
-## Build the app. Gradle extracts ONNX Runtime 1.32.0 from Maven Central.
+## Build the foss debug app. Gradle extracts ONNX Runtime 1.32.0 from Maven Central.
 build:
-	./gradlew assembleDebug
+	./gradlew assembleFossDebug
 	@echo "APK: $(APK)"
 
 test:
-	./gradlew testDebugUnitTest
+	./gradlew testFossDebugUnitTest testPlayDebugUnitTest
 
 ## Load every catalog model through the real JNI and transcribe a WAV (Linux x64).
 ## Usage: make integration-test MODELS=/dir/with/one/subdir/per/model WAV=/path/en.wav [WAV_DE=/path/de.wav] [DOWNLOAD=1]
@@ -48,7 +48,7 @@ integration-test:
 	set -o pipefail; SHERPA_JNI_DIR=$(abspath $(SHERPA_LINUX_JNI)) LD_LIBRARY_PATH=$(abspath $(SHERPA_LINUX_JNI)) \
 	BUDGIE_MODELS_DIR=$(abspath $(MODELS)) BUDGIE_TEST_WAV=$(abspath $(WAV)) \
 	$(if $(WAV_DE),BUDGIE_TEST_WAV_DE=$(abspath $(WAV_DE))) $(if $(filter 1,$(DOWNLOAD)),BUDGIE_TEST_DOWNLOAD=1) \
-	./gradlew testDebugUnitTest --tests '*LocalTranscriberIntegrationTest*' --rerun -i | grep -E '^ *(Parakeet|Whisper|Moonshine|Trimmed)|BUILD|FAIL|Assertion'
+	./gradlew testFossDebugUnitTest --tests '*LocalTranscriberIntegrationTest*' --rerun -i | grep -E '^ *(Parakeet|Whisper|Moonshine|Trimmed)|BUILD|FAIL|Assertion'
 
 # Unpacked into a temporary folder and renamed when complete, so an interrupted run is repeated.
 $(SHERPA_LINUX_JNI):

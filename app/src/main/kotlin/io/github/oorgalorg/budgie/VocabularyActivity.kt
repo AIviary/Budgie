@@ -32,7 +32,7 @@ class VocabularyActivity : SettingsScreen() {
     private var shownText: String? = null
 
     override fun rebuildIfStale() {
-        if (rawVocabulary() != shownText) showScreen(keepPosition = true)
+        if (rawVocabulary() != shownText) showList()
     }
 
     private fun showScreen(keepPosition: Boolean = false) {
@@ -77,7 +77,16 @@ class VocabularyActivity : SettingsScreen() {
         }
     }
 
-    /** One row per entry, built once per screen; the filter only hides and shows them. */
+    /** After a change only the rows are built again: the page, its filter field and its position stay. */
+    private fun showList() {
+        // The filter field is there only with entries, so the first and the last entry build the page.
+        if (rows.isEmpty() != entries().isEmpty()) return showScreen(keepPosition = true)
+        shownText = rawVocabulary()
+        listContainer.removeAllViews()
+        fillList()
+    }
+
+    /** One row per entry, built once per list; the filter only hides and shows them. */
     private var rows: List<Pair<VocabularyEntry, View>> = emptyList()
     private var noMatch: View? = null
 
@@ -162,7 +171,7 @@ class VocabularyActivity : SettingsScreen() {
                 else Vocabulary.replaceEntry(stored, index, entry)
                 prefs().edit { put(Prefs.VOCABULARY, updated) }
                 editor.dismiss()
-                showScreen(keepPosition = true)
+                showList()
             }
         }
         showDialog(editor, DialogTags.ENTRY, editing?.let { bundleOf(DialogTags.ARG_LINE to Vocabulary.format(listOf(it))) }, termField.input, heardField.input)
@@ -200,7 +209,7 @@ class VocabularyActivity : SettingsScreen() {
             .setPositiveButton("Save") { _, _ ->
                 val text = Vocabulary.rebase(field.input.text.toString(), opened, rawVocabulary().orEmpty())
                 prefs().edit { put(Prefs.VOCABULARY, text.trim()) }
-                showScreen(keepPosition = true)
+                showList()
             }
             .setNegativeButton("Cancel", null)
             .create(), DialogTags.TEXT,
@@ -213,7 +222,7 @@ class VocabularyActivity : SettingsScreen() {
             .setTitle("Delete ${entry.term}?")
             .setPositiveButton("Delete") { _, _ ->
                 indexOf(entry)?.let { at -> prefs().edit { put(Prefs.VOCABULARY, Vocabulary.removeEntry(rawVocabulary(), at)) } }
-                showScreen(keepPosition = true)
+                showList()
             }
             .setNegativeButton("Cancel", null)
             .create())

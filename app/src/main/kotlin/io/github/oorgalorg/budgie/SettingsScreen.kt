@@ -1051,15 +1051,6 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
 
     // --- Views and helpers ---
 
-    protected fun openUrl(url: String) {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-        } catch (_: ActivityNotFoundException) {
-            toast("No browser installed")
-        }
-    }
-
-
     protected fun note(text: String): TextView = TextView(this).apply {
         setTextAppearance(MR.style.TextAppearance_Material3_BodySmall)
         setTextColor(attrColor(MR.attr.colorOnSurfaceVariant))
@@ -1134,6 +1125,14 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
 
     protected fun toast(msg: String) {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    protected fun openUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+        } catch (_: ActivityNotFoundException) {
+            toast("No browser installed")
+        }
     }
 
     // --- Custom server: its key and the local-network permission ---

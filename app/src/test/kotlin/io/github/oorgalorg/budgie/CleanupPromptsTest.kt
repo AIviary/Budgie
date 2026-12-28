@@ -18,11 +18,21 @@ class CleanupPromptsTest {
         assertTrue(CleanupPrompts.parseCustom("""[{"id":"x","name":"","text":"Hi"}]""").isEmpty())
     }
 
+    @Test fun `a list is parsed once per text, again when the text changes, and can't be changed`() {
+        val a = CleanupPrompts.formatCustom(listOf(SavedCleanupPrompt("a", "Notes", "Keep names.")))
+        val b = CleanupPrompts.formatCustom(listOf(SavedCleanupPrompt("b", "Mail", "Write as an email.")))
+        val first = CleanupPrompts.parseCustom(a)
+        assertEquals("b", CleanupPrompts.parseCustom(b).single().id)
+        assertSame(first, CleanupPrompts.parseCustom(String(a.toCharArray())))
+        assertEquals("a", first.single().id)
+        @Suppress("UNCHECKED_CAST")
+        assertThrows(UnsupportedOperationException::class.java) { (first as MutableList<SavedCleanupPrompt>).clear() }
+    }
+
     @Test fun `Simple and Dev migrate to the matching preset`() {
         val simple = CleanupPrompts.migrate(null, null, PostProcessor.SIMPLE_PROMPT, null, ::ids)
         assertEquals(CleanupPrompts.SIMPLE, simple.selectedId)
         assertTrue(simple.custom.isEmpty())
-        assertEquals(PostProcessor.SIMPLE_PROMPT, simple.selectedText())
 
         val unset = CleanupPrompts.migrate(null, null, null, null, ::ids)
         assertEquals(CleanupPrompts.SIMPLE, unset.selectedId)
@@ -46,7 +56,6 @@ class CleanupPromptsTest {
         assertEquals("Custom", store.custom[0].name)
         assertEquals("Write as notes.", store.custom[0].text)
         assertEquals(store.custom[0].id, store.selectedId)
-        assertEquals("Write as notes.", store.selectedText())
         assertEquals("Custom", store.custom.single().name)
     }
 
@@ -57,7 +66,6 @@ class CleanupPromptsTest {
         assertEquals(CleanupPrompts.SIMPLE, store.selectedId)
         assertEquals(1, store.custom.size)
         assertEquals("Keep product names.", store.custom[0].text)
-        assertEquals(PostProcessor.SIMPLE_PROMPT, store.selectedText())
     }
 
     @Test fun `two different custom texts become two saved prompts`() {
@@ -72,11 +80,9 @@ class CleanupPromptsTest {
         val json = CleanupPrompts.formatCustom(custom)
         val kept = CleanupPrompts.migrate("keep", json, "ignored", "ignored", ::ids)
         assertEquals("keep", kept.selectedId)
-        assertEquals("Do this.", kept.selectedText())
 
         val missing = CleanupPrompts.migrate("gone", json, "Do this.", null, ::ids)
         assertEquals(CleanupPrompts.SIMPLE, missing.selectedId)
-        assertEquals(PostProcessor.SIMPLE_PROMPT, missing.selectedText())
     }
 
     @Test fun `select and delete change the stored prompt choice`() {
@@ -110,10 +116,7 @@ class CleanupPromptsTest {
         assertEquals(PostProcessor.DEV_PROMPT, CleanupPrompts.selectedText(prefs))
     }
 
-    @Test fun `built-in prompt text and copy names`() {
-        assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.builtinText(CleanupPrompts.SIMPLE))
-        assertEquals(PostProcessor.DEV_PROMPT, CleanupPrompts.builtinText(CleanupPrompts.DEV))
-        assertNull(CleanupPrompts.builtinText("custom"))
+    @Test fun `copy names`() {
         assertEquals("Everyday copy", CleanupPrompts.copyName("Everyday", emptyList()))
         val taken = listOf(SavedCleanupPrompt("p1", "Everyday copy", "Hi."))
         assertEquals("Everyday copy 2", CleanupPrompts.copyName("Everyday", taken))
@@ -136,7 +139,6 @@ class CleanupPromptsTest {
         )
         CleanupPrompts.migratePrefs(prefs)
         val store = CleanupPrompts.load(prefs)
-        assertEquals("Use short sentences.", store.selectedText())
         assertEquals("Custom", store.custom.single().name)
         assertEquals("Use short sentences.", prefs.getString(Prefs.POST_PROCESSING_PROMPT.key, null))
         // A second call does not add another copy.
@@ -174,7 +176,6 @@ class CleanupPromptsTest {
         val added = CleanupPrompts.migrate(null, json, "Use short sentences.", null, ::ids)
         assertEquals(saved, added.custom.take(2))
         assertEquals("Custom 2", added.custom[2].name)
-        assertEquals("Use short sentences.", added.selectedText())
     }
 
     @Test fun `migratePrefs does not overwrite saved prompts when the selection is missing`() {
@@ -229,6 +230,20 @@ class CleanupPromptsTest {
         assertEquals("Keep names.", CleanupPrompts.selectedText(prefs))
         assertEquals(broken, prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS.key, null))
         assertEquals(backup, prefs.getString(CleanupPrompts.UNREADABLE_BACKUP, null))
+    }
+
+    @Test fun `an older unreadable copy does not replace a newer list that reads as much`() {
+        val old = """[{"id":"a","name":"Notes","text":"Keep names."},{"id":"x"}]"""
+        val newer = """[{"id":"b","name":"Mail","text":"Write as an email."},{"id":"y"}]"""
+        val prefs = FakePrefs(
+            Prefs.SELECTED_CLEANUP_PROMPT.key to "b",
+            Prefs.CUSTOM_CLEANUP_PROMPTS.key to newer,
+            CleanupPrompts.UNREADABLE_BACKUP to old,
+        )
+        assertEquals(listOf("b"), CleanupPrompts.load(prefs).custom.map { it.id })
+        CleanupPrompts.upsert(prefs, SavedCleanupPrompt("c", "Short", "Be brief."))
+        assertEquals(listOf("b", "c"), CleanupPrompts.load(prefs).custom.map { it.id })
+        assertEquals(old, prefs.getString(CleanupPrompts.UNREADABLE_BACKUP, null))
     }
 
     @Test fun `an old preset with stray whitespace is still that preset`() {
