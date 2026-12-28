@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Changed
+- After you add, edit or delete a style or a saved prompt, the Cleanup screen rebuilds only those lists. The rest of the page stays.
+
 ## 2.4.0-beta.2 – 2026-12-28
 
 This is a beta of 2.4.0.
