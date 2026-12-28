@@ -754,7 +754,10 @@ internal class DictationOwner(private val context: Context) {
         return true
     }
 
-    /** The ✕ (or a hold in Retry): drop what was kept for the retry. [message] replaces the usual one. */
+    /**
+     * The ✕ (or a hold in Retry): drop what was kept for the retry. [message] replaces the usual one
+     * and marks a discard the user didn't ask for, which doesn't buzz.
+     */
     @MainThread
     fun discardFailed(message: String? = null) {
         val kept = (dictation as? Dictation.Retry)?.payload ?: return
@@ -762,7 +765,7 @@ internal class DictationOwner(private val context: Context) {
         translateTo = null
         pickThisDictation = null
         cleanupThisDictation = false
-        haptics.play(Haptic.DISCARD)
+        if (message == null) haptics.play(Haptic.DISCARD)
         enter(Dictation.Idle, sessionId) {
             if (message != null) showFeedback(message, 4000)
             else showFeedback(if (kept is RetryPayload.Text) "Text discarded" else "Recording discarded")

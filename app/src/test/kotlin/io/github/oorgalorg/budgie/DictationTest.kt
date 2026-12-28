@@ -78,12 +78,15 @@ class DictationTest {
     }
 
     @Suppress("DEPRECATION")
-    @Test fun `only an audio retry is dropped, and only at the severe levels`() {
-        assertTrue(Dictation.Retry(RetryPayload.Audio(ByteArray(2))).dropsWhenOutOfMemory)
+    @Test fun `only an audio retry above the floor is dropped, and only at the severe levels`() {
+        val floor = Dictation.OUT_OF_MEMORY_FLOOR_BYTES
+        assertFalse(Dictation.Retry(RetryPayload.Audio(ByteArray(2))).dropsWhenOutOfMemory)
+        assertFalse(Dictation.Retry(RetryPayload.Audio(ByteArray(floor))).dropsWhenOutOfMemory)
+        assertTrue(Dictation.Retry(RetryPayload.Audio(ByteArray(floor + 2))).dropsWhenOutOfMemory)
         assertFalse(Dictation.Retry(RetryPayload.Text("kept")).dropsWhenOutOfMemory)
         assertFalse(Dictation.Idle.dropsWhenOutOfMemory)
         assertFalse(Dictation.Recording(1).dropsWhenOutOfMemory)
-        assertFalse(Dictation.Transcribing(1, RetryPayload.Audio(ByteArray(2))).dropsWhenOutOfMemory)
+        assertFalse(Dictation.Transcribing(1, RetryPayload.Audio(ByteArray(floor + 2))).dropsWhenOutOfMemory)
 
         assertTrue(isSevereTrim(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL))
         assertTrue(isSevereTrim(ComponentCallbacks2.TRIM_MEMORY_COMPLETE))
