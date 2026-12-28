@@ -4,6 +4,11 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- A server whose certificate the phone doesn't trust now gives "The server's certificate isn't trusted by this phone", not a technical error text.
+- An error that says "insufficient" about something other than the account, such as too little audio, no longer reads "No credit left on the API account".
+- A long recording for Gemini is uploaded only to an https address of Google's own servers.
+
 ## 2.3.0 – 2026-12-27
 
 ### Added

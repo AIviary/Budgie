@@ -33,7 +33,8 @@ object ErrorMessages {
             // OpenAI's empty account is a 429 about billing; Gemini's quota is a rate limit.
             statusCode == 429 ->
                 if (mentions(CREDIT_WORDING) && !mentions(RATE_WORDING)) NO_CREDIT else RATE_LIMITED
-            statusCode == 402 || mentions(CREDIT_WORDING) || mentions("quota") -> NO_CREDIT
+            // "insufficient" alone counts on a 429 only: a server's "insufficient audio data" is no bill.
+            statusCode == 402 || mentions("billing", "credit", "quota") -> NO_CREDIT
             mentions("rate limit") -> RATE_LIMITED
             statusCode == 413 -> "Recording too long for this provider"
             mentions("model") && (statusCode == 404 || mentions("not found", "does not exist")) ->
@@ -45,6 +46,8 @@ object ErrorMessages {
             mentions("cleartext") -> "Plain http is blocked: use an https address"
             mentions("eperm", "operation not permitted") ->
                 "Local network access is off for Budgie: allow it in app info, under Permissions"
+            statusCode == null && mentions("certpath", "trust anchor", "certificate", "handshake") ->
+                "The server's certificate isn't trusted by this phone"
             mentions("unable to resolve host", "failed to connect", "network", "connection") -> "No connection"
             raw.isBlank() -> "No transcript returned"
             else -> raw.take(MAX_SHOWN)

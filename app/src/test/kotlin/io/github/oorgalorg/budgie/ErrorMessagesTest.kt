@@ -33,6 +33,21 @@ internal class ErrorMessagesTest {
         assertEquals("Request had a moderation flag", ErrorMessages.cloud("Request had a moderation flag", 403))
     }
 
+    @Test fun `insufficient about something else than the account is no credit problem`() {
+        assertEquals("insufficient audio data", ErrorMessages.cloud("insufficient audio data", 400))
+        assertEquals("No credit left on the API account", ErrorMessages.cloud("Insufficient Balance", 402))
+    }
+
+    @Test fun `an untrusted certificate gets a plain message`() {
+        val message = "The server's certificate isn't trusted by this phone"
+        assertEquals(
+            message,
+            ErrorMessages.cloud("java.security.cert.CertPathValidatorException: Trust anchor for certification path not found.", null),
+        )
+        assertEquals(message, ErrorMessages.cloud("Hostname 192.168.1.5 not verified: certificate: sha256/abc", null))
+        assertEquals(message, ErrorMessages.cloud("Handshake failed", null))
+    }
+
     @Test fun `rule 3, a 429`() {
         assertEquals("Rate limited, try again shortly", ErrorMessages.cloud("Too many requests", 429))
         assertEquals("No credit left on the API account", ErrorMessages.cloud("Your account has insufficient funds", 429))
