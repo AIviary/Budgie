@@ -40,7 +40,10 @@ import kotlin.math.log10
  * to show messages, capture the field, and insert text.
  */
 internal interface DictationHost {
+    /** [durationMs] [UNTIL_CLEARED]: the message stays until [clearFeedback] with the same text. */
     fun showFeedback(text: String, durationMs: Long = 2000L)
+    /** Removes [text] if it is still the message shown; any thread. */
+    fun clearFeedback(text: String)
     fun setLevel(level: Float)
     fun onOwnerStateChanged()
     fun dismissPerch()
@@ -48,6 +51,10 @@ internal interface DictationHost {
     fun currentApp(): String?
     fun insert(text: String, onResult: (InsertResult) -> Unit)
     fun reportInsert(result: InsertResult, feedback: String?)
+
+    companion object {
+        const val UNTIL_CLEARED = Long.MAX_VALUE
+    }
 }
 
 /** [bound] is true while the voice input method is attached, so folder sync runs for it too. */
@@ -500,7 +507,10 @@ internal class DictationOwner(private val context: Context) {
                 handler.removeCallbacks(recordingWarning)
                 handler.removeCallbacks(recordingLimit)
                 // A recording that ended by itself takes the Perch along. A hold opens it while Idle.
-                if (before is Dictation.Recording) host?.dismissPerch()
+                if (before is Dictation.Recording) {
+                    host?.dismissPerch()
+                    host?.clearFeedback(MIC_SILENCED)
+                }
             }
             // A polishing copy is still Transcribing: its network step goes on.
             if (written !is Dictation.Transcribing) clearWatchdog()
@@ -917,11 +927,19 @@ internal class DictationOwner(private val context: Context) {
                     // Android doesn't end a capture that a call or another app silenced: it reads zeros.
                     val zerosBefore = zeroRun
                     zeroRun = MicLevel.zeroRun(buf, whole, zerosBefore)
-                    if (zerosBefore < MicLevel.SILENCED_BYTES && zeroRun >= MicLevel.SILENCED_BYTES) {
-                        Log.w(TAG, "The microphone delivers silence")
-                        handler.post {
-                            if (captureSession === session && dictation.recording) showFeedback(MIC_SILENCED, 4000)
+                    when (MicLevel.silencedChange(zerosBefore, zeroRun)) {
+                        true -> {
+                            Log.w(TAG, "The microphone delivers silence")
+                            handler.post {
+                                if (captureSession === session && dictation.recording) showFeedback(MIC_SILENCED, DictationHost.UNTIL_CLEARED)
+                            }
                         }
+                        false -> {
+                            Log.i(TAG, "The microphone delivers sound again")
+                            // Through the same handler as the show, so it can't overtake it.
+                            handler.post { host?.clearFeedback(MIC_SILENCED) }
+                        }
+                        null -> Unit
                     }
                     highPass?.process(buf, whole)
                     session.live.append(buf, whole)

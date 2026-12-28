@@ -226,7 +226,7 @@ internal class ButtonOverlay(
         // Before the first attach (or after destroy) there is nothing to build again.
         if (!attachWanted) return
         val text = messageText?.takeIf { ui?.let { it.message.view in attached } == true }
-        val remaining = messageEndsAt - SystemClock.uptimeMillis()
+        val remaining = if (messageEndsAt == DictationHost.UNTIL_CLEARED) messageEndsAt else messageEndsAt - SystemClock.uptimeMillis()
         tearDown()
         attachButton(counted = true)
         // The message was on screen: it stays for its remaining time, without being read again.
@@ -331,8 +331,17 @@ internal class ButtonOverlay(
     @AnyThread fun showFeedback(text: String, durationMs: Long = 2000L) {
         handler.post {
             // Android's "Time to take action" setting may ask for longer; without it the time stays.
-            val readingMs = accessibility.getRecommendedTimeoutMillis(durationMs.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT)
-            presentMessage(text, readingMs.toLong(), speak = true)
+            val readingMs = if (durationMs == DictationHost.UNTIL_CLEARED) durationMs
+                else accessibility.getRecommendedTimeoutMillis(durationMs.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT).toLong()
+            presentMessage(text, readingMs, speak = true)
+        }
+    }
+
+    @AnyThread fun clearFeedback(text: String) {
+        handler.post {
+            if (messageText != text) return@post
+            handler.removeCallbacks(hideMessage)
+            fadeOutMessage()
         }
     }
 
@@ -1195,8 +1204,12 @@ internal class ButtonOverlay(
         attachWindow(ui.message)
         view.animate().alpha(1f).setDuration(MESSAGE_FADE_IN_MS).start()
         messageText = text
-        messageEndsAt = SystemClock.uptimeMillis() + durationMs
-        handler.postDelayed(hideMessage, durationMs)
+        if (durationMs == DictationHost.UNTIL_CLEARED) {
+            messageEndsAt = durationMs
+        } else {
+            messageEndsAt = SystemClock.uptimeMillis() + durationMs
+            handler.postDelayed(hideMessage, durationMs)
+        }
         // The message window is untouchable, so TalkBack can't reach it: the button reads it out.
         if (speak) announce(text)
     }
