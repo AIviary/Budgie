@@ -441,6 +441,24 @@ class VocabularyTest {
         }
     }
 
+    @Test fun `a reply too long to align keeps cleanup's words`() {
+        val vocabulary = Vocabulary(listOf(VocabularyEntry("Budgie")))
+        val words = (0..2000).map { "w$it" }
+        val sent = words.joinToString(" ")
+        // The same invention is undone in a short reply.
+        assertEquals("w0 w1 w2", vocabulary.withoutInventedTerms("w0 w1 w2", "w0 Budgie w2"))
+        val cleaned = (listOf("w0", "Budgie") + words.drop(2)).joinToString(" ")
+        assertEquals(cleaned, vocabulary.withoutInventedTerms(sent, cleaned))
+        // One word fewer on each side (2,000 × 2,000) still aligns.
+        val atCap = words.dropLast(1)
+        assertEquals(
+            atCap.joinToString(" "),
+            vocabulary.withoutInventedTerms(
+                atCap.joinToString(" "), (listOf("w0", "Budgie") + atCap.drop(2)).joinToString(" "),
+            ),
+        )
+    }
+
     private companion object {
         const val HINT_START = "Spell these words and names exactly as written here. Replace a word or phrase only when it is a heard spelling listed with that term. Do not replace an unrelated word: "
         const val HINT_END = ". Never add one that was not said."
