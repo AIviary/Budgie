@@ -781,6 +781,8 @@ internal class DictationOwner(private val context: Context) {
     @MainThread
     fun startRecording(cleanup: Boolean, held: Boolean = false, path: DictationPath = DictationPath.FLOATING_BUTTON) {
         if (!dictationCanStart(dictation)) return
+        // Only posts a delayed check: a provider whose process died reports no change of the folder any more.
+        promptSync.check()
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             showFeedback("Allow the microphone in the Budgie app", 3000)
             return
@@ -1646,6 +1648,9 @@ internal object DictationRuntime {
     }
 
     val promptSync: PromptVocabularySync? get() = owner?.promptSync
+
+    /** Set by the Backup and sync screen while it is in front (main thread); here, so an owner made later reports to it too. */
+    var onSyncProblemChanged: (() -> Unit)? = null
 
     @MainThread
     private fun attach(context: Context, path: DictationPath, host: DictationHost?): DictationOwner {
