@@ -222,10 +222,16 @@ object CleanupPrompts {
         return "$base $n"
     }
 
-    fun parseCustom(json: String?): List<SavedCleanupPrompt> {
-        if (json.isNullOrBlank()) return emptyList()
-        return try {
-            val array = JSONArray(json)
+    /** A raw list value with what [parseCustom] and [losesData] say of it. */
+    private class Parsed(val raw: String, val prompts: List<SavedCleanupPrompt>, val losesData: Boolean)
+    /** The last two raw values and their parses (the live list and its unreadable copy): every read asks several times. */
+    @Volatile private var parsed: List<Parsed> = emptyList()
+
+    private fun parsed(json: String): Parsed {
+        parsed.firstOrNull { it.raw == json }?.let { return it }
+        val array = try { JSONArray(json) } catch (_: Exception) { null }
+        val prompts = if (array == null) emptyList() else try {
+            // buildList gives a read-only list, so the shared copy can't be changed.
             buildList {
                 for (i in 0 until array.length()) {
                     val obj = array.optJSONObject(i) ?: continue
@@ -240,17 +246,16 @@ object CleanupPrompts {
         } catch (_: Exception) {
             emptyList()
         }
+        return Parsed(json, prompts, array == null || prompts.size < array.length()).also { parsed = listOf(it) + parsed.take(1) }
     }
+
+    fun parseCustom(json: String?): List<SavedCleanupPrompt> = if (json.isNullOrBlank()) emptyList() else parsed(json).prompts
 
     /**
      * True if [json] holds something [parseCustom] does not return: it is no JSON array, or it
      * has entries that are skipped. Saving the parsed list over it would lose that for good.
      */
-    fun losesData(json: String?): Boolean {
-        if (json.isNullOrBlank()) return false
-        val entries = try { JSONArray(json).length() } catch (_: Exception) { return true }
-        return parseCustom(json).size < entries
-    }
+    fun losesData(json: String?): Boolean = !json.isNullOrBlank() && parsed(json).losesData
 
     fun formatCustom(prompts: List<SavedCleanupPrompt>): String {
         val array = JSONArray()

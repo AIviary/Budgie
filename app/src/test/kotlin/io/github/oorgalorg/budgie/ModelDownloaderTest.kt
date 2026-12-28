@@ -309,6 +309,8 @@ internal class ModelDownloaderTest {
         }
         assertEquals(DownloadState.Error("Android's daily time for downloads is used up. Tap to continue later."), runDownload(ctc))
         assertTrue(File(staging(ctc), "$CTC.tar.bz2").exists())
+        // The next attempt's space check comes before its own delete of this folder.
+        assertFalse(File(staging(ctc), "unpacked").exists())
         assertEquals(1f, ModelDownloader.pausedProgress(ctc)!!, 0f)
         assertFalse(installed(ctc).exists())
     }
