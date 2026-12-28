@@ -28,7 +28,6 @@ import java.util.concurrent.CompletableFuture
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -165,13 +164,7 @@ internal class DictationOwner(private val context: Context) {
                 Log.e(TAG, "Cleanup after destroy failed", t)
             }
         }
-        try {
-            modelExecutor.execute(freeNative)
-        } catch (_: RejectedExecutionException) {
-            Log.w(TAG, "The model thread is gone; closing the VAD here")
-            vadPool.close()
-        }
-        modelExecutor.shutdown()
+        modelExecutor.execute(freeNative)
         started = false
     }
 
@@ -249,11 +242,7 @@ internal class DictationOwner(private val context: Context) {
 
     // --- Local model ---
 
-    // Single worker thread with idle timeout; prevents holding a thread when idle.
-    private val modelExecutor: ExecutorService = ThreadPoolExecutor(
-        1, 1, 60L, TimeUnit.SECONDS, LinkedBlockingQueue(),
-        { runnable -> Thread(runnable, CpuPin.MODEL_THREAD) },
-    ).apply { allowCoreThreadTimeOut(true) }
+    private val modelExecutor: ExecutorService get() = DictationRuntime.modelExecutor
 
     /** The service's side of [ModelHolder]; every method runs on the model thread. */
     private val modelSource = object : LocalModelSource<LocalTranscriber> {
@@ -336,7 +325,7 @@ internal class DictationOwner(private val context: Context) {
     }
 
     /**
-     * Queues [task] on the model thread; false once destroyed or when the executor refuses it.
+     * Queues [task] on the model thread; false once destroyed, or with no memory for the queue entry.
      * An exception escaping a pool thread would end the process, so it is logged here.
      */
     @AnyThread
@@ -352,8 +341,8 @@ internal class DictationOwner(private val context: Context) {
             }
             true
         } catch (t: Throwable) {
-            // Rejected after shutdown, or no memory for the queue entry: either way the caller
-            // must learn it, so a counted load gives its count back.
+            // No memory for the queue entry: the caller must learn it, so a counted load gives
+            // its count back.
             Log.w(TAG, "Model task refused (${t.javaClass.simpleName})")
             false
         }
@@ -1609,6 +1598,17 @@ internal object DictationRuntime {
 
     private var floatingHost: DictationHost? = null
     private var keyboardHost: DictationHost? = null
+
+    /**
+     * The one model thread of the process, with an idle timeout so it isn't held when unused.
+     * Shared by every owner and never shut down: an owner that ends queues its unload here, so
+     * the next owner's load runs after it. With a thread each, the two models were in memory
+     * together, and the old unload's [CpuPin.clear] unpinned the new model's workers.
+     */
+    val modelExecutor: ExecutorService = ThreadPoolExecutor(
+        1, 1, 60L, TimeUnit.SECONDS, LinkedBlockingQueue(),
+        { runnable -> Thread(runnable, CpuPin.MODEL_THREAD) },
+    ).apply { allowCoreThreadTimeOut(true) }
 
     fun attached(path: DictationPath): Boolean = synchronized(lock) { path in paths }
 

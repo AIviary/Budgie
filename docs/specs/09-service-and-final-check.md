@@ -114,8 +114,8 @@ Nothing else runs at start: no model scan, no VAD load, no alarm, no file work o
 6. PR 5: dismiss the arc, `overlay.detach()`.
 7. PR 3: end the capture as its description says (`cancelLive` on the main thread; the recorder is released by its reader thread; nothing is joined on the main thread).
 8. PR 1: `inserter.close()` (after any queued insert, frees the captured field and ends the insert thread).
-9. Queue one last task on the model executor **directly** (`submitModelTask` refuses work once destroyed): unload the model (`ModelHolder.unload`, which also unpins) and `VadPool.close()`. The task catches and logs any `Throwable` ("Cleanup after destroy failed"): an exception on a pool thread ends the process. If the executor rejects it (already shut down), log it and close `VadPool` on the main thread, as PR 3's description and CLAUDE.md say: that is quick (a detector still in use is freed when it comes back), while the model is left alone, since only the model thread may free it. Practically unreachable: only `onDestroy` shuts the executor down, after this step (review round 1).
-10. `modelExecutor.shutdown()`, then `super.onDestroy()`.
+9. Queue one last task on the model executor **directly** (`submitModelTask` refuses work once destroyed): unload the model (`ModelHolder.unload`, which also unpins) and `VadPool.close()`. The task catches and logs any `Throwable` ("Cleanup after destroy failed"): an exception on a pool thread ends the process.
+10. `super.onDestroy()`. The model executor is process-wide (`DictationRuntime.modelExecutor`) and is never shut down, so this unload runs before the next owner's load.
 
 Work still queued on the model thread finds the service destroyed and does nothing (every task checks); a load that finishes after this releases what it loaded.
 
