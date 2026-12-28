@@ -245,7 +245,15 @@ object ModelDownloader {
             Log.i(TAG, "$archive: cancelled before it started")
             post(model, DownloadState.Cancelled)
             // Off this (the main) thread; started last, so a thread that can't start leaves the rest done.
-            removal?.let { Thread({ it.carryOut() }, "Budgie:download").start() }
+            removal?.let {
+                try {
+                    Thread({ it.carryOut() }, "Budgie:download").start()
+                } catch (t: Throwable) {
+                    // No thread: deleted here, or a model deleted in place would stay busy for good.
+                    Log.e(TAG, "$archive: the removal thread didn't start", t)
+                    it.carryOut()
+                }
+            }
             return false
         }
         val control = starting.control!!

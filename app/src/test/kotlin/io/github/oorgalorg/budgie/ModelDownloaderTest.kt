@@ -670,7 +670,9 @@ internal class ModelDownloaderTest {
         val first = Thread { ModelDownloader.pruneInstalled(filesDir, cacheDir) }.apply { start() }
         assertTrue(reached.await(10, TimeUnit.SECONDS))
         val second = Thread { ModelDownloader.pruneInstalled(filesDir, cacheDir) }.apply { start() }
-        while (second.state != Thread.State.BLOCKED) Thread.sleep(5)
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (second.state != Thread.State.BLOCKED && System.nanoTime() < deadline) Thread.sleep(5)
+        assertEquals(Thread.State.BLOCKED, second.state)
         release.countDown()
         first.join(10_000)
         second.join(10_000)
