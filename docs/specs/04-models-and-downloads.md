@@ -228,7 +228,7 @@ All are cheap and safe on the main thread:
 - (deep review) `modelDir(ctx, model)` is gone: nothing called it.
 - `lastError(model)`: the message of the model's last failed download or refused start, kept until its next download is reserved. Kept here because the screen may be closed when the download fails.
 - `pausedProgress(model): Float?` (D1 (b) only): the fraction a kept partial download holds, or null.
-- `pendingSelection()`, `selectWhenDone(model)`, `clearPendingSelection()`, `takePendingSelection(archive)`: as today. Only the latest request counts; a failed, cancelled or refused download drops its own.
+- `pendingSelection()`, `selectWhenDone(model)`, `clearPendingSelection()`: as today. Only the latest request counts; a failed, cancelled or refused download drops its own.
 - `activeCount()`.
 
 ### The model row: built here, viewed in PR 7
@@ -542,7 +542,7 @@ fun ErrorMessages.download(failure: DownloadFailure, kept: Boolean): String   //
 ```
 
 **Registry** (`ModelDownloader`), keeping today's names:
-- `reserve(model): Boolean`, `refuseStart(model, failure): Boolean` ((deep review) true when it refused something), `download(env: DownloadEnv, model): Boolean`, `download(ctx, model)` (builds the env), `cancel(model)`, `cancelAll()`, `stopAll(failure)`, `state(model)`, `activeDownloads()`, `activeCount()`, `lastError(model)`, `pausedProgress(model)`, `selectWhenDone(model)`, `pendingSelection()`, `clearPendingSelection()`, `takePendingSelection(archive)`, `addListener`, `removeListener`, `isInstalled(ctx, model)`, `delete(ctx, model)`, `discardPartial(ctx, model)`, `pruneInstalled(ctx)`, and the root-based forms the context ones call (`isInstalled(filesDir, model)`, `delete(filesDir, model)`, `pruneInstalled(filesDir, cacheDir)`).
+- `reserve(model): Boolean`, `refuseStart(model, failure): Boolean` ((deep review) true when it refused something), `download(env: DownloadEnv, model): Boolean`, `download(ctx, model)` (builds the env), `cancel(model)`, `cancelAll()`, `stopAll(failure)`, `state(model)`, `activeDownloads()`, `activeCount()`, `lastError(model)`, `pausedProgress(model)`, `selectWhenDone(model)`, `pendingSelection()`, `clearPendingSelection()`, `addListener`, `removeListener`, `isInstalled(ctx, model)`, `delete(ctx, model)`, `discardPartial(ctx, model)`, `pruneInstalled(ctx)`, and the root-based forms the context ones call (`isInstalled(filesDir, model)`, `delete(filesDir, model)`, `pruneInstalled(filesDir, cacheDir)`).
 - `var callbackExecutor: java.util.concurrent.Executor` (tests set a direct executor).
 - `class DownloadEnv(val filesDir: File, val prefs: SharedPreferences, val fetcher: RangeFetcher = OkHttpFetcher(), val freeBytes: (File) -> Long = { it.usableSpace }, val syncDirectory: (File) -> Unit = ::syncDirectoryBestEffort, val newControl: () -> DownloadControl = { DownloadControl() })`. (tests prep) `newControl` gives each download thread its control, so tests can skip the retry waits.
 - (tests prep) `prepareStart(filesDir, model, select, freeBytes): StartResult`: steps 1–3 of "Starting a download" without Android (space check with its error and event, reserve, `selectWhenDone`). `DownloadService.start` calls it and starts the service only on `STARTED`. Also `discardPartial(filesDir, model)`, the root-based form.

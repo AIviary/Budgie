@@ -143,7 +143,7 @@ internal class ModelRowBinder(
     private val screen: SettingsScreen,
     /** Read by the row view too: only [RowStyle.LIST] has a delete button. */
     val style: RowStyle,
-    /** The host is deleting this model (MainActivity's `deleting`). */
+    /** The host is deleting this model (`SpeechSettingsActivity.Deletes`). */
     private val isDeleting: (Model) -> Boolean = { false },
     /** Delete `INSTALLED`: the host's confirm dialog. */
     private val confirmDelete: (Model) -> Unit = {},
