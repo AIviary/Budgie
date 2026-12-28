@@ -26,7 +26,7 @@ Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.m
 
 ## Install
 
-1. Download the APK from [GitHub Releases](https://github.com/Oorgalorg/Budgie/releases).
+1. Download the APK from [GitHub Releases](https://github.com/AIviary/Budgie/releases).
 2. Open the APK and install it.
 3. If you installed from a file, open **Settings → Apps → Budgie → ⋮ → Allow restricted settings**.
 4. Open Budgie and follow the setup assistant.
@@ -49,9 +49,9 @@ CI artifact names, signing, and the rest of the build notes are in [BUILDING.md]
 
 The setup assistant walks through:
 
-1. Welcome
+1. Welcome, with a link to the privacy policy
 2. Microphone permission
-3. Offline or online transcription
+3. Offline or online transcription. This page says where your recording goes.
 4. A local model, or a cloud provider and API key
 5. Floating button, keyboard voice typing, or both
 6. Each chosen path. The floating button needs the accessibility service. Read the explanation and agree first. Keyboard voice typing opens Android keyboard settings. A keyboard-only first run skips the accessibility explanation.
@@ -181,7 +181,7 @@ The main screen shows the status, then one row per topic with what is in use now
 | AI services | Provider keys and custom server address (https only) |
 | Battery and speed | *Save battery*, *Balanced* (default) or *Always ready*, and each setting they are made of. For speech to text on this phone. |
 | Backup and sync | Your words, prompts and style in one file |
-| Help and about | Run setup again, updates, beta releases, the installed version. Builds from GitHub Actions also show the commit. |
+| Help and about | Run setup again, updates, beta releases, the privacy policy, the installed version. Builds from GitHub Actions also show the commit. |
 
 What the presets set, and the defaults: [docs/settings.md](docs/settings.md).
 
@@ -240,7 +240,7 @@ Budgie started as a fork of [Phone Whisper](https://github.com/kafkasl/phone-whi
 
 - **Pol Alvarez** ([@kafkasl](https://github.com/kafkasl)) created Phone Whisper: the floating button, insertion through the accessibility service, local transcription with sherpa-onnx, and cleanup with prompt presets. [Sponsor him](https://github.com/sponsors/kafkasl) if the app helps you.
 - **evilknivel** ([@evilknivel](https://github.com/evilknivel)) built the 1.x fork: OpenRouter and custom servers, more models, the setup assistant, hold-to-clean-up, and translation on the arc. [Buy him a coffee](https://buymeacoffee.com/fmholzo).
-- **JagerSprinkles** ([pull requests](https://github.com/Oorgalorg/Budgie/pulls?q=is%3Apr+author%3AJagerSprinkles)) contributed dictation sessions, capture and download fixes, Gemini cleanup, and the size and idle-work reductions.
+- **JagerSprinkles** ([pull requests](https://github.com/AIviary/Budgie/pulls?q=is%3Apr+author%3AJagerSprinkles)) contributed dictation sessions, capture and download fixes, Gemini cleanup, and the size and idle-work reductions.
 
 **Software and models**
 

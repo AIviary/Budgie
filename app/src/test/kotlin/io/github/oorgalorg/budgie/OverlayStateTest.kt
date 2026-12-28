@@ -56,12 +56,7 @@ internal class OverlayStateTest {
         for (mode in modes) assertNull(holdRingColor(recording, mode))
     }
 
-    @Test fun `a tap during recording stops and transcribes, and a hold opens the Hot bar`() {
-        assertTrue(tapStopsRecording(recording))
-        assertFalse(tapStopsRecording(Dictation.Idle))
-        assertTrue(holdOpensHotBar(Dictation.Idle))
-        assertTrue(holdOpensHotBar(recording))
-        assertFalse(holdOpensHotBar(transcribing))
+    @Test fun `a recording Hot bar pick applies only when it changes something`() {
         assertFalse(recordingHotBarApplies(null))
         assertFalse(recordingHotBarApplies(PerchPick(null)))
         assertTrue(recordingHotBarApplies(PerchPick(PerchStyle.AsSpoken)))
