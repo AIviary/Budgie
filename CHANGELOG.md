@@ -36,6 +36,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - **Keep in sync** also looks at the folder when a recording starts. Before, changes from another device could stop arriving after Android closed the storage app, until a list changed on this phone.
 - The log no longer names the sync folder when the folder can't be read.
 - The budgie on the floating button now has the same size when it is still and when it moves. Before, it became smaller when an animation stopped.
+- Setup assistant with TalkBack: after you pick a provider, a cleanup mode or an input path, the focus stays on the row you picked. It no longer jumps to the top of the page.
+
 ## 2.3.0 – 2026-12-27
 
 ### Added

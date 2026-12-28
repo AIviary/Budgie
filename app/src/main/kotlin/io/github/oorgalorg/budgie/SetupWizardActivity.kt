@@ -11,6 +11,7 @@ import android.text.InputType.TYPE_TEXT_VARIATION_URI
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager.LayoutParams.FLAG_SECURE
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
 import android.widget.EditText
 import android.widget.ImageView
@@ -157,6 +158,7 @@ class SetupWizardActivity : StatusScreen() {
         keyAnswer = null
         // A provider not accepted by Next is dropped with its page; the page's rebuilds keep it.
         if (target != SetupStep.CLEANUP_SERVICE) pickedProvider = null
+        if (!keepPosition) pickedOption = null
         step = target
         // Key fields: kept out of screenshots and the recent apps' previews.
         if (securesWindow(target)) window.addFlags(FLAG_SECURE) else window.clearFlags(FLAG_SECURE)
@@ -284,6 +286,9 @@ class SetupWizardActivity : StatusScreen() {
         return icon
     }
 
+    /** The title of the option row tapped last, until the page it rebuilt shows that row again. */
+    private var pickedOption: String? = null
+
     /**
      * An option: a row with a radio that takes no touches. The row reports itself as a radio button
      * with its state on every refresh, so TalkBack reads it in one stop. [pick] refreshes the page
@@ -294,7 +299,15 @@ class SetupWizardActivity : StatusScreen() {
             it.isClickable = false
             it.isFocusable = false
         }
-        val row = settingsRow(title, subtitle, dot, icon) { pick() }
+        val row = settingsRow(title, subtitle, dot, icon) {
+            pickedOption = title
+            pick()
+        }
+        // The pick rebuilt the page: TalkBack's focus goes back to the picked row, not to the top.
+        if (title == pickedOption) {
+            pickedOption = null
+            row.post { row.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }
+        }
         onRefresh {
             val on = checked()
             dot.isChecked = on
