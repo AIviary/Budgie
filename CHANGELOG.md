@@ -4,8 +4,12 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Changed
+- After you add, edit or delete a style or a saved prompt, the Cleanup screen rebuilds only those lists. The rest of the page stays.
+
 ### Fixed
 - A cloud reply whose error is a plain string, such as `"model not loaded"`, now shows that text. Before, cleanup, translation and Gemini transcription could show only "API error".
+
 
 ## 2.4.0-beta.2 – 2026-12-28
 
