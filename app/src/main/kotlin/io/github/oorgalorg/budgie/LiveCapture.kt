@@ -79,9 +79,9 @@ internal class LiveCapture<S : LiveSink>(
      */
     fun takeSegmenter(): S? {
         pump.close()
-        // Already given up by cancelLive: nothing to wait for.
+        // Already given up: nothing to wait for.
         if (owner.get() == CANCELLED) return null
-        if (!pump.join(joinTimeoutMs) && owner.compareAndSet(THREAD, ABANDONED)) {
+        if (!pump.join(joinTimeoutMs) && owner.compareAndSet(THREAD, CANCELLED)) {
             Log.w(TAG, "Live segmenter still busy after $joinTimeoutMs ms; using the normal path")
             return null
         }
@@ -187,7 +187,6 @@ internal class LiveCapture<S : LiveSink>(
         // Who owns the sink: the segmenter thread, the caller of takeSegmenter, or nobody.
         const val THREAD = 0
         const val HANDED = 1
-        const val ABANDONED = 2
-        const val CANCELLED = 3
+        const val CANCELLED = 2
     }
 }

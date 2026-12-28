@@ -82,6 +82,10 @@ object Audio {
     /** One step of PCM16 as a float: dividing by 32768 and multiplying by this are exact alike. */
     private const val PCM_STEP = 1f / 32768f
 
+    /** Sample [index] of little-endian PCM16 as a float in [-1, 1). */
+    fun pcmSample(pcm: ByteArray, index: Int): Float =
+        ((pcm[2 * index + 1].toInt() shl 8) or (pcm[2 * index].toInt() and 0xFF)).toShort() * PCM_STEP
+
     /**
      * Brings the speech in [samples] to [TARGET_RMS], in place, and returns the gain applied. The
      * level is the RMS of the 20 ms frames within 20 dB of the 98th-percentile frame, so pauses
@@ -104,17 +108,12 @@ object Audio {
     fun normalizePcm(pcm: ByteArray, length: Int = pcm.size): Float {
         val count = length / 2
         if (count == 0) return 1f
-        fun sample(i: Int): Int {
-            val lo = pcm[i * 2].toInt() and 0xFF
-            val hi = pcm[i * 2 + 1].toInt()
-            return ((hi shl 8) or lo).toShort().toInt()
-        }
         var peak = 0f
-        for (i in 0 until count) peak = maxOf(peak, abs(sample(i) / 32768f))
-        val gain = gainFor(frameEnergies(count) { i -> sample(i) / 32768.0 }, peak)
+        for (i in 0 until count) peak = maxOf(peak, abs(pcmSample(pcm, i)))
+        val gain = gainFor(frameEnergies(count) { i -> pcmSample(pcm, i).toDouble() }, peak)
         if (gain == 1f) return 1f
         for (i in 0 until count) {
-            val v = (sample(i) * gain).toInt().coerceIn(-32768, 32767)
+            val v = (pcmSample(pcm, i) * 32768f * gain).toInt().coerceIn(-32768, 32767)
             pcm[i * 2] = (v and 0xFF).toByte()
             pcm[i * 2 + 1] = (v shr 8 and 0xFF).toByte()
         }
@@ -188,9 +187,7 @@ object Audio {
         /** Filters the first [length] bytes of little-endian PCM16 in [pcm] in place, clipped to its range. */
         fun process(pcm: ByteArray, length: Int = pcm.size) {
             for (i in 0 until length / 2) {
-                val lo = pcm[i * 2].toInt() and 0xFF
-                val hi = pcm[i * 2 + 1].toInt()
-                val v = next(((hi shl 8) or lo).toShort().toDouble()).roundToInt().coerceIn(-32768, 32767)
+                val v = next(pcmSample(pcm, i) * 32768.0).roundToInt().coerceIn(-32768, 32767)
                 pcm[i * 2] = (v and 0xFF).toByte()
                 pcm[i * 2 + 1] = (v shr 8 and 0xFF).toByte()
             }
