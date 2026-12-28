@@ -11,6 +11,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - The accessibility explanation now covers only what the accessibility service does. The offline or online setup page says where your recording goes.
 - The accessibility service description in Android settings no longer says that it records audio.
 - **About** and the store text link the new project page, [github.com/AIviary/Budgie](https://github.com/AIviary/Budgie).
+- A recording kept for a retry (orange button) is discarded when Android reports that the phone is out of memory, but only when it is larger than about 5 MB (about 2.5 minutes). The message "Recording discarded: the phone is out of memory" shows, and the phone does not buzz. Shorter recordings stay. Ordinary memory warnings keep every recording, and a kept text always stays.
 
 ## 2.3.0 – 2026-12-27
 
