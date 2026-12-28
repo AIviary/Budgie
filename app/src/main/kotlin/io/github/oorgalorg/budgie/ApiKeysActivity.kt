@@ -1,14 +1,10 @@
 package io.github.oorgalorg.budgie
 
 import android.content.DialogInterface
-import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType.TYPE_CLASS_TEXT
-import android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
 import android.text.InputType.TYPE_TEXT_VARIATION_URI
-import android.view.View.IMPORTANT_FOR_AUTOFILL_NO
 import android.view.WindowManager
-import android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
 import android.widget.LinearLayout
 import androidx.core.content.edit
 import androidx.core.widget.doAfterTextChanged
@@ -61,10 +57,6 @@ internal class ApiKeysActivity : SettingsScreen() {
         if (tag == DialogTags.ADDRESS) editAddress() else super.reopenDialog(tag, args)
     }
 
-    private fun storedAddress(): String = prefs().getString(CUSTOM_BASE_URL_PREF, null).orEmpty()
-
-    private fun savedKey(provider: CloudProvider): String = cleanApiKey(prefs().getString(provider.keyPref, null).orEmpty())
-
     // --- Keys ---
 
     private fun keyRow(provider: CloudProvider): LinearLayout = valueRow(
@@ -77,14 +69,7 @@ internal class ApiKeysActivity : SettingsScreen() {
     private fun editKey(provider: CloudProvider) {
         val saved = savedKey(provider)
         val hint = if (saved.isEmpty()) "Paste your API key" else "Saved key ${maskedKey(saved)}: leave empty to keep it"
-        val field = textField(hint) {
-            imeOptions = IME_FLAG_NO_PERSONALIZED_LEARNING // keep the key out of the keyboard's memory
-            importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO
-            // Masking comes last, and there is no setSingleLine: it would swap the password
-            // transformation for its own and show the key. Password input is one line already.
-            inputType = TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD
-            typeface = Typeface.DEFAULT // a password field would otherwise switch to monospace
-        }
+        val field = textField(hint) { asKeyField() }
         val builder = MaterialAlertDialogBuilder(this)
             .setTitle("${provider.label} API key")
             .setView(dialogContent(field))

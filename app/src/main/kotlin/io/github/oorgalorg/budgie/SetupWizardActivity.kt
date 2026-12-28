@@ -1,15 +1,12 @@
 package io.github.oorgalorg.budgie
 
-import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType.TYPE_CLASS_TEXT
-import android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
 import android.text.InputType.TYPE_TEXT_VARIATION_URI
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager.LayoutParams.FLAG_SECURE
-import android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -562,18 +559,6 @@ class SetupWizardActivity :
         page.addView(field, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { setMargins(dp(16), dp(12), dp(16), 0) })
     }
 
-    /** Masked, kept out of the keyboard's memory and autofill; starts with the draft, never with the saved key. */
-    private fun TextInputEditText.asKeyField(draft: String) {
-        imeOptions = IME_FLAG_NO_PERSONALIZED_LEARNING
-        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-        // Masking last, and no setSingleLine after it, which would show the key. A password field is one line.
-        inputType = TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD
-        // Not the monospace a password field would switch to.
-        typeface = Typeface.DEFAULT
-        setText(draft)
-        setSelection(draft.length)
-    }
-
     private fun TextInputEditText.asAddressField(start: String) {
         inputType = TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_URI
         setSingleLine()
@@ -586,10 +571,6 @@ class SetupWizardActivity :
         val shown = fields ?: return
         drafts.leavePage(shown.provider, shown.key.text.toString(), shown.address?.text?.toString(), shown.stored)
     }
-
-    private fun storedAddress(): String = prefs().getString(CUSTOM_BASE_URL_PREF, null).orEmpty()
-
-    private fun savedKey(provider: CloudProvider): String = cleanApiKey(prefs().getString(provider.keyPref, null).orEmpty())
 
     /**
      * [provider]'s target as far as setup goes (the model doesn't count there), whatever the
