@@ -30,7 +30,7 @@ internal class PromptVocabularyActivity : SettingsScreen() {
         try {
             SharedFolder.pick(this, uri)
         } catch (e: SecurityException) {
-            Log.w("Budgie", "No lasting access to the picked folder", e)
+            Log.w("Budgie", "No lasting access to the picked folder: ${e.javaClass.simpleName}")
             return@registerForActivityResult toast("This folder can't be used. Pick another one.")
         }
         checkSync()
@@ -113,12 +113,12 @@ internal class PromptVocabularyActivity : SettingsScreen() {
 
     override fun onResume() {
         super.onResume()
-        DictationRuntime.promptSync?.onProblemChanged = ::refresh
+        DictationRuntime.onSyncProblemChanged = ::refresh
         checkSync()
     }
 
     override fun onPause() {
-        DictationRuntime.promptSync?.onProblemChanged = null
+        DictationRuntime.onSyncProblemChanged = null
         super.onPause()
     }
 
@@ -216,7 +216,7 @@ internal class PromptVocabularyActivity : SettingsScreen() {
             val result = try {
                 work()
             } catch (e: Exception) {
-                Log.w("Budgie", "Prompts and vocabulary file", e)
+                Log.w("Budgie", "Prompts and vocabulary file: ${e.javaClass.simpleName}")
                 null
             }
             runOnUiThread { if (!isDestroyed) done(result) }
