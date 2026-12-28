@@ -36,7 +36,7 @@ Budgie has two product flavors with the same `applicationId`. F-Droid and the Gi
 
 The `foss` flavor has no Google Play, Play services or Firebase library. Each `foss` build runs `checkFossDependencies`. That task fails when the `foss` runtime classpath contains a `com.google.android.play`, `com.google.android.gms` or `com.google.firebase` module.
 
-The F-Droid recipe must build the `foss` flavor. Change the recipe before the first tag that has the flavors. Without the change, the build makes both flavors and the APK path changes, so the build fails or takes the wrong APK. Put these lines in each `Builds` entry:
+F-Droid does not list Budgie now. The `fdroiddata` merge request [!63325](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/63325) was closed on December 21, 2026, without a merge. When a recipe goes to `fdroiddata` again, it must build the `foss` flavor. Without that, the build makes both flavors and the APK path changes, so the build fails or takes the wrong APK. Put these lines in each `Builds` entry:
 
 ```yaml
     gradle:
