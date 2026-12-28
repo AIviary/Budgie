@@ -9,7 +9,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ### Fixed
 - When the voice detector fails to load while memory is short, Budgie tries again after it next frees its memory (idle, screen off or low memory), not only after "Trim silence" is switched.
-- Transcribe while you speak: steady noise that counts as speech for more than a minute no longer makes Budgie hold more and more audio. The live parts stop, and the whole recording is transcribed after the stop.
+- Transcribe while you speak: steady noise or speech without a pause for more than a minute no longer makes Budgie hold more and more audio. The live parts stop, and the whole recording is transcribed after the stop.
 
 ## 2.3.0 – 2026-12-27
 

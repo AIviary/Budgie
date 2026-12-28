@@ -381,7 +381,7 @@ internal class DictationOwner(private val context: Context) {
         } finally {
             if (model != null) {
                 CpuPin.afterLoad(key.cluster)
-                // Only the workers stay pinned: no decode may follow this load.
+                // Only the workers stay pinned: this thread is unpinned now, and the next decode pins it again.
                 CpuPin.afterDecode()
             } else {
                 CpuPin.clear()
