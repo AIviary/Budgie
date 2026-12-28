@@ -39,6 +39,8 @@ import java.util.Locale
  */
 class SetupWizardActivity : StatusScreen() {
 
+    override val modelRows = ModelRowBinder(this, RowStyle.SETUP)
+
     /** Typed keys and the typed address, per provider, for as long as the assistant lives. */
     private val drafts = KeyDrafts()
 

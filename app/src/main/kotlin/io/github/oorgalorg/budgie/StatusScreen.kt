@@ -24,7 +24,7 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
     internal val mic = MicPermissionAsker(this) { code -> requestMicrophone(code) }
 
     /** The screen's model rows, if it shows any; built with the screen, before [onCreate] runs. */
-    internal open val modelRows = ModelRowBinder(this, RowStyle.SETUP)
+    internal open val modelRows: ModelRowBinder? = null
 
     /**
      * The binder updates only its rows. A finished download changes the rest of the screen, and any
@@ -42,14 +42,14 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
 
     /** Attaches everything, then the base class refreshes. */
     override fun onResume() {
-        modelRows.resume()
+        modelRows?.resume()
         ModelDownloader.addListener(downloadEnded)
         service.attach()
         super.onResume()
     }
 
     override fun onPause() {
-        modelRows.pause()
+        modelRows?.pause()
         ModelDownloader.removeListener(downloadEnded)
         service.detach()
         super.onPause()
