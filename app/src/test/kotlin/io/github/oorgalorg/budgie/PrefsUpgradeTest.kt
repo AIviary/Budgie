@@ -132,6 +132,11 @@ class PrefsUpgradeTest {
         assertTrue(store.custom.single().settings!!.spokenPunctuation)
         // The seed of this install stays.
         assertEquals(4, prefs.getInt("num_threads", 0))
+        // The upgrade can run again, as the next process start does.
+        val once = prefs.all
+        Prefs.upgrade(prefs)
+        Prefs.upgrade(prefs)
+        assertEquals(once, prefs.all)
     }
 
     @Test fun `an old backup restores on the same phone`() {
