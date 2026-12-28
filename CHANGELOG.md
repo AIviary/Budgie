@@ -4,12 +4,27 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+
+### Fixed
+- Cleanup and translation of a long dictation (past about 15 minutes) with Claude or Gemini no longer end as "The result was cut off (too long)".
+- Gemini models whose thinking can't be turned off, such as `gemini-2.5-pro`, get the time and room they need, so cleanup with them no longer times out or gets cut off.
+
+## 2.4.0-beta.1 – 2026-12-28
+
+This is a beta of 2.4.0.
+
 ### Added
 - **Help and about** has a **Privacy policy** row. The setup welcome page links the policy too. The link opens [aiviary.github.io/Budgie/PRIVACY.html](https://aiviary.github.io/Budgie/PRIVACY.html).
+- **The setup assistant asks whether you want AI cleanup**, with a before and after example. A yes walks you through the service and its key, when to clean up, the style (with the same live example as in the settings) and the tone. **Not now** and **Set up later** go straight on, and set cleanup to Never.
+- **Try it**: the last page of the setup assistant has a field for a first dictation, once Budgie is ready.
+- **Get a key** in the setup assistant opens the page of the service's website where you make an API key.
 - **Help and about** has a **Report a problem** row. It opens a new GitHub issue for wrong or harmful AI cleanup output.
 - The Google Play build gets its updates from Play. It asks at most once a day to download a new version, then offers a restart. Its **Updates** row opens the Play Store, it has no GitHub update check and no **Include beta releases** switch, and setup skips **Allow restricted settings**. The GitHub and F-Droid build does not change.
 
 ### Changed
+- The setup assistant uses the names, icons and rows of the settings, in plainer words. Its last page has the status card and the next steps of the main screen, and opens the real settings pages. It recommends speech to text on the phone, the floating button, and cleanup set to Always.
+- If you use only keyboard voice typing, the last page of the setup assistant no longer explains cleanup with the floating button.
+- The setup assistant no longer has a page of its own for **Keep running**. Its last page links the **Keep running** settings.
 - AI cleanup with a long vocabulary uses less time, and a very long dictation uses less memory. In a dictation of more than about 2,000 words, Budgie no longer takes back a vocabulary word that cleanup added by itself.
 - The accessibility explanation now covers only what the accessibility service does. The offline or online setup page says where your recording goes. The **Cleanup** screen says that the text of a cleaned-up or translated dictation goes to the cleanup service, and the recording does not.
 - The accessibility service description in Android settings no longer says that it records audio.
@@ -33,8 +48,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - **Keep in sync** also looks at the folder when a recording starts. Before, changes from another device could stop arriving after Android closed the storage app, until a list changed on this phone.
 - The log no longer names the sync folder when the folder can't be read.
 - The budgie on the floating button now has the same size when it is still and when it moves. Before, it became smaller when an animation stopped.
-- Cleanup and translation of a long dictation (past about 15 minutes) with Claude or Gemini no longer end as "The result was cut off (too long)".
-- Gemini models whose thinking can't be turned off, such as `gemini-2.5-pro`, get the time and room they need, so cleanup with them no longer times out or gets cut off.
+- Setup assistant with TalkBack: after you pick a provider, a cleanup mode or an input path, the focus stays on the row you picked. It no longer jumps to the top of the page.
+- With gesture navigation, a press or drag that starts on the floating button is no longer taken as a Back swipe.
 
 ## 2.3.0 – 2026-12-27
 
