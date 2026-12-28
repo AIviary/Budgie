@@ -15,7 +15,7 @@ class UpdateCheckTest {
         pre: Boolean = tag.contains("-"),
         code: Int? = null,
         url: String = "https://github.com/AIviary/Budgie/releases/tag/$tag",
-    ) = UpdateCheck.Release(tag, tag.removePrefix("v"), code, pre, url)
+    ) = UpdateCheck.Release(tag.removePrefix("v"), code, pre, url)
 
     // --- Version compare ---
 
@@ -49,12 +49,19 @@ class UpdateCheckTest {
         assertTrue(UpdateCheck.needsCheck(1_000L + day, 1_000L))
     }
 
-    @Test fun `a successful check stores the list and the time`() {
+    @Test fun `a successful check stores only the newest stable and the newest of all`() {
         val prefs = FakePrefs()
-        val list = listOf(release("v1.13.2", pre = false))
-        UpdateCheck.storeSuccess(prefs, list, 5_000L)
+        val stable = release("v2.0.3", pre = false, code = 51)
+        val beta = release("v2.1.0-beta.2")
+        val list = listOf(release("v1.13.2", pre = false), release("v2.0.2", pre = false), stable, release("v2.1.0-beta.1"), beta)
+        UpdateCheck.storeSuccess(prefs, list, installed, 5_000L)
         assertEquals(5_000L, UpdateCheck.lastCheckMs(prefs))
-        assertEquals(list, UpdateCheck.cachedReleases(prefs))
+        assertEquals(listOf(stable, beta), UpdateCheck.cachedReleases(prefs))
+        assertEquals(stable, UpdateCheck.currentOffer(prefs, installed))
+        prefs.edit().putBoolean(Prefs.INCLUDE_BETA_RELEASES.key, true).apply()
+        assertEquals(beta, UpdateCheck.currentOffer(prefs, installed))
+        // After the update to the offered version nothing stale is offered.
+        assertNull(UpdateCheck.currentOffer(prefs, UpdateCheck.Installed(60, "2.1.0-beta.2")))
         assertFalse(UpdateCheck.needsCheck(UpdateCheck.lastCheckMs(prefs), 5_000L + 60_000L))
     }
 
@@ -92,7 +99,7 @@ class UpdateCheckTest {
     @Test fun `a failed check does not replace a stored list`() {
         val prefs = FakePrefs()
         val stored = listOf(release("v2.0.3", pre = false))
-        UpdateCheck.storeSuccess(prefs, stored, 9_000L)
+        UpdateCheck.storeSuccess(prefs, stored, installed, 9_000L)
         UpdateCheck.storeFailure(prefs, 10_000L)
         assertEquals(stored, UpdateCheck.cachedReleases(prefs))
         assertEquals(10_000L, UpdateCheck.lastCheckMs(prefs))
@@ -119,5 +126,12 @@ class UpdateCheckTest {
         assertEquals(50, parsed[0].versionCode)
         assertNull(parsed[1].versionCode)
         assertTrue(parsed[1].prerelease)
+    }
+
+    @Test fun `a list stored by an older version is still read`() {
+        val prefs = FakePrefs()
+        val url = "https://github.com/AIviary/Budgie/releases/tag/v2.0.3"
+        prefs.edit().putString(Prefs.UPDATE_CHECK_CACHE.key, """[{"tag":"v2.0.3","name":"2.0.3","pre":false,"url":"$url"}]""").apply()
+        assertEquals(UpdateCheck.Release("2.0.3", null, false, url), UpdateCheck.currentOffer(prefs, installed))
     }
 }

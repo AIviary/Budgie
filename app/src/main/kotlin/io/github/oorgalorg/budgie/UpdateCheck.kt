@@ -25,7 +25,6 @@ internal object UpdateCheck {
     data class Installed(val versionCode: Int, val versionName: String)
 
     data class Release(
-        val tag: String,
         val versionName: String,
         val versionCode: Int?,
         val prerelease: Boolean,
@@ -101,7 +100,6 @@ internal object UpdateCheck {
         val array = JSONArray()
         for (release in releases) {
             array.put(JSONObject().apply {
-                put("tag", release.tag)
                 put("name", release.versionName)
                 put("pre", release.prerelease)
                 put("url", release.url)
@@ -120,19 +118,22 @@ internal object UpdateCheck {
         val out = ArrayList<Release>(array.length())
         for (i in 0 until array.length()) {
             val obj = array.optJSONObject(i) ?: continue
-            val tag = obj.stringOrNull("tag") ?: continue
             val name = obj.stringOrNull("name") ?: continue
             val url = obj.stringOrNull("url")?.takeIf(::isReleaseUrl) ?: continue
             val code = obj.opt("code") as? Int
-            out += Release(tag, name, code, obj.optBoolean("pre"), url)
+            out += Release(name, code, obj.optBoolean("pre"), url)
         }
         return out
     }
 
-    /** Writes a successful list and the check time. */
-    fun storeSuccess(prefs: SharedPreferences, releases: List<Release>, nowMs: Long) {
+    /**
+     * Writes the check time and, of [releases], only what [offer] can pick for [installed]: the
+     * newest stable and the newest of all. The screens parse the stored list at every refresh.
+     */
+    fun storeSuccess(prefs: SharedPreferences, releases: List<Release>, installed: Installed, nowMs: Long) {
+        val kept = listOfNotNull(offer(releases, installed, false), offer(releases, installed, true)).distinct()
         prefs.edit {
-            put(Prefs.UPDATE_CHECK_CACHE, encodeCache(releases))
+            put(Prefs.UPDATE_CHECK_CACHE, encodeCache(kept))
             put(Prefs.UPDATE_CHECK_AT, nowMs.toString())
         }
     }
@@ -188,7 +189,7 @@ internal object UpdateCheck {
         val name = versionNameOf(tag) ?: return null
         val body = obj.stringOrNull("body").orEmpty()
         val code = VERSION_CODE.find(body)?.groupValues?.get(1)?.toIntOrNull()
-        return Release(tag, name, code, obj.optBoolean("prerelease"), url)
+        return Release(name, code, obj.optBoolean("prerelease"), url)
     }
 
     private fun versionNameOf(tag: String): String? {

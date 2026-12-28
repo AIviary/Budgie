@@ -29,6 +29,10 @@ class MainActivity : StatusScreen() {
     /** Read once per screen. */
     private val installed: UpdateCheck.Installed by lazy { UpdateCheck.installed(this) }
 
+    init {
+        Store.attachInAppUpdates(this)
+    }
+
     override fun buildScreen(savedInstanceState: Bundle?) {
         // Read before the page is built, so the card opens with its real text, not a placeholder.
         reading = readSetup()
@@ -76,7 +80,7 @@ class MainActivity : StatusScreen() {
         ensureModelSelected()
         // The base class attaches the rows and the service, then refreshes.
         super.onResume()
-        checkForUpdates()
+        if (!Store.PLAY) checkForUpdates()
     }
 
     /** Reads the state once, then every row shows it. */
@@ -286,7 +290,7 @@ class MainActivity : StatusScreen() {
         UpdateCheck.fetch { releases ->
             val now = System.currentTimeMillis()
             try {
-                if (releases != null) UpdateCheck.storeSuccess(appPrefs, releases, now)
+                if (releases != null) UpdateCheck.storeSuccess(appPrefs, releases, installed, now)
                 else UpdateCheck.storeFailure(appPrefs, now)
             } finally {
                 // Also when storing throws: the flag would otherwise block every check until the process ends.

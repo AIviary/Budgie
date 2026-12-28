@@ -190,6 +190,20 @@ internal class LiveSegmenterTest {
 
     // --- Letting go of silence ---
 
+    @Test fun `speech that never pauses closes the segmenter once a minute is held`() {
+        val detector = FakeDetector()
+        detector.speech = { true }
+        val segmenter = LiveSegmenter(detector, decode = Decoder())
+        val limit = Audio.samples(LiveSegmenter.MAX_HELD_S)
+        segmenter.feedRange(0, limit)
+        assertFalse(segmenter.closed)
+        assertEquals(limit, segmenter.heldSamples)
+        segmenter.feedRange(limit, limit + CHUNK)
+        assertTrue(segmenter.closed)
+        assertEquals(0, segmenter.heldSamples)
+        assertEquals(LiveSegmenter.Result.Failed, segmenter.finish())
+    }
+
     @Test fun `ten minutes without speech hold at most twice the kept silence`() {
         val detector = FakeDetector()
         val segmenter = LiveSegmenter(detector, decode = Decoder())

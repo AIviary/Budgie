@@ -8,6 +8,11 @@ name: Release
 # file), RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS and RELEASE_KEY_PASSWORD. Every release is
 # signed with the same key, so it installs over the previous one. Without them the build fails:
 # an APK signed with a throwaway key couldn't be updated later.
+#
+# The GitHub release gets the foss APK only. The play App Bundle (.aab) is a workflow artifact,
+# never a release asset. It holds its own R8 mapping and native symbols for Play. The bundle is
+# signed with the Play upload key when the four UPLOAD_* secrets exist (same form as RELEASE_*),
+# else with the release key and a warning. See docs/play-release.md.
 on:
   push:
     tags: ["v*"]
@@ -18,7 +23,8 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    # Stop a hung job after 20 minutes. Successful jobs finish in about 6 minutes.
+    # Stop a hung job after 20 minutes. Successful jobs finish in about 8 minutes: the play
+    # bundle reuses the foss native build.
     timeout-minutes: 20
     # Only this job may write, to create the release.
     permissions:
@@ -94,15 +100,15 @@ jobs:
           echo "RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
       - run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
-          ./gradlew testDebugUnitTest assembleRelease
+          ./gradlew testFossDebugUnitTest testPlayDebugUnitTest assembleFossRelease
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
       - run: |
-          cp app/build/outputs/apk/release/app-release.apk "budgie-${GITHUB_REF_NAME}.apk"
+          cp app/build/outputs/apk/foss/release/app-foss-release.apk "budgie-${GITHUB_REF_NAME}.apk"
           # Release builds are shrunk with R8; this file turns the short names in a crash log back.
-          cp app/build/outputs/mapping/release/mapping.txt "budgie-${GITHUB_REF_NAME}-mapping.txt"
+          cp app/build/outputs/mapping/fossRelease/mapping.txt "budgie-${GITHUB_REF_NAME}-mapping.txt"
       - name: Release notes from CHANGELOG.md
         run: |
           tag="${GITHUB_REF_NAME#v}"
@@ -140,3 +146,32 @@ jobs:
           body_path: release-notes.md
           # A file missing from the list above fails the release instead of being left out.
           fail_on_unmatched_files: true
+      # After the GitHub release, so a failed bundle never holds back the APK.
+      - name: Build the play bundle
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          if [ -n "$UPLOAD_KEYSTORE_BASE64" ] && [ -n "$UPLOAD_KEYSTORE_PASSWORD" ] && [ -n "$UPLOAD_KEY_ALIAS" ] && [ -n "$UPLOAD_KEY_PASSWORD" ]; then
+            echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+            export RELEASE_KEYSTORE_FILE="$RUNNER_TEMP/upload.keystore"
+            export RELEASE_KEYSTORE_PASSWORD="$UPLOAD_KEYSTORE_PASSWORD"
+            export RELEASE_KEY_ALIAS="$UPLOAD_KEY_ALIAS"
+            export RELEASE_KEY_PASSWORD="$UPLOAD_KEY_PASSWORD"
+            echo "The Play upload key signs the bundle."
+          else
+            echo "::warning::UPLOAD_* secrets are absent. The release key signs the bundle. Play accepts it only if the release key is the upload key."
+          fi
+          ./gradlew bundlePlayRelease
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab "budgie-${GITHUB_REF_NAME}-play.aab"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: budgie-${{ github.ref_name }}-play.aab
+          archive: false
+          if-no-files-found: error
