@@ -153,13 +153,7 @@ internal class DictationOwner(private val context: Context) {
                 Log.e(TAG, "Cleanup after destroy failed", t)
             }
         }
-        try {
-            modelExecutor.execute(freeNative)
-        } catch (_: RejectedExecutionException) {
-            Log.w(TAG, "The model thread is gone; closing the VAD here")
-            vadPool.close()
-        }
-        modelExecutor.shutdown()
+        modelExecutor.execute(freeNative)
         started = false
     }
 
@@ -231,11 +225,7 @@ internal class DictationOwner(private val context: Context) {
 
     // --- Local model ---
 
-    // Single worker thread with idle timeout; prevents holding a thread when idle.
-    private val modelExecutor: ExecutorService = ThreadPoolExecutor(
-        1, 1, 60L, TimeUnit.SECONDS, LinkedBlockingQueue(),
-        { runnable -> Thread(runnable, CpuPin.MODEL_THREAD) },
-    ).apply { allowCoreThreadTimeOut(true) }
+    private val modelExecutor: ExecutorService get() = DictationRuntime.modelExecutor
 
     /** The service's side of [ModelHolder]; every method runs on the model thread. */
     private val modelSource = object : LocalModelSource<LocalTranscriber> {
@@ -1568,6 +1558,17 @@ internal object DictationRuntime {
 
     private var floatingHost: DictationHost? = null
     private var keyboardHost: DictationHost? = null
+
+    /**
+     * The one model thread of the process, with an idle timeout so it isn't held when unused.
+     * Shared by every owner and never shut down: an owner that ends queues its unload here, so
+     * the next owner's load runs after it. With a thread each, the two models were in memory
+     * together, and the old unload's [CpuPin.clear] unpinned the new model's workers.
+     */
+    val modelExecutor: ExecutorService = ThreadPoolExecutor(
+        1, 1, 60L, TimeUnit.SECONDS, LinkedBlockingQueue(),
+        { runnable -> Thread(runnable, CpuPin.MODEL_THREAD) },
+    ).apply { allowCoreThreadTimeOut(true) }
 
     fun attached(path: DictationPath): Boolean = synchronized(lock) { path in paths }
 
