@@ -1293,21 +1293,10 @@ internal class DictationOwner(private val context: Context) {
     private fun translateWithTemporaryWhisper(folder: String, samples: FloatArray, sessionId: Long): String? {
         val prefs = prefs()
         val cluster = prefs[Prefs.CPU_CLUSTER]
-        CpuPin.prepareLoad(cluster)
-        val whisper = try {
-            val threads = threadsForLoad(prefs[Prefs.NUM_THREADS], cluster)
-            LocalTranscriber.create(File(LocalTranscriber.modelsDir(context), folder), threads, prefs[Prefs.LANGUAGE])
-        } catch (t: Throwable) {
-            // create catches only exceptions: an Error must not leave the thread pinned.
-            CpuPin.clear()
-            throw t
-        }
-        if (whisper == null) {
-            CpuPin.clear()
-            return null
-        }
+        val whisper = loadModel(
+            modelLoadKey(folder, prefs[Prefs.NUM_THREADS], cores(), cluster, prefs[Prefs.LANGUAGE]),
+        ) ?: return null
         try {
-            CpuPin.afterLoad(cluster)
             if (!state.isActive(sessionId)) return null
             CpuPin.beforeDecode(cluster)
             return whisper.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true)

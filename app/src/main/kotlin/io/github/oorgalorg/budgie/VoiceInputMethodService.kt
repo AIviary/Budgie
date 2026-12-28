@@ -252,15 +252,6 @@ class VoiceInputMethodService : InputMethodService() {
             Log.i(TAG, "Keyboard insert: ${InsertResult.COMMITTED}")
             return InsertResult.COMMITTED
         }
-        val after = imeInsert(
-            startedInPassword = startedInPassword,
-            currentInputType = currentInputEditorInfo?.inputType,
-            hasConnection = false,
-        )
-        if (after is FirstStep.Stop && after.result == InsertResult.PASSWORD) {
-            Log.i(TAG, "Keyboard insert: ${InsertResult.PASSWORD}")
-            return InsertResult.PASSWORD
-        }
         copyFailed(text)
         Log.i(TAG, "Keyboard insert: ${InsertResult.FAILED}")
         return InsertResult.FAILED
