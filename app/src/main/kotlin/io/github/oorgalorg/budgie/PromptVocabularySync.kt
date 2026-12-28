@@ -26,6 +26,9 @@ internal class PromptVocabularySync(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
     private var watch: Watch? = null
 
+    /** True while the folder watch thread runs. */
+    val watching: Boolean get() = watch != null
+
     /** What stopped the last check, for the settings screen; null when it went through. */
     var problem: String? = null
         private set(value) {
