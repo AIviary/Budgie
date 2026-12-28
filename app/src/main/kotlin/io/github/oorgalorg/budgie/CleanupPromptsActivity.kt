@@ -45,10 +45,39 @@ class CleanupPromptsActivity : SettingsScreen() {
     /** The stored prompts the rows were built from. */
     private var shownPrompts: String? = null
 
+    private lateinit var stylesBox: LinearLayout
+    private lateinit var promptsBox: LinearLayout
+    /** Refreshers of the list rows, dropped when those rows are built again. */
+    private var listUpdates = emptyList<() -> Unit>()
+
     override fun rebuildIfStale() {
         // [onResume] refreshes; a check on start that refreshed too would do it twice.
-        if (CleanupPrompts.customJson(prefs()) != shownPrompts) showScreen(keepPosition = true)
+        if (CleanupPrompts.customJson(prefs()) != shownPrompts) showLists()
         else if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) refresh()
+    }
+
+    /** After a change only the style and prompt rows are built again: the page and its position stay. */
+    private fun showLists() {
+        if (!::stylesBox.isInitialized) return showScreen(keepPosition = true)
+        fillLists()
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) refresh()
+    }
+
+    private fun fillLists() {
+        dropRefreshers(listUpdates)
+        val from = refresherCount()
+        shownPrompts = CleanupPrompts.customJson(prefs())
+        saved = CleanupPrompts.load(prefs()).custom
+        val (styles, prompts) = saved.partition { it.settings != null }
+        stylesBox.removeAllViews()
+        for (style in styles) stylesBox.addView(styleRow(style.id, style.name, style.settings!!.summary()))
+        promptsBox.removeAllViews()
+        if (prompts.isEmpty()) {
+            promptsBox.addView(note("No saved prompts yet. Add one to reuse it later."))
+        } else {
+            for (prompt in prompts) promptsBox.addView(customRow(prompt))
+        }
+        listUpdates = refreshersFrom(from)
     }
 
     private fun showScreen(keepPosition: Boolean = false) {
@@ -84,8 +113,8 @@ class CleanupPromptsActivity : SettingsScreen() {
             for (style in CleanupStyle.entries) {
                 addView(styleRow(style.id, style.title, style.subtitle))
             }
-            val (styles, prompts) = CleanupPrompts.load(prefs()).custom.partition { it.settings != null }
-            for (style in styles) addView(styleRow(style.id, style.name, style.settings!!.summary()))
+            stylesBox = vertical(0)
+            addView(stylesBox)
             addView(reportAsButton(settingsRow(
                 "New style", "Start from one of these and change what you like", icon = R.drawable.ic_sym_tune,
             ) { newStyle() }))
@@ -113,11 +142,8 @@ class CleanupPromptsActivity : SettingsScreen() {
             }
 
             addView(sectionHeader("Your prompts"))
-            if (prompts.isEmpty()) {
-                addView(note("No saved prompts yet. Add one to reuse it later."))
-            } else {
-                for (prompt in prompts) addView(customRow(prompt))
-            }
+            promptsBox = vertical(0)
+            addView(promptsBox)
             addView(settingsRow("Add prompt", "Name it and write the instructions", icon = R.drawable.ic_sym_edit_note) {
                 editPrompt(null)
             })
@@ -136,6 +162,7 @@ class CleanupPromptsActivity : SettingsScreen() {
                 PromptVocabularyActivity::class.java, R.drawable.ic_sym_link,
             ))
         }
+        fillLists()
         // First build is before resume; [onResume] refreshes then.
         if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) refresh()
     }
@@ -322,7 +349,7 @@ class CleanupPromptsActivity : SettingsScreen() {
                         else existing.copy(name = savedName, text = savedText)
                         CleanupPrompts.upsert(prefs(), saved)
                         dialog.dismiss()
-                        showScreen(keepPosition = true)
+                        showLists()
                     }
                 }
             }
@@ -349,7 +376,7 @@ class CleanupPromptsActivity : SettingsScreen() {
             .setMessage("This prompt is removed from the list. If it is selected, the built-in style you used last is used instead.")
             .setPositiveButton("Delete") { _, _ ->
                 CleanupPrompts.delete(prefs(), prompt.id)
-                showScreen(keepPosition = true)
+                showLists()
             }
             .setNegativeButton("Cancel", null)
             .create())

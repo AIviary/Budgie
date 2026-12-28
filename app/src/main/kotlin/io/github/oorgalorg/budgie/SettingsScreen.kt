@@ -531,6 +531,18 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         refreshers += update
     }
 
+    /** How many refreshers the page has now, for [refreshersFrom]. */
+    protected fun refresherCount(): Int = refreshers.size
+
+    /** The refreshers registered since [from], so a list refill can drop only those. */
+    protected fun refreshersFrom(from: Int): List<() -> Unit> =
+        if (from in 0..refreshers.size) refreshers.subList(from, refreshers.size).toList() else emptyList()
+
+    /** Drops [updates] from [refresh], when a list is filled again without a full page rebuild. */
+    protected fun dropRefreshers(updates: List<() -> Unit>) {
+        refreshers.removeAll { candidate -> updates.any { it === candidate } }
+    }
+
     // Rows: each returns the row; the caller adds it.
 
     /**
