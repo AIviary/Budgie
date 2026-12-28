@@ -4,7 +4,7 @@ import android.os.Bundle
 import android.widget.TextView
 import com.google.android.material.R as MR
 
-/** "Help and about": the setup assistant again, updates, the privacy policy, and the project page. */
+/** "Help and about": the setup assistant again, updates, the privacy policy, a problem report, and the project page. */
 internal class HelpActivity : SettingsScreen() {
 
     override fun buildScreen(savedInstanceState: Bundle?) {
@@ -37,6 +37,9 @@ internal class HelpActivity : SettingsScreen() {
                 "Privacy policy", "What Budgie keeps on your phone and what it sends", icon = R.drawable.ic_sym_lock,
             ) { openUrl(PRIVACY_URL) }))
             addView(reportAsButton(settingsRow(
+                "Report a problem", "Tell us about wrong or harmful AI cleanup output", icon = R.drawable.ic_sym_edit_note,
+            ) { openUrl(REPORT_URL) }))
+            addView(reportAsButton(settingsRow(
                 "About", "Budgie ${installed.versionName} · started from Phone Whisper and evilknivel's fork",
                 icon = R.drawable.ic_sym_info,
             ) { openUrl(REPO_URL) }))
@@ -46,6 +49,7 @@ internal class HelpActivity : SettingsScreen() {
     internal companion object {
         const val REPO_URL = "https://github.com/AIviary/Budgie"
         const val PRIVACY_URL = "https://aiviary.github.io/Budgie/PRIVACY.html"
+        const val REPORT_URL = "$REPO_URL/issues/new?template=ai_output.md"
         const val PLAY_URL = "https://play.google.com/store/apps/details?id=io.github.oorgalorg.budgie"
     }
 }

@@ -6,6 +6,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ### Added
 - **Help and about** has a **Privacy policy** row. The setup welcome page links the policy too. The link opens [aiviary.github.io/Budgie/PRIVACY.html](https://aiviary.github.io/Budgie/PRIVACY.html).
+- **Help and about** has a **Report a problem** row. It opens a new GitHub issue for wrong or harmful AI cleanup output.
 - The Google Play build gets its updates from Play. It asks at most once a day to download a new version, then offers a restart. Its **Updates** row opens the Play Store, it has no GitHub update check and no **Include beta releases** switch, and setup skips **Allow restricted settings**. The GitHub and F-Droid build does not change.
 
 ### Changed
