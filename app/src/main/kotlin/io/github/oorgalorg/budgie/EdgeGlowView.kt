@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
-import android.util.AttributeSet
 import android.view.View
 
 /**
@@ -13,10 +12,8 @@ import android.view.View
  * transparent towards the middle, brighter with the voice.
  */
 class EdgeGlowView(context: Context, val edge: Edge) : View(context) {
-    // The usual view constructors, for Lint and layout tools; the overlay always names the edge.
+    // A usual view constructor, for Lint's ViewConstructor check; the overlay always names the edge.
     constructor(context: Context) : this(context, Edge.TOP)
-    constructor(context: Context, attrs: AttributeSet?) : this(context, Edge.TOP)
-    constructor(context: Context, attrs: AttributeSet?, defStyleAttr: Int) : this(context, Edge.TOP)
 
     /** The screen edge this strip sits along. */
     enum class Edge { TOP, BOTTOM, LEFT, RIGHT }

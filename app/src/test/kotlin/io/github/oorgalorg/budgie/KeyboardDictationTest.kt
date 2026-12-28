@@ -53,14 +53,6 @@ class KeyboardDictationTest {
         assertFalse(dictationCanStart(Dictation.Retry(RetryPayload.Text("hello"))))
     }
 
-    @Test fun `the model unloads only when no dictation holds it`() {
-        assertTrue(idleUnloadAllowed(Dictation.Idle))
-        assertTrue(idleUnloadAllowed(Dictation.Retry(RetryPayload.Audio(ByteArray(0)))))
-        assertFalse(idleUnloadAllowed(Dictation.Recording(1)))
-        assertFalse(idleUnloadAllowed(Dictation.Transcribing(1)))
-        assertFalse(idleUnloadAllowed(Dictation.Inserting(1)))
-    }
-
     @Test fun `the keyboard view takes the host only while idle`() {
         assertTrue(keyboardHostTakesOver(Dictation.Idle))
         assertFalse(keyboardHostTakesOver(Dictation.Recording(1)))

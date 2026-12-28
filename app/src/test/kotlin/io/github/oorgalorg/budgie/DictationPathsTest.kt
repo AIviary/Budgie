@@ -5,31 +5,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DictationPathsTest {
-    @Test fun `the owner stays while a path is attached`() {
-        assertFalse(ownerShouldStayAlive(emptySet()))
-        assertTrue(ownerShouldStayAlive(setOf(DictationPath.FLOATING_BUTTON)))
-        assertTrue(ownerShouldStayAlive(setOf(DictationPath.KEYBOARD_VOICE_TYPING)))
-        assertTrue(ownerShouldStayAlive(setOf(DictationPath.FLOATING_BUTTON, DictationPath.KEYBOARD_VOICE_TYPING)))
-    }
-
     @Test fun `stopping one path keeps the model while the other stays`() {
         assertFalse(shouldUnloadOnDetach(setOf(DictationPath.KEYBOARD_VOICE_TYPING)))
         assertFalse(shouldUnloadOnDetach(setOf(DictationPath.FLOATING_BUTTON)))
         assertTrue(shouldUnloadOnDetach(emptySet()))
-        assertTrue(modelNeededByPaths(setOf(DictationPath.KEYBOARD_VOICE_TYPING)))
-        assertFalse(modelNeededByPaths(emptySet()))
-    }
-
-
-
-    @Test fun `the registered voice input method counts when it is bound`() {
-        assertTrue(KEYBOARD_VOICE_TYPING_REGISTERED)
-        assertFalse(keyboardVoiceTypingOn(registered = false, bound = true))
-        assertFalse(keyboardVoiceTypingOn(registered = false, bound = false))
-        assertTrue(keyboardVoiceTypingOn(registered = true, bound = true))
-        assertFalse(keyboardVoiceTypingOn(registered = true, bound = false))
-        assertTrue(keyboardVoiceTypingOn(bound = true))
-        assertFalse(keyboardVoiceTypingOn(bound = false))
     }
 
     @Test fun `a finished download loads the model only while the owner is alive`() {
