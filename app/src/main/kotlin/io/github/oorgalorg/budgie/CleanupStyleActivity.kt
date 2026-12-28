@@ -69,23 +69,9 @@ class CleanupStyleActivity : SettingsScreen() {
 
     private fun showScreen(keepPosition: Boolean = false) {
         shownName = preset?.title ?: own()?.name.orEmpty()
-        val result = TextView(this).apply {
-            setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
-            setTextColor(attrColor(MR.attr.colorOnPrimaryContainer))
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }
+        val result = exampleText()
         setScreen(shownName, bottomBar = exampleBar(result), keepPosition = keepPosition) {
-            onRefresh {
-                val text = "You get:\n${StyleExample.result(settings)}"
-                // Set only when it changed, or TalkBack reads it again on every refresh.
-                if (result.text.toString() != text) result.text = text
-            }
-            val said = note("")
-            addView(said)
-            onRefresh {
-                val sentence = "Example. You say: “${StyleExample.said(settings)}”"
-                said.text = sentence
-            }
+            addExample(result) { settings }
 
             addView(useRow())
             if (preset != null) {
@@ -141,13 +127,6 @@ class CleanupStyleActivity : SettingsScreen() {
             }
         }
         refresh()
-    }
-
-    /** Below the page, so the result stays in sight whichever setting is changed. */
-    private fun exampleBar(result: TextView): View = vertical(dp(32), dp(12)).apply {
-        setBackgroundColor(attrColor(MR.attr.colorPrimaryContainer))
-        // Never more than about a third of a small or sideways screen.
-        addView(CappedScroll(this@CleanupStyleActivity, resources.displayMetrics.heightPixels * 35 / 100).apply { addView(result) })
     }
 
     private fun useRow() = MaterialRadioButton(this).let { radio ->

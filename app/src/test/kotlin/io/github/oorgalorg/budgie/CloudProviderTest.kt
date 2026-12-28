@@ -135,6 +135,8 @@ internal class CloudProviderTest {
     @Test fun `the key screen notes say what each hosted key is for`() {
         assertNull(CloudProvider.OPENAI.keyNote)
         assertNull(CloudProvider.OPENROUTER.keyNote)
+        for (provider in CloudProvider.entries - CloudProvider.CUSTOM) assertTrue(provider.keyUrl!!.startsWith("https://"))
+        assertNull(CloudProvider.CUSTOM.keyUrl)
         assertTrue(CloudProvider.ANTHROPIC.keyNote!!.contains("platform.claude.com"))
         assertTrue(CloudProvider.GEMINI.keyNote!!.contains("aistudio.google.com"))
     }

@@ -61,6 +61,8 @@ Budgie does not send the name of the app that you dictate into. Saved prompts th
 
 You enter an API key for each cloud service that you use. Budgie sends each key only to the service that issued it. Budgie never sends a key to the developer.
 
+In the setup assistant, a tap on **Get a key** opens the website of the service in your browser. Budgie sends nothing for this.
+
 When you open the model list, Budgie asks the provider for its models. For OpenAI and a custom server, this request includes your API key. It includes no audio and no text.
 
 When you change a custom server address to a different host, Budgie asks if it must remove the saved key first. Budgie refuses an address that contains a user name or a password.
