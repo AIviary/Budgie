@@ -8,6 +8,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - **Help and about** has a **Privacy policy** row. The setup welcome page links the policy too. The link opens [aiviary.github.io/Budgie/PRIVACY.html](https://aiviary.github.io/Budgie/PRIVACY.html).
 
 ### Changed
+- AI cleanup with a long vocabulary uses less time, and a very long dictation uses less memory. In a dictation of more than about 2,000 words, Budgie no longer takes back a vocabulary word that cleanup added by itself.
 - The accessibility explanation now covers only what the accessibility service does. The offline or online setup page says where your recording goes. The **Cleanup** screen says that the text of a cleaned-up or translated dictation goes to the cleanup service, and the recording does not.
 - The accessibility service description in Android settings no longer says that it records audio.
 - **About** and the store text link the new project page, [github.com/AIviary/Budgie](https://github.com/AIviary/Budgie).
