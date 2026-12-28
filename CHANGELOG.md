@@ -20,6 +20,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - The voice screen's **Record** button no longer records at a password field. Before, the speech was recorded and, in online mode, sent for transcription, and the text was then dropped.
 - When the voice screen can't insert the text, or AI cleanup failed, the message now shows as a toast, since the screen closes.
 - A very long recording now stops and is transcribed before Budgie runs out of memory, with the usual warning 30 s before. Before, it could fail at that point and lose everything said. This stop applies with the limit **Off** and before a set limit. It comes after about 17 minutes on most phones, and earlier on a phone with little memory.
+- Settings restored from a backup of an older Budgie version are brought up to date right after the restore, not at the next start of the app.
+- A list of saved cleanup prompts that Budgie could not read in full no longer brings back an older copy of the list in place of newer prompts.
 
 ## 2.3.0 – 2026-12-27
 

@@ -112,7 +112,32 @@ class PrefsUpgradeTest {
         "cpu_cluster" to "0",
         "rename_notice_done" to true,
         "language" to "de",
+        // What startUp wrote before the restore.
+        "selected_cleanup_prompt" to "simple",
+        "custom_cleanup_prompts" to "[]",
     )
+
+    @Test fun `a restored backup of an older version is upgraded at once`() {
+        val prefs = FakePrefs()
+        Prefs.startUp(prefs, cores = 8)
+        val payload = """{"format":1,"model":"Pixel 8","cores":8,"prefs":{""" +
+            """"custom_base_url":["s","https://user:secret@box.example/v1"],""" +
+            """"selected_cleanup_prompt":["s","simple"],""" +
+            """"simple_spoken_punctuation":["b",true]}}"""
+        SettingsBackup.applyRestore(prefs, payload.toByteArray(), model = "Pixel 7", cores = 8)
+        assertEquals("https://box.example/v1", prefs.getString("custom_base_url", null))
+        // The unnamed Custom of versions up to 2.1.1 became a style of its own, still in use.
+        val store = CleanupPrompts.load(prefs)
+        assertEquals(CleanupPrompts.CUSTOM_ID, store.selectedId)
+        assertTrue(store.custom.single().settings!!.spokenPunctuation)
+        // The seed of this install stays.
+        assertEquals(4, prefs.getInt("num_threads", 0))
+        // The upgrade can run again, as the next process start does.
+        val once = prefs.all
+        Prefs.upgrade(prefs)
+        Prefs.upgrade(prefs)
+        assertEquals(once, prefs.all)
+    }
 
     @Test fun `an old backup restores on the same phone`() {
         val prefs = thisInstall()
@@ -125,6 +150,8 @@ class PrefsUpgradeTest {
             // cpu_cluster: the backup lacked it, so the same phone goes back to the default
             "rename_notice_done" to true,
             "language" to "de",
+            "selected_cleanup_prompt" to "simple",
+            "custom_cleanup_prompts" to "[]",
             "button_y_portrait" to 0.25f,
             "cleanup_mode" to "always",
             "haptics" to false,
@@ -146,6 +173,8 @@ class PrefsUpgradeTest {
             "cpu_cluster" to "0",
             "rename_notice_done" to true,
             "language" to "de",
+            "selected_cleanup_prompt" to "simple",
+            "custom_cleanup_prompts" to "[]",
             "button_y_portrait" to 0.25f,
             "cleanup_mode" to "always",
             "haptics" to false,
