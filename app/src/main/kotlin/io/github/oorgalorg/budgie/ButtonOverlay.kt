@@ -191,6 +191,7 @@ internal class ButtonOverlay(
     private var failedAdds = 0
     private var toldUser = false
     private val retryAttach = Runnable { attachButton(counted = true) }
+    private val reattach = Runnable { rebuild() }
 
     private val holdFired = Runnable {
         when (gesture.holdElapsed(host.state::class)) {
@@ -471,6 +472,7 @@ internal class ButtonOverlay(
         handler.removeCallbacks(showRing)
         handler.removeCallbacks(hideMessage)
         handler.removeCallbacks(retryAttach)
+        handler.removeCallbacks(reattach)
         handler.removeCallbacks(deferredPlace)
         handler.removeCallbacks(readWaitingAnnouncements)
         ringFill?.cancel()
@@ -580,6 +582,12 @@ internal class ButtonOverlay(
             // The circle is inset in its 48 dp window, so the ✕ and the button windows can touch.
             it.addView(cross, FrameLayout.LayoutParams(px(DISCARD_CIRCLE_DP), px(DISCARD_CIRCLE_DP), Gravity.CENTER))
             it.setOnClickListener { host.onDiscard() }
+            it.accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = Button::class.java.name
+                }
+            }
             it.visibility = View.GONE
         }
         val discardParams = windowParams(px(DISCARD_TOUCH_DP), px(DISCARD_TOUCH_DP), WindowParams.FLAG_NOT_FOCUSABLE)
@@ -694,7 +702,15 @@ internal class ButtonOverlay(
     }
 
     private fun updateButtonLayout(ui: Attached) {
-        windowCall("Updating the button") { windowManager.updateViewLayout(ui.button.view, ui.button.params) }
+        try {
+            windowManager.updateViewLayout(ui.button.view, ui.button.params)
+        } catch (e: IllegalArgumentException) {
+            // The window is gone: add it again, once, after the caller is done with this one.
+            Log.w(TAG, "Updating the button failed: the window is gone")
+            if (!handler.hasCallbacks(reattach)) handler.post(reattach)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Updating the button failed: ${e.javaClass.simpleName}")
+        }
     }
 
     // --- Placement ---

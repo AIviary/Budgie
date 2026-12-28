@@ -158,6 +158,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         ContextCompat.registerReceiver(this, screenReceiver, screenEvents, ContextCompat.RECEIVER_NOT_EXPORTED)
         prefs().registerOnSharedPreferenceChangeListener(prefsListener)
         densityDpi = resources.configuration.densityDpi
+        fontScale = resources.configuration.fontScale
         val displays = getSystemService(DisplayManager::class.java)
         displayRotation = displays.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: -1
         displays.registerDisplayListener(displayListener, handler)
@@ -272,8 +273,10 @@ class WhisperAccessibilityService : AccessibilityService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (destroyed) return
-        if (newConfig.densityDpi != densityDpi) {
+        // The overlay's text sizes are set when it is built, so a font size change builds it again too.
+        if (newConfig.densityDpi != densityDpi || newConfig.fontScale != fontScale) {
             densityDpi = newConfig.densityDpi
+            fontScale = newConfig.fontScale
             handler.post { if (!destroyed) overlay.rebuild() }
             return
         }
@@ -300,6 +303,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     private var densityDpi = 0
+    private var fontScale = 0f
     private var displayRotation = -1
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {}

@@ -4,6 +4,11 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- After a change of Android's font size, the message, the language badge and the ✕ beside the floating button use the new size at once.
+- If Android drops the floating button's window, Budgie adds the button again.
+- TalkBack reads the ✕ that discards a failed dictation as a button.
+
 ## 2.3.0 – 2026-12-27
 
 ### Added
