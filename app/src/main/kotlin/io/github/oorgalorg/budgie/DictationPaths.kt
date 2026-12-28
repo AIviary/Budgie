@@ -10,5 +10,15 @@ internal enum class DictationPath { FLOATING_BUTTON, KEYBOARD_VOICE_TYPING }
 internal fun downloadShouldLoadModel(ownerAlive: Boolean, selectedArchive: Boolean): Boolean =
     ownerAlive && selectedArchive
 
-/** Stopping one path unloads the model only when no path remains. */
-internal fun shouldUnloadOnDetach(remaining: Set<DictationPath>): Boolean = remaining.isEmpty()
+/**
+ * Keep the owner after a detach while a path remains, or while idle release would still
+ * hold the model, the VAD, a load, or a dictation. [idle_release_minutes] then frees them.
+ * With nothing loaded, the last detach shuts the owner down at once. [lazy_model_load]
+ * decides whether a start loads, so an unused lazy owner has nothing to keep.
+ */
+internal fun keepDictationOwner(
+    remaining: Set<DictationPath>,
+    hasLoadedNative: Boolean,
+    loading: Boolean,
+    holdsNative: Boolean,
+): Boolean = remaining.isNotEmpty() || hasLoadedNative || loading || holdsNative

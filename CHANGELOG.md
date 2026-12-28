@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- With only keyboard voice typing, Budgie keeps the dictation owner and the loaded model after the voice screen closes. The keep lasts for the idle-release time. The next dictation reuses the loaded model. **Load the model at the first dictation** still skips a load at start. **Free model memory when idle** still frees the model after that idle time.
+
 ## 2.4.0-beta.2 – 2026-12-28
 
 This is a beta of 2.4.0.
