@@ -11,6 +11,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - **Get a key** in the setup assistant opens the page of the service's website where you make an API key.
 
 ### Changed
+- The setup assistant uses the names, icons and rows of the settings, in plainer words. Its last page has the status card and the next steps of the main screen, and opens the real settings pages. It recommends speech to text on the phone, the floating button, and cleanup set to Always.
+- If you use only keyboard voice typing, the last page of the setup assistant no longer explains cleanup with the floating button.
+- The setup assistant no longer has a page of its own for **Keep running**. Its last page links the **Keep running** settings.
 - AI cleanup with a long vocabulary uses less time, and a very long dictation uses less memory. In a dictation of more than about 2,000 words, Budgie no longer takes back a vocabulary word that cleanup added by itself.
 - The accessibility explanation now covers only what the accessibility service does. The offline or online setup page says where your recording goes. The **Cleanup** screen says that the text of a cleaned-up or translated dictation goes to the cleanup service, and the recording does not.
 - The accessibility service description in Android settings no longer says that it records audio.
@@ -18,8 +21,6 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - The privacy policy (PRIVACY.md) is rewritten for Google Play. It names the publisher, lists every data flow, adds a table of how long each type of data stays and how to delete it, and links `AIviary/Budgie`. It is published at [aiviary.github.io/Budgie/PRIVACY.html](https://aiviary.github.io/Budgie/PRIVACY.html). The draft Play Data safety answers are in `docs/play-data-safety.md`.
 - The budgie on the button draws at most 30 times a second while it bobs and flaps, as it already did while singing. On a 120 Hz screen it drew four times as often during transcription and cleanup.
 - A recording kept for a retry (orange button) is discarded when Android reports that the phone is out of memory, but only when it is larger than about 5 MB (about 2.5 minutes). The message "Recording discarded: the phone is out of memory" shows, and the phone does not buzz. Shorter recordings stay. Ordinary memory warnings keep every recording, and a kept text always stays.
-- The setup assistant uses the names, icons and rows of the settings, in plainer words. Its last page has the status card and the next steps of the main screen, and opens the real settings pages. It recommends speech to text on the phone, the floating button, and cleanup set to Always.
-- If you use only keyboard voice typing, the last page of the setup assistant no longer explains cleanup with the floating button.
 
 ### Fixed
 - The voice screen returns to the previous keyboard after a dictation again. It stayed open.

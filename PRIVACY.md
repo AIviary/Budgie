@@ -1,6 +1,6 @@
 # Privacy Policy for Budgie
 
-Last updated: December 27, 2026.
+Last updated: December 28, 2026.
 
 This privacy policy applies to the Budgie Android app, app ID `io.github.oorgalorg.budgie`. It applies to every copy of the app: Google Play, GitHub releases and F-Droid.
 
