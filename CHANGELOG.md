@@ -24,6 +24,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Settings restored from a backup of an older Budgie version are brought up to date right after the restore, not at the next start of the app.
 - A list of saved cleanup prompts that Budgie could not read in full no longer brings back an older copy of the list in place of newer prompts.
 - **Keep in sync:** a new phone that joins a shared folder now takes the file's cleanup style, tone and selected prompt. Before, its own defaults went into the file and reset the other phones.
+- When the phone runs out of space while Parakeet 110M is unpacked, Budgie deletes the unpacked files and keeps the download. **Tap to continue** is then no longer refused for the space those files took.
 
 ## 2.3.0 – 2026-12-27
 
