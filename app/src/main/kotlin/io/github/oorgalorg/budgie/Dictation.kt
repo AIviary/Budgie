@@ -31,8 +31,6 @@ internal sealed class Dictation {
         get() = this !is Idle
 
     val recording: Boolean get() = this is Recording
-    val retrying: Boolean get() = this is Retry
-    val polishing: Boolean get() = this is Transcribing && isPolishing
 
     /** A recording kept for a retry goes when the phone is out of memory if it is above [OUT_OF_MEMORY_FLOOR_BYTES]; a text stays. */
     val dropsWhenOutOfMemory: Boolean

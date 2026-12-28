@@ -114,9 +114,10 @@ A push of a `v*` tag starts the release job. That job:
 1. Fails if the tag is not `v` plus `versionName`.
 2. Fails if `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` is missing, empty, or longer than 500 characters.
 3. Fails if any `RELEASE_*` secret is missing: `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`.
-4. Runs `./gradlew testDebugUnitTest assembleRelease`.
-5. Publishes `budgie-<tag>.apk` and `budgie-<tag>-mapping.txt`.
+4. Runs `./gradlew testFossDebugUnitTest testPlayDebugUnitTest assembleFossRelease`.
+5. Publishes `budgie-<tag>.apk` and `budgie-<tag>-mapping.txt`. Both come from the `foss` flavor.
 6. Marks the GitHub Release as a pre-release when the tag name contains `-`.
+7. When the repository variable `PLAY_BUNDLE` is `true`, builds the `play` App Bundle and keeps it as a workflow artifact. The GitHub Release does not get it. See [play-release.md](play-release.md).
 
 ## 6. Same signing key as stable
 
@@ -127,7 +128,7 @@ A push of a `v*` tag starts the release job. That job:
 ## 7. Debug key
 
 1. Do not publish a beta that Gradle signed with the debug key.
-2. A local `assembleRelease` without `RELEASE_KEYSTORE_FILE` falls back to the debug key. That APK cannot update the official app.
+2. A local `assembleFossRelease` without `RELEASE_KEYSTORE_FILE` falls back to the debug key. That APK cannot update the official app.
 3. CI debug APKs, pull request test APKs, and `main` CI artifacts are not published betas.
 4. The release key never signs debug APKs or pull request APKs.
 
@@ -156,4 +157,4 @@ The script merges and tags only after CI passes and you type `yes`. Use this lis
 11. Confirm that the release is a pre-release.
 12. Confirm that both files are attached.
 
-Wait until the release workflow ends. A successful job takes about 6 minutes. The job stops after 20 minutes.
+Wait until the release workflow ends. A successful job takes about 8 minutes. The job stops after 20 minutes.

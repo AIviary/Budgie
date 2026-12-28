@@ -7,27 +7,6 @@ package io.github.oorgalorg.budgie
 internal enum class DictationPath { FLOATING_BUTTON, KEYBOARD_VOICE_TYPING }
 
 /**
- * Whether the voice input method is in the manifest. Issue 102 registered it.
- * [keyboardVoiceTypingOn] follows the bound input method, so folder sync runs while either path is on.
- */
-internal const val KEYBOARD_VOICE_TYPING_REGISTERED: Boolean = true
-
-/** True when the shared owner must stay alive. */
-internal fun ownerShouldStayAlive(attached: Set<DictationPath>): Boolean = attached.isNotEmpty()
-
-/** True when the loaded model must stay in memory: a path still needs it. */
-internal fun modelNeededByPaths(attached: Set<DictationPath>): Boolean = attached.isNotEmpty()
-
-/**
- * Keyboard voice typing counts only after it is registered. Until then this is false, and
- * [folderSyncShouldRun] keeps the current accessibility-only rule.
- */
-internal fun keyboardVoiceTypingOn(
-    registered: Boolean = KEYBOARD_VOICE_TYPING_REGISTERED,
-    bound: Boolean,
-): Boolean = registered && bound
-
-/**
  * Folder sync runs when the accessibility service is on, or when keyboard voice typing is on.
  * It stops only when both are off. [syncPrefOn] is the user's "Keep in sync" switch.
  */

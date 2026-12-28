@@ -177,7 +177,7 @@ Colors come from the theme only: `READY` the primary container and primary badge
 - "Accessibility service" (accessibility icon). Subtitle `serviceRowSubtitle(shown)`. Tap: `AccessibilityDisclosure.open(this) { showDialog(it, DialogTags.DISCLOSURE) }`; `reopenDialog` reopens it after a rotation.
 - "Keep running" (`navRow` to `KeepRunningActivity`, battery icon, "Background and battery settings for `<vendor label>`"). The vendor label is `KeepRunningScreens.current().label` (tests prep).
 
-**More settings section**, as today: "Setup assistant" ("Walk through the setup again", rocket icon), "API keys" ("OpenAI, OpenRouter, Anthropic, Gemini and custom server", key icon), "Button & insertion" (PR 6's subtitle), "Advanced" ("CPU threads, memory, silence trimming, microphone", tune icon), and "About" (info icon): "Budgie `<versionName>` · based on evilknivel/phone-whisper"; a tap opens `https://github.com/Oorgalorg/Budgie`, or toasts "No browser installed". The version is read once per screen (`PackageManager.getPackageInfo`, with `PackageInfoFlags` on 33+).
+**More settings section**, as today: "Setup assistant" ("Walk through the setup again", rocket icon), "API keys" ("OpenAI, OpenRouter, Anthropic, Gemini and custom server", key icon), "Button & insertion" (PR 6's subtitle), "Advanced" ("CPU threads, memory, silence trimming, microphone", tune icon), and "About" (info icon): "Budgie `<versionName>` · based on evilknivel/phone-whisper"; a tap opens `https://github.com/AIviary/Budgie`, or toasts "No browser installed". The version is read once per screen (`PackageManager.getPackageInfo`, with `PackageInfoFlags` on 33+).
 
 **Row subtitles** (pure):
 - `micRowSubtitle(granted, blocked)`: "Allowed"; "Tap to allow"; blocked: "Blocked: tap to allow it in app info".
@@ -237,6 +237,25 @@ So one dismissal never opens app info, a permission blocked from before opens it
 (tests prep, deep review: the enum values) The memory values: `BLOCKED`, from a tap or the launch request, gives exactly `MicMemory.BLOCKED`; a second `UNCLEAR` from a tap gives `MicMemory.BLOCKED` too, with `openAppInfo` true and the message "Allow the microphone under Permissions"; `GRANTED` and `DENIED` give `MicMemory.NONE` whatever was remembered. A tap with `BLOCKED` remembered opens app info. An `UNCLEAR` answer from a tap never lowers a `BLOCKED` memory (not reached: that tap opens app info without asking). `micRowSubtitle` says "Allowed" when granted, even if `BLOCKED` is still remembered.
 
 `MicPermissionAsker` (Android-facing, not unit-tested) holds the memory and `rationaleBefore`, saves and restores them, makes the request, and runs `micResult`; both screens own one and forward `onRequestPermissionsResult` to it, then refresh.
+
+### The setup assistant, now: D1 (c)
+
+**This section replaces the steps, the cleanup page and the last page of D1 (b) below** (after 2.3.0). The entry rules, key drafts, `saveCloud`, window security and TalkBack rules below still hold.
+
+```
+Welcome → Microphone → Speech to text → Pick a speech model | Speech service → How will you dictate?
+  → Floating button and/or Keyboard voice typing → AI cleanup? ─ not now ──────────────────────→ All set
+                                                              └ yes → Cleanup service → When → Style → Tone ┘
+```
+
+- **Every page is numbered**; there are no optional pages any more. `setupSteps(useLocal, paths, cleanup)` takes the cleanup pages from `cleanupSteps(wanted, paths, takesTone)`. An answer on a page can change the "of m" in place.
+- **`CLEANUP`** asks yes or no. Before an answer it shows Yes only where cleanup is on already (`cleanupWanted`: a stored mode other than Never, or the default Hold with a service in place), so a restored install or a rerun doesn't lose its cleanup to a tap on Next. Not now stores Never. Yes stores nothing itself; the answer is saved state until a page behind it stores the mode.
+- **`CLEANUP_SERVICE`** needs a ready service to go on; Next then stores the picked provider (`cleanupProviderOnNext`). While none is ready, "Set up later" stores Never and goes to the last page. Viewing the page writes nothing.
+- **`CLEANUP_WHEN`** offers Always (recommended) and Hold. Always is checked unless Hold is in use (`proposedCleanupMode`). A tap only checks an option (held in saved state); Next stores what is checked, and Back writes nothing. It is left out with keyboard voice typing only, where both do the same; the service page then stores the mode.
+- **`CLEANUP_STYLE`** lists the presets, then the user's own styles and saved prompts, with the example bar of the style screen above the buttons. **`CLEANUP_TONE`** is left out for a style that takes no tone. Both write at once, as in the settings.
+- **`DONE`** is laid out like the main screen, from the same code in `StatusScreen`: the status card, the next steps, then rows that open the real settings screens. "Try it", a text field that nothing reads, shows only while the card says Ready.
+- `resumeSetupStep` ends at `CLEANUP` while no cleanup mode is stored (`SetupReading.cleanupAnswered`, from `cleanupModeStored`, the rule the cleanup page uses too). A tile tap (`NEW_INTENT`) on a configured first run without that answer starts the assistant there; it doesn't mark setup done.
+- "Set up later" shows while the provider the service page shows has no key or address in place.
 
 ### The setup assistant (D1 (b))
 

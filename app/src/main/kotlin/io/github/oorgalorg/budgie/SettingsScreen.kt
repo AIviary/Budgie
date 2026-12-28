@@ -1,6 +1,7 @@
 package io.github.oorgalorg.budgie
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -37,6 +38,7 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.core.os.bundleOf
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -1015,6 +1017,38 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         addView(note(KeepRunning.closingNote(entry.label)))
     }
 
+    // --- The cleanup example ---
+
+    /** What the style in question makes of the example; it goes into [exampleBar], and [addExample] fills it. */
+    protected fun exampleText(): TextView = TextView(this).apply {
+        setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
+        setTextColor(attrColor(MR.attr.colorOnPrimaryContainer))
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+
+    /** Below the page, so the result stays in sight whichever setting is changed. */
+    protected fun exampleBar(result: TextView): View = vertical(dp(32), dp(12)).apply {
+        setBackgroundColor(attrColor(MR.attr.colorPrimaryContainer))
+        // Never more than about a third of a small or sideways screen.
+        addView(CappedScroll(this@SettingsScreen, resources.displayMetrics.heightPixels * 35 / 100).apply { addView(result) })
+    }
+
+    /** The spoken example; [result] follows on every refresh. [settings] is null for a saved prompt. */
+    protected fun LinearLayout.addExample(result: TextView, settings: () -> CleanupSettings?) {
+        val said = note("")
+        addView(said)
+        onRefresh {
+            val shown = settings()
+            val text = if (shown == null) "A saved prompt is sent as you wrote it, so there is no example."
+                else "You get:\n${StyleExample.result(shown)}"
+            // Set only when it changed, or TalkBack reads it again on every refresh.
+            if (result.text.toString() != text) result.text = text
+            val sentence = "Example. You say: “${StyleExample.said(shown ?: CleanupSettings())}”"
+            said.text = sentence
+            said.isVisible = shown != null
+        }
+    }
+
     // --- Views and helpers ---
 
     protected fun note(text: String): TextView = TextView(this).apply {
@@ -1091,6 +1125,14 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
 
     protected fun toast(msg: String) {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    protected fun openUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+        } catch (_: ActivityNotFoundException) {
+            toast("No browser installed")
+        }
     }
 
     // --- Custom server: its key and the local-network permission ---
