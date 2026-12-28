@@ -813,7 +813,7 @@ internal class DictationOwner(private val context: Context) {
             return
         }
 
-        val limitMs = recordingLimitMs(prefs()[Prefs.MAX_RECORDING_MINUTES])
+        val limitMs = recordingLimitMs(prefs()[Prefs.MAX_RECORDING_MINUTES], Runtime.getRuntime().maxMemory())
         val session = CaptureSession(recorder)
         captureSession = session
         val app = host?.currentApp()
@@ -826,10 +826,8 @@ internal class DictationOwner(private val context: Context) {
         dictationPath = path
         enter(Dictation.Recording(sessionId), sessionId)
         haptics.play(if (held && cleanup) Haptic.CLEANUP else Haptic.CLICK)
-        if (limitMs != null) {
-            handler.postDelayed(recordingLimit, limitMs)
-            recordingWarningMs(limitMs)?.let { handler.postDelayed(recordingWarning, it) }
-        }
+        handler.postDelayed(recordingLimit, limitMs)
+        recordingWarningMs(limitMs)?.let { handler.postDelayed(recordingWarning, it) }
         // A model released for inactivity loads while the user speaks.
         if (prefs()[Prefs.USE_LOCAL]) ensureModelLoaded()
         val highPass = if (prefs()[Prefs.CLEAN_AUDIO]) Audio.HighPass() else null

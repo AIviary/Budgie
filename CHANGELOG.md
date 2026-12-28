@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- With the recording limit **Off**, a very long recording now stops and is transcribed before Budgie runs out of memory (after about half an hour on most phones, with the usual warning 30 s before). Before, it could fail at that point and lose everything said.
+
 ## 2.3.0 – 2026-12-27
 
 ### Added

@@ -32,7 +32,7 @@ The thread count never goes above the number of cores. Change any setting by han
 ## Recording
 
 - Microphone access, and the microphone mode
-- Recording limit (default 10 min). A recording at the limit warns 30 s before, then stops and transcribes.
+- Recording limit (default 10 min). A recording at the limit warns 30 s before, then stops and transcribes. With **Off**, a recording still stops before the phone's memory for it runs out (after about half an hour on most phones).
 - **Keep the screen on while dictating** and **Cancel when the screen turns off**
 - **Skip silence** and **Even out the sound** (both on by default)
 

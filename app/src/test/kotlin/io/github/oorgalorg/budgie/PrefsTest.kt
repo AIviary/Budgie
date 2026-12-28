@@ -341,8 +341,10 @@ class PrefsTest {
     }
 
     @Test fun `the recording limit turns the minutes into milliseconds, 0 for none`() {
-        assertEquals(600_000L, recordingLimitMs(FakePrefs()[Prefs.MAX_RECORDING_MINUTES]))
-        assertNull(recordingLimitMs(0))
+        assertEquals(600_000L, recordingLimitMs(FakePrefs()[Prefs.MAX_RECORDING_MINUTES], 256L shl 20))
+        // Off: a quarter of the heap as 16 kHz PCM16, 32,000 bytes a second.
+        assertEquals(2_097_000L, recordingLimitMs(0, 256L shl 20))
+        assertEquals(4_194_000L, recordingLimitMs(0, 512L shl 20))
     }
 
     // --- Derived reads ---
