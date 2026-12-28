@@ -92,4 +92,13 @@ class GeminiTranscribeTest {
         assertEquals("PROCESSING", nested?.state)
         assertNull(GeminiTranscribe.parseUploadedFile("""{"file":{}}"""))
     }
+
+    @Test fun `the recording is uploaded only to an https address of googleapis`() {
+        assertTrue(GeminiTranscribe.isGoogleUploadUrl("https://generativelanguage.googleapis.com/upload/v1beta/files?upload_id=1"))
+        assertTrue(GeminiTranscribe.isGoogleUploadUrl("https://googleapis.com/upload"))
+        assertFalse(GeminiTranscribe.isGoogleUploadUrl("http://generativelanguage.googleapis.com/upload"))
+        assertFalse(GeminiTranscribe.isGoogleUploadUrl("https://evilgoogleapis.com/upload"))
+        assertFalse(GeminiTranscribe.isGoogleUploadUrl("https://googleapis.com.example.org/upload"))
+        assertFalse(GeminiTranscribe.isGoogleUploadUrl("not a url"))
+    }
 }

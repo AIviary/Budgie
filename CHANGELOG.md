@@ -15,6 +15,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - On the voice typing screen, a short message such as "Loading model…" or the 30-second warning goes away again and the status shows.
 - In the setup assistant, **Next** with an empty key field keeps the field's focus and the keyboard.
 - The daily update check runs again after the phone's clock was set back. Turning the phone during the check no longer sends a second request.
+- A server whose certificate the phone doesn't trust now gives "The server's certificate isn't trusted by this phone", not a technical error text.
+- An error that says "insufficient" about something other than the account, such as too little audio, no longer reads "No credit left on the API account".
+- A long recording for Gemini is uploaded only to an https address of Google's own servers.
 
 ## 2.4.0-beta.1 – 2026-12-28
 

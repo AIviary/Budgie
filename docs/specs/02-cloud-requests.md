@@ -153,7 +153,7 @@ OkHttp follows redirects by default, and when a redirect leaves the host (anothe
 
 The rule follows the provider's `auth` style:
 - **Any style other than `BEARER`** (today Anthropic and Gemini): the request never follows a redirect. It goes through a client derived from the base client (`newBuilder()`, so the pool is shared) with `followRedirects(false)` and `followSslRedirects(false)`. That covers every request these providers get: Anthropic cleanup and its repeat; Gemini cleanup and its repeat; Gemini transcription's Interactions request and the Files API start, upload, poll and delete. A repeat or a later step is derived from that client, so it keeps the setting.
-- A 3xx reply is then an ordinary non-2xx reply, reported through the normal path: `apiErrorMessage(code, body)` with the status code, so the result is the body's error text or `HTTP 307`, and the overlay shows that same text (`ErrorMessages.cloud` rule 16). It is not repeated, and the Anthropic and Gemini repeats only follow a 400.
+- A 3xx reply is then an ordinary non-2xx reply, reported through the normal path: `apiErrorMessage(code, body)` with the status code, so the result is the body's error text or `HTTP 307`, and the overlay shows that same text (`ErrorMessages.cloud` rule 17). It is not repeated, and the Anthropic and Gemini repeats only follow a 400.
 - **`BEARER`** (OpenAI, OpenRouter, custom servers): OkHttp's default stays. OkHttp drops `Authorization` when a redirect leaves the host, and an OpenAI-compatible server may redirect within itself (a trailing slash, a moved path).
 
 ### Cleanup and translation requests
@@ -264,7 +264,7 @@ Fetching:
 
 `ErrorMessages.cloud(error, statusCode)` turns a request's error text and status into a short message for the overlay and the picker. `raw` is the text, `lower` its lower case. `said` is true when the API said something: `raw` isn't blank and isn't `HTTP <statusCode>`.
 - Key wording: `incorrect api key`, `unauthorized`, `invalid x-api-key`, `authentication`, `api key not valid`.
-- Credit wording: `insufficient`, `billing`, `credit`.
+- Credit wording on a 429: `insufficient`, `billing`, `credit`. On any other status `insufficient` doesn't count (a server's "insufficient audio data" is no bill).
 - Rate wording: `rate limit`, `rate-limit`, `retry in`, `try again in`.
 
 The first rule that applies wins:
@@ -276,7 +276,7 @@ The first rule that applies wins:
 | | status 403 otherwise (region, moderation) | the text, first 120 characters |
 | 3 | status 429: credit wording without rate wording (OpenAI's empty account) | No credit left on the API account |
 | | status 429 otherwise (Gemini's quota is a rate limit) | Rate limited, try again shortly |
-| 4 | status 402, credit wording, or `quota` | No credit left on the API account |
+| 4 | status 402, `billing`, `credit` or `quota` | No credit left on the API account |
 | 5 | `rate limit` | Rate limited, try again shortly |
 | 6 | status 413 | Recording too long for this provider |
 | 7 | `model`, and status 404 or `not found` or `does not exist` | Model not found: check the model setting |
@@ -286,9 +286,10 @@ The first rule that applies wins:
 | 11 | `timeout` or `timed out` | Request timed out |
 | 12 | `cleartext` (Android refused an http address) | Plain http is blocked: use an https address |
 | 13 | `eperm` or `operation not permitted` (Android 17 without local network access) | Local network access is off for Budgie: allow it in app info, under Permissions |
-| 14 | `unable to resolve host`, `failed to connect`, `network` or `connection` | No connection |
-| 15 | blank | No transcript returned |
-| 16 | anything else | the text, first 120 characters |
+| 14 | no status, and `certpath`, `trust anchor` or `certificate` (not `handshake` alone: a reset during it is rule 15) | The server's certificate isn't trusted by this phone |
+| 15 | `unable to resolve host`, `failed to connect`, `network` or `connection` | No connection |
+| 16 | blank | No transcript returned |
+| 17 | anything else | the text, first 120 characters |
 
 Rule 1 also keeps OpenAI's 401 text, which echoes part of the key, off the screen. `UNEXPECTED_RESPONSE` matches none of the rules and passes through.
 
