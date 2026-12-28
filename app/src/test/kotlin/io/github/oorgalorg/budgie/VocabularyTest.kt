@@ -112,6 +112,14 @@ class VocabularyTest {
         )
     }
 
+    @Test fun `the everyday word of a short capitals term is not an invented term`() {
+        val v = Vocabulary.parse("AM = a m")
+        assertEquals("I am going to the store.", v.withoutInventedTerms("going to the store", "I am going to the store."))
+        assertEquals("So I am here.", v.withoutInventedTerms("so i was here", "So I am here."))
+        // The term itself, written where nothing of it was said, still goes back.
+        assertEquals("Tune to the radio.", v.withoutInventedTerms("tune to the radio", "Tune to AM the radio."))
+    }
+
     @Test fun `an invented term goes back and the other cleanup edits stay`() {
         val v = Vocabulary.parse("Claude = cloud")
         assertEquals(
