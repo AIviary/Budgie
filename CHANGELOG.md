@@ -30,6 +30,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Transcribe while you speak: steady noise or speech without a pause for more than a minute no longer makes Budgie hold more and more audio. The live parts stop, and the whole recording is transcribed after the stop.
 - **Keep in sync** also looks at the folder when a recording starts. Before, changes from another device could stop arriving after Android closed the storage app, until a list changed on this phone.
 - The log no longer names the sync folder when the folder can't be read.
+- The budgie on the floating button now has the same size when it is still and when it moves. Before, it became smaller when an animation stopped.
 
 ## 2.3.0 – 2026-12-27
 
