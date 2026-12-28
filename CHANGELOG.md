@@ -4,6 +4,10 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+## 2.4.0-beta.1 – 2026-12-28
+
+This is a beta of 2.4.0.
+
 ### Added
 - **Help and about** has a **Privacy policy** row. The setup welcome page links the policy too. The link opens [aiviary.github.io/Budgie/PRIVACY.html](https://aiviary.github.io/Budgie/PRIVACY.html).
 - **The setup assistant asks whether you want AI cleanup**, with a before and after example. A yes walks you through the service and its key, when to clean up, the style (with the same live example as in the settings) and the tone. **Not now** and **Set up later** go straight on, and set cleanup to Never.
