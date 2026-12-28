@@ -531,7 +531,7 @@ Today a TalkBack user can't translate or skip cleanup: double tap and hold start
 
 - **(a) Add actions (chosen).** In Idle, the button also offers one custom accessibility action per offered language, "Dictate and translate into Spanish", and, when the mode is Always, "Dictate without AI cleanup".
   - Each one starts a recording as a hold does (cleanup unless Never), then applies the choice exactly as an arc release would. English without a provider goes through the same background lookup.
-  - The actions are rebuilt on every render and on any pref change while Idle (the offered list depends on several prefs). Building them reads no model folders: English is offered without a provider, and the lookup runs only when the action is used.
+  - The actions are built when an accessibility service reads the button's node. A render, and any pref change while Idle (the offered list depends on several prefs), builds them again only after such a read, compares them with what was read and reports a change. Building them reads no model folders: English is offered without a provider, and the lookup runs only when the action is used.
   - Cost: one more branch in PR 6's prefs listener, and `OverlayStateTest` cases.
   - (tests prep) Labels: "Dictate and translate into <language name>" and "Dictate without AI cleanup". `actionLabel` is defined only for these two kinds; "+" and "⚙" are never actions. The offered list reaches `ButtonOverlay` through `Host.offeredLanguages` (`Translation.offered` with the current prefs).
 - **(b) Keep today's behaviour (not chosen).** TalkBack users can dictate and stop, but not translate.

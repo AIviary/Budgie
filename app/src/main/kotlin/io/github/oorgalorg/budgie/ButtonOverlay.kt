@@ -870,8 +870,7 @@ internal class ButtonOverlay(
 
     private fun describe(view: View, state: Dictation, mode: String) {
         val description = buttonDescription(state, mode)
-        // Building them composes every style's prompt, so a render does it only to compare with what a
-        // service has read; otherwise they are built when one reads them, and "not built" counts as changed.
+        // Building them composes every style's prompt: only after a read, to compare; null is "not built".
         val actions = when {
             state !is Dictation.Idle && state !is Dictation.Recording -> emptyList()
             actionsRead -> host.spokenActions
