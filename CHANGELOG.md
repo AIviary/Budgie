@@ -8,6 +8,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ### Fixed
 - A vocabulary term of up to three capitals, such as `AM = a m`, no longer makes AI cleanup lose the everyday word ("I am" became nothing).
 - With **Always ready**, a model whose loading ends Budgie (a damaged file, or a model too big for the phone) is no longer loaded again at every start. Budgie stays up, so another model can be picked. The next dictation still tries the model, and another model loads at the start as usual.
+- Cleanup and translation of a long dictation (past about 15 minutes) with Claude or Gemini no longer end as "The result was cut off (too long)".
+- Gemini models whose thinking can't be turned off, such as `gemini-2.5-pro`, get the time and room they need, so cleanup with them no longer times out or gets cut off.
 
 ## 2.4.0-beta.1 – 2026-12-28
 

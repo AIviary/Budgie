@@ -224,6 +224,14 @@ internal object PostProcessor {
 
     /** Room for a long dictation; cleanup output is about as long as its input. */
     const val ANTHROPIC_MAX_TOKENS = 4096
+
+    /**
+     * The output limit for a reply to [text], at least [floor]. A fixed 4096 cut every dictation
+     * past about 15 minutes off, and a translation then failed the same way on each retry.
+     * shortcut: one token per two characters, which Chinese or Japanese text can exceed; upgrade
+     * to a per-language figure if those get cut off.
+     */
+    fun outputTokens(text: String, floor: Int): Int = maxOf(floor, text.length / 2)
     /** Thinking counts against `max_tokens`: room added when no thinking-off setting is sent. */
     const val ANTHROPIC_THINKING_EXTRA_TOKENS = 8192
 
@@ -259,7 +267,7 @@ internal object PostProcessor {
         JSONObject().apply {
             put("model", model)
             val thinkingOff = if (tuned) anthropicThinkingOff(model) else null
-            put("max_tokens", ANTHROPIC_MAX_TOKENS + if (thinkingOff == null) ANTHROPIC_THINKING_EXTRA_TOKENS else 0)
+            put("max_tokens", outputTokens(text, ANTHROPIC_MAX_TOKENS) + if (thinkingOff == null) ANTHROPIC_THINKING_EXTRA_TOKENS else 0)
             put("system", "$TRANSCRIPT_NOTE\n\n$prompt")
             put("messages", JSONArray().put(JSONObject().apply {
                 put("role", "user")
@@ -385,8 +393,18 @@ internal object PostProcessor {
      */
     fun thinksAboveLowest(target: CloudTarget, requested: String?): Boolean {
         if (target.provider != CloudProvider.GEMINI) return false
-        val level = resolveGeminiThinkingLevel(target.model, requested) ?: return false
+        val level = resolveGeminiThinkingLevel(target.model, requested) ?: return thinksUnasked(target.model)
         return level != geminiThinkingLevels(target.model).first()
+    }
+
+    /**
+     * True for a Gemini model that thinks and takes no setting from Budgie to stop it: Gemini 2.5
+     * Pro, and any family newer than this list. Gemini 1.x, 2.0 and Gemma up to 3 don't think.
+     */
+    fun thinksUnasked(model: String): Boolean {
+        val id = geminiModelId(model)
+        return geminiThinkingConfig(model) == null &&
+            !(id.startsWith("gemini-1") || id.startsWith("gemini-2.0") || id.startsWith("gemma-"))
     }
 
     /** Label for a thinking level. Gemma MINIMAL turns thinking off. */
@@ -455,7 +473,8 @@ internal object PostProcessor {
                 else -> null
             }
             val sentLevel = thinking?.optString("thinkingLevel").orEmpty()
-            val deepThinking = sentLevel.isNotEmpty() && sentLevel != geminiThinkingLevels(model).firstOrNull()
+            val deepThinking = if (sentLevel.isEmpty()) tuned && thinksUnasked(model)
+            else sentLevel != geminiThinkingLevels(model).firstOrNull()
             put("systemInstruction", JSONObject().put(
                 "parts", JSONArray().put(JSONObject().put("text", "$TRANSCRIPT_NOTE\n\n$prompt"))
             ))
@@ -464,7 +483,7 @@ internal object PostProcessor {
                 put("parts", JSONArray().put(JSONObject().put("text", wrapTranscript(text))))
             }))
             put("generationConfig", JSONObject().apply {
-                put("maxOutputTokens", GEMINI_MAX_OUTPUT_TOKENS + if (deepThinking) GEMINI_THINKING_EXTRA_TOKENS else 0)
+                put("maxOutputTokens", outputTokens(text, GEMINI_MAX_OUTPUT_TOKENS) + if (deepThinking) GEMINI_THINKING_EXTRA_TOKENS else 0)
                 thinking?.let { put("thinkingConfig", it) }
             })
         }.toString()
