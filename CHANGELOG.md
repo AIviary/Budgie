@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- Setup assistant with TalkBack: after you pick a provider, a cleanup mode or an input path, the focus stays on the row you picked. It no longer jumps to the top of the page.
+
 ## 2.3.0 – 2026-12-27
 
 ### Added
