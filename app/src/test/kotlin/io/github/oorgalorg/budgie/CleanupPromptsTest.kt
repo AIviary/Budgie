@@ -18,6 +18,17 @@ class CleanupPromptsTest {
         assertTrue(CleanupPrompts.parseCustom("""[{"id":"x","name":"","text":"Hi"}]""").isEmpty())
     }
 
+    @Test fun `a list is parsed once per text, again when the text changes, and can't be changed`() {
+        val a = CleanupPrompts.formatCustom(listOf(SavedCleanupPrompt("a", "Notes", "Keep names.")))
+        val b = CleanupPrompts.formatCustom(listOf(SavedCleanupPrompt("b", "Mail", "Write as an email.")))
+        val first = CleanupPrompts.parseCustom(a)
+        assertEquals("b", CleanupPrompts.parseCustom(b).single().id)
+        assertSame(first, CleanupPrompts.parseCustom(String(a.toCharArray())))
+        assertEquals("a", first.single().id)
+        @Suppress("UNCHECKED_CAST")
+        assertThrows(UnsupportedOperationException::class.java) { (first as MutableList<SavedCleanupPrompt>).clear() }
+    }
+
     @Test fun `Simple and Dev migrate to the matching preset`() {
         val simple = CleanupPrompts.migrate(null, null, PostProcessor.SIMPLE_PROMPT, null, ::ids)
         assertEquals(CleanupPrompts.SIMPLE, simple.selectedId)
