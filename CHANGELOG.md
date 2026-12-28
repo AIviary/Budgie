@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Changed
+- A recording kept for a retry (orange button) is discarded when Android reports that the phone is out of memory, but only when it is larger than about 5 MB (about 2.5 minutes). The message "Recording discarded: the phone is out of memory" shows, and the phone does not buzz. Shorter recordings stay. Ordinary memory warnings keep every recording, and a kept text always stays.
+
 ### Fixed
 - When the floating button is turned off during a dictation, that dictation now ends. Before, it could stay as a retry that nothing could reach, with the voice screen showing **Finish dictation with the floating button**, or keep recording.
 - A floating-button dictation is no longer typed into the voice screen's text field when the floating button goes away meanwhile.

@@ -265,13 +265,13 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (shouldTrimModels(level)) owner?.onMemoryPressure("memory trim $level")
+        if (shouldTrimModels(level)) owner?.onMemoryPressure("memory trim $level", isSevereTrim(level))
     }
 
     @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
     override fun onLowMemory() {
         super.onLowMemory()
-        owner?.onMemoryPressure("low memory")
+        owner?.onMemoryPressure("low memory", severe = true)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -563,6 +563,11 @@ internal fun shouldTrimModels(level: Int): Boolean =
     level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
         level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
         level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+
+/** The levels at which Android is about to end processes: a kept recording is given up then. */
+@Suppress("DEPRECATION")
+internal fun isSevereTrim(level: Int): Boolean =
+    level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL || level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE
 
 internal fun isListed(setting: String?, packageName: String, className: String): Boolean {
     if (setting.isNullOrEmpty()) return false
