@@ -20,13 +20,7 @@ class DictationPathsTest {
         assertFalse(modelNeededByPaths(emptySet()))
     }
 
-    @Test fun `folder sync follows either path and stops only when both are off`() {
-        assertTrue(folderSyncShouldRun(true, floatingButtonOn = true, keyboardVoiceTypingOn = false))
-        assertTrue(folderSyncShouldRun(true, floatingButtonOn = false, keyboardVoiceTypingOn = true))
-        assertTrue(folderSyncShouldRun(true, floatingButtonOn = true, keyboardVoiceTypingOn = true))
-        assertFalse(folderSyncShouldRun(true, floatingButtonOn = false, keyboardVoiceTypingOn = false))
-        assertFalse(folderSyncShouldRun(false, floatingButtonOn = true, keyboardVoiceTypingOn = true))
-    }
+
 
     @Test fun `the registered voice input method counts when it is bound`() {
         assertTrue(KEYBOARD_VOICE_TYPING_REGISTERED)

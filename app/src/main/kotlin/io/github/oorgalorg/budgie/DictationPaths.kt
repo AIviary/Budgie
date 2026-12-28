@@ -18,24 +18,13 @@ internal fun ownerShouldStayAlive(attached: Set<DictationPath>): Boolean = attac
 /** True when the loaded model must stay in memory: a path still needs it. */
 internal fun modelNeededByPaths(attached: Set<DictationPath>): Boolean = attached.isNotEmpty()
 
-/**
- * Keyboard voice typing counts only after it is registered. Until then this is false, and
- * [folderSyncShouldRun] keeps the current accessibility-only rule.
- */
+/** Keyboard voice typing counts only after it is registered. Until then this is false. */
 internal fun keyboardVoiceTypingOn(
     registered: Boolean = KEYBOARD_VOICE_TYPING_REGISTERED,
     bound: Boolean,
 ): Boolean = registered && bound
 
-/**
- * Folder sync runs when the accessibility service is on, or when keyboard voice typing is on.
- * It stops only when both are off. [syncPrefOn] is the user's "Keep in sync" switch.
- */
-internal fun folderSyncShouldRun(
-    syncPrefOn: Boolean,
-    floatingButtonOn: Boolean,
-    keyboardVoiceTypingOn: Boolean,
-): Boolean = syncPrefOn && (floatingButtonOn || keyboardVoiceTypingOn)
+
 
 /** A finished download loads the selected model when the shared owner is alive. */
 internal fun downloadShouldLoadModel(ownerAlive: Boolean, selectedArchive: Boolean): Boolean =

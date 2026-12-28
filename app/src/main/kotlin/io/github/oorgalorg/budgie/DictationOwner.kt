@@ -164,12 +164,12 @@ internal class DictationOwner(private val context: Context) {
 
     private fun floatingButtonAttached(): Boolean = DictationRuntime.attached(DictationPath.FLOATING_BUTTON)
 
-    /** The cheap answers first: [keyboardPathOn] may ask the input method manager, per changed pref. */
-    private fun folderSyncOn(): Boolean {
-        if (!prefs()[Prefs.PROMPT_FILE_SYNC]) return false
-        val floating = floatingButtonAttached()
-        return folderSyncShouldRun(syncPrefOn = true, floating, floating || keyboardPathOn())
-    }
+    /**
+     * Folder sync runs with "Keep in sync" on while the floating button or keyboard voice typing is on.
+     * The cheap answers first: [keyboardPathOn] may ask the input method manager, per changed pref.
+     */
+    private fun folderSyncOn(): Boolean =
+        prefs()[Prefs.PROMPT_FILE_SYNC] && (floatingButtonAttached() || keyboardPathOn())
 
     /** Keyboard voice typing counts while the input method is bound or Android still lists it. */
     private fun keyboardPathOn(): Boolean = keyboardVoiceTypingOn(
