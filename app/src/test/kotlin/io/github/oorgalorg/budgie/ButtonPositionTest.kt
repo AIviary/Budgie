@@ -186,8 +186,8 @@ internal class ButtonPositionTest {
 
     @Test fun `the discard window sits beside the button on the inner side, centred on it`() {
         // Button window 56 at (300, 400), discard window 48: centred means y 400 + 28 − 24.
-        assertEquals(Spot(252, 404), OverlayGeometry.discardSpot(Spot(300, 400), 56, 48, rightEdge = true))
-        assertEquals(Spot(356, 404), OverlayGeometry.discardSpot(Spot(300, 400), 56, 48, rightEdge = false))
+        assertEquals(Spot(252, 404), OverlayGeometry.besideSpot(Spot(300, 400), 56, 48, 48, rightEdge = true))
+        assertEquals(Spot(356, 404), OverlayGeometry.besideSpot(Spot(300, 400), 56, 48, 48, rightEdge = false))
     }
 
     @Test fun `a window centred on a point`() {

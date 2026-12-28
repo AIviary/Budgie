@@ -1,6 +1,7 @@
 package io.github.oorgalorg.budgie
 
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
@@ -586,6 +587,32 @@ internal object PostProcessor {
     private fun withDeadline(client: OkHttpClient, ms: Long?): OkHttpClient =
         if (ms == null) client else client.newBuilder().callTimeout(ms, TimeUnit.MILLISECONDS).build()
 
+    /**
+     * Sends [request] (null: it couldn't be built, which gives [buildError]) and reads a 2xx reply
+     * with [parse]. A reply [rejected] accepts runs [repeat] in the callback's place.
+     * [rejected] must be false for the repeat's own request, or it would repeat again.
+     */
+    private fun send(
+        client: OkHttpClient, request: Request?, buildError: String, handle: Http.CallHandle?,
+        parse: (String) -> Result, rejected: (Int, String) -> Boolean, callback: (Result) -> Unit,
+        repeat: () -> Unit,
+    ) {
+        if (request == null) {
+            callback(Result(null, buildError)); return
+        }
+        // A null result means "repeat".
+        client.enqueueRead<Result?>(request, handle, UNREADABLE,
+            failed = { e -> Result(null, networkError(e)) },
+            read = { code, body ->
+                when {
+                    code in 200..299 -> parse(body)
+                    rejected(code, body) -> null
+                    else -> Result(null, apiErrorMessage(code, body), code)
+                }
+            },
+        ) { result -> if (result != null) callback(result) else repeat() }
+    }
+
     /** A chat-completions request; one repeat without temperature when a 400 names it. */
     private fun sendChat(
         client: OkHttpClient, text: String, prompt: String, target: CloudTarget, withTemperature: Boolean,
@@ -593,23 +620,9 @@ internal object PostProcessor {
     ) {
         val url = "${target.baseUrl}/chat/completions"
         val request = jsonPost(url, target, requestBody(text, prompt, target.model, withTemperature))
-        if (request == null) {
-            callback(Result(null, requestBuildError(url))); return
-        }
-        // A null result means "repeat without temperature".
-        client.enqueueRead<Result?>(request, handle, UNREADABLE,
-            failed = { e -> Result(null, networkError(e)) },
-            read = { code, body ->
-                when {
-                    code in 200..299 -> parseResponse(body)
-                    withTemperature && rejectsTemperature(code, body) -> null
-                    else -> Result(null, apiErrorMessage(code, body), code)
-                }
-            },
-        ) { result ->
-            if (result != null) callback(result)
-            else sendChat(client, text, prompt, target, withTemperature = false, handle, callback)
-        }
+        send(client, request, requestBuildError(url), handle, ::parseResponse,
+            { code, body -> withTemperature && rejectsTemperature(code, body) }, callback,
+        ) { sendChat(client, text, prompt, target, withTemperature = false, handle, callback) }
     }
 
     /**
@@ -627,34 +640,19 @@ internal object PostProcessor {
         val model = target.model.removePrefix("models/")
         val url = "${target.baseUrl}/models/$model:generateContent"
         val request = jsonPost(url, target, geminiRequestBody(text, prompt, model, tuned, thinkingLevel, fallbackLevel))
-        if (request == null) {
-            callback(Result(null, requestBuildError(url, "Invalid model or server address"))); return
-        }
-        // A null result means "repeat".
-        client.enqueueRead<Result?>(request, handle, UNREADABLE,
-            failed = { e -> Result(null, networkError(e)) },
-            read = { code, responseBody ->
-                when {
-                    code in 200..299 -> parseGeminiResponse(responseBody)
-                    tuned && rejectsTuning(code, responseBody) -> null
-                    else -> Result(null, apiErrorMessage(code, responseBody), code)
-                }
-            },
-        ) { result ->
-            if (result != null) {
-                callback(result)
-            } else {
-                // One retry: a model that rejected MINIMAL gets the next level it accepts,
-                // rather than no setting at all (its own default may think for much longer).
-                // Models that accept LOW get LOW. Gemma 4 gets HIGH. A retry above the
-                // model's lowest level gets a client with the extra thinking time.
-                val fallback = geminiThinkingFallbackLevel(model, thinkingLevel)
-                sendGemini(
-                    geminiRetryClient(client, target, text, fallback ?: thinkingLevel),
-                    text, prompt, target, tuned = false, handle, thinkingLevel, callback,
-                    fallbackLevel = fallback,
-                )
-            }
+        send(client, request, requestBuildError(url, "Invalid model or server address"), handle, ::parseGeminiResponse,
+            { code, body -> tuned && rejectsTuning(code, body) }, callback,
+        ) {
+            // One retry: a model that rejected MINIMAL gets the next level it accepts,
+            // rather than no setting at all (its own default may think for much longer).
+            // Models that accept LOW get LOW. Gemma 4 gets HIGH. A retry above the
+            // model's lowest level gets a client with the extra thinking time.
+            val fallback = geminiThinkingFallbackLevel(model, thinkingLevel)
+            sendGemini(
+                geminiRetryClient(client, target, text, fallback ?: thinkingLevel),
+                text, prompt, target, tuned = false, handle, thinkingLevel, callback,
+                fallbackLevel = fallback,
+            )
         }
     }
 
@@ -674,23 +672,9 @@ internal object PostProcessor {
     ) {
         val url = "${target.baseUrl}/messages"
         val request = jsonPost(url, target, anthropicRequestBody(text, prompt, target.model, tuned))
-        if (request == null) {
-            callback(Result(null, requestBuildError(url))); return
-        }
-        // A null result means "repeat without the tuning".
-        client.enqueueRead<Result?>(request, handle, UNREADABLE,
-            failed = { e -> Result(null, networkError(e)) },
-            read = { code, responseBody ->
-                when {
-                    code in 200..299 -> parseAnthropicResponse(responseBody)
-                    tuned && rejectsTuning(code, responseBody) -> null
-                    else -> Result(null, apiErrorMessage(code, responseBody), code)
-                }
-            },
-        ) { result ->
-            // Without the settings the model may think first, so the repeat gets more time.
-            if (result != null) callback(result)
-            else sendAnthropic(withTwiceTheDeadline(client), text, prompt, target, tuned = false, handle, callback)
-        }
+        // Without the settings the model may think first, so the repeat gets more time.
+        send(client, request, requestBuildError(url), handle, ::parseAnthropicResponse,
+            { code, body -> tuned && rejectsTuning(code, body) }, callback,
+        ) { sendAnthropic(withTwiceTheDeadline(client), text, prompt, target, tuned = false, handle, callback) }
     }
 }

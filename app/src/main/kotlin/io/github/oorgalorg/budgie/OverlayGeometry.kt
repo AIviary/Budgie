@@ -54,11 +54,6 @@ object OverlayGeometry {
     fun centredOn(centreX: Int, centreY: Int, width: Int, height: Int): Spot =
         Spot(centreX - width / 2, centreY - height / 2)
 
-    /** The ✕ beside the button, towards the middle of the screen, centred on the button's height. */
-    fun discardSpot(button: Spot, buttonWindowPx: Int, discardWindowPx: Int, rightEdge: Boolean): Spot {
-        return besideSpot(button, buttonWindowPx, discardWindowPx, discardWindowPx, rightEdge)
-    }
-
     /** A window touching the button's on the inner side, centred on its height. */
     fun besideSpot(button: Spot, buttonWindowPx: Int, width: Int, height: Int, rightEdge: Boolean): Spot {
         val x = if (rightEdge) button.x - width else button.x + buttonWindowPx
