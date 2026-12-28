@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- When a call or another app takes the microphone during a recording, or the microphone switch is off, Budgie now says so after a moment ("No sound: …"). Before, it recorded silence and ended with "No speech", or sent the silence to be transcribed.
+
 ## 2.3.0 – 2026-12-27
 
 ### Added

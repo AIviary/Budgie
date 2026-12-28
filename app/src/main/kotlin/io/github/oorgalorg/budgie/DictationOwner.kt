@@ -72,6 +72,7 @@ internal class DictationOwner(private val context: Context) {
         private const val SEGMENTER_JOIN_MS = 2000L
         private const val MAX_EMPTY_READS = 100
         private const val EMPTY_READ_WAIT_MS = 10L
+        private const val MIC_SILENCED = "No sound: the microphone is off, or a call or another app is using it"
         private const val WHISPER_CHECK_TOO_LATE = "Not translated: the recording ended before Budgie had checked for a Whisper model"
     }
 
@@ -883,6 +884,7 @@ internal class DictationOwner(private val context: Context) {
             val buf = ByteArray(readBytes)
             var emptyReads = 0
             var levelAt = 0L
+            var zeroRun = 0
             while (session.active.get()) {
                 val got = recorder.read(buf, 0, buf.size)
                 if (got < 0) {
@@ -904,6 +906,15 @@ internal class DictationOwner(private val context: Context) {
                 // still shift the samples after it, which is why it must never happen.
                 val whole = got and 1.inv()
                 if (whole > 0) {
+                    // Android doesn't end a capture that a call or another app silenced: it reads zeros.
+                    val zerosBefore = zeroRun
+                    zeroRun = MicLevel.zeroRun(buf, whole, zerosBefore)
+                    if (zerosBefore < MicLevel.SILENCED_BYTES && zeroRun >= MicLevel.SILENCED_BYTES) {
+                        Log.w(TAG, "The microphone delivers silence")
+                        handler.post {
+                            if (captureSession === session && dictation.recording) showFeedback(MIC_SILENCED, 4000)
+                        }
+                    }
                     highPass?.process(buf, whole)
                     session.live.append(buf, whole)
                     val now = SystemClock.uptimeMillis()
