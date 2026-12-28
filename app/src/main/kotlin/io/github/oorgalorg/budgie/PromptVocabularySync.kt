@@ -30,11 +30,8 @@ internal class PromptVocabularySync(private val context: Context) {
         private set(value) {
             if (field == value) return
             field = value
-            onProblemChanged?.invoke()
+            DictationRuntime.onSyncProblemChanged?.invoke()
         }
-
-    /** Set by the settings screen while it is in front. */
-    var onProblemChanged: (() -> Unit)? = null
 
     /** Starts, moves or stops the watch to match the prefs. */
     fun update() {
@@ -50,7 +47,7 @@ internal class PromptVocabularySync(private val context: Context) {
         if (key == null || key in LIST_KEYS) check()
     }
 
-    /** Looks at both sides soon. The settings call it too, for a provider that missed a change. */
+    /** Looks at both sides soon. The settings and each recording call it too, for a provider that missed a change. */
     fun check() {
         watch?.request()
     }
@@ -97,10 +94,11 @@ internal class PromptVocabularySync(private val context: Context) {
             val result = try {
                 compare()
             } catch (e: SecurityException) {
-                Log.w(TAG, "Prompt sync has no access", e)
+                // The class only: the message can name the folder.
+                Log.w(TAG, "Prompt sync has no access: ${e.javaClass.simpleName}")
                 "Budgie can't open the folder any more. Pick it again."
             } catch (t: Throwable) {
-                Log.w(TAG, "Prompt sync failed", t)
+                Log.w(TAG, "Prompt sync failed: ${t.javaClass.simpleName}")
                 "The file in the folder can't be read or written."
             }
             onMain { problem = result }
