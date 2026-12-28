@@ -16,6 +16,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - A recording kept for a retry (orange button) is discarded when Android reports that the phone is out of memory, but only when it is larger than about 5 MB (about 2.5 minutes). The message "Recording discarded: the phone is out of memory" shows, and the phone does not buzz. Shorter recordings stay. Ordinary memory warnings keep every recording, and a kept text always stays.
 
 ### Fixed
+- When Budgie finds a second list of saved cleanup prompts that it can't read in full, it now keeps a copy of that one too. Before, only the first such list was kept, so prompts in a later one could be lost.
 - The voice screen returns to the previous keyboard after a dictation again. It stayed open.
 - The voice screen's **Record** button no longer records at a password field. Before, the speech was recorded and, in online mode, sent for transcription, and the text was then dropped.
 - When the voice screen can't insert the text, or AI cleanup failed, the message now shows as a toast, since the screen closes.
