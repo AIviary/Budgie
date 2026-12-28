@@ -42,6 +42,8 @@ enum class CloudProvider(
     val keyPref: String,
     val keyTitle: String,
     val keyNote: String?,
+    /** Where the provider's website makes a key; null for the custom server. */
+    val keyUrl: String?,
     val fixedBaseUrl: String?,
     val auth: AuthStyle,
     val keyRequired: Boolean,
@@ -52,6 +54,7 @@ enum class CloudProvider(
 ) {
     OPENAI(
         prefValue = "openai", label = "OpenAI", keyPref = "api_key", keyTitle = "OpenAI API key", keyNote = null,
+        keyUrl = "https://platform.openai.com/api-keys",
         fixedBaseUrl = "https://api.openai.com/v1", auth = AuthStyle.BEARER, keyRequired = true,
         modelList = ModelListKind.OPENAI_FILTERED, cleanupHasDeadline = true,
         transcription = TranscriptionOffer(
@@ -65,7 +68,8 @@ enum class CloudProvider(
     ),
     OPENROUTER(
         prefValue = "openrouter", label = "OpenRouter", keyPref = "openrouter_api_key", keyTitle = "OpenRouter API key",
-        keyNote = null, fixedBaseUrl = "https://openrouter.ai/api/v1", auth = AuthStyle.BEARER, keyRequired = true,
+        keyNote = null, keyUrl = "https://openrouter.ai/settings/keys",
+        fixedBaseUrl = "https://openrouter.ai/api/v1", auth = AuthStyle.BEARER, keyRequired = true,
         modelList = ModelListKind.OPENROUTER_PUBLIC, cleanupHasDeadline = true,
         transcription = TranscriptionOffer(
             TranscriptionWire.OPENROUTER_JSON, "openrouter_transcription_model", "openai/whisper-large-v3",
@@ -83,6 +87,7 @@ enum class CloudProvider(
         prefValue = "anthropic", label = "Anthropic (Claude)", keyPref = "anthropic_api_key", keyTitle = "Anthropic API key",
         keyNote = "The Anthropic key is for AI cleanup and translation with Claude; it doesn't transcribe. " +
             "Create one in the Claude Console (platform.claude.com) under API keys.",
+        keyUrl = "https://platform.claude.com/settings/keys",
         fixedBaseUrl = "https://api.anthropic.com/v1", auth = AuthStyle.ANTHROPIC, keyRequired = true,
         modelList = ModelListKind.PRESETS, cleanupHasDeadline = true,
         transcription = null,
@@ -95,6 +100,7 @@ enum class CloudProvider(
         prefValue = "gemini", label = "Google (Gemini)", keyPref = "gemini_api_key", keyTitle = "Gemini API key",
         keyNote = "The Gemini key is for transcription, AI cleanup and translation with Google Gemini. " +
             "Create one in Google AI Studio (aistudio.google.com).",
+        keyUrl = "https://aistudio.google.com/apikey",
         fixedBaseUrl = "https://generativelanguage.googleapis.com/v1beta", auth = AuthStyle.GOOGLE, keyRequired = true,
         modelList = ModelListKind.PRESETS, cleanupHasDeadline = true,
         transcription = TranscriptionOffer(
@@ -110,6 +116,7 @@ enum class CloudProvider(
         prefValue = "custom", label = "Custom (OpenAI-compatible)", keyPref = "custom_api_key", keyTitle = "API key (optional)",
         keyNote = "Any OpenAI-compatible server, e.g. Groq (https://api.groq.com/openai/v1) or a Whisper server on " +
             "your computer. Pick \"Custom\" as transcription or cleanup provider to use it.",
+        keyUrl = null,
         fixedBaseUrl = null, auth = AuthStyle.BEARER, keyRequired = false,
         modelList = ModelListKind.SERVER_UNFILTERED, cleanupHasDeadline = false,
         transcription = TranscriptionOffer(
