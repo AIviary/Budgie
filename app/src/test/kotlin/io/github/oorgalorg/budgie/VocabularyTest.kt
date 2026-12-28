@@ -441,6 +441,14 @@ class VocabularyTest {
         assertEquals("w0 w1 w2", vocabulary.withoutInventedTerms("w0 w1 w2", "w0 Budgie w2"))
         val cleaned = (listOf("w0", "Budgie") + words.drop(2)).joinToString(" ")
         assertEquals(cleaned, vocabulary.withoutInventedTerms(sent, cleaned))
+        // One word fewer on each side (2,000 × 2,000) still aligns.
+        val atCap = words.dropLast(1)
+        assertEquals(
+            atCap.joinToString(" "),
+            vocabulary.withoutInventedTerms(
+                atCap.joinToString(" "), (listOf("w0", "Budgie") + atCap.drop(2)).joinToString(" "),
+            ),
+        )
     }
 
     private companion object {

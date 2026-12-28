@@ -112,7 +112,7 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
         val cleanedTokens = tokens(cleaned)
         // shortcut: no alignment past MAX_ALIGN_CELLS (its table would take too much memory), so an
         // invented term stays there; upgrade to a linear-space diff if long dictations need the check.
-        if (sentTokens.size.toLong() * cleanedTokens.size > MAX_ALIGN_CELLS) return cleaned
+        if ((sentTokens.size + 1L) * (cleanedTokens.size + 1) > MAX_ALIGN_CELLS) return cleaned
         val pairs = lcsPairs(sentTokens, cleanedTokens)
         val out = StringBuilder(cleaned.length)
         var copied = 0
@@ -234,8 +234,8 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
     companion object {
         const val MAX_ENTRIES = 500
 
-        /** The largest alignment table (sent tokens × reply tokens): 2,000 × 2,000 words, 16 MB. */
-        internal const val MAX_ALIGN_CELLS = 4_000_000L
+        /** The largest alignment table, in cells: that of 2,000 sent × 2,000 reply words, 16 MB. */
+        internal const val MAX_ALIGN_CELLS = 2_001L * 2_001
 
         private const val HINT_START = "Spell these words and names exactly as written here. Replace a word or phrase only " +
             "when it is a heard spelling listed with that term. Do not replace an unrelated word: "
