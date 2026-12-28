@@ -43,6 +43,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.core.view.updatePaddingRelative
 import androidx.core.widget.NestedScrollView
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.R as MR
@@ -244,7 +245,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         labels: List<String>, descriptions: List<String>, checked: Int, picked: (Int) -> Unit,
     ): View {
         // The custom panel has no side padding. 24 dp plus the row's 8 dp matches the 32 dp notes.
-        val list = vertical(0).apply { updatePadding(left = dp(24)) }
+        val list = vertical(0).apply { updatePaddingRelative(start = dp(24)) }
         labels.forEachIndexed { index, label ->
             val radio = MaterialRadioButton(this).also {
                 it.isClickable = false
@@ -286,14 +287,14 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         }
     }
 
-    /** Title and note already have 24 dp. Add 8 dp on the left so they match the 32 dp settings notes. */
+    /** Title and note already have 24 dp. Add 8 dp at the start so they match the 32 dp settings notes. */
     private fun insetDescribedDialog(dialog: AlertDialog) {
         val extra = dp(8)
         dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.let {
-            it.updatePadding(left = it.paddingLeft + extra)
+            it.updatePaddingRelative(start = it.paddingStart + extra)
         }
         dialog.findViewById<TextView>(android.R.id.message)?.let {
-            it.updatePadding(left = it.paddingLeft + extra)
+            it.updatePaddingRelative(start = it.paddingStart + extra)
         }
     }
 
@@ -514,7 +515,8 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
 
     /** Runs every refresher: on resume and after each change. Screens add their own work and call super. */
     open fun refresh() {
-        for (update in refreshers) update()
+        // A copy: a refresher may add a row, which registers another.
+        for (update in refreshers.toList()) update()
     }
 
     /** Registers [update] with [refresh]; a value costly to read is read once per refresh, not per row. */

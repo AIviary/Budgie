@@ -4,6 +4,12 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Changed
+- **App by app** opens faster and uses less memory: it reads the icons of the apps it shows, not of every installed app. In a search, the icons appear a moment after the names.
+
+### Fixed
+- In a right-to-left language, the choice dialogs with descriptions are indented on the correct side.
+
 ## 2.3.0 – 2026-12-27
 
 ### Added
