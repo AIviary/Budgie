@@ -15,8 +15,9 @@ import java.util.concurrent.TimeUnit
 /** Cloud transcription: the request for each provider's shape, its deadline, and reading the reply. */
 public object TranscriberClient {
     /**
-     * A transcript ([text]), or why there is none ([error]). Both null: nothing was recognized.
-     * [statusCode] is the HTTP status of a request the server refused; null otherwise.
+     * A transcript or a cleaned text ([text]), or why there is none ([error]). Both null: nothing
+     * was recognized. [statusCode] is the HTTP status of a request the server refused; null otherwise.
+     * [PostProcessor] uses this same type.
      */
     data class Result(
         val text: String?,
