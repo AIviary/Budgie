@@ -342,12 +342,12 @@ internal object PromptVocabularyFile {
             if (syncedHash == null && phone.isUntouched()) return SyncStep.Wait
             return SyncStep.WriteFile(listOfNotNull(syncedHash, phoneHash).distinct())
         }
-        // A new phone has nothing to add. Merged, its default style and selection would go into
-        // the file and from there to every other phone.
-        if (syncedHash == null && phone.isUntouched()) return SyncStep.LoadFile(file.lists)
         val fileHash = hash(file.lists)
         return when {
             phoneHash == fileHash -> SyncStep.InSync
+            // A new phone has nothing to add. Merged, its default style and selection would go into
+            // the file and from there to every other phone.
+            syncedHash == null && phone.isUntouched() -> SyncStep.LoadFile(file.lists)
             fileHash == syncedHash -> SyncStep.WriteFile((file.history + fileHash + phoneHash).distinct().takeLast(MAX_HISTORY))
             phoneHash == syncedHash && syncedHash in file.history -> SyncStep.LoadFile(file.lists)
             else -> SyncStep.Merge(merge(phone, file.lists))
