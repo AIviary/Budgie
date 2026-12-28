@@ -108,8 +108,12 @@ internal class DictationOwner(private val context: Context) {
     }
 
     @MainThread
-    fun onMemoryPressure(reason: String) {
-        handler.post { if (!destroyed) releaseIdleResources(reason) }
+    fun onMemoryPressure(reason: String, severe: Boolean = false) {
+        handler.post {
+            if (destroyed) return@post
+            if (severe && dictation.dropsWhenOutOfMemory) discardFailed("Recording discarded: the phone is out of memory")
+            releaseIdleResources(reason)
+        }
     }
 
     /** Stop a dictation that needed the floating button, without unloading the model. */
@@ -756,17 +760,21 @@ internal class DictationOwner(private val context: Context) {
         return true
     }
 
-    /** The ✕ (or a hold in Retry): drop what was kept for the retry. */
+    /**
+     * The ✕ (or a hold in Retry): drop what was kept for the retry. [message] replaces the usual one
+     * and marks a discard the user didn't ask for, which doesn't buzz.
+     */
     @MainThread
-    fun discardFailed() {
+    fun discardFailed(message: String? = null) {
         val kept = (dictation as? Dictation.Retry)?.payload ?: return
         val sessionId = advanceSession()
         translateTo = null
         pickThisDictation = null
         cleanupThisDictation = false
-        haptics.play(Haptic.DISCARD)
+        if (message == null) haptics.play(Haptic.DISCARD)
         enter(Dictation.Idle, sessionId) {
-            showFeedback(if (kept is RetryPayload.Text) "Text discarded" else "Recording discarded")
+            if (message != null) showFeedback(message, 4000)
+            else showFeedback(if (kept is RetryPayload.Text) "Text discarded" else "Recording discarded")
         }
     }
 
