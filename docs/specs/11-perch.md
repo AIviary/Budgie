@@ -8,7 +8,7 @@ The arc held at most nine chips of two letters, and came from Phone Whisper. Sty
 
 ## What the user sees
 
-Holding the button opens a short list beside the thumb: Style, Tone and Language, each with what it is set to, then As spoken and Settings. Recording starts when the finger lifts, after the pick. A release with no slide still starts the hold recording. The microphone stays off while the thumb slides. A cancelled touch starts nothing. The budgie sits on Style. It hops one row for every slide step (40 dp by default; Button & insertion sets 32, 40 or 56), with a tick. Sliding inwards from Style, Tone or Language opens its choices; sliding back closes them and keeps the pick, which the row then shows. An arrow marks the rows that open a list. In a style, tone or language list, a faint outline marks the choice already in use. Letting go uses everything picked. Sliding past the last row keeps the menu open. A cancelled touch is not a release: the menu stays until the finger lifts.
+Holding the button opens a short list beside the thumb: Style, Tone and Language, each with what it is set to, then As spoken and Settings. Recording starts when the finger lifts, after the pick. A release with no slide still starts the hold recording. The microphone stays off while the thumb slides. A cancelled touch starts nothing. The budgie sits on Style. It hops one row for every slide step (40 dp by default; Button & insertion sets 32, 40 or 56), with a tick. Sliding inwards from Style, Tone or Language opens its choices; sliding back closes them and keeps the pick, which the row then shows. An arrow marks the rows that open a list. In a style, tone or language list, a faint outline marks the choice already in use. Letting go uses everything picked. Sliding past the last row keeps the menu open. A cancelled touch closes the menu, picks nothing and starts nothing. Android sends no later lift after a cancel.
 
 | Row | Letting go there |
 |---|---|
@@ -23,7 +23,7 @@ Holding the button opens a short list beside the thumb: Style, Tone and Language
 
 - **Quick fix and saved prompts have no tone:** the Tone row is dimmed, says None and doesn't open. A tone picked before comes back with another style.
 - **When cleanup is Never** the budgie starts on As spoken, Style says Off and Tone None. Opening Style turns cleanup on for this dictation, also with the style in use; As spoken turns it off again.
-- **Letting go without moving changes nothing:** the dictation goes on as the settings say. A cancelled touch that keeps the menu starts nothing until the finger lifts. A press that ends with no lift starts nothing.
+- **Letting go without moving changes nothing:** the dictation goes on as the settings say. A cancelled touch closes the menu, picks nothing and starts nothing. A press that ends with no lift starts nothing.
 - **A pick is remembered** as the next section says. As spoken never is, and the cleanup mode stays as it is.
 - **The label** beside the button ("Polished · Formal · Spanish") says what was picked or is remembered and differs from the settings, until the text is in. It is hidden while the Perch is open. In Retry the ✕ takes its place and the badge on the button shows the language code.
 - **Colors** say where a row leads: purple for cleanup, red for as spoken, orange for leaving. The menu itself is in Budgie's navy, yellow and cream on every phone, not in the wallpaper's colors.
@@ -52,7 +52,7 @@ Holding the button opens a short list beside the thumb: Style, Tone and Language
 
 - **Only movement counts, not where the thumb is.** So the same slide always reaches the same style, and corners work.
 - **A row changes** at 0.6 of a step, so a thumb between two rows doesn't flicker. The default step is 40 dp (`perch_step_dp`).
-- **At the end of a list** the thumb may slide on; the way back counts from where it turned. The menu stays open. A pick waits for the finger to lift. A cancel while the Perch is open is not a release.
+- **At the end of a list** the thumb may slide on; the way back counts from where it turned. The menu stays open. A pick waits for the finger to lift. A cancel while the Perch is open closes it with no pick.
 - **The second list opens** after 30 dp inwards. Every change of row starts that count again, because a thumb rarely slides straight up or down: a slant of up to 45° stays in the main list. 24 dp back closes it.
 - **Every list opens at the one in use, and every pick stays** when its list closes. Only Add more goes back to the language in use.
 - **At the screen's top or bottom** (20 dp) a resting thumb scrolls on: after 250 ms, then a row every 180 ms.
@@ -81,6 +81,7 @@ The idle button's actions menu offers each language but the one remembered for t
 
 - [ ] Slide 40 dp per row by default: comfortable, not jumpy. Button & insertion can set 32, 40 or 56 dp (`perch_step_dp`).
 - [ ] Slide past the last row: the menu stays open until you lift your finger.
+- [ ] A cancelled touch while the hot bar is open (edge swipe, power button or fold) closes the menu, picks nothing and starts nothing.
 - [ ] A style, tone or language list shows a faint outline on the choice already in use.
 - [ ] Long vertical slides with either thumb don't open a second list; a deliberate inward slide does.
 - [ ] Button near the top and bottom corner, left and right: the last row can be reached.
