@@ -27,8 +27,8 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
     internal open val modelRows = ModelRowBinder(this, RowStyle.SETUP)
 
     /**
-     * The binder refreshes the screen only when a download of a model it shows is done. Any end
-     * ends "Wait for the model download", also on a screen without model rows.
+     * The binder updates only its rows. A finished download changes the rest of the screen, and any
+     * end ends "Wait for the model download", also on a screen without model rows.
      */
     private val downloadEnded: (Model, DownloadState) -> Unit = { _, state ->
         if (state == DownloadState.Done || state is DownloadState.Error || state == DownloadState.Cancelled) refresh()

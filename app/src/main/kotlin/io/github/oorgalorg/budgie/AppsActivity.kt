@@ -106,7 +106,8 @@ internal class AppsActivity : SettingsScreen() {
             val loaded = try {
                 val launchers = loadLauncherApps(packages)
                 val entries = hotBarVisibleApps(launchers, stored, query)
-                val icons = launchers.mapNotNull { entry -> loadAppIcon(packages, entry.app)?.let { entry.app to it } }.toMap()
+                // Only the apps shown; a search reads the icons of what it shows.
+                val icons = entries.mapNotNull { entry -> loadAppIcon(packages, entry.app)?.let { entry.app to it } }.toMap()
                 Triple(launchers, entries, icons)
             } catch (e: Exception) {
                 Log.w("Budgie", "Reading the installed apps failed", e)
@@ -120,7 +121,6 @@ internal class AppsActivity : SettingsScreen() {
                 iconsTried += (loaded?.second ?: emptyList()).map { it.app }
                 installed = loaded?.first ?: emptyList()
                 names += (loaded?.second ?: configuredApps(emptyList(), stored)).associate { it.app to it.label }
-                iconsTried += loaded?.first.orEmpty().map { it.app }
                 status.isVisible = false
                 shown = null
                 showListed()
@@ -151,6 +151,8 @@ internal class AppsActivity : SettingsScreen() {
         for ((_, row) in rows) list.addView(row)
         applyFilter()
         val unread = entries.map { it.app }.filter { it !in iconsTried }
+        // Marked now: the next keystroke of a search doesn't read them a second time.
+        iconsTried += unread
         if (unread.isNotEmpty()) readIcons(unread)
     }
 
@@ -161,11 +163,11 @@ internal class AppsActivity : SettingsScreen() {
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 for ((app, icon) in read) {
-                    iconsTried += app
-                    if (icon != null) icons[app] = icon
+                    if (icon == null) continue
+                    icons[app] = icon
+                    // On the row already shown: a rebuild would move the rows under the finger and TalkBack's focus.
+                    rows.firstOrNull { it.first.app == app }?.second?.showAppIcon(icon)
                 }
-                shown = null
-                showListed()
             }
         }
     }

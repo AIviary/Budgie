@@ -22,6 +22,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - After a change of Android's font size or **Bold text** setting, the message, the language badge and the ✕ beside the floating button use the new text style at once.
 - If Android drops the floating button's window, Budgie adds the button again.
 - TalkBack reads the ✕ that discards a failed dictation as a button.
+- **App by app** opens faster and uses less memory: it reads the icons of the apps it shows, not of every installed app. In a search, the icons appear a moment after the names.
+- In a right-to-left language, the choice dialogs with descriptions are indented on the correct side.
 
 ## 2.4.0-beta.1 – 2026-12-28
 
