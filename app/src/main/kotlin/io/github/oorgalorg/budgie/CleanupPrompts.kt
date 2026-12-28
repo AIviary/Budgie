@@ -144,10 +144,11 @@ object CleanupPrompts {
     }
 
     /** The [StyleOption.id] in use: a saved style's or prompt's, or a [CleanupStyle.id] ([CUSTOM_ID] only before [moveCustom]). */
-    fun selectedId(prefs: SharedPreferences): String {
-        val store = load(prefs)
-        return store.custom.firstOrNull { it.id == store.selectedId }?.id ?: settings(prefs).style()?.id ?: CUSTOM_ID
-    }
+    fun selectedId(prefs: SharedPreferences): String = selectedId(load(prefs), prefs)
+
+    /** Same as [selectedId], from a store already loaded. */
+    fun selectedId(store: CleanupPromptStore, prefs: SharedPreferences): String =
+        store.custom.firstOrNull { it.id == store.selectedId }?.id ?: settings(prefs).style()?.id ?: CUSTOM_ID
 
     /** Uses the option with this [StyleOption.id]; nothing happens for one that is gone. */
     fun selectId(prefs: SharedPreferences, id: String) {

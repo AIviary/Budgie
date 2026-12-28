@@ -8,6 +8,7 @@ import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.radiobutton.MaterialRadioButton
 
@@ -76,8 +77,7 @@ class CleanupStyleActivity : SettingsScreen() {
     override fun refresh() {
         val store = readOwn()
         settings = draft ?: preset?.let { CleanupPrompts.preset(prefs(), it) } ?: own()?.settings ?: settings
-        val selected = store.custom.firstOrNull { it.id == store.selectedId }?.id
-            ?: CleanupPrompts.settings(prefs()).style()?.id ?: CleanupPrompts.CUSTOM_ID
+        val selected = CleanupPrompts.selectedId(store, prefs())
         inUse = selected == id
         askBeforeLeaving.isEnabled = draft != null
         super.refresh()
@@ -144,6 +144,8 @@ class CleanupStyleActivity : SettingsScreen() {
                 addView(reportAsButton(settingsRow("Delete", "", icon = R.drawable.ic_sym_delete) { confirmDelete() }))
             }
         }
+        // First build is before resume; [onResume] refreshes then. A rebuild while resumed fills the new rows.
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) refresh()
     }
 
     private fun useRow() = MaterialRadioButton(this).let { radio ->
