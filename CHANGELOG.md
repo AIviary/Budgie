@@ -4,6 +4,13 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+## 2.4.0-beta.2 – 2026-12-28
+
+This is a beta of 2.4.0.
+
+### Changed
+- The privacy policy says that Google deletes a long Gemini recording after 48 hours if the delete request fails, or if the connection drops before Budgie learns the name of the file.
+
 ### Fixed
 - A vocabulary term of up to three capitals, such as `AM = a m`, no longer makes AI cleanup lose the everyday word ("I am" became nothing).
 - With **Always ready**, a model whose loading ends Budgie (a damaged file, or a model too big for the phone) is no longer loaded again at every start. Budgie stays up, so another model can be picked. The next dictation still tries the model, and another model loads at the start as usual.
@@ -12,11 +19,14 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - After the floating button was turned off and on again, a chosen **CPU cores** setting could stop applying, and two models could be in memory for a moment. The old model is now freed before the next one loads.
 - When a recording can't be handed to the local model, the button turns orange for a retry. It no longer stays busy until you hold it.
 - On the voice typing screen, a short message such as "Loading model…" or the 30-second warning goes away again and the status shows.
+- On the voice typing screen, "No sound: the microphone is off, or a call or another app is using it" stays until sound returns or the recording ends. Before, that message ended at once.
+- If the voice screen closes before it can insert the text, Budgie copies the text. Before, the message said the text was copied, but nothing was copied. A password field still gets no copy.
 - In the setup assistant, **Next** with an empty key field keeps the field's focus and the keyboard.
 - The daily update check runs again after the phone's clock was set back. Turning the phone during the check no longer sends a second request.
 - A server whose certificate the phone doesn't trust now gives "The server's certificate isn't trusted by this phone", not a technical error text.
 - An error that says "insufficient" about something other than the account, such as too little audio, no longer reads "No credit left on the API account".
 - A long recording for Gemini is uploaded only to an https address of Google's own servers.
+- If Budgie cannot build the request that deletes a long Gemini recording, it still asks Google to delete that file.
 - Cancelling a download right after continuing it now deletes the part already downloaded, like any other cancel. The row no longer goes back to "Paused". Only when Android refuses to start the download at that moment does the part stay, with the row at "Paused".
 - After a change of Android's font size or **Bold text** setting, the message, the language badge and the ✕ beside the floating button use the new text style at once.
 - If Android drops the floating button's window, Budgie adds the button again.
