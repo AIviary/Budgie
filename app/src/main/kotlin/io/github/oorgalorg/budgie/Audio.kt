@@ -86,10 +86,6 @@ object Audio {
     /** One step of PCM16 as a float: dividing by 32768 and multiplying by this are exact alike. */
     private const val PCM_STEP = 1f / 32768f
 
-    /** Sample [index] of little-endian PCM16 as a float in [-1, 1). */
-    fun pcmSample(pcm: ByteArray, index: Int): Float =
-        ((pcm[2 * index + 1].toInt() shl 8) or (pcm[2 * index].toInt() and 0xFF)).toShort() * PCM_STEP
-
     /**
      * Brings the speech in [samples] to [TARGET_RMS], in place, and returns the gain applied. The
      * level is the RMS of the 20 ms frames within 20 dB of the 98th-percentile frame, so pauses
