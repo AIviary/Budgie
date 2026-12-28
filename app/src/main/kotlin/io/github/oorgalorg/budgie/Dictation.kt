@@ -31,6 +31,15 @@ internal sealed class Dictation {
         get() = this !is Idle
 
     val recording: Boolean get() = this is Recording
+
+    /** A recording kept for a retry goes when the phone is out of memory if it is above [OUT_OF_MEMORY_FLOOR_BYTES]; a text stays. */
+    val dropsWhenOutOfMemory: Boolean
+        get() = this is Retry && payload is RetryPayload.Audio && payload.pcm.size > OUT_OF_MEMORY_FLOOR_BYTES
+
+    companion object {
+        /** 5 MB, about 2.7 min of 16 kHz mono PCM16: a smaller recording frees too little to give up the speech. */
+        const val OUT_OF_MEMORY_FLOOR_BYTES = 5 * 1024 * 1024
+    }
 }
 
 /** True when [next] is a legal successor of this dictation. */

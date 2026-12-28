@@ -540,6 +540,11 @@ internal fun shouldTrimModels(level: Int): Boolean =
         level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
         level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
 
+/** The levels at which Android is about to end processes: a kept recording is given up then. */
+@Suppress("DEPRECATION")
+internal fun isSevereTrim(level: Int): Boolean =
+    level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL || level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE
+
 internal fun isListed(setting: String?, packageName: String, className: String): Boolean {
     if (setting.isNullOrEmpty()) return false
     return setting.split(':').any { entry ->
