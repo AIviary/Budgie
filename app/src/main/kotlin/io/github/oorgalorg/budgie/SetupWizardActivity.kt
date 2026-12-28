@@ -289,6 +289,9 @@ class SetupWizardActivity :
         page.addView(appIcon())
         page.addView(body(WELCOME_TEXT))
         page.addView(reportAsButton(settingsRow("Skip setup", "Set everything up yourself in the settings", icon = R.drawable.ic_sym_tune) { complete() }))
+        page.addView(reportAsButton(settingsRow(
+            "Privacy policy", "What Budgie keeps on your phone and what it sends", icon = R.drawable.ic_sym_lock,
+        ) { openUrl(HelpActivity.PRIVACY_URL) }))
     }
 
     private fun microphonePage(page: LinearLayout) {
@@ -308,6 +311,7 @@ class SetupWizardActivity :
         page.addView(option("Offline, on this phone", offline, checked = { useLocal() }) { chooseMode(local = true) })
         val online = "Highest accuracy for many languages and no download. Needs an API key (OpenAI, OpenRouter, Gemini or your own server) and costs a little per minute."
         page.addView(option("Online, with a cloud provider", online, checked = { !useLocal() }) { chooseMode(local = false) })
+        page.addView(note(AUDIO_NOTE))
         page.addView(note("You can change this any time in the settings."))
     }
 
@@ -656,6 +660,9 @@ class SetupWizardActivity :
             "• A small button appears while you type in a text field.\n• Tap it, speak, and tap again: your words appear in the field.",
             "This assistant sets up the microphone, where your speech is turned into text, and the path you dictate with. You can pick the floating button, keyboard voice typing, or both. AI cleanup and the settings that keep Budgie running come at the end, if you want them. It takes about two minutes.",
         ).joinToString("\n\n")
+
+        private const val AUDIO_NOTE = "Offline: your recording stays on this phone. Online: Budgie sends your recording " +
+            "to the provider you pick. AI cleanup and translation send the text, not the recording, to the provider you pick."
 
         private const val MODELS_NOTE = "Parakeet 0.6B and Ultra understand English and 24 more European languages; Whisper 99 languages; Parakeet 110M and Moonshine English only."
 

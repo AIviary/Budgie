@@ -4,7 +4,7 @@ Thanks for helping with Budgie! Bug reports, ideas, translations and code are al
 
 ## Reporting bugs and ideas
 
-Open an issue at [github.com/Oorgalorg/Budgie/issues](https://github.com/Oorgalorg/Budgie/issues). For bugs, please include your phone model, Android version, the app version (shown under **About** in the settings), the app you dictated into, and what the button and its message showed.
+Open an issue at [github.com/AIviary/Budgie/issues](https://github.com/AIviary/Budgie/issues). For bugs, please include your phone model, Android version, the app version (shown under **About** in the settings), the app you dictated into, and what the button and its message showed.
 
 ## Translations
 
@@ -19,7 +19,7 @@ Please keep model names, provider names and technical terms like "API key" recog
 
 ## Code
 
-- Clone with submodules: `git clone --recurse-submodules https://github.com/Oorgalorg/Budgie.git`. An existing clone needs `git submodule update --init --recursive`.
+- Clone with submodules: `git clone --recurse-submodules https://github.com/AIviary/Budgie.git`. An existing clone needs `git submodule update --init --recursive`.
 - Build and test: see [BUILDING.md](BUILDING.md). Use `make build` and `make test`. [CLAUDE.md](CLAUDE.md) explains the architecture and the conventions.
 - After changes to local transcription, the model catalog or the sherpa-onnx version, run `make integration-test` (see [BUILDING.md](BUILDING.md) and CLAUDE.md).
 - Keep pull requests focused, add unit tests for logic that can run on the JVM, and update README.md, PRIVACY.md and CHANGELOG.md when behavior changes. Keep README.md short: install, setup, use, then tables for models and settings. Put dictate extras in docs/using.md, cleanup rules in docs/cleanup.md, settings and Keep running notes in docs/settings.md, the build steps in BUILDING.md, architecture in CLAUDE.md and version notes in CHANGELOG.md.
