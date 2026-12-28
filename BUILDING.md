@@ -14,7 +14,7 @@ Set `ANDROID_HOME`, or put `sdk.dir` in `local.properties`. On macOS the Makefil
 ## Clone
 
 ```bash
-git clone --recurse-submodules https://github.com/Oorgalorg/Budgie.git && cd Budgie
+git clone --recurse-submodules https://github.com/AIviary/Budgie.git && cd Budgie
 ```
 
 If the repository is already cloned, run `git submodule update --init --recursive` before the build. The native build needs the nine pinned submodules under `third_party/`.

@@ -50,13 +50,6 @@ internal fun holdRingColor(state: Dictation, cleanupMode: String): Int? = when (
     is Dictation.Retry, is Dictation.Transcribing, is Dictation.Inserting -> SignalColors.RETRY
 }
 
-/** A hold of [OverlaySizes.holdMs] in this state opens the Hot bar. */
-internal fun holdOpensHotBar(state: Dictation): Boolean =
-    state is Dictation.Idle || state is Dictation.Recording
-
-/** A tap in this state stops the recording and transcribes. */
-internal fun tapStopsRecording(state: Dictation): Boolean = state is Dictation.Recording
-
 /**
  * After a recording Hot bar hold: a cancel or a lift with no slide changes nothing.
  * A real pick applies to this dictation only.

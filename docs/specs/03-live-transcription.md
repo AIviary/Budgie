@@ -73,7 +73,7 @@ What the user sees doesn't change, except where D1 applies. A dictation is recor
    - a new session ID is taken (`advanceSession()`);
    - the state enters `Recording`;
    - the button vibrates: the cleanup pattern when the hold started a cleanup recording, else a click.
-5. **Recording limit.** With `max_recording_minutes` set, the limit and the warning 30 s before are scheduled (`recordingLimitMs`, `recordingWarningMs`). `enter` removes both when the state leaves `Recording`.
+5. **Recording limit.** The limit and the warning 30 s before are always scheduled (`recordingLimitMs`, `recordingWarningMs`): `max_recording_minutes`, at most an eighth of the heap as PCM, or that ceiling alone when the pref is 0. `enter` removes both when the state leaves `Recording`.
 6. **The local model.** In local mode, `ensureModelLoaded()` runs, so a model released for inactivity loads while the user speaks.
 7. **High-pass.** With `clean_audio`, one `Audio.HighPass` is made for this recording.
 8. **The reader thread starts.** With `wantsLiveSegmenter()` (local mode, `trim_silence` and `live_transcription` all on), so does the live feed (below).
