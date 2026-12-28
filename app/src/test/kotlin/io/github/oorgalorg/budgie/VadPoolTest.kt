@@ -115,6 +115,17 @@ internal class VadPoolTest {
         assertEquals(2, loader.calls)
     }
 
+    @Test fun `a failed load is tried again after a release`() {
+        val loader = Loader()
+        loader.next = { null }
+        val pool = VadPool(loader)
+        assertNull(pool.checkout())
+        loader.next = null
+        pool.release()
+        assertNotNull(pool.checkout())
+        assertEquals(2, loader.calls)
+    }
+
     @Test fun `release while the detector is free frees it at once`() {
         val loader = Loader()
         val pool = VadPool(loader)
