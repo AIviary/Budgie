@@ -153,6 +153,8 @@ internal class ButtonOverlay(
     private var spokenActions: List<PerchPick>? = emptyList()
     /** An accessibility service read [spokenActions] and nothing has changed them since. */
     private var actionsRead = false
+    /** The list last put on the button's node, so a later action is resolved by id, not by a new index. */
+    private var advertisedActions = emptyList<PerchPick>()
     /** Announcements made while the button was hidden, with their time: a hidden view drops them. */
     private val waitingAnnouncements = ArrayDeque<Pair<String, Long>>()
 
@@ -518,6 +520,7 @@ internal class ButtonOverlay(
         holdLabel = null
         spokenActions = emptyList()
         actionsRead = false
+        advertisedActions = emptyList()
         placedScreen = null
         failedAdds = 0
         toldUser = false
@@ -932,14 +935,15 @@ internal class ButtonOverlay(
             tapLabel?.let { info.addAction(AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, it)) }
             holdLabel?.let { info.addAction(AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, it)) }
             actionsRead = true
-            actions().forEachIndexed { i, pick ->
+            advertisedActions = actions()
+            advertisedActions.forEachIndexed { i, pick ->
                 if (i < ACTION_IDS.size) info.addAction(AccessibilityAction(ACTION_IDS[i], Perch.actionLabel(pick)))
             }
         }
 
         override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
-            val pick = actions().getOrNull(ACTION_IDS.indexOf(action))
-                ?: return super.performAccessibilityAction(host, action, args)
+            if (ACTION_IDS.indexOf(action) < 0) return super.performAccessibilityAction(host, action, args)
+            val pick = spokenActionPick(action, ACTION_IDS, advertisedActions, actions()) ?: return false
             return this@ButtonOverlay.host.onSpokenAction(pick)
         }
     }
