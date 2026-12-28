@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Changed
+- After you add, edit or delete a style or a saved prompt, the Cleanup screen rebuilds only those lists. The rest of the page stays.
+
 ### Fixed
 - A TalkBack action on the floating button now runs the choice TalkBack named. If that choice is gone, the action does nothing. Before, a changed list could run a different choice.
 
