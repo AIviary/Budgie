@@ -103,12 +103,7 @@ internal class DictationOwner(private val context: Context) {
 
     @MainThread
     fun updateFolderSync() {
-        val run = folderSyncShouldRun(
-            prefs()[Prefs.PROMPT_FILE_SYNC],
-            floatingButtonAttached(),
-            keyboardPathOn(),
-        )
-        if (run) promptSync.update() else promptSync.stop()
+        if (folderSyncOn()) promptSync.update() else promptSync.stop()
     }
 
     @MainThread
@@ -172,6 +167,13 @@ internal class DictationOwner(private val context: Context) {
     }
 
     private fun floatingButtonAttached(): Boolean = DictationRuntime.attached(DictationPath.FLOATING_BUTTON)
+
+    /**
+     * Folder sync runs with "Keep in sync" on while the floating button or keyboard voice typing is on.
+     * The cheap answers first: [keyboardPathOn] may ask the input method manager, per changed pref.
+     */
+    private fun folderSyncOn(): Boolean =
+        prefs()[Prefs.PROMPT_FILE_SYNC] && (floatingButtonAttached() || keyboardPathOn())
 
     /** Keyboard voice typing counts while the input method is bound or Android still lists it. */
     private fun keyboardPathOn(): Boolean =
@@ -295,7 +297,7 @@ internal class DictationOwner(private val context: Context) {
 
     /** Android calls it on the main thread, once per key whose value changed (null: all were cleared). */
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-        if (folderSyncShouldRun(prefs()[Prefs.PROMPT_FILE_SYNC], floatingButtonAttached(), keyboardPathOn())) {
+        if (folderSyncOn()) {
             promptSync.onPrefChanged(key)
         } else {
             promptSync.stop()
