@@ -883,7 +883,12 @@ internal class DictationOwner(private val context: Context) {
             return
         }
 
-        val limitMs = recordingLimitMs(prefs()[Prefs.MAX_RECORDING_MINUTES], Runtime.getRuntime().maxMemory())
+        val limitMs = recordingLimitMs(
+            prefs()[Prefs.MAX_RECORDING_MINUTES],
+            Runtime.getRuntime().maxMemory(),
+            prefs()[Prefs.USE_LOCAL],
+            prefs().transcriptionTarget().provider,
+        )
         val session = CaptureSession(recorder)
         captureSession = session
         val app = host?.currentApp()
