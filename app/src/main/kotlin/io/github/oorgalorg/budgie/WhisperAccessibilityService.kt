@@ -400,6 +400,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private val host = object : DictationHost {
         override fun showFeedback(text: String, durationMs: Long) = this@WhisperAccessibilityService.showFeedback(text, durationMs)
+        override fun clearFeedback(text: String) = overlay.clearFeedback(text)
         override fun setLevel(level: Float) = overlay.setLevel(level)
         override fun onOwnerStateChanged() {
             overlay.render()

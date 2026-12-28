@@ -55,9 +55,8 @@ The setup assistant walks through:
 4. A local model, or a cloud provider and API key
 5. Floating button, keyboard voice typing, or both
 6. Each chosen path. The floating button needs the accessibility service. Read the explanation and agree first. Keyboard voice typing opens Android keyboard settings. A keyboard-only first run skips the accessibility explanation.
-7. A last page that lists anything still to do
-
-Two optional pages open from the last page: **AI cleanup** (hold, always, or never, and its provider and key) and **Keep running** (the battery settings of your phone maker).
+7. AI cleanup, yes or not now. A yes walks you through the service and its key, when to clean up, a style with a live example, and a tone
+8. A last page with the status card, anything still to do, a field to try a dictation in, and links to your settings
 
 Skip the assistant if you prefer. Run it again under **Help and about → Run setup again**.
 
@@ -181,7 +180,7 @@ The main screen shows the status, then one row per topic with what is in use now
 | AI services | Provider keys and custom server address (https only) |
 | Battery and speed | *Save battery*, *Balanced* (default) or *Always ready*, and each setting they are made of. For speech to text on this phone. |
 | Backup and sync | Your words, prompts and style in one file |
-| Help and about | Run setup again, updates, beta releases, the privacy policy, the installed version. Builds from GitHub Actions also show the commit. |
+| Help and about | Run setup again, updates, beta releases (not in the Play build), the privacy policy, a report of a problem with AI output, the installed version. Builds from GitHub Actions also show the commit. |
 
 What the presets set, and the defaults: [docs/settings.md](docs/settings.md).
 

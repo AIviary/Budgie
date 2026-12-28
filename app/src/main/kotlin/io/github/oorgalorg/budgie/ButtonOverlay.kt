@@ -6,6 +6,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -146,7 +147,10 @@ internal class ButtonOverlay(
     // TalkBack: the tap and hold labels (null: no such action) and D2's actions.
     private var tapLabel: String? = null
     private var holdLabel: String? = null
-    private var spokenActions: List<PerchPick> = emptyList()
+    /** Null: not built since the last render, as nothing has read them ([actions]). */
+    private var spokenActions: List<PerchPick>? = emptyList()
+    /** An accessibility service read [spokenActions] and nothing has changed them since. */
+    private var actionsRead = false
     /** Announcements made while the button was hidden, with their time: a hidden view drops them. */
     private val waitingAnnouncements = ArrayDeque<Pair<String, Long>>()
 
@@ -226,7 +230,7 @@ internal class ButtonOverlay(
         // Before the first attach (or after destroy) there is nothing to build again.
         if (!attachWanted) return
         val text = messageText?.takeIf { ui?.let { it.message.view in attached } == true }
-        val remaining = messageEndsAt - SystemClock.uptimeMillis()
+        val remaining = if (messageEndsAt == DictationHost.UNTIL_CLEARED) messageEndsAt else messageEndsAt - SystemClock.uptimeMillis()
         tearDown()
         attachButton(counted = true)
         // The message was on screen: it stays for its remaining time, without being read again.
@@ -288,6 +292,9 @@ internal class ButtonOverlay(
         }
         if (icon != faceIcon) {
             faceIcon = icon
+            // The budgie fills BudgieView's inset, so it keeps its size when an animation ends.
+            val pad = scaled(if (icon == R.drawable.ic_budgie) BUTTON_PADDING_DP else GLYPH_PADDING_DP)
+            face.setPadding(pad, pad, pad, pad)
             if (icon == 0) face.setImageDrawable(null) else face.setImageResource(icon)
         }
         val glyph = glyphOf(look.tone, palette, custom)
@@ -331,8 +338,17 @@ internal class ButtonOverlay(
     @AnyThread fun showFeedback(text: String, durationMs: Long = 2000L) {
         handler.post {
             // Android's "Time to take action" setting may ask for longer; without it the time stays.
-            val readingMs = accessibility.getRecommendedTimeoutMillis(durationMs.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT)
-            presentMessage(text, readingMs.toLong(), speak = true)
+            val readingMs = if (durationMs == DictationHost.UNTIL_CLEARED) durationMs
+                else accessibility.getRecommendedTimeoutMillis(durationMs.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT).toLong()
+            presentMessage(text, readingMs, speak = true)
+        }
+    }
+
+    @AnyThread fun clearFeedback(text: String) {
+        handler.post {
+            if (messageText != text) return@post
+            handler.removeCallbacks(hideMessage)
+            fadeOutMessage()
         }
     }
 
@@ -496,6 +512,7 @@ internal class ButtonOverlay(
         tapLabel = null
         holdLabel = null
         spokenActions = emptyList()
+        actionsRead = false
         placedScreen = null
         failedAdds = 0
         toldUser = false
@@ -503,11 +520,7 @@ internal class ButtonOverlay(
 
     private fun buildButton(context: Context): OverlayButton {
         val face = ImageView(context).also {
-            val normal = sizeScale == 1f
-            val pad = if (normal) px(BUTTON_PADDING_DP) else scaled(GLYPH_PADDING_DP)
-            it.setPadding(pad, pad, pad, pad)
-            // The 24 dp glyphs keep their size instead of filling the padded 28 dp; a larger button scales them.
-            it.scaleType = if (normal) ImageView.ScaleType.CENTER_INSIDE else ImageView.ScaleType.FIT_CENTER
+            it.scaleType = ImageView.ScaleType.FIT_CENTER
             // Its shadow follows the circle it is drawn on.
             it.background = buttonFill
             it.elevation = px(3f)
@@ -536,6 +549,10 @@ internal class ButtonOverlay(
         frame.mark = mark
         frame.isClickable = true
         frame.setOnClickListener { host.onTap() }
+        // At the screen edge the button lies in the back-gesture zone: a press on it is the button's.
+        frame.addOnLayoutChangeListener { v, left, top, right, bottom, _, _, _, _ ->
+            v.systemGestureExclusionRects = listOf(Rect(0, 0, right - left, bottom - top))
+        }
         frame.setOnLongClickListener {
             host.onAccessibilityLongClick()
             true
@@ -865,9 +882,14 @@ internal class ButtonOverlay(
 
     private fun describe(view: View, state: Dictation, mode: String) {
         val description = buttonDescription(state, mode)
-        // Rebuilt on every render; building them reads only prefs, never model folders.
-        val actions = if (state is Dictation.Idle || state is Dictation.Recording) host.spokenActions else emptyList()
+        // Building them composes every style's prompt: only after a read, to compare; null is "not built".
+        val actions = when {
+            state !is Dictation.Idle && state !is Dictation.Recording -> emptyList()
+            actionsRead -> host.spokenActions
+            else -> null
+        }
         val actionsChanged = description.click != tapLabel || description.longClick != holdLabel || actions != spokenActions
+        if (actions != spokenActions) actionsRead = false
         tapLabel = description.click
         holdLabel = description.longClick
         spokenActions = actions
@@ -875,6 +897,9 @@ internal class ButtonOverlay(
         // A new description is reported by the view itself; new actions alone are not.
         if (actionsChanged) view.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     }
+
+    /** The actions of the last render, built now if nothing had read them. */
+    private fun actions(): List<PerchPick> = spokenActions ?: host.spokenActions.also { spokenActions = it }
 
     private val buttonAccessibility = object : View.AccessibilityDelegate() {
         override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -887,13 +912,14 @@ internal class ButtonOverlay(
             info.isLongClickable = holdLabel != null
             tapLabel?.let { info.addAction(AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, it)) }
             holdLabel?.let { info.addAction(AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, it)) }
-            spokenActions.forEachIndexed { i, pick ->
+            actionsRead = true
+            actions().forEachIndexed { i, pick ->
                 if (i < ACTION_IDS.size) info.addAction(AccessibilityAction(ACTION_IDS[i], Perch.actionLabel(pick)))
             }
         }
 
         override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
-            val pick = spokenActions.getOrNull(ACTION_IDS.indexOf(action))
+            val pick = actions().getOrNull(ACTION_IDS.indexOf(action))
                 ?: return super.performAccessibilityAction(host, action, args)
             return this@ButtonOverlay.host.onSpokenAction(pick)
         }
@@ -1195,8 +1221,12 @@ internal class ButtonOverlay(
         attachWindow(ui.message)
         view.animate().alpha(1f).setDuration(MESSAGE_FADE_IN_MS).start()
         messageText = text
-        messageEndsAt = SystemClock.uptimeMillis() + durationMs
-        handler.postDelayed(hideMessage, durationMs)
+        if (durationMs == DictationHost.UNTIL_CLEARED) {
+            messageEndsAt = durationMs
+        } else {
+            messageEndsAt = SystemClock.uptimeMillis() + durationMs
+            handler.postDelayed(hideMessage, durationMs)
+        }
         // The message window is untouchable, so TalkBack can't reach it: the button reads it out.
         if (speak) announce(text)
     }
@@ -1259,8 +1289,9 @@ internal class ButtonOverlay(
 
         /** Room for the button's shadow, added to its size to give its window. */
         const val SHADOW_ROOM_DP = 12
-        /** At the default size; a larger button scales it, and the glyph fills a padding of [GLYPH_PADDING_DP]. */
+        /** Around the budgie, still or animated, at the default size; a larger button scales it. */
         const val BUTTON_PADDING_DP = 8
+        /** Around the other glyphs (retry): they stay 24 dp at the default size. */
         const val GLYPH_PADDING_DP = 10
         /** The sparkle of a cleanup recording, in the window's top end corner. */
         const val MARK_DP = 16

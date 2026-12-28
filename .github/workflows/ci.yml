@@ -49,7 +49,7 @@ jobs:
     # both meant for main only.
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Stop a hung job after 20 minutes. Successful jobs finish in about 8 minutes (the native
+    # Stop a hung job after 20 minutes. Successful jobs finish in about 11 minutes (the native
     # build is most of it; app/.cxx isn't cached, since checkout makes every source look newer).
     timeout-minutes: 20
     steps:
@@ -217,10 +217,13 @@ jobs:
       # The release build runs R8, which only fails here, not in a debug build.
       # On a pull request that release APK is the install build: not debuggable, test app ID,
       # signed with the debug key. The release key stays off pull request jobs.
+      # Only foss APKs are built. play gets its unit tests, a compile and Lint. A play APK
+      # would reuse the foss native build, so it would add only about a minute.
       - if: steps.scope.outputs.docs_only != 'true'
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
-          ./gradlew testDebugUnitTest assembleDebug assembleRelease lintDebug
+          ./gradlew testFossDebugUnitTest testPlayDebugUnitTest assembleFossDebug assembleFossRelease \
+            lintFossDebug compilePlayDebugKotlin lintPlayDebug
         env:
           DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
           DEBUG_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}
@@ -248,7 +251,7 @@ jobs:
           sha="${COMMIT_SHA:0:7}"
           mkdir -p "$RUNNER_TEMP/apk"
           debug="$RUNNER_TEMP/apk/budgie-${version}-debug-${sha}.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$debug"
+          cp app/build/outputs/apk/foss/debug/app-foss-debug.apk "$debug"
           echo "debug=$debug" >> "$GITHUB_OUTPUT"
           # Pull requests upload the smaller non-debug APK as the test install file.
           if [ "$EVENT_NAME" = "pull_request" ]; then
@@ -256,7 +259,7 @@ jobs:
           else
             install="$RUNNER_TEMP/apk/budgie-${version}-release-${sha}.apk"
           fi
-          cp app/build/outputs/apk/release/app-release.apk "$install"
+          cp app/build/outputs/apk/foss/release/app-foss-release.apk "$install"
           echo "install=$install" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.scope.outputs.docs_only != 'true'
