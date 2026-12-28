@@ -10,8 +10,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ### Fixed
 - When the floating button is turned off during a dictation, that dictation now ends. Before, it could stay as a retry that nothing could reach, with the voice screen showing **Finish dictation with the floating button**, or keep recording.
 - A floating-button dictation is no longer typed into the voice screen's text field when the floating button goes away meanwhile.
-- The floating button no longer shows the voice screen's dictation as its own, and its ✕ and hot bar no longer change it.
-- Hiding the voice screen while it transcribes ends that dictation in one step.
+- The floating button no longer shows the voice screen's dictation as its own, and its ✕ and hot bar no longer change it. A tap or hold on it then shows **Finish the dictation on the voice screen**.
 
 ## 2.3.0 – 2026-12-27
 

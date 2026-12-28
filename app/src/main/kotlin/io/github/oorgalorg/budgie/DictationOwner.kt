@@ -124,15 +124,15 @@ internal class DictationOwner(private val context: Context) {
     @MainThread
     fun abandonDictationOf(path: DictationPath) {
         if (destroyed) return
-        when (keyboardDismissStop(owns = dictationPath == path, dictation)) {
-            KeyboardDismissStop.ABORT -> abortRecording()
-            KeyboardDismissStop.STOP_WAITING -> {
+        when (pathStop(owns = dictationPath == path, dictation)) {
+            PathStop.ABORT -> abortRecording()
+            PathStop.STOP_WAITING -> {
                 stopWaiting("Stopped")
                 discardFailed()
             }
-            KeyboardDismissStop.DISCARD -> discardFailed()
-            KeyboardDismissStop.STOP_INSERT -> stopInserting()
-            KeyboardDismissStop.NONE -> Unit
+            PathStop.DISCARD -> discardFailed()
+            PathStop.STOP_INSERT -> stopInserting()
+            PathStop.NONE -> Unit
         }
     }
 
