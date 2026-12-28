@@ -333,18 +333,30 @@ internal object PostProcessor {
     /** The same for another provider's model that reasons before it answers. */
     const val REASONING_EXTRA_MS = 30_000L
 
-    /** OpenAI's reasoning models: the o-series and GPT-5, also behind an OpenRouter `openai/` prefix. */
-    private val OPENAI_REASONING = Regex("^(o\\d|gpt-5)")
+    /**
+     * Chat-completions models known to answer without a reasoning pass: the OpenAI and
+     * OpenRouter cleanup presets. Match the name after the last `/`, so an OpenRouter
+     * `openai/` prefix still counts. A dated suffix still counts.
+     */
+    private val FAST_CHAT_MODELS = listOf(
+        "gpt-4o-mini", "gpt-4.1-mini", "gpt-4.1-nano", "gemini-2.5-flash-lite",
+    )
+
+    /** True when [model] is a chat-completions ID known to answer without reasoning. */
+    private fun knownFastChatModel(model: String): Boolean {
+        val id = model.substringAfterLast('/').lowercase()
+        return FAST_CHAT_MODELS.any { id == it || id.startsWith("$it-") }
+    }
 
     /**
-     * True when the model of [target] reasons before it answers and Budgie can't turn that off:
-     * a Claude model without a thinking-off setting, or an OpenAI reasoning model. Gemini is
-     * covered by [thinksAboveLowest]; what a custom server runs is unknown (it has no deadline).
+     * True when the model of [target] needs extra cleanup time and Budgie can't turn that off:
+     * a Claude model without a thinking-off setting, or an OpenAI or OpenRouter model that is
+     * not known to be fast. Gemini is covered by [thinksAboveLowest]; what a custom server
+     * runs is unknown (it has no deadline).
      */
     fun reasonsFirst(target: CloudTarget): Boolean = when (target.provider) {
         CloudProvider.ANTHROPIC -> anthropicThinkingOff(target.model) == null
-        CloudProvider.OPENAI, CloudProvider.OPENROUTER ->
-            OPENAI_REASONING.containsMatchIn(target.model.substringAfterLast('/').lowercase())
+        CloudProvider.OPENAI, CloudProvider.OPENROUTER -> !knownFastChatModel(target.model)
         CloudProvider.GEMINI, CloudProvider.CUSTOM, null -> false
     }
 
@@ -526,8 +538,8 @@ internal object PostProcessor {
     /**
      * A cleanup is waited for with the text unsent, so it gets a deadline that grows with the
      * transcript, plus [GEMINI_THINKING_EXTRA_MS] when Gemini thinks above its lowest level and
-     * [REASONING_EXTRA_MS] for another model that reasons first ([reasonsFirst]): 8 s would run
-     * out while it thinks. A custom server may be a slow model on your own computer and keeps
+     * [REASONING_EXTRA_MS] when [reasonsFirst] is true: 8 s would run out while a model
+     * thinks. A custom server may be a slow model on your own computer and keeps
      * the defaults.
      */
     fun callTimeoutMs(target: CloudTarget, text: String, geminiThinkingLevel: String? = null): Long? =
