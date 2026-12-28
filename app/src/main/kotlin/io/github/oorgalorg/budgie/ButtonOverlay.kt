@@ -147,7 +147,10 @@ internal class ButtonOverlay(
     // TalkBack: the tap and hold labels (null: no such action) and D2's actions.
     private var tapLabel: String? = null
     private var holdLabel: String? = null
-    private var spokenActions: List<PerchPick> = emptyList()
+    /** Null: not built since the last render, as nothing has read them ([actions]). */
+    private var spokenActions: List<PerchPick>? = emptyList()
+    /** An accessibility service read [spokenActions] and nothing has changed them since. */
+    private var actionsRead = false
     /** Announcements made while the button was hidden, with their time: a hidden view drops them. */
     private val waitingAnnouncements = ArrayDeque<Pair<String, Long>>()
 
@@ -497,6 +500,7 @@ internal class ButtonOverlay(
         tapLabel = null
         holdLabel = null
         spokenActions = emptyList()
+        actionsRead = false
         placedScreen = null
         failedAdds = 0
         toldUser = false
@@ -866,9 +870,15 @@ internal class ButtonOverlay(
 
     private fun describe(view: View, state: Dictation, mode: String) {
         val description = buttonDescription(state, mode)
-        // Rebuilt on every render; building them reads only prefs, never model folders.
-        val actions = if (state is Dictation.Idle || state is Dictation.Recording) host.spokenActions else emptyList()
+        // Building them composes every style's prompt, so a render does it only to compare with what a
+        // service has read; otherwise they are built when one reads them, and "not built" counts as changed.
+        val actions = when {
+            state !is Dictation.Idle && state !is Dictation.Recording -> emptyList()
+            actionsRead -> host.spokenActions
+            else -> null
+        }
         val actionsChanged = description.click != tapLabel || description.longClick != holdLabel || actions != spokenActions
+        if (actions != spokenActions) actionsRead = false
         tapLabel = description.click
         holdLabel = description.longClick
         spokenActions = actions
@@ -876,6 +886,9 @@ internal class ButtonOverlay(
         // A new description is reported by the view itself; new actions alone are not.
         if (actionsChanged) view.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     }
+
+    /** The actions of the last render, built now if nothing had read them. */
+    private fun actions(): List<PerchPick> = spokenActions ?: host.spokenActions.also { spokenActions = it }
 
     private val buttonAccessibility = object : View.AccessibilityDelegate() {
         override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -888,13 +901,14 @@ internal class ButtonOverlay(
             info.isLongClickable = holdLabel != null
             tapLabel?.let { info.addAction(AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, it)) }
             holdLabel?.let { info.addAction(AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, it)) }
-            spokenActions.forEachIndexed { i, pick ->
+            actionsRead = true
+            actions().forEachIndexed { i, pick ->
                 if (i < ACTION_IDS.size) info.addAction(AccessibilityAction(ACTION_IDS[i], Perch.actionLabel(pick)))
             }
         }
 
         override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
-            val pick = spokenActions.getOrNull(ACTION_IDS.indexOf(action))
+            val pick = actions().getOrNull(ACTION_IDS.indexOf(action))
                 ?: return super.performAccessibilityAction(host, action, args)
             return this@ButtonOverlay.host.onSpokenAction(pick)
         }
