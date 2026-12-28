@@ -13,6 +13,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - After the floating button was turned off and on again, a chosen **CPU cores** setting could stop applying, and two models could be in memory for a moment. The old model is now freed before the next one loads.
 - When a recording can't be handed to the local model, the button turns orange for a retry. It no longer stays busy until you hold it.
 - On the voice typing screen, a short message such as "Loading model…" or the 30-second warning goes away again and the status shows.
+- In the setup assistant, **Next** with an empty key field keeps the field's focus and the keyboard.
+- The daily update check runs again after the phone's clock was set back. Turning the phone during the check no longer sends a second request.
 
 ## 2.4.0-beta.1 – 2026-12-28
 
