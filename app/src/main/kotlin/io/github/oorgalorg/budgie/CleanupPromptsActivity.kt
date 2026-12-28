@@ -51,13 +51,16 @@ class CleanupPromptsActivity : SettingsScreen() {
     private var listUpdates = emptyList<() -> Unit>()
 
     override fun rebuildIfStale() {
-        if (CleanupPrompts.customJson(prefs()) != shownPrompts) showLists() else refresh()
+        // [onResume] refreshes; a check on start that refreshed too would do it twice.
+        if (CleanupPrompts.customJson(prefs()) != shownPrompts) showLists()
+        else if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) refresh()
     }
 
     /** After a change only the style and prompt rows are built again: the page and its position stay. */
     private fun showLists() {
         if (!::stylesBox.isInitialized) return showScreen(keepPosition = true)
         fillLists()
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) refresh()
     }
 
     private fun fillLists() {
@@ -75,7 +78,6 @@ class CleanupPromptsActivity : SettingsScreen() {
             for (prompt in prompts) promptsBox.addView(customRow(prompt))
         }
         listUpdates = refreshersFrom(from)
-        refresh()
     }
 
     private fun showScreen(keepPosition: Boolean = false) {
@@ -161,6 +163,8 @@ class CleanupPromptsActivity : SettingsScreen() {
             ))
         }
         fillLists()
+        // First build is before resume; [onResume] refreshes then.
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) refresh()
     }
 
     private fun extraRow(): LinearLayout {

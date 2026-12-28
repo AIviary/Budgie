@@ -129,6 +129,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         if (listPrefs.isEmpty()) return
+        // Rebuild a changed list. Do not refresh here: [onResume] does that once.
         rebuildIfStale()
         prefs().registerOnSharedPreferenceChangeListener(listListener)
     }

@@ -179,7 +179,8 @@ class SetupWizardActivity : StatusScreen() {
         }
         // Only the page that was on screen before a recreate gets its address back.
         restoredAddress = null
-        refresh()
+        // First page is before resume; [onResume] refreshes then.
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) refresh()
         val root = findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
         // A new page is announced by its title; a rebuilt one isn't announced again.
         if (!keepPosition) ViewCompat.setAccessibilityPaneTitle(root, page.title)

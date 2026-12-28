@@ -38,7 +38,9 @@ internal class AppsActivity : SettingsScreen() {
     // A dictation in another window, or into this screen, can add an app.
     override val listPrefs = AppFilter.KEYS + Prefs.HOT_BAR_APPS.key
 
-    override fun rebuildIfStale() = refresh()
+    override fun rebuildIfStale() {
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) refresh()
+    }
 
     override fun buildScreen(savedInstanceState: Bundle?) {
         setScreen("App by app") {
