@@ -160,9 +160,12 @@ internal class AppsActivity : SettingsScreen() {
             val read = apps.associateWith { loadAppIcon(packages, it) }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                for ((app, icon) in read) if (icon != null) icons[app] = icon
-                shown = null
-                showListed()
+                for ((app, icon) in read) {
+                    if (icon == null) continue
+                    icons[app] = icon
+                    // On the row already shown: a rebuild would move the rows under the finger and TalkBack's focus.
+                    rows.firstOrNull { it.first.app == app }?.second?.showAppIcon(icon)
+                }
             }
         }
     }
