@@ -8,7 +8,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - A recording kept for a retry (orange button) is discarded when Android reports that the phone is out of memory, but only when it is larger than about 5 MB (about 2.5 minutes). The message "Recording discarded: the phone is out of memory" shows, and the phone does not buzz. Shorter recordings stay. Ordinary memory warnings keep every recording, and a kept text always stays.
 
 ### Fixed
-- After a change of Android's font size, the message, the language badge and the ✕ beside the floating button use the new size at once.
+- After a change of Android's font size or **Bold text** setting, the message, the language badge and the ✕ beside the floating button use the new text style at once.
 - If Android drops the floating button's window, Budgie adds the button again.
 - TalkBack reads the ✕ that discards a failed dictation as a button.
 

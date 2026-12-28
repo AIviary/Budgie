@@ -158,7 +158,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         ContextCompat.registerReceiver(this, screenReceiver, screenEvents, ContextCompat.RECEIVER_NOT_EXPORTED)
         prefs().registerOnSharedPreferenceChangeListener(prefsListener)
         densityDpi = resources.configuration.densityDpi
-        fontScale = resources.configuration.fontScale
+        textStyle = resources.configuration.textStyle()
         val displays = getSystemService(DisplayManager::class.java)
         displayRotation = displays.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: -1
         displays.registerDisplayListener(displayListener, handler)
@@ -273,10 +273,10 @@ class WhisperAccessibilityService : AccessibilityService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (destroyed) return
-        // The overlay's text sizes are set when it is built, so a font size change builds it again too.
-        if (newConfig.densityDpi != densityDpi || newConfig.fontScale != fontScale) {
+        // The overlay's text is styled when it is built, so a font size or Bold text change builds it again too.
+        if (newConfig.densityDpi != densityDpi || newConfig.textStyle() != textStyle) {
             densityDpi = newConfig.densityDpi
-            fontScale = newConfig.fontScale
+            textStyle = newConfig.textStyle()
             handler.post { if (!destroyed) overlay.rebuild() }
             return
         }
@@ -303,7 +303,8 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     private var densityDpi = 0
-    private var fontScale = 0f
+    private var textStyle = 0f to 0
+    private fun Configuration.textStyle() = fontScale to if (Build.VERSION.SDK_INT >= 31) fontWeightAdjustment else 0
     private var displayRotation = -1
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {}
