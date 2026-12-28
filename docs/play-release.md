@@ -40,7 +40,9 @@ Risks of the recommended plan:
 
 ## 3. What the release workflow does
 
-A `v*` tag starts `.github/workflows/release.yml`. After it publishes the GitHub release, the job:
+The bundle step is off by default. To turn it on, set the repository variable `PLAY_BUNDLE` to `true`.
+
+A `v*` tag starts `.github/workflows/release.yml`. When `PLAY_BUNDLE` is `true`, after it publishes the GitHub release, the job:
 
 1. Builds the `play` bundle with `bundlePlayRelease`.
 2. Signs the bundle with the upload key when all four `UPLOAD_*` secrets exist.
@@ -100,7 +102,7 @@ Do the Play steps in this order. The person who does steps 4 to 6 needs the rele
 5. Install the test track build on a phone. Do one dictation in each mode: local, cloud, and with AI cleanup.
 6. Promote the build to production when the test passes.
 
-Play and GitHub use the same `versionCode`. Play refuses a `versionCode` that it already has. A beta tag also makes a bundle. Upload a beta bundle to a test track only.
+Play and GitHub use the same `versionCode`. Play refuses a `versionCode` that it already has. When `PLAY_BUNDLE` is `true`, a beta tag also makes a bundle. Upload a beta bundle to a test track only.
 
 ## 6. Check a bundle
 
