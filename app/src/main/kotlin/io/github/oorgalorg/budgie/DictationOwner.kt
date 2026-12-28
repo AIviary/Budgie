@@ -375,7 +375,13 @@ internal class DictationOwner(private val context: Context) {
                 File(LocalTranscriber.modelsDir(context), key.model), threadsForLoad(key.threads, key.cluster), key.language,
             )
         } finally {
-            if (model != null) CpuPin.afterLoad(key.cluster) else CpuPin.clear()
+            if (model != null) {
+                CpuPin.afterLoad(key.cluster)
+                // Only the workers stay pinned: no decode may follow this load.
+                CpuPin.afterDecode()
+            } else {
+                CpuPin.clear()
+            }
         }
         return model
     }
@@ -1005,6 +1011,7 @@ internal class DictationOwner(private val context: Context) {
 
     private fun joinReader(session: CaptureSession?) {
         session?.thread?.join(1000)
+        if (session?.thread?.isAlive == true) Log.w(TAG, "The recorder thread is still running after the stop")
         session?.thread = null
     }
 
