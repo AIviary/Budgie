@@ -7,13 +7,11 @@ object MicLevel {
         val samples = count / 2
         if (samples <= 0) return 0f
         var energy = 0.0
-        var at = 0
-        repeat(samples) {
-            val value = ((pcm[at + 1].toInt() shl 8) or (pcm[at].toInt() and 0xFF)).toShort().toDouble()
+        for (i in 0 until samples) {
+            val value = Audio.pcmSample(pcm, i).toDouble()
             energy += value * value
-            at += 2
         }
-        val rms = kotlin.math.sqrt(energy / samples) / 32768.0
+        val rms = kotlin.math.sqrt(energy / samples)
         return (rms * GAIN).toFloat().coerceIn(0f, 1f)
     }
 
