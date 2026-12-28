@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- A TalkBack action on the floating button now runs the choice TalkBack named. If that choice is gone, the action does nothing. Before, a changed list could run a different choice.
+
 ## 2.4.0-beta.2 – 2026-12-28
 
 This is a beta of 2.4.0.
