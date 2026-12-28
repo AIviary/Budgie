@@ -55,9 +55,8 @@ The setup assistant walks through:
 4. A local model, or a cloud provider and API key
 5. Floating button, keyboard voice typing, or both
 6. Each chosen path. The floating button needs the accessibility service. Read the explanation and agree first. Keyboard voice typing opens Android keyboard settings. A keyboard-only first run skips the accessibility explanation.
-7. A last page that lists anything still to do
-
-Two optional pages open from the last page: **AI cleanup** (hold, always, or never, and its provider and key) and **Keep running** (the battery settings of your phone maker).
+7. AI cleanup, yes or not now. A yes walks you through the service and its key, when to clean up, a style with a live example, and a tone
+8. A last page with the status card, anything still to do, a field to try a dictation in, and links to your settings
 
 Skip the assistant if you prefer. Run it again under **Help and about → Run setup again**.
 
