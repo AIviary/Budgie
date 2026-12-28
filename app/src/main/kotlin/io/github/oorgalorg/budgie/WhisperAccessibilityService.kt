@@ -295,7 +295,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         overlay.detach()
         inserter.close()
         owner = null
-        // Leaves the owner alive when keyboard voice typing still uses it.
+        // Leaves the owner alive when keyboard voice typing still uses it, or for the idle-release window.
         DictationRuntime.detachFloatingButton()
         super.onDestroy()
     }
