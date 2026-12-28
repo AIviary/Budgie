@@ -32,6 +32,7 @@ internal class LiveSegmenter(
     private val gap = Audio.samples(Audio.GAP_S)
     private val silenceKept = Audio.samples(SILENCE_KEEP_S)
     private val lonePause = Audio.samples(LONE_PHRASE_PAUSE_S)
+    private val maxHeld = Audio.samples(MAX_HELD_S)
 
     // Guarded by [lock].
     private var audio = FloatArray(Audio.samples(2 * SILENCE_KEEP_S) + Audio.SAMPLE_RATE)
@@ -66,6 +67,13 @@ internal class LiveSegmenter(
             collectSegments()
             sendLonePhrase()
             letSilenceGo()
+            // Nothing is let go while the detector stays in speech (steady noise): give up the
+            // live path, and the recording is transcribed whole at the stop.
+            if (held > maxHeld) {
+                Log.w(TAG, "Live transcription stopped: over $MAX_HELD_S s without a pause")
+                cancelParts(0)
+                close()
+            }
         }
     }
 
@@ -255,6 +263,8 @@ internal class LiveSegmenter(
         const val SILENCE_KEEP_S: Float = 2f
         /** D1 (b): how long a phrase shorter than [MIN_PART_S] waits for more speech. */
         const val LONE_PHRASE_PAUSE_S: Float = 5f
+        /** The detector's 30 s speech limit only raises its threshold: past this the segmenter closes. */
+        const val MAX_HELD_S: Float = 60f
 
         private const val SENTENCE_ENDS = ".?!…。？！"
         private val WORD = Regex("\\p{L}+")

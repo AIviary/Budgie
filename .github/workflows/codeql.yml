@@ -63,12 +63,13 @@ jobs:
         name: Build
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          # foss builds the native code; play adds only its Kotlin, so its own files are scanned too.
           if [ "${{ matrix.language }}" != "java-kotlin" ]; then
-            ./gradlew assembleDebug
+            ./gradlew assembleFossDebug
             exit $?
           fi
           for attempt in 1 2 3 4 5; do
-            if ./gradlew assembleDebug; then
+            if ./gradlew assembleFossDebug compilePlayDebugKotlin; then
               exit 0
             fi
             echo "Build attempt $attempt failed. Retry in 60 seconds."
