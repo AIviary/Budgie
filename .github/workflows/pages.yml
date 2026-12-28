@@ -1,0 +1,56 @@
+name: Privacy policy page
+
+# Publishes only PRIVACY.md to GitHub Pages, at https://aiviary.github.io/Budgie/PRIVACY.html.
+# The Play listing and the app link to that page. No other file and no submodule is published.
+# A pull request that changes the policy builds the page but does not publish it.
+on:
+  push:
+    branches: [main]
+    paths: ["PRIVACY.md", ".github/workflows/pages.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["PRIVACY.md", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: PRIVACY.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Copy the policy alone into the page source
+        run: mkdir site && cp PRIVACY.md site/
+      - uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1.0.13
+        with:
+          source: ./site
+          destination: ./_site
+      - name: Check the page
+        run: test -s _site/PRIVACY.html && grep -q "Privacy Policy for Budgie" _site/PRIVACY.html
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.event_name != 'pull_request'
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}PRIVACY.html
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
