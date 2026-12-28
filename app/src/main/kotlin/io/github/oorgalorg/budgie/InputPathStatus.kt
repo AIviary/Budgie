@@ -8,6 +8,8 @@ internal const val KEYBOARD_VOICE_TYPING_ON = "Keyboard voice typing is on"
 internal const val KEYBOARD_VOICE_TYPING_OFF = "Keyboard voice typing is off"
 internal const val KEYBOARD_VOICE_TYPING_WARNING =
     "When voice typing is on, Budgie can see the selected text field. Budgie does not read that field. The permission is required."
+internal const val KEYBOARD_VOICE_TYPING_GBOARD =
+    "Keyboard voice typing does not work with Gboard. The Floating button still works with Gboard."
 
 /**
  * Settings actions to try, in order. Input-method settings list voice methods so the user can
