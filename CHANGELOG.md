@@ -7,6 +7,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ### Fixed
 - A vocabulary term of up to three capitals, such as `AM = a m`, no longer makes AI cleanup lose the everyday word ("I am" became nothing).
+- With **Always ready**, a model whose loading ends Budgie (a damaged file, or a model too big for the phone) is no longer loaded again at every start. Budgie stays up, so another model can be picked. The next dictation still tries the model, and another model loads at the start as usual.
 
 ## 2.4.0-beta.1 – 2026-12-28
 

@@ -26,6 +26,7 @@ These settings are for speech to text on this phone. The cloud doesn't use them.
 The thread count never goes above the number of cores. Change any setting by hand and the choice reads **My mix**. Budgie asks before a preset replaces your own mix.
 
 - The values of the presets are not measured on phones yet.
+- With **Load the model at the first dictation** off (**Always ready**), Budgie loads the model when it starts. The exception: a model whose loading ended Budgie last time is not loaded at the start, only at the next dictation. Another model loads at the start as usual.
 - **CPU cores** stays hidden when the app cannot read a core layout. Little cores save battery. Big cores are fastest. A choice other than automatic can make transcription slower.
 - Idle time counts sleep. The phone is not woken for this work.
 
