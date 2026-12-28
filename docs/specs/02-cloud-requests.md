@@ -170,7 +170,7 @@ The rule follows the provider's `auth` style:
 - **§8.5:** the Gemini repeat uses a client derived from the client of the first request, never a fresh one from `Http.client`, with the deadline its level needs. So `baseClient` reaches every request, and tests see the repeat.
 
 **Deadlines** (unchanged):
-- Hosted providers: `8 000 ms + 10 ms per character`, plus `GEMINI_THINKING_EXTRA_MS` when Gemini thinks above the model's lowest level, plus `REASONING_EXTRA_MS` when the model reasons first (`reasonsFirst`). This is the OkHttp call timeout.
+- Hosted providers: `8 000 ms + 10 ms per character`, plus `GEMINI_THINKING_EXTRA_MS` when Gemini thinks above the model's lowest level, plus `REASONING_EXTRA_MS` when `reasonsFirst` is true (Claude without a thinking-off setting, or an OpenAI or OpenRouter model that is not known to be fast). This is the OkHttp call timeout.
 - Custom: no call timeout and no service watchdog: it may be a slow model on the user's own computer. The shared client's 120 s read timeout still ends a request that receives nothing for two minutes, and a hold on the button stops it at any time. That is the current behaviour (§3.1), kept, and CLAUDE.md is corrected to say so.
 - The service's watchdog waits for `cleanupCallTimeoutMs` plus its margin. `cleanupCallTimeoutMs` is the sum of the call deadlines of every request one cleanup may send, with `T` = `callTimeoutMs` of the first request:
   - chat completions: `T + T` (the temperature repeat uses the first request's client);
@@ -440,7 +440,7 @@ Today the facts about a provider are spread out:
 - **Anthropic:** no temperature (API version 2026-10-21 rejects it); effort low; thinking off where the model allows (Haiku `disabled`, Sonnet 5.5 `between_tools`); room for thinking in `max_tokens` where it stays on; refusals and `max_tokens` stops are errors; one repeat without tuning, with twice the deadline, and a watchdog that allows the first request's deadline plus that doubled one (review round 1).
 - **Gemini:** the thinking level from the setting or the model's lowest; the one repeat after a rejected level; extra time and output room above the lowest level; `thinkingBudget` 0 for 2.5 non-Pro; `thought` parts skipped; block reasons and stop reasons are errors.
 - **Deadlines.**
-  - Cleanup: 8 s plus 10 ms per character, more for reasoning models (an o-series model ran out of time at 8 s), none for a custom server.
+  - Cleanup: 8 s plus 10 ms per character, more when the model is not known to be fast (an o-series model ran out of time at 8 s), none for a custom server.
   - Transcription: grows with the upload, sized from the real body (base64 is a third larger); the watchdog uses the base64 figure, so it never fires before a request's own deadline.
   - Custom transcription keeps its deadline (owner, 2026-12-21).
 - **Uploads are streamed** (see Performance). Before Android 13 the base64 encoder writes one byte at a time, hence the 32 KB buffer.
