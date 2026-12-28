@@ -193,12 +193,6 @@ object ModelDownloader {
 
     fun clearPendingSelection(): Unit = synchronized(lock) { pending = null }
 
-    fun takePendingSelection(archive: String): Boolean = synchronized(lock) {
-        if (pending != archive) return false
-        pending = null
-        true
-    }
-
     fun addListener(listener: (Model, DownloadState) -> Unit) {
         listeners += listener
     }

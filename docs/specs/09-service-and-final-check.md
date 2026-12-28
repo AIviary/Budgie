@@ -17,7 +17,7 @@ Counted with `scripts/inherited_lines.py` at `56e1d38` (PRs 1 and 2 merged on th
 
 1. **In `WhisperAccessibilityService`** (the class name stays: renaming it turns the service off for every user):
    - the class declaration, the companion object (`instance`, `isEnabled`, `onRunningChanged`, the constants listed under "Interface"), and `handler`;
-   - `onServiceConnected`, `onDestroy`, `onInterrupt`, `onTrimMemory`, `onLowMemory`, `onAccessibilityEvent`, `queryImeVisible`, the screen receiver;
+   - `onServiceConnected`, `onDestroy`, `onInterrupt`, `onAccessibilityEvent`, `queryImeVisible`, the screen receiver (`onTrimMemory` and `onLowMemory` are in `BudgieApp`);
    - the dictation state and sessions: `dictation`, `advanceSession`, `isSessionActive`, `setPending`, `enter` (its state part; its overlay call, PR 5's `showStateOnButton()`, stays), `activeCall`, `watchdog`, `startNetworkStep`, `stopWaiting`, `stopInserting`, `retry`, `worker`;
    - transcription: `transcribe` (except the trimming step, which PR 3 moved into `prepareSamples`), `transcribeLocal`, `transcribeApi`, `whisperTranslates`, `translateWithWhisper`, `pinnedDecode`;
    - results: `handleTranscriptionResult`, `translate`, `startPolishing`, `cleanupDeadline`, `currentCleanupPrompt`, `vocabulary`, `fail`, `failPostProcessing`, `finish`;
@@ -142,9 +142,10 @@ Work still queued on the model thread finds the service destroyed and does nothi
 **The prefs listener** (main thread): PR 6's branches (model settings → merged sync request; `overlay_mode` → `configureEvents` and `requestEvaluate`; `idle_release_minutes` → `scheduleIdleRelease`), plus PR 3's `trim_silence` → `VadPool.retryLoad()`. Nothing else.
 
 **Memory pressure:**
-- `onTrimMemory(level)`: `super`, then, when `shouldTrimModels(level)`, `releaseForMemory("memory trim $level")`.
-- `onLowMemory()`: `super`, then `releaseForMemory("low memory")`.
-- `releaseForMemory(reason)` posts `releaseIdleResources(reason)` to the main thread.
+- `BudgieApp.onTrimMemory(level)`: `super`, then, when `shouldTrimModels(level)`, the owner's `onMemoryPressure("memory trim $level", isSevereTrim(level))`.
+- `BudgieApp.onLowMemory()`: `super`, then the owner's `onMemoryPressure("low memory", severe = true)`. The service doesn't override either: both would report the same pressure twice.
+- `onMemoryPressure(reason, severe)` posts the discard below, then `releaseIdleResources(reason)`, to the main thread.
+- At `TRIM_MEMORY_RUNNING_CRITICAL`, `TRIM_MEMORY_COMPLETE` or `onLowMemory` (`isSevereTrim`), a recording kept for a retry is discarded first, but only when it is larger than 5 MB (`Dictation.OUT_OF_MEMORY_FLOOR_BYTES`, about 2.5 minutes; `dropsWhenOutOfMemory`). A smaller recording and a kept text stay. The discard shows "Recording discarded: the phone is out of memory" and doesn't vibrate.
 - Since Android 14 the system may send neither to a bound accessibility service; the idle timer and the screen-off release are what free the models there. Keep the comment that says so.
 
 ### The dictation state and sessions (`DictationState`)
@@ -481,7 +482,7 @@ Your own words and names. Stored in the `vocabulary` pref, one entry per line: `
 | Function | Thread | Locks |
 |---|---|---|
 | `onServiceConnected`, `onDestroy`, `onInterrupt`, `onAccessibilityEvent`, `queryImeVisible`, screen receiver, prefs listener | main | `onDestroy`: the state lock briefly (`destroy`) |
-| `onTrimMemory`, `onLowMemory` | main (system callback) | none; post the release |
+| `BudgieApp.onTrimMemory`, `BudgieApp.onLowMemory` | main (system callback) | none; post the release |
 | `isEnabled`, `isListed` | any | none |
 | `enter` (`runOnMain`), `fail`, `failPostProcessing`, `finish` | any → main | state lock briefly |
 | `retry`, `stopWaiting`, `stopInserting`, `startPolishing`'s body, the watchdog | main | state lock briefly |
@@ -519,7 +520,7 @@ Rules:
 
 After this PR no line of the app comes from Phone Whisper or its fork. The About row says "Budgie `<versionName>` · based on evilknivel/phone-whisper", and the README's Credits and License say Budgie "grew from" those projects and "Copyright of the original code: Pol Alvarez". The credits stay (plan); the wording should become accurate.
 
-**About row subtitle** (PR 7's row; tap still opens https://github.com/Oorgalorg/Budgie):
+**About row subtitle** (PR 7's row; tap still opens https://github.com/AIviary/Budgie):
 - (a) **Recommended:** "Budgie `<versionName>` · started from Phone Whisper and evilknivel's fork". Accurate after the rewrite and names both. It may wrap to two lines.
 - (b) "Budgie `<versionName>` · grew from Phone Whisper by Pol Alvarez". Shorter; leaves evilknivel to the README.
 - (c) "Budgie `<versionName>` · credits on GitHub". Shortest; no names in the app.

@@ -18,5 +18,5 @@ Features
 
 Budgie needs Android 11 or later. Budgie runs on arm64 phones only.
 
-Source: https://github.com/Oorgalorg/Budgie
+Source: https://github.com/AIviary/Budgie
 License: Apache 2.0
