@@ -76,4 +76,21 @@ class DictationTest {
         assertTrue(shouldTrimModels(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND))
         assertTrue(shouldTrimModels(ComponentCallbacks2.TRIM_MEMORY_COMPLETE))
     }
+
+    @Suppress("DEPRECATION")
+    @Test fun `only an audio retry is dropped, and only at the severe levels`() {
+        assertTrue(Dictation.Retry(RetryPayload.Audio(ByteArray(2))).dropsWhenOutOfMemory)
+        assertFalse(Dictation.Retry(RetryPayload.Text("kept")).dropsWhenOutOfMemory)
+        assertFalse(Dictation.Idle.dropsWhenOutOfMemory)
+        assertFalse(Dictation.Recording(1).dropsWhenOutOfMemory)
+        assertFalse(Dictation.Transcribing(1, RetryPayload.Audio(ByteArray(2))).dropsWhenOutOfMemory)
+
+        assertTrue(isSevereTrim(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL))
+        assertTrue(isSevereTrim(ComponentCallbacks2.TRIM_MEMORY_COMPLETE))
+        assertFalse(isSevereTrim(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW))
+        assertFalse(isSevereTrim(ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE))
+        assertFalse(isSevereTrim(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN))
+        assertFalse(isSevereTrim(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND))
+        assertFalse(isSevereTrim(ComponentCallbacks2.TRIM_MEMORY_MODERATE))
+    }
 }
