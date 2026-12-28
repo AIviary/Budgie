@@ -517,15 +517,15 @@ object ModelDownloader {
             unpacked.deleteRecursively() // what an earlier, interrupted extraction left
             try {
                 extractTarBz2(archiveFile, unpacked) { control.throwIfEnded() }
+                control.throwIfEnded()
             } catch (e: Exception) {
-                if (DownloadFailure.of(e) == DownloadFailure.Damaged && !control.isEnded) {
-                    // The archive is what is damaged: only it and its unpacked tree go.
-                    archiveFile.delete()
-                    unpacked.deleteRecursively()
-                }
+                // The space check of the next attempt runs before it could delete this tree: on a
+                // full phone, what stays here would refuse that attempt.
+                unpacked.deleteRecursively()
+                // The archive is what is damaged: it goes too. After any other failure it is kept.
+                if (DownloadFailure.of(e) == DownloadFailure.Damaged && !control.isEnded) archiveFile.delete()
                 throw e
             }
-            control.throwIfEnded()
             installArchive(unpacked, model.archive, target, env.syncDirectory)
         } else {
             // The finished files are the model: the staging root itself moves into place.
