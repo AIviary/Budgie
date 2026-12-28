@@ -10,6 +10,7 @@ import io.github.oorgalorg.budgie.PrefType.STRING
 import io.github.oorgalorg.budgie.Prefs.ButtonPosition
 import io.github.oorgalorg.budgie.Prefs.buttonPosition
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
+import io.github.oorgalorg.budgie.Prefs.cleanupModeStored
 import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
 import io.github.oorgalorg.budgie.Prefs.overlayKeyboardOnly
 import io.github.oorgalorg.budgie.Prefs.putButtonPosition
@@ -359,6 +360,13 @@ class PrefsTest {
         assertEquals("hold", FakePrefs().cleanupMode())
         assertEquals("never", FakePrefs("cleanup_mode" to "never", "use_post_processing" to true).cleanupMode())
         assertEquals("hold", FakePrefs("cleanup_mode" to "hold", "use_post_processing" to true).cleanupMode())
+    }
+
+    @Test fun `a cleanup mode counts as chosen when stored or when the old switch is on`() {
+        assertTrue(FakePrefs("cleanup_mode" to "never").cleanupModeStored())
+        assertTrue(FakePrefs("use_post_processing" to true).cleanupModeStored())
+        assertFalse(FakePrefs("use_post_processing" to false).cleanupModeStored())
+        assertFalse(FakePrefs().cleanupModeStored())
     }
 
     @Test fun `an unknown cleanup mode is returned unchanged`() {
