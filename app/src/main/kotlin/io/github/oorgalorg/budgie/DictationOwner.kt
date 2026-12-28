@@ -40,7 +40,10 @@ import kotlin.math.log10
  * to show messages, capture the field, and insert text.
  */
 internal interface DictationHost {
+    /** [durationMs] [UNTIL_CLEARED]: the message stays until [clearFeedback] with the same text. */
     fun showFeedback(text: String, durationMs: Long = 2000L)
+    /** Removes [text] if it is still the message shown; any thread. */
+    fun clearFeedback(text: String)
     fun setLevel(level: Float)
     fun onOwnerStateChanged()
     fun dismissPerch()
@@ -48,6 +51,10 @@ internal interface DictationHost {
     fun currentApp(): String?
     fun insert(text: String, onResult: (InsertResult) -> Unit)
     fun reportInsert(result: InsertResult, feedback: String?)
+
+    companion object {
+        const val UNTIL_CLEARED = Long.MAX_VALUE
+    }
 }
 
 /** [bound] is true while the voice input method is attached, so folder sync runs for it too. */
@@ -69,6 +76,7 @@ internal class DictationOwner(private val context: Context) {
         private const val MAX_EMPTY_READS = 100
         private const val EMPTY_READ_WAIT_MS = 10L
         private const val MODEL_TASK_REFUSED = "Couldn't start"
+        private const val MIC_SILENCED = "No sound: the microphone is off, or a call or another app is using it"
         private const val WHISPER_CHECK_TOO_LATE = "Not translated: the recording ended before Budgie had checked for a Whisper model"
     }
 
@@ -374,7 +382,13 @@ internal class DictationOwner(private val context: Context) {
                 File(LocalTranscriber.modelsDir(context), key.model), threadsForLoad(key.threads, key.cluster), key.language,
             )
         } finally {
-            if (model != null) CpuPin.afterLoad(key.cluster) else CpuPin.clear()
+            if (model != null) {
+                CpuPin.afterLoad(key.cluster)
+                // Only the workers stay pinned: this thread is unpinned now, and the next decode pins it again.
+                CpuPin.afterDecode()
+            } else {
+                CpuPin.clear()
+            }
         }
         return model
     }
@@ -494,7 +508,10 @@ internal class DictationOwner(private val context: Context) {
                 handler.removeCallbacks(recordingWarning)
                 handler.removeCallbacks(recordingLimit)
                 // A recording that ended by itself takes the Perch along. A hold opens it while Idle.
-                if (before is Dictation.Recording) host?.dismissPerch()
+                if (before is Dictation.Recording) {
+                    host?.dismissPerch()
+                    host?.clearFeedback(MIC_SILENCED)
+                }
             }
             // A polishing copy is still Transcribing: its network step goes on.
             if (written !is Dictation.Transcribing) clearWatchdog()
@@ -775,6 +792,8 @@ internal class DictationOwner(private val context: Context) {
     @MainThread
     fun startRecording(cleanup: Boolean, held: Boolean = false, path: DictationPath = DictationPath.FLOATING_BUTTON) {
         if (!dictationCanStart(dictation)) return
+        // Only posts a delayed check: a provider whose process died reports no change of the folder any more.
+        promptSync.check()
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             showFeedback("Allow the microphone in the Budgie app", 3000)
             return
@@ -884,6 +903,7 @@ internal class DictationOwner(private val context: Context) {
             val buf = ByteArray(readBytes)
             var emptyReads = 0
             var levelAt = 0L
+            var zeroRun = 0
             while (session.active.get()) {
                 val got = recorder.read(buf, 0, buf.size)
                 if (got < 0) {
@@ -905,6 +925,23 @@ internal class DictationOwner(private val context: Context) {
                 // still shift the samples after it, which is why it must never happen.
                 val whole = got and 1.inv()
                 if (whole > 0) {
+                    // Android doesn't end a capture that a call or another app silenced: it reads zeros.
+                    val zerosBefore = zeroRun
+                    zeroRun = MicLevel.zeroRun(buf, whole, zerosBefore)
+                    when (MicLevel.silencedChange(zerosBefore, zeroRun)) {
+                        true -> {
+                            Log.w(TAG, "The microphone delivers silence")
+                            handler.post {
+                                if (captureSession === session && dictation.recording) showFeedback(MIC_SILENCED, DictationHost.UNTIL_CLEARED)
+                            }
+                        }
+                        false -> {
+                            Log.i(TAG, "The microphone delivers sound again")
+                            // Through the same handler as the show, so it can't overtake it.
+                            handler.post { host?.clearFeedback(MIC_SILENCED) }
+                        }
+                        null -> Unit
+                    }
                     highPass?.process(buf, whole)
                     session.live.append(buf, whole)
                     val now = SystemClock.uptimeMillis()
@@ -1006,6 +1043,7 @@ internal class DictationOwner(private val context: Context) {
 
     private fun joinReader(session: CaptureSession?) {
         session?.thread?.join(1000)
+        if (session?.thread?.isAlive == true) Log.w(TAG, "The recorder thread is still running after the stop")
         session?.thread = null
     }
 
@@ -1274,21 +1312,10 @@ internal class DictationOwner(private val context: Context) {
     private fun translateWithTemporaryWhisper(folder: String, samples: FloatArray, sessionId: Long): String? {
         val prefs = prefs()
         val cluster = prefs[Prefs.CPU_CLUSTER]
-        CpuPin.prepareLoad(cluster)
-        val whisper = try {
-            val threads = threadsForLoad(prefs[Prefs.NUM_THREADS], cluster)
-            LocalTranscriber.create(File(LocalTranscriber.modelsDir(context), folder), threads, prefs[Prefs.LANGUAGE])
-        } catch (t: Throwable) {
-            // create catches only exceptions: an Error must not leave the thread pinned.
-            CpuPin.clear()
-            throw t
-        }
-        if (whisper == null) {
-            CpuPin.clear()
-            return null
-        }
+        val whisper = loadModel(
+            modelLoadKey(folder, prefs[Prefs.NUM_THREADS], cores(), cluster, prefs[Prefs.LANGUAGE]),
+        ) ?: return null
         try {
-            CpuPin.afterLoad(cluster)
             if (!state.isActive(sessionId)) return null
             CpuPin.beforeDecode(cluster)
             return whisper.transcribe(samples, Audio.SAMPLE_RATE, translateToEnglish = true)
@@ -1629,6 +1656,9 @@ internal object DictationRuntime {
     }
 
     val promptSync: PromptVocabularySync? get() = owner?.promptSync
+
+    /** Set by the Backup and sync screen while it is in front (main thread); here, so an owner made later reports to it too. */
+    var onSyncProblemChanged: (() -> Unit)? = null
 
     @MainThread
     private fun attach(context: Context, path: DictationPath, host: DictationHost?): DictationOwner {

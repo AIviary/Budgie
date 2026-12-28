@@ -75,6 +75,14 @@ class VoiceInputMethodService : InputMethodService() {
             }
         }
 
+        override fun clearFeedback(text: String) {
+            main.post {
+                if (lastFeedback != text) return@post
+                lastFeedback = null
+                refreshUi()
+            }
+        }
+
         // The owner already posts the latest level to the main thread, at most one update at a time.
         override fun setLevel(level: Float) {
             budgieView?.takeIf { it.isVisible }?.setLevel(level)
@@ -268,15 +276,6 @@ class VoiceInputMethodService : InputMethodService() {
         if (commit(connection, text)) {
             Log.i(TAG, "Keyboard insert: ${InsertResult.COMMITTED}")
             return InsertResult.COMMITTED
-        }
-        val after = imeInsert(
-            startedInPassword = startedInPassword,
-            currentInputType = currentInputEditorInfo?.inputType,
-            hasConnection = false,
-        )
-        if (after is FirstStep.Stop && after.result == InsertResult.PASSWORD) {
-            Log.i(TAG, "Keyboard insert: ${InsertResult.PASSWORD}")
-            return InsertResult.PASSWORD
         }
         copyFailed(text)
         Log.i(TAG, "Keyboard insert: ${InsertResult.FAILED}")
