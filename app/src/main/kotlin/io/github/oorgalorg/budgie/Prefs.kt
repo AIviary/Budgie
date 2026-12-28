@@ -326,6 +326,9 @@ object Prefs {
     fun SharedPreferences.cleanupMode(): String =
         this[CLEANUP_MODE] ?: if (this[USE_POST_PROCESSING]) CLEANUP_ALWAYS else CLEANUP_HOLD
 
+    /** Whether a cleanup mode was ever chosen, in this version or as the on/off switch of older ones; [cleanupMode] has a default. */
+    fun SharedPreferences.cleanupModeStored(): Boolean = contains(CLEANUP_MODE.key) || this[USE_POST_PROCESSING]
+
     /** The picked Gemini level in upper case, or null when none is stored (the model's lowest applies). */
     fun SharedPreferences.geminiThinkingLevel(): String? =
         this[GEMINI_THINKING_LEVEL]?.trim()?.takeIf { it.isNotEmpty() }?.uppercase()
