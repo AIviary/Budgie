@@ -30,7 +30,7 @@ Why this plan:
 2. F-Droid publishes the APK with the developer signature after a reproducible rebuild. That signature stays the release key.
 3. If the upload key is lost or leaks, Play can reset it. The release key does not change.
 
-The other plan is a new app signing key that Play makes. Then a Play install and a GitHub install have different certificates. Users must uninstall to change the source, and they lose their settings and models. Do not use this plan.
+The other plan is a new app signing key that Play makes. Play uses this plan by default for a new app, so step 4 of section 4 changes it. Then a Play install and a GitHub install have different certificates. Users must uninstall to change the source, and they lose their settings and models. Do not use this plan.
 
 Risks of the recommended plan:
 
@@ -53,9 +53,9 @@ Pull requests and pushes to `main` never read the `UPLOAD_*` or `RELEASE_*` secr
 
 These steps need the release keystore, the Play Console, the F-Droid recipe, or a GitHub secret. Code cannot do them.
 
-Do this step before the next tag, also if Play waits: tell the F-Droid maintainers to build the `foss` flavor (`gradle: [foss]` in the `fdroiddata` recipe). Without it, the next F-Droid build fails or takes the wrong APK. See [fdroid-release.md](fdroid-release.md#build-flavor).
+F-Droid does not list Budgie now: the `fdroiddata` merge request [!63325](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/63325) was closed on December 21, 2026, without a merge. Thus a tag does not break an F-Droid build. When a recipe goes to `fdroiddata` again, make it build the `foss` flavor (`gradle: [foss]`). See [fdroid-release.md](fdroid-release.md#build-flavor).
 
-Do the Play steps in this order.
+Do the Play steps in this order. The person who does steps 4 to 6 needs the release keystore and the Admin permission for the app in the Play Console.
 
 1. Make the upload key on your own computer:
 
@@ -71,8 +71,8 @@ Do the Play steps in this order.
    ```
 
 3. In the Play Console, create the app with the package name `io.github.oorgalorg.budgie`. You cannot change the package name after the first upload.
-4. Open **Test and release > App integrity > Play app signing**. Choose the option to use an existing app signing key from a Java keystore.
-5. Download the PEPK tool and the encryption public key from that page. Run the PEPK command that the page shows, with the release keystore and its alias. Upload the encrypted ZIP that it makes.
+4. Open **Test and release > App integrity > Play app signing**. Play gives a new app a Google-generated app signing key by default. Select **Change key**, then the option to export and upload a key from a Java keystore. Do this before the first release to open testing or production. After that release, Play does not let you change to your own key. Do it before the first upload if the page allows it.
+5. Download the PEPK tool and the encryption public key from that page. Run the PEPK command that the page shows, with the release keystore and its alias. Upload the encrypted ZIP that it makes. Check that the page then shows the SHA-256 fingerprint of the release certificate.
 6. On the same page, upload `upload_certificate.pem` as the upload key certificate.
 7. Register the package name `io.github.oorgalorg.budgie` with the release key certificate for Android developer verification. Get the SHA-256 fingerprint from a published APK:
 
