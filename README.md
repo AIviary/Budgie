@@ -143,7 +143,7 @@ Downloads: [docs/using.md](docs/using.md).
 | Google (Gemini) | `gemini-transcribe-1` | `gemini-3.1-flash-lite` |
 | Custom | `whisper-1` | `gpt-4o-mini` |
 
-Claude does cleanup and translation only. Gemini transcribes, cleans up and translates. Create a Claude key in the [Claude Console](https://platform.claude.com). Create a Gemini key in [Google AI Studio](https://aistudio.google.com). The same Gemini key works for transcription and for cleanup. A custom server such as `https://api.groq.com/openai/v1` may omit the key. Put keys under **AI services**.
+Claude does cleanup and translation only. Gemini transcribes, cleans up and translates. Budgie supports Gemini 3.1 and later only. Models older than Gemini 3.1 are unsupported. Create a Claude key in the [Claude Console](https://platform.claude.com). Create a Gemini key in [Google AI Studio](https://aistudio.google.com). The same Gemini key works for transcription and for cleanup. A custom server such as `https://api.groq.com/openai/v1` may omit the key. Put keys under **AI services**.
 
 API key notes: [docs/settings.md](docs/settings.md).
 
