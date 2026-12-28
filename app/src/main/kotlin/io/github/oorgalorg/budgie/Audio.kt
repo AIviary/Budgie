@@ -63,6 +63,10 @@ object Audio {
         return out
     }
 
+    /** Sample [index] of little-endian PCM16 as a float in [-1, 1). */
+    fun pcmSample(pcm: ByteArray, index: Int): Float =
+        ((pcm[2 * index + 1].toInt() shl 8) or (pcm[2 * index].toInt() and 0xFF)).toShort() * PCM_STEP
+
     /**
      * Floats back to little-endian PCM16, clipped to its range. Values are cut toward zero, as
      * uploads always were, so a round trip of [pcmToFloats] output gives the same bytes.

@@ -210,18 +210,18 @@ If building it throws, the detector goes back to the pool before the exception i
 ### Silence trimming (the normal path)
 
 - **`prepareSamples(pcm, trim, normalize): FloatArray?`** (new, transcribe worker; called by `transcribe`, which PR 9 rewrites):
-  1. `Audio.pcmToFloats(pcm)`.
-  2. With `trim`, `trimSilence`:
+  1. Without `trim`, `Audio.pcmToFloats(pcm)`.
+  2. With `trim`, `trimSilence(pcm)`, which trims from the recorded bytes, so the whole recording is never held as floats too:
      - null means no speech: `prepareSamples` returns null, and `transcribe` fails with "No speech detected" and keeps the recording for a retry;
      - otherwise log "Trimmed silence: Xs -> Ys".
   3. With `normalize`, `Audio.normalize`, after trimming, so the level is measured on the speech that is sent. Log the gain.
-- **`trimSilence(samples)`:**
+- **`trimSilence(pcm)`:**
   - It checks a detector out of the pool.
-  - If there is none (the load failed, or destroyed), the recording is used untrimmed and `samples` is returned.
-  - Otherwise `SilenceTrimmer.trim(detector, samples)`, with the detector given back in a `finally`.
-  - An exception from the pass is logged, and the recording is used untrimmed. Today it ended the dictation with "Something went wrong".
-- **`SilenceTrimmer.trim(detector, samples)`:**
-  - It resets the detector and feeds it every whole window of `samples` (the last incomplete window is not fed, as above).
+  - If there is none (the load failed, or destroyed), the recording is used untrimmed and `Audio.pcmToFloats(pcm)` is returned.
+  - Otherwise `SilenceTrimmer.trim(detector, pcm)`, with the detector given back in a `finally`.
+  - An exception from the pass is logged, and the recording is used untrimmed (`Audio.pcmToFloats(pcm)`). Today it ended the dictation with "Something went wrong".
+- **`SilenceTrimmer.trim(detector, pcm)`** (and the same for a `FloatArray` of samples):
+  - It resets the detector and feeds it every whole window of the recording (the last incomplete window is not fed, as above). From PCM, only one window at a time and the kept speech become floats (`Audio.pcmSample`).
   - It flushes and collects the segments.
   - It widens them by `PAD_S`, clamps them to the recording (`speechRanges`), and joins them with `GAP_S` (`joinRanges`).
   - No segment: null.
@@ -426,7 +426,7 @@ internal interface VoiceDetector {
 
 **`SilenceTrimmer`** (an `object`; the old class and its `create`/`createVad` go away):
 - `const val WINDOW = 512`;
-- `trim(detector: VoiceDetector, samples: FloatArray): FloatArray?`;
+- `trim(detector: VoiceDetector, samples: FloatArray): FloatArray?` and `trim(detector: VoiceDetector, pcm: ByteArray): FloatArray?`, with the same result for the same audio;
 - `speechRanges(segments: List<IntRange>, total: Int, pad: Int): List<IntRange>`: each non-empty segment widened by `pad`, clamped to `0..total-1`, sorted, and merged where a range starts at or before the previous end + 1;
 - `joinRanges(samples: FloatArray, ranges: List<IntRange>, gap: Int): FloatArray`: the ranges in order, with `gap` zero samples between them;
 - `modelFile(ctx: Context): File?`;

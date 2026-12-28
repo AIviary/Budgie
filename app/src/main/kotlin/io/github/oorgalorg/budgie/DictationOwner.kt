@@ -1364,13 +1364,14 @@ internal class DictationOwner(private val context: Context) {
     /** The recording as the model or the upload gets it: trimmed, then normalized. Null: no speech. */
     @WorkerThread
     private fun prepareSamples(pcm: ByteArray, trim: Boolean, normalize: Boolean): FloatArray? {
-        var samples = Audio.pcmToFloats(pcm)
-        if (trim) {
-            val speech = trimSilence(samples) ?: return null
+        val samples = if (trim) {
+            val speech = trimSilence(pcm) ?: return null
             Log.i(TAG, "Trimmed silence: %.1fs -> %.1fs".format(
-                samples.size / Audio.SAMPLE_RATE.toFloat(), speech.size / Audio.SAMPLE_RATE.toFloat(),
+                pcm.size / 2 / Audio.SAMPLE_RATE.toFloat(), speech.size / Audio.SAMPLE_RATE.toFloat(),
             ))
-            samples = speech
+            speech
+        } else {
+            Audio.pcmToFloats(pcm)
         }
         // After trimming, so the level is measured on the speech that is sent.
         if (normalize) {
@@ -1406,20 +1407,20 @@ internal class DictationOwner(private val context: Context) {
     }
 
     /**
-     * [samples] without their silence, or null when there is no speech. Without a VAD (its load
+     * [pcm] without its silence, or null when there is no speech. Without a VAD (its load
      * failed, or the service is going away), or if the pass throws, the recording is used as it is.
      */
     @WorkerThread
-    private fun trimSilence(samples: FloatArray): FloatArray? {
+    private fun trimSilence(pcm: ByteArray): FloatArray? {
         val detector = vadPool.checkout() ?: run {
             Log.w(TAG, "No VAD; the recording is used untrimmed")
-            return samples
+            return Audio.pcmToFloats(pcm)
         }
         return try {
-            SilenceTrimmer.trim(detector, samples)
+            SilenceTrimmer.trim(detector, pcm)
         } catch (e: Exception) {
             Log.e(TAG, "Trimming failed; the recording is used untrimmed", e)
-            samples
+            Audio.pcmToFloats(pcm)
         } finally {
             vadPool.giveBack(detector)
         }

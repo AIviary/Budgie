@@ -48,6 +48,18 @@ internal class SilenceTrimmerTest {
         assertArrayEquals(expected, trimmed, 0f)
     }
 
+    @Test fun `trim from PCM gives the same speech as from floats`() {
+        fun detector() = FakeDetector().apply {
+            segment(1_000..2_999, availableAt = 12_800)
+            segmentOnFlush(45_000..47_500)
+        }
+        // An odd byte at the end is not a sample.
+        val pcm = ByteArray(2 * 48_000 + 1) { (it * 31).toByte() }
+        val fromFloats = SilenceTrimmer.trim(detector(), Audio.pcmToFloats(pcm))!!
+        assertArrayEquals(fromFloats, SilenceTrimmer.trim(detector(), pcm)!!, 0f)
+        assertTrue(fromFloats.any { it != 0f })
+    }
+
     @Test fun `trim without speech is null`() {
         val detector = FakeDetector()
         assertNull(SilenceTrimmer.trim(detector, recording(3 * Audio.SAMPLE_RATE)))
