@@ -20,6 +20,8 @@ class MainActivity : StatusScreen() {
 
     override val showsBackArrow: Boolean get() = false
 
+    override val modelRows = ModelRowBinder(this, RowStyle.SETUP)
+
     /** What the last refresh read; every row shows it. */
     private lateinit var reading: SetupReading
 
