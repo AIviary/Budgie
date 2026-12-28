@@ -258,17 +258,6 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        if (shouldTrimModels(level)) owner?.onMemoryPressure("memory trim $level")
-    }
-
-    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
-    override fun onLowMemory() {
-        super.onLowMemory()
-        owner?.onMemoryPressure("low memory")
-    }
-
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (destroyed) return
@@ -414,13 +403,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         override fun onOwnerStateChanged() {
             overlay.render()
             updateOverlayVisibility(graceOver = false)
-        }
-        override fun onOwnerPrefsChanged(key: String?) {
-            handler.post {
-                if (destroyed) return@post
-                if (key == null || key in BUTTON_LOOK_KEYS) overlay.render()
-                else if (key in BUTTON_ACTION_KEYS && (dictation is Dictation.Idle || dictation is Dictation.Recording)) overlay.render()
-            }
         }
         override fun dismissPerch() {
             overlay.dismissPerch()

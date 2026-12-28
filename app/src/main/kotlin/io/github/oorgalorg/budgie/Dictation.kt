@@ -31,8 +31,6 @@ internal sealed class Dictation {
         get() = this !is Idle
 
     val recording: Boolean get() = this is Recording
-    val retrying: Boolean get() = this is Retry
-    val polishing: Boolean get() = this is Transcribing && isPolishing
 }
 
 /** True when [next] is a legal successor of this dictation. */
