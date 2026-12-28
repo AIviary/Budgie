@@ -117,7 +117,7 @@ A push of a `v*` tag starts the release job. That job:
 4. Runs `./gradlew testFossDebugUnitTest testPlayDebugUnitTest assembleFossRelease`.
 5. Publishes `budgie-<tag>.apk` and `budgie-<tag>-mapping.txt`. Both come from the `foss` flavor.
 6. Marks the GitHub Release as a pre-release when the tag name contains `-`.
-7. Builds the `play` App Bundle and keeps it as a workflow artifact. The GitHub Release does not get it. See [play-release.md](play-release.md).
+7. When the repository variable `PLAY_BUNDLE` is `true`, builds the `play` App Bundle and keeps it as a workflow artifact. The GitHub Release does not get it. See [play-release.md](play-release.md).
 
 ## 6. Same signing key as stable
 
