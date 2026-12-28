@@ -20,11 +20,7 @@ data class SavedCleanupPrompt(val id: String, val name: String, val text: String
 data class CleanupPromptStore(
     val selectedId: String,
     val custom: List<SavedCleanupPrompt>,
-) {
-    fun selectedText(): String = CleanupPrompts.builtinText(selectedId)
-        ?: custom.firstOrNull { it.id == selectedId }?.text
-        ?: PostProcessor.SIMPLE_PROMPT
-}
+)
 
 /**
  * Saved cleanup prompts and the selected one.
@@ -48,12 +44,6 @@ object CleanupPrompts {
     /** The selected prompt's text and the raw pref strings it was read from. */
     private class Cached(val selected: String?, val custom: String?, val settings: CleanupSettings, val text: String)
     @Volatile private var cache: Cached? = null
-
-    fun builtinText(id: String): String? = when (id) {
-        SIMPLE -> PostProcessor.SIMPLE_PROMPT
-        DEV -> PostProcessor.DEV_PROMPT
-        else -> null
-    }
 
     /** The settings in the prefs: those of the preset in use or, for Dev and everything saved, of the one before. */
     private fun storedSettings(prefs: SharedPreferences) = CleanupSettings(
@@ -284,13 +274,15 @@ object CleanupPrompts {
 
     /**
      * The saved list to parse. When the live value cannot be read in full, read the copy
-     * under [UNREADABLE_BACKUP] and keep that copy. A read does not write either key.
+     * under [UNREADABLE_BACKUP] if more of it can be read, and keep that copy. The copy is never
+     * removed, so it may be older than the live value: it must not replace a list that reads as
+     * much. A read does not write either key.
      */
     fun customJson(prefs: SharedPreferences): String? {
         val live = prefs[Prefs.CUSTOM_CLEANUP_PROMPTS]
         if (!losesData(live)) return live
         val backup = prefs[Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE]
-        return if (!backup.isNullOrBlank()) backup else live
+        return if (parseCustom(backup).size > parseCustom(live).size) backup else live
     }
 
     /**

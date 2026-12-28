@@ -69,7 +69,6 @@ internal class ButtonOverlay(
         val spokenActions: List<PerchPick>
         fun onTap()
         fun onHold()
-        /** The thumb let go of the Perch on [pick]; null for a cancel. */
         /** The idle hold ended: [pick] from the Perch, [PerchPick] with no change, or null for a cancel. */
         fun onPerchRelease(pick: PerchPick?)
         fun onDiscard()
@@ -720,7 +719,7 @@ internal class ButtonOverlay(
 
     /** The ✕ beside the button at [button], on the inner side. */
     private fun crossSpot(button: Spot, params: WindowParams): Spot =
-        OverlayGeometry.discardSpot(button, px(windowDp), params.width, rightEdge)
+        OverlayGeometry.besideSpot(button, px(windowDp), params.width, params.width, rightEdge)
 
     private fun WindowParams.moveTo(spot: Spot) {
         x = spot.x
