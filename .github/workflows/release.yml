@@ -12,7 +12,8 @@ name: Release
 # The GitHub release gets the foss APK only. The play App Bundle (.aab) is a workflow artifact,
 # never a release asset. It holds its own R8 mapping and native symbols for Play. The bundle is
 # signed with the Play upload key when the four UPLOAD_* secrets exist (same form as RELEASE_*),
-# else with the release key and a warning. See docs/play-release.md.
+# else with the release key and a warning. The bundle steps run only when the repository
+# variable PLAY_BUNDLE is "true". See docs/play-release.md.
 on:
   push:
     tags: ["v*"]
@@ -147,7 +148,9 @@ jobs:
           # A file missing from the list above fails the release instead of being left out.
           fail_on_unmatched_files: true
       # After the GitHub release, so a failed bundle never holds back the APK.
+      # Off until the repository variable PLAY_BUNDLE is "true".
       - name: Build the play bundle
+        if: vars.PLAY_BUNDLE == 'true'
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
           UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
@@ -171,6 +174,7 @@ jobs:
           ./gradlew bundlePlayRelease
           cp app/build/outputs/bundle/playRelease/app-play-release.aab "budgie-${GITHUB_REF_NAME}-play.aab"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: vars.PLAY_BUNDLE == 'true'
         with:
           path: budgie-${{ github.ref_name }}-play.aab
           archive: false
