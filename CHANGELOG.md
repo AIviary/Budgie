@@ -7,6 +7,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ### Changed
 - A recording kept for a retry (orange button) is discarded when Android reports that the phone is out of memory, but only when it is larger than about 5 MB (about 2.5 minutes). The message "Recording discarded: the phone is out of memory" shows, and the phone does not buzz. Shorter recordings stay. Ordinary memory warnings keep every recording, and a kept text always stays.
 
+### Fixed
+- After the floating button was turned off and on again, a chosen **CPU cores** setting could stop applying, and two models could be in memory for a moment. The old model is now freed before the next one loads.
+
 ## 2.3.0 – 2026-12-27
 
 ### Added

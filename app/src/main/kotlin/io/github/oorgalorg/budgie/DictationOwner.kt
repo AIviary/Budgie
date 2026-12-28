@@ -28,7 +28,6 @@ import java.util.concurrent.CompletableFuture
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -313,7 +312,7 @@ internal class DictationOwner(private val context: Context) {
     }
 
     /**
-     * Queues [task] on the model thread; false once destroyed or when the executor refuses it.
+     * Queues [task] on the model thread; false once destroyed, or with no memory for the queue entry.
      * An exception escaping a pool thread would end the process, so it is logged here.
      */
     @AnyThread
@@ -329,8 +328,8 @@ internal class DictationOwner(private val context: Context) {
             }
             true
         } catch (t: Throwable) {
-            // Rejected after shutdown, or no memory for the queue entry: either way the caller
-            // must learn it, so a counted load gives its count back.
+            // No memory for the queue entry: the caller must learn it, so a counted load gives
+            // its count back.
             Log.w(TAG, "Model task refused (${t.javaClass.simpleName})")
             false
         }
