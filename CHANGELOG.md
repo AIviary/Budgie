@@ -24,6 +24,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - TalkBack reads the ✕ that discards a failed dictation as a button.
 - **App by app** opens faster and uses less memory: it reads the icons of the apps it shows, not of every installed app. In a search, the icons appear a moment after the names.
 - In a right-to-left language, the choice dialogs with descriptions are indented on the correct side.
+- When Budgie finds a second list of saved cleanup prompts that it can't read in full, it now keeps a copy of that one too. Before, only the first such list was kept, so prompts in a later one could be lost.
 
 ## 2.4.0-beta.1 – 2026-12-28
 

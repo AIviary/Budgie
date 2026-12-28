@@ -246,6 +246,22 @@ class CleanupPromptsTest {
         assertEquals(old, prefs.getString(CleanupPrompts.UNREADABLE_BACKUP, null))
     }
 
+    @Test fun `a later unreadable list is kept too, beside the first one`() {
+        val first = """[{"id":"a","name":"Notes","text":"Keep names."},{"id":"x"}]"""
+        val later = """[{"id":"b","name":"Mail","text":"Write as an email."},{"id":"c","name":"Short","text":"Be brief."},{"id":"y"}]"""
+        val newest = Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE_NEWEST.key
+        val prefs = FakePrefs(Prefs.CUSTOM_CLEANUP_PROMPTS.key to later, CleanupPrompts.UNREADABLE_BACKUP to first)
+        CleanupPrompts.select(prefs, CleanupPrompts.DEV)
+        assertEquals(first, prefs.getString(CleanupPrompts.UNREADABLE_BACKUP, null))
+        assertEquals(later, prefs.getString(newest, null))
+        // A readable list touches neither copy.
+        CleanupPrompts.select(prefs, CleanupPrompts.SIMPLE)
+        assertEquals(later, prefs.getString(newest, null))
+        // A live list that reads less gives way to the copy that reads most.
+        prefs.edit().putString(Prefs.CUSTOM_CLEANUP_PROMPTS.key, "broken").commit()
+        assertEquals(listOf("b", "c"), CleanupPrompts.load(prefs).custom.map { it.id })
+    }
+
     @Test fun `an old preset with stray whitespace is still that preset`() {
         val oldSimple = "Clean up this speech-to-text transcript. Fix punctuation, capitalization, and obvious " +
             "speech-to-text errors. Keep the original meaning. Return only the cleaned text."

@@ -44,6 +44,7 @@ class PrefsTest {
         Golden("custom_post_processing_prompt", STRING, null, BACKED_UP),
         Golden("custom_cleanup_prompts", STRING, null, BACKED_UP),
         Golden("custom_cleanup_prompts_unreadable", STRING, null, BACKED_UP),
+        Golden("custom_cleanup_prompts_unreadable_newest", STRING, null, BACKED_UP),
         Golden("selected_cleanup_prompt", STRING, null, BACKED_UP),
         Golden("simple_fix_recognition", BOOLEAN, true, BACKED_UP),
         Golden("simple_question_marks", BOOLEAN, true, BACKED_UP),
