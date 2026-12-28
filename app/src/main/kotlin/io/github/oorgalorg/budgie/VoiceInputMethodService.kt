@@ -81,8 +81,6 @@ class VoiceInputMethodService : InputMethodService() {
             }
         }
 
-        override fun onOwnerPrefsChanged(key: String?) = Unit
-
         override fun dismissPerch() = Unit
 
         override fun captureTarget() = Unit
