@@ -406,7 +406,7 @@ class SetupWizardActivity :
         onRefresh {
             agree.isChecked = AccessibilityDisclosure.hasConsent(this)
             val shown = service.shown(service.state())
-            val withRestricted = showsRestrictedSettings(Build.VERSION.SDK_INT, shown)
+            val withRestricted = showsRestrictedSettings(Build.VERSION.SDK_INT, shown, Store.PLAY)
             restricted.isVisible = withRestricted
             restrictedNote.isVisible = withRestricted
             turnOnHeading.text = turnOnTitle(withRestricted)

@@ -12,6 +12,25 @@ class MicLevelTest {
         }
     }
 
+    @Test fun `a run of zeros grows buffer by buffer and ends at the first sound`() {
+        val zeros = ByteArray(3200)
+        assertEquals(3200, MicLevel.zeroRun(zeros, 3200, 0))
+        assertEquals(6400, MicLevel.zeroRun(zeros, 3200, 3200))
+        // Only the bytes that were read count.
+        val noisyTail = ByteArray(3200).also { it[3199] = 1 }
+        assertEquals(6400, MicLevel.zeroRun(noisyTail, 3198, 3202))
+        assertEquals(0, MicLevel.zeroRun(noisyTail, 3200, 6400))
+    }
+
+    @Test fun `the message shows once at the limit and goes when sound returns`() {
+        val limit = MicLevel.SILENCED_BYTES
+        assertEquals(true, MicLevel.silencedChange(limit - 3200, limit))
+        assertNull("still silent: shown already", MicLevel.silencedChange(limit, limit + 3200))
+        assertEquals(false, MicLevel.silencedChange(limit + 3200, 0))
+        assertNull("a short gap was never shown", MicLevel.silencedChange(limit - 3200, 0))
+        assertNull(MicLevel.silencedChange(0, 3200))
+    }
+
     @Test fun `a silent buffer has level 0`() {
         assertEquals(0f, MicLevel.of(constant(0, 400), 800), 0f)
     }
