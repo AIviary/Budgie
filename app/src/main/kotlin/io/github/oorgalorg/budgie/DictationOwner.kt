@@ -43,7 +43,6 @@ internal interface DictationHost {
     fun showFeedback(text: String, durationMs: Long = 2000L)
     fun setLevel(level: Float)
     fun onOwnerStateChanged()
-    fun onOwnerPrefsChanged(key: String?)
     fun dismissPerch()
     fun captureTarget()
     fun currentApp(): String?
@@ -51,10 +50,7 @@ internal interface DictationHost {
     fun reportInsert(result: InsertResult, feedback: String?)
 }
 
-/**
- * Hook for issue 102. Until the voice input method is registered, [bound] stays false and folder
- * sync still follows the accessibility service only.
- */
+/** [bound] is true while the voice input method is attached, so folder sync runs for it too. */
 internal object KeyboardVoiceTyping {
     @Volatile var bound: Boolean = false
 }
@@ -170,9 +166,8 @@ internal class DictationOwner(private val context: Context) {
     private fun floatingButtonAttached(): Boolean = DictationRuntime.attached(DictationPath.FLOATING_BUTTON)
 
     /** Keyboard voice typing counts while the input method is bound or Android still lists it. */
-    private fun keyboardPathOn(): Boolean = keyboardVoiceTypingOn(
-        bound = KeyboardVoiceTyping.bound || VoiceInputMethodService.isEnabled(context),
-    )
+    private fun keyboardPathOn(): Boolean =
+        KeyboardVoiceTyping.bound || VoiceInputMethodService.isEnabled(context)
 
     // --- The dictation and its sessions (DictationState.kt) ---
 
@@ -299,7 +294,6 @@ internal class DictationOwner(private val context: Context) {
         }
         if (key == null || key == Prefs.IDLE_RELEASE_MINUTES.key) scheduleIdleRelease()
         if (key == null || key == Prefs.TRIM_SILENCE.key) vadPool.retryLoad()
-        if (key == null || key in BUTTON_LOOK_KEYS || key in BUTTON_ACTION_KEYS) host?.onOwnerPrefsChanged(key)
         modelSyncRequest(key, prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD])?.let(::requestModelSync)
     }
 
@@ -1576,8 +1570,6 @@ internal object DictationRuntime {
     private var keyboardHost: DictationHost? = null
 
     fun attached(path: DictationPath): Boolean = synchronized(lock) { path in paths }
-
-    fun attachedPaths(): Set<DictationPath> = synchronized(lock) { paths.toSet() }
 
     @MainThread
     fun attachFloatingButton(context: Context, host: DictationHost): DictationOwner {
