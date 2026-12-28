@@ -1,5 +1,6 @@
 package io.github.oorgalorg.budgie
 
+import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
 
 // Your own words and names, stored in the `vocabulary` pref
@@ -35,37 +36,22 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
 
     /** Compiled once per list; null without anything to match. */
     private val matcher: Pattern? by lazy {
-        if (replacements.isEmpty()) return@lazy null
-        // Keys are folded already, so no case flag: the engine compares code points as they are.
-        val choices = replacements.keys
-            .sortedByDescending { it.length }
-            .joinToString("|") { key -> key.split(' ').joinToString("$WHITESPACE+") { word -> Pattern.quote(word) } }
-        Pattern.compile("$NOT_AFTER_WORD(?:$choices)$NOT_BEFORE_WORD")
+        if (replacements.isEmpty()) null else wholeWords(replacements.keys.sortedByDescending { it.length })
     }
 
     fun apply(text: String): String {
         val pattern = matcher ?: return text
         // Same length as the text, index for index, so a match's bounds hold for both.
         val folded = fold(text)
-        val found = pattern.matcher(folded)
         var out: StringBuilder? = null
         var copied = 0
-        var from = 0
-        while (found.find(from)) {
-            val start = found.start()
-            // The JVM's lookbehind sees one UTF-16 unit, so a letter outside the BMP (a surrogate
-            // pair) right before the match is checked here, by code point (deep review).
-            if (start > 0 && isWordChar(Character.codePointBefore(folded, start))) {
-                from = start + 1
-                continue
-            }
+        eachMatch(pattern, folded) { start, end ->
             val built = out ?: StringBuilder(text.length).also { out = it }
             built.append(text, copied, start)
             // The match is folded text: with its spaces collapsed it is exactly one of the keys.
-            val key = found.group().replace(SPACES, " ")
-            built.append(replacements[key] ?: text.substring(start, found.end()))
-            copied = found.end()
-            from = copied
+            val key = folded.substring(start, end).replace(SPACES, " ")
+            built.append(replacements[key] ?: text.substring(start, end))
+            copied = end
         }
         return out?.append(text, copied, text.length)?.toString() ?: text
     }
@@ -75,9 +61,9 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
      * with their heard spellings. Null when none of them is in this transcript.
      */
     fun promptHint(transcript: String): String? {
-        val relevant = entries.filter { entry ->
-            containsSpelling(transcript, entry.term) || entry.heard.any { containsSpelling(transcript, it) }
-        }
+        val folded = fold(transcript)
+        // Not one pass of [spellingMatcher]: its longest-first choice hides "York" in "New York".
+        val relevant = entries.filter { entry -> has(folded, entry.term) || entry.heard.any { has(folded, it) } }
         if (relevant.isEmpty()) return null
         return HINT_START + format(relevant).replace("\n", "; ") + HINT_END
     }
@@ -89,29 +75,23 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
      */
     fun withoutInventedTerms(sent: String, cleaned: String): String {
         val applied = apply(cleaned)
-        if (entries.isEmpty()) return applied
+        // Only a chunk that holds a term is ever changed, so without one there is nothing to undo.
+        if (spellingSpans(applied).isEmpty()) return applied
         val undone = undoInvented(sent, applied)
         return if (undone == applied) applied else apply(undone)
     }
 
     /** Whole-word match of [spelling] in [text], with the same fold and bounds as [apply]. */
-    internal fun containsSpelling(text: String, spelling: String): Boolean {
+    internal fun containsSpelling(text: String, spelling: String): Boolean = has(fold(text), spelling)
+
+    /** Each spelling's own pattern by its key, compiled once: the hint and the alignment ask often. */
+    private val spellingPatterns = ConcurrentHashMap<String, Pattern>()
+
+    /** [containsSpelling] over text that is [fold]ed already. */
+    private fun has(folded: String, spelling: String): Boolean {
         val key = keyOf(spelling)
         if (key.isEmpty()) return false
-        val folded = fold(text)
-        val pattern = Pattern.compile(
-            "$NOT_AFTER_WORD(?:${key.split(' ').joinToString("$WHITESPACE+") { Pattern.quote(it) }})$NOT_BEFORE_WORD",
-        )
-        val found = pattern.matcher(folded)
-        var from = 0
-        while (found.find(from)) {
-            val start = found.start()
-            if (start > 0 && isWordChar(Character.codePointBefore(folded, start))) {
-                from = start + 1
-                continue
-            }
-            return true
-        }
+        eachMatch(spellingPatterns.getOrPut(key) { wholeWords(listOf(key)) }, folded) { _, _ -> return true }
         return false
     }
 
@@ -122,10 +102,7 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
             keyOf(entry.term).takeIf { it.isNotEmpty() }?.let(keys::add)
             for (heard in entry.heard) keyOf(heard).takeIf { it.isNotEmpty() }?.let(keys::add)
         }
-        if (keys.isEmpty()) return@lazy null
-        val choices = keys.sortedByDescending { it.length }
-            .joinToString("|") { key -> key.split(' ').joinToString("$WHITESPACE+") { word -> Pattern.quote(word) } }
-        Pattern.compile("$NOT_AFTER_WORD(?:$choices)$NOT_BEFORE_WORD")
+        if (keys.isEmpty()) null else wholeWords(keys.sortedByDescending { it.length })
     }
 
     private data class Token(val start: Int, val end: Int, val folded: String)
@@ -133,6 +110,9 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
     private fun undoInvented(sent: String, cleaned: String): String {
         val sentTokens = tokens(sent)
         val cleanedTokens = tokens(cleaned)
+        // shortcut: no alignment past MAX_ALIGN_CELLS (its table would take too much memory), so an
+        // invented term stays there; upgrade to a linear-space diff if long dictations need the check.
+        if ((sentTokens.size + 1L) * (cleanedTokens.size + 1) > MAX_ALIGN_CELLS) return cleaned
         val pairs = lcsPairs(sentTokens, cleanedTokens)
         val out = StringBuilder(cleaned.length)
         var copied = 0
@@ -166,12 +146,13 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
     }
 
     /** True when every term in [cleanedChunk] is the term or a heard spelling from [sentChunk]. */
-    private fun keepsTerms(sentChunk: String, cleanedChunk: String): Boolean =
-        entries.none { entry ->
-            containsSpelling(cleanedChunk, entry.term) &&
-                !containsSpelling(sentChunk, entry.term) &&
-                entry.heard.none { containsSpelling(sentChunk, it) }
+    private fun keepsTerms(sentChunk: String, cleanedChunk: String): Boolean {
+        val cleanedFolded = fold(cleanedChunk)
+        val sentFolded = fold(sentChunk)
+        return entries.none { entry ->
+            has(cleanedFolded, entry.term) && !has(sentFolded, entry.term) && entry.heard.none { has(sentFolded, it) }
         }
+    }
 
     /** Drop an invented term that cleanup inserted, and one leftover space. */
     private fun dropInserted(cleaned: String, end: Int, out: StringBuilder): Int {
@@ -218,19 +199,8 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
     /** Non-overlapping whole-word spans of a term or a heard spelling, longest first. */
     private fun spellingSpans(text: String): List<Pair<Int, Int>> {
         val pattern = spellingMatcher ?: return emptyList()
-        val folded = fold(text)
-        val found = pattern.matcher(folded)
         val spans = ArrayList<Pair<Int, Int>>()
-        var from = 0
-        while (found.find(from)) {
-            val start = found.start()
-            if (start > 0 && isWordChar(Character.codePointBefore(folded, start))) {
-                from = start + 1
-                continue
-            }
-            spans.add(start to found.end())
-            from = found.end()
-        }
+        eachMatch(pattern, fold(text)) { start, end -> spans.add(start to end) }
         return spans
     }
 
@@ -264,6 +234,9 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
     companion object {
         const val MAX_ENTRIES = 500
 
+        /** The largest alignment table, in cells: that of 2,000 sent × 2,000 reply words, 16 MB. */
+        internal const val MAX_ALIGN_CELLS = 2_001L * 2_001
+
         private const val HINT_START = "Spell these words and names exactly as written here. Replace a word or phrase only " +
             "when it is a heard spelling listed with that term. Do not replace an unrelated word: "
         private const val HINT_END = ". Never add one that was not said."
@@ -287,6 +260,30 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
         private const val WHITESPACE =
             "[\\t\\n\\u000B\\f\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]"
         private val SPACES = Regex("$WHITESPACE+")
+
+        /** One whole-word pattern for the folded [keys], tried in their order. */
+        private fun wholeWords(keys: List<String>): Pattern {
+            // Keys are folded already, so no case flag: the engine compares code points as they are.
+            val choices = keys.joinToString("|") { key -> key.split(' ').joinToString("$WHITESPACE+") { Pattern.quote(it) } }
+            return Pattern.compile("$NOT_AFTER_WORD(?:$choices)$NOT_BEFORE_WORD")
+        }
+
+        /** Each whole-word match of [pattern] in [folded], left to right, none overlapping. */
+        private inline fun eachMatch(pattern: Pattern, folded: String, onMatch: (start: Int, end: Int) -> Unit) {
+            val found = pattern.matcher(folded)
+            var from = 0
+            while (found.find(from)) {
+                val start = found.start()
+                // The JVM's lookbehind sees one UTF-16 unit, so a letter outside the BMP (a surrogate
+                // pair) right before the match is checked here, by code point (deep review).
+                if (start > 0 && isWordChar(Character.codePointBefore(folded, start))) {
+                    from = start + 1
+                    continue
+                }
+                onMatch(start, found.end())
+                from = found.end()
+            }
+        }
 
         /** The last raw text and its parse: the service parses on every dictation. */
         @Volatile private var last: Pair<String, Vocabulary>? = null
