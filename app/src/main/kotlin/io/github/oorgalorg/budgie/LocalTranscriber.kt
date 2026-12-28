@@ -138,7 +138,7 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
                 Log.w(TAG, "${modelDir.name} holds no model Budgie can load")
                 return null
             }
-            // An Error (out of memory, no native library) is left to the service's loadSelectedModel.
+            // An Error (out of memory, no native library) is left to ModelHolder.loadKey.
             val recognizer = try {
                 OfflineRecognizer(assetManager = null, config = config)
             } catch (e: Exception) {
