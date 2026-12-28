@@ -30,11 +30,7 @@ internal object SilenceTrimmer {
     fun trim(detector: VoiceDetector, samples: FloatArray): FloatArray? =
         trim(detector, samples.size) { from, dest, to, count -> System.arraycopy(samples, from, dest, to, count) }
 
-    /**
-     * The same from PCM16 as recorded: only a window at a time and the speech that is kept become
-     * floats. Converting the whole recording first held it three times over (bytes, floats,
-     * trimmed floats), about 96 MB for 10 minutes.
-     */
+    /** The same from PCM16 as recorded. Only one window at a time and the kept speech become floats. */
     fun trim(detector: VoiceDetector, pcm: ByteArray): FloatArray? =
         trim(detector, pcm.size / 2) { from, dest, to, count ->
             for (i in 0 until count) dest[to + i] = Audio.pcmSample(pcm, from + i)
@@ -57,15 +53,7 @@ internal object SilenceTrimmer {
         while (true) segments += detector.poll() ?: break
         val ranges = speechRanges(segments, total, Audio.samples(Audio.PAD_S))
         if (ranges.isEmpty()) return null
-        val gap = Audio.samples(Audio.GAP_S)
-        val joined = FloatArray(gap * (ranges.size - 1) + ranges.sumOf { it.last - it.first + 1 })
-        var to = 0
-        for (range in ranges) {
-            val length = range.last - range.first + 1
-            copy(range.first, joined, to, length)
-            to += length + gap
-        }
-        return joined
+        return joinRanges(ranges, Audio.samples(Audio.GAP_S), copy)
     }
 
     /**
@@ -95,7 +83,13 @@ internal object SilenceTrimmer {
      * positions of a recording whose sample [origin] is samples[0] (the live segmenter lets go of
      * older audio).
      */
-    fun joinRanges(samples: FloatArray, ranges: List<IntRange>, gap: Int, origin: Int = 0): FloatArray {
+    fun joinRanges(samples: FloatArray, ranges: List<IntRange>, gap: Int, origin: Int = 0): FloatArray =
+        joinRanges(ranges, gap) { from, dest, to, count -> System.arraycopy(samples, from - origin, dest, to, count) }
+
+    /** The same join for any source: [copy] as in [trim]. */
+    private inline fun joinRanges(
+        ranges: List<IntRange>, gap: Int, copy: (from: Int, dest: FloatArray, to: Int, count: Int) -> Unit,
+    ): FloatArray {
         if (ranges.isEmpty()) return FloatArray(0)
         var size = gap * (ranges.size - 1)
         for (range in ranges) size += range.last - range.first + 1
@@ -104,7 +98,7 @@ internal object SilenceTrimmer {
         for ((i, range) in ranges.withIndex()) {
             if (i > 0) to += gap
             val length = range.last - range.first + 1
-            System.arraycopy(samples, range.first - origin, joined, to, length)
+            copy(range.first, joined, to, length)
             to += length
         }
         return joined
