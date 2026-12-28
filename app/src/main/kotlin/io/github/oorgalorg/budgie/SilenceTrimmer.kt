@@ -27,20 +27,45 @@ internal object SilenceTrimmer {
      * null when the detector hears none. The last incomplete window is not fed: the native VAD
      * ignores it even on flush, and the padding reaches the end of the recording anyway.
      */
-    fun trim(detector: VoiceDetector, samples: FloatArray): FloatArray? {
+    fun trim(detector: VoiceDetector, samples: FloatArray): FloatArray? =
+        trim(detector, samples.size) { from, dest, to, count -> System.arraycopy(samples, from, dest, to, count) }
+
+    /**
+     * The same from PCM16 as recorded: only a window at a time and the speech that is kept become
+     * floats. Converting the whole recording first held it three times over (bytes, floats,
+     * trimmed floats), about 96 MB for 10 minutes.
+     */
+    fun trim(detector: VoiceDetector, pcm: ByteArray): FloatArray? =
+        trim(detector, pcm.size / 2) { from, dest, to, count ->
+            for (i in 0 until count) dest[to + i] = Audio.pcmSample(pcm, from + i)
+        }
+
+    /** [copy] puts `count` samples of the recording, from sample `from`, into `dest` at `to`. */
+    private inline fun trim(
+        detector: VoiceDetector, total: Int, copy: (from: Int, dest: FloatArray, to: Int, count: Int) -> Unit,
+    ): FloatArray? {
         detector.reset()
-        val window = detector.windowSize
+        val window = FloatArray(detector.windowSize)
         var at = 0
-        while (at + window <= samples.size) {
-            detector.acceptWindow(samples, at)
-            at += window
+        while (at + window.size <= total) {
+            copy(at, window, 0, window.size)
+            detector.acceptWindow(window, 0)
+            at += window.size
         }
         detector.flush()
         val segments = ArrayList<IntRange>()
         while (true) segments += detector.poll() ?: break
-        val ranges = speechRanges(segments, samples.size, Audio.samples(Audio.PAD_S))
+        val ranges = speechRanges(segments, total, Audio.samples(Audio.PAD_S))
         if (ranges.isEmpty()) return null
-        return joinRanges(samples, ranges, Audio.samples(Audio.GAP_S))
+        val gap = Audio.samples(Audio.GAP_S)
+        val joined = FloatArray(gap * (ranges.size - 1) + ranges.sumOf { it.last - it.first + 1 })
+        var to = 0
+        for (range in ranges) {
+            val length = range.last - range.first + 1
+            copy(range.first, joined, to, length)
+            to += length + gap
+        }
+        return joined
     }
 
     /**
