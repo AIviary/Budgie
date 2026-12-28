@@ -207,20 +207,22 @@ val extractOnnxRuntime = tasks.register<Sync>("extractOnnxRuntime") {
 
 tasks.named("preBuild").configure { dependsOn(extractOnnxRuntime) }
 
-// F-Droid refuses Google Play libraries, so every foss build fails when one gets into foss.
+// F-Droid refuses Google Play, Play services and Firebase libraries, so every foss build fails
+// when one gets into foss.
+val nonFreeGroups = listOf("com.google.android.play", "com.google.android.gms", "com.google.firebase")
 val checkFossDependencies = tasks.register("checkFossDependencies") {
     group = "verification"
-    description = "Fail when a foss runtime classpath contains com.google.android.play."
+    description = "Fail when a foss runtime classpath contains a Play, Play services or Firebase module."
     val classpaths = listOf("fossDebugRuntimeClasspath", "fossReleaseRuntimeClasspath")
         .map { configurations.named(it) }
     doLast {
         val found = classpaths.flatMap { cp ->
             cp.get().incoming.resolutionResult.allComponents
                 .mapNotNull { it.moduleVersion }
-                .filter { it.group.startsWith("com.google.android.play") }
+                .filter { m -> nonFreeGroups.any { m.group.startsWith(it) } }
                 .map { "${cp.name}: $it" }
         }
-        if (found.isNotEmpty()) throw GradleException("Google Play libraries in foss:\n" + found.joinToString("\n"))
+        if (found.isNotEmpty()) throw GradleException("Non-free Google libraries in foss:\n" + found.joinToString("\n"))
     }
 }
 tasks.matching { it.name.startsWith("preFoss") && it.name.endsWith("Build") }

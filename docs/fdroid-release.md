@@ -34,9 +34,9 @@ ONNX Runtime comes from Maven Central as `com.microsoft.onnxruntime:onnxruntime-
 
 Budgie has two product flavors with the same `applicationId`. F-Droid and the GitHub release use `foss`. Google Play uses `play`, which [play-release.md](play-release.md) describes.
 
-The `foss` flavor has no Google Play library. Each `foss` build runs `checkFossDependencies`. That task fails when the `foss` runtime classpath contains a `com.google.android.play` module.
+The `foss` flavor has no Google Play, Play services or Firebase library. Each `foss` build runs `checkFossDependencies`. That task fails when the `foss` runtime classpath contains a `com.google.android.play`, `com.google.android.gms` or `com.google.firebase` module.
 
-The F-Droid recipe must build the `foss` flavor. Put these lines in each `Builds` entry:
+The F-Droid recipe must build the `foss` flavor. Change the recipe before the first tag that has the flavors. Without the change, the build makes both flavors and the APK path changes, so the build fails or takes the wrong APK. Put these lines in each `Builds` entry:
 
 ```yaml
     gradle:

@@ -11,7 +11,7 @@ Budgie has two product flavors. Both use the `applicationId` `io.github.oorgalor
 | `foss` | GitHub release, F-Droid | APK from `assembleFossRelease` |
 | `play` | Google Play | App Bundle (`.aab`) from `bundlePlayRelease` |
 
-The `play` flavor adds Play's In-App Updates library. The `foss` flavor has no Google Play library. `checkFossDependencies` fails a `foss` build when one gets in.
+The `play` flavor adds Play's In-App Updates library. The `foss` flavor has no Google Play, Play services or Firebase library. `checkFossDependencies` fails a `foss` build when one gets in.
 
 The `foss` APK is reproducible. The `play` bundle does not have to be reproducible, because Play signs the APKs that it makes from the bundle.
 
@@ -51,7 +51,11 @@ Pull requests and pushes to `main` never read the `UPLOAD_*` or `RELEASE_*` secr
 
 ## 4. One-time steps for the key holder
 
-These steps need the release keystore, the Play Console, or a GitHub secret. Code cannot do them. Do them in this order.
+These steps need the release keystore, the Play Console, the F-Droid recipe, or a GitHub secret. Code cannot do them.
+
+Do this step before the next tag, also if Play waits: tell the F-Droid maintainers to build the `foss` flavor (`gradle: [foss]` in the `fdroiddata` recipe). Without it, the next F-Droid build fails or takes the wrong APK. See [fdroid-release.md](fdroid-release.md#build-flavor).
+
+Do the Play steps in this order.
 
 1. Make the upload key on your own computer:
 
@@ -86,7 +90,6 @@ These steps need the release keystore, the Play Console, or a GitHub secret. Cod
    | `UPLOAD_KEY_PASSWORD` | The key password |
 
 9. Keep a copy of `upload.keystore` and its passwords offline, apart from the release key.
-10. Tell the F-Droid maintainers to build the `foss` flavor. See [fdroid-release.md](fdroid-release.md#build-flavor).
 
 ## 5. Each release
 
