@@ -6,6 +6,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ### Changed
 - The budgie on the button draws at most 30 times a second while it bobs and flaps, as it already did while singing. On a 120 Hz screen it drew four times as often during transcription and cleanup.
+- A recording kept for a retry (orange button) is discarded when Android reports that the phone is out of memory, but only when it is larger than about 5 MB (about 2.5 minutes). The message "Recording discarded: the phone is out of memory" shows, and the phone does not buzz. Shorter recordings stay. Ordinary memory warnings keep every recording, and a kept text always stays.
 
 ## 2.3.0 – 2026-12-27
 
