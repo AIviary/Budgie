@@ -29,8 +29,6 @@ class MainActivity : StatusScreen() {
     /** Read once per screen. */
     private val installed: UpdateCheck.Installed by lazy { UpdateCheck.installed(this) }
 
-    private var updateCheckRunning = false
-
     override fun buildScreen(savedInstanceState: Bundle?) {
         // Read before the page is built, so the card opens with its real text, not a placeholder.
         reading = readSetup()
@@ -282,15 +280,15 @@ class MainActivity : StatusScreen() {
     /** Fetches GitHub Releases at most once a day. A failure leaves the row as it is. */
     private fun checkForUpdates() {
         val prefs = prefs()
-        if (updateCheckRunning || !UpdateCheck.needsCheck(UpdateCheck.lastCheckMs(prefs), System.currentTimeMillis())) return
-        updateCheckRunning = true
+        if (UpdateCheck.running || !UpdateCheck.needsCheck(UpdateCheck.lastCheckMs(prefs), System.currentTimeMillis())) return
+        UpdateCheck.running = true
         val appPrefs = Prefs.of(applicationContext)
         UpdateCheck.fetch { releases ->
             val now = System.currentTimeMillis()
             if (releases != null) UpdateCheck.storeSuccess(appPrefs, releases, now)
             else UpdateCheck.storeFailure(appPrefs, now)
             Handler(Looper.getMainLooper()).post {
-                updateCheckRunning = false
+                UpdateCheck.running = false
                 if (!isDestroyed) refresh()
             }
         }

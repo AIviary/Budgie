@@ -639,6 +639,7 @@ class SetupWizardActivity :
                 removeKey = answer
             }
         }
+        val wrote = typedKey.isNotEmpty() || removeKey || (typedAddress != null && typedAddress != storedAddress())
         prefs().edit {
             if (typedKey.isNotEmpty()) putString(provider.keyPref, typedKey)
             if (typedAddress != null) {
@@ -648,7 +649,8 @@ class SetupWizardActivity :
         }
         keyAnswer = null
         // The drafts let go of it when the page is left or rebuilt: the fields still show it.
-        own?.stored = true
+        // Nothing written: the page isn't rebuilt, so focus and the keyboard stay.
+        if (wrote) own?.stored = true
         // Outside the edit: the permission dialog can pause this screen.
         typedAddress?.let { requestLocalNetworkFor(it) }
         val target = setupOf(provider)

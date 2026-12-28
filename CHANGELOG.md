@@ -4,6 +4,10 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- In the setup assistant, **Next** with an empty key field keeps the field's focus and the keyboard.
+- The daily update check runs again after the phone's clock was set back. Turning the phone during the check no longer sends a second request.
+
 ## 2.3.0 – 2026-12-27
 
 ### Added

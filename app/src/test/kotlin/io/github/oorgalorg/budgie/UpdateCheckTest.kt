@@ -45,6 +45,8 @@ class UpdateCheckTest {
         assertTrue(UpdateCheck.needsCheck(null, 1_000L))
         assertFalse(UpdateCheck.needsCheck(1_000L, 1_000L + day - 1))
         assertTrue(UpdateCheck.needsCheck(1_000L, 1_000L + day))
+        // The clock was set back: the stored time is in the future.
+        assertTrue(UpdateCheck.needsCheck(1_000L + day, 1_000L))
     }
 
     @Test fun `a successful check stores the list and the time`() {
