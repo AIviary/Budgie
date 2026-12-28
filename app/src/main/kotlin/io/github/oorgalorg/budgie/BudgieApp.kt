@@ -33,13 +33,13 @@ class BudgieApp : Application() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (shouldTrimModels(level)) DictationRuntime.owner?.onMemoryPressure("memory trim $level")
+        if (shouldTrimModels(level)) DictationRuntime.owner?.onMemoryPressure("memory trim $level", isSevereTrim(level))
     }
 
     @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
     override fun onLowMemory() {
         super.onLowMemory()
-        DictationRuntime.owner?.onMemoryPressure("low memory")
+        DictationRuntime.owner?.onMemoryPressure("low memory", severe = true)
     }
 
     // A field: SharedPreferences holds its listeners weakly.
