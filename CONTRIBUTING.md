@@ -19,6 +19,8 @@ Please keep model names, provider names and technical terms like "API key" recog
 
 ## Code
 
+Budgie supports Gemini 3.1 and later only. Models older than Gemini 3.1 are unsupported. This includes Gemini 2.5 Flash and `gemini-2.5-flash-lite`. Do not add, test, document, or review work for Gemini models older than 3.1. Ignore mentions of those older models unless the task is to remove them.
+
 - Clone with submodules: `git clone --recurse-submodules https://github.com/AIviary/Budgie.git`. An existing clone needs `git submodule update --init --recursive`.
 - Build and test: see [BUILDING.md](BUILDING.md). Use `make build` and `make test`. [CLAUDE.md](CLAUDE.md) explains the architecture and the conventions.
 - After changes to local transcription, the model catalog or the sherpa-onnx version, run `make integration-test` (see [BUILDING.md](BUILDING.md) and CLAUDE.md).

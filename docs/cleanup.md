@@ -46,6 +46,8 @@ Transcription and cleanup pick providers separately. **Speech to text** has the 
 
 ## Gemini thinking
 
+Budgie supports Gemini 3.1 and later only. Models older than Gemini 3.1 are unsupported.
+
 **AI cleanup → Gemini thinking** sets how much a Gemini or Gemma model thinks before it answers. The row shows when Gemini is the cleanup and translation provider.
 
 The default is the lowest level that model accepts: Minimal for `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` and the Gemma 4 models, and Low for `gemini-3.8-flash`. On Gemma 4, Minimal turns thinking off. The list offers only the levels the selected model accepts.

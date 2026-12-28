@@ -76,6 +76,8 @@ Per provider and task (model pref, default model, presets in order, request shap
 
 Model list per provider (for the picker): OpenRouter's public list, OpenAI's list filtered by ID, the custom server's list unfiltered, presets only for Anthropic and Gemini.
 
+Budgie supports Gemini 3.1 and later only. Models older than Gemini 3.1 are unsupported. This includes Gemini 2.5 Flash and `gemini-2.5-flash-lite`. Do not add, test, document, or review work for Gemini models older than 3.1. Ignore mentions of those older models unless the task is to remove them.
+
 The pref holding the custom address is `custom_base_url`.
 
 ### Resolving a target
