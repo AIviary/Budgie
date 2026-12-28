@@ -128,7 +128,7 @@ internal class PromptVocabularyActivity : SettingsScreen() {
 
     private fun syncStatus(on: Boolean): String {
         val sync = DictationRuntime.promptSync
-        val running = DictationRuntime.owner != null
+        val running = sync?.watching == true
         return when {
             !on -> "Edits here go to the file in the folder, and its edits come here"
             // Until the voice input method is registered, this is the accessibility service.

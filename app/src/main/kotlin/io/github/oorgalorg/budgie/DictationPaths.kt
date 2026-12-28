@@ -6,9 +6,9 @@ package io.github.oorgalorg.budgie
 /** The two input paths that share recording, the model, and dictation. */
 internal enum class DictationPath { FLOATING_BUTTON, KEYBOARD_VOICE_TYPING }
 
-/** A finished download loads the selected model when the shared owner is alive. */
-internal fun downloadShouldLoadModel(ownerAlive: Boolean, selectedArchive: Boolean): Boolean =
-    ownerAlive && selectedArchive
+/** A finished download loads the selected model only while an input path is attached. */
+internal fun downloadShouldLoadModel(pathAttached: Boolean, selectedArchive: Boolean): Boolean =
+    pathAttached && selectedArchive
 
 /**
  * Keep the owner after a detach while a path remains, or while idle release would still

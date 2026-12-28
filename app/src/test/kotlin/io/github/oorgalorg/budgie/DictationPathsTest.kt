@@ -21,9 +21,9 @@ class DictationPathsTest {
         assertFalse(keepDictationOwner(emptySet(), hasLoadedNative = false, loading = false, holdsNative = false))
     }
 
-    @Test fun `a finished download loads the model only while the owner is alive`() {
-        assertTrue(downloadShouldLoadModel(ownerAlive = true, selectedArchive = true))
-        assertFalse(downloadShouldLoadModel(ownerAlive = false, selectedArchive = true))
-        assertFalse(downloadShouldLoadModel(ownerAlive = true, selectedArchive = false))
+    @Test fun `a finished download loads the model only while a path is attached`() {
+        assertTrue(downloadShouldLoadModel(pathAttached = true, selectedArchive = true))
+        assertFalse(downloadShouldLoadModel(pathAttached = false, selectedArchive = true))
+        assertFalse(downloadShouldLoadModel(pathAttached = true, selectedArchive = false))
     }
 }

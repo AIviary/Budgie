@@ -111,24 +111,18 @@ internal class DictationOwner(private val context: Context) {
         if (loadsAtStart(prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD], diedLoading, prefs[Prefs.MODEL_NAME])) loadSelectedModelNow()
     }
 
-    /**
-     * A kept owner that idle release already emptied loads again at the next attach, unless
-     * [Prefs.LAZY_MODEL_LOAD] is on. The first [start] may already have queued that load.
-     */
-    @MainThread
-    fun loadAtStartIfMissing() {
-        if (destroyed || hasLoadedNative() || models.loading) return
-        val prefs = prefs()
-        val diedLoading = runCatching { loadMarker().readText() }.getOrNull()
-        if (loadsAtStart(prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD], diedLoading, prefs[Prefs.MODEL_NAME])) {
-            loadSelectedModelNow()
-        }
-    }
-
     /** After the last path leaves, keep the idle countdown that frees the model. */
     @MainThread
     fun armIdleRelease() {
         if (!destroyed) scheduleIdleRelease()
+    }
+
+    /** A kept owner applies model settings that changed while no path was attached. */
+    @MainThread
+    fun applyModelSettings() {
+        if (destroyed) return
+        val prefs = prefs()
+        modelSyncRequest(null, prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD])?.let(::requestModelSync)
     }
 
     /**
@@ -349,7 +343,10 @@ internal class DictationOwner(private val context: Context) {
         }
         if (key == null || key == Prefs.IDLE_RELEASE_MINUTES.key) scheduleIdleRelease()
         if (key == null || key == Prefs.TRIM_SILENCE.key) vadPool.retryLoad()
-        modelSyncRequest(key, prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD])?.let(::requestModelSync)
+        // A kept owner with no path does not load or reload a model that nothing can use.
+        if (DictationRuntime.pathAttached) {
+            modelSyncRequest(key, prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD])?.let(::requestModelSync)
+        }
     }
 
     /** Keeps the prompts and the vocabulary the same as the file in the picked folder, if the user asked for it. */
@@ -1663,6 +1660,9 @@ internal object DictationRuntime {
 
     fun attached(path: DictationPath): Boolean = synchronized(lock) { path in paths }
 
+    /** True while the floating button or keyboard voice typing is attached. A kept owner alone is not enough. */
+    val pathAttached: Boolean get() = synchronized(lock) { paths.isNotEmpty() }
+
     @MainThread
     fun attachFloatingButton(context: Context, host: DictationHost): DictationOwner {
         floatingHost = host
@@ -1726,13 +1726,15 @@ internal object DictationRuntime {
 
     @MainThread
     private fun attach(context: Context, path: DictationPath, host: DictationHost?): DictationOwner {
+        val reused: Boolean
         val live = synchronized(lock) {
             paths += path
+            reused = owner != null
             owner ?: DictationOwner(context.applicationContext).also { owner = it }
         }
         if (host != null) live.attachHost(host)
         live.start()
-        live.loadAtStartIfMissing()
+        if (reused) live.applyModelSettings()
         live.updateFolderSync()
         return live
     }
