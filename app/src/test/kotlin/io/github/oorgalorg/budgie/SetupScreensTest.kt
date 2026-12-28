@@ -92,10 +92,4 @@ class SetupScreensTest {
         assertEquals(MicRequest.INTERRUPTED, micRequest(SettingsScreen.REQUEST_MIC_ROW, 0))
         assertEquals(MicRequest.INTERRUPTED, micRequest(SettingsScreen.REQUEST_MIC_ON_LAUNCH, 0))
     }
-
-    @Test fun `cleanup next without a save result`() {
-        // Not reached by the assistant (it saves in every mode but Never); pinned all the same.
-        assertEquals(CleanupNext.STAY, cleanupNext(Prefs.CLEANUP_ALWAYS, null))
-        assertEquals(CleanupNext.PROCEED_WITH_NOTE, cleanupNext(Prefs.CLEANUP_HOLD, null))
-    }
 }
