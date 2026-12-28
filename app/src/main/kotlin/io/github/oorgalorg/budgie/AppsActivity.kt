@@ -131,9 +131,12 @@ internal class AppsActivity : SettingsScreen() {
     /** Rebuilds the rows when the saved apps or the search change. */
     private fun showListed() {
         val ready = installed ?: return
+        // Parsed once per pass, not once per row.
+        val filter = AppFilter.from(prefs())
+        val picks = HotBar.apps(prefs())
         if (listed == shown) {
             for ((entry, row) in rows) {
-                val detail = subtitle(entry)
+                val detail = subtitle(entry, filter, picks[entry.app])
                 row.subtitle().text = detail
                 row.subtitle().isVisible = detail.isNotEmpty()
             }
@@ -144,9 +147,8 @@ internal class AppsActivity : SettingsScreen() {
         list.removeAllViews()
         val entries = hotBarVisibleApps(ready, listed, query)
         names += entries.associate { it.app to it.label }
-        rows = entries.map { it to appRow(it) }
+        rows = entries.map { it to appRow(it, filter, picks[it.app]) }
         for ((_, row) in rows) list.addView(row)
-        refresh()
         applyFilter()
         val unread = entries.map { it.app }.filter { it !in iconsTried }
         if (unread.isNotEmpty()) readIcons(unread)
@@ -168,18 +170,17 @@ internal class AppsActivity : SettingsScreen() {
         }
     }
 
-    private fun appRow(entry: AppEntry): LinearLayout = settingsRow(entry.label, subtitle(entry)) {
-        editApp(entry.app)
-    }.also { it.showAppIcon(icons[entry.app]) }
+    private fun appRow(entry: AppEntry, filter: AppFilter, picks: AppPicks?): LinearLayout =
+        settingsRow(entry.label, subtitle(entry, filter, picks)) {
+            editApp(entry.app)
+        }.also { it.showAppIcon(icons[entry.app]) }
 
-    private fun subtitle(entry: AppEntry): String {
-        val filter = AppFilter.from(prefs())
+    private fun subtitle(entry: AppEntry, filter: AppFilter, picks: AppPicks?): String {
         val button = when {
             !filter.allows(entry.app) -> "Button hidden"
             filter.onlyListed && entry.app in filter.apps -> "Button shown"
             else -> null
         }
-        val picks = HotBar.apps(prefs())[entry.app]
         val described = picks?.let { HotBar.describe(prefs(), it) }.orEmpty()
         return when {
             described.isNotEmpty() -> described

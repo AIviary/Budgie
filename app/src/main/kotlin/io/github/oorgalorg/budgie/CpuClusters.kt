@@ -245,8 +245,6 @@ object CpuLayout {
         return if (online.isEmpty()) allowed else CpuClusters.intersect(allowed, online)
     }
 
-    fun readOnlineCores(): List<CoreReading> = readPresentCores().filter { isOnline(it.id) }
-
     /** Every present core, online or not. */
     fun readPresentCores(): List<CoreReading> =
         cpuIds().map { id ->
@@ -264,7 +262,7 @@ object CpuLayout {
         val line = status.firstOrNull { it.startsWith("Cpus_allowed_list:") }
         val parsed = line?.substringAfter(':')?.let { CpuClusters.parseCpuList(it) }.orEmpty()
         if (parsed.isNotEmpty()) return parsed
-        return readOnlineCores().map { it.id }.toSet()
+        return onlineCpus()
     }
 
     private fun cpuIds(): List<Int> {

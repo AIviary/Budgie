@@ -227,7 +227,7 @@ internal class ButtonOverlay(
         // Before the first attach (or after destroy) there is nothing to build again.
         if (!attachWanted) return
         val text = messageText?.takeIf { ui?.let { it.message.view in attached } == true }
-        val remaining = messageEndsAt - SystemClock.uptimeMillis()
+        val remaining = if (messageEndsAt == DictationHost.UNTIL_CLEARED) messageEndsAt else messageEndsAt - SystemClock.uptimeMillis()
         tearDown()
         attachButton(counted = true)
         // The message was on screen: it stays for its remaining time, without being read again.
@@ -289,6 +289,9 @@ internal class ButtonOverlay(
         }
         if (icon != faceIcon) {
             faceIcon = icon
+            // The budgie fills BudgieView's inset, so it keeps its size when an animation ends.
+            val pad = scaled(if (icon == R.drawable.ic_budgie) BUTTON_PADDING_DP else GLYPH_PADDING_DP)
+            face.setPadding(pad, pad, pad, pad)
             if (icon == 0) face.setImageDrawable(null) else face.setImageResource(icon)
         }
         val glyph = glyphOf(look.tone, palette, custom)
@@ -332,8 +335,17 @@ internal class ButtonOverlay(
     @AnyThread fun showFeedback(text: String, durationMs: Long = 2000L) {
         handler.post {
             // Android's "Time to take action" setting may ask for longer; without it the time stays.
-            val readingMs = accessibility.getRecommendedTimeoutMillis(durationMs.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT)
-            presentMessage(text, readingMs.toLong(), speak = true)
+            val readingMs = if (durationMs == DictationHost.UNTIL_CLEARED) durationMs
+                else accessibility.getRecommendedTimeoutMillis(durationMs.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT).toLong()
+            presentMessage(text, readingMs, speak = true)
+        }
+    }
+
+    @AnyThread fun clearFeedback(text: String) {
+        handler.post {
+            if (messageText != text) return@post
+            handler.removeCallbacks(hideMessage)
+            fadeOutMessage()
         }
     }
 
@@ -504,11 +516,7 @@ internal class ButtonOverlay(
 
     private fun buildButton(context: Context): OverlayButton {
         val face = ImageView(context).also {
-            val normal = sizeScale == 1f
-            val pad = if (normal) px(BUTTON_PADDING_DP) else scaled(GLYPH_PADDING_DP)
-            it.setPadding(pad, pad, pad, pad)
-            // The 24 dp glyphs keep their size instead of filling the padded 28 dp; a larger button scales them.
-            it.scaleType = if (normal) ImageView.ScaleType.CENTER_INSIDE else ImageView.ScaleType.FIT_CENTER
+            it.scaleType = ImageView.ScaleType.FIT_CENTER
             // Its shadow follows the circle it is drawn on.
             it.background = buttonFill
             it.elevation = px(3f)
@@ -1200,8 +1208,12 @@ internal class ButtonOverlay(
         attachWindow(ui.message)
         view.animate().alpha(1f).setDuration(MESSAGE_FADE_IN_MS).start()
         messageText = text
-        messageEndsAt = SystemClock.uptimeMillis() + durationMs
-        handler.postDelayed(hideMessage, durationMs)
+        if (durationMs == DictationHost.UNTIL_CLEARED) {
+            messageEndsAt = durationMs
+        } else {
+            messageEndsAt = SystemClock.uptimeMillis() + durationMs
+            handler.postDelayed(hideMessage, durationMs)
+        }
         // The message window is untouchable, so TalkBack can't reach it: the button reads it out.
         if (speak) announce(text)
     }
@@ -1264,8 +1276,9 @@ internal class ButtonOverlay(
 
         /** Room for the button's shadow, added to its size to give its window. */
         const val SHADOW_ROOM_DP = 12
-        /** At the default size; a larger button scales it, and the glyph fills a padding of [GLYPH_PADDING_DP]. */
+        /** Around the budgie, still or animated, at the default size; a larger button scales it. */
         const val BUTTON_PADDING_DP = 8
+        /** Around the other glyphs (retry): they stay 24 dp at the default size. */
         const val GLYPH_PADDING_DP = 10
         /** The sparkle of a cleanup recording, in the window's top end corner. */
         const val MARK_DP = 16
