@@ -53,6 +53,13 @@ internal interface DictationHost {
 
     companion object {
         const val UNTIL_CLEARED = Long.MAX_VALUE
+
+        /**
+         * How long a message shows: [recommend] is Android's "Time to take action" for a time in ms.
+         * [UNTIL_CLEARED] stays as it is: as an Int it is -1, which would end the message at once.
+         */
+        fun readingMs(durationMs: Long, recommend: (Int) -> Int): Long =
+            if (durationMs == UNTIL_CLEARED) UNTIL_CLEARED else recommend(durationMs.toInt()).toLong()
     }
 }
 

@@ -341,8 +341,9 @@ internal class ButtonOverlay(
     @AnyThread fun showFeedback(text: String, durationMs: Long = 2000L) {
         handler.post {
             // Android's "Time to take action" setting may ask for longer; without it the time stays.
-            val readingMs = if (durationMs == DictationHost.UNTIL_CLEARED) durationMs
-                else accessibility.getRecommendedTimeoutMillis(durationMs.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT).toLong()
+            val readingMs = DictationHost.readingMs(durationMs) {
+                accessibility.getRecommendedTimeoutMillis(it, AccessibilityManager.FLAG_CONTENT_TEXT)
+            }
             presentMessage(text, readingMs, speak = true)
         }
     }

@@ -69,9 +69,11 @@ class VoiceInputMethodService : InputMethodService() {
                 lastFeedback = text
                 statusView?.text = text
                 // As above the floating button: Android's "Time to take action" may ask for longer.
-                val readingMs = getSystemService(AccessibilityManager::class.java)
-                    ?.getRecommendedTimeoutMillis(durationMs.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT) ?: durationMs.toInt()
-                main.postDelayed(clearFeedback, readingMs.toLong())
+                val accessibility = getSystemService(AccessibilityManager::class.java)
+                val readingMs = DictationHost.readingMs(durationMs) {
+                    accessibility?.getRecommendedTimeoutMillis(it, AccessibilityManager.FLAG_CONTENT_TEXT) ?: it
+                }
+                if (readingMs != DictationHost.UNTIL_CLEARED) main.postDelayed(clearFeedback, readingMs)
             }
         }
 

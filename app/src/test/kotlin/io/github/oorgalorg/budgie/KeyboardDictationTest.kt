@@ -98,4 +98,12 @@ class KeyboardDictationTest {
         assertEquals(PathStop.DISCARD, pathStop(owns = true, Dictation.Retry(RetryPayload.Text("hello"))))
         assertEquals(PathStop.STOP_INSERT, pathStop(owns = true, Dictation.Inserting(1)))
     }
+
+    @Test fun `a message until cleared keeps no timeout, a timed one takes Android's longer time`() {
+        // Android returns the larger of the time given and the user's setting: -1 would end the message at once.
+        val recommend = { ms: Int -> maxOf(ms, 10_000) }
+        assertEquals(DictationHost.UNTIL_CLEARED, DictationHost.readingMs(DictationHost.UNTIL_CLEARED, recommend))
+        assertEquals(10_000L, DictationHost.readingMs(1500L, recommend))
+        assertEquals(1500L, DictationHost.readingMs(1500L) { it })
+    }
 }
