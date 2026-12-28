@@ -303,6 +303,8 @@ internal class PostProcessorTest {
             "Overloaded",
             PostProcessor.parseAnthropicResponse("""{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}""").error
         )
+        assertEquals("model not loaded", PostProcessor.parseAnthropicResponse("""{"error":"model not loaded"}""").error)
+        assertEquals("API error", PostProcessor.parseAnthropicResponse("""{"error":{"message":null}}""").error)
         assertEquals("Empty response", PostProcessor.parseAnthropicResponse("""{"content":[],"stop_reason":"end_turn"}""").error)
         // JSON null must not turn into the text "null" (Android's org.json would).
         assertEquals(
@@ -433,6 +435,7 @@ internal class PostProcessorTest {
             PostProcessor.parseGeminiResponse("""{"candidates":[{"content":{"parts":[{"text":null},{"text":"Hi."}]},"finishReason":null}]}""").text
         )
         assertEquals("API error", PostProcessor.parseGeminiResponse("""{"error":{"message":null}}""").error)
+        assertEquals("model not loaded", PostProcessor.parseGeminiResponse("""{"error":"model not loaded"}""").error)
         assertEquals(
             "Gemini doesn't support this language",
             PostProcessor.parseGeminiResponse("""{"candidates":[{"finishReason":"LANGUAGE"}]}""").error

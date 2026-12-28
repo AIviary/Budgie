@@ -12,8 +12,8 @@ import java.util.concurrent.TimeUnit
  * generateContent shapes, their deadlines and replies, and the two built-in prompts.
  */
 internal object PostProcessor {
-    /** [statusCode] is the HTTP status of a failed request, for [ErrorMessages.cloud]; null otherwise. */
-    data class Result(val text: String?, val error: String?, val statusCode: Int? = null)
+    /** Same shape as a transcription reply: [TranscriberClient.Result]. */
+    typealias Result = TranscriberClient.Result
 
     /**
      * Repairs what the recognizer misheard. Part of every built-in prompt, at every rewrite level,
@@ -163,7 +163,7 @@ internal object PostProcessor {
     private fun readChoice(choice: JSONObject): Result {
         // OpenRouter reports a provider that failed mid-reply inside the choice.
         choice.optJSONObject("error")?.let { failure ->
-            val message = failure.stringOrNull("message")?.takeIf { it.isNotBlank() }
+            val message = apiErrorText(choice)
             if (message != null) return Result(null, message, httpStatusOrNull(failure.opt("code")))
         }
         when (choice.stringOrNull("finish_reason")) {
@@ -294,7 +294,7 @@ internal object PostProcessor {
         val obj = jsonObjectOrNull(json) ?: return Result(null, UNEXPECTED_RESPONSE)
         return when {
             obj.stringOrNull("type") == "error" || obj.has("error") ->
-                Result(null, obj.optJSONObject("error")?.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: "API error")
+                Result(null, apiErrorText(obj) ?: "API error")
             obj.stringOrNull("stop_reason") == "refusal" -> Result(null, "Claude declined to process this text")
             obj.stringOrNull("stop_reason") == "max_tokens" -> Result(null, "The result was cut off (too long)")
             else -> {
@@ -494,7 +494,7 @@ internal object PostProcessor {
         val blockReason = obj.optJSONObject("promptFeedback")?.stringOrNull("blockReason").orEmpty()
         return when {
             obj.has("error") ->
-                Result(null, obj.optJSONObject("error")?.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: "API error")
+                Result(null, apiErrorText(obj) ?: "API error")
             blockReason.isNotBlank() && blockReason != "BLOCK_REASON_UNSPECIFIED" ->
                 Result(null, "Gemini declined to process this text")
             else -> {

@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- A cloud reply whose error is a plain string, such as `"model not loaded"`, now shows that text. Before, cleanup, translation and Gemini transcription could show only "API error".
+
 ## 2.4.0-beta.2 – 2026-12-28
 
 This is a beta of 2.4.0.

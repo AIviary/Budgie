@@ -76,6 +76,8 @@ class GeminiTranscribeTest {
             "quota exceeded",
             GeminiTranscribe.parseInteraction("""{"status":"failed","error":{"message":"quota exceeded"}}""").error,
         )
+        assertEquals("model not loaded", GeminiTranscribe.parseInteraction("""{"error":"model not loaded"}""").error)
+        assertEquals("API error", GeminiTranscribe.parseInteraction("""{"error":{"message":null}}""").error)
         assertEquals(TranscriberClient.Result(null, UNEXPECTED_RESPONSE), GeminiTranscribe.parseInteraction("not json"))
     }
 
