@@ -29,6 +29,7 @@ The thread count never goes above the number of cores. Change any setting by han
 - With **Load the model at the first dictation** off (**Always ready**), Budgie loads the model when it starts. The exception: a model whose loading ended Budgie last time is not loaded at the start, only at the next dictation. Another model loads at the start as usual.
 - **CPU cores** stays hidden when the app cannot read a core layout. Little cores save battery. Big cores are fastest. A choice other than automatic can make transcription slower.
 - Idle time counts sleep. The phone is not woken for this work.
+- After the floating button and keyboard voice typing both leave, Budgie keeps a loaded model for this idle time. The next dictation reuses it. **Never** keeps the loaded model until screen-off release, memory pressure, or the end of the process.
 
 ## Recording
 
