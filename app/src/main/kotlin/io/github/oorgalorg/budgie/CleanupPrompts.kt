@@ -20,11 +20,7 @@ data class SavedCleanupPrompt(val id: String, val name: String, val text: String
 data class CleanupPromptStore(
     val selectedId: String,
     val custom: List<SavedCleanupPrompt>,
-) {
-    fun selectedText(): String = CleanupPrompts.builtinText(selectedId)
-        ?: custom.firstOrNull { it.id == selectedId }?.text
-        ?: PostProcessor.SIMPLE_PROMPT
-}
+)
 
 /**
  * Saved cleanup prompts and the selected one.
@@ -48,12 +44,6 @@ object CleanupPrompts {
     /** The selected prompt's text and the raw pref strings it was read from. */
     private class Cached(val selected: String?, val custom: String?, val settings: CleanupSettings, val text: String)
     @Volatile private var cache: Cached? = null
-
-    fun builtinText(id: String): String? = when (id) {
-        SIMPLE -> PostProcessor.SIMPLE_PROMPT
-        DEV -> PostProcessor.DEV_PROMPT
-        else -> null
-    }
 
     /** The settings in the prefs: those of the preset in use or, for Dev and everything saved, of the one before. */
     private fun storedSettings(prefs: SharedPreferences) = CleanupSettings(

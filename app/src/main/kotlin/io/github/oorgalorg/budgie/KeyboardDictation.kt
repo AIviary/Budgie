@@ -25,9 +25,6 @@ internal fun keyboardReturnsAfter(dictation: Dictation): Boolean = dictation is 
 /** A new start is allowed only when no dictation is under way, including a retry offer. */
 internal fun dictationCanStart(dictation: Dictation): Boolean = dictation is Dictation.Idle
 
-/** The model may unload only when no dictation still needs the native models. */
-internal fun idleUnloadAllowed(dictation: Dictation): Boolean = !dictation.holdsNative
-
 /** The voice screen takes insert and feedback only while no dictation is under way. */
 internal fun keyboardHostTakesOver(dictation: Dictation): Boolean = dictation is Dictation.Idle
 

@@ -31,9 +31,7 @@ internal object AccessibilityDisclosure {
         "Apart from noticing text fields and the keyboard, it does nothing until you use the button. " +
             "To place your text at the cursor and check that it arrived, it reads the text of that one " +
             "field, in memory only. It never logs, saves or sends what your text fields or your screen " +
-            "contain. Your recording goes only where you chose: nowhere in offline mode, to your chosen " +
-            "provider in online mode. AI cleanup and translation send the text, not the recording, to " +
-            "your chosen provider.",
+            "contain.",
     ).joinToString("\n\n")
 
     // The consent pref is read and written only here, so its meaning has one home.
