@@ -186,7 +186,7 @@ class DownloadService : Service() {
         // Picked to be used: load it now through the shared owner, even when only keyboard
         // voice typing is on and the accessibility service is off.
         if (state == DownloadState.Done &&
-            downloadShouldLoadModel(DictationRuntime.owner != null, Prefs.of(this)[Prefs.MODEL_NAME] == model.archive)
+            downloadShouldLoadModel(DictationRuntime.pathAttached, Prefs.of(this)[Prefs.MODEL_NAME] == model.archive)
         ) {
             DictationRuntime.loadSelectedModelNow()
         }
