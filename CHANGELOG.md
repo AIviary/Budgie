@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- Cancelling a download right after continuing it now deletes the part already downloaded, like any other cancel. The row no longer goes back to "Paused".
+
 ## 2.3.0 – 2026-12-27
 
 ### Added

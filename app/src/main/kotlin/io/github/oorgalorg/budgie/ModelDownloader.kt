@@ -219,6 +219,7 @@ object ModelDownloader {
      */
     fun download(env: DownloadEnv, model: Model): Boolean {
         val archive = model.archive
+        var removal: Removal? = null
         val starting: Running? = synchronized(lock) {
             val existing = running[archive]
             when {
@@ -231,6 +232,10 @@ object ModelDownloader {
                     // Cancelled while it waited for the service: no thread, and its selection goes too.
                     running -= archive
                     if (pending == archive) pending = null
+                    // A cancel drops the data, also what an earlier attempt kept.
+                    paused -= archive
+                    val staging = stagingRoot(env.filesDir, model)
+                    if (staging.exists()) removal = trashLocked(env.filesDir, staging, archive)
                     null
                 }
                 else -> existing.also { it.control = env.newControl() }
@@ -239,6 +244,8 @@ object ModelDownloader {
         if (starting == null) {
             Log.i(TAG, "$archive: cancelled before it started")
             post(model, DownloadState.Cancelled)
+            // Off this (the main) thread; started last, so a thread that can't start leaves the rest done.
+            removal?.let { Thread({ it.carryOut() }, "Budgie:download").start() }
             return false
         }
         val control = starting.control!!
@@ -316,17 +323,33 @@ object ModelDownloader {
         removal?.carryOut()
     }
 
-    fun pruneInstalled(ctx: Context) = pruneInstalled(ctx.filesDir, ctx.cacheDir)
+    fun pruneInstalled(ctx: Context) {
+        pruneInstalled(ctx.filesDir, ctx.cacheDir)
+        // Fills the model scan's cache here, so the main thread's next read usually finds it.
+        cleanupStep("the model scan") { LocalTranscriber.availableModels(ctx) }
+    }
 
-    /** Each step on its own: one that fails doesn't keep the others from running. */
+    private val pruneLock = Any()
+    /** Cleanups that ran to their end. */
+    @Volatile private var prunesDone = 0
+
+    /**
+     * Each step on its own: one that fails doesn't keep the others from running. A call that comes
+     * while another runs (the process start's and the first screen's) waits for it and does no more.
+     */
     fun pruneInstalled(filesDir: File, cacheDir: File) {
-        cleanupStep("installed models") { pruneModels(filesDir) }
-        cleanupStep("unfinished downloads") { pruneLeftovers(filesDir) }
-        // Earlier versions downloaded archives into the cache.
-        cleanupStep("old archives") {
-            cacheDir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".tar.bz2") }.forEach { it.delete() }
+        val seen = prunesDone
+        synchronized(pruneLock) {
+            if (prunesDone != seen) return
+            cleanupStep("installed models") { pruneModels(filesDir) }
+            cleanupStep("unfinished downloads") { pruneLeftovers(filesDir) }
+            // Earlier versions downloaded archives into the cache.
+            cleanupStep("old archives") {
+                cacheDir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".tar.bz2") }.forEach { it.delete() }
+            }
+            cleanupStep("trash") { trashDir(filesDir).listFiles().orEmpty().forEach { it.deleteRecursively() } }
+            prunesDone++
         }
-        cleanupStep("trash") { trashDir(filesDir).listFiles().orEmpty().forEach { it.deleteRecursively() } }
     }
 
     private inline fun cleanupStep(what: String, step: () -> Unit) {
