@@ -128,11 +128,11 @@ class BudgieView(context: Context) : View(context) {
                 Mode.BOB -> nextFrameDelayMs(t, BOB_MS, BOB)
                 Mode.FLAP -> nextFrameDelayMs(t, FLAP_MS, FLAP)
             }
-            if (delay <= 0L) {
-                postInvalidateOnAnimation()
-            } else if (!framePending) {
+            // At most 30 fps in every mode: on a 120 Hz screen a moving bob or flap drew four
+            // times as often, for as long as transcription and cleanup take.
+            if (!framePending) {
                 framePending = true
-                postDelayed(frame, delay)
+                postDelayed(frame, maxOf(delay, SING_FRAME_MS))
             }
         }
     }
