@@ -72,6 +72,7 @@ internal class DictationOwner(private val context: Context) {
         private const val SEGMENTER_JOIN_MS = 2000L
         private const val MAX_EMPTY_READS = 100
         private const val EMPTY_READ_WAIT_MS = 10L
+        private const val MODEL_TASK_REFUSED = "Couldn't start the transcription"
         private const val WHISPER_CHECK_TOO_LATE = "Not translated: the recording ended before Budgie had checked for a Whisper model"
     }
 
@@ -1160,7 +1161,7 @@ internal class DictationOwner(private val context: Context) {
             Route.CLOUD_PREPARED -> transcribeApi(pcm, Audio.floatsToPcm(samples), sessionId)
             Route.WHISPER_TRANSLATION -> {
                 showFeedback("Translating with Whisper…", 1500)
-                submitModelTask { translateWithWhisper(pcm, samples, sessionId) }
+                if (!submitModelTask { translateWithWhisper(pcm, samples, sessionId) }) fail(pcm, MODEL_TASK_REFUSED, sessionId)
             }
             Route.LOCAL -> transcribeOnPhone(pcm, samples, sessionId)
             // Sent above, before the samples were prepared.
@@ -1180,7 +1181,7 @@ internal class DictationOwner(private val context: Context) {
         ensureModelLoaded()
         if (!models.loaded && state.isActive(sessionId)) showFeedback("Loading model…", 1500)
         // Queued behind the load: it runs as soon as the model is ready.
-        submitModelTask { transcribeLocal(pcm, samples, sessionId) }
+        if (!submitModelTask { transcribeLocal(pcm, samples, sessionId) }) fail(pcm, MODEL_TASK_REFUSED, sessionId)
     }
 
     /** Model thread. The result is reported once the decode has returned. */

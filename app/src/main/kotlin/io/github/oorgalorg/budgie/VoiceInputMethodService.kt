@@ -13,6 +13,7 @@ import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
@@ -41,6 +42,12 @@ class VoiceInputMethodService : InputMethodService() {
     private var startedDictation = false
     private var lastFeedback: String? = null
 
+    /** Ends a timed message; a newer message cancels it and posts its own. */
+    private val clearFeedback = Runnable {
+        lastFeedback = null
+        refreshUi()
+    }
+
     /** True when this input session started in a password editor. Never cleared mid-session. */
     private var startedInPassword = false
 
@@ -55,6 +62,11 @@ class VoiceInputMethodService : InputMethodService() {
             main.post {
                 lastFeedback = text
                 statusView?.text = text
+                main.removeCallbacks(clearFeedback)
+                // As above the floating button: Android's "Time to take action" may ask for longer.
+                val readingMs = getSystemService(AccessibilityManager::class.java)
+                    ?.getRecommendedTimeoutMillis(durationMs.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT) ?: durationMs.toInt()
+                main.postDelayed(clearFeedback, readingMs.toLong())
             }
         }
 
@@ -94,6 +106,7 @@ class VoiceInputMethodService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        main.removeCallbacks(clearFeedback)
         stopIfBusy()
         DictationRuntime.hideKeyboardVoiceHost()
         DictationRuntime.detachKeyboardVoiceTyping()
