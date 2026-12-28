@@ -432,24 +432,23 @@ class SetupWizardActivity : StatusScreen() {
             bottomMargin = dp(8)
         })
 
+        val turnOn = reportAsButton(settingsRow("Turn on Budgie", "", icon = R.drawable.ic_sym_accessibility_new) { openServiceSettings() })
+        val turnOnState = turnOn.subtitle()
+        // After the turn-on row: App info offers "Allow restricted settings" only once Android has refused.
         val restricted = reportAsButton(settingsRow(
-            "1. Allow restricted settings", "Open App info, tap ⋮ in the top right, choose \"Allow restricted settings\"",
+            "Did Android refuse?", "Open App info, tap ⋮ in the top right, choose \"Allow restricted settings\", then turn on Budgie again",
             icon = R.drawable.ic_sym_lock,
         ) { AccessibilityDisclosure.openAppInfo(this) })
         val restrictedNote = note(RESTRICTED_NOTE)
-        val turnOn = reportAsButton(settingsRow(turnOnTitle(false), "", icon = R.drawable.ic_sym_accessibility_new) { openServiceSettings() })
-        val turnOnHeading = turnOn.textColumn().getChildAt(0) as TextView
-        val turnOnState = turnOn.subtitle()
+        page.addView(turnOn)
         page.addView(restricted)
         page.addView(restrictedNote)
-        page.addView(turnOn)
         onRefresh {
             agree.isChecked = AccessibilityDisclosure.hasConsent(this)
             val shown = service.shown(service.state())
             val withRestricted = showsRestrictedSettings(Build.VERSION.SDK_INT, shown, Store.PLAY)
             restricted.isVisible = withRestricted
             restrictedNote.isVisible = withRestricted
-            turnOnHeading.text = turnOnTitle(withRestricted)
             turnOnState.text = assistantServiceSubtitle(shown)
             turnOnState.isVisible = true
         }
@@ -778,6 +777,6 @@ class SetupWizardActivity : StatusScreen() {
         private const val AUDIO_NOTE = "On this phone: your recording stays here. In the cloud: Budgie sends your recording " +
             "to the provider you pick. AI cleanup and translation send the text, not the recording, to the provider you pick."
 
-        private const val RESTRICTED_NOTE = "Only needed if you installed the APK yourself. If the ⋮ menu doesn't offer it, go on with step 2: some Android versions show it only after Android has refused once (\"App was denied access\")."
+        private const val RESTRICTED_NOTE = "Android may refuse the first time (\"Restricted setting\" or \"App was denied access\") if you installed the APK yourself. Only after that does the ⋮ menu offer \"Allow restricted settings\"."
     }
 }

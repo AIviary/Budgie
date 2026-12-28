@@ -348,8 +348,6 @@ internal fun keepRunningSummary(vendorLabel: String, makerHasOwnSettings: Boolea
 internal fun showsRestrictedSettings(sdkInt: Int, shown: ServiceShown, play: Boolean): Boolean =
     !play && sdkInt >= 33 && (shown == ServiceShown.OFF || shown == ServiceShown.NOT_RUNNING)
 
-internal fun turnOnTitle(restrictedShown: Boolean): String = (if (restrictedShown) "2. " else "") + "Turn on Budgie"
-
 /** The accessibility step's "Turn on Budgie" subtitle; "on but not running" gets its own advice. */
 internal fun assistantServiceSubtitle(shown: ServiceShown): String = when (shown) {
     ServiceShown.ON -> "On"

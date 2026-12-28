@@ -28,8 +28,8 @@ Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.m
 
 1. Download the APK from [GitHub Releases](https://github.com/AIviary/Budgie/releases).
 2. Open the APK and install it.
-3. If you installed from a file, open **Settings → Apps → Budgie → ⋮ → Allow restricted settings**.
-4. Open Budgie and follow the setup assistant.
+3. Open Budgie and follow the setup assistant.
+4. If Android refuses to turn Budgie on ("Restricted setting"), open **Settings → Apps → Budgie → ⋮ → Allow restricted settings**, then turn it on again. The menu item shows only after that refusal.
 
 Later versions install over earlier ones. **Updates** at the bottom of the settings opens the GitHub release page. Budgie checks GitHub at most once a day. It does not download or install the APK. **Include beta releases** is off by default.
 

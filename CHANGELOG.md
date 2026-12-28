@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Changed
+- Setup assistant: **Turn on Budgie** now comes first. **Allow restricted settings** follows as help for when Android refuses, since App info offers it only after that refusal.
+
 ## 2.4.0-beta.2 – 2026-12-28
 
 This is a beta of 2.4.0.

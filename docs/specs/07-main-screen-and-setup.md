@@ -311,8 +311,8 @@ Body text is `BodyLarge` in `colorOnSurface`, padding 32/8 dp, line spacing 1.15
    **Next** passes only when `saveCloud(TRANSCRIPTION)` returns `SAVED` (PR 2's messages explain the rest).
 6. **`ACCESSIBILITY`** "Insert text into apps". The disclosure text (`AccessibilityDisclosure.TEXT`, PR 6's), then:
    - **"I agree"** checkbox (24 dp start margin, 8 dp below), checked when consent is stored. Checking gives consent (`giveConsent`), unchecking revokes it (`revokeConsent`, **§6.7**). Both are affirmative actions on the page that shows the disclosure, which is what Google Play requires before the settings open.
-   - **Restricted settings** (**§6.2**): only on Android 13+ and while the service isn't running (`showsRestrictedSettings(sdk, shown)`: `OFF` or `NOT_RUNNING`): row "1. Allow restricted settings", "Open App info, tap ⋮ in the top right, choose \"Allow restricted settings\"" (opens app info), and the note "Only needed if you installed the APK yourself. If the ⋮ menu doesn't offer it, go on with step 2: some Android versions show it only after Android has refused once (\"App was denied access\")." Restricted settings don't exist before Android 13.
-   - **"2. Turn on Budgie"**, or "Turn on Budgie" without the restricted row. Subtitle `assistantServiceSubtitle(shown)` (**§6.5**: today only `instance != null` was checked): `ON` "On"; `STARTING` "Starting…"; `NOT_RUNNING` "On, but not running. Turn it off and on again in the accessibility settings."; `OFF` "Opens the accessibility settings: find \"Budgie\" under installed apps and turn it on". Tap: without consent, the toast "Please read and agree first"; with it, open the accessibility settings.
+   - **"Turn on Budgie"**, first (issue 75: App info offers "Allow restricted settings" only after Android has refused once, so it can't be step 1). Subtitle `assistantServiceSubtitle(shown)` (**§6.5**: today only `instance != null` was checked): `ON` "On"; `STARTING` "Starting…"; `NOT_RUNNING` "On, but not running. Turn it off and on again in the accessibility settings."; `OFF` "Opens the accessibility settings: find \"Budgie\" under installed apps and turn it on". Tap: without consent, the toast "Please read and agree first"; with it, open the accessibility settings.
+   - **Restricted settings** (**§6.2**), below it: only on Android 13+, in a `foss` build and while the service isn't running (`showsRestrictedSettings(sdk, shown, play)`: `OFF` or `NOT_RUNNING`): row "Did Android refuse?", "Open App info, tap ⋮ in the top right, choose \"Allow restricted settings\", then turn on Budgie again" (opens app info), and the note "Android may refuse the first time (\"Restricted setting\" or \"App was denied access\") if you installed the APK yourself. Only after that does the ⋮ menu offer \"Allow restricted settings\"." Restricted settings don't exist before Android 13.
 
    Next always passes (the main screen's status says what is left).
 7. **`DONE`** "All set", or "Almost done" when something is still to do (`doneTitle(toDo)`); Next "Finish". (deep review) Every refresh sets the title in place (`retitle`, on the collapsing title bar `setScreen` built), so a change of the to-do list no longer rebuilds the whole page, which lost TalkBack's focus. The app icon as on `WELCOME`. Text (`donePageText(mode, cleanupReady, toDo)`, **§6.3**), paragraphs separated by a blank line:
@@ -540,7 +540,6 @@ fun donePageText(mode: String, cleanupReady: Boolean, toDo: List<String>): Strin
 fun cleanupSummary(mode: String, providerLabel: String?, configured: Boolean): String
 fun keepRunningSummary(vendorLabel: String, makerHasOwnSettings: Boolean): String
 fun showsRestrictedSettings(sdkInt: Int, shown: ServiceShown): Boolean
-fun turnOnTitle(restrictedShown: Boolean): String
 fun assistantServiceSubtitle(shown: ServiceShown): String
 
 // kept from today, verbatim
@@ -605,7 +604,7 @@ fun micResult(answer: MicAnswer, memory: MicMemory, fromTap: Boolean): MicOutcom
   - `proposedCleanupProvider` and `writesProposal`: pref set (the stored provider, also when cloud and different; an unknown stored value gives null and no write); unset in cloud mode (the transcription provider, written on Done unless it is the default); unset in local mode (OpenAI, no write); unset in cloud mode with no transcription provider (OpenAI); mode Never (no write).
   - `cleanupNext`: every mode × `SAVED`, `INCOMPLETE`, `REFUSED`, and Never with null; an unknown mode acts as Hold.
   - `donePageText` and `doneTitle`: each mode's paragraph is `Prefs.cleanupHint(mode)`; the "isn't set up yet" sentence only for Hold and Always without a configured target; the to-do list with one and two items, and the closing sentence with none; "All set" vs "Almost done".
-  - `cleanupSummary`, `keepRunningSummary`, `turnOnTitle`, `assistantServiceSubtitle`: every case against literal text.
+  - `cleanupSummary`, `keepRunningSummary`, `assistantServiceSubtitle`: every case against literal text.
   - `showsRestrictedSettings`: false on 30–32 in every state (§6.2); on 33+ true for `OFF` and `NOT_RUNNING`, false for `ON` and `STARTING`.
   - `recommendedModelName` and `downloadSizeRangeMb`: today's case (both recommended names are in the catalog; English differs from German).
 - **`MainStatusTest`:**
