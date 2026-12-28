@@ -9,6 +9,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ### Fixed
 - Cleanup through OpenAI or OpenRouter now waits longer for any model that is not known to be fast, so a reasoning model outside the old list no longer times out.
+- A cancelled touch while the hot bar is open now closes the hot bar and starts nothing. Before, the hot bar could stay on the screen with no way to close it.
 - With only keyboard voice typing, Budgie keeps the dictation owner and the loaded model after the voice screen closes. The keep lasts for the idle-release time. The next dictation reuses the loaded model. **Load the model at the first dictation** still skips a load at start. **Free model memory when idle** still frees the model after that idle time. A value of Never keeps the loaded model until screen-off, memory pressure, or the end of the process.
 
 ## 2.4.0-beta.2 – 2026-12-28
