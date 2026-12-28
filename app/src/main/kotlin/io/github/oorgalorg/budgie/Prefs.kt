@@ -388,6 +388,11 @@ object Prefs {
      */
     fun startUp(prefs: SharedPreferences, cores: Int) {
         prefs.seedInstallThreads(cores)
+        upgrade(prefs)
+    }
+
+    /** Brings values stored by older versions up to date; also after a restore. Running it again changes nothing. */
+    fun upgrade(prefs: SharedPreferences) {
         CleanupPrompts.migratePrefs(prefs)
         // An address saved with a user name and password keeps only the address: those were never
         // sent, and this takes them out of the prefs and the next backup too.

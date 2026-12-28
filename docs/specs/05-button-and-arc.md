@@ -202,7 +202,7 @@ Only the first pointer counts (`actionMasked`). Other pointer events return fals
 ### The ✕ (discard)
 
 - A 48 dp window (`DISCARD_TOUCH_DP`, the minimum touch target). In it, a 36 dp circle in the bubble colors (inset 6 dp) with "✕", 16 sp, in `onBubble`.
-- It sits beside the button on the inner side (`discardSpot`): x is `button.x − 48 dp` on the right edge, `button.x + 56 dp` on the left. It is centred vertically on the button. The circle is inset, so the two windows can touch.
+- It sits beside the button on the inner side (`besideSpot`): x is `button.x − 48 dp` on the right edge, `button.x + 56 dp` on the left. It is centred vertically on the button. The circle is inset, so the two windows can touch.
 - It is visible, attached and touchable only in Retry while the button is shown. Otherwise it is hidden, untouchable and detached.
 - A tap discards. Its TalkBack name is "Discard the recording", or "Discard the text" when the kept payload is text.
 
@@ -582,7 +582,7 @@ Pure code, no Android types. Names are a proposal; the implementation agent may 
   - `dragSpot(start: Spot, dx: Float, dy: Float, safe: Box, windowPx: Int): Spot`;
   - `droppedPosition(spot: Spot, safe: Box, windowPx: Int): Prefs.ButtonPosition`;
   - `centredOn(centreX: Int, centreY: Int, width: Int, height: Int): Spot`;
-  - `discardSpot(button: Spot, buttonWindowPx: Int, discardWindowPx: Int, rightEdge: Boolean): Spot`;
+  - `besideSpot(button: Spot, buttonWindowPx: Int, width: Int, height: Int, rightEdge: Boolean): Spot`;
   - `feedbackSpot(buttonCentreY: Int, ringPx: Int, gapPx: Int, marginPx: Int, safe: Box, rightEdge: Boolean, width: Int, height: Int): Spot`.
 
   Each follows the formulas in "Behaviour".
@@ -679,7 +679,7 @@ Pure code, no Android types. Names are a proposal; the implementation agent may 
   - `droppedPosition` on each side of the centre, and its fraction clamped;
   - a drop followed by `buttonSpot` gives the same y for an unclamped spot;
   - `feedbackSpot` above the ring, and below it near the top, on both edges;
-  - `discardSpot` on both edges;
+  - `besideSpot` on both edges;
   - `centredOn`;
   - `isLandscape`.
 - **`TranslationTest`** (rewritten):
