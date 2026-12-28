@@ -10,7 +10,6 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ### Fixed
 - When a recording can't be handed to the local model, the button turns orange for a retry. It no longer stays busy until you hold it.
 - On the voice typing screen, a short message such as "Loading model…" or the 30-second warning goes away again and the status shows.
-- When Budgie is turned off just as it inserts your text, the text is copied to the clipboard, as the message says.
 
 ## 2.3.0 – 2026-12-27
 

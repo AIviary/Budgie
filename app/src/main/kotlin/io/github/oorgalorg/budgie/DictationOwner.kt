@@ -72,7 +72,7 @@ internal class DictationOwner(private val context: Context) {
         private const val SEGMENTER_JOIN_MS = 2000L
         private const val MAX_EMPTY_READS = 100
         private const val EMPTY_READ_WAIT_MS = 10L
-        private const val MODEL_TASK_REFUSED = "Couldn't start the transcription"
+        private const val MODEL_TASK_REFUSED = "Couldn't start"
         private const val WHISPER_CHECK_TOO_LATE = "Not translated: the recording ended before Budgie had checked for a Whisper model"
     }
 

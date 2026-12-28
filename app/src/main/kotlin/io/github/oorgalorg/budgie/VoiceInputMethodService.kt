@@ -41,6 +41,11 @@ class VoiceInputMethodService : InputMethodService() {
     private var sessionClosed = false
     private var startedDictation = false
     private var lastFeedback: String? = null
+        set(value) {
+            // An earlier timed message must not clear this one early.
+            main.removeCallbacks(clearFeedback)
+            field = value
+        }
 
     /** Ends a timed message; a newer message cancels it and posts its own. */
     private val clearFeedback = Runnable {
@@ -62,7 +67,6 @@ class VoiceInputMethodService : InputMethodService() {
             main.post {
                 lastFeedback = text
                 statusView?.text = text
-                main.removeCallbacks(clearFeedback)
                 // As above the floating button: Android's "Time to take action" may ask for longer.
                 val readingMs = getSystemService(AccessibilityManager::class.java)
                     ?.getRecommendedTimeoutMillis(durationMs.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT) ?: durationMs.toInt()
