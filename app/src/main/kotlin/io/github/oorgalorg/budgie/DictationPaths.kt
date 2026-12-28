@@ -24,8 +24,6 @@ internal fun keyboardVoiceTypingOn(
     bound: Boolean,
 ): Boolean = registered && bound
 
-
-
 /** A finished download loads the selected model when the shared owner is alive. */
 internal fun downloadShouldLoadModel(ownerAlive: Boolean, selectedArchive: Boolean): Boolean =
     ownerAlive && selectedArchive

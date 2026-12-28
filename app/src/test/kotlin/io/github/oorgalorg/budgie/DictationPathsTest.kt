@@ -28,8 +28,8 @@ class DictationPathsTest {
         assertFalse(keyboardVoiceTypingOn(registered = false, bound = false))
         assertTrue(keyboardVoiceTypingOn(registered = true, bound = true))
         assertFalse(keyboardVoiceTypingOn(registered = true, bound = false))
-        assertTrue(folderSyncShouldRun(true, floatingButtonOn = false, keyboardVoiceTypingOn = keyboardVoiceTypingOn(bound = true)))
-        assertFalse(folderSyncShouldRun(true, floatingButtonOn = false, keyboardVoiceTypingOn = keyboardVoiceTypingOn(bound = false)))
+        assertTrue(keyboardVoiceTypingOn(bound = true))
+        assertFalse(keyboardVoiceTypingOn(bound = false))
     }
 
     @Test fun `a finished download loads the model only while the owner is alive`() {
