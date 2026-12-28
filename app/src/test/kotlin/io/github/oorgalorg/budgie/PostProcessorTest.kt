@@ -558,6 +558,33 @@ internal class PostProcessorTest {
         assertEquals(listOf("MINIMAL", "HIGH"), PostProcessor.geminiThinkingLevels("models/gemma-4-31b-it"))
     }
 
+    @Test fun `the output limit grows with a long dictation`() {
+        assertEquals(4096, PostProcessor.outputTokens("x".repeat(8000), 4096))
+        assertEquals(15_000, PostProcessor.outputTokens("x".repeat(30_000), 4096))
+        val long = "x".repeat(30_000)
+        assertEquals(15_000, JSONObject(PostProcessor.anthropicRequestBody(long, "p", "claude-haiku-5-5")).getInt("max_tokens"))
+        assertEquals(
+            15_000,
+            JSONObject(PostProcessor.geminiRequestBody(long, "p", "gemini-3.1-flash-lite"))
+                .getJSONObject("generationConfig").getInt("maxOutputTokens"),
+        )
+    }
+
+    @Test fun `a Gemini model whose thinking can't be set gets the time and room for it`() {
+        fun tokens(model: String) = JSONObject(PostProcessor.geminiRequestBody("x", "p", model))
+            .getJSONObject("generationConfig").getInt("maxOutputTokens")
+        fun ms(model: String) = PostProcessor.callTimeoutMs(CloudTarget(CloudProvider.GEMINI, "k", model), "")
+        val extraTokens = PostProcessor.GEMINI_MAX_OUTPUT_TOKENS + PostProcessor.GEMINI_THINKING_EXTRA_TOKENS
+        assertEquals(extraTokens, tokens("gemini-2.5-pro"))
+        assertEquals(8_000L + PostProcessor.GEMINI_THINKING_EXTRA_MS, ms("gemini-2.5-pro"))
+        assertEquals(extraTokens, tokens("gemini-4-flash"))
+        // Thinking off (2.5 Flash) and models that never think keep the short limits.
+        for (model in listOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash", "gemma-3-27b-it")) {
+            assertEquals(model, PostProcessor.GEMINI_MAX_OUTPUT_TOKENS, tokens(model))
+            assertEquals(model, 8_000L, ms(model))
+        }
+    }
+
     @Test fun `models that reason first get a longer cleanup deadline`() {
         fun ms(provider: CloudProvider, model: String) = PostProcessor.callTimeoutMs(CloudTarget(provider, "k", model), "")
         val plain = 8_000L
