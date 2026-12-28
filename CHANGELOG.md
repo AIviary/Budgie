@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Changed
+- After you add, edit or delete a style or a saved prompt, the Cleanup screen rebuilds only those lists. The rest of the page stays.
+
 ### Fixed
 - A cancelled touch while the hot bar is open now closes the hot bar and starts nothing. Before, the hot bar could stay on the screen with no way to close it.
 
