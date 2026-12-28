@@ -59,6 +59,14 @@ class VoiceInputMethodService : InputMethodService() {
             }
         }
 
+        override fun clearFeedback(text: String) {
+            main.post {
+                if (lastFeedback != text) return@post
+                lastFeedback = null
+                refreshUi()
+            }
+        }
+
         // The owner already posts the latest level to the main thread, at most one update at a time.
         override fun setLevel(level: Float) {
             budgieView?.takeIf { it.isVisible }?.setLevel(level)

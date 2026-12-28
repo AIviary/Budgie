@@ -41,6 +41,13 @@ object MicLevel {
     /** 1.5 s of 16 kHz PCM16: a [zeroRun] this long is reported. */
     const val SILENCED_BYTES = 48_000
 
+    /** True when the [zeroRun] just reached [SILENCED_BYTES], false when sound ended such a run, else null. */
+    fun silencedChange(before: Int, after: Int): Boolean? = when {
+        before < SILENCED_BYTES && after >= SILENCED_BYTES -> true
+        before >= SILENCED_BYTES && after < SILENCED_BYTES -> false
+        else -> null
+    }
+
     private const val GAIN = 8.5
     private const val QUIET_DB = -50.0
     private const val LOUD_DB = -25.0

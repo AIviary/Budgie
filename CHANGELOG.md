@@ -22,7 +22,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - A very long recording now stops and is transcribed before Budgie runs out of memory, with the usual warning 30 s before. Before, it could fail at that point and lose everything said. This stop applies with the limit **Off** and before a set limit. It comes after about 17 minutes on most phones, and earlier on a phone with little memory.
 - Settings restored from a backup of an older Budgie version are brought up to date right after the restore, not at the next start of the app.
 - A list of saved cleanup prompts that Budgie could not read in full no longer brings back an older copy of the list in place of newer prompts.
-- When a call or another app takes the microphone during a recording, or the microphone switch is off, Budgie now says so after about 1.5 s of silence ("No sound: the microphone is off, or a call or another app is using it"). Only the message is new: the recording goes on, and the silence is still trimmed or uploaded as before.
+- When a call or another app takes the microphone during a recording, or the microphone switch is off, Budgie now says so after about 1.5 s of silence ("No sound: the microphone is off, or a call or another app is using it"). The message stays until sound returns or the recording ends. Only the message is new: the recording goes on, and the silence is still trimmed or uploaded as before.
 
 ## 2.3.0 – 2026-12-27
 
