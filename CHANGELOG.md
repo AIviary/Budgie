@@ -9,6 +9,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - **The setup assistant asks whether you want AI cleanup**, with a before and after example. A yes walks you through the service and its key, when to clean up, the style (with the same live example as in the settings) and the tone. **Not now** and **Set up later** go straight on, and set cleanup to Never.
 - **Try it**: the last page of the setup assistant has a field for a first dictation, once Budgie is ready.
 - **Get a key** in the setup assistant opens the page of the service's website where you make an API key.
+- **Help and about** has a **Report a problem** row. It opens a new GitHub issue for wrong or harmful AI cleanup output.
+- The Google Play build gets its updates from Play. It asks at most once a day to download a new version, then offers a restart. Its **Updates** row opens the Play Store, it has no GitHub update check and no **Include beta releases** switch, and setup skips **Allow restricted settings**. The GitHub and F-Droid build does not change.
 
 ### Changed
 - The setup assistant uses the names, icons and rows of the settings, in plainer words. Its last page has the status card and the next steps of the main screen, and opens the real settings pages. It recommends speech to text on the phone, the floating button, and cleanup set to Always.

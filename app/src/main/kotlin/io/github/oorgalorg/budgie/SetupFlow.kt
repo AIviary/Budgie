@@ -341,9 +341,12 @@ internal fun donePageText(mode: String, cleanupReady: Boolean, paths: InputPaths
 internal fun keepRunningSummary(vendorLabel: String, makerHasOwnSettings: Boolean): String =
     if (makerHasOwnSettings) "Recommended for $vendorLabel" else "Battery settings for this phone"
 
-/** The restricted-settings row: Android 13+ only, and only while the service isn't running. */
-internal fun showsRestrictedSettings(sdkInt: Int, shown: ServiceShown): Boolean =
-    sdkInt >= 33 && (shown == ServiceShown.OFF || shown == ServiceShown.NOT_RUNNING)
+/**
+ * The restricted-settings row: Android 13+ only, only while the service isn't running, and never
+ * in a Play build, since Android doesn't restrict apps installed from Play.
+ */
+internal fun showsRestrictedSettings(sdkInt: Int, shown: ServiceShown, play: Boolean): Boolean =
+    !play && sdkInt >= 33 && (shown == ServiceShown.OFF || shown == ServiceShown.NOT_RUNNING)
 
 internal fun turnOnTitle(restrictedShown: Boolean): String = (if (restrictedShown) "2. " else "") + "Turn on Budgie"
 
