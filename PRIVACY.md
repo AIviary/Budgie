@@ -1,6 +1,6 @@
 # Privacy Policy for Budgie
 
-Last updated: December 27, 2026.
+Last updated: December 28, 2026.
 
 This privacy policy applies to the Budgie Android app, app ID `io.github.oorgalorg.budgie`. It applies to every copy of the app: Google Play, GitHub releases and F-Droid.
 
@@ -60,6 +60,8 @@ Budgie does not send the name of the app that you dictate into. Saved prompts th
 ### API keys
 
 You enter an API key for each cloud service that you use. Budgie sends each key only to the service that issued it. Budgie never sends a key to the developer.
+
+In the setup assistant, a tap on **Get a key** opens the website of the service in your browser. Budgie sends nothing for this.
 
 When you open the model list, Budgie asks the provider for its models. For OpenAI and a custom server, this request includes your API key. It includes no audio and no text.
 
