@@ -22,6 +22,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - A very long recording now stops and is transcribed before Budgie runs out of memory, with the usual warning 30 s before. Before, it could fail at that point and lose everything said. This stop applies with the limit **Off** and before a set limit. It comes after about 17 minutes on most phones, and earlier on a phone with little memory.
 - Settings restored from a backup of an older Budgie version are brought up to date right after the restore, not at the next start of the app.
 - A list of saved cleanup prompts that Budgie could not read in full no longer brings back an older copy of the list in place of newer prompts.
+- **Keep in sync:** a new phone that joins a shared folder now takes the file's cleanup style, tone and selected prompt. Before, its own defaults went into the file and reset the other phones.
 
 ## 2.3.0 – 2026-12-27
 
