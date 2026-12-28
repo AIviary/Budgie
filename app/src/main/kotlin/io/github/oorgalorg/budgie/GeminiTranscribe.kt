@@ -64,9 +64,9 @@ object GeminiTranscribe {
         if (code in 200..299) parseInteraction(body)
         else TranscriberClient.Result(null, apiErrorMessage(code, body), code)
 
-    fun parseInteraction(json: String): TranscriberClient.Result = try {
-        val obj = JSONObject(json)
-        when {
+    fun parseInteraction(json: String): TranscriberClient.Result {
+        val obj = jsonObjectOrNull(json) ?: return TranscriberClient.Result(null, UNEXPECTED_RESPONSE)
+        return when {
             obj.has("error") -> TranscriberClient.Result(
                 null, obj.optJSONObject("error")?.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: "API error",
             )
@@ -80,12 +80,10 @@ object GeminiTranscribe {
                 else TranscriberClient.Result(text, null)
             }
         }
-    } catch (_: Exception) {
-        TranscriberClient.Result(null, UNEXPECTED_RESPONSE)
     }
 
-    fun parseUploadedFile(json: String): UploadedFile? = try {
-        val obj = JSONObject(json)
+    fun parseUploadedFile(json: String): UploadedFile? {
+        val obj = jsonObjectOrNull(json) ?: return null
         val file = obj.optJSONObject("file") ?: obj
         val name = file.stringOrNull("name")?.takeIf { it.isNotBlank() } ?: return null
         val uri = file.stringOrNull("uri")?.takeIf { it.isNotBlank() } ?: return null
@@ -95,9 +93,7 @@ object GeminiTranscribe {
             null -> ""
             else -> ""
         }
-        UploadedFile(name, uri, state)
-    } catch (_: Exception) {
-        null
+        return UploadedFile(name, uri, state)
     }
 
     fun inlineBody(pcm: ByteArray, model: String, language: String): RequestBody =

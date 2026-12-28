@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Budgie</string>
-    <string name="accessibility_description">Dictation: records audio, transcribes, and inserts text into focused fields.</string>
+    <string name="accessibility_description">Puts your dictation into the text field you type in, and shows the dictation button only when you need it.</string>
     <string name="voice_screen_close">Close</string>
     <string name="voice_screen_record">Record</string>
     <string name="voice_screen_stop">Stop</string>

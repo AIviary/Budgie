@@ -128,6 +128,7 @@ class CleanupPromptsActivity : SettingsScreen() {
             addView(geminiThinkingRow())
             addView(navRow("AI services", ApiKeysActivity::class.java, R.drawable.ic_sym_key) { servicesSummary(prefs()) })
             addView(note("Translation uses the same service and model."))
+            addView(note("The text of a cleaned-up or translated dictation goes to this service. The recording does not."))
             addView(navRow(
                 "Backup and sync", "Move your styles, prompts and words to another phone",
                 PromptVocabularyActivity::class.java, R.drawable.ic_sym_link,
