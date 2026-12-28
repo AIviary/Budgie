@@ -93,7 +93,11 @@ These requests send no user data. They need no entry in the form:
 A lawyer, or JagerSprinkles, must decide these items before the form goes in.
 
 1. **Bring your own key.** The user enters a key and selects the provider. Budgie sends data directly to that provider, under the user's own contract. Is this "collection" by Budgie? This draft says yes, as the safe answer. The other reading uses the Play answer for a user's own cloud storage: not collected.
-2. **Sharing.** This draft says "not shared", because the user selects the provider and starts each dictation. Play allows this for a transfer that the user starts and expects. Check that the accessibility disclosure and the setup page make the provider clear enough.
+2. **Sharing.** This draft says "not shared", because the user selects the provider and starts each dictation. Play allows this for a transfer that the user starts and expects. After PR #155, the accessibility disclosure no longer says where data goes. Only these places say it:
+   - The setup page "Offline or online": the recording goes to the provider, and cleanup and translation send the text.
+   - The **Use cloud transcription** row under **Speech to text**: the recording goes to the service. It says nothing about the text that cleanup sends.
+
+   A user who taps "Skip setup" never sees the setup page. Check if a line about cleanup is necessary on the **Cleanup** screen.
 3. **Gemini free tier.** On the free tier, Google can use the data to improve its products, and people can review it. Does this change the sharing answer? PRIVACY.md warns about it. Budgie cannot know if a key is a free-tier key.
 4. **Android backup.** The backup holds app names (App by app, hot bar memory), the vocabulary and the prompts. Android sends it to the user's Google account. Budgie cannot read the backup copy. This draft does not declare it. The safe choice: declare "Installed apps" and "Other user-generated content" as collected for backup, optional, App functionality.
 5. **API keys.** The key goes only to its own provider, to authenticate the user there. This draft does not declare it. The safe choice: "Personal info: Other info", collected, optional, App functionality.
@@ -104,6 +108,8 @@ A lawyer, or JagerSprinkles, must decide these items before the form goes in.
 
 Only the Play Console owner can do these steps. Path: **App content** > **Data safety**.
 
+Before the first Play upload, make sure the `play` build has no GitHub update check (issue #149). PRIVACY.md says that only the GitHub and F-Droid builds do the check.
+
 1. Overview: read the page, then select **Next**.
 2. Data collection and security: enter the answers from [Data collection and security](#data-collection-and-security).
 3. Data types: select **Voice or sound recordings** and **Other user-generated content**. Add more types if a decision in [Open questions](#open-questions) says so.
@@ -111,6 +117,8 @@ Only the Play Console owner can do these steps. Path: **App content** > **Data s
 5. Preview: compare the summary with PRIVACY.md, then select **Submit**.
 
 Also enter the privacy policy URL under **App content** > **Privacy policy**: `https://aiviary.github.io/Budgie/PRIVACY.html`. The workflow `.github/workflows/pages.yml` publishes PRIVACY.md there after each change on `main`. Open the URL before you enter it.
+
+The accessibility declaration and the `dataSync` foreground service declaration are separate App content forms. Issue #152 covers them.
 
 ## Keep this file current
 

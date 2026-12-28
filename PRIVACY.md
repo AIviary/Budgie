@@ -27,7 +27,7 @@ Before transcription, Budgie removes silence on the phone (Silero VAD, included 
 
 ### Local mode
 
-In local mode, a speech model on the phone changes the audio to text. The audio and the text do not leave the phone. When the local model is missing or loads, Budgie shows a message. It does not send the audio to a cloud provider.
+In local mode, a speech model on the phone changes the audio to text. The audio and the text do not leave the phone. When the local model is missing, is not ready yet, or does not load, Budgie shows a message. It does not send the audio to a cloud provider.
 
 Without a cleanup provider, translation into English also runs on the phone, with a Whisper model.
 
@@ -174,7 +174,7 @@ The developer stores no data about you. The developer has nothing to delete. All
 | Data | Where it stays | How long, and how to delete it |
 | --- | --- | --- |
 | Recording | Phone memory | Until the dictation ends. Nothing is written to storage. |
-| Recording kept for a retry | Phone memory | Until you retry, discard it (✕ or a long press), or Budgie stops. |
+| Recording kept for a retry | Phone memory | Until you retry, discard it (✕ or a long press), or Budgie stops. Android low memory also discards a recording larger than about 5 MB. |
 | Transcript and cleanup result | Phone memory | Until the text is inserted. After a failed translation, until you retry or discard. |
 | Clipboard copy | Android clipboard | Until a different copy replaces it, or Android clears the clipboard. |
 | Settings, vocabulary, styles, prompts | App storage | Until you change or delete them, or uninstall Budgie. |
