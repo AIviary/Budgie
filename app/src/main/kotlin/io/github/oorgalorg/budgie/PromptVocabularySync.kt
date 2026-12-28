@@ -17,8 +17,9 @@ import io.github.oorgalorg.budgie.PromptVocabularyFile.SyncStep
  * when keyboard voice typing is on, and stops only when both are off. Until the voice input
  * method is registered, that is the same as the accessibility service only. Without the switch
  * there is no thread and no watch. With it, the storage provider reports changes in the folder and
- * the prefs report changes here; nothing polls. Every check does the same thing: compare both
- * sides ([PromptVocabularyFile.syncStep]) and take one step.
+ * the prefs report changes here; nothing polls, and a check at each recording start catches a
+ * report the provider missed. Every check does the same thing: compare both sides
+ * ([PromptVocabularyFile.syncStep]) and take one step.
  */
 @MainThread
 internal class PromptVocabularySync(private val context: Context) {
