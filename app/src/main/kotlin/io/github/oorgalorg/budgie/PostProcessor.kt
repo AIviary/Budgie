@@ -571,6 +571,7 @@ internal object PostProcessor {
     /**
      * Sends [request] (null: it couldn't be built, which gives [buildError]) and reads a 2xx reply
      * with [parse]. A reply [rejected] accepts runs [repeat] in the callback's place.
+     * [rejected] must be false for the repeat's own request, or it would repeat again.
      */
     private fun send(
         client: OkHttpClient, request: Request?, buildError: String, handle: Http.CallHandle?,
