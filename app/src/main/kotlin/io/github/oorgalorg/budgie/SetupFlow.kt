@@ -360,3 +360,7 @@ internal fun downloadSizeRangeMb(): String {
     val sizes = MODEL_CATALOG.filter { !it.legacy }.map { it.sizeMb }
     return "${sizes.min()}–${sizes.max()}"
 }
+
+/** Whether a cloud page's save changes a pref: only then is the page rebuilt, which takes the focus and the keyboard. */
+internal fun cloudSaveWrites(typedKey: String, removeKey: Boolean, typedAddress: String?, storedAddress: String): Boolean =
+    typedKey.isNotEmpty() || removeKey || (typedAddress != null && typedAddress != storedAddress)

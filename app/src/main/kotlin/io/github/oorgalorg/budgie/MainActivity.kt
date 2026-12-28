@@ -285,11 +285,15 @@ class MainActivity : StatusScreen() {
         val appPrefs = Prefs.of(applicationContext)
         UpdateCheck.fetch { releases ->
             val now = System.currentTimeMillis()
-            if (releases != null) UpdateCheck.storeSuccess(appPrefs, releases, now)
-            else UpdateCheck.storeFailure(appPrefs, now)
-            Handler(Looper.getMainLooper()).post {
-                UpdateCheck.running = false
-                if (!isDestroyed) refresh()
+            try {
+                if (releases != null) UpdateCheck.storeSuccess(appPrefs, releases, now)
+                else UpdateCheck.storeFailure(appPrefs, now)
+            } finally {
+                // Also when storing throws: the flag would otherwise block every check until the process ends.
+                Handler(Looper.getMainLooper()).post {
+                    UpdateCheck.running = false
+                    if (!isDestroyed) refresh()
+                }
             }
         }
     }

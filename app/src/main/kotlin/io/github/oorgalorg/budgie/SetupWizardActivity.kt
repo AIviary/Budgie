@@ -639,7 +639,7 @@ class SetupWizardActivity :
                 removeKey = answer
             }
         }
-        val wrote = typedKey.isNotEmpty() || removeKey || (typedAddress != null && typedAddress != storedAddress())
+        val wrote = cloudSaveWrites(typedKey, removeKey, typedAddress, storedAddress())
         prefs().edit {
             if (typedKey.isNotEmpty()) putString(provider.keyPref, typedKey)
             if (typedAddress != null) {
