@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- A cancelled touch while the hot bar is open now closes the hot bar and starts nothing. Before, the hot bar could stay on the screen with no way to close it.
+
 ## 2.4.0-beta.2 – 2026-12-28
 
 This is a beta of 2.4.0.
