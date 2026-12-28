@@ -181,7 +181,7 @@ The main screen shows the status, then one row per topic with what is in use now
 | AI services | Provider keys and custom server address (https only) |
 | Battery and speed | *Save battery*, *Balanced* (default) or *Always ready*, and each setting they are made of. For speech to text on this phone. |
 | Backup and sync | Your words, prompts and style in one file |
-| Help and about | Run setup again, updates, beta releases, the privacy policy, the installed version. Builds from GitHub Actions also show the commit. |
+| Help and about | Run setup again, updates, beta releases (not in the Play build), the privacy policy, a report of a problem with AI output, the installed version. Builds from GitHub Actions also show the commit. |
 
 What the presets set, and the defaults: [docs/settings.md](docs/settings.md).
 

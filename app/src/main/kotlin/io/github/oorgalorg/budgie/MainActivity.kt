@@ -31,6 +31,10 @@ class MainActivity : StatusScreen() {
 
     private var updateCheckRunning = false
 
+    init {
+        Store.attachInAppUpdates(this)
+    }
+
     override fun buildScreen(savedInstanceState: Bundle?) {
         // Read before the page is built, so the card opens with its real text, not a placeholder.
         reading = readSetup()
@@ -78,7 +82,7 @@ class MainActivity : StatusScreen() {
         ensureModelSelected()
         // The base class attaches the rows and the service, then refreshes.
         super.onResume()
-        checkForUpdates()
+        if (!Store.PLAY) checkForUpdates()
     }
 
     /** Reads the state once, then every row shows it. */
@@ -287,7 +291,7 @@ class MainActivity : StatusScreen() {
         val appPrefs = Prefs.of(applicationContext)
         UpdateCheck.fetch { releases ->
             val now = System.currentTimeMillis()
-            if (releases != null) UpdateCheck.storeSuccess(appPrefs, releases, now)
+            if (releases != null) UpdateCheck.storeSuccess(appPrefs, releases, installed, now)
             else UpdateCheck.storeFailure(appPrefs, now)
             Handler(Looper.getMainLooper()).post {
                 updateCheckRunning = false
