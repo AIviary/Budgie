@@ -18,7 +18,7 @@ Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.m
 
 <table>
 <tr>
-<td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="240" alt="A note with the keyboard open and the round Budgie button in red"><br>Tap the button and speak</td>
+<td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="240" alt="A note with the keyboard open and the round Budgie button at the edge of the screen"><br>Tap the button in any text field and speak</td>
 <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="240" alt="The hot bar open beside the button, with the list of cleanup styles"><br>Hold for the hot bar: style, tone, language</td>
 <td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="240" alt="The main screen with the status card Ready and a row for each topic"><br>See what is in use</td>
 </tr>
