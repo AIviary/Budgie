@@ -12,7 +12,22 @@ Needs Android 11 or later, on a 64-bit ARM phone (`arm64-v8a`).
 
 Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.md).
 
-[Install](#install) · [Test builds](#test-builds) · [Setup](#setup) · [Dictate](#dictate) · [Transcription](#transcription) · [Privacy](#privacy) · [Using](docs/using.md) · [Cleanup](docs/cleanup.md) · [Settings](docs/settings.md) · [Build](BUILDING.md)
+[Screenshots](#screenshots) · [Install](#install) · [Test builds](#test-builds) · [Setup](#setup) · [Dictate](#dictate) · [Transcription](#transcription) · [Privacy](#privacy) · [Using](docs/using.md) · [Cleanup](docs/cleanup.md) · [Settings](docs/settings.md) · [Build](BUILDING.md)
+
+## Screenshots
+
+<table>
+<tr>
+<td align="center"><img src="docs/images/screenshots/recording.png" width="240" alt="A note with the keyboard open and the round Budgie button in red"><br>Tap the button and speak</td>
+<td align="center"><img src="docs/images/screenshots/hot-bar.png" width="240" alt="The hot bar open beside the button, with the list of cleanup styles"><br>Hold for the hot bar: style, tone, language</td>
+<td align="center"><img src="docs/images/screenshots/main.png" width="240" alt="The main screen with the status card Ready and a row for each topic"><br>See what is in use</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/images/screenshots/speech-to-text.png" width="240" alt="The Speech to text screen with the list of models on the phone"><br>Pick a model that runs on your phone</td>
+<td align="center"><img src="docs/images/screenshots/cleanup.png" width="240" alt="The Cleanup screen with the styles from Quick fix to Compact"><br>Choose how much cleanup changes</td>
+<td align="center"><img src="docs/images/screenshots/style.png" width="240" alt="The Polished style with its settings and an example before and after"><br>Adjust a style and see its example</td>
+</tr>
+</table>
 
 ## Features
 
