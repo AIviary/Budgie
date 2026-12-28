@@ -94,13 +94,13 @@ internal class DictationOwner(private val context: Context) {
         prefs().registerOnSharedPreferenceChangeListener(prefsListener)
         updateFolderSync()
         val prefs = prefs()
-        val lastLoadDied = loadMarker().exists()
-        if (lastLoadDied) Log.w(TAG, "The last model load ended the process: not loading ahead")
-        if (loadsAtStart(prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD], lastLoadDied)) loadSelectedModelNow()
+        val diedLoading = runCatching { loadMarker().readText() }.getOrNull()
+        if (diedLoading != null) Log.w(TAG, "The last model load ended the process")
+        if (loadsAtStart(prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD], diedLoading, prefs[Prefs.MODEL_NAME])) loadSelectedModelNow()
     }
 
     /**
-     * There while a model loads. A damaged model file, or one too big for the phone, ends the
+     * There while a model loads, holding its name. A damaged model file, or one too big for the phone, ends the
      * process inside the native load, where nothing can be caught; the file is then still there
      * at the next start.
      */
@@ -385,7 +385,7 @@ internal class DictationOwner(private val context: Context) {
         var model: LocalTranscriber? = null
         val marker = loadMarker()
         try {
-            runCatching { marker.createNewFile() }
+            runCatching { marker.writeText(key.model) }
             model = LocalTranscriber.create(
                 File(LocalTranscriber.modelsDir(context), key.model), threadsForLoad(key.threads, key.cluster), key.language,
             )

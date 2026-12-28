@@ -16,10 +16,12 @@ class ModelSettingsTest {
     private val modelKeys = listOf("use_local", "model_name", "num_threads", "cpu_cluster", "language", "lazy_model_load")
 
     @Test fun `the model loads at start only offline, without lazy load, and not after a load that ended the process`() {
-        assertTrue(loadsAtStart(useLocal = true, lazyLoad = false, lastLoadDied = false))
-        assertFalse(loadsAtStart(useLocal = true, lazyLoad = false, lastLoadDied = true))
-        assertFalse(loadsAtStart(useLocal = true, lazyLoad = true, lastLoadDied = false))
-        assertFalse(loadsAtStart(useLocal = false, lazyLoad = false, lastLoadDied = false))
+        assertTrue(loadsAtStart(useLocal = true, lazyLoad = false, diedLoading = null, selected = "a"))
+        assertFalse(loadsAtStart(useLocal = true, lazyLoad = false, diedLoading = "a", selected = "a"))
+        // Another model was picked since: it loads at start as usual.
+        assertTrue(loadsAtStart(useLocal = true, lazyLoad = false, diedLoading = "a", selected = "b"))
+        assertFalse(loadsAtStart(useLocal = true, lazyLoad = true, diedLoading = null, selected = "a"))
+        assertFalse(loadsAtStart(useLocal = false, lazyLoad = false, diedLoading = null, selected = "a"))
     }
 
     // --- Which changes ask for a sync ---
