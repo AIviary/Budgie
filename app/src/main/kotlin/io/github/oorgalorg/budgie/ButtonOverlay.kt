@@ -60,6 +60,8 @@ internal class ButtonOverlay(
     /** What the overlay reads from the service, and what it reports back. */
     interface Host {
         val state: Dictation
+        /** False while the other path dictates: a press then starts nothing, so no ring fills. */
+        val controlsDictation: Boolean
         val cleanupThisDictation: Boolean
         val translateTo: String?
         val cleanupMode: String
@@ -1015,7 +1017,7 @@ internal class ButtonOverlay(
         idleHold = false
         holdMs = OverlaySizes.holdMs(Prefs.of(service)[Prefs.HOLD_MS])
         handler.postDelayed(holdFired, holdMs)
-        startRing(holdRingColor(state, host.cleanupMode)?.let(Prefs.of(service)::signalColor))
+        startRing(holdRingColor(state, host.cleanupMode)?.takeIf { host.controlsDictation }?.let(Prefs.of(service)::signalColor))
     }
 
     private fun pressMove(x: Float, y: Float) {

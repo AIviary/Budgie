@@ -61,11 +61,19 @@ class WhisperAccessibilityService : AccessibilityService() {
     private val dictation: Dictation get() = owner?.dictation ?: Dictation.Idle
     private val destroyed: Boolean get() = owner == null || owner?.destroyed == true
 
+    /** False while keyboard voice typing owns the dictation: the button neither shows nor changes it. */
+    private fun controlsDictation(): Boolean =
+        pathControlsDictation(owner?.dictationPath, DictationPath.FLOATING_BUTTON, dictation)
+
+    private fun tellBusyElsewhere() = showFeedback("Finish the dictation on the voice screen")
+
     private val haptics = Haptics(this) { prefs()[Prefs.HAPTICS] }
 
     /** The button and its satellite windows (docs/specs/05-button-and-arc.md). */
     private val overlay = ButtonOverlay(this, haptics, object : ButtonOverlay.Host {
-        override val state: Dictation get() = dictation
+        // The voice screen shows its own dictation; the button stays idle through it.
+        override val state: Dictation get() = buttonState(owner?.dictationPath, dictation)
+        override val controlsDictation: Boolean get() = controlsDictation()
         override val cleanupThisDictation: Boolean get() = owner?.cleanupThisDictation == true
         override val translateTo: String? get() = owner?.translateTo
         override val cleanupMode: String get() = prefs().cleanupMode()
@@ -74,6 +82,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         override val spokenActions: List<PerchPick>
             get() {
                 val live = owner
+                if (!controlsDictation()) return emptyList()
                 return if (live?.dictation is Dictation.Recording) {
                     Perch.recordingActions(prefs(), currentApp(), live.pickThisDictation, live.cleanupThisDictation, live.translateTo)
                 } else Perch.actions(prefs(), currentApp())
@@ -81,11 +90,11 @@ class WhisperAccessibilityService : AccessibilityService() {
         override fun onTap() = this@WhisperAccessibilityService.onTap()
         override fun onHold() = this@WhisperAccessibilityService.onHold()
         override fun onPerchRelease(pick: PerchPick?) = this@WhisperAccessibilityService.onPerchRelease(pick)
-        override fun onDiscard() { owner?.discardFailed() }
+        override fun onDiscard() { if (controlsDictation()) owner?.discardFailed() }
         override fun onAccessibilityLongClick() = this@WhisperAccessibilityService.onAccessibilityLongClick()
         override fun onSpokenAction(pick: PerchPick): Boolean {
             val live = owner ?: return false
-            if (!pathControlsDictation(live.dictationPath, DictationPath.FLOATING_BUTTON, live.dictation)) return false
+            if (!controlsDictation()) return false
             if (live.dictation is Dictation.Idle) DictationRuntime.takeFloatingHost()
             return live.onSpokenAction(pick)
         }
@@ -430,7 +439,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     @MainThread
     private fun onTap() {
         val live = owner ?: return
-        if (!pathControlsDictation(live.dictationPath, DictationPath.FLOATING_BUTTON, live.dictation)) return
+        if (!controlsDictation()) return tellBusyElsewhere()
         when (live.dictation) {
             Dictation.Idle -> {
                 DictationRuntime.takeFloatingHost()
@@ -445,7 +454,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     @MainThread
     private fun onHold() {
         val live = owner ?: return
-        if (!pathControlsDictation(live.dictationPath, DictationPath.FLOATING_BUTTON, live.dictation)) return
+        if (!controlsDictation()) return tellBusyElsewhere()
         when (live.dictation) {
             Dictation.Idle -> {
                 // Recording waits for the finger to lift, after the hot bar pick.
@@ -471,7 +480,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     @MainThread
     private fun onAccessibilityLongClick() {
         val live = owner ?: return
-        if (!pathControlsDictation(live.dictationPath, DictationPath.FLOATING_BUTTON, live.dictation)) return
+        if (!controlsDictation()) return tellBusyElsewhere()
         when (live.dictation) {
             Dictation.Idle -> {
                 DictationRuntime.takeFloatingHost()
@@ -486,6 +495,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     @MainThread
     private fun onPerchRelease(pick: PerchPick?) {
         val live = owner ?: return
+        if (!controlsDictation()) return
         if (live.dictation is Dictation.Recording) {
             pick?.takeIf(::recordingHotBarApplies)?.let { live.applyPick(it, remember = false) }
             return

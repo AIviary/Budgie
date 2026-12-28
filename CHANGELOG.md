@@ -25,6 +25,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - **App by app** opens faster and uses less memory: it reads the icons of the apps it shows, not of every installed app. In a search, the icons appear a moment after the names.
 - In a right-to-left language, the choice dialogs with descriptions are indented on the correct side.
 - When Budgie finds a second list of saved cleanup prompts that it can't read in full, it now keeps a copy of that one too. Before, only the first such list was kept, so prompts in a later one could be lost.
+- When the floating button is turned off during a dictation, that dictation now ends. Before, it could stay as a retry that nothing could reach, with the voice screen showing **Finish dictation with the floating button**, or keep recording.
+- A floating-button dictation is no longer typed into the voice screen's text field when the floating button goes away meanwhile.
+- The floating button no longer shows the voice screen's dictation as its own, and its ✕ and hot bar no longer change it. A tap or hold on it then shows **Finish the dictation on the voice screen**.
 
 ## 2.4.0-beta.1 – 2026-12-28
 

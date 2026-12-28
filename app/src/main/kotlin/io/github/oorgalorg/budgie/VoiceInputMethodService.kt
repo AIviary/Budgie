@@ -402,18 +402,8 @@ class VoiceInputMethodService : InputMethodService() {
     }
 
     private fun stopIfBusy() {
-        val live = owner ?: return
-        if (!ownsDictation()) {
-            startedDictation = false
-            return
-        }
-        when (keyboardDismissStop(owns = true, live.dictation)) {
-            KeyboardDismissStop.ABORT -> live.abortRecording()
-            KeyboardDismissStop.STOP_WAITING -> live.stopWaiting("Stopped")
-            KeyboardDismissStop.DISCARD -> live.discardFailed()
-            KeyboardDismissStop.STOP_INSERT -> live.stopInserting()
-            KeyboardDismissStop.NONE -> Unit
-        }
+        // One step to Idle, however many of hide, finish and window-hidden follow each other.
+        owner?.abandonDictationOf(DictationPath.KEYBOARD_VOICE_TYPING)
         startedDictation = false
     }
 

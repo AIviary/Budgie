@@ -124,14 +124,24 @@ internal class DictationOwner(private val context: Context) {
         }
     }
 
-    /** Stop a dictation that needed the floating button, without unloading the model. */
+    /**
+     * [path] is going away or its screen is dismissed: its own dictation ends in Idle, without
+     * unloading the model. A Retry left behind would have no control that may retry or discard
+     * it, and would keep the other path waiting. Another path's dictation is left alone.
+     */
     @MainThread
-    fun abandonButtonDictation() {
+    fun abandonDictationOf(path: DictationPath) {
         if (destroyed) return
-        if (dictation.recording) abortRecording()
-        else if (dictation is Dictation.Transcribing) stopWaiting("Stopped")
-        else if (dictation is Dictation.Inserting) stopInserting()
-        else if (dictation is Dictation.Retry) discardFailed()
+        when (pathStop(owns = dictationPath == path, dictation)) {
+            PathStop.ABORT -> abortRecording()
+            PathStop.STOP_WAITING -> {
+                stopWaiting("Stopped")
+                discardFailed()
+            }
+            PathStop.DISCARD -> discardFailed()
+            PathStop.STOP_INSERT -> stopInserting()
+            PathStop.NONE -> Unit
+        }
     }
 
     @MainThread
@@ -1698,18 +1708,12 @@ internal object DictationRuntime {
             if (shouldUnloadOnDetach(remaining)) owner = null
         }
         if (live == null) return
-        if (path == DictationPath.FLOATING_BUTTON) {
-            floatingHost = null
-            if (keyboardHost != null) {
-                live.attachHost(keyboardHost)
-            } else {
-                live.attachHost(null)
-                if (!shouldUnloadOnDetach(remaining)) live.abandonButtonDictation()
-            }
-        }
-        if (path == DictationPath.KEYBOARD_VOICE_TYPING) {
-            live.attachHost(floatingHost)
-        }
+        if (path == DictationPath.FLOATING_BUTTON) floatingHost = null
+        // Without a host while the leaving path's dictation ends: its messages belong to no screen
+        // that stays, and its text must not go to the other path's editor.
+        live.attachHost(null)
+        if (!shouldUnloadOnDetach(remaining)) live.abandonDictationOf(path)
+        live.attachHost(if (path == DictationPath.FLOATING_BUTTON) keyboardHost else floatingHost)
         live.updateFolderSync()
         if (shouldUnloadOnDetach(remaining)) {
             floatingHost = null

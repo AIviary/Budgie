@@ -32,6 +32,10 @@ internal fun keyboardHostTakesOver(dictation: Dictation): Boolean = dictation is
 internal fun pathControlsDictation(owner: DictationPath?, path: DictationPath, dictation: Dictation): Boolean =
     dictation is Dictation.Idle || owner == path
 
+/** What the floating button shows and acts on: idle through a dictation of the voice screen. */
+internal fun buttonState(owner: DictationPath?, dictation: Dictation): Dictation =
+    if (pathControlsDictation(owner, DictationPath.FLOATING_BUTTON, dictation)) dictation else Dictation.Idle
+
 /**
  * A kept recording is a failed decode: Retry records again.
  * Kept text is a failed cleanup or translation: Retry sends that text again.
@@ -41,20 +45,21 @@ internal fun keyboardRetryListens(payload: RetryPayload): Boolean = payload is R
 /** Style and tone beside the voice-screen icon. Same names as the floating-button label. */
 internal fun keyboardPickLabel(pick: PerchPick?): String? = Perch.label(pick, languageCode = null)
 
-/** What the voice screen does to its own dictation when it is dismissed, hidden, or finished. */
-internal enum class KeyboardDismissStop { NONE, ABORT, STOP_WAITING, DISCARD, STOP_INSERT }
+/** What a path does to its own dictation when it goes away: the voice screen dismissed, hidden or finished, the service ended. */
+internal enum class PathStop { NONE, ABORT, STOP_WAITING, DISCARD, STOP_INSERT }
 
 /**
- * The voice screen stops only a dictation it started. Hide, finish, Close, Back, and a
- * keyboard switch all use this rule.
+ * A path stops only a dictation it started. Hide, finish, Close, Back, a keyboard switch and the
+ * end of the accessibility service all use this rule. Each step ends in Idle; after
+ * [PathStop.STOP_WAITING] the kept recording or text is discarded too.
  */
-internal fun keyboardDismissStop(owns: Boolean, dictation: Dictation): KeyboardDismissStop {
-    if (!owns) return KeyboardDismissStop.NONE
+internal fun pathStop(owns: Boolean, dictation: Dictation): PathStop {
+    if (!owns) return PathStop.NONE
     return when (dictation) {
-        is Dictation.Recording -> KeyboardDismissStop.ABORT
-        is Dictation.Transcribing -> KeyboardDismissStop.STOP_WAITING
-        is Dictation.Retry -> KeyboardDismissStop.DISCARD
-        is Dictation.Inserting -> KeyboardDismissStop.STOP_INSERT
-        Dictation.Idle -> KeyboardDismissStop.NONE
+        is Dictation.Recording -> PathStop.ABORT
+        is Dictation.Transcribing -> PathStop.STOP_WAITING
+        is Dictation.Retry -> PathStop.DISCARD
+        is Dictation.Inserting -> PathStop.STOP_INSERT
+        Dictation.Idle -> PathStop.NONE
     }
 }
