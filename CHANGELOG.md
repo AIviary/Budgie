@@ -8,7 +8,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - A recording kept for a retry (orange button) is discarded when Android reports that the phone is out of memory, but only when it is larger than about 5 MB (about 2.5 minutes). The message "Recording discarded: the phone is out of memory" shows, and the phone does not buzz. Shorter recordings stay. Ordinary memory warnings keep every recording, and a kept text always stays.
 
 ### Fixed
-- With the recording limit **Off**, a very long recording now stops and is transcribed before Budgie runs out of memory (after about half an hour on most phones, with the usual warning 30 s before). Before, it could fail at that point and lose everything said. On a phone with little memory the same stop also comes before a 20 or 30 minute limit. A recording that long, transcribed in one piece, can still end in "Not enough memory"; it is then kept for a retry.
+- A very long recording now stops and is transcribed before Budgie runs out of memory, with the usual warning 30 s before. Before, it could fail at that point and lose everything said. This stop applies with the limit **Off** and before a set limit. It comes after about 17 minutes on most phones, and earlier on a phone with little memory.
 
 ## 2.3.0 – 2026-12-27
 

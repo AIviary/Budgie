@@ -546,14 +546,12 @@ internal fun keepPayload(current: Dictation, next: Dictation): Dictation {
 }
 
 /**
- * When a recording stops by itself: at the limit, and with or without one once the audio fills a
- * quarter of the heap ([maxHeapBytes]): past that the buffer can't grow or be copied for the
- * transcription, and the whole recording would be lost. About 35 minutes on a 256 MB heap. A first
- * non-live transcription near that ceiling can still end in "Not enough memory"; the recording is
- * then kept for a retry.
+ * When a recording stops by itself: at the limit, and with or without one once the audio fills an
+ * eighth of the heap ([maxHeapBytes]). A non-live transcription holds about 5 times the PCM at once,
+ * so a larger recording would end in "Not enough memory". About 17 minutes on a 256 MB heap.
  */
 internal fun recordingLimitMs(minutes: Int, maxHeapBytes: Long): Long {
-    val ceiling = maxHeapBytes / 4 / (Audio.SAMPLE_RATE * 2) * 1000
+    val ceiling = maxHeapBytes / 8 / (Audio.SAMPLE_RATE * 2) * 1000
     return if (minutes > 0) minOf(minutes * 60_000L, ceiling) else ceiling
 }
 

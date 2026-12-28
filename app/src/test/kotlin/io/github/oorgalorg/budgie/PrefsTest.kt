@@ -340,13 +340,15 @@ class PrefsTest {
         assertEquals(expected, Prefs.LANGUAGES)
     }
 
-    @Test fun `the recording limit is the minutes in milliseconds, at most a quarter of the heap`() {
+    @Test fun `the recording limit is the minutes in milliseconds, at most an eighth of the heap`() {
         assertEquals(600_000L, recordingLimitMs(FakePrefs()[Prefs.MAX_RECORDING_MINUTES], 256L shl 20))
-        // Off: a quarter of the heap as 16 kHz PCM16, 32,000 bytes a second.
-        assertEquals(2_097_000L, recordingLimitMs(0, 256L shl 20))
-        assertEquals(4_194_000L, recordingLimitMs(0, 512L shl 20))
-        // A set limit past the ceiling: 30 minutes on a 128 MB heap.
-        assertEquals(1_048_000L, recordingLimitMs(30, 128L shl 20))
+        // Off: an eighth of the heap as 16 kHz PCM16, 32,000 bytes a second.
+        assertEquals(1_048_000L, recordingLimitMs(0, 256L shl 20))
+        assertEquals(2_097_000L, recordingLimitMs(0, 512L shl 20))
+        // A set limit past the ceiling: 30 and 20 minutes on a 256 MB heap, 10 minutes on 128 MB.
+        assertEquals(1_048_000L, recordingLimitMs(30, 256L shl 20))
+        assertEquals(1_048_000L, recordingLimitMs(20, 256L shl 20))
+        assertEquals(524_000L, recordingLimitMs(10, 128L shl 20))
     }
 
     // --- Derived reads ---
