@@ -11,6 +11,7 @@ import androidx.core.content.edit
 import androidx.core.view.isVisible
 import com.google.android.material.R as MR
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
+import io.github.oorgalorg.budgie.Prefs.cleanupModeStored
 
 /**
  * What the main screen, the setup assistant and the screens with a status row share (docs/specs/07-main-screen-and-setup.md):
@@ -216,7 +217,7 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
             keyboardVoiceTypingOn = VoiceInputMethodService.isEnabled(this),
             paths = parseInputPaths(prefs[Prefs.INPUT_PATHS]),
             pathsPicked = prefs.contains(Prefs.INPUT_PATHS.key),
-            cleanupAnswered = prefs.contains(Prefs.CLEANUP_MODE.key),
+            cleanupAnswered = prefs.cleanupModeStored(),
         )
     }
 }

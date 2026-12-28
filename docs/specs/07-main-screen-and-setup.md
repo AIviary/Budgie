@@ -251,10 +251,11 @@ Welcome → Microphone → Speech to text → Pick a speech model | Speech servi
 - **Every page is numbered**; there are no optional pages any more. `setupSteps(useLocal, paths, cleanup)` takes the cleanup pages from `cleanupSteps(wanted, paths, takesTone)`. An answer on a page can change the "of m" in place.
 - **`CLEANUP`** asks yes or no. Before an answer it shows Yes only where cleanup is on already (`cleanupWanted`: a stored mode other than Never, or the default Hold with a service in place), so a restored install or a rerun doesn't lose its cleanup to a tap on Next. Not now stores Never. Yes stores nothing itself; the answer is saved state until a page behind it stores the mode.
 - **`CLEANUP_SERVICE`** needs a ready service to go on; Next then stores the picked provider (`cleanupProviderOnNext`). While none is ready, "Set up later" stores Never and goes to the last page. Viewing the page writes nothing.
-- **`CLEANUP_WHEN`** offers Always (recommended) and Hold. Always is checked unless Hold is in use (`proposedCleanupMode`); Next stores what is checked. It is left out with keyboard voice typing only, where both do the same; the service page then stores the mode.
+- **`CLEANUP_WHEN`** offers Always (recommended) and Hold. Always is checked unless Hold is in use (`proposedCleanupMode`). A tap only checks an option (held in saved state); Next stores what is checked, and Back writes nothing. It is left out with keyboard voice typing only, where both do the same; the service page then stores the mode.
 - **`CLEANUP_STYLE`** lists the presets, then the user's own styles and saved prompts, with the example bar of the style screen above the buttons. **`CLEANUP_TONE`** is left out for a style that takes no tone. Both write at once, as in the settings.
 - **`DONE`** is laid out like the main screen, from the same code in `StatusScreen`: the status card, the next steps, then rows that open the real settings screens. "Try it", a text field that nothing reads, shows only while the card says Ready.
-- `resumeSetupStep` ends at `CLEANUP` while no cleanup mode is stored (`SetupReading.cleanupAnswered`).
+- `resumeSetupStep` ends at `CLEANUP` while no cleanup mode is stored (`SetupReading.cleanupAnswered`, from `cleanupModeStored`, the rule the cleanup page uses too). A tile tap (`NEW_INTENT`) on a configured first run without that answer starts the assistant there; it doesn't mark setup done.
+- "Set up later" shows while the provider the service page shows has no key or address in place.
 
 ### The setup assistant (D1 (b))
 

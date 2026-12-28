@@ -197,7 +197,8 @@ internal fun entryActions(kind: EntryKind, setupDone: Boolean, now: SetupReading
     val notice = disclosureAsked && kind != EntryKind.FROM_HISTORY
     val actions = mutableListOf<EntryAction>()
     if (!setupDone) {
-        if (!isConfigured(now)) {
+        // A tile tap ends the assistant: a configured first run still resumes at the cleanup question.
+        if (!isConfigured(now) || (kind == EntryKind.NEW_INTENT && !now.cleanupAnswered)) {
             val start = when {
                 notice && now.paths.needsFloating -> SetupStep.ACCESSIBILITY
                 notice -> resumeSetupStep(now)

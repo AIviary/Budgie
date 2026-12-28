@@ -300,6 +300,15 @@ class SetupFlowTest {
     }
 
     @Test
+    fun `a new intent during a configured first run still asks the cleanup question`() {
+        val unanswered = facts(cleanupAnswered = false)
+        assertEquals(listOf(EntryAction.StartAssistant(CLEANUP)), entry(EntryKind.NEW_INTENT, false, unanswered))
+        assertEquals(listOf(EntryAction.StartAssistant(MICROPHONE)), entry(EntryKind.NEW_INTENT, false, unanswered.copy(micGranted = false)))
+        // A launch from the launcher marks a configured install done, as before.
+        assertEquals(listOf(EntryAction.MarkSetupDone), entry(EntryKind.FRESH, false, unanswered))
+    }
+
+    @Test
     fun `the update notice during the first run opens the accessibility step`() {
         val atAccessibility = listOf(EntryAction.StartAssistant(ACCESSIBILITY))
         assertEquals(atAccessibility, entry(EntryKind.FRESH, false, notConfigured, notice = true))

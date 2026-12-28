@@ -32,6 +32,7 @@ import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
+import io.github.oorgalorg.budgie.Prefs.cleanupModeStored
 import java.util.Locale
 
 /**
@@ -64,6 +65,9 @@ class SetupWizardActivity : StatusScreen() {
     /** The service page's provider, held there until Next accepts it; null: not changed on the page. */
     private var pickedProvider: CloudProvider? = null
 
+    /** The "when" page's mode, held there until Next stores it; null: not changed on the page. */
+    private var pickedMode: String? = null
+
     /** The address field's text from before a recreate; only the page that had the field takes it. */
     private var restoredAddress: String? = null
 
@@ -77,6 +81,7 @@ class SetupWizardActivity : StatusScreen() {
         restoredAddress = savedInstanceState?.getString(STATE_ADDRESS)
         wantsCleanup = savedInstanceState?.getString(STATE_WANTS_CLEANUP)?.toBooleanStrictOrNull()
         pickedProvider = CloudProvider.fromPrefValue(savedInstanceState?.getString(STATE_PICKED_PROVIDER))
+        pickedMode = savedInstanceState?.getString(STATE_PICKED_MODE)
         val named = savedInstanceState?.getString(STATE_STEP) ?: intent.getStringExtra(EXTRA_STEP)
         val first = resolveSetupStep(parseSetupStep(named), useLocal(), paths(), cleanupPages())
         val number = setupStepNumber(first, useLocal(), paths(), cleanupPages())
@@ -108,22 +113,20 @@ class SetupWizardActivity : StatusScreen() {
         fields?.address?.let { state.putString(STATE_ADDRESS, it.text.toString()) }
         wantsCleanup?.let { state.putString(STATE_WANTS_CLEANUP, it.toString()) }
         pickedProvider?.let { state.putString(STATE_PICKED_PROVIDER, it.prefValue) }
+        pickedMode?.let { state.putString(STATE_PICKED_MODE, it) }
     }
 
     private fun useLocal(): Boolean = prefs()[Prefs.USE_LOCAL]
 
     private fun paths(): InputPaths = parseInputPaths(prefs()[Prefs.INPUT_PATHS])
 
-    /** Whether a cleanup mode was ever stored; [cleanupMode] has a default. */
-    private fun cleanupModeStored(): Boolean = prefs().contains(Prefs.CLEANUP_MODE.key) || prefs()[Prefs.USE_POST_PROCESSING]
-
     private fun saysYesToCleanup(): Boolean =
-        wantsCleanup ?: cleanupWanted(prefs().cleanupMode(), cleanupModeStored(), prefs().postProcessingTarget().isConfigured)
+        wantsCleanup ?: cleanupWanted(prefs().cleanupMode(), prefs().cleanupModeStored(), prefs().postProcessingTarget().isConfigured)
 
     private fun cleanupPages(): List<SetupStep> = cleanupSteps(saysYesToCleanup(), paths(), CleanupPrompts.takesTone(prefs()))
 
     private fun shownCleanupMode(): String =
-        proposedCleanupMode(prefs().cleanupMode(), inUse = cleanupModeStored() || prefs()[Prefs.SETUP_DONE])
+        pickedMode ?: proposedCleanupMode(prefs().cleanupMode(), inUse = prefs().cleanupModeStored() || prefs()[Prefs.SETUP_DONE])
 
     // --- Moving between pages ---
 
@@ -155,8 +158,9 @@ class SetupWizardActivity : StatusScreen() {
         keepDrafts()
         fields = null
         keyAnswer = null
-        // A provider not accepted by Next is dropped with its page; the page's rebuilds keep it.
+        // A provider or mode not accepted by Next is dropped with its page; the page's rebuilds keep it.
         if (target != SetupStep.CLEANUP_SERVICE) pickedProvider = null
+        if (target != SetupStep.CLEANUP_WHEN) pickedMode = null
         step = target
         // Key fields: kept out of screenshots and the recent apps' previews.
         if (securesWindow(target)) window.addFlags(FLAG_SECURE) else window.clearFlags(FLAG_SECURE)
@@ -526,7 +530,7 @@ class SetupWizardActivity : StatusScreen() {
         page.addView(body("Pick the AI service that tidies up your text, then add your API key for it. $KEY_EXPLAINED"))
         providerChoice(page, CloudTask.POST_PROCESSING)
         // Without a key there is no way on from here but this one.
-        if (!prefs().postProcessingTarget().isConfigured) {
+        if (shownProvider(CloudTask.POST_PROCESSING)?.let { setupOf(it).isConfigured } != true) {
             page.addView(sectionHeader("No key yet?"))
             page.addView(reportAsButton(settingsRow(
                 "Set up later", "Go on without AI cleanup. You can add it any time under Cleanup in the settings.", icon = R.drawable.ic_sym_timer,
@@ -564,7 +568,7 @@ class SetupWizardActivity : StatusScreen() {
     }
 
     private fun pickCleanupMode(mode: String) {
-        storeCleanupMode(mode)
+        pickedMode = mode
         refresh()
     }
 
@@ -770,6 +774,7 @@ class SetupWizardActivity : StatusScreen() {
         private const val STATE_ADDRESS = "address"
         private const val STATE_WANTS_CLEANUP = "wants_cleanup"
         private const val STATE_PICKED_PROVIDER = "picked_cleanup_provider"
+        private const val STATE_PICKED_MODE = "picked_cleanup_mode"
         private const val NEXT = "Next"
 
         private const val KEY_EXPLAINED = "The key is like a password for your account there. Budgie keeps it on this phone and sends it only to that service."
