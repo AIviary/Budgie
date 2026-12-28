@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Changed
+- A recording kept for a retry (orange button) is discarded when Android reports that the phone is out of memory, but only when it is larger than about 5 MB (about 2.5 minutes). The message "Recording discarded: the phone is out of memory" shows, and the phone does not buzz. Shorter recordings stay. Ordinary memory warnings keep every recording, and a kept text always stays.
+
 ### Fixed
 - Cleanup and translation of a long dictation (past about 15 minutes) with Claude or Gemini no longer end as "The result was cut off (too long)".
 - Gemini models whose thinking can't be turned off, such as `gemini-2.5-pro`, get the time and room they need, so cleanup with them no longer times out or gets cut off.
