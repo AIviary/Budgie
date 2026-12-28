@@ -145,6 +145,7 @@ Work still queued on the model thread finds the service destroyed and does nothi
 - `onTrimMemory(level)`: `super`, then, when `shouldTrimModels(level)`, `releaseForMemory("memory trim $level")`.
 - `onLowMemory()`: `super`, then `releaseForMemory("low memory")`.
 - `releaseForMemory(reason)` posts `releaseIdleResources(reason)` to the main thread.
+- At `TRIM_MEMORY_RUNNING_CRITICAL`, `TRIM_MEMORY_COMPLETE` or `onLowMemory` (`isSevereTrim`), a recording kept for a retry is discarded first, but only when it is larger than 5 MB (`Dictation.OUT_OF_MEMORY_FLOOR_BYTES`, about 2.5 minutes; `dropsWhenOutOfMemory`). A smaller recording and a kept text stay. The discard shows "Recording discarded: the phone is out of memory" and doesn't vibrate.
 - Since Android 14 the system may send neither to a bound accessibility service; the idle timer and the screen-off release are what free the models there. Keep the comment that says so.
 
 ### The dictation state and sessions (`DictationState`)
