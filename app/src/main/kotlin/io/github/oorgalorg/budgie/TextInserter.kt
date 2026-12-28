@@ -54,8 +54,8 @@ internal class TextInserter(
     private var handler: Handler? = null
     private var closed = false
 
-    /** Insert thread only. Replaced, and its field freed, by the next capture. */
-    private var target: StartTarget<Field> = StartTarget(null, null, false)
+    /** Written on the insert thread only. Replaced, and its field freed, by the next capture. */
+    @Volatile private var target: StartTarget<Field> = StartTarget(null, null, false)
 
     /**
      * Notes where a dictation starts: the app, the input-focused field and whether it is a password
@@ -73,7 +73,19 @@ internal class TextInserter(
      */
     @AnyThread
     fun insert(text: String, onDone: (InsertResult) -> Unit) {
-        if (!post { onDone(insertOrFailed(text)) }) onDone(InsertResult.FAILED)
+        if (!post { onDone(insertOrFailed(text)) }) onDone(refused(text))
+    }
+
+    /** Closed: no field can be looked up, so the text is only copied, as [InsertResult.FAILED]'s message says. */
+    @AnyThread
+    private fun refused(text: String): InsertResult {
+        if (target.password || typingInput().second) return InsertResult.PASSWORD
+        try {
+            copySensitiveText(service, text)
+        } catch (copyFailure: Throwable) {
+            Log.w(TAG, "Copy failed", copyFailure)
+        }
+        return InsertResult.FAILED
     }
 
     /** Even an error outside [insertNow]'s own catch (an `OutOfMemoryError`) is reported, once. */
@@ -263,7 +275,8 @@ internal class TextInserter(
     @WorkerThread
     private fun releaseTarget() {
         target.field?.let { recycleNode(it.node) }
-        target = StartTarget(null, null, false)
+        // The password flag stays: an insert refused after close reads it.
+        target = StartTarget(null, null, target.password)
     }
 
     @WorkerThread

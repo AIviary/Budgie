@@ -11,6 +11,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - Cleanup and translation of a long dictation (past about 15 minutes) with Claude or Gemini no longer end as "The result was cut off (too long)".
 - Gemini models whose thinking can't be turned off, such as `gemini-2.5-pro`, get the time and room they need, so cleanup with them no longer times out or gets cut off.
 - After the floating button was turned off and on again, a chosen **CPU cores** setting could stop applying, and two models could be in memory for a moment. The old model is now freed before the next one loads.
+- When a recording can't be handed to the local model, the button turns orange for a retry. It no longer stays busy until you hold it.
+- On the voice typing screen, a short message such as "Loading model…" or the 30-second warning goes away again and the status shows.
 
 ## 2.4.0-beta.1 – 2026-12-28
 
