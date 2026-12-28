@@ -8,11 +8,14 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
+import android.text.InputType.TYPE_CLASS_TEXT
+import android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
 import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
@@ -20,6 +23,7 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CompoundButton
@@ -1083,6 +1087,22 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     }
 
     protected val TextInputLayout.input: TextInputEditText get() = editText as TextInputEditText
+
+    /** Masked, kept out of the keyboard's memory and autofill; starts with [draft], never with the saved key. */
+    protected fun TextInputEditText.asKeyField(draft: String = "") {
+        imeOptions = IME_FLAG_NO_PERSONALIZED_LEARNING
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        // Masking last, and no setSingleLine after it, which would show the key. A password field is one line.
+        inputType = TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_PASSWORD
+        // Not the monospace a password field would switch to.
+        typeface = Typeface.DEFAULT
+        setText(draft)
+        setSelection(draft.length)
+    }
+
+    protected fun storedAddress(): String = prefs().getString(CUSTOM_BASE_URL_PREF, null).orEmpty()
+
+    protected fun savedKey(provider: CloudProvider): String = cleanApiKey(prefs().getString(provider.keyPref, null).orEmpty())
 
     /** A dialog's custom view: [views] stacked with the dialog's side padding. */
     protected fun dialogContent(vararg views: View): LinearLayout =
