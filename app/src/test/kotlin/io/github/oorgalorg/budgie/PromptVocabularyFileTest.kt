@@ -216,7 +216,10 @@ class PromptVocabularyFileTest {
         assertEquals(SyncStep.WriteFile(listOf(hashOf(empty.copy(extraInstructions = "Keep names.")))), step(null, empty.copy(extraInstructions = "Keep names."), null))
         // Emptied on purpose after a sync: that is a change like any other.
         assertEquals(SyncStep.WriteFile(listOf(hashOf(base), hashOf(empty))), step(base, empty, null))
-        assertEquals("the empty phone's selection stays", base.copy(selected = "simple"), (step(null, empty, file(base)) as SyncStep.Merge).lists)
+        // With a file there, the new phone takes it whole, selection and style too: merged, its
+        // defaults would be written to the file and loaded by the phones that made it.
+        assertEquals(SyncStep.LoadFile(base), step(null, empty, file(base)))
+        assertEquals(SyncStep.LoadFile(base), step(null, empty.copy(style = PromptVocabularyStyle.DEFAULT), file(base)))
     }
 
     @Test fun `equal lists are in sync, whatever was synced before`() {

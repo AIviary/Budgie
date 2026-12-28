@@ -30,6 +30,21 @@ The pins are:
 
 ONNX Runtime comes from Maven Central as `com.microsoft.onnxruntime:onnxruntime-android:1.32.0`. F-Droid allows prebuilt FLOSS libraries from Maven Central. The build extracts that AAR and copies `libonnxruntime.so` once. It does not build ONNX Runtime from source. The native build needs NDK `27.2.12479018` (r27c), CMake 3.22.1 exactly (pinned in `app/build.gradle.kts`), JDK 17, and Android platform 37.
 
+## Build flavor
+
+Budgie has two product flavors with the same `applicationId`. F-Droid and the GitHub release use `foss`. Google Play uses `play`, which [play-release.md](play-release.md) describes.
+
+The `foss` flavor has no Google Play, Play services or Firebase library. Each `foss` build runs `checkFossDependencies`. That task fails when the `foss` runtime classpath contains a `com.google.android.play`, `com.google.android.gms` or `com.google.firebase` module.
+
+F-Droid does not list Budgie now. The `fdroiddata` merge request [!63325](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/63325) was closed on December 21, 2026, without a merge. When a recipe goes to `fdroiddata` again, it must build the `foss` flavor. Without that, the build makes both flavors and the APK path changes, so the build fails or takes the wrong APK. Put these lines in each `Builds` entry:
+
+```yaml
+    gradle:
+      - foss
+```
+
+The `foss` release APK is `app/build/outputs/apk/foss/release/app-foss-release.apk`. The recipe lives in the `fdroiddata` repository, not in this repository.
+
 ## Fastlane changelog for a new version
 
 F-Droid reads store text from `fastlane/metadata/android/en-US/`. For every new `versionCode`, add one changelog file:
@@ -156,7 +171,7 @@ git tag -a v<versionName> -m "Budgie <versionName>"
 git push origin v<versionName>
 ```
 
-The release workflow checks that the tag matches `versionName`, builds the signed APK and attaches `budgie-v<versionName>.apk` to the GitHub release. Every release is signed with the same key (the `RELEASE_*` secrets), so it installs over the previous one. Changes to APK signing or alignment are not part of a release: they affect the comparison with the F-Droid rebuild, so make them as a change of their own and repeat the checks below.
+The release workflow checks that the tag matches `versionName`, builds the signed `foss` APK and attaches `budgie-v<versionName>.apk` to the GitHub release. Every release is signed with the same key (the `RELEASE_*` secrets), so it installs over the previous one. Changes to APK signing or alignment are not part of a release: they affect the comparison with the F-Droid rebuild, so make them as a change of their own and repeat the checks below.
 
 ## Verify two local release builds
 
@@ -168,13 +183,13 @@ A reproducible release must give the same APK bytes from the same commit, the sa
 ```bash
 ./gradlew clean
 rm -rf app/.cxx app/build
-./gradlew assembleRelease
-cp app/build/outputs/apk/release/app-release.apk /tmp/budgie-build1.apk
+./gradlew assembleFossRelease
+cp app/build/outputs/apk/foss/release/app-foss-release.apk /tmp/budgie-build1.apk
 
 ./gradlew clean
 rm -rf app/.cxx app/build
-./gradlew assembleRelease
-cp app/build/outputs/apk/release/app-release.apk /tmp/budgie-build2.apk
+./gradlew assembleFossRelease
+cp app/build/outputs/apk/foss/release/app-foss-release.apk /tmp/budgie-build2.apk
 ```
 
 3. Compare the APK entries. `diffoscope` can compare the two files. A byte comparison of each ZIP entry is enough when `diffoscope` is absent.
@@ -193,7 +208,7 @@ The published file is:
 https://github.com/AIviary/Budgie/releases/download/v<versionName>/budgie-v<versionName>.apk
 ```
 
-Use the same tag, the same submodules, NDK `27.2.12479018`, and JDK 17 for the rebuild.
+Use the same tag, the same submodules, NDK `27.2.12479018`, and JDK 17 for the rebuild. Build the `foss` flavor (`./gradlew assembleFossRelease`).
 
 1. Download the published APK.
 2. Rebuild from the tag.
@@ -208,7 +223,7 @@ apksigcopier compare --unsigned budgie-v<versionName>.apk rebuilt-unsigned.apk
 If both APKs are signed, including a local rebuild that Gradle signed with the debug key:
 
 ```bash
-apksigcopier compare budgie-v<versionName>.apk app/build/outputs/apk/release/app-release.apk
+apksigcopier compare budgie-v<versionName>.apk app/build/outputs/apk/foss/release/app-foss-release.apk
 ```
 
 `apksigcopier compare` needs `apksigner` from the Android SDK build-tools. A match means the APK contents are the same. The signatures may differ.

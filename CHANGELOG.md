@@ -6,6 +6,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ### Added
 - **Help and about** has a **Privacy policy** row. The setup welcome page links the policy too. The link opens [aiviary.github.io/Budgie/PRIVACY.html](https://aiviary.github.io/Budgie/PRIVACY.html).
+- **Help and about** has a **Report a problem** row. It opens a new GitHub issue for wrong or harmful AI cleanup output.
+- The Google Play build gets its updates from Play. It asks at most once a day to download a new version, then offers a restart. Its **Updates** row opens the Play Store, it has no GitHub update check and no **Include beta releases** switch, and setup skips **Allow restricted settings**. The GitHub and F-Droid build does not change.
 
 ### Changed
 - AI cleanup with a long vocabulary uses less time, and a very long dictation uses less memory. In a dictation of more than about 2,000 words, Budgie no longer takes back a vocabulary word that cleanup added by itself.
@@ -13,6 +15,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - The accessibility service description in Android settings no longer says that it records audio.
 - **About** and the store text link the new project page, [github.com/AIviary/Budgie](https://github.com/AIviary/Budgie).
 - The privacy policy (PRIVACY.md) is rewritten for Google Play. It names the publisher, lists every data flow, adds a table of how long each type of data stays and how to delete it, and links `AIviary/Budgie`. It is published at [aiviary.github.io/Budgie/PRIVACY.html](https://aiviary.github.io/Budgie/PRIVACY.html). The draft Play Data safety answers are in `docs/play-data-safety.md`.
+- The budgie on the button draws at most 30 times a second while it bobs and flaps, as it already did while singing. On a 120 Hz screen it drew four times as often during transcription and cleanup.
 - A recording kept for a retry (orange button) is discarded when Android reports that the phone is out of memory, but only when it is larger than about 5 MB (about 2.5 minutes). The message "Recording discarded: the phone is out of memory" shows, and the phone does not buzz. Shorter recordings stay. Ordinary memory warnings keep every recording, and a kept text always stays.
 
 ### Fixed
@@ -22,6 +25,14 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - A very long recording now stops and is transcribed before Budgie runs out of memory, with the usual warning 30 s before. Before, it could fail at that point and lose everything said. This stop applies with the limit **Off** and before a set limit. It comes after about 17 minutes on most phones, and earlier on a phone with little memory.
 - Settings restored from a backup of an older Budgie version are brought up to date right after the restore, not at the next start of the app.
 - A list of saved cleanup prompts that Budgie could not read in full no longer brings back an older copy of the list in place of newer prompts.
+- **Keep in sync:** a new phone that joins a shared folder now takes the file's cleanup style, tone and selected prompt. Before, its own defaults went into the file and reset the other phones.
+- When the phone runs out of space while Parakeet 110M is unpacked, Budgie deletes the unpacked files and keeps the download. **Tap to continue** is then no longer refused for the space those files took.
+- When a call or another app takes the microphone during a recording, or the microphone switch is off, Budgie now says so after about 1.5 s of silence ("No sound: the microphone is off, or a call or another app is using it"). The message stays until sound returns or the recording ends. Only the message is new: the recording goes on, and the silence is still trimmed or uploaded as before.
+- When the voice detector fails to load while memory is short, Budgie tries again after it next frees its memory (idle, screen off or low memory), not only after "Trim silence" is switched.
+- Transcribe while you speak: steady noise or speech without a pause for more than a minute no longer makes Budgie hold more and more audio. The live parts stop, and the whole recording is transcribed after the stop.
+- **Keep in sync** also looks at the folder when a recording starts. Before, changes from another device could stop arriving after Android closed the storage app, until a list changed on this phone.
+- The log no longer names the sync folder when the folder can't be read.
+- The budgie on the floating button now has the same size when it is still and when it moves. Before, it became smaller when an animation stopped.
 - A vocabulary term of up to three capitals, such as `AM = a m`, no longer makes AI cleanup lose the everyday word ("I am" became nothing).
 
 ## 2.3.0 – 2026-12-27
