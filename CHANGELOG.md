@@ -6,6 +6,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ### Changed
 - AI cleanup with a long vocabulary uses less time, and a very long dictation uses less memory. In a dictation of more than about 2,000 words, Budgie no longer takes back a vocabulary word that cleanup added by itself.
+- A recording kept for a retry (orange button) is discarded when Android reports that the phone is out of memory, but only when it is larger than about 5 MB (about 2.5 minutes). The message "Recording discarded: the phone is out of memory" shows, and the phone does not buzz. Shorter recordings stay. Ordinary memory warnings keep every recording, and a kept text always stays.
 
 ## 2.3.0 – 2026-12-27
 
