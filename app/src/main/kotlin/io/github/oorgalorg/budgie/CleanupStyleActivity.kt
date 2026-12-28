@@ -27,7 +27,18 @@ class CleanupStyleActivity : SettingsScreen() {
     private var shownName = ""
 
     private val preset: CleanupStyle? get() = CleanupStyle.entries.firstOrNull { it.id == id }
-    private fun own(): SavedCleanupPrompt? = CleanupPrompts.load(prefs()).custom.firstOrNull { it.id == id && it.settings != null }
+    /** The style of the user's own, from the last [refresh] or [showScreen]. */
+    private var ownStyle: SavedCleanupPrompt? = null
+    private fun own(): SavedCleanupPrompt? = ownStyle
+    /** The saved-list JSON [ownStyle] was read from. */
+    private var shownJson: String? = null
+
+    private fun readOwn(): CleanupPromptStore {
+        shownJson = CleanupPrompts.customJson(prefs())
+        val store = CleanupPrompts.load(prefs())
+        ownStyle = store.custom.firstOrNull { it.id == id && it.settings != null }
+        return store
+    }
 
     private val askBeforeLeaving = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = askName(leaving = true)
@@ -36,6 +47,10 @@ class CleanupStyleActivity : SettingsScreen() {
     override val listPrefs = setOf(Prefs.CUSTOM_CLEANUP_PROMPTS.key)
 
     override fun rebuildIfStale() {
+        val json = CleanupPrompts.customJson(prefs())
+        // Same list: [onResume] refreshes on start; a toggle already refreshed.
+        if (json == shownJson) return
+        readOwn()
         val name = preset?.title ?: own()?.name
         when (name) {
             // Deleted here, or by a sync or an import.
@@ -59,13 +74,18 @@ class CleanupStyleActivity : SettingsScreen() {
     }
 
     override fun refresh() {
+        val store = readOwn()
         settings = draft ?: preset?.let { CleanupPrompts.preset(prefs(), it) } ?: own()?.settings ?: settings
-        inUse = CleanupPrompts.selectedId(prefs()) == id
+        val selected = store.custom.firstOrNull { it.id == store.selectedId }?.id
+            ?: CleanupPrompts.settings(prefs()).style()?.id ?: CleanupPrompts.CUSTOM_ID
+        inUse = selected == id
         askBeforeLeaving.isEnabled = draft != null
         super.refresh()
     }
 
     private fun showScreen(keepPosition: Boolean = false) {
+        // The example is drawn from [settings] before [onResume] refreshes.
+        refresh()
         shownName = preset?.title ?: own()?.name.orEmpty()
         val result = exampleText()
         setScreen(shownName, bottomBar = exampleBar(result), keepPosition = keepPosition) {
@@ -124,7 +144,6 @@ class CleanupStyleActivity : SettingsScreen() {
                 addView(reportAsButton(settingsRow("Delete", "", icon = R.drawable.ic_sym_delete) { confirmDelete() }))
             }
         }
-        refresh()
     }
 
     private fun useRow() = MaterialRadioButton(this).let { radio ->

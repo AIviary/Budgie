@@ -46,7 +46,9 @@ class CleanupPromptsActivity : SettingsScreen() {
     private var shownPrompts: String? = null
 
     override fun rebuildIfStale() {
-        if (CleanupPrompts.customJson(prefs()) != shownPrompts) showScreen(keepPosition = true) else refresh()
+        // [onResume] refreshes; a check on start that refreshed too would do it twice.
+        if (CleanupPrompts.customJson(prefs()) != shownPrompts) showScreen(keepPosition = true)
+        else if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) refresh()
     }
 
     private fun showScreen(keepPosition: Boolean = false) {
@@ -134,7 +136,8 @@ class CleanupPromptsActivity : SettingsScreen() {
                 PromptVocabularyActivity::class.java, R.drawable.ic_sym_link,
             ))
         }
-        refresh()
+        // First build is before resume; [onResume] refreshes then.
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) refresh()
     }
 
     private fun extraRow(): LinearLayout {
