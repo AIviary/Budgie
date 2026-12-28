@@ -70,7 +70,8 @@ internal object KeyboardVoiceTyping {
 
 /**
  * Process owner of recording, local model load, silence detection, transcription, cleanup, and
- * dictation state. It outlives the accessibility service while keyboard voice typing still uses it.
+ * dictation state. It outlives each input path while the other path uses it, and after the last
+ * path leaves it stays for the idle-release window while a model, a VAD, a load, or a dictation remains.
  */
 internal class DictationOwner(private val context: Context) {
 
@@ -108,6 +109,20 @@ internal class DictationOwner(private val context: Context) {
         val diedLoading = runCatching { loadMarker().readText() }.getOrNull()
         if (diedLoading != null) Log.w(TAG, "The last model load ended the process")
         if (loadsAtStart(prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD], diedLoading, prefs[Prefs.MODEL_NAME])) loadSelectedModelNow()
+    }
+
+    /** After the last path leaves, keep the idle countdown that frees the model. */
+    @MainThread
+    fun armIdleRelease() {
+        if (!destroyed) scheduleIdleRelease()
+    }
+
+    /** A kept owner applies model settings that changed while no path was attached. */
+    @MainThread
+    fun applyModelSettings() {
+        if (destroyed) return
+        val prefs = prefs()
+        modelSyncRequest(null, prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD])?.let(::requestModelSync)
     }
 
     /**
@@ -277,13 +292,21 @@ internal class DictationOwner(private val context: Context) {
         submit = ::submitModelTask,
         source = modelSource,
         isDestroyed = { state.destroyed },
-        onLoadSettled = { runOnMain { if (!destroyed) scheduleIdleRelease() } },
+        onLoadSettled = {
+            runOnMain {
+                if (destroyed) return@runOnMain
+                scheduleIdleRelease()
+                DictationRuntime.releaseOwnerIfIdle()
+            }
+        },
     )
 
     /** The one VAD for live parts and trimming, kept between dictations. */
     private val vadPool = VadPool { SileroDetector.load(SilenceTrimmer.modelFile(context)) }
 
-    private fun hasLoadedNative(): Boolean = models.loaded || vadPool.loaded
+    internal fun hasLoadedNative(): Boolean = models.loaded || vadPool.loaded
+
+    internal val loadingNative: Boolean get() = models.loading
 
     // --- Releasing the native models ---
 
@@ -320,7 +343,10 @@ internal class DictationOwner(private val context: Context) {
         }
         if (key == null || key == Prefs.IDLE_RELEASE_MINUTES.key) scheduleIdleRelease()
         if (key == null || key == Prefs.TRIM_SILENCE.key) vadPool.retryLoad()
-        modelSyncRequest(key, prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD])?.let(::requestModelSync)
+        // A kept owner with no path does not load or reload a model that nothing can use.
+        if (DictationRuntime.pathAttached) {
+            modelSyncRequest(key, prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD])?.let(::requestModelSync)
+        }
     }
 
     /** Keeps the prompts and the vocabulary the same as the file in the picked folder, if the user asked for it. */
@@ -447,6 +473,8 @@ internal class DictationOwner(private val context: Context) {
                     Log.i(TAG, "Releasing native models ($reason)")
                     models.unload()
                     vadPool.release()
+                    // After the last path left, idle release is the end of the keep window.
+                    runOnMain { if (!destroyed) DictationRuntime.releaseOwnerIfIdle() }
                 }
             }
         }
@@ -1607,7 +1635,8 @@ internal class DictationOwner(private val context: Context) {
 }
 
 /**
- * The one process owner. Paths attach and detach; the last detach shuts the owner down.
+ * The one process owner. Paths attach and detach. After the last detach the owner stays
+ * while idle release would still keep native resources, then shuts down.
  */
 internal object DictationRuntime {
     private val lock = Any()
@@ -1630,6 +1659,9 @@ internal object DictationRuntime {
     ).apply { allowCoreThreadTimeOut(true) }
 
     fun attached(path: DictationPath): Boolean = synchronized(lock) { path in paths }
+
+    /** True while the floating button or keyboard voice typing is attached. A kept owner alone is not enough. */
+    val pathAttached: Boolean get() = synchronized(lock) { paths.isNotEmpty() }
 
     @MainThread
     fun attachFloatingButton(context: Context, host: DictationHost): DictationOwner {
@@ -1694,14 +1726,35 @@ internal object DictationRuntime {
 
     @MainThread
     private fun attach(context: Context, path: DictationPath, host: DictationHost?): DictationOwner {
+        val reused: Boolean
         val live = synchronized(lock) {
             paths += path
+            reused = owner != null
             owner ?: DictationOwner(context.applicationContext).also { owner = it }
         }
         if (host != null) live.attachHost(host)
         live.start()
+        if (reused) live.applyModelSettings()
         live.updateFolderSync()
         return live
+    }
+
+    /**
+     * After idle release, screen off, or memory pressure: shut the owner down when no path
+     * remains and nothing loaded, loading, or held by a dictation.
+     */
+    @MainThread
+    fun releaseOwnerIfIdle() {
+        val live: DictationOwner
+        synchronized(lock) {
+            val current = owner ?: return
+            if (keepDictationOwner(paths, current.hasLoadedNative(), current.loadingNative, current.dictation.holdsNative)) return
+            owner = null
+            live = current
+        }
+        floatingHost = null
+        keyboardHost = null
+        live.shutdown()
     }
 
     @MainThread
@@ -1712,20 +1765,25 @@ internal object DictationRuntime {
             paths -= path
             remaining = paths.toSet()
             live = owner
-            if (shouldUnloadOnDetach(remaining)) owner = null
         }
         if (live == null) return
         if (path == DictationPath.FLOATING_BUTTON) floatingHost = null
         // Without a host while the leaving path's dictation ends: its messages belong to no screen
         // that stays, and its text must not go to the other path's editor.
         live.attachHost(null)
-        if (!shouldUnloadOnDetach(remaining)) live.abandonDictationOf(path)
+        live.abandonDictationOf(path)
         live.attachHost(if (path == DictationPath.FLOATING_BUTTON) keyboardHost else floatingHost)
         live.updateFolderSync()
-        if (shouldUnloadOnDetach(remaining)) {
-            floatingHost = null
-            keyboardHost = null
-            live.shutdown()
+        if (keepDictationOwner(remaining, live.hasLoadedNative(), live.loadingNative, live.dictation.holdsNative)) {
+            if (remaining.isEmpty()) live.armIdleRelease()
+            return
         }
+        synchronized(lock) {
+            if (owner !== live || paths.isNotEmpty()) return
+            owner = null
+        }
+        floatingHost = null
+        keyboardHost = null
+        live.shutdown()
     }
 }
