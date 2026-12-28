@@ -349,6 +349,7 @@ class SetupWizardActivity : StatusScreen() {
         page.addView(option("On this phone (recommended)", offline, R.drawable.ic_sym_memory, checked = { useLocal() }) { chooseMode(local = true) })
         val online = "Best for many languages, and no download. Your recording goes to a service you pick. Needs an API key and costs a little per minute."
         page.addView(option("In the cloud", online, R.drawable.ic_sym_cloud, checked = { !useLocal() }) { chooseMode(local = false) })
+        page.addView(note(AUDIO_NOTE))
     }
 
     /** Writes the mode only when it changes; the service loads or frees the model itself. */
@@ -783,6 +784,9 @@ class SetupWizardActivity : StatusScreen() {
         private const val STATE_WANTS_CLEANUP = "wants_cleanup"
         private const val STATE_PICKED_PROVIDER = "picked_cleanup_provider"
         private const val NEXT = "Next"
+
+        private const val AUDIO_NOTE = "Offline: your recording stays on this phone. Online: Budgie sends your recording " +
+            "to the provider you pick. AI cleanup and translation send the text, not the recording, to the provider you pick."
 
         private const val KEY_EXPLAINED = "The key is like a password for your account there. Budgie keeps it on this phone and sends it only to that service."
 
