@@ -6,6 +6,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -537,6 +538,10 @@ internal class ButtonOverlay(
         frame.mark = mark
         frame.isClickable = true
         frame.setOnClickListener { host.onTap() }
+        // At the screen edge the button lies in the back-gesture zone: a press on it is the button's.
+        frame.addOnLayoutChangeListener { v, left, top, right, bottom, _, _, _, _ ->
+            v.systemGestureExclusionRects = listOf(Rect(0, 0, right - left, bottom - top))
+        }
         frame.setOnLongClickListener {
             host.onAccessibilityLongClick()
             true

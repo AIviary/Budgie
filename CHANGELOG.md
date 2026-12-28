@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- With gesture navigation, a press or drag that starts on the floating button is no longer taken as a Back swipe.
+
 ## 2.3.0 – 2026-12-27
 
 ### Added
