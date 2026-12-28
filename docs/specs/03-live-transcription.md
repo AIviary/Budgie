@@ -210,18 +210,18 @@ If building it throws, the detector goes back to the pool before the exception i
 ### Silence trimming (the normal path)
 
 - **`prepareSamples(pcm, trim, normalize): FloatArray?`** (new, transcribe worker; called by `transcribe`, which PR 9 rewrites):
-  1. `Audio.pcmToFloats(pcm)`.
-  2. With `trim`, `trimSilence`:
+  1. Without `trim`, `Audio.pcmToFloats(pcm)`.
+  2. With `trim`, `trimSilence(pcm)`, which trims from the recorded bytes, so the whole recording is never held as floats too:
      - null means no speech: `prepareSamples` returns null, and `transcribe` fails with "No speech detected" and keeps the recording for a retry;
      - otherwise log "Trimmed silence: Xs -> Ys".
   3. With `normalize`, `Audio.normalize`, after trimming, so the level is measured on the speech that is sent. Log the gain.
-- **`trimSilence(samples)`:**
+- **`trimSilence(pcm)`:**
   - It checks a detector out of the pool.
-  - If there is none (the load failed, or destroyed), the recording is used untrimmed and `samples` is returned.
-  - Otherwise `SilenceTrimmer.trim(detector, samples)`, with the detector given back in a `finally`.
-  - An exception from the pass is logged, and the recording is used untrimmed. Today it ended the dictation with "Something went wrong".
-- **`SilenceTrimmer.trim(detector, samples)`:**
-  - It resets the detector and feeds it every whole window of `samples` (the last incomplete window is not fed, as above).
+  - If there is none (the load failed, or destroyed), the recording is used untrimmed and `Audio.pcmToFloats(pcm)` is returned.
+  - Otherwise `SilenceTrimmer.trim(detector, pcm)`, with the detector given back in a `finally`.
+  - An exception from the pass is logged, and the recording is used untrimmed (`Audio.pcmToFloats(pcm)`). Today it ended the dictation with "Something went wrong".
+- **`SilenceTrimmer.trim(detector, pcm)`** (and the same for a `FloatArray` of samples):
+  - It resets the detector and feeds it every whole window of the recording (the last incomplete window is not fed, as above). From PCM, only one window at a time and the kept speech become floats (`Audio.pcmSample`).
   - It flushes and collects the segments.
   - It widens them by `PAD_S`, clamps them to the recording (`speechRanges`), and joins them with `GAP_S` (`joinRanges`).
   - No segment: null.
@@ -426,7 +426,7 @@ internal interface VoiceDetector {
 
 **`SilenceTrimmer`** (an `object`; the old class and its `create`/`createVad` go away):
 - `const val WINDOW = 512`;
-- `trim(detector: VoiceDetector, samples: FloatArray): FloatArray?`;
+- `trim(detector: VoiceDetector, samples: FloatArray): FloatArray?` and `trim(detector: VoiceDetector, pcm: ByteArray): FloatArray?`, with the same result for the same audio;
 - `speechRanges(segments: List<IntRange>, total: Int, pad: Int): List<IntRange>`: each non-empty segment widened by `pad`, clamped to `0..total-1`, sorted, and merged where a range starts at or before the previous end + 1;
 - `joinRanges(samples: FloatArray, ranges: List<IntRange>, gap: Int): FloatArray`: the ranges in order, with `gap` zero samples between them;
 - `modelFile(ctx: Context): File?`;
@@ -489,7 +489,7 @@ Test audio can use samples whose value encodes their position (the tests use `in
   - **`joinRanges` (review round 1)** takes an `origin` (default 0): the absolute sample of `samples[0]`, used by live parts whose buffer had its front dropped.
   - **Edge glow level (review round 1).** The service hands the plain `MicLevel.of` value to the budgie and to the edge glows. `BudgieView` applies `loudness` itself; `EdgeGlowView` uses the value as it is, so the glow follows the raw level.
   - **`trimSilence` (review round 1)** catches `Exception` only and then uses the recording untrimmed. An `Error` (out of memory, say) reaches the worker's catch, which ends in `fail` with the recording, so a retry is offered.
-  - **`onDestroy` (review round 1).** If the model executor refuses the work (`RejectedExecutionException`), `vadPool.close()` runs on the main thread instead.
+  - **`onDestroy` (review round 1).** `vadPool.close()` runs on the model thread. The model executor is process-wide and never shut down, so it does not refuse that work.
   - **Closed sink (review round 1).** `LiveSink` has `closed` (default false). The segmenter thread stops feeding once the sink says it is closed (a part failed), ends, and cancels the sink; the recording then takes the normal path.
   - **Capture buffer (review round 1, deep review).** It grows by about 1.5 times, or to what an append needs if that is more. The round-1 cap at the recording limit plus 5 s (`LIMIT_SLACK_MS`, `capacityLimit`) is gone: it saved at most about 2.5 MB near the end of a 10-minute recording.
   - **Interrupts (review round 1, deep review).** Nothing interrupts the segmenter thread, so `LiveCapture` has no interrupt branch (deep review: the `stopping` flag, the "interrupted before the stop" check and the second catch-up feed are gone). It hands over after the pump's last drain following the stop, which fed every stored sample. `takeSegmenter` returns null at once when the capture was already cancelled. `LiveSegmenter.finish` interrupted still returns `Failed`, cancels the parts still waiting and sets the interrupt flag again.

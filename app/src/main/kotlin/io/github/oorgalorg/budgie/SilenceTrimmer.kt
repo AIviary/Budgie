@@ -27,20 +27,33 @@ internal object SilenceTrimmer {
      * null when the detector hears none. The last incomplete window is not fed: the native VAD
      * ignores it even on flush, and the padding reaches the end of the recording anyway.
      */
-    fun trim(detector: VoiceDetector, samples: FloatArray): FloatArray? {
+    fun trim(detector: VoiceDetector, samples: FloatArray): FloatArray? =
+        trim(detector, samples.size) { from, dest, to, count -> System.arraycopy(samples, from, dest, to, count) }
+
+    /** The same from PCM16 as recorded. Only one window at a time and the kept speech become floats. */
+    fun trim(detector: VoiceDetector, pcm: ByteArray): FloatArray? =
+        trim(detector, pcm.size / 2) { from, dest, to, count ->
+            for (i in 0 until count) dest[to + i] = Audio.pcmSample(pcm, from + i)
+        }
+
+    /** [copy] puts `count` samples of the recording, from sample `from`, into `dest` at `to`. */
+    private inline fun trim(
+        detector: VoiceDetector, total: Int, copy: (from: Int, dest: FloatArray, to: Int, count: Int) -> Unit,
+    ): FloatArray? {
         detector.reset()
-        val window = detector.windowSize
+        val window = FloatArray(detector.windowSize)
         var at = 0
-        while (at + window <= samples.size) {
-            detector.acceptWindow(samples, at)
-            at += window
+        while (at + window.size <= total) {
+            copy(at, window, 0, window.size)
+            detector.acceptWindow(window, 0)
+            at += window.size
         }
         detector.flush()
         val segments = ArrayList<IntRange>()
         while (true) segments += detector.poll() ?: break
-        val ranges = speechRanges(segments, samples.size, Audio.samples(Audio.PAD_S))
+        val ranges = speechRanges(segments, total, Audio.samples(Audio.PAD_S))
         if (ranges.isEmpty()) return null
-        return joinRanges(samples, ranges, Audio.samples(Audio.GAP_S))
+        return joinRanges(ranges, Audio.samples(Audio.GAP_S), copy)
     }
 
     /**
@@ -70,7 +83,13 @@ internal object SilenceTrimmer {
      * positions of a recording whose sample [origin] is samples[0] (the live segmenter lets go of
      * older audio).
      */
-    fun joinRanges(samples: FloatArray, ranges: List<IntRange>, gap: Int, origin: Int = 0): FloatArray {
+    fun joinRanges(samples: FloatArray, ranges: List<IntRange>, gap: Int, origin: Int = 0): FloatArray =
+        joinRanges(ranges, gap) { from, dest, to, count -> System.arraycopy(samples, from - origin, dest, to, count) }
+
+    /** The same join for any source: [copy] as in [trim]. */
+    private inline fun joinRanges(
+        ranges: List<IntRange>, gap: Int, copy: (from: Int, dest: FloatArray, to: Int, count: Int) -> Unit,
+    ): FloatArray {
         if (ranges.isEmpty()) return FloatArray(0)
         var size = gap * (ranges.size - 1)
         for (range in ranges) size += range.last - range.first + 1
@@ -79,7 +98,7 @@ internal object SilenceTrimmer {
         for ((i, range) in ranges.withIndex()) {
             if (i > 0) to += gap
             val length = range.last - range.first + 1
-            System.arraycopy(samples, range.first - origin, joined, to, length)
+            copy(range.first, joined, to, length)
             to += length
         }
         return joined

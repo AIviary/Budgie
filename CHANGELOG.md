@@ -4,6 +4,30 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- A vocabulary term of up to three capitals, such as `AM = a m`, no longer makes AI cleanup lose the everyday word ("I am" became nothing).
+- With **Always ready**, a model whose loading ends Budgie (a damaged file, or a model too big for the phone) is no longer loaded again at every start. Budgie stays up, so another model can be picked. The next dictation still tries the model, and another model loads at the start as usual.
+- Cleanup and translation of a long dictation (past about 15 minutes) with Claude or Gemini no longer end as "The result was cut off (too long)".
+- Gemini models whose thinking can't be turned off, such as `gemini-2.5-pro`, get the time and room they need, so cleanup with them no longer times out or gets cut off.
+- After the floating button was turned off and on again, a chosen **CPU cores** setting could stop applying, and two models could be in memory for a moment. The old model is now freed before the next one loads.
+- When a recording can't be handed to the local model, the button turns orange for a retry. It no longer stays busy until you hold it.
+- On the voice typing screen, a short message such as "Loading model…" or the 30-second warning goes away again and the status shows.
+- In the setup assistant, **Next** with an empty key field keeps the field's focus and the keyboard.
+- The daily update check runs again after the phone's clock was set back. Turning the phone during the check no longer sends a second request.
+- A server whose certificate the phone doesn't trust now gives "The server's certificate isn't trusted by this phone", not a technical error text.
+- An error that says "insufficient" about something other than the account, such as too little audio, no longer reads "No credit left on the API account".
+- A long recording for Gemini is uploaded only to an https address of Google's own servers.
+- Cancelling a download right after continuing it now deletes the part already downloaded, like any other cancel. The row no longer goes back to "Paused". Only when Android refuses to start the download at that moment does the part stay, with the row at "Paused".
+- After a change of Android's font size or **Bold text** setting, the message, the language badge and the ✕ beside the floating button use the new text style at once.
+- If Android drops the floating button's window, Budgie adds the button again.
+- TalkBack reads the ✕ that discards a failed dictation as a button.
+- **App by app** opens faster and uses less memory: it reads the icons of the apps it shows, not of every installed app. In a search, the icons appear a moment after the names.
+- In a right-to-left language, the choice dialogs with descriptions are indented on the correct side.
+- When Budgie finds a second list of saved cleanup prompts that it can't read in full, it now keeps a copy of that one too. Before, only the first such list was kept, so prompts in a later one could be lost.
+- When the floating button is turned off during a dictation, that dictation now ends. Before, it could stay as a retry that nothing could reach, with the voice screen showing **Finish dictation with the floating button**, or keep recording.
+- A floating-button dictation is no longer typed into the voice screen's text field when the floating button goes away meanwhile.
+- The floating button no longer shows the voice screen's dictation as its own, and its ✕ and hot bar no longer change it. A tap or hold on it then shows **Finish the dictation on the voice screen**.
+
 ## 2.4.0-beta.1 – 2026-12-28
 
 This is a beta of 2.4.0.

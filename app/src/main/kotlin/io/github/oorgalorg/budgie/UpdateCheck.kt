@@ -31,9 +31,15 @@ internal object UpdateCheck {
         val url: String,
     )
 
-    /** True when no successful check is stored, or the last one is at least a day old. */
+    /** A request is under way. Main thread only; process-wide, so a rotation doesn't send a second one. */
+    var running = false
+
+    /**
+     * True when no check is stored, or the last one is at least a day old or lies in the future
+     * (the clock was set back).
+     */
     fun needsCheck(lastCheckMs: Long?, nowMs: Long): Boolean =
-        lastCheckMs == null || nowMs - lastCheckMs >= DAY_MS
+        lastCheckMs == null || nowMs < lastCheckMs || nowMs - lastCheckMs >= DAY_MS
 
     fun lastCheckMs(prefs: SharedPreferences): Long? =
         prefs[Prefs.UPDATE_CHECK_AT]?.toLongOrNull()

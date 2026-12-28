@@ -1,5 +1,6 @@
 package io.github.oorgalorg.budgie
 
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
@@ -184,6 +185,7 @@ object GeminiTranscribe {
                 when {
                     code !in 200..299 -> Step.done(TranscriberClient.Result(null, apiErrorMessage(code, body), code))
                     uploadUrl.isNullOrBlank() -> Step.done(TranscriberClient.Result(null, "Gemini file upload did not start"))
+                    !isGoogleUploadUrl(uploadUrl) -> Step.unreadable()
                     else -> Step(next = uploadUrl)
                 }
             },
@@ -192,6 +194,12 @@ object GeminiTranscribe {
             if (uploadUrl == null) callback(step.result)
             else finishUpload(client, uploadUrl, wav, target, language, handle, callback)
         }
+    }
+
+    /** The recording goes only to an https address of Google's API hosts, whatever the reply names. */
+    internal fun isGoogleUploadUrl(url: String): Boolean {
+        val parsed = url.toHttpUrlOrNull() ?: return false
+        return parsed.isHttps && (parsed.host == "googleapis.com" || parsed.host.endsWith(".googleapis.com"))
     }
 
     private fun finishUpload(
@@ -263,6 +271,7 @@ object GeminiTranscribe {
     ) {
         val request = buildRequestOrNull { url("${origin(target)}/v1beta/${file.name}").auth(target).get() }
         if (request == null) {
+            deleteQuietly(client, target, file)
             callback(TranscriberClient.Result(null, "Gemini file upload returned no file")); return
         }
         client.enqueueRead<Step<UploadedFile>>(request, handle, Step.unreadable(),

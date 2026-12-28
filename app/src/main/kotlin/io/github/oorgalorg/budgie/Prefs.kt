@@ -112,6 +112,8 @@ object Prefs {
     val CUSTOM_POST_PROCESSING_PROMPT = OptionalStringPref("custom_post_processing_prompt")
     val CUSTOM_CLEANUP_PROMPTS = OptionalStringPref("custom_cleanup_prompts")
     val CUSTOM_CLEANUP_PROMPTS_UNREADABLE = OptionalStringPref("custom_cleanup_prompts_unreadable")
+    /** The newest list that couldn't be read in full, once the key above holds the first one. */
+    val CUSTOM_CLEANUP_PROMPTS_UNREADABLE_NEWEST = OptionalStringPref("custom_cleanup_prompts_unreadable_newest")
     val SELECTED_CLEANUP_PROMPT = OptionalStringPref("selected_cleanup_prompt")
     /** The picked folder of [SharedFolder], as a tree URI. Access to it belongs to this install, so it is not backed up. */
     val PROMPT_FILE_FOLDER = OptionalStringPref("prompt_vocab_folder_uri", BackupRule.NEVER)
@@ -226,7 +228,8 @@ object Prefs {
     val declared: List<Pref<*>> by lazy {
         val own = listOf(
             USE_LOCAL, MODEL_NAME, LANGUAGE, VOCABULARY, POST_PROCESSING_PROMPT, CUSTOM_POST_PROCESSING_PROMPT,
-            CUSTOM_CLEANUP_PROMPTS, CUSTOM_CLEANUP_PROMPTS_UNREADABLE, SELECTED_CLEANUP_PROMPT,
+            CUSTOM_CLEANUP_PROMPTS, CUSTOM_CLEANUP_PROMPTS_UNREADABLE, CUSTOM_CLEANUP_PROMPTS_UNREADABLE_NEWEST,
+            SELECTED_CLEANUP_PROMPT,
             SIMPLE_FIX_RECOGNITION, SIMPLE_QUESTION_MARKS, SIMPLE_DROP_RESTARTS, SIMPLE_KEEP_CORRECTIONS,
             SIMPLE_FORMAT_LISTS, SIMPLE_SPOKEN_PUNCTUATION, SIMPLE_REMOVE_FILLERS, CLEANUP_EXTRA_INSTRUCTIONS,
             SIMPLE_REWRITE_LEVEL, CLEANUP_TONE, CLEANUP_TECHNICAL, CLEANUP_CUSTOM_STYLE,

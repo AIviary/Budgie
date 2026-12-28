@@ -13,6 +13,7 @@ import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
@@ -41,6 +42,17 @@ class VoiceInputMethodService : InputMethodService() {
     private var sessionClosed = false
     private var startedDictation = false
     private var lastFeedback: String? = null
+        set(value) {
+            // An earlier timed message must not clear this one early.
+            main.removeCallbacks(clearFeedback)
+            field = value
+        }
+
+    /** Ends a timed message; a newer message cancels it and posts its own. */
+    private val clearFeedback = Runnable {
+        lastFeedback = null
+        refreshUi()
+    }
 
     /** True when this input session started in a password editor. Never cleared mid-session. */
     private var startedInPassword = false
@@ -56,6 +68,12 @@ class VoiceInputMethodService : InputMethodService() {
             main.post {
                 lastFeedback = text
                 statusView?.text = text
+                // As above the floating button: Android's "Time to take action" may ask for longer.
+                val accessibility = getSystemService(AccessibilityManager::class.java)
+                val readingMs = DictationHost.readingMs(durationMs) {
+                    accessibility?.getRecommendedTimeoutMillis(it, AccessibilityManager.FLAG_CONTENT_TEXT) ?: it
+                }
+                if (readingMs != DictationHost.UNTIL_CLEARED) main.postDelayed(clearFeedback, readingMs)
             }
         }
 
@@ -112,6 +130,7 @@ class VoiceInputMethodService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        main.removeCallbacks(clearFeedback)
         stopIfBusy()
         DictationRuntime.hideKeyboardVoiceHost()
         DictationRuntime.detachKeyboardVoiceTyping()
@@ -385,18 +404,8 @@ class VoiceInputMethodService : InputMethodService() {
     }
 
     private fun stopIfBusy() {
-        val live = owner ?: return
-        if (!ownsDictation()) {
-            startedDictation = false
-            return
-        }
-        when (keyboardDismissStop(owns = true, live.dictation)) {
-            KeyboardDismissStop.ABORT -> live.abortRecording()
-            KeyboardDismissStop.STOP_WAITING -> live.stopWaiting("Stopped")
-            KeyboardDismissStop.DISCARD -> live.discardFailed()
-            KeyboardDismissStop.STOP_INSERT -> live.stopInserting()
-            KeyboardDismissStop.NONE -> Unit
-        }
+        // One step to Idle, however many of hide, finish and window-hidden follow each other.
+        owner?.abandonDictationOf(DictationPath.KEYBOARD_VOICE_TYPING)
         startedDictation = false
     }
 

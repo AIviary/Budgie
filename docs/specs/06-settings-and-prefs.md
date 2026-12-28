@@ -70,6 +70,7 @@ Backup rules: **Yes** (backed up and restored), **Never** (never leaves the phon
 | `custom_post_processing_prompt` | String | absent | Yes | **old key**, read only by the migration |
 | `custom_cleanup_prompts` | String | absent | Yes | JSON array `{id, name, text}` |
 | `custom_cleanup_prompts_unreadable` | String | absent | Yes | copy of a list that couldn't be read in full |
+| `custom_cleanup_prompts_unreadable_newest` | String | absent | Yes | the newest such list, once the first copy exists |
 | `selected_cleanup_prompt` | String | absent | Yes | `simple`, `dev` or a saved id |
 | `overlay_mode` | String | `"keyboard"` | Yes | `keyboard` = only while typing; any other value = always |
 | `app_list` | String | `""` | Yes | (1.13.1) package names, one per line; empty = no filter |

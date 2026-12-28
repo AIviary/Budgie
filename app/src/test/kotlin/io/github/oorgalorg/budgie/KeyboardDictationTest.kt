@@ -83,12 +83,27 @@ class KeyboardDictationTest {
         assertNull(keyboardPickLabel(null))
     }
 
+    @Test fun `the button is idle through a voice screen dictation and shows its own`() {
+        val recording = Dictation.Recording(1)
+        assertEquals(Dictation.Idle, buttonState(DictationPath.KEYBOARD_VOICE_TYPING, recording))
+        assertEquals(recording, buttonState(DictationPath.FLOATING_BUTTON, recording))
+        assertEquals(Dictation.Idle, buttonState(null, Dictation.Idle))
+    }
+
     @Test fun `dismiss stops only a dictation this path started`() {
-        assertEquals(KeyboardDismissStop.NONE, keyboardDismissStop(owns = false, Dictation.Recording(1)))
-        assertEquals(KeyboardDismissStop.NONE, keyboardDismissStop(owns = true, Dictation.Idle))
-        assertEquals(KeyboardDismissStop.ABORT, keyboardDismissStop(owns = true, Dictation.Recording(1)))
-        assertEquals(KeyboardDismissStop.STOP_WAITING, keyboardDismissStop(owns = true, Dictation.Transcribing(1)))
-        assertEquals(KeyboardDismissStop.DISCARD, keyboardDismissStop(owns = true, Dictation.Retry(RetryPayload.Text("hello"))))
-        assertEquals(KeyboardDismissStop.STOP_INSERT, keyboardDismissStop(owns = true, Dictation.Inserting(1)))
+        assertEquals(PathStop.NONE, pathStop(owns = false, Dictation.Recording(1)))
+        assertEquals(PathStop.NONE, pathStop(owns = true, Dictation.Idle))
+        assertEquals(PathStop.ABORT, pathStop(owns = true, Dictation.Recording(1)))
+        assertEquals(PathStop.STOP_WAITING, pathStop(owns = true, Dictation.Transcribing(1)))
+        assertEquals(PathStop.DISCARD, pathStop(owns = true, Dictation.Retry(RetryPayload.Text("hello"))))
+        assertEquals(PathStop.STOP_INSERT, pathStop(owns = true, Dictation.Inserting(1)))
+    }
+
+    @Test fun `a message until cleared keeps no timeout, a timed one takes Android's longer time`() {
+        // Android returns the larger of the time given and the user's setting: -1 would end the message at once.
+        val recommend = { ms: Int -> maxOf(ms, 10_000) }
+        assertEquals(DictationHost.UNTIL_CLEARED, DictationHost.readingMs(DictationHost.UNTIL_CLEARED, recommend))
+        assertEquals(10_000L, DictationHost.readingMs(1500L, recommend))
+        assertEquals(1500L, DictationHost.readingMs(1500L) { it })
     }
 }

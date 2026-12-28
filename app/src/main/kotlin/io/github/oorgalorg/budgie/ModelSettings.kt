@@ -13,6 +13,15 @@ val MODEL_SETTING_KEYS: Set<String> = listOf(
 data class ModelSyncRequest(val allowLoad: Boolean)
 
 /**
+ * Whether the service loads the [selected] model when it starts. Not when its load ended the
+ * process last time ([diedLoading], null when no load did): loading again at every start would
+ * end it every time, and the settings live in that process. The next dictation still tries, and
+ * another model loads at start as usual.
+ */
+fun loadsAtStart(useLocal: Boolean, lazyLoad: Boolean, diedLoading: String?, selected: String): Boolean =
+    useLocal && !lazyLoad && diedLoading != selected
+
+/**
  * The request for a change of [key] (null: the prefs were cleared), or null when the key isn't a
  * model setting. [useLocal] and [lazyLoad] are the values after the change. Only offline mode
  * without lazy load keeps a model loaded ahead of the first dictation, so only the switches into

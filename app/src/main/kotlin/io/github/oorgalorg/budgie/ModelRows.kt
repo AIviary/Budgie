@@ -256,9 +256,8 @@ internal class ModelRowBinder(
             return
         }
         // An end can move the selection or the pending one, which other rows' radios show.
+        // The rest of the screen is refreshed by the screen itself (StatusScreen.downloadEnded).
         rows.values.forEach { update(it.model) }
-        // A model was installed and maybe selected: the rest of the screen depends on that.
-        if (state == DownloadState.Done) screen.refresh()
     }
 
     private fun onTap(model: Model) {

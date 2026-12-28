@@ -607,4 +607,13 @@ class SetupFlowTest {
         val sizes = MODEL_CATALOG.filter { !it.legacy }.map { it.sizeMb }
         assertEquals("${sizes.min()}–${sizes.max()}", downloadSizeRangeMb())
     }
+
+    @Test
+    fun `a cloud save writes only for a typed key, a removed key or a changed address`() {
+        assertFalse(cloudSaveWrites("", false, null, ""))
+        assertFalse(cloudSaveWrites("", false, "https://host/v1", "https://host/v1"))
+        assertTrue(cloudSaveWrites("key", false, null, ""))
+        assertTrue(cloudSaveWrites("", true, "https://host/v1", "https://host/v1"))
+        assertTrue(cloudSaveWrites("", false, "", "https://host/v1"))
+    }
 }

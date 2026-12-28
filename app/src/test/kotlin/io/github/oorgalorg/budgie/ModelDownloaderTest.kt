@@ -18,6 +18,7 @@ import java.net.UnknownHostException
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -330,6 +331,16 @@ internal class ModelDownloaderTest {
         assertEquals(DownloadState.Done, runDownload())
     }
 
+    @Test fun `a cancel before the thread starts drops what an earlier attempt kept`() {
+        fake.always[decoderUrl] = Reply(failOpen = UnknownHostException("example.test"))
+        assertEquals(DownloadState.Error("No connection. Tap to continue."), runDownload())
+        assertNotNull(ModelDownloader.pausedProgress(whisper))
+        assertTrue(ModelDownloader.reserve(whisper))
+        dropReservation()
+        assertNull(ModelDownloader.pausedProgress(whisper))
+        assertFalse(staging(whisper).exists())
+    }
+
     // --- Selection ---
 
     @Test fun `only the latest requested download is pending`() {
@@ -639,6 +650,33 @@ internal class ModelDownloaderTest {
         val paused = eventsOf(whisper).single() as DownloadState.Paused
         assertTrue(paused.progress > 0f)
         assertEquals(paused.progress, ModelDownloader.pausedProgress(whisper)!!, 0f)
+    }
+
+    @Test fun `a cleanup asked for while one runs waits for it and does no more`() {
+        staging(whisper).mkdirs()
+        File(staging(whisper), "base-encoder.int8.onnx").writeBytes(encoder)
+        // The direct executor runs listeners on the cleanup's thread: this one holds the first cleanup.
+        val reached = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        ModelDownloader.addListener { _, state ->
+            if (state is DownloadState.Paused) {
+                reached.countDown()
+                release.await(10, TimeUnit.SECONDS)
+            }
+        }
+        val first = Thread { ModelDownloader.pruneInstalled(filesDir, cacheDir) }.apply { start() }
+        assertTrue(reached.await(10, TimeUnit.SECONDS))
+        val second = Thread { ModelDownloader.pruneInstalled(filesDir, cacheDir) }.apply { start() }
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (second.state != Thread.State.BLOCKED && System.nanoTime() < deadline) Thread.sleep(5)
+        assertEquals(Thread.State.BLOCKED, second.state)
+        release.countDown()
+        first.join(10_000)
+        second.join(10_000)
+        assertEquals(1, eventsOf(whisper).count { it is DownloadState.Paused })
+        // A later one runs again.
+        ModelDownloader.pruneInstalled(filesDir, cacheDir)
+        assertEquals(2, eventsOf(whisper).count { it is DownloadState.Paused })
     }
 
     @Test fun `a paused download counts its 7 days from its last attempt`() {

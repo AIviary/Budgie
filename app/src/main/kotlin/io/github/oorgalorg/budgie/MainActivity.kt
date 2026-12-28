@@ -26,8 +26,6 @@ class MainActivity : StatusScreen() {
     /** Read once per screen. */
     private val installed: UpdateCheck.Installed by lazy { UpdateCheck.installed(this) }
 
-    private var updateCheckRunning = false
-
     init {
         Store.attachInAppUpdates(this)
     }
@@ -172,16 +170,20 @@ class MainActivity : StatusScreen() {
     /** Fetches GitHub Releases at most once a day. A failure leaves the row as it is. */
     private fun checkForUpdates() {
         val prefs = prefs()
-        if (updateCheckRunning || !UpdateCheck.needsCheck(UpdateCheck.lastCheckMs(prefs), System.currentTimeMillis())) return
-        updateCheckRunning = true
+        if (UpdateCheck.running || !UpdateCheck.needsCheck(UpdateCheck.lastCheckMs(prefs), System.currentTimeMillis())) return
+        UpdateCheck.running = true
         val appPrefs = Prefs.of(applicationContext)
         UpdateCheck.fetch { releases ->
             val now = System.currentTimeMillis()
-            if (releases != null) UpdateCheck.storeSuccess(appPrefs, releases, installed, now)
-            else UpdateCheck.storeFailure(appPrefs, now)
-            Handler(Looper.getMainLooper()).post {
-                updateCheckRunning = false
-                if (!isDestroyed) refresh()
+            try {
+                if (releases != null) UpdateCheck.storeSuccess(appPrefs, releases, installed, now)
+                else UpdateCheck.storeFailure(appPrefs, now)
+            } finally {
+                // Also when storing throws: the flag would otherwise block every check until the process ends.
+                Handler(Looper.getMainLooper()).post {
+                    UpdateCheck.running = false
+                    if (!isDestroyed) refresh()
+                }
             }
         }
     }

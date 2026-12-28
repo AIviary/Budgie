@@ -28,7 +28,6 @@ import java.util.concurrent.CompletableFuture
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -54,6 +53,13 @@ internal interface DictationHost {
 
     companion object {
         const val UNTIL_CLEARED = Long.MAX_VALUE
+
+        /**
+         * How long a message shows: [recommend] is Android's "Time to take action" for a time in ms.
+         * [UNTIL_CLEARED] stays as it is: as an Int it is -1, which would end the message at once.
+         */
+        fun readingMs(durationMs: Long, recommend: (Int) -> Int): Long =
+            if (durationMs == UNTIL_CLEARED) UNTIL_CLEARED else recommend(durationMs.toInt()).toLong()
     }
 }
 
@@ -75,6 +81,7 @@ internal class DictationOwner(private val context: Context) {
         private const val SEGMENTER_JOIN_MS = 2000L
         private const val MAX_EMPTY_READS = 100
         private const val EMPTY_READ_WAIT_MS = 10L
+        private const val MODEL_TASK_REFUSED = "Couldn't start"
         private const val MIC_SILENCED = "No sound: the microphone is off, or a call or another app is using it"
         private const val WHISPER_CHECK_TOO_LATE = "Not translated: the recording ended before Budgie had checked for a Whisper model"
     }
@@ -98,17 +105,21 @@ internal class DictationOwner(private val context: Context) {
         prefs().registerOnSharedPreferenceChangeListener(prefsListener)
         updateFolderSync()
         val prefs = prefs()
-        if (prefs[Prefs.USE_LOCAL] && !prefs[Prefs.LAZY_MODEL_LOAD]) loadSelectedModelNow()
+        val diedLoading = runCatching { loadMarker().readText() }.getOrNull()
+        if (diedLoading != null) Log.w(TAG, "The last model load ended the process")
+        if (loadsAtStart(prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD], diedLoading, prefs[Prefs.MODEL_NAME])) loadSelectedModelNow()
     }
+
+    /**
+     * There while a model loads, holding its name. A damaged model file, or one too big for the phone, ends the
+     * process inside the native load, where nothing can be caught; the file is then still there
+     * at the next start.
+     */
+    private fun loadMarker(): File = File(context.filesDir, "model-loading")
 
     @MainThread
     fun updateFolderSync() {
-        val run = folderSyncShouldRun(
-            prefs()[Prefs.PROMPT_FILE_SYNC],
-            floatingButtonAttached(),
-            keyboardPathOn(),
-        )
-        if (run) promptSync.update() else promptSync.stop()
+        if (folderSyncOn()) promptSync.update() else promptSync.stop()
     }
 
     @MainThread
@@ -120,14 +131,24 @@ internal class DictationOwner(private val context: Context) {
         }
     }
 
-    /** Stop a dictation that needed the floating button, without unloading the model. */
+    /**
+     * [path] is going away or its screen is dismissed: its own dictation ends in Idle, without
+     * unloading the model. A Retry left behind would have no control that may retry or discard
+     * it, and would keep the other path waiting. Another path's dictation is left alone.
+     */
     @MainThread
-    fun abandonButtonDictation() {
+    fun abandonDictationOf(path: DictationPath) {
         if (destroyed) return
-        if (dictation.recording) abortRecording()
-        else if (dictation is Dictation.Transcribing) stopWaiting("Stopped")
-        else if (dictation is Dictation.Inserting) stopInserting()
-        else if (dictation is Dictation.Retry) discardFailed()
+        when (pathStop(owns = dictationPath == path, dictation)) {
+            PathStop.ABORT -> abortRecording()
+            PathStop.STOP_WAITING -> {
+                stopWaiting("Stopped")
+                discardFailed()
+            }
+            PathStop.DISCARD -> discardFailed()
+            PathStop.STOP_INSERT -> stopInserting()
+            PathStop.NONE -> Unit
+        }
     }
 
     @MainThread
@@ -161,17 +182,18 @@ internal class DictationOwner(private val context: Context) {
                 Log.e(TAG, "Cleanup after destroy failed", t)
             }
         }
-        try {
-            modelExecutor.execute(freeNative)
-        } catch (_: RejectedExecutionException) {
-            Log.w(TAG, "The model thread is gone; closing the VAD here")
-            vadPool.close()
-        }
-        modelExecutor.shutdown()
+        modelExecutor.execute(freeNative)
         started = false
     }
 
     private fun floatingButtonAttached(): Boolean = DictationRuntime.attached(DictationPath.FLOATING_BUTTON)
+
+    /**
+     * Folder sync runs with "Keep in sync" on while the floating button or keyboard voice typing is on.
+     * The cheap answers first: [keyboardPathOn] may ask the input method manager, per changed pref.
+     */
+    private fun folderSyncOn(): Boolean =
+        prefs()[Prefs.PROMPT_FILE_SYNC] && (floatingButtonAttached() || keyboardPathOn())
 
     /** Keyboard voice typing counts while the input method is bound or Android still lists it. */
     private fun keyboardPathOn(): Boolean =
@@ -238,11 +260,7 @@ internal class DictationOwner(private val context: Context) {
 
     // --- Local model ---
 
-    // Single worker thread with idle timeout; prevents holding a thread when idle.
-    private val modelExecutor: ExecutorService = ThreadPoolExecutor(
-        1, 1, 60L, TimeUnit.SECONDS, LinkedBlockingQueue(),
-        { runnable -> Thread(runnable, CpuPin.MODEL_THREAD) },
-    ).apply { allowCoreThreadTimeOut(true) }
+    private val modelExecutor: ExecutorService get() = DictationRuntime.modelExecutor
 
     /** The service's side of [ModelHolder]; every method runs on the model thread. */
     private val modelSource = object : LocalModelSource<LocalTranscriber> {
@@ -295,7 +313,7 @@ internal class DictationOwner(private val context: Context) {
 
     /** Android calls it on the main thread, once per key whose value changed (null: all were cleared). */
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-        if (folderSyncShouldRun(prefs()[Prefs.PROMPT_FILE_SYNC], floatingButtonAttached(), keyboardPathOn())) {
+        if (folderSyncOn()) {
             promptSync.onPrefChanged(key)
         } else {
             promptSync.stop()
@@ -325,7 +343,7 @@ internal class DictationOwner(private val context: Context) {
     }
 
     /**
-     * Queues [task] on the model thread; false once destroyed or when the executor refuses it.
+     * Queues [task] on the model thread; false once destroyed, or with no memory for the queue entry.
      * An exception escaping a pool thread would end the process, so it is logged here.
      */
     @AnyThread
@@ -341,8 +359,8 @@ internal class DictationOwner(private val context: Context) {
             }
             true
         } catch (t: Throwable) {
-            // Rejected after shutdown, or no memory for the queue entry: either way the caller
-            // must learn it, so a counted load gives its count back.
+            // No memory for the queue entry: the caller must learn it, so a counted load gives
+            // its count back.
             Log.w(TAG, "Model task refused (${t.javaClass.simpleName})")
             false
         }
@@ -376,11 +394,14 @@ internal class DictationOwner(private val context: Context) {
     private fun loadModel(key: ModelLoadKey): LocalTranscriber? {
         CpuPin.prepareLoad(key.cluster)
         var model: LocalTranscriber? = null
+        val marker = loadMarker()
         try {
+            runCatching { marker.writeText(key.model) }
             model = LocalTranscriber.create(
                 File(LocalTranscriber.modelsDir(context), key.model), threadsForLoad(key.threads, key.cluster), key.language,
             )
         } finally {
+            runCatching { marker.delete() }
             if (model != null) {
                 CpuPin.afterLoad(key.cluster)
                 // Only the workers stay pinned: this thread is unpinned now, and the next decode pins it again.
@@ -1198,7 +1219,7 @@ internal class DictationOwner(private val context: Context) {
             Route.CLOUD_PREPARED -> transcribeApi(pcm, Audio.floatsToPcm(samples), sessionId)
             Route.WHISPER_TRANSLATION -> {
                 showFeedback("Translating with Whisper…", 1500)
-                submitModelTask { translateWithWhisper(pcm, samples, sessionId) }
+                if (!submitModelTask { translateWithWhisper(pcm, samples, sessionId) }) fail(pcm, MODEL_TASK_REFUSED, sessionId)
             }
             Route.LOCAL -> transcribeOnPhone(pcm, samples, sessionId)
             // Sent above, before the samples were prepared.
@@ -1218,7 +1239,7 @@ internal class DictationOwner(private val context: Context) {
         ensureModelLoaded()
         if (!models.loaded && state.isActive(sessionId)) showFeedback("Loading model…", 1500)
         // Queued behind the load: it runs as soon as the model is ready.
-        submitModelTask { transcribeLocal(pcm, samples, sessionId) }
+        if (!submitModelTask { transcribeLocal(pcm, samples, sessionId) }) fail(pcm, MODEL_TASK_REFUSED, sessionId)
     }
 
     /** Model thread. The result is reported once the decode has returned. */
@@ -1361,13 +1382,14 @@ internal class DictationOwner(private val context: Context) {
     /** The recording as the model or the upload gets it: trimmed, then normalized. Null: no speech. */
     @WorkerThread
     private fun prepareSamples(pcm: ByteArray, trim: Boolean, normalize: Boolean): FloatArray? {
-        var samples = Audio.pcmToFloats(pcm)
-        if (trim) {
-            val speech = trimSilence(samples) ?: return null
+        val samples = if (trim) {
+            val speech = trimSilence(pcm) ?: return null
             Log.i(TAG, "Trimmed silence: %.1fs -> %.1fs".format(
-                samples.size / Audio.SAMPLE_RATE.toFloat(), speech.size / Audio.SAMPLE_RATE.toFloat(),
+                pcm.size / 2 / Audio.SAMPLE_RATE.toFloat(), speech.size / Audio.SAMPLE_RATE.toFloat(),
             ))
-            samples = speech
+            speech
+        } else {
+            Audio.pcmToFloats(pcm)
         }
         // After trimming, so the level is measured on the speech that is sent.
         if (normalize) {
@@ -1403,20 +1425,20 @@ internal class DictationOwner(private val context: Context) {
     }
 
     /**
-     * [samples] without their silence, or null when there is no speech. Without a VAD (its load
+     * [pcm] without its silence, or null when there is no speech. Without a VAD (its load
      * failed, or the service is going away), or if the pass throws, the recording is used as it is.
      */
     @WorkerThread
-    private fun trimSilence(samples: FloatArray): FloatArray? {
+    private fun trimSilence(pcm: ByteArray): FloatArray? {
         val detector = vadPool.checkout() ?: run {
             Log.w(TAG, "No VAD; the recording is used untrimmed")
-            return samples
+            return Audio.pcmToFloats(pcm)
         }
         return try {
-            SilenceTrimmer.trim(detector, samples)
+            SilenceTrimmer.trim(detector, pcm)
         } catch (e: Exception) {
             Log.e(TAG, "Trimming failed; the recording is used untrimmed", e)
-            samples
+            Audio.pcmToFloats(pcm)
         } finally {
             vadPool.giveBack(detector)
         }
@@ -1596,6 +1618,17 @@ internal object DictationRuntime {
     private var floatingHost: DictationHost? = null
     private var keyboardHost: DictationHost? = null
 
+    /**
+     * The one model thread of the process, with an idle timeout so it isn't held when unused.
+     * Shared by every owner and never shut down: an owner that ends queues its unload here, so
+     * the next owner's load runs after it. With a thread each, the two models were in memory
+     * together, and the old unload's [CpuPin.clear] unpinned the new model's workers.
+     */
+    val modelExecutor: ExecutorService = ThreadPoolExecutor(
+        1, 1, 60L, TimeUnit.SECONDS, LinkedBlockingQueue(),
+        { runnable -> Thread(runnable, CpuPin.MODEL_THREAD) },
+    ).apply { allowCoreThreadTimeOut(true) }
+
     fun attached(path: DictationPath): Boolean = synchronized(lock) { path in paths }
 
     @MainThread
@@ -1682,18 +1715,12 @@ internal object DictationRuntime {
             if (shouldUnloadOnDetach(remaining)) owner = null
         }
         if (live == null) return
-        if (path == DictationPath.FLOATING_BUTTON) {
-            floatingHost = null
-            if (keyboardHost != null) {
-                live.attachHost(keyboardHost)
-            } else {
-                live.attachHost(null)
-                if (!shouldUnloadOnDetach(remaining)) live.abandonButtonDictation()
-            }
-        }
-        if (path == DictationPath.KEYBOARD_VOICE_TYPING) {
-            live.attachHost(floatingHost)
-        }
+        if (path == DictationPath.FLOATING_BUTTON) floatingHost = null
+        // Without a host while the leaving path's dictation ends: its messages belong to no screen
+        // that stays, and its text must not go to the other path's editor.
+        live.attachHost(null)
+        if (!shouldUnloadOnDetach(remaining)) live.abandonDictationOf(path)
+        live.attachHost(if (path == DictationPath.FLOATING_BUTTON) keyboardHost else floatingHost)
         live.updateFolderSync()
         if (shouldUnloadOnDetach(remaining)) {
             floatingHost = null
