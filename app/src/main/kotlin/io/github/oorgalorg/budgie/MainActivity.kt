@@ -287,7 +287,7 @@ class MainActivity : StatusScreen() {
         val appPrefs = Prefs.of(applicationContext)
         UpdateCheck.fetch { releases ->
             val now = System.currentTimeMillis()
-            if (releases != null) UpdateCheck.storeSuccess(appPrefs, releases, now)
+            if (releases != null) UpdateCheck.storeSuccess(appPrefs, releases, installed, now)
             else UpdateCheck.storeFailure(appPrefs, now)
             Handler(Looper.getMainLooper()).post {
                 updateCheckRunning = false

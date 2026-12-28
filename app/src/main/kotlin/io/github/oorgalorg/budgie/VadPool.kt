@@ -18,7 +18,7 @@ internal class VadPool(private val load: () -> VoiceDetector?) {
     /** Checked-out detectors to free when they come back: temporaries, and a kept one released meanwhile. */
     private val freeWhenBack = ArrayList<VoiceDetector>()
     @Volatile private var closed = false
-    /** A load failed: none is tried again until [retryLoad] (each try can take a while). */
+    /** A load failed: none is tried again until [retryLoad] or [release] (each try can take a while). */
     private val loadFailed = AtomicBoolean(false)
 
     val loaded: Boolean get() = kept != null
@@ -72,6 +72,8 @@ internal class VadPool(private val load: () -> VoiceDetector?) {
 
     /** Frees the kept detector now, or when it comes back. The next checkout loads a new one. */
     fun release() {
+        // A load that failed while memory was short gets another try after the release.
+        retryLoad()
         synchronized(lock) { releaseKept() }
     }
 
