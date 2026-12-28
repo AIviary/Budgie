@@ -82,7 +82,7 @@ class BudgieView(context: Context) : View(context) {
         val v = MicLevel.loudness(value)
         level = if (v > level) v else level * 0.7f + v * 0.3f
         // While a frame is waiting it draws the new level soon enough; drawing here as well would
-        // push the rate past SING_FRAME_MS. Without one (animations off) each level is drawn.
+        // push the rate past FRAME_MS. Without one (animations off) each level is drawn.
         if (isVisible && !framePending) invalidate()
     }
 
@@ -123,8 +123,7 @@ class BudgieView(context: Context) : View(context) {
 
         if (moving && isVisible) {
             val delay = when (mode) {
-                // The voice moves the bird every frame; 30 fps is plenty and spares a 120 Hz screen.
-                Mode.SING -> SING_FRAME_MS
+                Mode.SING -> FRAME_MS
                 Mode.BOB -> nextFrameDelayMs(t, BOB_MS, BOB)
                 Mode.FLAP -> nextFrameDelayMs(t, FLAP_MS, FLAP)
             }
@@ -132,7 +131,7 @@ class BudgieView(context: Context) : View(context) {
             // times as often, for as long as transcription and cleanup take.
             if (!framePending) {
                 framePending = true
-                postDelayed(frame, maxOf(delay, SING_FRAME_MS))
+                postDelayed(frame, maxOf(delay, FRAME_MS))
             }
         }
     }
@@ -254,7 +253,7 @@ class BudgieView(context: Context) : View(context) {
         internal fun animationsOn(context: Context): Boolean =
             ValueAnimator.areAnimatorsEnabled() && Prefs.of(context)[Prefs.ANIMATIONS]
 
-        private const val SING_FRAME_MS = 33L
+        private const val FRAME_MS = 33L
         private const val STILL_LEVEL = 0.6f
         private const val FEET_X = 8.4f
         private const val FEET_Y = 15.6f
