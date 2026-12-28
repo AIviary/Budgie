@@ -46,7 +46,8 @@ object ErrorMessages {
             mentions("cleartext") -> "Plain http is blocked: use an https address"
             mentions("eperm", "operation not permitted") ->
                 "Local network access is off for Budgie: allow it in app info, under Permissions"
-            statusCode == null && mentions("certpath", "trust anchor", "certificate", "handshake") ->
+            // Not "handshake" alone: a connection reset during it ("SSL handshake aborted") is no certificate fault.
+            statusCode == null && mentions("certpath", "trust anchor", "certificate") ->
                 "The server's certificate isn't trusted by this phone"
             mentions("unable to resolve host", "failed to connect", "network", "connection") -> "No connection"
             raw.isBlank() -> "No transcript returned"

@@ -38,14 +38,18 @@ internal class ErrorMessagesTest {
         assertEquals("No credit left on the API account", ErrorMessages.cloud("Insufficient Balance", 402))
     }
 
-    @Test fun `an untrusted certificate gets a plain message`() {
+    @Test fun `rule 14, an untrusted certificate gets a plain message`() {
         val message = "The server's certificate isn't trusted by this phone"
         assertEquals(
             message,
             ErrorMessages.cloud("java.security.cert.CertPathValidatorException: Trust anchor for certification path not found.", null),
         )
         assertEquals(message, ErrorMessages.cloud("Hostname 192.168.1.5 not verified: certificate: sha256/abc", null))
-        assertEquals(message, ErrorMessages.cloud("Handshake failed", null))
+        // A reset during the handshake is weak Wi-Fi, not the certificate.
+        assertEquals(
+            "No connection",
+            ErrorMessages.cloud("SSL handshake aborted: ssl=0x7b: I/O error during system call, Connection reset by peer", null),
+        )
     }
 
     @Test fun `rule 3, a 429`() {
@@ -115,19 +119,19 @@ internal class ErrorMessagesTest {
         )
     }
 
-    @Test fun `rule 14, no connection`() {
+    @Test fun `rule 15, no connection`() {
         for (text in listOf(
             "Unable to resolve host \"api.openai.com\": No address associated with hostname",
             "Failed to connect to api.openai.com/1.2.3.4:443", "Network is unreachable", "Connection reset",
         )) assertEquals(text, "No connection", ErrorMessages.cloud(text, null))
     }
 
-    @Test fun `rule 15, nothing at all`() {
+    @Test fun `rule 16, nothing at all`() {
         assertEquals("No transcript returned", ErrorMessages.cloud(null, null))
         assertEquals("No transcript returned", ErrorMessages.cloud("  ", 200))
     }
 
-    @Test fun `rule 16, anything else is the text, at most 120 characters`() {
+    @Test fun `rule 17, anything else is the text, at most 120 characters`() {
         assertEquals("Audio shorter than 0.1 seconds", ErrorMessages.cloud("Audio shorter than 0.1 seconds", 400))
         assertEquals("y".repeat(120), ErrorMessages.cloud("y".repeat(500), 400))
         assertEquals(UNEXPECTED_RESPONSE, ErrorMessages.cloud(UNEXPECTED_RESPONSE, null))
