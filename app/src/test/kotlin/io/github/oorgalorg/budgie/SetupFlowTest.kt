@@ -5,8 +5,11 @@ import io.github.oorgalorg.budgie.ServiceShown.OFF
 import io.github.oorgalorg.budgie.ServiceShown.ON
 import io.github.oorgalorg.budgie.ServiceShown.STARTING
 import io.github.oorgalorg.budgie.SetupStep.ACCESSIBILITY
-import io.github.oorgalorg.budgie.SetupStep.BACKGROUND
 import io.github.oorgalorg.budgie.SetupStep.CLEANUP
+import io.github.oorgalorg.budgie.SetupStep.CLEANUP_SERVICE
+import io.github.oorgalorg.budgie.SetupStep.CLEANUP_STYLE
+import io.github.oorgalorg.budgie.SetupStep.CLEANUP_TONE
+import io.github.oorgalorg.budgie.SetupStep.CLEANUP_WHEN
 import io.github.oorgalorg.budgie.SetupStep.CLOUD
 import io.github.oorgalorg.budgie.SetupStep.DONE
 import io.github.oorgalorg.budgie.SetupStep.KEYBOARD
@@ -22,25 +25,28 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The setup assistant's pure rules (docs/specs/07-main-screen-and-setup.md, D1 (b)). */
+/** The setup assistant's pure rules (docs/specs/07-main-screen-and-setup.md, D1 (c)). */
 class SetupFlowTest {
 
-    private val localSequence = listOf(WELCOME, MICROPHONE, MODE, LOCAL_MODEL, PATHS, ACCESSIBILITY, DONE)
-    private val cloudSequence = listOf(WELCOME, MICROPHONE, MODE, CLOUD, PATHS, ACCESSIBILITY, DONE)
-    private val localKeyboard = listOf(WELCOME, MICROPHONE, MODE, LOCAL_MODEL, PATHS, KEYBOARD, DONE)
-    private val localBoth = listOf(WELCOME, MICROPHONE, MODE, LOCAL_MODEL, PATHS, ACCESSIBILITY, KEYBOARD, DONE)
+    private val localSequence = listOf(WELCOME, MICROPHONE, MODE, LOCAL_MODEL, PATHS, ACCESSIBILITY, CLEANUP, DONE)
+    private val cloudSequence = listOf(WELCOME, MICROPHONE, MODE, CLOUD, PATHS, ACCESSIBILITY, CLEANUP, DONE)
+    private val localKeyboard = listOf(WELCOME, MICROPHONE, MODE, LOCAL_MODEL, PATHS, KEYBOARD, CLEANUP, DONE)
+    private val localBoth = listOf(WELCOME, MICROPHONE, MODE, LOCAL_MODEL, PATHS, ACCESSIBILITY, KEYBOARD, CLEANUP, DONE)
+    private val allCleanup = listOf(CLEANUP_SERVICE, CLEANUP_WHEN, CLEANUP_STYLE, CLEANUP_TONE)
 
     /** Everything in place, in local mode, unless an argument says otherwise. */
     private fun facts(
         mic: Boolean = true, shown: ServiceShown = ON, local: Boolean = true,
         model: Boolean = true, downloading: Boolean = false, cloudReady: Boolean = true,
         keyboard: Boolean = false, paths: InputPaths = InputPaths.FLOATING, pathsPicked: Boolean = true,
+        cleanupAnswered: Boolean = true,
     ) = SetupReading(
         micGranted = mic, micBlocked = false, shown = shown, useLocal = local, hasLocalModel = model,
         modelDownloading = downloading,
         transcription = CloudTarget(CloudProvider.OPENAI, if (cloudReady) "sk-test" else "", "gpt-4o-mini-transcribe"),
         cleanupMode = Prefs.CLEANUP_HOLD, cleanup = CloudTarget(null, "", ""), vendorLabel = "",
         keyboardVoiceTypingOn = keyboard, paths = paths, pathsPicked = pathsPicked,
+        cleanupAnswered = cleanupAnswered,
     )
 
     // --- Steps and navigation ---
@@ -68,21 +74,30 @@ class SetupFlowTest {
     }
 
     @Test
-    fun `the numbered sequence per mode, without the optional pages`() {
+    fun `the sequence per mode and path, with the cleanup question before the last page`() {
         assertEquals(localSequence, setupSteps(useLocal = true))
         assertEquals(cloudSequence, setupSteps(useLocal = false))
         assertEquals(localKeyboard, setupSteps(useLocal = true, paths = InputPaths.KEYBOARD))
         assertEquals(localBoth, setupSteps(useLocal = true, paths = InputPaths.BOTH))
-        for (local in listOf(true, false)) {
-            assertFalse(CLEANUP in setupSteps(local))
-            assertFalse(BACKGROUND in setupSteps(local))
-        }
     }
 
     @Test
-    fun `only cleanup and keep running are optional`() {
-        val optional = SetupStep.entries.filter { isOptionalStep(it) }
-        assertEquals(listOf(CLEANUP, BACKGROUND), optional)
+    fun `only a yes to cleanup adds its pages, less those with nothing to pick`() {
+        for (paths in InputPaths.entries) assertEquals(emptyList<SetupStep>(), cleanupSteps(wanted = false, paths, takesTone = true))
+        assertEquals(allCleanup, cleanupSteps(wanted = true, InputPaths.FLOATING, takesTone = true))
+        assertEquals(allCleanup, cleanupSteps(wanted = true, InputPaths.BOTH, takesTone = true))
+        assertEquals(allCleanup - CLEANUP_WHEN, cleanupSteps(wanted = true, InputPaths.KEYBOARD, takesTone = true))
+        assertEquals(allCleanup - CLEANUP_TONE, cleanupSteps(wanted = true, InputPaths.FLOATING, takesTone = false))
+        assertEquals(localSequence.dropLast(1) + allCleanup + DONE, setupSteps(useLocal = true, cleanup = allCleanup))
+    }
+
+    @Test
+    fun `a cleanup page that is left out moves to the question`() {
+        for (step in allCleanup) {
+            assertEquals(CLEANUP, resolveSetupStep(step, useLocal = true))
+            assertEquals(step, resolveSetupStep(step, useLocal = true, cleanup = allCleanup))
+        }
+        assertEquals(DONE, nextSetupStep(CLEANUP_TONE, useLocal = true))
     }
 
     @Test
@@ -91,7 +106,7 @@ class SetupFlowTest {
         assertEquals(LOCAL_MODEL, resolveSetupStep(CLOUD, useLocal = true))
         assertEquals(LOCAL_MODEL, resolveSetupStep(LOCAL_MODEL, useLocal = true))
         assertEquals(CLOUD, resolveSetupStep(CLOUD, useLocal = false))
-        val others = SetupStep.entries - LOCAL_MODEL - CLOUD - ACCESSIBILITY - KEYBOARD
+        val others = SetupStep.entries - LOCAL_MODEL - CLOUD - ACCESSIBILITY - KEYBOARD - allCleanup.toSet()
         for (step in others) {
             assertEquals(step, resolveSetupStep(step, useLocal = true))
             assertEquals(step, resolveSetupStep(step, useLocal = false))
@@ -106,6 +121,11 @@ class SetupFlowTest {
             sequence.forEachIndexed { index, step ->
                 assertEquals("next of $step", sequence.getOrNull(index + 1), nextSetupStep(step, local))
                 assertEquals("back of $step", sequence.getOrNull(index - 1), previousSetupStep(step, local))
+            }
+            val withCleanup = sequence.dropLast(1) + allCleanup + DONE
+            withCleanup.forEachIndexed { index, step ->
+                assertEquals("next of $step", withCleanup.getOrNull(index + 1), nextSetupStep(step, local, cleanup = allCleanup))
+                assertEquals("back of $step", withCleanup.getOrNull(index - 1), previousSetupStep(step, local, cleanup = allCleanup))
             }
         }
     }
@@ -132,30 +152,19 @@ class SetupFlowTest {
     }
 
     @Test
-    fun `the optional pages lead back to the last page both ways`() {
-        for (local in listOf(true, false)) {
-            for (optional in listOf(CLEANUP, BACKGROUND)) {
-                assertEquals(DONE, nextSetupStep(optional, local))
-                assertEquals(DONE, previousSetupStep(optional, local))
-            }
-        }
-    }
-
-    @Test
-    fun `steps are numbered 1 to 7, optional pages not at all`() {
+    fun `steps are numbered from 1`() {
         for ((local, sequence) in listOf(true to localSequence, false to cloudSequence)) {
-            assertEquals((1..7).toList(), sequence.map { setupStepNumber(it, local) })
-            assertNull(setupStepNumber(CLEANUP, local))
-            assertNull(setupStepNumber(BACKGROUND, local))
+            assertEquals((1..8).toList(), sequence.map { setupStepNumber(it, local) })
         }
-        assertEquals((1..8).toList(), localBoth.map { setupStepNumber(it, useLocal = true, paths = InputPaths.BOTH) })
+        assertEquals((1..9).toList(), localBoth.map { setupStepNumber(it, useLocal = true, paths = InputPaths.BOTH) })
+        assertEquals(12, setupStepNumber(DONE, useLocal = true, cleanup = allCleanup))
         assertEquals(KEYBOARD, resolveSetupStep(ACCESSIBILITY, useLocal = true, paths = InputPaths.KEYBOARD))
         assertEquals(ACCESSIBILITY, resolveSetupStep(KEYBOARD, useLocal = true, paths = InputPaths.FLOATING))
     }
 
     @Test
     fun `only the pages with key fields keep screenshots out`() {
-        assertEquals(listOf(CLOUD, CLEANUP), SetupStep.entries.filter { securesWindow(it) })
+        assertEquals(listOf(CLOUD, CLEANUP_SERVICE), SetupStep.entries.filter { securesWindow(it) })
     }
 
     // --- Configured, and where a restarted first run resumes ---
@@ -210,6 +219,13 @@ class SetupFlowTest {
         assertEquals(ACCESSIBILITY, resumeSetupStep(facts(shown = OFF, keyboard = true, paths = InputPaths.BOTH)))
         assertEquals(KEYBOARD, resumeSetupStep(facts(shown = ON, keyboard = false, paths = InputPaths.BOTH)))
         assertEquals(DONE, resumeSetupStep(facts(shown = ON, keyboard = true, paths = InputPaths.BOTH)))
+    }
+
+    @Test
+    fun `resume asks the cleanup question once, after everything else`() {
+        assertEquals(CLEANUP, resumeSetupStep(facts(cleanupAnswered = false)))
+        assertEquals(CLEANUP, resumeSetupStep(facts(model = false, downloading = true, cleanupAnswered = false)))
+        assertEquals(ACCESSIBILITY, resumeSetupStep(facts(shown = OFF, cleanupAnswered = false)))
     }
 
     @Test
@@ -281,6 +297,15 @@ class SetupFlowTest {
         assertEquals(listOf(EntryAction.StartAssistant(LOCAL_MODEL)), entry(EntryKind.NEW_INTENT, false, micDone))
         val cloud = facts(local = false, model = false, cloudReady = false)
         assertEquals(listOf(EntryAction.StartAssistant(CLOUD)), entry(EntryKind.NEW_INTENT, false, cloud))
+    }
+
+    @Test
+    fun `a new intent during a configured first run still asks the cleanup question`() {
+        val unanswered = facts(cleanupAnswered = false)
+        assertEquals(listOf(EntryAction.StartAssistant(CLEANUP)), entry(EntryKind.NEW_INTENT, false, unanswered))
+        assertEquals(listOf(EntryAction.StartAssistant(MICROPHONE)), entry(EntryKind.NEW_INTENT, false, unanswered.copy(micGranted = false)))
+        // A launch from the launcher marks a configured install done, as before.
+        assertEquals(listOf(EntryAction.MarkSetupDone), entry(EntryKind.FRESH, false, unanswered))
     }
 
     @Test
@@ -430,10 +455,6 @@ class SetupFlowTest {
             // An unknown stored value: nothing checked.
             assertNull(proposedCleanupProvider(null, true, local, CloudProvider.GEMINI))
         }
-        for (mode in listOf(Prefs.CLEANUP_HOLD, Prefs.CLEANUP_ALWAYS, Prefs.CLEANUP_NEVER)) {
-            assertFalse(writesProposal(prefSet = true, mode = mode, proposal = CloudProvider.ANTHROPIC))
-            assertFalse(writesProposal(prefSet = true, mode = mode, proposal = null))
-        }
     }
 
     @Test
@@ -441,74 +462,58 @@ class SetupFlowTest {
         for (provider in CloudTask.TRANSCRIPTION.providers) {
             assertEquals(provider, proposedCleanupProvider(null, prefSet = false, useLocal = false, transcription = provider))
         }
-        assertTrue(writesProposal(prefSet = false, mode = Prefs.CLEANUP_HOLD, proposal = CloudProvider.OPENROUTER))
-        assertTrue(writesProposal(prefSet = false, mode = Prefs.CLEANUP_ALWAYS, proposal = CloudProvider.GEMINI))
-        assertTrue(writesProposal(prefSet = false, mode = Prefs.CLEANUP_HOLD, proposal = CloudProvider.CUSTOM))
-        // The default needs no write: an unset pref already means OpenAI.
-        assertFalse(writesProposal(prefSet = false, mode = Prefs.CLEANUP_HOLD, proposal = CloudProvider.OPENAI))
     }
 
     @Test
     fun `offline or without a transcription provider the default is proposed`() {
         assertEquals(CloudProvider.OPENAI, proposedCleanupProvider(null, prefSet = false, useLocal = true, transcription = CloudProvider.GEMINI))
         assertEquals(CloudProvider.OPENAI, proposedCleanupProvider(null, prefSet = false, useLocal = false, transcription = null))
-        assertFalse(writesProposal(prefSet = false, mode = Prefs.CLEANUP_HOLD, proposal = CloudProvider.OPENAI))
     }
 
     @Test
-    fun `cleanup set to Never writes no proposal`() {
-        for (provider in CloudProvider.entries) {
-            assertFalse(writesProposal(prefSet = false, mode = Prefs.CLEANUP_NEVER, proposal = provider))
-        }
-    }
-
-    @Test
-    fun `Done writes the provider picked on the page, else the proposal when it is due`() {
+    fun `Next writes the provider picked on the page, else a proposal other than the default`() {
         // A pick is written whatever the pref held, the default included.
-        assertEquals(CloudProvider.ANTHROPIC, cleanupProviderOnDone(Prefs.CLEANUP_HOLD, CloudProvider.ANTHROPIC, prefSet = true, proposal = CloudProvider.OPENAI))
-        assertEquals(CloudProvider.OPENAI, cleanupProviderOnDone(Prefs.CLEANUP_ALWAYS, CloudProvider.OPENAI, prefSet = false, proposal = CloudProvider.GEMINI))
-        // No pick: the proposal, only when writesProposal says so.
-        assertEquals(CloudProvider.GEMINI, cleanupProviderOnDone(Prefs.CLEANUP_HOLD, null, prefSet = false, proposal = CloudProvider.GEMINI))
-        assertNull(cleanupProviderOnDone(Prefs.CLEANUP_HOLD, null, prefSet = false, proposal = CloudProvider.OPENAI))
-        assertNull(cleanupProviderOnDone(Prefs.CLEANUP_ALWAYS, null, prefSet = true, proposal = CloudProvider.GEMINI))
-        assertNull(cleanupProviderOnDone(Prefs.CLEANUP_HOLD, null, prefSet = true, proposal = null))
+        assertEquals(CloudProvider.ANTHROPIC, cleanupProviderOnNext(CloudProvider.ANTHROPIC, prefSet = true, proposal = CloudProvider.OPENAI))
+        assertEquals(CloudProvider.OPENAI, cleanupProviderOnNext(CloudProvider.OPENAI, prefSet = false, proposal = CloudProvider.GEMINI))
+        assertEquals(CloudProvider.GEMINI, cleanupProviderOnNext(null, prefSet = false, proposal = CloudProvider.GEMINI))
+        // The default needs no write: an unset pref already means OpenAI.
+        assertNull(cleanupProviderOnNext(null, prefSet = false, proposal = CloudProvider.OPENAI))
+        assertNull(cleanupProviderOnNext(null, prefSet = true, proposal = CloudProvider.GEMINI))
+        assertNull(cleanupProviderOnNext(null, prefSet = true, proposal = null))
     }
 
     @Test
-    fun `Done with Never writes no provider, not even a picked one`() {
-        assertNull(cleanupProviderOnDone(Prefs.CLEANUP_NEVER, CloudProvider.ANTHROPIC, prefSet = true, proposal = CloudProvider.ANTHROPIC))
-        assertNull(cleanupProviderOnDone(Prefs.CLEANUP_NEVER, null, prefSet = false, proposal = CloudProvider.GEMINI))
+    fun `the question shows Yes only where cleanup is on already`() {
+        // A fresh install: Hold is only the default, and there is no key.
+        assertFalse(cleanupWanted(Prefs.CLEANUP_HOLD, modeStored = false, configured = false))
+        assertTrue(cleanupWanted(Prefs.CLEANUP_HOLD, modeStored = false, configured = true))
+        // Restored from a backup, which has no keys: Next must not turn it off unasked.
+        assertTrue(cleanupWanted(Prefs.CLEANUP_ALWAYS, modeStored = true, configured = false))
+        for (configured in listOf(true, false)) assertFalse(cleanupWanted(Prefs.CLEANUP_NEVER, modeStored = true, configured))
     }
 
     @Test
-    fun `Never goes on without saving`() {
-        for (saved in listOf(null, CloudSave.SAVED, CloudSave.INCOMPLETE, CloudSave.REFUSED)) {
-            assertEquals("$saved", CleanupNext.PROCEED, cleanupNext(Prefs.CLEANUP_NEVER, saved))
+    fun `Always is proposed unless Hold is in use`() {
+        assertEquals(Prefs.CLEANUP_ALWAYS, proposedCleanupMode(Prefs.CLEANUP_HOLD, inUse = false))
+        assertEquals(Prefs.CLEANUP_HOLD, proposedCleanupMode(Prefs.CLEANUP_HOLD, inUse = true))
+        assertEquals(Prefs.CLEANUP_HOLD, proposedCleanupMode("turbo", inUse = true))
+        for (inUse in listOf(true, false)) {
+            assertEquals(Prefs.CLEANUP_ALWAYS, proposedCleanupMode(Prefs.CLEANUP_ALWAYS, inUse))
+            assertEquals(Prefs.CLEANUP_ALWAYS, proposedCleanupMode(Prefs.CLEANUP_NEVER, inUse))
         }
     }
 
     @Test
-    fun `Always goes on only once the provider is ready`() {
-        assertEquals(CleanupNext.PROCEED, cleanupNext(Prefs.CLEANUP_ALWAYS, CloudSave.SAVED))
-        assertEquals(CleanupNext.STAY, cleanupNext(Prefs.CLEANUP_ALWAYS, CloudSave.INCOMPLETE))
-        assertEquals(CleanupNext.STAY, cleanupNext(Prefs.CLEANUP_ALWAYS, CloudSave.REFUSED))
-    }
-
-    @Test
-    fun `Hold goes on without a key, with a note, but not past a refused address`() {
-        for (mode in listOf(Prefs.CLEANUP_HOLD, "turbo", "")) {
-            assertEquals(mode, CleanupNext.PROCEED, cleanupNext(mode, CloudSave.SAVED))
-            assertEquals(mode, CleanupNext.PROCEED_WITH_NOTE, cleanupNext(mode, CloudSave.INCOMPLETE))
-            assertEquals(mode, CleanupNext.STAY, cleanupNext(mode, CloudSave.REFUSED))
-        }
+    fun `a saved key is said before anything else about a provider`() {
+        for (provider in CloudProvider.entries) assertEquals("Key already added", providerHint(provider, keySaved = true))
+        assertEquals("", providerHint(CloudProvider.OPENAI, keySaved = false))
+        assertTrue(providerHint(CloudProvider.CUSTOM, keySaved = false).startsWith("For experts"))
     }
 
     // --- The last page ---
 
-    private val howTo = "Open any app and tap into a text field. The Budgie button appears next to the keyboard. Tap it, speak, and tap again to stop."
+    private val howTo = "Tap into a text field in any app. The Budgie button appears next to the keyboard. Tap it, speak, and tap again to stop."
     private val orange = "Orange button: something went wrong. Tap it to retry, or tap the ✕ next to it to discard."
-    private val notSetUp = " AI cleanup isn't set up yet, so dictations are inserted as recognized until you set it up below."
-    private val again = "You can run this assistant again from the settings."
 
     @Test
     fun `the last page's title says whether anything is left`() {
@@ -519,46 +524,23 @@ class SetupFlowTest {
 
     @Test
     fun `the last page follows the cleanup mode`() {
-        for (mode in listOf(Prefs.CLEANUP_HOLD, Prefs.CLEANUP_ALWAYS, Prefs.CLEANUP_NEVER)) {
-            val expected = listOf(howTo, Prefs.cleanupHint(mode), orange, again).joinToString("\n\n")
-            assertEquals(mode, expected, donePageText(mode, cleanupReady = true, toDo = emptyList()))
-        }
-    }
-
-    @Test
-    fun `the last page says when cleanup isn't set up`() {
         for (mode in listOf(Prefs.CLEANUP_HOLD, Prefs.CLEANUP_ALWAYS)) {
-            val expected = listOf(howTo, Prefs.cleanupHint(mode) + notSetUp, orange, again).joinToString("\n\n")
-            assertEquals(mode, expected, donePageText(mode, cleanupReady = false, toDo = emptyList()))
+            assertEquals(mode, listOf(howTo, Prefs.cleanupHint(mode), orange).joinToString("\n\n"), donePageText(mode, cleanupReady = true))
+            val notSetUp = "AI cleanup isn't set up yet, so dictations are inserted as recognized."
+            assertEquals(mode, listOf(howTo, notSetUp, orange).joinToString("\n\n"), donePageText(mode, cleanupReady = false))
         }
-        // Never needs no provider.
-        val never = listOf(howTo, Prefs.cleanupHint(Prefs.CLEANUP_NEVER), orange, again).joinToString("\n\n")
-        assertEquals(never, donePageText(Prefs.CLEANUP_NEVER, cleanupReady = false, toDo = emptyList()))
+        for (ready in listOf(true, false)) {
+            assertEquals(listOf(howTo, orange).joinToString("\n\n"), donePageText(Prefs.CLEANUP_NEVER, ready))
+        }
     }
 
     @Test
-    fun `the last page lists what is still to do`() {
-        val hold = Prefs.cleanupHint(Prefs.CLEANUP_HOLD)
-        assertEquals(
-            listOf(howTo, hold, orange, "Still to do:\n• Turn on the floating button").joinToString("\n\n"),
-            donePageText(Prefs.CLEANUP_HOLD, cleanupReady = true, toDo = listOf("Turn on the floating button")),
-        )
-        assertEquals(
-            listOf(howTo, hold, orange, "Still to do:\n• Allow the microphone\n• Wait for the model download").joinToString("\n\n"),
-            donePageText(Prefs.CLEANUP_HOLD, cleanupReady = true, toDo = listOf("Allow the microphone", "Wait for the model download")),
-        )
-    }
-
-    @Test
-    fun `the cleanup row's summary`() {
-        assertEquals("Never", cleanupSummary(Prefs.CLEANUP_NEVER, "OpenAI", configured = true))
-        assertEquals("Never", cleanupSummary(Prefs.CLEANUP_NEVER, null, configured = false))
-        assertEquals("Only when I hold the button · Claude (Anthropic)", cleanupSummary(Prefs.CLEANUP_HOLD, "Claude (Anthropic)", configured = true))
-        assertEquals("Only when I hold the button · not set up yet", cleanupSummary(Prefs.CLEANUP_HOLD, "OpenAI", configured = false))
-        assertEquals("Always · OpenRouter", cleanupSummary(Prefs.CLEANUP_ALWAYS, "OpenRouter", configured = true))
-        assertEquals("Always · not set up yet", cleanupSummary(Prefs.CLEANUP_ALWAYS, "OpenRouter", configured = false))
-        // A mode this version doesn't know reads as Hold's.
-        assertEquals("Only when I hold the button · not set up yet", cleanupSummary("turbo", "OpenAI", configured = false))
+    fun `with keyboard voice typing only, the last page doesn't speak of the button`() {
+        for (mode in listOf(Prefs.CLEANUP_HOLD, Prefs.CLEANUP_ALWAYS)) {
+            val text = donePageText(mode, cleanupReady = true, paths = InputPaths.KEYBOARD)
+            assertFalse(text, text.contains("button", ignoreCase = true))
+            assertTrue(text, text.contains("Every dictation is cleaned up"))
+        }
     }
 
     @Test
@@ -572,13 +554,20 @@ class SetupFlowTest {
     @Test
     fun `restricted settings exist only from Android 13`() {
         for (sdk in 30..32) {
-            for (shown in ServiceShown.entries) assertFalse("$sdk $shown", showsRestrictedSettings(sdk, shown))
+            for (shown in ServiceShown.entries) assertFalse("$sdk $shown", showsRestrictedSettings(sdk, shown, play = false))
         }
         for (sdk in listOf(33, 34, 37)) {
-            assertTrue(showsRestrictedSettings(sdk, ServiceShown.OFF))
-            assertTrue(showsRestrictedSettings(sdk, ServiceShown.NOT_RUNNING))
-            assertFalse(showsRestrictedSettings(sdk, ServiceShown.ON))
-            assertFalse(showsRestrictedSettings(sdk, ServiceShown.STARTING))
+            assertTrue(showsRestrictedSettings(sdk, ServiceShown.OFF, play = false))
+            assertTrue(showsRestrictedSettings(sdk, ServiceShown.NOT_RUNNING, play = false))
+            assertFalse(showsRestrictedSettings(sdk, ServiceShown.ON, play = false))
+            assertFalse(showsRestrictedSettings(sdk, ServiceShown.STARTING, play = false))
+        }
+    }
+
+    @Test
+    fun `a Play build never shows restricted settings`() {
+        for (sdk in 30..37) {
+            for (shown in ServiceShown.entries) assertFalse("$sdk $shown", showsRestrictedSettings(sdk, shown, play = true))
         }
     }
 

@@ -1,16 +1,13 @@
 package io.github.oorgalorg.budgie
 
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.edit
-import androidx.core.view.isVisible
 import com.google.android.material.R as MR
 import io.github.oorgalorg.budgie.Prefs.overlayKeyboardOnly
 import io.github.oorgalorg.budgie.Prefs.translationLanguages
@@ -31,13 +28,17 @@ class MainActivity : StatusScreen() {
 
     private var updateCheckRunning = false
 
+    init {
+        Store.attachInAppUpdates(this)
+    }
+
     override fun buildScreen(savedInstanceState: Bundle?) {
         // Read before the page is built, so the card opens with its real text, not a placeholder.
         reading = readSetup()
         setScreen("Budgie") {
             addView(inputPathStatusView())
-            addView(statusCardView())
-            addView(nextStepsView())
+            addView(statusCardView { reading })
+            addView(nextStepsView { reading })
             sections(this)
         }
         // On every creation, a rotation too: a prune cut short would leave paused rows unshown.
@@ -78,7 +79,7 @@ class MainActivity : StatusScreen() {
         ensureModelSelected()
         // The base class attaches the rows and the service, then refreshes.
         super.onResume()
-        checkForUpdates()
+        if (!Store.PLAY) checkForUpdates()
     }
 
     /** Reads the state once, then every row shows it. */
@@ -87,7 +88,7 @@ class MainActivity : StatusScreen() {
         super.refresh()
     }
 
-    // --- Input paths, status card and next steps ---
+    // --- Input paths ---
 
     /** Whether each input path is on, at the top of the page. One accessibility node and a polite live region. */
     private fun inputPathStatusView(): View {
@@ -116,113 +117,6 @@ class MainActivity : StatusScreen() {
         fill()
         onRefresh { fill() }
         return area
-    }
-
-    /**
-     * The badge and two lines, in theme colors by tone. One accessibility node ("title. line") and a
-     * polite live region, so TalkBack announces a change, such as after the accessibility settings.
-     */
-    private fun statusCardView(): View {
-        val badge = ImageView(this).apply {
-            setImageResource(R.drawable.ic_budgie)
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        val heading = TextView(this).apply {
-            setTextAppearance(MR.style.TextAppearance_Material3_TitleMedium)
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        val line = TextView(this).apply {
-            setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
-            setPadding(0, dp(2), 0, 0)
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        val card = LinearLayout(this).apply {
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            layoutParams = LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply { setMargins(dp(16), dp(8), dp(16), dp(8)) }
-            addView(badge, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(16) })
-            addView(vertical(0).apply {
-                addView(heading)
-                addView(line)
-            }, LinearLayout.LayoutParams(0, LP_WRAP, 1f))
-            isFocusable = true
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }
-        fun fill(status: StatusCard) {
-            val (container, onContainer, badgeFill, onBadge) = when (status.tone) {
-                StatusTone.READY -> listOf(
-                    MR.attr.colorPrimaryContainer, MR.attr.colorOnPrimaryContainer,
-                    androidx.appcompat.R.attr.colorPrimary, MR.attr.colorOnPrimary,
-                )
-                StatusTone.ATTENTION -> listOf(
-                    MR.attr.colorErrorContainer, MR.attr.colorOnErrorContainer,
-                    androidx.appcompat.R.attr.colorError, MR.attr.colorOnError,
-                )
-                StatusTone.NEUTRAL -> listOf(
-                    MR.attr.colorSecondaryContainer, MR.attr.colorOnSecondaryContainer,
-                    MR.attr.colorSecondary, MR.attr.colorOnSecondary,
-                )
-            }
-            card.background = rounded(attrColor(container), 24)
-            badge.background = rounded(attrColor(badgeFill), 24)
-            badge.imageTintList = ColorStateList.valueOf(attrColor(onBadge))
-            heading.setTextColor(attrColor(onContainer))
-            line.setTextColor(attrColor(onContainer))
-            heading.text = status.title
-            line.text = status.line
-            // An equal description announces nothing, so a refresh without a change stays quiet.
-            card.contentDescription = "${status.title}. ${status.line}"
-        }
-        fill(statusCard(reading))
-        onRefresh { fill(statusCard(reading)) }
-        return card
-    }
-
-    /** The "Next steps" heading and one row per step; all hidden while nothing is left to do. */
-    private fun nextStepsView(): View {
-        val rows = vertical(0)
-        val section = vertical(0).apply {
-            addView(sectionHeader("Next steps"))
-            addView(rows)
-        }
-        var listed: List<NextStep>? = null
-        fun show(steps: List<NextStep>) {
-            section.isVisible = steps.isNotEmpty()
-            if (steps == listed) return
-            listed = steps
-            rows.removeAllViews()
-            for (step in steps) {
-                rows.addView(reportAsButton(settingsRow(step.title, step.subtitle, icon = nextStepIcon(step.kind)) { follow(step.target) }))
-            }
-        }
-        show(nextSteps(reading))
-        onRefresh { show(nextSteps(reading)) }
-        return section
-    }
-
-    private fun nextStepIcon(kind: NextStepKind): Int = when (kind) {
-        NextStepKind.MICROPHONE -> R.drawable.ic_sym_mic
-        NextStepKind.TURN_ON, NextStepKind.RESTART -> R.drawable.ic_sym_accessibility_new
-        NextStepKind.TURN_ON_KEYBOARD -> R.drawable.ic_sym_mic
-        NextStepKind.KEEP_RUNNING -> R.drawable.ic_sym_battery_full
-        NextStepKind.MODEL -> R.drawable.ic_sym_download
-        NextStepKind.TRANSCRIPTION -> R.drawable.ic_sym_cloud
-        NextStepKind.CLEANUP -> R.drawable.ic_sym_auto_awesome
-    }
-
-    private fun follow(target: NextStepTarget) {
-        when (target) {
-            NextStepTarget.MIC_ROW -> mic.tap()
-            NextStepTarget.DISCLOSURE -> openDisclosure()
-            NextStepTarget.KEYBOARD_SETTINGS -> openKeyboardVoiceTypingSettings()
-            NextStepTarget.BACKGROUND_SCREEN -> startActivity(Intent(this, KeepRunningActivity::class.java))
-            NextStepTarget.MODEL_LIST -> startActivity(Intent(this, SpeechSettingsActivity::class.java))
-            NextStepTarget.TRANSCRIPTION_PROVIDER -> startActivity(Intent(this, SpeechSettingsActivity::class.java))
-            NextStepTarget.CLEANUP_PROVIDER -> startActivity(Intent(this, CleanupPromptsActivity::class.java))
-            NextStepTarget.API_KEYS -> startActivity(Intent(this, ApiKeysActivity::class.java))
-        }
     }
 
     // --- Sections ---
@@ -275,10 +169,6 @@ class MainActivity : StatusScreen() {
         }
     }
 
-    private fun LinearLayout.addHomeRow(title: String, screen: Class<out SettingsScreen>, icon: Int, value: () -> String) {
-        addView(reportAsButton(navRow(title, screen, icon, value)))
-    }
-
     /** Fetches GitHub Releases at most once a day. A failure leaves the row as it is. */
     private fun checkForUpdates() {
         val prefs = prefs()
@@ -287,7 +177,7 @@ class MainActivity : StatusScreen() {
         val appPrefs = Prefs.of(applicationContext)
         UpdateCheck.fetch { releases ->
             val now = System.currentTimeMillis()
-            if (releases != null) UpdateCheck.storeSuccess(appPrefs, releases, now)
+            if (releases != null) UpdateCheck.storeSuccess(appPrefs, releases, installed, now)
             else UpdateCheck.storeFailure(appPrefs, now)
             Handler(Looper.getMainLooper()).post {
                 updateCheckRunning = false

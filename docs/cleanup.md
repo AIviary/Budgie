@@ -32,7 +32,7 @@ Change a setting of a built-in style and **Save as my own style** appears. Give 
 
 A change to a style of your own counts at once. **Rename** and **Delete** are at the end of its page. Your styles show on the hot bar and in **App by app**, and each goes with every tone. The Custom style of older versions is now the first of them, with the name Custom.
 
-Every style also repairs misheard words. A word or name that makes no sense in its sentence becomes the similar-sounding one that does. Missing letters are filled in. This has no switch. A Vocabulary term replaces only a listed heard spelling. Cleanup sees only the Vocabulary entries that appear in this dictation. Cleanup does not replace an unrelated word with a Vocabulary term. If cleanup still writes such a term, Budgie undoes that term and keeps the other cleanup edits.
+Every style also repairs misheard words. A word or name that makes no sense in its sentence becomes the similar-sounding one that does. Missing letters are filled in. This has no switch. A Vocabulary term replaces only a listed heard spelling. Cleanup sees only the Vocabulary entries that appear in this dictation. Cleanup does not replace an unrelated word with a Vocabulary term. If cleanup still writes such a term, Budgie undoes that term and keeps the other cleanup edits. In a dictation of more than about 2,000 words, Budgie skips this check, and such a term stays.
 
 Without a provider, Budgie still lists the styles. A pick then says that cleanup is not set up.
 

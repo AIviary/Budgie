@@ -1,71 +1,201 @@
 # Privacy Policy for Budgie
 
-This policy covers Budgie at [Oorgalorg/Budgie](https://github.com/Oorgalorg/Budgie).
+Last updated: December 28, 2026.
 
-Budgie is an Android dictation app that records speech, transcribes it, and inserts the result into text fields across apps.
+This privacy policy applies to the Budgie Android app, app ID `io.github.oorgalorg.budgie`. It applies to every copy of the app: Google Play, GitHub releases and F-Droid.
 
-## Data handling
+## Who publishes Budgie
 
-Budgie supports two transcription modes.
+The AIviary project on GitHub publishes Budgie. The source code is public at [github.com/AIviary/Budgie](https://github.com/AIviary/Budgie). For privacy questions, see [Contact](#contact).
+
+## Summary
+
+- Budgie is a dictation app. It records your speech, changes it to text, and puts the text into the text field that you use.
+- Budgie has no server. The developer receives no recordings, no text, no settings and no API keys.
+- Budgie has no user account, no ads, no analytics and no crash reports.
+- In local mode, your audio and your text stay on your phone.
+- In cloud mode, Budgie sends your audio or your text directly to the provider that you select. Budgie uses the API key that you enter.
+- Budgie sells no data. Budgie uses data only to do the dictation that you start.
+
+## Data that Budgie uses
+
+### Microphone
+
+Budgie records audio only after you start a dictation. You start it with the Floating button or with Keyboard voice typing. Budgie keeps the recording in memory only. Budgie never writes a recording to storage.
+
+Before transcription, Budgie removes silence on the phone (Silero VAD, included in the app). It can also filter and level the audio on the phone.
 
 ### Local mode
 
-In local mode, audio is processed on-device using local speech recognition models. Audio does not leave the device, also not when the local model is missing or still loading: the app then shows a message instead of using a cloud provider.
+In local mode, a speech model on the phone changes the audio to text. The audio and the text do not leave the phone. When the local model is missing, is not ready yet, or does not load, Budgie shows a message. It does not send the audio to a cloud provider.
 
-Silence is trimmed from recordings on the device before transcription (Silero VAD, bundled with the app).
+Without a cleanup provider, translation into English also runs on the phone, with a Whisper model.
 
-Models are downloaded only when you choose to download them, from GitHub (sherpa-onnx releases) or Hugging Face. These downloads contain no audio or text. An unfinished download stays in app storage on the phone so it can continue where it stopped. Budgie deletes it once 7 days have passed since the last attempt (checked when Budgie starts or its settings open), or when you delete it from the row with the bin icon.
+### Cloud transcription
 
-When settings open, Budgie may ask GitHub for the list of Budgie releases, at most once a day. That request sends the phone's address to GitHub and nothing else: no audio, no text, no API key, and no account. A tap on **Updates** opens the release page in the browser. Budgie does not download or install the APK.
+In cloud mode, Budgie sends the recording directly from the phone to the transcription service that you select:
 
-### Cloud mode
+- OpenAI.
+- OpenRouter. OpenRouter sends the request to the company of the model that you select. That company processes the data under its own terms.
+- Google Gemini API.
+- A custom server that is compatible with the OpenAI API. You enter its address.
 
-In cloud mode, recorded audio is sent directly from the device to the transcription API of the provider you select: OpenAI, OpenRouter, Google Gemini, or a custom OpenAI-compatible server whose address you enter. Budgie only connects over https. If you set a fixed language, it is sent along. With silence trimming on (the default), only the parts of the recording with speech are sent. A recording with no detected speech is not sent unless you tap the retry button.
+Budgie sends the recording, the model name and, if you set one, the language. With silence trimming on (the default), Budgie sends only the parts of the recording with speech. When Budgie finds no speech, it sends nothing.
 
-Gemini transcription uses the Interactions API. A short recording goes in that request. A recording whose request would pass 20 MB is uploaded first with the Gemini Files API. Google stores an uploaded file for up to 48 hours. Budgie asks Google to delete the file after the transcript returns.
+For a long recording, Gemini transcription uploads the audio with the Gemini Files API. Google keeps an uploaded file for a maximum of 48 hours. Budgie asks Google to delete the file when the transcript arrives.
 
-Budgie sends no user name or password from a custom server address: an address that contains them is refused, and one saved that way by an earlier version keeps only the address. The custom server's API key is sent only to that server. When you change the address to another host, Budgie asks whether to remove the saved key before the new address is saved.
+### AI cleanup and translation
 
-On Android 17, a custom server on your home network needs the local-network permission. Budgie asks for it when you save that address. Without it, the server cannot be reached.
+AI cleanup is optional. It changes the transcript with a chat model, for example to correct punctuation. You select when it runs: never, when you hold the button, or on every dictation.
 
-When you open the model picker, the app loads the list of available models from the provider. For OpenAI and a custom server this request includes your API key. No audio or text is sent.
+When cleanup runs, or when you select a translation language, Budgie sends the transcript directly to the cleanup service that you select: Anthropic, Google Gemini API, OpenAI, OpenRouter or a custom server. Budgie also sends these items with the transcript:
 
-If cleanup runs, or if you pick a translation language, the transcribed text is sent directly from the device to the chat API of the cleanup provider you select: Anthropic, Google Gemini, OpenAI, OpenRouter, or a custom server. The selected cleanup prompt is sent with that request, and every provider receives the transcript inside `<transcript>` tags. For a built-in or Custom style, that prompt is the text composed from the style's settings. Extra instructions, when you write some, are sent with the selected prompt. Saved prompts that you do not select stay on the device. Cleanup can run when you hold the button, or on every dictation, depending on the setting. Translation still sends the transcript when cleanup is set to Never, if a cleanup provider is configured. If you keep a vocabulary, its words are sent along as part of the cleanup or translation instructions. Without a cleanup provider, translation into English runs on the device with a Whisper model.
+- The instructions of the selected cleanup style or saved prompt.
+- Your extra instructions, if you write some.
+- The words of your vocabulary, if you keep a vocabulary.
+- The target language, for a translation.
 
-OpenRouter forwards requests to the provider of the model you choose there, which processes the data under its own terms.
+Budgie does not send the name of the app that you dictate into. Saved prompts that you do not select stay on the phone.
 
-## API keys
+### API keys
 
-If you use cloud features, your API keys stay in app storage on the device. Budgie uses those keys only for requests that go directly to those services. Android backup (your Google account backup, and a transfer to a new phone) can copy general settings, including vocabulary, custom cleanup prompts, the cleanup style and its settings, extra instructions and the custom server address. The backup also stores the device model, the core count, the thread count and the CPU cluster. Restore uses the thread count and the CPU cluster only when the device model and the core count both match this phone. The apps in which you hide or show the button (App by app) are part of it, and so are the names of the apps the hot bar remembers something for, with the style, tone and language. The backup does not copy API keys, downloaded models, the folder of the prompts and vocabulary file or any other file. The AI services screen cannot appear in screenshots or in recent apps. A typed API key is never written to saved screen state. Other dialog drafts (prompt, vocabulary, server address, model ID) stay in Android saved instance state while the dialog is open.
+You enter an API key for each cloud service that you use. Budgie sends each key only to the service that issued it. Budgie never sends a key to the developer.
 
-A pull request test APK installs as a separate app, Budgie Test, with app ID `io.github.oorgalorg.budgie.test`. Its settings, API keys, and models stay in that app's storage. They do not copy to or from the release app.
+In the setup assistant, a tap on **Get a key** opens the website of the service in your browser. Budgie sends nothing for this.
 
-I do not operate a relay server for these requests.
+When you open the model list, Budgie asks the provider for its models. For OpenAI and a custom server, this request includes your API key. It includes no audio and no text.
 
-## Prompts and vocabulary file
+When you change a custom server address to a different host, Budgie asks if it must remove the saved key first. Budgie refuses an address that contains a user name or a password.
 
-Export writes your vocabulary, your own cleanup styles and saved prompts, which prompt is selected, extra instructions, and the current cleanup style to a file that you choose. The file holds no API keys. Budgie does not upload it. If you pick a folder and turn on "Keep in sync", Budgie reads and writes that file in the folder by itself while the floating button is on, or while keyboard voice typing is on. Sync stops only when both are off. An app that copies the folder, such as Syncthing or a cloud storage app, does so under its own terms.
+### Model downloads
 
-## Keyboard voice typing
+Local models download only when you start the download. They come from Hugging Face (`huggingface.co`) and from the sherpa-onnx releases on GitHub (`github.com`). A download request contains no audio, no text and no key. The servers receive your IP address and normal request data.
 
-Budgie sees the focused field only while the voice input method is on. When you turn on Keyboard voice typing in Android keyboard settings, Android can give Budgie the selected text field. Budgie reads the field input type to refuse a password field. Budgie does not read the field text. The voice screen records audio for that dictation. Local mode keeps the audio on the phone. Cloud mode sends the audio to the provider you pick. A password field gets no typed text and no clipboard copy. If insert fails, Budgie copies the text to the clipboard and marks it sensitive.
+An unfinished download stays in app storage, so that it can continue later. Budgie deletes it 7 days after the last attempt, or when you delete it.
 
-## Accessibility Service
+### Update check
 
-Before you are sent to the system's accessibility settings, the app explains what the service accesses and asks for your agreement.
+The GitHub and F-Droid builds ask GitHub for the list of Budgie releases, at most once a day, when you open the settings. The request sends your IP address and normal request data to GitHub. It sends no audio, no text, no key and no account. A tap on **Updates** opens the release page in your browser. Budgie does not download or install an update.
 
-Budgie uses Android Accessibility Service only to identify the currently focused text field and insert dictated text after you explicitly interact with the floating overlay button, and to know when a text field takes input or a keyboard is open so the button can be shown only then. While the button shows and the keyboard is closed, it also checks whether that field is still on screen, without reading its text. Android tells it the app and the field type (for example, that a field is a password field, where the button stays hidden). If you pick apps in which the button is hidden or shown (App by app), Budgie also looks at which app is in front, in memory only; for this it stores the apps you picked, never which apps you use. When you pick a style, tone or language on the hot bar (the menu you get by holding the button), Budgie stores it with the name of the app you were dictating into, to use it there again. Under App by app you can also set those values for an app. Only apps you pick something in, or set up there, are stored, without a time or a count, on the phone and in your Android backup; the name is never sent to a transcription or cleanup provider. Before Android 13, with the button set to show always, Budgie looks at which app is in front for this. Under App by app you can see these apps, set the style, tone and language of one, and make Budgie forget them. Under Button and hot bar you can turn this off. To show you these lists, it reads the names of the installed apps that have a launcher icon. To insert the text at the cursor, and to check afterwards that it arrived, it reads the current text of the focused field, in memory only and only while inserting; it never logs, stores or sends the contents of text fields. Budgie never types into a password field.
+### Floating button and the accessibility service
 
-On Android 13 and later the text is typed into the field like a keyboard would, without the clipboard. Only where that and writing the text into the field both fail, or when you switched apps or fields while it was transcribed, is it copied to the clipboard. A password field never receives the text, and Budgie does not copy it then: not when a password field has focus, and not when the dictation was started in one, wherever you are when it is ready. Copied transcripts are marked as sensitive: Android then hides their content in the clipboard preview, and keyboards that honor the flag don't show them as suggestions.
+The Floating button needs the Android accessibility service. Before Budgie opens the accessibility settings, it shows what the service does and asks for your agreement.
 
-Budgie is not designed to monitor browsing, collect screen content for analytics, or perform background automation.
+Budgie uses the accessibility service only for these tasks:
 
-## Data collection
+- To find the focused text field, and to put your dictated text into it.
+- To know when a text field takes input or a keyboard is open, so that the button can show only then.
+- To find if the focused field is a password field. Budgie never types into a password field.
+- To find which app is in front, in memory only, when you use **App by app** or the hot bar memory.
 
-I do not run a backend for Budgie and do not collect user accounts, analytics, or uploaded recordings myself.
+To put text at the cursor, and to check that it arrived, Budgie reads the text of the focused field. It does this in memory only, and only during the insert. Budgie never stores, logs or sends the text of a field.
 
-Third-party services you choose to use, such as Anthropic, Google (Gemini), OpenAI or OpenRouter, may process data according to their own terms and privacy policies. Google's Gemini API terms treat free use differently from paid use: on the free tier, Google may use what you send to improve its products, and people may review it. Check those terms before you use a free-tier key for private dictation.
+Budgie does not monitor your browsing. It does not collect screen content and does no background automation.
+
+### Keyboard voice typing
+
+Keyboard voice typing is an Android input method. It does not need the accessibility service. While it is on, Android gives Budgie the selected text field. Budgie reads the input type of the field, to refuse a password field. Budgie does not read the text of the field. It records audio only for the dictation that you start.
+
+### Clipboard
+
+Budgie first puts the text directly into the field. On Android 13 and later, it types the text as a keyboard does. When that fails, Budgie writes the text into the field. When both fail, Budgie copies the text to the clipboard and tries to paste it. Budgie also copies the text, without a paste, when you go to a different app or field during the transcription. Budgie marks each copy as sensitive, so Android hides it in the clipboard preview.
+
+Budgie never copies text for a password field. This is also true when the dictation started in a password field.
+
+### Installed apps and the hot bar memory
+
+To show the lists under **App by app**, Budgie reads the names of the installed apps that have a launcher icon. It reads them on the phone only.
+
+Budgie stores app names only for these items:
+
+- The apps where you hide or show the Floating button.
+- The apps where you pick a style, tone or language on the hot bar. Budgie stores the pick with the app name, to use it in that app again.
+
+Budgie stores no time and no count of app use. It never sends an app name to a transcription or cleanup service. To stop it, set the hot bar memory to "only for one dictation" under **Button and hot bar**. To delete the stored names, use **Forget** or **Forget all apps** under **App by app**.
+
+### Local network
+
+On Android 17 and later, a custom server on your home network needs the local network permission. Budgie asks for it when you save such an address. Budgie uses it only to connect to that server.
+
+### Notifications
+
+Budgie shows a notification during a model download, and one notification after an update when the Floating button needs to be turned on again. Notifications send no data.
+
+### Prompts and vocabulary file
+
+**Backup and sync** writes your vocabulary, your cleanup styles, your saved prompts and your extra instructions to a file in a folder that you select. The file holds no API keys. Budgie does not upload the file. With **Keep in sync** on, Budgie reads and writes that file by itself. An app that copies the folder, for example a cloud storage app, does this under its own terms.
+
+### Android backup
+
+Budgie uses Android backup for its settings. Android sends the backup to your Google account, under Google's terms. The backup can contain:
+
+- General settings, the vocabulary, your cleanup styles and prompts, and extra instructions.
+- The custom server address.
+- The App by app lists, and the app names of the hot bar memory with their picks.
+- The phone model and the number of processor cores. Budgie uses them to restore the thread count only on the same phone.
+
+The backup never contains API keys, recordings, text, downloaded models, the prompts and vocabulary file, or its folder. To stop it, turn off backup in the Android settings.
+
+### Logs
+
+Budgie writes technical messages to the Android system log on the phone. These messages contain no audio, no dictated text, no field text and no API keys. Budgie does not send the log.
+
+### Test builds
+
+A test build from a GitHub pull request installs as a separate app, Budgie Test (`io.github.oorgalorg.budgie.test`). Its settings, keys and models stay in that app. They do not move to or from Budgie.
+
+## Third parties
+
+Budgie sends data only to a service that you select or start. Each service processes data under its own privacy policy:
+
+| Service | What it receives | When |
+| --- | --- | --- |
+| [OpenAI](https://openai.com/policies/privacy-policy/) | Audio or transcript, prompt, API key | You select OpenAI for transcription or cleanup |
+| [OpenRouter](https://openrouter.ai/privacy) and the company of the model | Audio or transcript, prompt, API key | You select OpenRouter |
+| [Anthropic](https://www.anthropic.com/legal/privacy) | Transcript, prompt, API key | You select Anthropic for cleanup |
+| [Google Gemini API](https://policies.google.com/privacy) | Audio or transcript, prompt, API key | You select Gemini |
+| Your custom server | Audio or transcript, prompt, API key if set | You enter a server address |
+| [Hugging Face](https://huggingface.co/privacy) | IP address and request data | You download a model |
+| [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) | IP address and request data | Model download, update check (GitHub and F-Droid builds) |
+| [Google (Android backup)](https://policies.google.com/privacy) | Allowed settings, see [Android backup](#android-backup) | Android backup is on |
+
+On the free tier of the Gemini API, Google can use what you send to improve its products, and people can review it. Read the Gemini API terms before you use a free key for private dictation.
+
+## Security
+
+- Budgie connects to the internet only over HTTPS. Android blocks plain HTTP for Budgie, and Budgie refuses an `http://` server address.
+- Budgie stores API keys in its private app storage. Android prevents other apps from reading this storage. Budgie does not add its own encryption.
+- API keys never go into Android backup, logs or saved screen state. The AI services screen does not show in screenshots or in recent apps.
+- Budgie sends a key only to the service that issued it. Requests to Anthropic and Gemini do not follow redirects, so a key cannot go to a different host.
+- Budgie never types into a password field and never copies text for one.
+
+## Data retention and deletion
+
+The developer stores no data about you. The developer has nothing to delete. All Budgie data on your phone stays there until you delete it or uninstall Budgie.
+
+| Data | Where it stays | How long, and how to delete it |
+| --- | --- | --- |
+| Recording | Phone memory | Until the dictation ends. Nothing is written to storage. |
+| Recording kept for a retry | Phone memory | Until you retry, discard it (✕ or a long press), or Budgie stops. Android low memory also discards a recording larger than about 5 MB. |
+| Transcript and cleanup result | Phone memory | Until the text is inserted. After a failed translation, until you retry or discard. |
+| Clipboard copy | Android clipboard | Until a different copy replaces it, or Android clears the clipboard. |
+| Settings, vocabulary, styles, prompts | App storage | Until you change or delete them, or uninstall Budgie. |
+| API keys | App storage | Until you tap **Remove** under **AI services**, or uninstall Budgie. |
+| App names (App by app, hot bar memory) | App storage | Until you use **Forget** or **Forget all apps**, or uninstall Budgie. |
+| Downloaded models | App storage | Until you delete the model, or uninstall Budgie. Unfinished downloads: 7 days. |
+| Update check result | App storage | Replaced at each check. Deleted when you uninstall Budgie. |
+| Prompts and vocabulary file | The folder that you select | Until you delete the file. |
+| Android backup | Your Google account | Under Google's terms. Delete it in your Google account or Android backup settings. |
+| Data sent to a cloud service | That service | Under the terms of that service. Gemini Files: a maximum of 48 hours. Ask the service to delete it. |
+
+## Children
+
+Budgie is not made for children. Budgie does not knowingly collect data from children.
+
+## Changes to this policy
+
+When the data use of Budgie changes, this policy changes in the same release. The date at the top shows the last change. The [history of this file](https://github.com/AIviary/Budgie/commits/main/PRIVACY.md) shows each change.
 
 ## Contact
 
-For questions about privacy in Budgie, open an issue at [github.com/Oorgalorg/Budgie/issues](https://github.com/Oorgalorg/Budgie/issues).
+For privacy questions, open an issue at [github.com/AIviary/Budgie/issues](https://github.com/AIviary/Budgie/issues). Do not put private data in an issue: issues are public.

@@ -8,7 +8,7 @@ Two lines at the top say whether the floating button and keyboard voice typing a
 
 Turn the floating button on under **Button and hot bar**, which opens the accessibility settings. **Keyboard voice typing** opens Android keyboard settings. Budgie has no in-app switch for that path. Its page always says: Keyboard voice typing does not work with Gboard. The Floating button still works with Gboard. When that path is on, its page shows the field-read warning. **Keep the floating button while the keyboard is open** is on by default. It applies when both paths are on.
 
-The setup assistant lets you pick the floating button, keyboard voice typing, or both. It walks through each chosen path. A first run can finish without the accessibility explanation when you use only keyboard voice typing. Next steps use **Turn on the floating button** and **Turn on keyboard voice typing**.
+The setup assistant lets you pick the floating button, keyboard voice typing, or both. It walks through each chosen path. A first run can finish without the accessibility explanation when you use only keyboard voice typing. The last question is AI cleanup. **Not now** sets cleanup to Never. **Yes, set it up** adds a page each for the service and its key, when to clean up, the style, and the tone. The page for when to clean up is left out with keyboard voice typing only, which cleans up in both cases. The tone page is left out for Quick fix, which has no tone. Next steps use **Turn on the floating button** and **Turn on keyboard voice typing**.
 
 ## Battery and speed
 
@@ -32,7 +32,7 @@ The thread count never goes above the number of cores. Change any setting by han
 ## Recording
 
 - Microphone access, and the microphone mode
-- Recording limit (default 10 min). A recording at the limit warns 30 s before, then stops and transcribes.
+- Recording limit (default 10 min). A recording at the limit warns 30 s before, then stops and transcribes. A recording also stops before the phone's memory for it runs out, with **Off** and before a set limit. This stop comes after about 17 minutes on most phones, and earlier on a phone with little memory.
 - **Keep the screen on while dictating** and **Cancel when the screen turns off**
 - **Skip silence** and **Even out the sound** (both on by default)
 

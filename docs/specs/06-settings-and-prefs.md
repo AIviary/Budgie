@@ -357,9 +357,11 @@ Recommendation: **(a)**. One declaration per pref is the point of the redesign; 
   • to notice when a text field takes input or a keyboard is open, so the button can appear only then and never over a password field, and which app is in front, if you pick apps for the button
   • to see which app you are dictating into, so the style, tone and language you pick there can be used there again; only the name of an app you pick them in is saved, on your phone and in your Android backup
 
-  Apart from noticing text fields and the keyboard, it does nothing until you use the button. To place your text at the cursor and check that it arrived, it reads the text of that one field, in memory only. It never logs, saves or sends what your text fields or your screen contain. Your recording goes only where you chose: nowhere in offline mode, to your chosen provider in online mode. AI cleanup and translation send the text, not the recording, to your chosen provider.
+  Apart from noticing text fields and the keyboard, it does nothing until you use the button. To place your text at the cursor and check that it arrived, it reads the text of that one field, in memory only. It never logs, saves or sends what your text fields or your screen contain.
   ```
   (Lines joined with `\n`, one blank line between the parts, no trailing newline.)
+
+  Issue 149 (Play build) removed the last two sentences of the approved text: "Your recording goes only where you chose: nowhere in offline mode, to your chosen provider in online mode. AI cleanup and translation send the text, not the recording, to your chosen provider." Play wants the disclosure about the accessibility use only. The setup assistant's offline/online page now says where the recording and the text go, and a note under "Done by" on the Cleanup screen says that the text of a cleaned-up or translated dictation goes to that service, and the recording does not.
 - **(b) Same meaning as today, new words only.** No new facts. Smaller visible change, but the disclosure keeps omitting what cleanup sends.
 
 ## Lessons kept (decisions made since the fork, with their reasons)

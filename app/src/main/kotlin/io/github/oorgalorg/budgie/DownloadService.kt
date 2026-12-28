@@ -144,9 +144,9 @@ class DownloadService : Service() {
             val wasReserved = ModelDownloader.state(model) != null
             if (!ModelDownloader.download(this, model)) {
                 // A start whose reservation is gone (or whose model runs already) has no thread
-                // of its own; with nothing else running, the notification and wake lock go now.
+                // of its own; with nothing else running, the service stops now (onDestroy lets go of the rest).
                 if (!wasReserved) handled -= model.archive
-                if (ModelDownloader.activeCount() == 0) stopIdle(startId)
+                if (ModelDownloader.activeCount() == 0 && stopSelfResult(startId)) removeNotification()
             }
         } else if (ModelDownloader.activeCount() == 0 && stopSelfResult(startId)) {
             removeNotification()
@@ -169,14 +169,6 @@ class DownloadService : Service() {
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
         super.onDestroy()
-    }
-
-    /** Stops the service if [startId] is its latest start, and lets go of what it held. */
-    private fun stopIdle(startId: Int) {
-        if (!stopSelfResult(startId)) return
-        removeNotification()
-        cancelNotification()
-        wakeLock?.let { if (it.isHeld) it.release() }
     }
 
     /** Called on the main thread for every model's events. */

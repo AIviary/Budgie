@@ -10,6 +10,7 @@ import io.github.oorgalorg.budgie.PrefType.STRING
 import io.github.oorgalorg.budgie.Prefs.ButtonPosition
 import io.github.oorgalorg.budgie.Prefs.buttonPosition
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
+import io.github.oorgalorg.budgie.Prefs.cleanupModeStored
 import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
 import io.github.oorgalorg.budgie.Prefs.overlayKeyboardOnly
 import io.github.oorgalorg.budgie.Prefs.putButtonPosition
@@ -340,9 +341,15 @@ class PrefsTest {
         assertEquals(expected, Prefs.LANGUAGES)
     }
 
-    @Test fun `the recording limit turns the minutes into milliseconds, 0 for none`() {
-        assertEquals(600_000L, recordingLimitMs(FakePrefs()[Prefs.MAX_RECORDING_MINUTES]))
-        assertNull(recordingLimitMs(0))
+    @Test fun `the recording limit is the minutes in milliseconds, at most an eighth of the heap`() {
+        assertEquals(600_000L, recordingLimitMs(FakePrefs()[Prefs.MAX_RECORDING_MINUTES], 256L shl 20))
+        // Off: an eighth of the heap as 16 kHz PCM16, 32,000 bytes a second.
+        assertEquals(1_048_000L, recordingLimitMs(0, 256L shl 20))
+        assertEquals(2_097_000L, recordingLimitMs(0, 512L shl 20))
+        // A set limit past the ceiling: 30 and 20 minutes on a 256 MB heap, 10 minutes on 128 MB.
+        assertEquals(1_048_000L, recordingLimitMs(30, 256L shl 20))
+        assertEquals(1_048_000L, recordingLimitMs(20, 256L shl 20))
+        assertEquals(524_000L, recordingLimitMs(10, 128L shl 20))
     }
 
     // --- Derived reads ---
@@ -353,6 +360,13 @@ class PrefsTest {
         assertEquals("hold", FakePrefs().cleanupMode())
         assertEquals("never", FakePrefs("cleanup_mode" to "never", "use_post_processing" to true).cleanupMode())
         assertEquals("hold", FakePrefs("cleanup_mode" to "hold", "use_post_processing" to true).cleanupMode())
+    }
+
+    @Test fun `a cleanup mode counts as chosen when stored or when the old switch is on`() {
+        assertTrue(FakePrefs("cleanup_mode" to "never").cleanupModeStored())
+        assertTrue(FakePrefs("use_post_processing" to true).cleanupModeStored())
+        assertFalse(FakePrefs("use_post_processing" to false).cleanupModeStored())
+        assertFalse(FakePrefs().cleanupModeStored())
     }
 
     @Test fun `an unknown cleanup mode is returned unchanged`() {
