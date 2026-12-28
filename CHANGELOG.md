@@ -25,6 +25,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - A list of saved cleanup prompts that Budgie could not read in full no longer brings back an older copy of the list in place of newer prompts.
 - **Keep in sync:** a new phone that joins a shared folder now takes the file's cleanup style, tone and selected prompt. Before, its own defaults went into the file and reset the other phones.
 - When the phone runs out of space while Parakeet 110M is unpacked, Budgie deletes the unpacked files and keeps the download. **Tap to continue** is then no longer refused for the space those files took.
+- When a call or another app takes the microphone during a recording, or the microphone switch is off, Budgie now says so after about 1.5 s of silence ("No sound: the microphone is off, or a call or another app is using it"). Only the message is new: the recording goes on, and the silence is still trimmed or uploaded as before.
 
 ## 2.3.0 – 2026-12-27
 

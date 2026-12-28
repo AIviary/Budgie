@@ -28,6 +28,19 @@ object MicLevel {
         return ((db - QUIET_DB) / (LOUD_DB - QUIET_DB)).coerceIn(0.0, 1.0).toFloat()
     }
 
+    /**
+     * The run of digital silence in bytes after this buffer: [before] plus [count] when every byte
+     * is 0, else 0. A working microphone always has some noise; exact zeros for seconds are what
+     * Android delivers while a call or another app holds the microphone, or its switch is off.
+     */
+    fun zeroRun(pcm: ByteArray, count: Int, before: Int): Int {
+        for (i in 0 until count) if (pcm[i] != 0.toByte()) return 0
+        return before + count
+    }
+
+    /** 1.5 s of 16 kHz PCM16: a [zeroRun] this long is reported. */
+    const val SILENCED_BYTES = 48_000
+
     private const val GAIN = 8.5
     private const val QUIET_DB = -50.0
     private const val LOUD_DB = -25.0
