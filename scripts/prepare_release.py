@@ -11,6 +11,10 @@ Use --resume when the release pull request is already open. Resume does not
 create a second branch or a second pull request. It waits for CI the same way,
 then asks for a yes.
 
+Use --cloud-agent for a cloud agent. That path writes, commits, and pushes the
+same files, then prints NEXT ACTION. It does not run gh, poll CI, ask for yes,
+merge, or tag. A cloud agent opens the pull request with ManagePullRequest.
+
     python3 scripts/prepare_release.py
     python3 scripts/prepare_release.py --dry-run
     python3 scripts/prepare_release.py --self-check
@@ -18,12 +22,17 @@ then asks for a yes.
     python3 scripts/prepare_release.py --notes "Short store text."
     python3 scripts/prepare_release.py --resume
     python3 scripts/prepare_release.py --resume 2.2.0
+    python3 scripts/prepare_release.py --cloud-agent --choice next-beta --notes "Short store text."
+
+--choice accepts a printed number or a printed key (patch, minor, major,
+patch-beta, minor-beta, next-beta). stdin that is not a terminal needs --choice.
+--cloud-agent always needs --choice.
 
 The store text (Fastlane) is made from the Unreleased items. It may have 500
 characters; when the items are longer, pass a short text with --notes.
 
-Needs git. Commit, pull request, merge, and tag also need GitHub CLI (`gh`)
-with push rights. The script does not request a review.
+Needs git. The person path needs GitHub CLI (`gh`) with push rights.
+--cloud-agent needs git push rights. The script does not request a review.
 """
 
 from __future__ import annotations
@@ -35,7 +44,7 @@ import re
 import subprocess
 import sys
 import time
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -244,6 +253,10 @@ def tree_problems(root: Path) -> list[str]:
     if porcelain.strip():
         problems.append("the tree is not clean:")
         problems.extend(f"  {line}" for line in porcelain.splitlines())
+        if any("third_party/" in line for line in porcelain.splitlines()):
+            problems.append("Restore dirty submodule files:")
+            problems.append("  git submodule foreach --recursive git restore .")
+            problems.append("  git submodule update --init --recursive")
     return problems
 
 
@@ -280,25 +293,35 @@ def collect_codes(root: Path, tags: Iterable[str], main_code: int) -> list[int]:
     return codes
 
 
-def ask_choice(choices: list[Choice], preset: Optional[int]) -> Choice:
+def resolve_choice(choices: list[Choice], raw: str) -> Choice:
+    text = raw.strip()
+    if not text:
+        die("choice is empty")
+    if text.isdigit():
+        number = int(text)
+        if number < 1 or number > len(choices):
+            die(f"--choice {text} is not one of 1..{len(choices)}")
+        return choices[number - 1]
+    for choice in choices:
+        if choice.key == text:
+            return choice
+    keys = ", ".join(choice.key for choice in choices)
+    die(f"--choice {text!r} is not a printed number or key ({keys})")
+    raise AssertionError("unreachable")
+
+
+def ask_choice(choices: list[Choice], preset: Optional[str]) -> Choice:
     print("Release choices:")
     for index, choice in enumerate(choices, start=1):
-        print(f"  {index}. {choice.label}: {choice.version.name}")
+        print(f"  {index}. {choice.key}: {choice.label}: {choice.version.name}")
     if preset is not None:
-        if preset < 1 or preset > len(choices):
-            die(f"--choice {preset} is not one of 1..{len(choices)}")
-        picked = choices[preset - 1]
-        print(f"Using choice {preset}: {picked.version.name}")
+        picked = resolve_choice(choices, preset)
+        print(f"Using choice {picked.key}: {picked.version.name}")
         return picked
     if not sys.stdin.isatty():
-        die("stdin is not a terminal: pass --choice N")
-    raw = input("Choice number: ").strip()
-    if not raw.isdigit():
-        die("choice must be a number from the list")
-    number = int(raw)
-    if number < 1 or number > len(choices):
-        die(f"choice must be one of 1..{len(choices)}")
-    return choices[number - 1]
+        die("stdin is not a terminal: pass --choice N or --choice KEY")
+    raw = input("Choice number or key: ").strip()
+    return resolve_choice(choices, raw)
 
 
 def ask_yes(prompt: str) -> bool:
@@ -508,6 +531,42 @@ def wait_then_finish(root: Path, pr_url: str, version_name: str) -> int:
     return finish_release(root, pr_url, version_name)
 
 
+def next_action_lines(branch: str, version: str, pushed: bool, version_code: Optional[int] = None) -> list[str]:
+    lines = ["NEXT ACTION"]
+    if not pushed:
+        lines.append(f"Push the branch: git push -u origin {branch}")
+        lines.append("Then do the steps below.")
+    lines.extend(
+        [
+            "Open one pull request into main. Do not request reviewers.",
+            "A cloud agent uses ManagePullRequest. A cloud agent does not use gh pr create.",
+            "  action: create_pr",
+            f"  branch_name: {branch}",
+            "  base_branch: main",
+            f"  title: Release {version}",
+            f"  body: Release {version} with versionCode {version_code}."
+            if version_code is not None
+            else f"  body: Release {version}.",
+            "Wait until every check on that pull request passes. Subscribe to CI. Do not poll in a loop.",
+            "Do not merge while a check is pending or failed. A failed check can pass after a re-run.",
+            "Merge with ManagePullRequest merge_pr. Set merge_method to merge. Never squash.",
+            f"After that merge commit is on origin/main, tag that commit v{version} and push the tag.",
+            f'  git tag -a v{version} <merge-commit> -m "Budgie {version}"',
+            f"  git push origin v{version}",
+            "Wait until the release workflow finishes.",
+            "Report the pull request URL, the merge commit, the tag, and the GitHub Release URL.",
+        ]
+    )
+    return lines
+
+
+def print_next_action(
+    branch: str, version: str, pushed: bool, version_code: Optional[int] = None
+) -> None:
+    for line in next_action_lines(branch, version, pushed, version_code):
+        print(line)
+
+
 def print_manual_finish(branch: str, version: str) -> None:
     print("Finish by hand:")
     print(f"  git push -u origin {branch}")
@@ -548,6 +607,11 @@ def prepare(args: argparse.Namespace, root: Path = ROOT) -> int:
     print(f"New versionCode: {new_code}")
     print(f"Tags: {', '.join(tags) if tags else '(none)'}")
 
+    if args.cloud_agent and not args.choice:
+        print("Release choices:")
+        for index, choice in enumerate(choices, start=1):
+            print(f"  {index}. {choice.key}: {choice.label}: {choice.version.name}")
+        die("--cloud-agent needs --choice N or --choice KEY")
     choice = ask_choice(choices, args.choice)
     version = choice.version
     if version.name in taken:
@@ -575,15 +639,20 @@ def prepare(args: argparse.Namespace, root: Path = ROOT) -> int:
 
     if args.dry_run:
         print("Dry run: no files written, no commit, no pull request, no merge, no tag.")
+        if args.cloud_agent:
+            print_next_action(release_branch(version.name), version.name, pushed=False, version_code=new_code)
         return 0
 
     branch = release_branch(version.name)
     existing = git(root, "rev-parse", "--verify", branch, check=False)
-    if existing.returncode == 0:
-        die(f"branch {branch} already exists. Resume with: python3 scripts/prepare_release.py --resume {version.name}")
     remote = git(root, "ls-remote", "--heads", "origin", branch, check=False)
-    if remote.returncode == 0 and remote.stdout.strip():
-        die(f"branch {branch} already exists on origin. Resume with: python3 scripts/prepare_release.py --resume {version.name}")
+    remote_exists = remote.returncode == 0 and bool(remote.stdout.strip())
+    if existing.returncode == 0 or remote_exists:
+        if args.cloud_agent:
+            print(f"branch {branch} already exists. Do not create a second release branch.")
+            print_next_action(branch, version.name, pushed=remote_exists, version_code=new_code)
+            return 1
+        die(f"branch {branch} already exists. Resume with: python3 scripts/prepare_release.py --resume {version.name}")
     git(root, "checkout", "-b", branch)
     (root / GRADLE).write_text(new_gradle, encoding="utf-8")
     (root / CHANGELOG).write_text(new_changelog, encoding="utf-8")
@@ -591,6 +660,16 @@ def prepare(args: argparse.Namespace, root: Path = ROOT) -> int:
     git(root, "add", str(GRADLE), str(CHANGELOG), str(fastlane_path))
     git(root, "commit", "-m", f"Release {version.name} (versionCode {new_code})")
     print(f"Committed release files on {branch}.")
+
+    if args.cloud_agent:
+        pushed = git(root, "push", "-u", "origin", branch, check=False)
+        if pushed.returncode != 0:
+            print(pushed.stderr.strip() or "git push failed")
+            print_next_action(branch, version.name, pushed=False, version_code=new_code)
+            return 1
+        print(f"Pushed {branch}.")
+        print_next_action(branch, version.name, pushed=True, version_code=new_code)
+        return 0
 
     if not have_gh():
         print("GitHub CLI (gh) is missing. The script cannot open the pull request.")
@@ -766,15 +845,47 @@ def self_check() -> None:
     assert may_merge_and_tag(True, True) is True
     assert may_merge_and_tag(True, False) is False
     assert may_merge_and_tag(False, True) is False
+
+    beta_choices = release_choices(beta, taken)
+    assert resolve_choice(beta_choices, "6").key == "next-beta"
+    assert resolve_choice(beta_choices, "next-beta").version.name == "2.0.2-beta.4"
+    assert resolve_choice(beta_choices, "patch-beta").version.name == "2.0.3-beta.1"
+    try:
+        with redirect_stderr(io.StringIO()):
+            resolve_choice(beta_choices, "no-such-key")
+        raise AssertionError("unknown choice key must fail")
+    except SystemExit:
+        pass
+
+    action = "\n".join(
+        next_action_lines("release/2.0.2-beta.4", "2.0.2-beta.4", pushed=True, version_code=53)
+    )
+    assert "versionCode 53" in action
+    assert "ManagePullRequest" in action
+    assert "does not use gh pr create" in action
+    assert "gh pr create --base" not in action
+    assert "branch_name: release/2.0.2-beta.4" in action
+    assert "base_branch: main" in action
+    assert "Never squash" in action
+    assert "v2.0.2-beta.4" in action
+    unpushed = "\n".join(next_action_lines("release/2.0.2-beta.4", "2.0.2-beta.4", pushed=False))
+    assert "git push -u origin release/2.0.2-beta.4" in unpushed
+    parser_help = main_parser().format_help()
+    assert "--cloud-agent" in parser_help
     print("self-check passed")
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Prepare the next Budgie release.")
     parser.add_argument("--dry-run", action="store_true", help="print the plan and write nothing")
-    parser.add_argument("--choice", type=int, help="choice number from the printed list")
+    parser.add_argument("--choice", help="choice number or key from the printed list")
     parser.add_argument("--notes", help=f"store text, at most {FASTLANE_LIMIT} characters, instead of the Unreleased items")
     parser.add_argument("--self-check", action="store_true", help="run the version-choice checks")
+    parser.add_argument(
+        "--cloud-agent",
+        action="store_true",
+        help="write, commit, and push, then print NEXT ACTION; skip gh, CI poll, merge, and tag",
+    )
     parser.add_argument(
         "--resume",
         nargs="?",
@@ -783,11 +894,18 @@ def main(argv: Optional[list[str]] = None) -> int:
         metavar="VERSION",
         help="wait on an open release pull request, then ask before merge and tag",
     )
+    return parser
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = main_parser()
     args = parser.parse_args(argv)
     if args.self_check:
         self_check()
         return 0
     if args.resume is not None:
+        if args.cloud_agent:
+            die("--cloud-agent cannot use --resume")
         return resume(args)
     return prepare(args)
 
