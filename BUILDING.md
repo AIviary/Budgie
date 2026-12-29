@@ -52,7 +52,7 @@ python3 scripts/inherited_lines.py           # list inherited lines
 python3 scripts/inherited_lines.py --check   # fail if any inherited line remains
 ```
 
-`make integration-test` runs every catalog model through the desktop sherpa-onnx JNI on Linux x64. That desktop build uses sherpa-onnx's own ONNX Runtime. The APK uses Maven Central ONNX Runtime 1.32.0. See [CLAUDE.md](CLAUDE.md).
+`make integration-test` runs every catalog model through the desktop sherpa-onnx JNI on Linux x64. That desktop build uses sherpa-onnx's own ONNX Runtime. The APK uses Maven Central ONNX Runtime 1.32.0. See [docs/build.md](docs/build.md).
 
 After changing a built-in cleanup prompt, run `BUDGIE_WRITE_EVAL_PROMPTS=1 ./gradlew testFossDebugUnitTest --tests '*CleanupEvalPromptsTest'`, then `python3 scripts/cleanup_eval/run.py --provider gemini` (or `openai`, `anthropic`, `openrouter`). It sends made-up dictations to the provider and counts errors fixed and good text damaged. It needs that provider's API key, for example in `GEMINI_API_KEY`.
 
