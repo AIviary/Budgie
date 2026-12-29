@@ -10,6 +10,9 @@ Do not sign a `beta` branch push with the release key.
 Do not publish a beta from a moving `beta` branch.
 [docs/fdroid-release.md](fdroid-release.md) covers the later stable tag and the same script.
 
+A person runs the script. The script opens the pull request.
+A cloud agent runs the same script with `--cloud-agent`. The script then prints `NEXT ACTION`.
+
 ## Files and names
 
 1. The version lives in `app/build.gradle.kts`. Read `versionName` and `versionCode`.
@@ -31,7 +34,7 @@ Do not publish a beta from a moving `beta` branch.
 7. Keep the Fastlane file non-empty. Keep it at most 500 characters.
 8. If the Unreleased items make a longer Fastlane text, the script stops and writes nothing.
 9. Then run the script again with `--notes "..."`. Keep the final Fastlane text at most 500 characters. For a beta, count the `Beta. ` prefix.
-10. If the release task does not give `--notes` and the script stops for length, stop and ask for the store text.
+10. Do not write `Beta.` yourself. The script adds `Beta. ` when the text lacks it.
 11. If the beta has no section of its own, `release.yml` uses `## x.y.z` or `## Unreleased`.
 12. Add the beta section anyway.
 
@@ -43,16 +46,11 @@ Do not publish a beta from a moving `beta` branch.
 4. Do not cut a beta from a branch that still moves.
 5. Tag only a commit that is already on `main`.
 
-## Cloud agent steps
+## Person steps
 
-Do these steps in order. Do not skip a step. Do not pick another tool.
+Do these steps in order.
 
-1. Read the release task. If the task names neither the beta `versionName` nor a choice key, stop and ask.
-2. Use one of these keys:
-   - `next-beta`: next beta number on the current line. Use this only when `versionName` is already a beta.
-   - `patch-beta`: first beta of the next patch line.
-   - `minor-beta`: first beta of the next minor line.
-3. Start from current `main`. Keep the tree clean.
+1. Start from current `main`. Keep the tree clean.
 
 ```bash
 git checkout main
@@ -63,27 +61,89 @@ git status --porcelain
 git submodule status
 ```
 
-4. `git status --porcelain` must print nothing. Each `git submodule status` line must start with a space.
-5. Inspect the plan. Write nothing.
+2. If `git status --porcelain` shows a dirty `third_party/` path, restore it:
 
 ```bash
-python3 scripts/prepare_release.py --dry-run --choice <key>
+git submodule foreach --recursive git restore .
+git submodule update --init --recursive
 ```
 
-6. If the dry run stops because the Fastlane text is too long, run the dry run again with `--notes`. Use only the store text that the release task gives. If the task gives no store text, stop and ask.
-7. If the dry run prints a `versionName` that the task did not name, stop and ask.
-8. Run the script for real with the same `--choice` value. Pass the same `--notes` value when the dry run needed it.
+3. `git status --porcelain` must print nothing. Each `git submodule status` line must start with a space.
+4. Put the user-visible notes in `CHANGELOG.md` under `## [Unreleased]`.
+5. Run the script.
 
 ```bash
-python3 scripts/prepare_release.py --choice <key>
+python3 scripts/prepare_release.py
 ```
 
-9. The script sets `versionName` and `versionCode`. `versionCode` is one more than the highest `versionCode` on `main` and in the released tags.
-10. The script writes `app/build.gradle.kts`, `CHANGELOG.md`, and `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
-11. The script commits those files on `release/<versionName>` and pushes that branch.
-12. The script does not open a pull request. The script prints `NEXT ACTION`, then stops.
-13. Do the printed `NEXT ACTION` steps. Do not invent other steps.
-14. Open the pull request with ManagePullRequest. Do not use `gh pr create`. Do not request reviewers.
+6. Pick one printed choice. For a beta, pick a beta choice.
+7. The script writes the files, commits them on `release/<versionName>`, and opens a pull request with `gh pr create`.
+8. The script polls CI every 60 seconds. After CI passes, type `yes` to merge with a merge commit and tag.
+9. Any other answer stops the script. The pull request stays open. The script does not merge. The script does not tag.
+10. If the Fastlane text is too long, run the script again with `--notes`.
+11. If `release/<versionName>` already exists, resume:
+
+```bash
+python3 scripts/prepare_release.py --resume <versionName>
+```
+
+12. To inspect the plan without writes:
+
+```bash
+python3 scripts/prepare_release.py --dry-run
+```
+
+## Cloud-agent steps
+
+Do these steps in order. Do not skip a step. Do not pick another tool.
+Do not run the script without `--cloud-agent`. Do not run `--resume`.
+Do not type `yes`. Do not use tmux to feed the script.
+
+1. Read the release task. If the task names neither the beta `versionName` nor a choice key, stop and ask.
+2. Use one of these keys:
+   - `next-beta`: next beta number on the current line. Use this only when `versionName` is already a beta.
+   - `patch-beta`: first beta of the next patch line.
+   - `minor-beta`: first beta of the next minor line.
+3. Use the key. Do not map the key to a printed number.
+4. The release branch is `release/<versionName>`. Do not create a `cursor/` branch for this job.
+5. Start from current `main`. Keep the tree clean.
+
+```bash
+git checkout main
+git pull origin main
+git fetch origin --tags
+git submodule update --init --recursive
+git status --porcelain
+git submodule status
+```
+
+6. If `git status --porcelain` shows a dirty `third_party/` path, restore it. Do not restore named files inside one submodule. Do not commit submodule dirt.
+
+```bash
+git submodule foreach --recursive git restore .
+git submodule update --init --recursive
+git status --porcelain
+```
+
+7. `git status --porcelain` must print nothing. Each `git submodule status` line must start with a space.
+8. Inspect the plan. Write nothing. Do not import the script.
+
+```bash
+python3 scripts/prepare_release.py --cloud-agent --dry-run --choice <key>
+```
+
+9. If the dry run stops because the Fastlane text is too long, run the dry run again with `--notes`. Use only the store text that the release task gives. If the task gives no store text and does not tell you to shorten the Unreleased items, stop and ask. Do not write `Beta.` yourself.
+10. If the dry run prints a `versionName` that the task did not name, stop and ask.
+11. Run the script for real with the same `--choice` value. Pass the same `--notes` value when the dry run needed it.
+
+```bash
+python3 scripts/prepare_release.py --cloud-agent --choice <key>
+```
+
+12. The script writes `app/build.gradle.kts`, `CHANGELOG.md`, and `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
+13. The script commits those files on `release/<versionName>` and pushes that branch.
+14. The script skips `gh pr create`, the CI poll, the yes prompt, the merge, and the tag. The script prints `NEXT ACTION`, then stops.
+15. Do the printed `NEXT ACTION` steps. Open the pull request with ManagePullRequest. Do not use `gh pr create`. Do not request reviewers.
 
 ```text
 action: create_pr
@@ -93,12 +153,12 @@ title: Release <versionName>
 body: Release <versionName> with versionCode <versionCode>.
 ```
 
-15. Wait until every check on that pull request passes. A successful CI run takes about 11 minutes.
-16. Use ManagePullRequest `get_ci_status`, or subscribe to CI on `release/<versionName>`.
+16. Subscribe to CI on `release/<versionName>`. You may also read ManagePullRequest `get_ci_status`. Do not poll in a loop.
 17. Do not merge while a check is pending or failed. A failed check can pass after a re-run. Wait again after the re-run.
-18. Merge only when the release task asks to publish the beta.
-19. Merge with ManagePullRequest `merge_pr`. Set `merge_method` to `merge`. Never squash. Never rebase-merge.
-20. Read the merge commit SHA from the merged pull request. After that commit is on `origin/main`, tag that commit. Do not tag a later `main` tip.
+18. If the task asks only to open the pull request, stop after step 15 and report the pull request URL.
+19. Merge only when the release task asks to publish the beta.
+20. Merge with ManagePullRequest `merge_pr`. Set `merge_method` to `merge`. Never squash. Never rebase-merge.
+21. Read the merge commit SHA from the merged pull request. Do not tag GitHub's preview `merge_commit_sha` before the merge. After that commit is on `origin/main`, tag that commit. Do not tag a later `main` tip.
 
 ```bash
 git fetch origin main
@@ -108,46 +168,10 @@ git tag -a v<versionName> <merge-commit> -m "Budgie <versionName>"
 git push origin v<versionName>
 ```
 
-21. Wait until the release workflow ends. A successful job takes about 8 minutes. The job stops after 20 minutes.
-22. Report the pull request URL, the merge commit, the tag, and the GitHub Release URL.
-23. Confirm that the GitHub Release is a pre-release. Confirm that `budgie-v<versionName>.apk` and `budgie-v<versionName>-mapping.txt` are attached.
-24. If the task asks only to open the pull request, stop after step 14 and report the pull request URL.
-25. If `release/<versionName>` already exists, do not run the script again. Do not create a second branch. Push the branch if origin does not have it. Then continue from step 14.
-
-## Person steps
-
-A person can use the same script. Then the person opens the pull request on GitHub.
-
-1. Do the start commands in the cloud agent steps.
-2. Run the script. Pass `--choice` and `--notes` when stdin is not a terminal.
-
-```bash
-python3 scripts/prepare_release.py --choice next-beta
-```
-
-3. Open the pull request into `main` from `release/<versionName>`. Do not request a review.
-4. Wait until every check passes.
-5. To wait, merge, and tag from a terminal, run:
-
-```bash
-python3 scripts/prepare_release.py --resume <versionName>
-```
-
-6. Resume needs GitHub CLI (`gh`). Resume waits for CI. Then type `yes` to merge with a merge commit and tag.
-7. Any other answer stops Resume. Resume does not merge. Resume does not tag.
-8. A cloud agent does not run `--resume`.
-
-To inspect the plan without writes:
-
-```bash
-python3 scripts/prepare_release.py --dry-run --choice next-beta --notes "Short store text."
-```
-
-To test the version choices:
-
-```bash
-python3 scripts/prepare_release.py --self-check
-```
+22. Wait until the release workflow ends. A branch CI subscription does not cover a tag push. Use a one-shot timer, then read the `release.yml` run. A successful job takes about 8 minutes. The job stops after 20 minutes.
+23. Report the pull request URL, the merge commit, the tag, and the GitHub Release URL.
+24. Confirm that the GitHub Release is a pre-release. Confirm that `budgie-v<versionName>.apk` and `budgie-v<versionName>-mapping.txt` are attached.
+25. If `release/<versionName>` already exists, do not run the script again. Do not create a second branch. Push the branch if origin does not have it. Then continue from step 15.
 
 ## What `release.yml` checks
 
@@ -184,7 +208,7 @@ A push of a `v*` tag starts the release job. That job:
 
 ## Checklist before tagging
 
-Use this list when you finish a release by hand.
+The person script merges and tags only after CI passes and you type `yes`. Use this list when you finish a release by hand.
 
 1. The release commit is on `origin/main`.
 2. `git status --porcelain` prints nothing.

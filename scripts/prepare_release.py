@@ -2,31 +2,37 @@
 """Prepare the next Budgie release from a clean main checkout.
 
 The script offers computed version choices, writes the release files, commits
-them on release/<versionName>, and pushes that branch. It does not open a pull
-request. It prints the next required action, then stops.
+them, and opens a pull request. It polls CI every 60 seconds. After CI fails,
+it keeps polling, because a re-run can still pass. After CI passes it asks for
+a yes. A yes merges the pull request, then creates and pushes the tag. A no
+stops without a merge or a tag.
 
-A cloud agent opens the pull request with ManagePullRequest. Do not use
-gh pr create. A person may open the same pull request on GitHub.
+Use --resume when the release pull request is already open. Resume does not
+create a second branch or a second pull request. It waits for CI the same way,
+then asks for a yes.
 
-Use --resume only after that pull request is open, and only from a terminal.
-Resume does not create a second branch or a second pull request. It waits for
-CI, then asks for a yes. A yes merges with a merge commit, then tags.
+Use --cloud-agent for a cloud agent. That path writes, commits, and pushes the
+same files, then prints NEXT ACTION. It does not run gh, poll CI, ask for yes,
+merge, or tag. A cloud agent opens the pull request with ManagePullRequest.
 
-    python3 scripts/prepare_release.py --choice next-beta --notes "Short store text."
-    python3 scripts/prepare_release.py --dry-run --choice next-beta --notes "Short store text."
+    python3 scripts/prepare_release.py
+    python3 scripts/prepare_release.py --dry-run
     python3 scripts/prepare_release.py --self-check
-    python3 scripts/prepare_release.py --choice 6 --dry-run
+    python3 scripts/prepare_release.py --choice 1 --dry-run
     python3 scripts/prepare_release.py --notes "Short store text."
+    python3 scripts/prepare_release.py --resume
     python3 scripts/prepare_release.py --resume 2.2.0
+    python3 scripts/prepare_release.py --cloud-agent --choice next-beta --notes "Short store text."
 
 --choice accepts a printed number or a printed key (patch, minor, major,
 patch-beta, minor-beta, next-beta). stdin that is not a terminal needs --choice.
+--cloud-agent always needs --choice.
 
 The store text (Fastlane) is made from the Unreleased items. It may have 500
 characters; when the items are longer, pass a short text with --notes.
 
-Needs git. Push needs origin rights. --resume needs GitHub CLI (`gh`).
-The script does not request a review.
+Needs git. The person path needs GitHub CLI (`gh`) with push rights.
+--cloud-agent needs git push rights. The script does not request a review.
 """
 
 from __future__ import annotations
@@ -247,6 +253,10 @@ def tree_problems(root: Path) -> list[str]:
     if porcelain.strip():
         problems.append("the tree is not clean:")
         problems.extend(f"  {line}" for line in porcelain.splitlines())
+        if any("third_party/" in line for line in porcelain.splitlines()):
+            problems.append("Restore dirty submodule files:")
+            problems.append("  git submodule foreach --recursive git restore .")
+            problems.append("  git submodule update --init --recursive")
     return problems
 
 
@@ -537,16 +547,14 @@ def next_action_lines(branch: str, version: str, pushed: bool, version_code: Opt
             f"  body: Release {version} with versionCode {version_code}."
             if version_code is not None
             else f"  body: Release {version}.",
-            "A person may open the same pull request on GitHub.",
-            "Wait until every check on that pull request passes.",
+            "Wait until every check on that pull request passes. Subscribe to CI. Do not poll in a loop.",
             "Do not merge while a check is pending or failed. A failed check can pass after a re-run.",
-            "Merge with a merge commit. Never squash. Never rebase-merge.",
+            "Merge with ManagePullRequest merge_pr. Set merge_method to merge. Never squash.",
             f"After that merge commit is on origin/main, tag that commit v{version} and push the tag.",
             f'  git tag -a v{version} <merge-commit> -m "Budgie {version}"',
             f"  git push origin v{version}",
             "Wait until the release workflow finishes.",
             "Report the pull request URL, the merge commit, the tag, and the GitHub Release URL.",
-            f"A person at a terminal may instead run: python3 scripts/prepare_release.py --resume {version}",
         ]
     )
     return lines
@@ -557,6 +565,19 @@ def print_next_action(
 ) -> None:
     for line in next_action_lines(branch, version, pushed, version_code):
         print(line)
+
+
+def print_manual_finish(branch: str, version: str) -> None:
+    print("Finish by hand:")
+    print(f"  git push -u origin {branch}")
+    print("  gh pr create --base main --fill")
+    print("  wait until the pull request checks pass")
+    print("  a failed check can still pass after a re-run")
+    print(f"  python3 scripts/prepare_release.py --resume {version}")
+    print("  gh pr merge --merge")
+    print("  git checkout main && git pull origin main")
+    print(f'  git tag -a v{version} -m "Budgie {version}"')
+    print(f"  git push origin v{version}")
 
 
 def prepare(args: argparse.Namespace, root: Path = ROOT) -> int:
@@ -586,6 +607,11 @@ def prepare(args: argparse.Namespace, root: Path = ROOT) -> int:
     print(f"New versionCode: {new_code}")
     print(f"Tags: {', '.join(tags) if tags else '(none)'}")
 
+    if args.cloud_agent and not args.choice:
+        print("Release choices:")
+        for index, choice in enumerate(choices, start=1):
+            print(f"  {index}. {choice.key}: {choice.label}: {choice.version.name}")
+        die("--cloud-agent needs --choice N or --choice KEY")
     choice = ask_choice(choices, args.choice)
     version = choice.version
     if version.name in taken:
@@ -612,22 +638,21 @@ def prepare(args: argparse.Namespace, root: Path = ROOT) -> int:
     print(notes)
 
     if args.dry_run:
-        print("Dry run: no files written, no commit, no push, no pull request, no merge, no tag.")
-        print_next_action(release_branch(version.name), version.name, pushed=False, version_code=new_code)
+        print("Dry run: no files written, no commit, no pull request, no merge, no tag.")
+        if args.cloud_agent:
+            print_next_action(release_branch(version.name), version.name, pushed=False, version_code=new_code)
         return 0
 
     branch = release_branch(version.name)
     existing = git(root, "rev-parse", "--verify", branch, check=False)
     remote = git(root, "ls-remote", "--heads", "origin", branch, check=False)
-    if existing.returncode == 0 or (remote.returncode == 0 and remote.stdout.strip()):
-        print(f"branch {branch} already exists. Do not create a second release branch.")
-        print_next_action(
-            branch,
-            version.name,
-            pushed=remote.returncode == 0 and bool(remote.stdout.strip()),
-            version_code=new_code,
-        )
-        return 1
+    remote_exists = remote.returncode == 0 and bool(remote.stdout.strip())
+    if existing.returncode == 0 or remote_exists:
+        if args.cloud_agent:
+            print(f"branch {branch} already exists. Do not create a second release branch.")
+            print_next_action(branch, version.name, pushed=remote_exists, version_code=new_code)
+            return 1
+        die(f"branch {branch} already exists. Resume with: python3 scripts/prepare_release.py --resume {version.name}")
     git(root, "checkout", "-b", branch)
     (root / GRADLE).write_text(new_gradle, encoding="utf-8")
     (root / CHANGELOG).write_text(new_changelog, encoding="utf-8")
@@ -636,14 +661,54 @@ def prepare(args: argparse.Namespace, root: Path = ROOT) -> int:
     git(root, "commit", "-m", f"Release {version.name} (versionCode {new_code})")
     print(f"Committed release files on {branch}.")
 
+    if args.cloud_agent:
+        pushed = git(root, "push", "-u", "origin", branch, check=False)
+        if pushed.returncode != 0:
+            print(pushed.stderr.strip() or "git push failed")
+            print_next_action(branch, version.name, pushed=False, version_code=new_code)
+            return 1
+        print(f"Pushed {branch}.")
+        print_next_action(branch, version.name, pushed=True, version_code=new_code)
+        return 0
+
+    if not have_gh():
+        print("GitHub CLI (gh) is missing. The script cannot open the pull request.")
+        print_manual_finish(branch, version.name)
+        return 0
+
     pushed = git(root, "push", "-u", "origin", branch, check=False)
     if pushed.returncode != 0:
         print(pushed.stderr.strip() or "git push failed")
-        print_next_action(branch, version.name, pushed=False, version_code=new_code)
+        print("The script cannot open the pull request until the branch is on origin.")
+        print_manual_finish(branch, version.name)
         return 1
-    print(f"Pushed {branch}.")
-    print_next_action(branch, version.name, pushed=True, version_code=new_code)
-    return 0
+
+    created = run_gh(
+        root,
+        "pr",
+        "create",
+        "--base",
+        "main",
+        "--head",
+        branch,
+        "--title",
+        f"Release {version.name}",
+        "--body",
+        (
+            f"Release {version.name} with versionCode {new_code}.\n\n"
+            "The release script waits for CI, then asks before merge and tag."
+        ),
+        check=False,
+    )
+    if created.returncode != 0:
+        print(created.stderr.strip() or "gh pr create failed")
+        print("The script cannot finish the pull request.")
+        print_manual_finish(branch, version.name)
+        return 1
+    pr_url = created.stdout.strip()
+    print(pr_url)
+
+    return wait_then_finish(root, pr_url, version.name)
 
 
 def resume(args: argparse.Namespace, root: Path = ROOT) -> int:
@@ -805,28 +870,42 @@ def self_check() -> None:
     assert "v2.0.2-beta.4" in action
     unpushed = "\n".join(next_action_lines("release/2.0.2-beta.4", "2.0.2-beta.4", pushed=False))
     assert "git push -u origin release/2.0.2-beta.4" in unpushed
+    parser_help = main_parser().format_help()
+    assert "--cloud-agent" in parser_help
     print("self-check passed")
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Prepare the next Budgie release.")
     parser.add_argument("--dry-run", action="store_true", help="print the plan and write nothing")
     parser.add_argument("--choice", help="choice number or key from the printed list")
     parser.add_argument("--notes", help=f"store text, at most {FASTLANE_LIMIT} characters, instead of the Unreleased items")
     parser.add_argument("--self-check", action="store_true", help="run the version-choice checks")
     parser.add_argument(
+        "--cloud-agent",
+        action="store_true",
+        help="write, commit, and push, then print NEXT ACTION; skip gh, CI poll, merge, and tag",
+    )
+    parser.add_argument(
         "--resume",
         nargs="?",
         const="",
         default=None,
         metavar="VERSION",
-        help="wait on an open release pull request, then ask before merge and tag (terminal only)",
+        help="wait on an open release pull request, then ask before merge and tag",
     )
+    return parser
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = main_parser()
     args = parser.parse_args(argv)
     if args.self_check:
         self_check()
         return 0
     if args.resume is not None:
+        if args.cloud_agent:
+            die("--cloud-agent cannot use --resume")
         return resume(args)
     return prepare(args)
 
