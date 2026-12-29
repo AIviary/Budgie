@@ -51,6 +51,11 @@ enum class CloudProvider(
     val cleanupHasDeadline: Boolean,
     val transcription: TranscriptionOffer?,
     val cleanup: CleanupOffer?,
+    /**
+     * Bytes one cloud transcription upload may hold, or null when this provider does not transcribe
+     * or its limit sits far above the heap ceiling.
+     */
+    val transcriptionUploadLimitBytes: Long? = null,
 ) {
     OPENAI(
         prefValue = "openai", label = "OpenAI", keyPref = "api_key", keyTitle = "OpenAI API key", keyNote = null,
@@ -65,6 +70,7 @@ enum class CloudProvider(
             CleanupWire.CHAT_COMPLETIONS, "openai_post_processing_model", "gpt-4o-mini",
             listOf("gpt-4o-mini", "gpt-4.1-mini", "gpt-4.1-nano"),
         ),
+        transcriptionUploadLimitBytes = 25_000_000L,
     ),
     OPENROUTER(
         prefValue = "openrouter", label = "OpenRouter", keyPref = "openrouter_api_key", keyTitle = "OpenRouter API key",
@@ -82,6 +88,8 @@ enum class CloudProvider(
             CleanupWire.CHAT_COMPLETIONS, "openrouter_post_processing_model", "openai/gpt-4o-mini",
             listOf("openai/gpt-4o-mini", "openai/gpt-4.1-mini", "google/gemini-2.5-flash-lite"),
         ),
+        // Multipart is 25 MB; other STT models reject JSON past that same cap.
+        transcriptionUploadLimitBytes = 25_000_000L,
     ),
     ANTHROPIC(
         prefValue = "anthropic", label = "Anthropic (Claude)", keyPref = "anthropic_api_key", keyTitle = "Anthropic API key",
@@ -124,6 +132,8 @@ enum class CloudProvider(
             listOf("whisper-1", "whisper-large-v3-turbo", "whisper-large-v3"),
         ),
         cleanup = CleanupOffer(CleanupWire.CHAT_COMPLETIONS, "custom_post_processing_model", "gpt-4o-mini", listOf("gpt-4o-mini")),
+        // OpenAI-compatible servers, Groq included, commonly refuse more than 25 MB.
+        transcriptionUploadLimitBytes = 25_000_000L,
     );
 
     companion object Stored {

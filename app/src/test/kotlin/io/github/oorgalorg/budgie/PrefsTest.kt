@@ -353,6 +353,38 @@ class PrefsTest {
         assertEquals(524_000L, recordingLimitMs(10, 128L shl 20))
     }
 
+    @Test fun `cloud mode caps the recording at the provider upload limit`() {
+        val heap = 256L shl 20
+        val openAiLimit = 25_000_000L
+        assertEquals(openAiLimit, CloudProvider.OPENAI.transcriptionUploadLimitBytes)
+        val openAiCap = cloudRecordingMs(openAiLimit)
+        val wavAtCap = WavWriter.HEADER_SIZE + openAiCap / 1000 * Audio.SAMPLE_RATE * 2L
+        assertTrue(wavAtCap + CLOUD_UPLOAD_SLACK_BYTES <= openAiLimit)
+        assertEquals(openAiLimit, CloudProvider.OPENROUTER.transcriptionUploadLimitBytes)
+        assertEquals(openAiLimit, CloudProvider.CUSTOM.transcriptionUploadLimitBytes)
+        assertNull(CloudProvider.GEMINI.transcriptionUploadLimitBytes)
+        assertNull(CloudProvider.ANTHROPIC.transcriptionUploadLimitBytes)
+
+        // Local mode keeps the minutes and the heap ceiling.
+        assertEquals(600_000L, recordingLimitMs(10, heap, useLocal = true, CloudProvider.OPENAI))
+        assertEquals(1_048_000L, recordingLimitMs(20, heap, useLocal = true, CloudProvider.OPENAI))
+        assertEquals(1_048_000L, recordingLimitMs(0, heap, useLocal = true, CloudProvider.OPENAI))
+
+        // Cloud: 10 minutes still fit; 20, 30 and Off stop at the provider cap.
+        assertEquals(600_000L, recordingLimitMs(10, heap, useLocal = false, CloudProvider.OPENAI))
+        assertEquals(openAiCap, recordingLimitMs(20, heap, useLocal = false, CloudProvider.OPENAI))
+        assertEquals(openAiCap, recordingLimitMs(30, heap, useLocal = false, CloudProvider.OPENAI))
+        assertEquals(openAiCap, recordingLimitMs(0, heap, useLocal = false, CloudProvider.OPENAI))
+        assertEquals(openAiCap, recordingLimitMs(20, heap, useLocal = false, CloudProvider.OPENROUTER))
+        assertEquals(openAiCap, recordingLimitMs(20, heap, useLocal = false, CloudProvider.CUSTOM))
+        assertEquals(openAiCap, recordingLimitMs(20, heap, useLocal = false, provider = null))
+
+        // Gemini Files API is far above the heap, so 20 minutes still stop at the heap ceiling.
+        assertEquals(1_048_000L, recordingLimitMs(20, heap, useLocal = false, CloudProvider.GEMINI))
+        // A heap ceiling tighter than the provider cap still wins.
+        assertEquals(524_000L, recordingLimitMs(10, 128L shl 20, useLocal = false, CloudProvider.OPENAI))
+    }
+
     // --- Derived reads ---
 
     @Test fun `cleanup mode reads the old switch while no mode is stored`() {

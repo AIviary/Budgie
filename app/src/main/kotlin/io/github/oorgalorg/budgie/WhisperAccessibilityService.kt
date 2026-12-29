@@ -554,6 +554,35 @@ internal fun recordingLimitMs(minutes: Int, maxHeapBytes: Long): Long {
     return if (minutes > 0) minOf(minutes * 60_000L, ceiling) else ceiling
 }
 
+/** Multipart fields and boundaries sit beside the WAV; keep this much of the limit free. */
+internal const val CLOUD_UPLOAD_SLACK_BYTES = 4_096L
+
+/**
+ * How long a 16 kHz mono PCM16 WAV may be and still fit [uploadLimitBytes] after the header
+ * and [CLOUD_UPLOAD_SLACK_BYTES]. Whole seconds, like [recordingLimitMs].
+ */
+internal fun cloudRecordingMs(uploadLimitBytes: Long): Long {
+    val pcmBudget = (uploadLimitBytes - WavWriter.HEADER_SIZE - CLOUD_UPLOAD_SLACK_BYTES).coerceAtLeast(0L)
+    return pcmBudget / (Audio.SAMPLE_RATE * 2L) * 1000L
+}
+
+/**
+ * The recording limit. Local mode keeps [recordingLimitMs]. Cloud mode also stops before the
+ * provider's upload limit, so a long recording is not sent and then kept for a Retry that cannot
+ * succeed. A missing provider uses OpenAI's limit.
+ */
+internal fun recordingLimitMs(
+    minutes: Int,
+    maxHeapBytes: Long,
+    useLocal: Boolean,
+    provider: CloudProvider?,
+): Long {
+    val limit = recordingLimitMs(minutes, maxHeapBytes)
+    if (useLocal) return limit
+    val bytes = (provider ?: CloudProvider.OPENAI).transcriptionUploadLimitBytes ?: return limit
+    return minOf(limit, cloudRecordingMs(bytes))
+}
+
 internal fun recordingWarningMs(limitMs: Long): Long? =
     if (limitMs > 2 * RECORDING_WARNING_MS) limitMs - RECORDING_WARNING_MS else null
 
