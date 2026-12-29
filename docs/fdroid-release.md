@@ -71,7 +71,7 @@ Each release uses the next `versionCode`. Add `changelogs/<that-code>.txt` in th
 
 ## Run the release script
 
-When a release from `main` is due, run this script. The script writes the version bump, the changelog, and the Fastlane file. Then it commits those files and opens a pull request.
+When a release from `main` is due, run this script. The script writes the version bump, the changelog, and the Fastlane file. Then it commits those files, pushes `release/<versionName>`, and prints the next action. It does not open a pull request.
 
 1. Start from the current `main` with its submodules.
 
@@ -91,47 +91,47 @@ git submodule status
 
 `git status --porcelain` must print nothing. Each `git submodule status` line must start with a space.
 
-3. Run the release script.
+3. Run the release script. Pass `--choice` with a printed number or key. A beta uses [beta-release.md](beta-release.md).
 
 ```bash
-python3 scripts/prepare_release.py
+python3 scripts/prepare_release.py --choice patch
 ```
 
 The current branch must be `main`, at the same commit as `origin/main`. The script prints the current `versionName`, `versionCode`, and tags.
 
-4. Pick one numbered choice. The script prints the exact `versionName` for each choice:
+4. Pick one printed choice. The script prints the exact `versionName` and key for each choice:
 
-- next patch
-- next minor
-- next major
-- next beta of the next patch line
-- next beta of the next minor line
-- next beta number, when the current `versionName` is already a beta
+- `patch`: next patch
+- `minor`: next minor
+- `major`: next major
+- `patch-beta`: next beta of the next patch line
+- `minor-beta`: next beta of the next minor line
+- `next-beta`: next beta number, when the current `versionName` is already a beta
 
 Do not type a free version. The script sets `versionCode` to one more than the highest `versionCode` on `main` and in the released tags.
 
-5. The script writes the release files. It renames the Unreleased section in `CHANGELOG.md` to `## <versionName> – <date>`. It accepts `## Unreleased` and `## [Unreleased]`. For a beta it adds `This is a beta of <x.y.z>.` when that line is missing. It writes `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` from the Unreleased items. If that text is longer than 500 characters, the script stops and writes nothing. Run it again with a short text of your own: `python3 scripts/prepare_release.py --notes "..."`.
+5. The script writes the release files. It renames the Unreleased section in `CHANGELOG.md` to `## <versionName> – <date>`. It accepts `## Unreleased` and `## [Unreleased]`. For a beta it adds `This is a beta of <x.y.z>.` when that line is missing. It writes `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` from the Unreleased items. If that text is longer than 500 characters, the script stops and writes nothing. Run it again with a short text of your own: `python3 scripts/prepare_release.py --choice patch --notes "..."`.
 
-6. The script commits those files on `release/<versionName>` and opens a pull request against `main`. It does not request a review. If `gh` cannot open the pull request, the script prints the commands for the developer.
+6. The script commits those files on `release/<versionName>` and pushes that branch. It does not request a review. It prints `NEXT ACTION`, then stops.
 
-7. The script polls the pull request checks every 60 seconds. If CI fails, the script prints that a re-run can still pass. It keeps polling every 60 seconds. It does not merge. It does not tag.
+7. Open the pull request into `main`. A cloud agent uses ManagePullRequest. Do not use `gh pr create`. A person may open the same pull request on GitHub.
 
-8. If a later check run goes pending and then passes, the script continues. If CI passes, the script asks you to confirm the release. Type `yes` to continue. A yes merges the pull request with a merge commit, then creates and pushes tag `v<versionName>`. Any other answer stops the script. It does not merge. It does not tag.
+8. Wait until every check on that pull request passes. Merge with a merge commit. Never squash. Then tag `v<versionName>` on the merge commit.
 
-If the first run already stopped, and `release/<versionName>` already exists, resume the open pull request:
+If the first run already stopped, and `release/<versionName>` already exists, do not create a second branch. Open the pull request if it is missing. A person at a terminal may then resume:
 
 ```bash
 python3 scripts/prepare_release.py --resume <versionName>
 ```
 
-Resume waits for CI the same way. Then it asks for `yes` before merge and tag. Resume does not create a second release branch. Resume does not create a second pull request.
+Resume waits for CI. Then it asks for `yes` before merge and tag. Resume does not create a second release branch. Resume does not create a second pull request. A cloud agent does not run `--resume`.
 
 `.github/workflows/release.yml` refuses a tag that does not match `versionName`. The tag workflow still runs the unit tests and the release build.
 
 To inspect the plan without writes:
 
 ```bash
-python3 scripts/prepare_release.py --dry-run
+python3 scripts/prepare_release.py --dry-run --choice patch
 ```
 
 To test the version choices:
@@ -142,7 +142,7 @@ python3 scripts/prepare_release.py --self-check
 
 ## Tag from a clean tree
 
-The script creates and pushes the tag after CI passes and you type `yes`. Use this section only when the script cannot push the tag.
+`--resume` creates and pushes the tag after CI passes and you type `yes`. Use this section only when that command cannot push the tag.
 
 Tag only when the release commit is on `main`. Do not tag a dirty tree or a checkout that lacks the submodules.
 
