@@ -1,6 +1,6 @@
 # Building Budgie
 
-This file holds the build-from-source steps, the test commands, CI APK details, and the signed release build. Google Play steps are in [docs/play-release.md](docs/play-release.md). User install steps stay in [README.md](README.md). Architecture stays in [CLAUDE.md](CLAUDE.md). F-Droid tag and rebuild checks stay in [docs/fdroid-release.md](docs/fdroid-release.md). Beta tags are in [docs/beta-release.md](docs/beta-release.md).
+This file holds the build-from-source steps, the test commands, CI APK details, and the signed release build. Google Play steps are in [docs/play-release.md](docs/play-release.md). User install steps stay in [README.md](README.md). Architecture lives in [docs/architecture/](docs/architecture/). [CLAUDE.md](CLAUDE.md) holds the short map. F-Droid tag and rebuild checks stay in [docs/fdroid-release.md](docs/fdroid-release.md). Beta tags are in [docs/beta-release.md](docs/beta-release.md).
 
 ## Requirements
 
@@ -102,4 +102,4 @@ CI runs unit tests, debug and release builds, and Android Lint on pull requests 
 
 Merge pull requests with a merge commit, never squash. Merge the base branch into the pull request first, so the merge tree is the pull request's own. A squash, or a merge whose tree differs, can give rewritten lines back to the old commits in `git blame`. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Architecture: [CLAUDE.md](CLAUDE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md).
+Architecture: [docs/architecture/](docs/architecture/). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md).
