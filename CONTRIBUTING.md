@@ -23,7 +23,7 @@ Budgie supports Gemini 3.1 and later only. Models older than Gemini 3.1 are unsu
 
 - Clone with submodules: `git clone --recurse-submodules https://github.com/AIviary/Budgie.git`. An existing clone needs `git submodule update --init --recursive`.
 - Build and test: see [BUILDING.md](BUILDING.md). Use `make build` and `make test`. [CLAUDE.md](CLAUDE.md) holds the conventions and a short architecture map. The architecture text is in [docs/architecture/](docs/architecture/).
-- After changes to local transcription, the model catalog or the sherpa-onnx version, run `make integration-test` (see [BUILDING.md](BUILDING.md) and CLAUDE.md).
+- After changes to local transcription, the model catalog or the sherpa-onnx version, run `make integration-test` (see [BUILDING.md](BUILDING.md) and [docs/build.md](docs/build.md)).
 - Keep pull requests focused, add unit tests for logic that can run on the JVM, and update README.md, PRIVACY.md and CHANGELOG.md when behavior changes. Keep README.md short: install, setup, use, then tables for models and settings. Put dictate extras in docs/using.md, cleanup rules in docs/cleanup.md, settings and Keep running notes in docs/settings.md, the build steps in BUILDING.md, architecture in docs/architecture/ and version notes in CHANGELOG.md.
 - Keep a built-in cleanup prompt short: one job per line, one example where a pattern is needed, no lectures. Keep the exact keep-language sentences. Put real newline characters in the list example.
 - To publish a beta, follow [docs/beta-release.md](docs/beta-release.md). Tag `main`. Do not publish from a moving `beta` branch.
