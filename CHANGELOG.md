@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Changed
+- **Report a problem** opens the GitHub issues page. Tap **New issue** there to pick a template.
+
 ## 2.4.0 – 2026-12-29
 
 ### Added
