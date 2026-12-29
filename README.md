@@ -246,7 +246,7 @@ There is no backend. Full policy: [PRIVACY.md](PRIVACY.md).
 
 Build from source, tests, CI APKs, and the signed release build: [BUILDING.md](BUILDING.md).
 
-Using: [docs/using.md](docs/using.md). Cleanup: [docs/cleanup.md](docs/cleanup.md). Settings: [docs/settings.md](docs/settings.md). Architecture: [CLAUDE.md](CLAUDE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md). F-Droid checks: [docs/fdroid-release.md](docs/fdroid-release.md). Beta tags: [docs/beta-release.md](docs/beta-release.md).
+Using: [docs/using.md](docs/using.md). Cleanup: [docs/cleanup.md](docs/cleanup.md). Settings: [docs/settings.md](docs/settings.md). Architecture: [docs/architecture/](docs/architecture/) (short map in [CLAUDE.md](CLAUDE.md)). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md). F-Droid checks: [docs/fdroid-release.md](docs/fdroid-release.md). Beta tags: [docs/beta-release.md](docs/beta-release.md).
 
 ## Credits
 
