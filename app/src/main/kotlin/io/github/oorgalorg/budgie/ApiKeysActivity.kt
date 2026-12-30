@@ -111,10 +111,17 @@ internal class ApiKeysActivity : SettingsScreen() {
             setText(storedAddress())
         }
         val input = layout.input
-        input.doAfterTextChanged { layout.error = null }
+        fun showLanWarning() {
+            layout.helperText = lanHttpWarning(input.text.toString())
+        }
+        showLanWarning()
+        input.doAfterTextChanged {
+            layout.error = null
+            showLanWarning()
+        }
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("Server address")
-            .setMessage("An https host, an address that ends in /v1, or a full /audio/transcriptions URL. Plain http is blocked.")
+            .setMessage("An https host, an address that ends in /v1, or a full /audio/transcriptions URL. HTTP is allowed for this phone and the local network.")
             .setView(dialogContent(layout))
             .setPositiveButton("Save", null)
             .setNegativeButton("Cancel", null)
@@ -171,7 +178,9 @@ internal fun addressSummary(stored: String): String {
     val base = normalizeBaseUrl(stored)
     return when {
         base.isEmpty() -> "Not a valid address"
-        base.startsWith("http://", ignoreCase = true) -> "$base\nBlocked: Budgie only connects over https"
-        else -> base
+        base.startsWith("http://", ignoreCase = true) &&
+            typedHostClass(customAddressHost(base).orEmpty()) == HostClass.PUBLIC ->
+            "$base\nBlocked: Budgie only connects to a public host over https"
+        else -> lanHttpWarning(base)?.let { "$base\n$it" } ?: base
     }
 }

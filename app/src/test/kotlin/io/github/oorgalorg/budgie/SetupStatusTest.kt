@@ -48,7 +48,8 @@ internal class SetupStatusTest {
         fun custom(address: String) = FakePrefs("transcription_provider" to "custom", CUSTOM_BASE_URL_PREF to address).transcriptionTarget()
         assertEquals(listOf("custom server address"), missing(transcription = custom("")))
         assertEquals(listOf("custom server address"), missing(transcription = custom("not an address")))
-        assertEquals(listOf("https address for the custom server"), missing(transcription = custom("http://pc:8000")))
+        assertEquals(emptyList<String>(), missing(transcription = custom("http://pc:8000")))
+        assertEquals(listOf("https address for the custom server"), missing(transcription = custom("http://example.com:8000")))
         assertEquals(emptyList<String>(), missing(transcription = custom("https://pc:8000")))
     }
 

@@ -106,6 +106,10 @@ internal class ErrorMessagesTest {
             "Plain http is blocked: use an https address",
             ErrorMessages.cloud("CLEARTEXT communication to pc not permitted by network security policy", null),
         )
+        assertEquals(
+            RESOLVED_PUBLIC_MESSAGE,
+            ErrorMessages.cloud("This name resolves to a public address. Use https.", null),
+        )
     }
 
     @Test fun `rule 13, local network access`() {

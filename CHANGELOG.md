@@ -4,9 +4,15 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Added
+- A custom server on this phone may use `http://`, for example `http://127.0.0.1:9931`. Budgie shows no warning for loopback HTTP.
+- A custom server on the local network may use `http://`. Budgie warns that others on the network can see the text and the API key. A public host still needs `https://`.
+- Budgie trusts a user-installed certificate authority for a custom server when the resolved address is loopback or LAN. Public hosts still use the system certificate authorities only.
+
 ### Changed
 - **Report a problem** opens the GitHub issues page. Tap **New issue** there to pick a template.
 - The setup assistant's AI cleanup page and the **Cleanup** screen say that a third-party model can return incomplete, incorrect, or unexpected text. Review the text before you use it. The privacy policy says the same.
+- Budgie checks the resolved address of a custom server. A name that looks local and resolves to a public IP is refused for HTTP, with "This name resolves to a public address. Use https."
 
 ## 2.4.0 – 2026-12-29
 

@@ -133,7 +133,7 @@ Whisper and cloud transcription use **Your language** (default: detect).
 
 Downloads: [docs/using.md](docs/using.md).
 
-**Online.** OpenAI, OpenRouter, Google Gemini, or your own OpenAI-compatible server over https. Pick the model from the provider list.
+**Online.** OpenAI, OpenRouter, Google Gemini, or your own OpenAI-compatible server. A public custom server needs https. A server on this phone or on the local network may use `http://`. Budgie checks the resolved address. Pick the model from the provider list.
 
 | Provider | Transcription default | Cleanup default |
 |---|---|---|
@@ -143,7 +143,7 @@ Downloads: [docs/using.md](docs/using.md).
 | Google (Gemini) | `gemini-transcribe-1` | `gemini-3.1-flash-lite` |
 | Custom | `whisper-1` | `gpt-4o-mini` |
 
-Claude does cleanup and translation only. Gemini transcribes, cleans up and translates. Budgie supports Gemini 3.1 and later only. Models older than Gemini 3.1 are unsupported. Create a Claude key in the [Claude Console](https://platform.claude.com). Create a Gemini key in [Google AI Studio](https://aistudio.google.com). The same Gemini key works for transcription and for cleanup. A custom server such as `https://api.groq.com/openai/v1` may omit the key. Put keys under **AI services**.
+Claude does cleanup and translation only. Gemini transcribes, cleans up and translates. Budgie supports Gemini 3.1 and later only. Models older than Gemini 3.1 are unsupported. Create a Claude key in the [Claude Console](https://platform.claude.com). Create a Gemini key in [Google AI Studio](https://aistudio.google.com). The same Gemini key works for transcription and for cleanup. A custom server such as `https://api.groq.com/openai/v1` may omit the key. A server on this phone or the local network may use `http://`. Budgie checks the resolved address. Put keys under **AI services**.
 
 API key notes: [docs/settings.md](docs/settings.md).
 
@@ -194,7 +194,7 @@ The main screen shows the status, then one row per topic with what is in use now
 | Recording | Microphone access and mode, recording limit (default 10 min), keep the screen on (on by default), cancel on screen off, skip silence, even out the sound |
 | App by app | Where the floating button shows, and the style, tone and language an app has of its own |
 | **Budgie** | |
-| AI services | Provider keys and custom server address (https only) |
+| AI services | Provider keys and custom server address. Public hosts need https. Loopback and the local network may use http. |
 | Battery and speed | *Save battery*, *Balanced* (default) or *Always ready*, and each setting they are made of. For speech to text on this phone. |
 | Backup and sync | Your words, prompts and style in one file |
 | Help and about | Run setup again, updates, beta releases (not in the Play build), the privacy policy, a problem report, the installed version. Builds from GitHub Actions also show the commit. |

@@ -652,10 +652,14 @@ class SetupWizardActivity : StatusScreen() {
         }
         val address = if (provider != CloudProvider.CUSTOM) null else {
             val start = restoredAddress ?: drafts.address() ?: storedAddress()
-            textField("Server address", placeholder = "https://api.groq.com/openai/v1") { asAddressField(start) }.also {
+            textField("Server address", placeholder = "https://api.groq.com/openai/v1") { asAddressField(start) }.also { field ->
                 // An answer to the key question was about the address it asked for.
-                it.input.doAfterTextChanged { keyAnswer = null }
-                addField(page, it)
+                field.helperText = lanHttpWarning(start)
+                field.input.doAfterTextChanged { typed ->
+                    keyAnswer = null
+                    field.helperText = lanHttpWarning(typed?.toString().orEmpty())
+                }
+                addField(page, field)
             }
         }
         val key = textField(keyLabel(provider)) { asKeyField(drafts.key(provider)) }

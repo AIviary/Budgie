@@ -179,7 +179,7 @@ const val UNEXPECTED_RESPONSE = "Unexpected response from the server"
 data class CloudTarget(val provider: CloudProvider?, val apiKey: String, val model: String, val baseUrl: String = provider?.fixedBaseUrl ?: "") {
     val keyRequired: Boolean get() = provider?.keyRequired ?: true
 
-    /** A plain-http custom address, which Android refuses to connect to. */
+    /** A plain-http custom address. Public hosts still need https; loopback and LAN may use http. */
     val usesCleartext: Boolean get() = baseUrl.startsWith("http://", ignoreCase = true)
 
     /** What is still needed, as in "Set the … in Budgie"; null when requests can be sent. */
@@ -188,7 +188,9 @@ data class CloudTarget(val provider: CloudProvider?, val apiKey: String, val mod
             val chosen = provider ?: return "cloud provider"
             if (chosen == CloudProvider.CUSTOM) {
                 if (baseUrl.toHttpUrlOrNull() == null) return "custom server address"
-                if (usesCleartext) return "https address for the custom server"
+                if (usesCleartext && typedHostClass(customAddressHost(baseUrl).orEmpty()) == HostClass.PUBLIC) {
+                    return "https address for the custom server"
+                }
             }
             return if (chosen.keyRequired && apiKey.isBlank()) "${chosen.label} API key" else null
         }
@@ -253,7 +255,7 @@ fun customAddressError(raw: String): String? {
     val url = parseAddress(raw) ?: return "Not a valid address"
     return when {
         url.username.isNotEmpty() || url.password.isNotEmpty() -> USERINFO_ADDRESS_MESSAGE
-        !url.isHttps -> CLEARTEXT_ADDRESS_MESSAGE
+        !url.isHttps && typedHostClass(url.host) == HostClass.PUBLIC -> CLEARTEXT_ADDRESS_MESSAGE
         else -> null
     }
 }
@@ -291,6 +293,94 @@ fun apiErrorText(obj: JSONObject): String? = sequenceOf(
     { obj.stringOrNull("detail") },
 ).mapNotNull { it() }.firstOrNull { it.isNotBlank() }
 
+/** Loopback, LAN, or a public host. Save-time uses the typed name; a connection uses the resolved IP. */
+enum class HostClass { LOOPBACK, LAN, PUBLIC }
+
+private val LAN_NAME_SUFFIXES = listOf(".local", ".lan", ".home", ".home.arpa", ".internal", ".ts.net")
+
+/** The class of a host as typed, with no DNS. `.ts.net` counts as LAN here; a connection checks the IP. */
+fun typedHostClass(host: String): HostClass {
+    val name = host.removeSurrounding("[", "]").lowercase()
+    if (name.isEmpty()) return HostClass.PUBLIC
+    if (name == "localhost") return HostClass.LOOPBACK
+    ipLiteral(name)?.let { return typedIpClass(it) }
+    return if (lanStyleName(name)) HostClass.LAN else HostClass.PUBLIC
+}
+
+/**
+ * The class of the address this hop actually uses. A `.ts.net` name is LAN only for Tailscale
+ * space. Any other name that resolves to `100.64/10` is PUBLIC. A typed IP needs no name rule.
+ */
+fun resolvedHostClass(host: String, address: java.net.InetAddress): HostClass {
+    val name = host.removeSurrounding("[", "]").lowercase()
+    if (ipLiteral(name) != null) return typedIpClass(address)
+    if (name.endsWith(".ts.net")) return if (tailscaleAddress(address)) HostClass.LAN else HostClass.PUBLIC
+    if (cgnatAddress(address)) return HostClass.PUBLIC
+    return typedIpClass(address)
+}
+
+/** True when the resolved class may use a user-installed CA or plain HTTP on the custom server. */
+fun localResolvedClass(hostClass: HostClass): Boolean = hostClass != HostClass.PUBLIC
+
+/** The LAN HTTP warning for a typed or saved address, or null when none applies. */
+fun lanHttpWarning(raw: String): String? {
+    val url = normalizeBaseUrl(raw).toHttpUrlOrNull() ?: return null
+    if (url.isHttps) return null
+    return if (typedHostClass(url.host) == HostClass.LAN) LAN_HTTP_WARNING else null
+}
+
+private fun lanStyleName(host: String): Boolean =
+    '.' !in host || LAN_NAME_SUFFIXES.any { host.endsWith(it) }
+
+private fun ipLiteral(host: String): java.net.InetAddress? {
+    val numeric = ':' in host || (host.isNotEmpty() && host.all { it.isDigit() || it == '.' } && host.count { it == '.' } == 3)
+    if (!numeric) return null
+    return try {
+        java.net.InetAddress.getByName(host)
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun typedIpClass(address: java.net.InetAddress): HostClass = when {
+    address.isLoopbackAddress -> HostClass.LOOPBACK
+    lanAddress(address) -> HostClass.LAN
+    else -> HostClass.PUBLIC
+}
+
+private fun lanAddress(address: java.net.InetAddress): Boolean {
+    if (address is java.net.Inet4Address) {
+        val b = address.address
+        val a = b[0].toInt() and 0xff
+        val second = b[1].toInt() and 0xff
+        return a == 10 || (a == 172 && second in 16..31) || (a == 192 && second == 168) || (a == 169 && second == 254)
+    }
+    val b = address.address
+    if (b.size != 16) return false
+    val first = b[0].toInt() and 0xff
+    val second = b[1].toInt() and 0xff
+    val ula = first == 0xfc || first == 0xfd
+    val link = first == 0xfe && second in 0x80..0xbf
+    return ula || link
+}
+
+private fun cgnatAddress(address: java.net.InetAddress): Boolean {
+    if (address !is java.net.Inet4Address) return false
+    val b = address.address
+    val a = b[0].toInt() and 0xff
+    val second = b[1].toInt() and 0xff
+    return a == 100 && second in 64..127
+}
+
+private fun tailscaleAddress(address: java.net.InetAddress): Boolean {
+    if (cgnatAddress(address)) return true
+    val b = address.address
+    if (b.size != 16) return false
+    return (b[0].toInt() and 0xff) == 0xfd && (b[1].toInt() and 0xff) == 0x7a &&
+        (b[2].toInt() and 0xff) == 0x11 && (b[3].toInt() and 0xff) == 0x5c &&
+        (b[4].toInt() and 0xff) == 0xa1 && (b[5].toInt() and 0xff) == 0xe0
+}
+
 /**
  * Whether a custom server address points into the local network, which apps targeting Android 17
  * may only reach with `ACCESS_LOCAL_NETWORK`: a private, link-local or Tailscale (100.64/10) IP,
@@ -312,8 +402,14 @@ fun looksLikeLocalNetwork(baseUrl: String): Boolean {
     return '.' !in host || listOf(".local", ".lan", ".home", ".home.arpa", ".internal", ".ts.net").any { host.endsWith(it) }
 }
 
-/** Shown when a plain-http custom address is entered; requests to it would be refused. */
-const val CLEARTEXT_ADDRESS_MESSAGE = "Use an https address: Android blocks plain http"
+/** Shown when a public plain-http custom address is entered; requests to it would be refused. */
+const val CLEARTEXT_ADDRESS_MESSAGE = "Use an https address: plain http is only for this phone and the local network"
+
+/** Shown under a LAN `http://` address. Loopback HTTP gets no warning. */
+const val LAN_HTTP_WARNING = "Plain HTTP is not encrypted. Others on this network can see your text and API key."
+
+/** Shown when a name that looked local resolves to a public address. */
+const val RESOLVED_PUBLIC_MESSAGE = "This name resolves to a public address. Use https."
 
 /**
  * A stored API key as it can go into a request header: without whitespace and without anything
@@ -336,6 +432,7 @@ fun requestBuildError(url: String, addressMessage: String = "Invalid server addr
  * key (a custom server may run without one) or without a provider, so no header is ever empty.
  */
 fun Request.Builder.auth(target: CloudTarget): Request.Builder {
+    if (target.provider == CloudProvider.CUSTOM) tag(CustomServer::class.java, CustomServer)
     val key = target.apiKey
     val style = target.provider?.auth
     if (style == null || key.isBlank()) return this

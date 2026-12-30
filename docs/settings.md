@@ -42,7 +42,9 @@ The thread count never goes above the number of cores. Change any setting by han
 
 A saved API key never shows again.
 
-On Android 17, a custom server on your home network needs the local-network permission. Budgie asks when you save that address.
+A public custom server needs an `https://` address. A server on this phone may use `http://`. A local-network server may use `http://`; Budgie then warns that others on the network can see the text and the API key. Budgie checks the address that the connection uses. A name that looks local and resolves to a public IP needs https.
+
+On Android 17, a custom server on your home network needs the local-network permission. Budgie asks when you save that address, including a name such as `pc` or `nas.local`.
 
 ## Hot bar
 
