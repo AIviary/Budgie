@@ -5,7 +5,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ## [Unreleased]
 
 ### Fixed
-- The floating button starts when you turn Budgie on in the accessibility settings.
+- Turning on the accessibility service no longer crashes. The overlay asked Android for the window manager while the service was still being created.
 
 ## 2.5.0-beta.1 – 2026-12-30
 
