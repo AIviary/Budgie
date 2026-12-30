@@ -5,6 +5,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ## [Unreleased]
 
 ### Fixed
+- The LAN HTTP warning stays under the server address while you type an IP address. It disappeared at the first period.
 - **Button and hot bar** shows the **Screen** row on a dual-screen device such as the AYN Thor.
 
 ## 2.5.0-beta.2 – 2026-12-30

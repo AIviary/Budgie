@@ -33,6 +33,8 @@ internal class HostAndHttpTest {
         assertEquals(HostClass.LAN, typedHostClass("nas.local"))
         assertEquals(HostClass.LAN, typedHostClass("box.ts.net"))
         assertEquals(HostClass.LAN, typedHostClass("192.168.1.10"))
+        assertEquals(HostClass.LAN, typedHostClass("192."))
+        assertEquals(HostClass.LAN, typedHostClass("192.168.1"))
         assertEquals(HostClass.LAN, typedHostClass("fd12::1"))
         assertEquals(HostClass.LAN, typedHostClass("fd7a:115c:a1e0::1"))
         assertEquals(HostClass.PUBLIC, typedHostClass("100.64.1.2"))
@@ -210,6 +212,14 @@ internal class HostAndHttpTest {
         assertNull(lanHttpWarning("http://127.0.0.1:8000"))
         assertNull(lanHttpWarning("https://pc:8000"))
         assertNull(lanHttpWarning("http://example.com"))
+    }
+
+    @Test fun `LAN http warning stays while an IP address is still being typed`() {
+        for (partial in listOf("http://192", "http://192.", "http://192.168", "http://192.168.", "http://192.168.1", "http://10.", "http://172.16")) {
+            assertEquals(partial, LAN_HTTP_WARNING, lanHttpWarning(partial))
+        }
+        assertEquals(LAN_HTTP_WARNING, lanHttpWarning("http://192.168.1.10"))
+        assertNull(lanHttpWarning("http://8.8.8.8"))
     }
 
     private class PeerSocket(private val peer: InetAddress) : Socket() {
