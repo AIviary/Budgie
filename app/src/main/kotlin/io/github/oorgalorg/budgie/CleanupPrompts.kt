@@ -40,6 +40,14 @@ object CleanupPrompts {
     const val CUSTOM_TITLE = "Custom"
     /** Pref that keeps a `custom_cleanup_prompts` value [parseCustom] could not read in full (declared in [Prefs]). */
     val UNREADABLE_BACKUP: String get() = Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE.key
+    /**
+     * Shown on the setup cleanup question and on the Cleanup screen. A third-party model can
+     * return text that the instructions did not ask for.
+     */
+    const val DISCLAIMER =
+        "AI cleanup and translation use a third-party model. Results can be incomplete, incorrect, or unexpected. " +
+            "Budgie sends instructions that aim to keep your meaning. The model may not follow those instructions. " +
+            "Review the text before you use it."
 
     /** The selected prompt's text and the raw pref strings it was read from. */
     private class Cached(val selected: String?, val custom: String?, val settings: CleanupSettings, val text: String)

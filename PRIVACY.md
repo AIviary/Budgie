@@ -1,6 +1,6 @@
 # Privacy Policy for Budgie
 
-Last updated: December 28, 2026.
+Last updated: December 30, 2026.
 
 This privacy policy applies to the Budgie Android app, app ID `io.github.oorgalorg.budgie`. It applies to every copy of the app: Google Play, GitHub releases and F-Droid.
 
@@ -56,6 +56,8 @@ When cleanup runs, or when you select a translation language, Budgie sends the t
 - The target language, for a translation.
 
 Budgie does not send the name of the app that you dictate into. Saved prompts that you do not select stay on the phone.
+
+Budgie uses third-party AI services for cleanup and translation. Those services and models are outside Budgie's control. Instructions that Budgie sends aim to keep your meaning. A model can still change, omit, or add words. Budgie does not guarantee that the result is accurate, complete, or fit for a given use. Review inserted text before you rely on it.
 
 ### API keys
 

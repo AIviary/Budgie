@@ -520,6 +520,7 @@ class SetupWizardActivity : StatusScreen() {
         page.addView(settingsRow("You say", "um can you can you send me the report by tuesday i mean wednesday", icon = R.drawable.ic_sym_mic))
         page.addView(settingsRow("Budgie writes", "Can you send me the report by Wednesday?", icon = R.drawable.ic_sym_auto_awesome))
         page.addView(note("The text of your dictation, never the recording, goes to an AI service you pick. You need an API key for it, and most services charge a little for each use."))
+        page.addView(note(CleanupPrompts.DISCLAIMER))
         page.addView(sectionHeader("Do you want AI cleanup?"))
         page.addView(option("Yes, set it up", "Pick a service, a style and a tone in the next steps", checked = { saysYesToCleanup() }) { answerCleanup(true) })
         page.addView(option("Not now", "Your words are inserted as they were recognized", checked = { !saysYesToCleanup() }) { answerCleanup(false) })

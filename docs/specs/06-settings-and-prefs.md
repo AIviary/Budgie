@@ -266,7 +266,7 @@ On the main screen, the row that opens this screen gets the subtitle "When the b
 
 ### The cleanup note on the main screen (§7.1)
 
-The note under "Clean up with AI" follows the mode and is updated by a refresher: "A language model fixes punctuation, grammar and recognition errors. " followed by `Prefs.cleanupHint(mode)`:
+The note under "Clean up with AI" follows the mode and is updated by a refresher: "A language model fixes punctuation, grammar and recognition errors. " followed by `Prefs.cleanupHint(mode)`. After it, a second note is `CleanupPrompts.DISCLAIMER`: a third-party model can return incomplete, incorrect, or unexpected text. The mode hint:
 - `hold` (and any unknown value): "Tap the button for a plain dictation; hold it to dictate with cleanup (the button turns purple)."
 - `always`: "Every dictation is cleaned up (the button turns purple). To skip cleanup once, hold the button and slide onto the crossed-out sparkle."
 - `never`: "Dictations are inserted as recognized, without cleanup."

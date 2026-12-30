@@ -163,6 +163,8 @@ Audio options, vocabulary, and sync: [docs/using.md](docs/using.md).
 
 A chat model fixes punctuation, grammar, and recognition errors. It keeps your language.
 
+The setup assistant and the **Cleanup** screen warn that the result can be incomplete, incorrect, or unexpected. Review the text before you use it.
+
 Hold the button for cleanup (default). You can set cleanup to always or never.
 
 **Cleanup** sets the cleanup style and tone. Pick **Quick fix**, **Everyday** (default), **Polished**, **Reworked**, **Compact**, **Dev**, a style of your own, or a prompt you saved. Tap a style to see and change what it does.

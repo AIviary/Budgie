@@ -96,6 +96,7 @@ class CleanupPromptsActivity : SettingsScreen() {
                 modeNote.text = explained
             }
             addView(modeNote)
+            addView(note(CleanupPrompts.DISCLAIMER))
             addView(sectionHeader("Style: how much changes"))
             addView(note(
                 "Style is how much Budgie changes. Tone is how the result sounds. Both are used for AI cleanup " +
