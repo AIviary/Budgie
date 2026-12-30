@@ -91,7 +91,8 @@ internal class ButtonOverlay(
     private val handler: Handler = Handler(Looper.getMainLooper())
     /** Bound to the chosen display at each attach; the service manager is the main screen. */
     private var uiContext: Context = service
-    private var windowManager: WindowManager = service.getSystemService(WindowManager::class.java)
+    // Do not call getSystemService here: the service constructor runs before attachBaseContext.
+    private lateinit var windowManager: WindowManager
     private var onDefaultDisplay = true
     private val accessibility: AccessibilityManager by lazy { service.getSystemService(AccessibilityManager::class.java) }
 
