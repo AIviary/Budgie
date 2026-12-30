@@ -4,7 +4,9 @@ name: CI
 # A push that changes only documentation or store metadata still skips this workflow.
 # A pull request always starts, so the required check named build can report. When every
 # changed path is in the ignore list below, the build job reports success and skips Gradle.
-# Any other path runs the full build. The integration-test job uses the same rule.
+# Any other path runs the full build. The integration-test job runs on a push to
+# main, including a pull request merge, and on a pull request that changes local
+# transcription, the catalog, sherpa-onnx, the desktop JNI pin, or this job.
 # Pushes to beta, where the rewrite pull requests are merged before main, run only the
 # inherited-lines check.
 on:
@@ -310,96 +312,22 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          python3 - <<'PY'
-          import os
-          import subprocess
-          import sys
-
-          base = os.environ.get("BASE_SHA", "").strip()
-          head = os.environ.get("HEAD_SHA", "").strip()
-          pr_number = os.environ.get("PR_NUMBER", "").strip()
-
-          def set_docs_only(value: str) -> None:
-              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-                  out.write(f"docs_only={value}\n")
-
-          def ignored(path: str) -> bool:
-              if path.endswith(".md"):
-                  return True
-              if path == "docs" or path.startswith("docs/"):
-                  return True
-              if path == "fastlane" or path.startswith("fastlane/"):
-                  return True
-              if path == "LICENSE" or path == ".env.example":
-                  return True
-              return False
-
-          if not base or not head:
-              print("Base or head commit is missing. Run the integration tests.")
-              set_docs_only("false")
-              sys.exit(0)
-
-          for sha in (base, head):
-              present = subprocess.run(
-                  ["git", "cat-file", "-e", f"{sha}^{{commit}}"],
-                  check=False,
-              )
-              if present.returncode != 0:
-                  fetch = subprocess.run(
-                      ["git", "fetch", "--no-tags", "origin", sha],
-                      check=False,
-                  )
-                  if fetch.returncode != 0 and pr_number:
-                      ref = "pull/{0}/head".format(pr_number) if sha == head else "pull/{0}/merge".format(pr_number)
-                      fetch = subprocess.run(
-                          ["git", "fetch", "--no-tags", "origin", ref],
-                          check=False,
-                      )
-                  present = subprocess.run(
-                      ["git", "cat-file", "-e", f"{sha}^{{commit}}"],
-                      check=False,
-                  )
-                  if present.returncode != 0:
-                      print(f"Cannot read commit {sha}. Fail the job.")
-                      sys.exit(1)
-
-          diff = subprocess.run(
-              ["git", "diff", "--name-only", "--no-renames", f"{base}...{head}"],
-              check=False,
-              capture_output=True,
-              text=True,
-          )
-          if diff.returncode != 0:
-              sys.stderr.write(diff.stderr)
-              print("Cannot list changed files. Fail the job.")
-              sys.exit(1)
-
-          files = [line for line in diff.stdout.splitlines() if line]
-          print("Changed files:")
-          for path in files:
-              print(path)
-
-          if files and all(ignored(path) for path in files):
-              print("Documentation-only pull request. Skip the integration tests.")
-              set_docs_only("true")
-          else:
-              print("Code or an empty file list. Run the integration tests.")
-              set_docs_only("false")
-          PY
-      - name: Report documentation-only success
-        if: steps.scope.outputs.docs_only == 'true'
-        run: echo "Documentation-only pull request. Check integration-test reports success."
+          python3 scripts/integration_ci_scope.py --self-check
+          python3 scripts/integration_ci_scope.py
+      - name: Report skipped integration tests
+        if: github.event_name == 'pull_request' && steps.scope.outputs.run_tests != 'true'
+        run: echo "Pull request does not change a relevant path. Check integration-test reports success."
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: steps.scope.outputs.docs_only != 'true'
+        if: github.event_name == 'push' || steps.scope.outputs.run_tests == 'true'
         with:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        if: steps.scope.outputs.docs_only != 'true'
+        if: github.event_name == 'push' || steps.scope.outputs.run_tests == 'true'
         with:
           cache-disabled: true
       - name: Restore Gradle cache
-        if: steps.scope.outputs.docs_only != 'true'
+        if: github.event_name == 'push' || steps.scope.outputs.run_tests == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -410,13 +338,13 @@ jobs:
             gradle-${{ runner.os }}-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}-
             gradle-${{ runner.os }}-
       - name: Install Android platform
-        if: steps.scope.outputs.docs_only != 'true'
+        if: github.event_name == 'push' || steps.scope.outputs.run_tests == 'true'
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             --install "platforms;android-37.0" > /dev/null
       - name: Restore integration fixtures
         id: fixture-cache
-        if: steps.scope.outputs.docs_only != 'true'
+        if: github.event_name == 'push' || steps.scope.outputs.run_tests == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -425,15 +353,15 @@ jobs:
             build/integration-wavs
           key: integration-${{ runner.os }}-${{ hashFiles('Makefile', 'app/src/test/resources/model_catalog.txt', 'scripts/fetch_integration_fixtures.py') }}
       - name: Fetch models and WAVs
-        if: steps.scope.outputs.docs_only != 'true'
+        if: github.event_name == 'push' || steps.scope.outputs.run_tests == 'true'
         run: |
           python3 scripts/fetch_integration_fixtures.py --check
           python3 scripts/fetch_integration_fixtures.py build/integration-models build/integration-wavs
       - name: Run integration tests
-        if: steps.scope.outputs.docs_only != 'true'
+        if: github.event_name == 'push' || steps.scope.outputs.run_tests == 'true'
         run: make integration-test MODELS=build/integration-models WAV=build/integration-wavs/en.wav WAV_DE=build/integration-wavs/de.wav
       - name: Check fixture cache size
-        if: steps.scope.outputs.docs_only != 'true'
+        if: github.event_name == 'push' || steps.scope.outputs.run_tests == 'true'
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -450,7 +378,7 @@ jobs:
           PY
       # Pull requests restore this cache. Only a push to main saves it, same as the Gradle cache.
       - name: Save integration fixtures
-        if: github.event_name == 'push' && steps.scope.outputs.docs_only != 'true' && steps.fixture-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && steps.fixture-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
