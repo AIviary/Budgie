@@ -98,7 +98,7 @@ When both paths are on, only one dictation can run at a time. The two paths shar
 | Hold while it transcribes | Stop waiting. The recording or transcript stays for a retry. |
 | Hold while you record | The hot bar opens. A pick applies to this dictation only. A tap still stops and transcribes. |
 
-The button shows while a text field has focus. It stays hidden over password fields and on the lock screen. **App by app** can hide the floating button in some apps. It does not turn off keyboard voice typing. Drag the button to either edge.
+The button shows while a text field has focus. It stays hidden over password fields and on the lock screen. **App by app** can hide the floating button in some apps. It does not turn off keyboard voice typing. Drag the button to either edge. When more than one screen is connected, **Button and hot bar → Screen** picks the screen that holds the button.
 
 TalkBack names the button action in each state. More dictate notes: [docs/using.md](docs/using.md).
 
@@ -125,7 +125,7 @@ Insert order: [docs/using.md](docs/using.md).
 | Whisper Base | 161 MB | 99 languages | Small, many languages |
 | Whisper Small | 375 MB | 99 languages | More accurate Whisper |
 | Parakeet 0.6B | 671 MB | 25 European languages | Best quality |
-| Parakeet Ultra | 630 MB | 25 European languages | Most accurate |
+| Parakeet Ultra | 672 MB | 25 European languages | Most accurate |
 
 Tap a model to download it. Tap again to select it. Use the bin icon to delete it. **✕** cancels a download and throws away what it fetched. An interrupted download can continue. Tap the row. A damaged download shows "The download was damaged. Try again."
 
@@ -189,7 +189,7 @@ The main screen shows the status, then one row per topic with what is in use now
 | Vocabulary | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
 | Translation | Up to 6 languages for the hot bar |
 | **Dictating** | |
-| Button and hot bar | Turns the floating button on, and sets when it shows. What the hot bar remembers, the hold time, the slide distance, and the text size. The size, color, opacity and outline of the button, a label with the state in words, and its animations. Vibration, edge glow (off, thin or wide; off by default), and **Keep running** with the battery settings of your phone maker. |
+| Button and hot bar | Turns the floating button on, and sets when it shows. The screen that holds the button, when more than one screen is connected. What the hot bar remembers, the hold time, the slide distance, and the text size. The size, color, opacity and outline of the button, a label with the state in words, and its animations. Vibration, edge glow (off, thin or wide; off by default), and **Keep running** with the battery settings of your phone maker. |
 | Keyboard voice typing | Opens Android keyboard settings. Keep the button while the keyboard is open (on by default). |
 | Recording | Microphone access and mode, recording limit (default 10 min), keep the screen on (on by default), cancel on screen off, skip silence, even out the sound |
 | App by app | Where the floating button shows, and the style, tone and language an app has of its own |
@@ -266,7 +266,6 @@ Budgie started as a fork of [Phone Whisper](https://github.com/kafkasl/phone-whi
 | [Silero VAD](https://github.com/snakers4/silero-vad) | Silero Team | MIT |
 | Parakeet 110M, Parakeet 0.6B v3 | NVIDIA | CC BY 4.0 |
 | [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) | Moondream | CC BY 4.0 |
-| [Parakeet Ultra int8](https://huggingface.co/mldecode/parakeet-ultra-onnx-int8) | mldecode | CC BY 4.0 |
 | Whisper Base, Whisper Small | OpenAI | Apache 2.0 (weights), MIT (code) |
 | Moonshine Tiny | Useful Sensors | MIT |
 | sherpa-onnx conversions | Fangjun Kuang ([csukuangfj](https://huggingface.co/csukuangfj)) | as the original models |

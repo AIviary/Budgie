@@ -52,6 +52,20 @@ internal class ButtonSettingsActivity : StatusScreen() {
                     "over password fields or on the lock screen. While recording, transcribing or offering a " +
                     "retry, it stays visible. If it never shows in an app, choose \"Always\"."
             ))
+            val screens = OverlayDisplays.screens(this@ButtonSettingsActivity)
+            val screenChoices = OverlayDisplays.choices(screens)
+            if (screenChoices.size > 1) {
+                addView(choiceRow(
+                    "Screen", screenChoices, R.drawable.ic_sym_touch_app,
+                    current = { prefs()[Prefs.BUTTON_DISPLAY] },
+                    onPick = { name -> prefs().edit { put(Prefs.BUTTON_DISPLAY, name) } },
+                    unknownLabel = "Main screen",
+                ))
+                addView(note(
+                    "The floating button shows on this screen. Drag moves it on that screen only. " +
+                        "If that screen is gone, the button returns to the main screen."
+                ))
+            }
             addView(reportAsButton(navRow("App by app", AppsActivity::class.java, R.drawable.ic_sym_tune) { AppFilter.from(prefs()).summary() }))
 
             addView(sectionHeader("Hot bar"))
