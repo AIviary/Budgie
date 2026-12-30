@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Added
+- **Button and hot bar** has a **Screen** row when more than one screen is connected. The floating button can sit on another screen, such as the bottom screen of a dual-screen handheld.
+
 ### Changed
 - **Report a problem** opens the GitHub issues page. Tap **New issue** there to pick a template.
 

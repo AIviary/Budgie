@@ -98,7 +98,7 @@ When both paths are on, only one dictation can run at a time. The two paths shar
 | Hold while it transcribes | Stop waiting. The recording or transcript stays for a retry. |
 | Hold while you record | The hot bar opens. A pick applies to this dictation only. A tap still stops and transcribes. |
 
-The button shows while a text field has focus. It stays hidden over password fields and on the lock screen. **App by app** can hide the floating button in some apps. It does not turn off keyboard voice typing. Drag the button to either edge.
+The button shows while a text field has focus. It stays hidden over password fields and on the lock screen. **App by app** can hide the floating button in some apps. It does not turn off keyboard voice typing. Drag the button to either edge. When more than one screen is connected, **Button and hot bar → Screen** picks the screen that holds the button.
 
 TalkBack names the button action in each state. More dictate notes: [docs/using.md](docs/using.md).
 
@@ -187,7 +187,7 @@ The main screen shows the status, then one row per topic with what is in use now
 | Vocabulary | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
 | Translation | Up to 6 languages for the hot bar |
 | **Dictating** | |
-| Button and hot bar | Turns the floating button on, and sets when it shows. What the hot bar remembers, the hold time, the slide distance, and the text size. The size, color, opacity and outline of the button, a label with the state in words, and its animations. Vibration, edge glow (off, thin or wide; off by default), and **Keep running** with the battery settings of your phone maker. |
+| Button and hot bar | Turns the floating button on, and sets when it shows. The screen that holds the button, when more than one screen is connected. What the hot bar remembers, the hold time, the slide distance, and the text size. The size, color, opacity and outline of the button, a label with the state in words, and its animations. Vibration, edge glow (off, thin or wide; off by default), and **Keep running** with the battery settings of your phone maker. |
 | Keyboard voice typing | Opens Android keyboard settings. Keep the button while the keyboard is open (on by default). |
 | Recording | Microphone access and mode, recording limit (default 10 min), keep the screen on (on by default), cancel on screen off, skip silence, even out the sound |
 | App by app | Where the floating button shows, and the style, tone and language an app has of its own |

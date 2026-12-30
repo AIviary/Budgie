@@ -36,7 +36,7 @@ Only how far you slide counts. The thumb position does not change the pick. It a
 
 **During a recording.** A tap stops the recording and transcribes. Hold the Floating button until the ring is full (0.8 s by default). The hot bar opens. The menu says the pick is for this dictation only. The recording menu shows **Style**, **Tone**, **Language** and **As spoken**. A pick can change style, tone, language, Compact, or As spoken for this dictation only. Compact uses the saved Compact length. A style pick turns cleanup on for this dictation if it was off. **As spoken** turns cleanup off for this dictation. Budgie keeps the saved remember values. Lift with no slide to change nothing. The recording goes on. TalkBack offers matching actions during the recording. An idle hold still opens the hot bar before recording starts.
 
-The button shows while a text field has focus. On Android 13 and later it still shows after you close the keyboard, if the field keeps focus. Portrait and landscape keep separate spots. Drag the button to either edge.
+The button shows while a text field has focus. On Android 13 and later it still shows after you close the keyboard, if the field keeps focus. Portrait and landscape keep separate spots. Drag the button to either edge. When more than one screen is connected, **Button and hot bar → Screen** picks the screen that holds the button. A drag stays on that screen.
 
 The budgie on the button sings while you speak, nods while it transcribes, and flaps a wing during cleanup.
 
