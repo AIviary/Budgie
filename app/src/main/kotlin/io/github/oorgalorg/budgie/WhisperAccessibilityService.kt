@@ -144,7 +144,13 @@ class WhisperAccessibilityService : AccessibilityService() {
             requestEvaluate()
         }
         // Every overlay size follows the button's, read when the overlay is built.
-        if (key == Prefs.BUTTON_SIZE_DP.key) handler.post { if (!destroyed) overlay.rebuild() }
+        if (key == Prefs.BUTTON_SIZE_DP.key || key == Prefs.BUTTON_DISPLAY.key) {
+            handler.post {
+                if (destroyed) return@post
+                displayRotation = overlayDisplay()?.rotation ?: -1
+                overlay.rebuild()
+            }
+        }
         if (key == null || key in BUTTON_LOOK_KEYS) handler.post { if (!destroyed) overlay.render() }
         else if (key in BUTTON_ACTION_KEYS) handler.post {
             if (!destroyed && (dictation is Dictation.Idle || dictation is Dictation.Recording)) overlay.render()
@@ -169,7 +175,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         densityDpi = resources.configuration.densityDpi
         textStyle = resources.configuration.textStyle()
         val displays = getSystemService(DisplayManager::class.java)
-        displayRotation = displays.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: -1
+        displayRotation = overlayDisplay()?.rotation ?: -1
         displays.registerDisplayListener(displayListener, handler)
     }
 
@@ -304,13 +310,24 @@ class WhisperAccessibilityService : AccessibilityService() {
     private var textStyle = 0f to 0
     private fun Configuration.textStyle() = fontScale to if (Build.VERSION.SDK_INT >= 31) fontWeightAdjustment else 0
     private var displayRotation = -1
+    private fun overlayDisplay(): Display? =
+        OverlayDisplays.chosen(this, prefs()[Prefs.BUTTON_DISPLAY])
+
     private val displayListener = object : DisplayManager.DisplayListener {
-        override fun onDisplayAdded(displayId: Int) {}
-        override fun onDisplayRemoved(displayId: Int) {}
+        override fun onDisplayAdded(displayId: Int) {
+            handler.post { if (!destroyed) overlay.rebuild() }
+        }
+        override fun onDisplayRemoved(displayId: Int) {
+            handler.post { if (!destroyed) overlay.rebuild() }
+        }
         override fun onDisplayChanged(displayId: Int) {
-            if (displayId != Display.DEFAULT_DISPLAY) return
-            val rotation = getSystemService(DisplayManager::class.java).getDisplay(displayId)?.rotation ?: return
-            if (rotation == displayRotation) return
+            val display = overlayDisplay() ?: return
+            if (displayId != display.displayId) return
+            val rotation = display.rotation
+            if (rotation == displayRotation) {
+                handler.post { if (!destroyed) overlay.place(rotated = false) }
+                return
+            }
             displayRotation = rotation
             handler.post { if (!destroyed) overlay.place(rotated = true) }
         }
@@ -403,7 +420,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     @MainThread
     private fun queryImeVisible(): Boolean = try {
-        windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        allInteractiveWindows().any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
     } catch (e: Exception) {
         Log.w(TAG, "Couldn't read the windows: ${e.javaClass.simpleName}")
         false

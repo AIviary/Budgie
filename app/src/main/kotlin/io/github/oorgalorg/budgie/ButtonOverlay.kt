@@ -21,6 +21,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
+import android.view.Display
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams as WindowParams
 import android.view.accessibility.AccessibilityEvent
@@ -88,7 +89,10 @@ internal class ButtonOverlay(
 
     // Owned by the overlay, so detach can drop exactly what it scheduled; posted messages stay.
     private val handler: Handler = Handler(Looper.getMainLooper())
-    private val windowManager: WindowManager by lazy { service.getSystemService(WindowManager::class.java) }
+    /** Bound to the chosen display at each attach; the service manager is the main screen. */
+    private var uiContext: Context = service
+    private var windowManager: WindowManager = service.getSystemService(WindowManager::class.java)
+    private var onDefaultDisplay = true
     private val accessibility: AccessibilityManager by lazy { service.getSystemService(AccessibilityManager::class.java) }
 
     private var colors: OverlayColors? = null
@@ -449,12 +453,13 @@ internal class ButtonOverlay(
      * from a placement that fails leaves the scheduled one as it was.
      */
     private fun attachButton(counted: Boolean) {
-        pxPerDp = service.resources.displayMetrics.density
+        bindOverlayDisplay()
+        pxPerDp = uiContext.resources.displayMetrics.density
         val stored = Prefs.of(service)[Prefs.BUTTON_SIZE_DP]
         buttonDp = OverlaySizes.buttonDp(stored)
         sizeScale = OverlaySizes.scale(stored)
         gesture = ButtonGesture(px(SLOP_DP.toFloat()))
-        val view = buildButton(service)
+        val view = buildButton(uiContext)
         val size = px(windowDp)
         // Hidden until the service decides, so "only while typing" doesn't flash it. Split touch:
         // a second finger elsewhere on the screen isn't held back by this window.
@@ -478,7 +483,7 @@ internal class ButtonOverlay(
         failedAdds = 0
         toldUser = false
         shown = false
-        ui = buildSatellites(service, Win(view, params))
+        ui = buildSatellites(uiContext, Win(view, params))
         setColors(OverlayColors.from(service))
         place(rotated = false)
         host.evaluateVisibility()
@@ -592,7 +597,7 @@ internal class ButtonOverlay(
             it.strokeScale = sizeScale
         }
         // No limits: the ring reaches past the screen edge and must stay centred on the button.
-        val ringParams = windowParams(ringSize, ringSize, UNTOUCHABLE or WindowParams.FLAG_LAYOUT_NO_LIMITS)
+        val ringParams = windowParams(ringSize, ringSize, UNTOUCHABLE or unbounded())
 
         val cross = TextView(context).also {
             it.text = "✕"
@@ -624,7 +629,7 @@ internal class ButtonOverlay(
         val messageParams = windowParams(WindowParams.WRAP_CONTENT, WindowParams.WRAP_CONTENT, UNTOUCHABLE)
 
         // No limits: the margin around the lists may reach past the display.
-        val perchParams = windowParams(0, 0, UNTOUCHABLE or WindowParams.FLAG_LAYOUT_NO_LIMITS)
+        val perchParams = windowParams(0, 0, UNTOUCHABLE or unbounded())
 
         val label = TextView(context).also {
             it.setTextSize(TypedValue.COMPLEX_UNIT_SP, LABEL_TEXT_SP)
@@ -644,7 +649,7 @@ internal class ButtonOverlay(
                 width = WindowParams.MATCH_PARENT,
                 height = WindowParams.MATCH_PARENT,
                 // No limits, as the glow always had: the strips reach the very edge of the display.
-                flags = UNTOUCHABLE or WindowParams.FLAG_LAYOUT_NO_LIMITS,
+                flags = UNTOUCHABLE or unbounded(),
             )
             params.gravity = when (edge) {
                 EdgeGlowView.Edge.TOP -> Gravity.TOP
@@ -676,6 +681,21 @@ internal class ButtonOverlay(
         it.flags = flags or WindowParams.FLAG_LAYOUT_IN_SCREEN
         it.gravity = Gravity.TOP or Gravity.LEFT
         it.fitInsetsTypes = 0
+    }
+
+    /** FLAG_LAYOUT_NO_LIMITS on a secondary display can size the window to the main screen. */
+    private fun unbounded(): Int = if (onDefaultDisplay) WindowParams.FLAG_LAYOUT_NO_LIMITS else 0
+
+    private fun bindOverlayDisplay() {
+        val display = OverlayDisplays.chosen(service, Prefs.of(service)[Prefs.BUTTON_DISPLAY])
+        onDefaultDisplay = display.displayId == Display.DEFAULT_DISPLAY
+        if (onDefaultDisplay) {
+            uiContext = service
+            windowManager = service.getSystemService(WindowManager::class.java)
+        } else {
+            uiContext = OverlayDisplays.windowContext(service, display)
+            windowManager = uiContext.getSystemService(WindowManager::class.java)
+        }
     }
 
     /** One IPC: the window metrics' bounds less the system bars and cutouts, shown or not. */
@@ -801,7 +821,7 @@ internal class ButtonOverlay(
 
     /** Made when a state first needs it, between the button and the badge. */
     private fun createBudgie(ui: Attached): BudgieView {
-        val bird = BudgieView(service).also {
+        val bird = BudgieView(uiContext).also {
             it.inset = scaled(BUTTON_PADDING_DP).toFloat()
             it.elevation = px(4f)
             it.visibility = View.GONE

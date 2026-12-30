@@ -113,6 +113,7 @@ Backup rules: **Yes** (backed up and restored), **Never** (never leaves the phon
 | `button_right_edge_landscape` | Boolean | portrait's value | Yes | |
 | `button_y_portrait` | Float | `0.5` | Yes | |
 | `button_y_landscape` | Float | portrait's value | Yes | |
+| `button_display` | String | `""` | Yes | empty = main screen; else the display name |
 
 The cloud prefs keep their keys, defaults and reads in PR 2's provider table; they are declared here too, so the backup rules and the golden test cover them: `transcription_provider` and `post_processing_provider` (String, Yes), the nine `<provider>_transcription_model` / `<provider>_post_processing_model` prefs of PR 2's table (String, Yes), `custom_base_url` (String, Yes), and the five key prefs `api_key`, `openrouter_api_key`, `anthropic_api_key`, `gemini_api_key`, `custom_api_key` (String, **Never**). They are built from PR 2's table (`CloudProvider.entries`, `CloudTask`), so a provider added there is covered without an edit here. (tests prep) Each is an `OptionalStringPref` (default null): PR 2's table keeps the real defaults, so the declaration only names the key, type and rule. In the golden table, a landscape button pref's declared `default` is the portrait default (`true`, `0.5`); the fallback itself is `buttonPosition`'s.
 
