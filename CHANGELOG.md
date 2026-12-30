@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- The floating button starts when you turn Budgie on in the accessibility settings.
+
 ## 2.5.0-beta.1 – 2026-12-30
 
 This is a beta of 2.5.0.
