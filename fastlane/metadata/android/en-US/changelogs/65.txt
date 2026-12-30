@@ -1,0 +1,1 @@
+Beta. The LAN HTTP warning stays under the server address while you type an IP address. It disappeared at the first period. Button and hot bar shows the Screen row on a dual-screen device such as the AYN Thor.
