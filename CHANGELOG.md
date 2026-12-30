@@ -4,6 +4,10 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+## 2.5.0-beta.1 – 2026-12-30
+
+This is a beta of 2.5.0.
+
 ### Added
 - A custom server on this phone may use `http://`, for example `http://127.0.0.1:9931`. Budgie shows no warning for loopback HTTP.
 - A custom server on the local network may use `http://`. Budgie warns that others on the network can see the text and the API key. A public host still needs `https://`.
