@@ -37,7 +37,7 @@ internal class HelpActivity : SettingsScreen() {
                 "Privacy policy", "What Budgie keeps on your phone and what it sends", icon = R.drawable.ic_sym_lock,
             ) { openUrl(PRIVACY_URL) }))
             addView(reportAsButton(settingsRow(
-                "Report a problem", "Tell us about wrong or harmful AI cleanup output", icon = R.drawable.ic_sym_edit_note,
+                "Report a problem", "Open the GitHub issues page", icon = R.drawable.ic_sym_edit_note,
             ) { openUrl(REPORT_URL) }))
             addView(reportAsButton(settingsRow(
                 "About", "Budgie ${installed.versionName} · started from Phone Whisper and evilknivel's fork",
@@ -49,7 +49,7 @@ internal class HelpActivity : SettingsScreen() {
     internal companion object {
         const val REPO_URL = "https://github.com/AIviary/Budgie"
         const val PRIVACY_URL = "https://aiviary.github.io/Budgie/PRIVACY.html"
-        const val REPORT_URL = "$REPO_URL/issues/new?template=ai_output.md"
+        const val REPORT_URL = "$REPO_URL/issues"
         const val PLAY_URL = "https://play.google.com/store/apps/details?id=io.github.oorgalorg.budgie"
     }
 }
