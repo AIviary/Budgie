@@ -27,7 +27,8 @@ internal object OverlayDisplays {
     const val MAIN = ""
 
     // Values from android.view.Display, kept here so the rules stay JVM-testable.
-    const val FLAG_PRIVATE = 1
+    // FLAG_PRIVATE is 1<<2. Bit 0 is FLAG_SUPPORTS_PROTECTED_BUFFERS, which the Thor's screens set.
+    const val FLAG_PRIVATE = 1 shl 2
     const val STATE_OFF = 1
 
     fun storedKey(screen: OverlayScreen): String =
