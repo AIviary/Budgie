@@ -57,6 +57,12 @@ Read the linked file before you change that subsystem. Do not use `@` imports fo
 - Merge pull requests with a merge commit. Never squash.
 - Run `python3 scripts/inherited_lines.py --check` so inherited fork lines do not come back.
 
+## Pull requests and the project board
+
+- If the PR fixes an issue, put `Closes #<issue number>` in the PR description. Do not add the PR to the project.
+- If no issue exists, add the PR to the Budgie project: `gh pr create --project "Budgie"`.
+- If adding it to the project fails, say so in your final reply so a person can add it by hand.
+
 ## Documentation
 
 README.md, BUILDING.md, PRIVACY.md and CONTRIBUTING.md are in English only (Budgie dropped the upstream German translations). User extras live in [docs/using.md](docs/using.md), [docs/cleanup.md](docs/cleanup.md) and [docs/settings.md](docs/settings.md). Update README.md, PRIVACY.md and CONTRIBUTING.md when user-facing behavior changes, and add user-visible changes to CHANGELOG.md. Update BUILDING.md and [docs/build.md](docs/build.md) when the build, the test commands, CI, native code, or a release change. Update the matching `docs/` file when a user extra changes. Update the matching file under `docs/architecture/` when architecture of that subsystem changes. [docs/fdroid-release.md](docs/fdroid-release.md) describes the clean-tree tag steps, the Fastlane changelog file for each `versionCode`, and the APK verification against an F-Droid rebuild. [docs/beta-release.md](docs/beta-release.md) describes how to publish a beta as a GitHub pre-release from a tag on `main`. Most of the app's UI strings are still hard-coded in Kotlin (a few that Lint flagged are in `strings.xml`); CONTRIBUTING.md asks for help moving the rest there for translations.
