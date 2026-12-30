@@ -825,7 +825,7 @@ internal class PostProcessorTest {
         )
         assertEquals(
             listOf(PostProcessor.Result(null, "Set the https address for the custom server in Budgie")),
-            processUnsent(CloudTarget(CloudProvider.CUSTOM, "", "m", "http://pc:8000/v1")),
+            processUnsent(CloudTarget(CloudProvider.CUSTOM, "", "m", "http://example.com:8000/v1")),
         )
     }
 

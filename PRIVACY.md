@@ -117,7 +117,7 @@ Budgie stores no time and no count of app use. It never sends an app name to a t
 
 ### Local network
 
-On Android 17 and later, a custom server on your home network needs the local network permission. Budgie asks for it when you save such an address. Budgie uses it only to connect to that server.
+On Android 17 and later, a custom server on your home network needs the local network permission. Budgie asks for it when you save such an address, including a LAN-style name such as `pc`, `nas.local` or `box.ts.net`. Budgie uses it only to connect to that server. Loopback does not need this permission.
 
 ### Notifications
 
@@ -165,7 +165,11 @@ On the free tier of the Gemini API, Google can use what you send to improve its 
 
 ## Security
 
-- Budgie connects to the internet only over HTTPS. Android blocks plain HTTP for Budgie, and Budgie refuses an `http://` server address.
+- Public hosts, built-in providers, model downloads and the update check use HTTPS only. Budgie refuses `http://` for those destinations.
+- A custom server may use plain HTTP when the address is this phone (`localhost`, `127.0.0.0/8` or `::1`) or a local network host. Loopback HTTP shows no warning. LAN HTTP shows that others on the network can see the text and the API key. A public host still needs `https://`.
+- Budgie checks the address that the connection actually uses. A name that looks local and then resolves to a public IP is treated as public: HTTP is refused, and a user-installed certificate authority is not trusted.
+- Budgie trusts a user-installed certificate authority only when the resolved peer address is loopback or LAN. Public resolved addresses use the system certificate authorities only.
+- A typed Tailscale address in `100.64.0.0/10` stays a public host. A `.ts.net` name is local only when it resolves to `100.64.0.0/10` or `fd7a:115c:a1e0::/48`.
 - Budgie stores API keys in its private app storage. Android prevents other apps from reading this storage. Budgie does not add its own encryption.
 - API keys never go into Android backup, logs or saved screen state. The AI services screen does not show in screenshots or in recent apps.
 - Budgie sends a key only to the service that issued it. Requests to Anthropic and Gemini do not follow redirects, so a key cannot go to a different host.

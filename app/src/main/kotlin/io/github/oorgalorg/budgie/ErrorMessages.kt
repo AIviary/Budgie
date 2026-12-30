@@ -43,6 +43,7 @@ object ErrorMessages {
             mentions("overloaded") || statusCode == 529 || statusCode == 503 -> "The provider is overloaded, try again shortly"
             statusCode != null && statusCode >= 500 -> "Server error ($statusCode)"
             mentions("timeout", "timed out") -> "Request timed out"
+            mentions("resolves to a public address") -> RESOLVED_PUBLIC_MESSAGE
             mentions("cleartext") -> "Plain http is blocked: use an https address"
             mentions("eperm", "operation not permitted") ->
                 "Local network access is off for Budgie: allow it in app info, under Permissions"

@@ -229,7 +229,8 @@ internal class CloudProviderTest {
         assertEquals("cloud provider", CloudTarget(null, "k", "m", "https://host/v1").missingSetup)
         assertEquals("custom server address", customTranscription("").missingSetup)
         assertEquals("custom server address", customTranscription("my server").missingSetup)
-        assertEquals("https address for the custom server", customTranscription("http://pc:8000").missingSetup)
+        assertNull(customTranscription("http://pc:8000").missingSetup)
+        assertEquals("https address for the custom server", customTranscription("http://example.com:8000").missingSetup)
         assertNull(customTranscription("https://pc.example:8000").missingSetup)
         assertEquals("OpenAI API key", CloudTarget(CloudProvider.OPENAI, "", "m").missingSetup)
         assertEquals("OpenRouter API key", FakePrefs("transcription_provider" to "openrouter").transcriptionTarget().missingSetup)
@@ -257,7 +258,7 @@ internal class CloudProviderTest {
             .postProcessingTarget()
         assertEquals("http://box:9000/v1", target.baseUrl)
         assertTrue(target.usesCleartext)
-        assertFalse(target.isConfigured)
+        assertTrue(target.isConfigured)
         assertFalse(CloudTarget(CloudProvider.OPENAI, "k", "m").usesCleartext)
     }
 
@@ -335,8 +336,15 @@ internal class CloudProviderTest {
         assertEquals(userinfo, customAddressError("https://user:pw@host.example"))
         assertEquals(userinfo, customAddressError("https://user@host.example/v1"))
         assertEquals(userinfo, customAddressError("user:pw@host.example"))
-        assertEquals(CLEARTEXT_ADDRESS_MESSAGE, customAddressError("http://pc:8000"))
-        assertEquals("Use an https address: Android blocks plain http", CLEARTEXT_ADDRESS_MESSAGE)
+        assertNull(customAddressError("http://pc:8000"))
+        assertNull(customAddressError("http://127.0.0.1:8000"))
+        assertNull(customAddressError("http://localhost:9931"))
+        assertEquals(CLEARTEXT_ADDRESS_MESSAGE, customAddressError("http://example.com:8000"))
+        assertEquals(CLEARTEXT_ADDRESS_MESSAGE, customAddressError("http://100.64.1.2:8000"))
+        assertEquals(
+            "Use an https address: plain http is only for this phone and the local network",
+            CLEARTEXT_ADDRESS_MESSAGE,
+        )
         // The user name is named before plain http.
         assertEquals(userinfo, customAddressError("http://user:pw@pc:8000"))
         for (good in listOf("pc.example.com", "https://api.groq.com/openai/v1", "https://x.io/v1/audio/transcriptions")) {
@@ -434,8 +442,9 @@ internal class CloudProviderTest {
     @Test fun `the local network check reads the parsed host`() {
         for (local in listOf(
             "https://192.168.1.10:8000/v1", "https://10.0.0.2/v1", "https://172.20.1.1/v1", "https://169.254.3.4/v1",
-            "https://100.101.102.103:8443/v1", "https://pc:8000/v1", "https://pc.local/v1", "https://nas.lan/v1",
-            "https://box.home/v1", "https://box.home.arpa/v1", "https://svc.internal/v1", "https://box.tail1234.ts.net/v1",
+            "https://100.101.102.103:8443/v1", "https://pc:8000/v1", "https://nas.local/v1", "https://pc.local/v1", "https://nas.lan/v1",
+            "https://box.home/v1", "https://box.home.arpa/v1", "https://svc.internal/v1", "https://box.ts.net/v1",
+            "https://box.tail1234.ts.net/v1",
             "https://[fd12::1]:8000/v1", "https://[fe80::1]/v1", "https://user:pw@192.168.1.10:8000/v1",
             "https://user@[fd12::1]:8000/v1",
         )) assertTrue(local, looksLikeLocalNetwork(local))
@@ -459,7 +468,8 @@ internal class CloudProviderTest {
         assertEquals(ModelListSource.Fetch(ModelListKind.OPENAI_FILTERED), source(CloudTarget(CloudProvider.OPENAI, "sk", "m")))
         assertEquals(ModelListSource.Unavailable(ModelListBlock.NEEDS_ADDRESS), source(customTranscription(""), CloudTask.TRANSCRIPTION))
         assertEquals(ModelListSource.Unavailable(ModelListBlock.NEEDS_ADDRESS), source(customTranscription("my server"), CloudTask.TRANSCRIPTION))
-        assertEquals(ModelListSource.Unavailable(ModelListBlock.NEEDS_HTTPS), source(customTranscription("http://pc:8000"), CloudTask.TRANSCRIPTION))
+        assertEquals(ModelListSource.Fetch(ModelListKind.SERVER_UNFILTERED), source(customTranscription("http://pc:8000"), CloudTask.TRANSCRIPTION))
+        assertEquals(ModelListSource.Unavailable(ModelListBlock.NEEDS_HTTPS), source(customTranscription("http://example.com:8000"), CloudTask.TRANSCRIPTION))
         assertEquals(ModelListSource.Fetch(ModelListKind.SERVER_UNFILTERED), source(customTranscription("https://pc:8000"), CloudTask.TRANSCRIPTION))
         assertNotNull(source(CloudTarget(CloudProvider.CUSTOM, "gsk", "m", "https://api.groq.com/openai/v1")) as? ModelListSource.Fetch)
     }
@@ -495,7 +505,9 @@ internal class CloudProviderTest {
         assertEquals("Not set", addressSummary("  \n"))
         assertEquals("Not a valid address", addressSummary("my server"))
         assertEquals("Not a valid address", addressSummary("ftp://files.example/v1"))
-        assertEquals("http://pc:8000/v1\nBlocked: Budgie only connects over https", addressSummary("http://pc:8000"))
+        assertEquals("http://pc:8000/v1\n$LAN_HTTP_WARNING", addressSummary("http://pc:8000"))
+        assertEquals("http://127.0.0.1:8000/v1", addressSummary("http://127.0.0.1:8000"))
+        assertEquals("http://example.com:8000/v1\nBlocked: Budgie only connects to a public host over https", addressSummary("http://example.com:8000"))
         assertEquals("https://api.groq.com/openai/v1", addressSummary("api.groq.com/openai/v1"))
         assertEquals("https://pc.example/v1", addressSummary("https://user:pw@pc.example"))
     }

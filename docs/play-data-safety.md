@@ -16,7 +16,7 @@ Play rules used: [Provide information for Google Play's Data safety section](htt
 | Fact | Code |
 | --- | --- |
 | Budgie has no server, no account, no ads, no analytics SDK and no crash reporter. | `app/build.gradle.kts` dependencies; `AndroidManifest.xml` has no ad, analytics or account permission. |
-| Every connection uses HTTPS. | `AndroidManifest.xml`: `android:usesCleartextTraffic="false"`. `CloudProvider.kt`: `customAddressError` refuses `http://`; `CloudTarget.usesCleartext` counts it as not set up. |
+| Public hosts, built-in providers, model downloads and the update check use HTTPS. A custom server on this phone or the local network may use HTTP. | `network_security_config.xml` permits cleartext app-wide. `Http.kt` refuses `http://` unless the request is the custom server and the resolved address is loopback or LAN. `CloudProvider.kt`: `customAddressError` refuses public `http://`; a public `http://` address counts as not set up. |
 | Local mode sends nothing. | `DictationOwner.kt`: local transcription has no cloud fallback. `LocalTranscriber.kt` runs on the phone. |
 | Cloud transcription sends the audio, the model name and the language to the selected provider. | `TranscriberClient.kt` (`transcribe`, `openAiBody`, `openRouterBody`), `GeminiTranscribe.kt`. |
 | Cleanup and translation send the transcript, the prompt and the vocabulary hint to the selected provider. | `PostProcessor.kt` (`process`, `wrapTranscript`), `Translation.kt` (`prompt`), `Vocabulary.kt` (`promptHint`). |
@@ -37,7 +37,7 @@ Play rules used: [Provide information for Google Play's Data safety section](htt
 | Play question | Answer | Reason |
 | --- | --- | --- |
 | Does your app collect or share any of the required user data types? | Yes | Cloud mode sends audio and text off the phone. See [Data types](#data-types). |
-| Is all of the user data collected by your app encrypted in transit? | Yes | HTTPS only. See the facts table. |
+| Is all of the user data collected by your app encrypted in transit? | Yes (review) | Hosted providers stay HTTPS. LAN HTTP to a custom server can send text and a key off the phone with no TLS. Review this answer before you submit the form. This draft does not change the Yes. See [Open questions](#open-questions), item 8. |
 | Do you provide a way for users to request that their data is deleted? | No (recommended) | The developer holds no data. Data sent to a provider is in the user's own account at that provider. See [Open questions](#open-questions), item 6. |
 | Independent security review (MASA) | No | Not done. |
 | Committed to follow the Play Families policy | Not applicable | Budgie is not made for children. |
@@ -103,6 +103,7 @@ A lawyer, or JagerSprinkles, must decide these items before the form goes in.
 5. **API keys.** The key goes only to its own provider, to authenticate the user there. This draft does not declare it. The safe choice: "Personal info: Other info", collected, optional, App functionality.
 6. **Deletion request.** This draft answers No, because the developer holds no data. A Yes needs a mechanism, for example a contact email. The policy tells users how to delete data on the phone and at each provider.
 7. **GitHub issues as contact.** Play requires a privacy contact. A public issue list can expose private data. Decision (JagerSprinkles, December 27, 2026): keep GitHub issues for now, and add a contact email later.
+8. **Encrypted in transit.** LAN HTTP to a custom server can send the transcript and an API key off the phone with no TLS. Loopback HTTP stays on the phone. Review the “encrypted in transit” answer. This draft keeps Yes and does not state that the answer must change.
 
 ## Enter by hand in Play Console
 

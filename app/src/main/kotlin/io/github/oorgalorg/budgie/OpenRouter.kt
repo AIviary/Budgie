@@ -140,7 +140,8 @@ fun modelListSource(target: CloudTarget, task: CloudTask): ModelListSource {
         ModelListKind.SERVER_UNFILTERED -> when {
             target.baseUrl.toHttpUrlOrNull() == null ->
                 ModelListSource.Unavailable(ModelListBlock.NEEDS_ADDRESS)
-            target.usesCleartext -> ModelListSource.Unavailable(ModelListBlock.NEEDS_HTTPS)
+            target.usesCleartext && typedHostClass(customAddressHost(target.baseUrl).orEmpty()) == HostClass.PUBLIC ->
+                ModelListSource.Unavailable(ModelListBlock.NEEDS_HTTPS)
             else -> ModelListSource.Fetch(kind)
         }
     }
