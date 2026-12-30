@@ -108,6 +108,11 @@ internal class HostAndHttpTest {
             fail("typed CGNAT must not trust a user CA")
         } catch (_: CertificateException) {
         }
+        try {
+            trust.checkServerTrusted(emptyArray(), "RSA")
+            fail("an empty chain must be refused")
+        } catch (_: CertificateException) {
+        }
     }
 
     @Test fun `a LAN-style name that resolves to a public IP is refused for HTTP`() {

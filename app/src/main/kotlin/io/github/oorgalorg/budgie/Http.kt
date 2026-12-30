@@ -368,14 +368,18 @@ internal class LocalTrustManager(
     override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String, engine: SSLEngine) =
         checkClientTrusted(chain, authType)
 
-    override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) =
+    override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
+        if (chain.isEmpty() || authType.isEmpty()) throw CertificateException("The server certificate is not trusted")
         system.checkServerTrusted(chain, authType)
+    }
 
     override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String, socket: Socket) {
+        if (chain.isEmpty() || authType.isEmpty()) throw CertificateException("The server certificate is not trusted")
         checkPeer(chain, authType, peerHost(socket), socket.inetAddress)
     }
 
     override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String, engine: SSLEngine) {
+        if (chain.isEmpty() || authType.isEmpty()) throw CertificateException("The server certificate is not trusted")
         val host = engine.peerHost.orEmpty()
         val address = lookupAddresses(host, dns).firstOrNull()
         checkPeer(chain, authType, host, address)
