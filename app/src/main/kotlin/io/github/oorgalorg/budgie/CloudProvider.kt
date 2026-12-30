@@ -304,6 +304,8 @@ fun typedHostClass(host: String): HostClass {
     if (name.isEmpty()) return HostClass.PUBLIC
     if (name == "localhost") return HostClass.LOOPBACK
     ipLiteral(name)?.let { return typedIpClass(it) }
+    // `192` has no dot, so it is a LAN name. `192.` is not a complete IP and is not a public host yet.
+    if (incompleteIpv4(name)) return HostClass.LAN
     return if (lanStyleName(name)) HostClass.LAN else HostClass.PUBLIC
 }
 
@@ -331,6 +333,15 @@ fun lanHttpWarning(raw: String): String? {
 
 private fun lanStyleName(host: String): Boolean =
     '.' !in host || LAN_NAME_SUFFIXES.any { host.endsWith(it) }
+
+/** True for a dotted IPv4 that is still being typed, such as `192.` or `10.0.0`. */
+private fun incompleteIpv4(host: String): Boolean {
+    if ('.' !in host || host.any { it != '.' && it !in '0'..'9' }) return false
+    val parts = host.split('.')
+    if (parts.size !in 2..4) return false
+    if (parts.any { it.isNotEmpty() && (it.toIntOrNull() ?: 256) !in 0..255 }) return false
+    return parts.size < 4 || parts.any { it.isEmpty() }
+}
 
 private fun ipLiteral(host: String): java.net.InetAddress? {
     val numeric = ':' in host || (host.isNotEmpty() && host.all { it.isDigit() || it == '.' } && host.count { it == '.' } == 3)

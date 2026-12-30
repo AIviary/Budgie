@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- The LAN HTTP warning stays under the server address while you type an IP address. It disappeared at the first period.
+
 ## 2.5.0-beta.2 – 2026-12-30
 
 This is a beta of 2.5.0.
