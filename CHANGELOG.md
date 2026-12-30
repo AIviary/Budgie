@@ -7,6 +7,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 ### Changed
 - **Report a problem** opens the GitHub issues page. Tap **New issue** there to pick a template.
 - The setup assistant's AI cleanup page and the **Cleanup** screen say that a third-party model can return incomplete, incorrect, or unexpected text. Review the text before you use it. The privacy policy says the same.
+- New Parakeet Ultra downloads come from the official sherpa-onnx Hugging Face pack. The installed size is 672 MB. An Ultra model already on the phone still works. Delete it and download it again to get the official files.
 
 ## 2.4.0 – 2026-12-29
 

@@ -125,7 +125,7 @@ Insert order: [docs/using.md](docs/using.md).
 | Whisper Base | 161 MB | 99 languages | Small, many languages |
 | Whisper Small | 375 MB | 99 languages | More accurate Whisper |
 | Parakeet 0.6B | 671 MB | 25 European languages | Best quality |
-| Parakeet Ultra | 630 MB | 25 European languages | Most accurate |
+| Parakeet Ultra | 672 MB | 25 European languages | Most accurate |
 
 Tap a model to download it. Tap again to select it. Use the bin icon to delete it. **✕** cancels a download and throws away what it fetched. An interrupted download can continue. Tap the row. A damaged download shows "The download was damaged. Try again."
 
@@ -266,7 +266,6 @@ Budgie started as a fork of [Phone Whisper](https://github.com/kafkasl/phone-whi
 | [Silero VAD](https://github.com/snakers4/silero-vad) | Silero Team | MIT |
 | Parakeet 110M, Parakeet 0.6B v3 | NVIDIA | CC BY 4.0 |
 | [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) | Moondream | CC BY 4.0 |
-| [Parakeet Ultra int8](https://huggingface.co/mldecode/parakeet-ultra-onnx-int8) | mldecode | CC BY 4.0 |
 | Whisper Base, Whisper Small | OpenAI | Apache 2.0 (weights), MIT (code) |
 | Moonshine Tiny | Useful Sensors | MIT |
 | sherpa-onnx conversions | Fangjun Kuang ([csukuangfj](https://huggingface.co/csukuangfj)) | as the original models |
