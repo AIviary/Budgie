@@ -151,6 +151,8 @@ object Prefs {
     /** The language remembered for every app; absent leaves the text as spoken. */
     val HOT_BAR_LANGUAGE = OptionalStringPref("hot_bar_language")
     val OVERLAY_MODE = StringPref("overlay_mode", default = "keyboard")
+    /** Display name of the floating button's screen; empty is the main screen ([OverlayDisplays]). */
+    val BUTTON_DISPLAY = StringPref("button_display", default = "")
     /**
      * When both paths are on, keep the floating button visible while the keyboard is open.
      * Default on.
@@ -234,7 +236,7 @@ object Prefs {
             SIMPLE_FORMAT_LISTS, SIMPLE_SPOKEN_PUNCTUATION, SIMPLE_REMOVE_FILLERS, CLEANUP_EXTRA_INSTRUCTIONS,
             SIMPLE_REWRITE_LEVEL, CLEANUP_TONE, CLEANUP_TECHNICAL, CLEANUP_CUSTOM_STYLE,
             COMPACT_LENGTH, REMEMBER_STYLE, REMEMBER_TONE, REMEMBER_LANGUAGE, HOT_BAR_APPS, HOT_BAR_LANGUAGE,
-            OVERLAY_MODE, KEEP_BUTTON_WITH_KEYBOARD,
+            OVERLAY_MODE, BUTTON_DISPLAY, KEEP_BUTTON_WITH_KEYBOARD,
             PROMPT_FILE_FOLDER, PROMPT_FILE_SYNC, PROMPT_FILE_SYNCED_HASH, APP_LIST, APP_LIST_MODE,
             CANCEL_ON_SCREEN_OFF, HAPTICS, EDGE_GLOW, EDGE_GLOW_WIDTH_DP, BUTTON_SIZE_DP, BUTTON_OUTLINE,
             BUTTON_STATE_WORDS, HOLD_MS, KEEP_SCREEN_ON,

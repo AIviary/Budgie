@@ -112,6 +112,7 @@ class PrefsTest {
         Golden("button_right_edge_landscape", BOOLEAN, true, BACKED_UP),
         Golden("button_y_portrait", FLOAT, 0.5f, BACKED_UP),
         Golden("button_y_landscape", FLOAT, 0.5f, BACKED_UP),
+        Golden("button_display", STRING, "", BACKED_UP),
         Golden("include_beta_releases", BOOLEAN, false, BACKED_UP),
         Golden("update_check_at", STRING, null, NEVER),
         Golden("update_check_cache", STRING, null, NEVER),
@@ -160,6 +161,7 @@ class PrefsTest {
             Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE to "custom_cleanup_prompts_unreadable",
             Prefs.SELECTED_CLEANUP_PROMPT to "selected_cleanup_prompt", Prefs.OVERLAY_MODE to "overlay_mode",
             Prefs.KEEP_BUTTON_WITH_KEYBOARD to "keep_button_with_keyboard",
+            Prefs.BUTTON_DISPLAY to "button_display",
             Prefs.SIMPLE_FIX_RECOGNITION to "simple_fix_recognition",
             Prefs.SIMPLE_QUESTION_MARKS to "simple_question_marks",
             Prefs.SIMPLE_DROP_RESTARTS to "simple_drop_restarts",
@@ -202,7 +204,7 @@ class PrefsTest {
             Prefs.INCLUDE_BETA_RELEASES to "include_beta_releases",
             Prefs.UPDATE_CHECK_AT to "update_check_at", Prefs.UPDATE_CHECK_CACHE to "update_check_cache",
         )
-        assertEquals(78, named.size)
+        assertEquals(79, named.size)
         for ((pref, key) in named) {
             assertEquals(key, pref.key)
             assertTrue(key, Prefs.declared.any { it === pref })
