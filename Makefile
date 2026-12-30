@@ -53,7 +53,11 @@ integration-test:
 # Unpacked into a temporary folder and renamed when complete, so an interrupted run is repeated.
 $(SHERPA_LINUX_JNI):
 	mkdir -p build
-	curl -fSL -o build/linux-jni.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v$(SHERPA_VERSION)/$(SHERPA_LINUX_NAME).tar.bz2
+	@if [ -f build/linux-jni.tar.bz2 ] && echo "$(SHERPA_LINUX_SHA256)  build/linux-jni.tar.bz2" | sha256sum -c --status; then \
+		echo "Using cached build/linux-jni.tar.bz2"; \
+	else \
+		curl -fSL -o build/linux-jni.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v$(SHERPA_VERSION)/$(SHERPA_LINUX_NAME).tar.bz2; \
+	fi
 	echo "$(SHERPA_LINUX_SHA256)  build/linux-jni.tar.bz2" | sha256sum -c -
 	rm -rf build/linux-jni.tmp build/$(SHERPA_LINUX_NAME)
 	mkdir build/linux-jni.tmp

@@ -6,6 +6,7 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ### Fixed
 - The LAN HTTP warning stays under the server address while you type an IP address. It disappeared at the first period.
+- **Button and hot bar** shows the **Screen** row on a dual-screen device such as the AYN Thor.
 
 ## 2.5.0-beta.2 – 2026-12-30
 
@@ -13,6 +14,7 @@ This is a beta of 2.5.0.
 
 ### Fixed
 - Turning on the accessibility service no longer crashes. The overlay asked Android for the window manager while the service was still being created.
+- **Button and hot bar** shows the **Screen** row on a dual-screen device such as the AYN Thor.
 
 ## 2.5.0-beta.1 – 2026-12-30
 
