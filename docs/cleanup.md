@@ -2,6 +2,12 @@
 
 This file holds cleanup styles, tones, extra instructions, Gemini thinking, and translation rules. The short cleanup steps stay in [README.md](../README.md). Dictate actions stay in [using.md](using.md).
 
+## Results
+
+AI cleanup and translation use a third-party model. The result can be incomplete, incorrect, or unexpected. Budgie sends instructions that aim to keep your meaning. The model may not follow those instructions. Review the text before you use it.
+
+The setup assistant shows this warning on the AI cleanup page. The **Cleanup** screen shows it under **Clean up with AI**. The privacy policy has the longer form.
+
 ## Styles and tones
 
 **Cleanup** sets what cleanup does. **Style** is how much Budgie changes:
