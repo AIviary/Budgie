@@ -1,0 +1,1 @@
+Beta. Two new local models: Canary 180M Flash for English, German, French and Spanish, on any phone, and Qwen3-ASR 0.6B for 30 languages such as Hindi, Turkish, Thai, Indonesian and Malay, for phones with 12 GB of memory or more. Setup now suggests a model by both the language you dictate in and your phone's language. Each suggestion says why, and in red what speaks against it.
