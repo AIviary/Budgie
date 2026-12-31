@@ -68,6 +68,9 @@ class SetupWizardActivity : StatusScreen() {
     /** The "when" page's mode, held there until Next stores it; null: not changed on the page. */
     private var pickedMode: String? = null
 
+    /** "See all models" is open on the model page. */
+    private var allModelsShown = false
+
     /** The address field's text from before a recreate; only the page that had the field takes it. */
     private var restoredAddress: String? = null
 
@@ -82,6 +85,7 @@ class SetupWizardActivity : StatusScreen() {
         wantsCleanup = savedInstanceState?.getString(STATE_WANTS_CLEANUP)?.toBooleanStrictOrNull()
         pickedProvider = CloudProvider.fromPrefValue(savedInstanceState?.getString(STATE_PICKED_PROVIDER))
         pickedMode = savedInstanceState?.getString(STATE_PICKED_MODE)
+        allModelsShown = savedInstanceState?.getBoolean(STATE_ALL_MODELS) == true
         val named = savedInstanceState?.getString(STATE_STEP) ?: intent.getStringExtra(EXTRA_STEP)
         val first = resolveSetupStep(parseSetupStep(named), useLocal(), paths(), cleanupPages())
         val number = setupStepNumber(first, useLocal(), paths(), cleanupPages())
@@ -110,6 +114,7 @@ class SetupWizardActivity : StatusScreen() {
     override fun onSaveInstanceState(state: Bundle) {
         super.onSaveInstanceState(state)
         state.putString(STATE_STEP, step.name)
+        state.putBoolean(STATE_ALL_MODELS, allModelsShown)
         fields?.address?.let { state.putString(STATE_ADDRESS, it.text.toString()) }
         wantsCleanup?.let { state.putString(STATE_WANTS_CLEANUP, it.toString()) }
         pickedProvider?.let { state.putString(STATE_PICKED_PROVIDER, it.prefValue) }
@@ -136,8 +141,9 @@ class SetupWizardActivity : StatusScreen() {
     private fun pageFor(target: SetupStep): Page = when (target) {
         SetupStep.WELCOME -> Page("Welcome to Budgie", "Start setup", ::welcomePage)
         SetupStep.MICROPHONE -> Page("Microphone", NEXT, ::microphonePage)
+        SetupStep.LANGUAGE -> Page(getString(R.string.setup_language_title), NEXT, ::languagePage)
         SetupStep.MODE -> Page("Speech to text", NEXT, ::modePage)
-        SetupStep.LOCAL_MODEL -> Page("Pick a speech model", NEXT, ::modelPage)
+        SetupStep.LOCAL_MODEL -> Page(getString(R.string.setup_model_title), NEXT, ::modelPage)
         SetupStep.CLOUD -> Page("Speech service", NEXT, ::cloudPage)
         SetupStep.PATHS -> Page("How will you dictate?", NEXT, ::pathsPage)
         SetupStep.ACCESSIBILITY -> Page("Floating button", NEXT, ::accessibilityPage)
@@ -208,6 +214,8 @@ class SetupWizardActivity : StatusScreen() {
             if (fields?.stored == true) openStep(step, keepPosition = true)
             return
         }
+        // A language that an install in use never stored stays as it is.
+        if (step == SetupStep.LANGUAGE && !prefs()[Prefs.SETUP_DONE] && !prefs().contains(Prefs.LANGUAGE.key)) storeLanguage(shownLanguage())
         if (step == SetupStep.PATHS && !prefs().contains(Prefs.INPUT_PATHS.key)) {
             prefs().edit { put(Prefs.INPUT_PATHS, InputPaths.FLOATING.stored) }
         }
@@ -347,12 +355,31 @@ class SetupWizardActivity : StatusScreen() {
         page.addView(allow)
     }
 
+    private fun languagePage(page: LinearLayout) {
+        page.addView(body(getString(R.string.setup_language_question)))
+        page.addView(choiceRow(getString(R.string.your_language), Prefs.LANGUAGES, R.drawable.ic_sym_language, current = ::shownLanguage, onPick = ::storeLanguage))
+        page.addView(note(getString(R.string.setup_language_note)))
+    }
+
+    private fun shownLanguage(): String = proposedLanguage(
+        prefs()[Prefs.LANGUAGE].takeIf { prefs().contains(Prefs.LANGUAGE.key) }, prefs()[Prefs.SETUP_DONE], phoneLanguage(),
+    )
+
+    private fun storeLanguage(code: String) = prefs().edit { put(Prefs.LANGUAGE, code) }
+
+    private fun phoneLanguage(): String = dictationLanguage(Locale.getDefault())
+
+    private fun suggestion(): ModelSuggestion = suggestModels(shownLanguage(), phoneLanguage(), hasEnoughMemory())
+
     private fun modePage(page: LinearLayout) {
-        page.addView(body("Where should your speech be turned into text?"))
-        val offline = "Private and free: your speech stays here. Needs a one-time download of ${downloadSizeRangeMb()} MB. Very good for English and other European languages."
-        page.addView(option("On this phone (recommended)", offline, R.drawable.ic_sym_memory, checked = { useLocal() }) { chooseMode(local = true) })
-        val online = "Best for many languages, and no download. Your recording goes to a service you pick. Needs an API key and costs a little per minute."
-        page.addView(option("In the cloud", online, R.drawable.ic_sym_cloud, checked = { !useLocal() }) { chooseMode(local = false) })
+        page.addView(body(getString(R.string.setup_mode_question)))
+        val offline = listOf(
+            getString(R.string.setup_mode_offline_note, downloadSizeRangeMb()), getString(suggestion().first.accuracy.offline),
+        ).joinToString("\n")
+        page.addView(option(getString(R.string.setup_mode_offline), offline, R.drawable.ic_sym_memory, checked = { useLocal() }) { chooseMode(local = true) })
+        page.addView(option(
+            getString(R.string.setup_mode_cloud), getString(R.string.setup_mode_cloud_note), R.drawable.ic_sym_cloud, checked = { !useLocal() },
+        ) { chooseMode(local = false) })
         page.addView(note(AUDIO_NOTE))
     }
 
@@ -363,11 +390,29 @@ class SetupWizardActivity : StatusScreen() {
     }
 
     private fun modelPage(page: LinearLayout) {
-        page.addView(body("Tap a model to download and use it. You can go on while it downloads."))
-        val (recommended, others) = MODEL_CATALOG.partition { it.name == recommendedModelName(Locale.getDefault().language) }
-        for (model in recommended) page.addView(modelRowView(modelRows, model, recommended = true))
-        page.addView(sectionHeader("Other models"))
-        for (model in others) page.addView(modelRowView(modelRows, model))
+        page.addView(body(getString(R.string.setup_model_note)))
+        val (first, second) = suggestion()
+        page.addView(sectionHeader(getString(R.string.suggested_model)))
+        page.addView(modelRowView(modelRows, first))
+        if (second != null) {
+            page.addView(sectionHeader(getString(R.string.another_option)))
+            page.addView(modelRowView(modelRows, second, secondReason(first, second)))
+        }
+        val others = MODEL_CATALOG - setOfNotNull(first, second)
+        // The model in use is never hidden.
+        if (others.any { it.archive == prefs()[Prefs.MODEL_NAME] && ModelDownloader.isInstalled(this, it) }) allModelsShown = true
+        val list = vertical(0)
+        for (model in others) list.addView(modelRowView(modelRows, model))
+        val seeAll = reportAsButton(settingsRow(getString(R.string.see_all_models), "", icon = R.drawable.ic_sym_tune) {
+            allModelsShown = !allModelsShown
+            refresh()
+        })
+        page.addView(seeAll)
+        page.addView(list)
+        onRefresh {
+            list.isVisible = allModelsShown
+            ViewCompat.setStateDescription(seeAll, getString(if (allModelsShown) R.string.list_shown else R.string.list_hidden))
+        }
     }
 
     /** Next on the model page: a catalog model installed, or one on its way. */
@@ -774,6 +819,7 @@ class SetupWizardActivity : StatusScreen() {
         /** The intent extra with the name of the step to start at; read only without saved state. */
         const val EXTRA_STEP: String = "setup_step"
 
+        private const val STATE_ALL_MODELS: String = "all_models"
         private const val STATE_STEP = "step"
         private const val STATE_ADDRESS = "address"
         private const val STATE_WANTS_CLEANUP = "wants_cleanup"

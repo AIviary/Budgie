@@ -25,4 +25,45 @@
     <string name="set_openai_key_for_models">Set an OpenAI API key to load all models.</string>
     <string name="back">Back</string>
     <string name="i_agree">I agree</string>
+    <string name="accuracy_excellent">Excellent accuracy</string>
+    <string name="accuracy_good">Good accuracy</string>
+    <string name="accuracy_fair">Fair accuracy</string>
+    <string name="accuracy_basic">Basic accuracy</string>
+    <string name="offline_accuracy_excellent">Excellent accuracy in the language you dictate in.</string>
+    <string name="offline_accuracy_good">Good accuracy in the language you dictate in.</string>
+    <string name="offline_accuracy_fair">Fair accuracy in the language you dictate in. The cloud is more accurate.</string>
+    <string name="offline_accuracy_basic">Basic accuracy in the language you dictate in. The cloud is more accurate.</string>
+    <string name="languages_english">English only</string>
+    <string name="languages_european">25 European languages</string>
+    <!-- %1$s is a language, such as Spanish -->
+    <string name="languages_european_including">25 European languages, including %1$s</string>
+    <string name="languages_whisper">99 languages</string>
+    <!-- %1$s is a language, such as Thai -->
+    <string name="languages_whisper_including">99 languages, including %1$s</string>
+    <string name="languages_sense_voice">Mandarin, Cantonese, Japanese, Korean and English</string>
+    <string name="fit_runs_well">Runs well on your phone</string>
+    <string name="fit_may_be_slow">May be slow on this phone</string>
+    <string name="download_size">Download: %1$d MB</string>
+    <string name="model_installed">Installed, %1$d MB</string>
+    <string name="reason_more_accurate">More accurate, larger download</string>
+    <string name="reason_smaller">Smaller download, less accurate</string>
+    <string name="reason_more_languages">Understands more languages, larger download</string>
+    <string name="setup_language_title">Your language</string>
+    <string name="setup_language_question">What language do you dictate in?</string>
+    <string name="setup_language_note">Budgie suggests a speech model for it. If you speak more than one, pick the one you use most, or Detect automatically.</string>
+    <string name="your_language">Your language</string>
+    <string name="your_language_note">The language you speak. Used by Whisper, SenseVoice and cloud transcription, and as the source when translating. Set it if short dictations come out in the wrong language. Parakeet Ultra always detects the language itself, and Parakeet 110M understands English only.</string>
+    <string name="setup_mode_question">Where should your speech be turned into text?</string>
+    <string name="setup_mode_offline">On this phone (recommended)</string>
+    <!-- %1$s is a range such as 132–672 -->
+    <string name="setup_mode_offline_note">Private and free: your speech stays here. Needs a one-time download of %1$s MB.</string>
+    <string name="setup_mode_cloud">In the cloud</string>
+    <string name="setup_mode_cloud_note">Best for many languages, and no download. Your recording goes to a service you pick. Needs an API key and costs a little per minute.</string>
+    <string name="setup_model_title">Pick a speech model</string>
+    <string name="setup_model_note">Tap a model to download and use it. You can go on while it downloads.</string>
+    <string name="suggested_model">Suggested model</string>
+    <string name="another_option">Another option</string>
+    <string name="see_all_models">See all models</string>
+    <string name="list_shown">Shown</string>
+    <string name="list_hidden">Hidden</string>
 </resources>

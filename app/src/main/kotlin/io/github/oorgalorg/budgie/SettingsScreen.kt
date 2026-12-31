@@ -946,7 +946,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
      * [RowStyle.LIST] has a delete button. While the radio shows, the row reads as a radio button
      * with its state, in one stop; otherwise as a plain button.
      */
-    internal fun modelRowView(rows: ModelRowBinder, model: Model, recommended: Boolean = false): LinearLayout {
+    internal fun modelRowView(rows: ModelRowBinder, model: Model, reason: UiText? = null): LinearLayout {
         // Icon buttons keep a touch target of at least 48 dp.
         fun iconButton(styleAttr: Int) = MaterialButton(this, null, styleAttr).also {
             it.minWidth = dp(48)
@@ -963,13 +963,12 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             it.setIconResource(R.drawable.ic_sym_delete)
             it.iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
         }
-        val title = if (recommended) "${model.name} (recommended)" else model.name
         // The buttons and the radio side by side at the row's end, centred vertically.
         val ends = LinearLayout(this).also { box ->
             box.gravity = android.view.Gravity.CENTER_VERTICAL
             listOfNotNull(action, delete, radio).forEach(box::addView)
         }
-        val row = settingsRow(title, "", ends)
+        val row = settingsRow(model.name, "", ends)
         row.isFocusable = true
         val progress = LinearProgressIndicator(this).also {
             it.trackThickness = dp(4)
@@ -990,7 +989,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         }
         // A download's end can check another row without a refresh of the screen.
         radio.setOnCheckedChangeListener { _, _ -> reportCheck() }
-        rows.bind(model, ModelRowBinder.Views(row, row.subtitle(), progress, radio, action, delete))
+        rows.bind(model, ModelRowBinder.Views(row, row.subtitle(), progress, radio, action, delete), reason)
         reportCheck()
         onRefresh {
             rows.update(model)

@@ -218,6 +218,7 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
             paths = parseInputPaths(prefs[Prefs.INPUT_PATHS]),
             pathsPicked = prefs.contains(Prefs.INPUT_PATHS.key),
             cleanupAnswered = prefs.cleanupModeStored(),
+            languageAnswered = prefs.contains(Prefs.LANGUAGE.key),
         )
     }
 }

@@ -40,7 +40,7 @@ In cloud mode, Budgie sends the recording directly from the phone to the transcr
 - Google Gemini API.
 - A custom server that is compatible with the OpenAI API. You enter its address.
 
-Budgie sends the recording, the model name and, if you set one, the language. With silence trimming on (the default), Budgie sends only the parts of the recording with speech. When Budgie finds no speech, it sends nothing.
+Budgie sends the recording, the model name and, if you set one that the service is known to accept, the language. With silence trimming on (the default), Budgie sends only the parts of the recording with speech. When Budgie finds no speech, it sends nothing.
 
 For a long recording, Gemini transcription uploads the audio with the Gemini Files API. Google keeps an uploaded file for a maximum of 48 hours. Budgie asks Google to delete the file when the transcript arrives. If that request fails, or the connection drops before Budgie learns the name of the file, Google deletes the file after 48 hours.
 

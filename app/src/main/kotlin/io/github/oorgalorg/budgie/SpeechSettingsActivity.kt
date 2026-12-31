@@ -22,8 +22,8 @@ internal class SpeechSettingsActivity : StatusScreen() {
                 "Use cloud transcription", "Off: your speech stays on this phone. On: your recording goes to the service you pick.",
                 R.drawable.ic_sym_cloud, get = { !prefs()[Prefs.USE_LOCAL] },
             ) { cloud -> prefs().edit { put(Prefs.USE_LOCAL, !cloud) } })
-            addView(choiceRow("Your language", Prefs.LANGUAGES, R.drawable.ic_sym_language, Prefs.LANGUAGE))
-            addView(note(LANGUAGE_NOTE))
+            addView(choiceRow(getString(R.string.your_language), Prefs.LANGUAGES, R.drawable.ic_sym_language, Prefs.LANGUAGE))
+            addView(note(getString(R.string.your_language_note)))
 
             val cloudOnly = vertical(0)
             cloudOnly.addView(sectionHeader("In the cloud"))
@@ -35,7 +35,6 @@ internal class SpeechSettingsActivity : StatusScreen() {
             val localOnly = vertical(0)
             localOnly.addView(sectionHeader("Models on this phone"))
             for (model in MODEL_CATALOG) localOnly.addView(modelRowView(modelRows, model))
-            localOnly.addView(note("Parakeet 110M understands English only."))
             addView(localOnly)
             onRefresh {
                 val local = prefs()[Prefs.USE_LOCAL]
@@ -126,6 +125,5 @@ internal class SpeechSettingsActivity : StatusScreen() {
 
     private companion object {
         const val TAG = "Budgie"
-        const val LANGUAGE_NOTE = "The language you speak. Used by Whisper, SenseVoice and cloud transcription, and as the source when translating. Set it if short dictations come out in the wrong language. Parakeet always detects the language itself."
     }
 }

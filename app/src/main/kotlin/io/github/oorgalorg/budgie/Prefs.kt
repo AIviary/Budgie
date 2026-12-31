@@ -303,17 +303,37 @@ object Prefs {
         Pair(CLEANUP_NEVER, "Never"),
     )
 
-    /** ISO 639-1 code and name; "" lets the model detect the language. */
+    /**
+     * Code (ISO 639-1, or 639-3 where it has none) and English name: every language a local model
+     * knows. "" lets the model detect the language.
+     */
     val LANGUAGES: List<Pair<String, String>> = listOf(
         Pair("", "Detect automatically"),
-        Pair("en", "English"), Pair("de", "German"), Pair("fr", "French"),
-        Pair("es", "Spanish"), Pair("it", "Italian"), Pair("nl", "Dutch"),
-        Pair("pl", "Polish"), Pair("pt", "Portuguese"), Pair("cs", "Czech"),
-        Pair("sv", "Swedish"), Pair("da", "Danish"), Pair("fi", "Finnish"),
-        Pair("hu", "Hungarian"), Pair("ro", "Romanian"), Pair("el", "Greek"),
-        Pair("uk", "Ukrainian"), Pair("ru", "Russian"), Pair("tr", "Turkish"),
-        Pair("ar", "Arabic"), Pair("hi", "Hindi"), Pair("zh", "Chinese"),
-        Pair("ja", "Japanese"), Pair("ko", "Korean"),
+        Pair("af", "Afrikaans"), Pair("sq", "Albanian"), Pair("am", "Amharic"), Pair("ar", "Arabic"),
+        Pair("hy", "Armenian"), Pair("as", "Assamese"), Pair("az", "Azerbaijani"), Pair("ba", "Bashkir"),
+        Pair("eu", "Basque"), Pair("be", "Belarusian"), Pair("bn", "Bengali"), Pair("bs", "Bosnian"),
+        Pair("br", "Breton"), Pair("bg", "Bulgarian"), Pair("my", "Burmese"), Pair("yue", "Cantonese"),
+        Pair("ca", "Catalan"), Pair("zh", "Chinese"), Pair("hr", "Croatian"), Pair("cs", "Czech"),
+        Pair("da", "Danish"), Pair("nl", "Dutch"), Pair("en", "English"), Pair("et", "Estonian"),
+        Pair("fo", "Faroese"), Pair("fi", "Finnish"), Pair("fr", "French"), Pair("gl", "Galician"),
+        Pair("ka", "Georgian"), Pair("de", "German"), Pair("el", "Greek"), Pair("gu", "Gujarati"),
+        Pair("ht", "Haitian Creole"), Pair("ha", "Hausa"), Pair("haw", "Hawaiian"), Pair("he", "Hebrew"),
+        Pair("hi", "Hindi"), Pair("hu", "Hungarian"), Pair("is", "Icelandic"), Pair("id", "Indonesian"),
+        Pair("it", "Italian"), Pair("ja", "Japanese"), Pair("jv", "Javanese"), Pair("kn", "Kannada"),
+        Pair("kk", "Kazakh"), Pair("km", "Khmer"), Pair("ko", "Korean"), Pair("lo", "Lao"),
+        Pair("la", "Latin"), Pair("lv", "Latvian"), Pair("ln", "Lingala"), Pair("lt", "Lithuanian"),
+        Pair("lb", "Luxembourgish"), Pair("mk", "Macedonian"), Pair("mg", "Malagasy"), Pair("ms", "Malay"),
+        Pair("ml", "Malayalam"), Pair("mt", "Maltese"), Pair("mi", "Maori"), Pair("mr", "Marathi"),
+        Pair("mn", "Mongolian"), Pair("ne", "Nepali"), Pair("no", "Norwegian"), Pair("nn", "Norwegian Nynorsk"),
+        Pair("oc", "Occitan"), Pair("ps", "Pashto"), Pair("fa", "Persian"), Pair("pl", "Polish"),
+        Pair("pt", "Portuguese"), Pair("pa", "Punjabi"), Pair("ro", "Romanian"), Pair("ru", "Russian"),
+        Pair("sa", "Sanskrit"), Pair("sr", "Serbian"), Pair("sn", "Shona"), Pair("sd", "Sindhi"),
+        Pair("si", "Sinhala"), Pair("sk", "Slovak"), Pair("sl", "Slovenian"), Pair("so", "Somali"),
+        Pair("es", "Spanish"), Pair("su", "Sundanese"), Pair("sw", "Swahili"), Pair("sv", "Swedish"),
+        Pair("tl", "Tagalog"), Pair("tg", "Tajik"), Pair("ta", "Tamil"), Pair("tt", "Tatar"),
+        Pair("te", "Telugu"), Pair("th", "Thai"), Pair("bo", "Tibetan"), Pair("tr", "Turkish"),
+        Pair("tk", "Turkmen"), Pair("uk", "Ukrainian"), Pair("ur", "Urdu"), Pair("uz", "Uzbek"),
+        Pair("vi", "Vietnamese"), Pair("cy", "Welsh"), Pair("yi", "Yiddish"), Pair("yo", "Yoruba"),
     )
 
     // --- Derived reads ---

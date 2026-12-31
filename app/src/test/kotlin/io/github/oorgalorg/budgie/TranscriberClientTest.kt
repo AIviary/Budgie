@@ -277,6 +277,7 @@ internal class TranscriberClientTest {
         )
         assertEquals("de", json("de").getString("language"))
         assertFalse(json("").has("language"))
+        assertFalse("a code a service may refuse is left out", json("yue").has("language"))
         // A model name with quotes stays one JSON string.
         val quoted = JSONObject(okio.Buffer().also { TranscriberClient.openRouterBody(ByteArray(5), "a/\"b\"").writeTo(it) }.readUtf8())
         assertEquals("a/\"b\"", quoted.getString("model"))

@@ -173,6 +173,9 @@ internal class LocalTranscriberTest {
         assertEquals("transcribe", detected.task)
         val german = LocalTranscriber.detectModelConfig(dir, 2, language = "de")!!.modelConfig
         assertEquals("de", german.whisper.language)
+        fun language(picked: String) = LocalTranscriber.detectModelConfig(dir, 2, picked)!!.modelConfig.whisper.language
+        assertEquals("sherpa-onnx ends the process on a code Whisper lacks", "", language("yue"))
+        assertEquals("Whisper's own code for Javanese", "jw", language("jv"))
         assertEquals("transcribe", german.whisper.task)
     }
 

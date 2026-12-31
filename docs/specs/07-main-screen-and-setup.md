@@ -164,7 +164,7 @@ Colors come from the theme only: `READY` the primary container and primary badge
 
 **Transcription and AI cleanup sections.** As today (and as PRs 2, 4 and 6 left them):
 - "Use cloud transcription" (`toggleRow`, "OpenAI, OpenRouter, Gemini or your own server", cloud icon): writes `use_local` to the opposite. Nothing else: the service loads or frees the model (PR 6).
-- "Your language" (`choiceRow` over `Prefs.LANGUAGES`, language icon) and its note: "The language you speak. Used by Whisper, SenseVoice and cloud transcription, and as the source when translating. Set it if short dictations come out in the wrong language. Parakeet always detects the language itself."
+- "Your language" (`choiceRow` over `Prefs.LANGUAGES`, language icon) and its note: "The language you speak. Used by Whisper, SenseVoice and cloud transcription, and as the source when translating. Set it if short dictations come out in the wrong language. Parakeet Ultra always detects the language itself, and Parakeet 110M understands English only."
 - Cloud mode only: `providerRow(TRANSCRIPTION, "Transcription provider")`, `modelRow(TRANSCRIPTION, "Transcription model")`.
 - "Vocabulary" (`navRow` to `VocabularyActivity`, spellcheck icon). Subtitle: "Names and words to always spell your way" with none, "1 word" or "N words" (`Vocabulary.parse(...).entries.size`).
 - Local mode only: header "Local models", one model row per catalog model (`RowStyle.LIST`, see "The model row"), and the note "Parakeet 110M understands English only."
@@ -190,7 +190,7 @@ Colors come from the theme only: `READY` the primary container and primary badge
 ### The model row (both screens)
 
 `modelRowView(model, style, recommended = false)` builds one row and hands its parts to PR 4's `ModelRowBinder`, which keeps it up to date and handles taps ((review round 1) as built: `modelRowView(rows, model, recommended = false)`, the style read from the binder):
-- A `settingsRow` titled with the model's name, plus " (recommended)" when `recommended` (the assistant passes `recommendedModelName(Locale.getDefault().language)`).
+- A `settingsRow` titled with the model's name, and nothing else: the assistant's headings say which model it suggests (`suggestModels`).
 - The subtitle (the binder sets it; a failure in the theme's error color).
 - A progress bar under the text column: 4 dp tall, 8 dp above, hidden until a download runs.
 - At the end, in a horizontal container centred vertically: the action icon button (download or cancel; filled tonal icon button style), in `LIST` style the delete icon button (plain icon button, tinted `colorOnSurfaceVariant`), and the radio. Icon buttons are at least 48 dp and keep the binder's content descriptions ("Download `<name>`", "Cancel download of `<name>`", "Delete `<name>`", "Delete the paused download of `<name>`").
@@ -268,7 +268,8 @@ Each step is one page built with `setScreen` (title, the page, and a bottom bar 
 ```
 
 **Navigation** (pure, `SetupFlow.kt`):
-- `setupSteps(useLocal)`: `WELCOME, MICROPHONE, MODE, LOCAL_MODEL, ACCESSIBILITY, DONE` in local mode, `CLOUD` in place of `LOCAL_MODEL` in cloud mode. So m is 6.
+- (language step) `LANGUAGE` comes after `MICROPHONE` in every sequence: a `choiceRow` over `Prefs.LANGUAGES`. It shows the stored language, else on a first run the phone's (`proposedLanguage`); Next stores it, unless setup was done before.
+- `setupSteps(useLocal)`: `WELCOME, MICROPHONE, LANGUAGE, MODE, LOCAL_MODEL, ACCESSIBILITY, DONE` in local mode, `CLOUD` in place of `LOCAL_MODEL` in cloud mode. So m is 6.
 - The optional pages `CLEANUP` and `BACKGROUND` are reached only from rows on `DONE`. Their Next ("Done") and Back both lead to `DONE`.
 - `resolveSetupStep(step, useLocal)`: `LOCAL_MODEL` ↔ `CLOUD` follow the mode; any other step is itself. Used when a step is shown, restored, or resumed (the mode may have changed on the main screen meanwhile; 1.4.5: the assistant showed "step 0" and Back closed it).
 - `nextSetupStep`, `previousSetupStep`: within the sequence; null past either end; from an optional page both give `DONE`. `setupStepNumber` is 1-based, null for an optional page.
@@ -298,11 +299,11 @@ Body text is `BodyLarge` in `colorOnSurface`, padding 32/8 dp, line spacing 1.15
    Row "Skip setup", "Set everything up yourself in the settings" (tune icon): sets `setup_done` and closes.
 2. **`MICROPHONE`** "Microphone". "Budgie records only while you dictate: from your tap until your second tap." Row "Allow microphone" (mic icon), subtitle `micRowSubtitle`, tap through the asker. Next always passes.
 3. **`MODE`** "Offline or online?". "Where should your speech be turned into text?" Options:
-   - "Offline, on this phone": "Private and free. Needs a one-time download of `<downloadSizeRangeMb()>` MB. Very good for English and other European languages."
+   - "Offline, on this phone": "Private and free. Needs a one-time download of `<downloadSizeRangeMb()>` MB. " and the suggested model's accuracy (`Accuracy.offline`).
    - "Online, with a cloud provider": "Highest accuracy for many languages and no download. Needs an API key (OpenAI, OpenRouter, Gemini or your own server) and costs a little per minute."
 
    A pick writes `use_local` only if it changes. Note: "You can change this any time in the settings."
-4. **`LOCAL_MODEL`** "Choose a model". "Tap a model to download and use it. The download continues if you go on." One `modelRowView(model, SETUP, recommended)` per catalog model (PR 4's state hides legacy models in this style; a picked model that is still downloading shows as checked, and the current model stays in use until it is installed). Note: "Parakeet 0.6B and Ultra understand English and 24 more European languages; Whisper 99 languages; Parakeet 110M and Moonshine English only." **Next** passes when any catalog model is installed or running; otherwise the toast "Download a model first, or go back and choose online". A restored install shows its old model as checked; a tap downloads it.
+4. **`LOCAL_MODEL`** "Choose a model". "Tap a model to download and use it. The download continues if you go on." (language step) "Suggested model" and "Another option" come from `suggestModels` (dictation language, phone language, memory); the other models are under "See all models". One `modelRowView` per catalog model (PR 4's state hides legacy models in this style; a picked model that is still downloading shows as checked, and the current model stays in use until it is installed). Each row says the accuracy, the languages, the fit and the size. **Next** passes when any catalog model is installed or running; otherwise the toast "Download a model first, or go back and choose online". A restored install shows its old model as checked; a tap downloads it.
 5. **`CLOUD`** "Cloud provider" (secure). "Pick the provider that turns your speech into text and paste its API key. Your key stays on this phone." Provider options and key fields for `TRANSCRIPTION` (see "Provider options and key fields"). Note:
    > OpenAI: platform.openai.com → API keys. OpenRouter: openrouter.ai → Keys (many models, one key). Gemini: aistudio.google.com (the same key as for cleanup). Custom: any OpenAI-compatible server, e.g. Groq or a Whisper server on your computer.
    >
@@ -544,7 +545,7 @@ fun turnOnTitle(restrictedShown: Boolean): String
 fun assistantServiceSubtitle(shown: ServiceShown): String
 
 // kept from today, verbatim
-fun recommendedModelName(language: String): String
+fun suggestModels(spoken: String, phone: String, enoughMemory: Boolean): ModelSuggestion
 fun downloadSizeRangeMb(): String
 ```
 `SetupWizardActivity.EXTRA_STEP = "setup_step"` (the intent extra with a step's name). (tests prep) The stub declares it in `companion object Extras`. Every type and function above, and those of the two files below, is `internal` in the stubs, `SetupStep` and `ServiceShown` included: only `internal` code uses them.
@@ -607,7 +608,7 @@ fun micResult(answer: MicAnswer, memory: MicMemory, fromTap: Boolean): MicOutcom
   - `donePageText` and `doneTitle`: each mode's paragraph is `Prefs.cleanupHint(mode)`; the "isn't set up yet" sentence only for Hold and Always without a configured target; the to-do list with one and two items, and the closing sentence with none; "All set" vs "Almost done".
   - `cleanupSummary`, `keepRunningSummary`, `turnOnTitle`, `assistantServiceSubtitle`: every case against literal text.
   - `showsRestrictedSettings`: false on 30–32 in every state (§6.2); on 33+ true for `OFF` and `NOT_RUNNING`, false for `ON` and `STARTING`.
-  - `recommendedModelName` and `downloadSizeRangeMb`: today's case (both recommended names are in the catalog; English differs from German).
+  - `downloadSizeRangeMb`: today's case. `ModelSuggestionTest` covers the suggested models.
 - **`MainStatusTest`:**
   - `shownService`: each state; `ENABLED_NOT_RUNNING` at 0, 1 999 and 2 000 ms.
   - `statusCard`: every row of the table, the lines equal to `setupStatusLine`'s, and `STARTING` with something missing omits the not-running sentence.
