@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Kitufe kinachoelea na kitufe cha maikrofoni.</string>
     <string name="tap_below_to_open_androids">Gusa hapa chini ili ufungue mipangilio ya kibodi ya Android, uwashe Budgie kwenye orodha, kisha urudi.</string>
     <string name="turn_on_keyboard_voice_typing">Washa kuandika kwa kutamka kwenye kibodi</string>
-    <string name="step_1_allow_restricted_settings">1. Ruhusu mipangilio iliyodhibitiwa</string>
-    <string name="open_app_info_tap_in">Fungua Maelezo ya programu, gusa ⋮ juu kulia, uchague \"Ruhusu mipangilio iliyodhibitiwa\"</string>
     <string name="please_read_and_agree_first">Tafadhali soma na ukubali kwanza</string>
     <string name="try_it">Ijaribu</string>
     <string name="tap_here_and_dictate_something">Gusa hapa na useme kitu kwa imla</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Weka anwani ya seva</string>
     <string name="next">Endelea</string>
     <string name="on_this_phone_your_recording">Kwenye simu hii: rekodi yako inabaki hapa. Kwenye wingu: Budgie hutuma rekodi yako kwa mtoa huduma unayemchagua. Usafishaji wa AI na tafsiri hutuma maandishi, si rekodi, kwa mtoa huduma unayemchagua.</string>
-    <string name="only_needed_if_you_installed">Inahitajika tu ikiwa ulisakinisha APK mwenyewe. Ikiwa menyu ya ⋮ haina chaguo hilo, endelea na hatua ya 2: baadhi ya matoleo ya Android hulionyesha tu baada ya Android kukataa mara moja (\"Programu ilinyimwa ufikiaji\").</string>
     <string name="use_cloud_transcription">Tumia unukuzi wa kwenye wingu</string>
     <string name="off_your_speech_stays_on">Ikizimwa: matamshi yako yanabaki kwenye simu hii. Ikiwashwa: rekodi yako inaenda kwa huduma unayochagua.</string>
     <string name="transcription_model">Modeli ya unukuzi</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Kitufe cha rangi ya chungwa: hitilafu imetokea. Kiguse ili ujaribu tena, au gusa ✕ iliyo kando yake ili utupe.</string>
     <string name="recommended_for">Inapendekezwa kwa %1$s</string>
     <string name="battery_settings_for_this_phone">Mipangilio ya betri ya simu hii</string>
-    <string name="step_2_turn_on_budgie">2. Washa Budgie</string>
     <string name="turn_on_budgie">Washa Budgie</string>
     <string name="on_but_not_running_turn_it">Imewashwa, lakini haifanyi kazi. Izime kisha uiwashe tena katika mipangilio ya ufikivu.</string>
     <string name="opens_the_accessibility_settings_find">Hufungua mipangilio ya ufikivu: tafuta \"Budgie\" chini ya programu zilizosakinishwa na uiwashe</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Kupakua modeli</string>
     <string name="missing_set_it_in_budgie">Kinachokosekana: %1$s. Kiweke katika Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie hutumia huduma ya ufikivu ya Android kwa mambo matatu:</string>
+    <string name="did_android_refuse">Je, Android ilikataa?</string>
+    <string name="open_app_info_then_turn_on_again">Fungua Maelezo ya programu, gusa ⋮ juu kulia, uchague \"Ruhusu mipangilio iliyodhibitiwa\". Kisha washa Budgie tena</string>
+    <string name="android_may_refuse_the_first_time">Android inaweza kukataa mara ya kwanza (\"Mpangilio uliodhibitiwa\" au \"Programu ilinyimwa ufikiaji\") ikiwa ulisakinisha APK mwenyewe. Ni baada ya hapo tu ambapo menyu ya ⋮ huonyesha \"Ruhusu mipangilio iliyodhibitiwa\".</string>
     <plurals name="installing_models">
         <item quantity="one">Inasakinisha modeli %d</item>
         <item quantity="other">Inasakinisha modeli %d</item>

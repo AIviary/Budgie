@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Kelluva painike ja mikrofoninäppäin.</string>
     <string name="tap_below_to_open_androids">Avaa Androidin näppäimistöasetukset napauttamalla alta, ota Budgie käyttöön luettelossa ja palaa sitten tänne.</string>
     <string name="turn_on_keyboard_voice_typing">Ota näppäimistön puhekirjoitus käyttöön</string>
-    <string name="step_1_allow_restricted_settings">1. Salli rajoitetut asetukset</string>
-    <string name="open_app_info_tap_in">Avaa Sovelluksen tiedot, napauta oikean yläkulman ⋮-kuvaketta ja valitse ”Salli rajoitetut asetukset”</string>
     <string name="please_read_and_agree_first">Lue ja hyväksy ensin</string>
     <string name="try_it">Kokeile</string>
     <string name="tap_here_and_dictate_something">Napauta tästä ja sanele jotain</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Anna palvelimen osoite</string>
     <string name="next">Seuraava</string>
     <string name="on_this_phone_your_recording">Tällä puhelimella: äänitteesi pysyy täällä. Pilvessä: Budgie lähettää äänitteesi valitsemallesi palveluntarjoajalle. Tekoälysiistiminen ja käännös lähettävät tekstin, eivät äänitettä, valitsemallesi palveluntarjoajalle.</string>
-    <string name="only_needed_if_you_installed">Tarvitaan vain, jos asensit APK:n itse. Jos ⋮-valikossa ei ole tätä vaihtoehtoa, siirry vaiheeseen 2: jotkin Android-versiot näyttävät sen vasta, kun Android on kerran kieltäytynyt (”Sovelluksen pääsy estettiin”).</string>
     <string name="use_cloud_transcription">Käytä pilvilitterointia</string>
     <string name="off_your_speech_stays_on">Ei käytössä: puheesi pysyy tässä puhelimessa. Käytössä: äänitteesi lähetetään valitsemaasi palveluun.</string>
     <string name="transcription_model">Litterointimalli</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Oranssi painike: jokin meni pieleen. Yritä uudelleen napauttamalla sitä tai hylkää napauttamalla vieressä olevaa ✕-merkkiä.</string>
     <string name="recommended_for">Suositus: %1$s</string>
     <string name="battery_settings_for_this_phone">Tämän puhelimen akkuasetukset</string>
-    <string name="step_2_turn_on_budgie">2. Ota Budgie käyttöön</string>
     <string name="turn_on_budgie">Ota Budgie käyttöön</string>
     <string name="on_but_not_running_turn_it">Käytössä mutta ei käynnissä. Poista se käytöstä ja ota uudelleen käyttöön esteettömyysasetuksissa.</string>
     <string name="opens_the_accessibility_settings_find">Avaa esteettömyysasetukset: etsi ”Budgie” asennetuista sovelluksista ja ota se käyttöön</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Ladataan mallia</string>
     <string name="missing_set_it_in_budgie">Puuttuu: %1$s. Aseta se Budgiessa.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie käyttää Androidin esteettömyyspalvelua kolmeen asiaan:</string>
+    <string name="did_android_refuse">Kieltäytyikö Android?</string>
+    <string name="open_app_info_then_turn_on_again">Avaa Sovelluksen tiedot, napauta oikean yläkulman ⋮-kuvaketta ja valitse ”Salli rajoitetut asetukset”. Ota sitten Budgie uudelleen käyttöön</string>
+    <string name="android_may_refuse_the_first_time">Android voi kieltäytyä ensimmäisellä kerralla (”Rajoitettu asetus” tai ”Sovelluksen pääsy estettiin”), jos asensit APK:n itse. Vasta sen jälkeen ⋮-valikossa on vaihtoehto ”Salli rajoitetut asetukset”.</string>
     <plurals name="installing_models">
         <item quantity="one">Asennetaan %d malli</item>
         <item quantity="other">Asennetaan %d mallia</item>

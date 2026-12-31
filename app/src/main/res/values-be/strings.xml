@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Плаваючая кнопка і клавіша мікрафона.</string>
     <string name="tap_below_to_open_androids">Націсніце ніжэй, каб адкрыць налады клавіятуры Android, уключыце Budgie ў спісе і вярніцеся.</string>
     <string name="turn_on_keyboard_voice_typing">Уключыць галасавы ўвод з клавіятуры</string>
-    <string name="step_1_allow_restricted_settings">1. Дазвольце налады з абмежаваным доступам</string>
-    <string name="open_app_info_tap_in">Адкрыйце «Пра праграму», націсніце ⋮ уверсе справа і выберыце «Дазволіць налады з абмежаваным доступам»</string>
     <string name="please_read_and_agree_first">Спачатку прачытайце і згадзіцеся</string>
     <string name="try_it">Паспрабуйце</string>
     <string name="tap_here_and_dictate_something">Націсніце тут і што-небудзь прадыктуйце</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Увядзіце адрас сервера</string>
     <string name="next">Далей</string>
     <string name="on_this_phone_your_recording">На гэтым тэлефоне: ваш запіс застаецца тут. У воблаку: Budgie адпраўляе запіс выбранаму вамі правайдару. Пры ШІ-праўцы і перакладзе выбранаму правайдару адпраўляецца тэкст, а не запіс.</string>
-    <string name="only_needed_if_you_installed">Трэба, толькі калі вы ўсталявалі APK самі. Калі ў меню ⋮ гэтага пункта няма, пераходзьце да кроку 2: некаторыя версіі Android паказваюць яго толькі пасля таго, як Android адзін раз адмовіў («Праграме адмоўлена ў доступе»).</string>
     <string name="use_cloud_transcription">Выкарыстоўваць воблачную расшыфроўку</string>
     <string name="off_your_speech_stays_on">Выкл.: ваша маўленне застаецца на гэтым тэлефоне. Укл.: запіс адпраўляецца ў выбраны вамі сэрвіс.</string>
     <string name="transcription_model">Мадэль расшыфроўкі</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Аранжавая кнопка: нешта пайшло не так. Націсніце яе, каб паўтарыць, або ✕ побач, каб адкінуць.</string>
     <string name="recommended_for">Рэкамендуецца для %1$s</string>
     <string name="battery_settings_for_this_phone">Налады акумулятара на гэтым тэлефоне</string>
-    <string name="step_2_turn_on_budgie">2. Уключыце Budgie</string>
     <string name="turn_on_budgie">Уключыць Budgie</string>
     <string name="on_but_not_running_turn_it">Уключана, але не працуе. Выключыце і зноў уключыце ў наладах спецыяльных магчымасцей.</string>
     <string name="opens_the_accessibility_settings_find">Адкрывае налады спецыяльных магчымасцей: знайдзіце «Budgie» сярод усталяваных праграм і ўключыце</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Спампоўванне мадэлі</string>
     <string name="missing_set_it_in_budgie">Не хапае: %1$s. Наладзьце гэта ў Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie выкарыстоўвае службу спецыяльных магчымасцей Android для трох рэчаў:</string>
+    <string name="did_android_refuse">Android адмовіў?</string>
+    <string name="open_app_info_then_turn_on_again">Адкрыйце «Пра праграму», націсніце ⋮ уверсе справа і выберыце «Дазволіць налады з абмежаваным доступам». Потым зноў уключыце Budgie</string>
+    <string name="android_may_refuse_the_first_time">Калі вы ўсталявалі APK самі, Android можа адмовіць у першы раз («Налада з абмежаваным доступам» або «Праграме адмоўлена ў доступе»). Толькі пасля гэтага ў меню ⋮ з’яўляецца пункт «Дазволіць налады з абмежаваным доступам».</string>
     <plurals name="installing_models">
         <item quantity="one">Усталёўванне %d мадэлі</item>
         <item quantity="few">Усталёўванне %d мадэлей</item>

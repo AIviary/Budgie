@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">ওপঙি থকা বুটাম আৰু মাইক্ৰ’ফ’ন কী।</string>
     <string name="tap_below_to_open_androids">Androidৰ কীব’ৰ্ডৰ ছেটিং খুলিবলৈ তলত টিপক, সূচীখনত Budgie অন কৰক, তাৰ পাছত উভতি আহক।</string>
     <string name="turn_on_keyboard_voice_typing">কীব’ৰ্ড ভইচ টাইপিং অন কৰক</string>
-    <string name="step_1_allow_restricted_settings">১. প্ৰতিবন্ধিত ছেটিঙৰ অনুমতি দিয়ক</string>
-    <string name="open_app_info_tap_in">এপৰ তথ্য খোলক, ওপৰৰ সোঁফালে ⋮ টিপক, “প্ৰতিবন্ধিত ছেটিঙৰ অনুমতি দিয়ক” বাছনি কৰক</string>
     <string name="please_read_and_agree_first">অনুগ্ৰহ কৰি প্ৰথমে পঢ়ক আৰু সন্মতি দিয়ক</string>
     <string name="try_it">ব্যৱহাৰ কৰি চাওক</string>
     <string name="tap_here_and_dictate_something">ইয়াত টিপক আৰু কিবা ডিক্টেট কৰক</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">ছাৰ্ভাৰৰ ঠিকনা লিখক</string>
     <string name="next">পৰৱৰ্তী</string>
     <string name="on_this_phone_your_recording">এই ফ’নত: আপোনাৰ ৰেকৰ্ডিং ইয়াতেই থাকে। ক্লাউডত: Budgieএ আপোনাৰ ৰেকৰ্ডিং আপুনি বাছনি কৰা প্ৰদানকাৰীলৈ পঠিয়ায়। AI ক্লিনআপ আৰু অনুবাদে আপুনি বাছনি কৰা প্ৰদানকাৰীলৈ পাঠ পঠিয়ায়, ৰেকৰ্ডিং নহয়।</string>
-    <string name="only_needed_if_you_installed">আপুনি নিজে APK ইনষ্টল কৰিলেহে প্ৰয়োজন। ⋮ মেনুত এইটো নাথাকিলে ২ নম্বৰ পদক্ষেপলৈ যাওক: কিছুমান Android সংস্কৰণে ইয়াক Androidএ এবাৰ অস্বীকাৰ কৰাৰ পাছতহে দেখুৱায় (“এপটোক এক্সেছ দিয়া হোৱা নাই”)।</string>
     <string name="use_cloud_transcription">ক্লাউড ট্ৰেন্সক্ৰিপশ্বন ব্যৱহাৰ কৰক</string>
     <string name="off_your_speech_stays_on">অফ: আপোনাৰ কথা এই ফ’নতে থাকে। অন: আপোনাৰ ৰেকৰ্ডিং আপুনি বাছনি কৰা সেৱালৈ যায়।</string>
     <string name="transcription_model">ট্ৰেন্সক্ৰিপশ্বনৰ মডেল</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">কমলা বুটাম: কিবা ভুল হ’ল। পুনৰ চেষ্টা কৰিবলৈ তাত টিপক, বা বাতিল কৰিবলৈ কাষৰ ✕ টিপক।</string>
     <string name="recommended_for">%1$sৰ বাবে চুপাৰিছ কৰা</string>
     <string name="battery_settings_for_this_phone">এই ফ’নৰ বেটাৰীৰ ছেটিং</string>
-    <string name="step_2_turn_on_budgie">২. Budgie অন কৰক</string>
     <string name="turn_on_budgie">Budgie অন কৰক</string>
     <string name="on_but_not_running_turn_it">অন আছে, কিন্তু চলি থকা নাই। সাধ্য সুবিধাৰ ছেটিঙত অফ কৰি আকৌ অন কৰক।</string>
     <string name="opens_the_accessibility_settings_find">সাধ্য সুবিধাৰ ছেটিং খোলে: ইনষ্টল কৰা এপৰ মাজত “Budgie” বিচাৰি অন কৰক</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">এটা মডেল ডাউনল’ড হৈ আছে</string>
     <string name="missing_set_it_in_budgie">নাই: %1$s। Budgieত ছেট কৰক।</string>
     <string name="budgie_uses_androids_accessibility_service">Budgieএ তিনিটা কামৰ বাবে Androidৰ সাধ্য সুবিধাৰ সেৱা ব্যৱহাৰ কৰে:</string>
+    <string name="did_android_refuse">Androidএ অস্বীকাৰ কৰিলে নেকি?</string>
+    <string name="open_app_info_then_turn_on_again">এপৰ তথ্য খোলক, ওপৰৰ সোঁফালে ⋮ টিপক, “প্ৰতিবন্ধিত ছেটিঙৰ অনুমতি দিয়ক” বাছনি কৰক। তাৰ পিছত Budgie পুনৰ অন কৰক</string>
+    <string name="android_may_refuse_the_first_time">আপুনি নিজে APK ইনষ্টল কৰিলে Androidএ প্ৰথমবাৰ অস্বীকাৰ কৰিব পাৰে (“প্ৰতিবন্ধিত ছেটিং” বা “এপটোক এক্সেছ দিয়া হোৱা নাই”)। তাৰ পিছতহে ⋮ মেনুত “প্ৰতিবন্ধিত ছেটিঙৰ অনুমতি দিয়ক” দেখা যায়।</string>
     <plurals name="installing_models">
         <item quantity="one">%dটা মডেল ইনষ্টল হৈ আছে</item>
         <item quantity="other">%dটা মডেল ইনষ্টল হৈ আছে</item>

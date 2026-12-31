@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">ปุ่มลอยและปุ่มไมโครโฟน</string>
     <string name="tap_below_to_open_androids">แตะด้านล่างเพื่อเปิดการตั้งค่าแป้นพิมพ์ของ Android เปิด Budgie ในรายการ แล้วกลับมาที่นี่</string>
     <string name="turn_on_keyboard_voice_typing">เปิดการพิมพ์ด้วยเสียงจากแป้นพิมพ์</string>
-    <string name="step_1_allow_restricted_settings">1. อนุญาตการตั้งค่าที่จำกัด</string>
-    <string name="open_app_info_tap_in">เปิดข้อมูลแอป แตะ ⋮ ที่ด้านขวาบน แล้วเลือก “อนุญาตการตั้งค่าที่จำกัด”</string>
     <string name="please_read_and_agree_first">โปรดอ่านและยอมรับก่อน</string>
     <string name="try_it">ลองใช้</string>
     <string name="tap_here_and_dictate_something">แตะที่นี่แล้วพูดอะไรก็ได้</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">ป้อนที่อยู่เซิร์ฟเวอร์</string>
     <string name="next">ถัดไป</string>
     <string name="on_this_phone_your_recording">ในโทรศัพท์เครื่องนี้: เสียงที่บันทึกอยู่ในเครื่อง บนคลาวด์: Budgie ส่งเสียงที่บันทึกไปยังผู้ให้บริการที่คุณเลือก การเกลาข้อความด้วย AI และการแปลจะส่งข้อความ ไม่ใช่เสียงที่บันทึก ไปยังผู้ให้บริการที่คุณเลือก</string>
-    <string name="only_needed_if_you_installed">จำเป็นเฉพาะเมื่อคุณติดตั้ง APK เอง หากเมนู ⋮ ไม่มีตัวเลือกนี้ ให้ทำขั้นตอนที่ 2 ต่อ เพราะ Android บางเวอร์ชันจะแสดงตัวเลือกนี้หลังจากที่ Android ปฏิเสธไปแล้วหนึ่งครั้งเท่านั้น (“แอปถูกปฏิเสธการเข้าถึง”)</string>
     <string name="use_cloud_transcription">ใช้การถอดเสียงบนคลาวด์</string>
     <string name="off_your_speech_stays_on">ปิด: เสียงพูดของคุณอยู่ในโทรศัพท์เครื่องนี้ เปิด: เสียงที่บันทึกจะส่งไปยังบริการที่คุณเลือก</string>
     <string name="transcription_model">โมเดลถอดเสียง</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">ปุ่มสีส้ม: เกิดข้อผิดพลาด แตะปุ่มเพื่อลองอีกครั้ง หรือแตะ ✕ ข้างปุ่มเพื่อทิ้ง</string>
     <string name="recommended_for">แนะนำสำหรับ %1$s</string>
     <string name="battery_settings_for_this_phone">การตั้งค่าแบตเตอรี่สำหรับโทรศัพท์เครื่องนี้</string>
-    <string name="step_2_turn_on_budgie">2. เปิด Budgie</string>
     <string name="turn_on_budgie">เปิด Budgie</string>
     <string name="on_but_not_running_turn_it">เปิดอยู่แต่ไม่ทำงาน ปิดแล้วเปิดอีกครั้งในการตั้งค่าการช่วยเหลือพิเศษ</string>
     <string name="opens_the_accessibility_settings_find">เปิดการตั้งค่าการช่วยเหลือพิเศษ: หา “Budgie” ในแอปที่ติดตั้งแล้วเปิดใช้</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">กำลังดาวน์โหลดโมเดล</string>
     <string name="missing_set_it_in_budgie">ยังขาด: %1$s ตั้งค่าใน Budgie</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ใช้บริการการช่วยเหลือพิเศษของ Android เพื่อสามสิ่งนี้:</string>
+    <string name="did_android_refuse">Android ปฏิเสธใช่ไหม</string>
+    <string name="open_app_info_then_turn_on_again">เปิดข้อมูลแอป แตะ ⋮ ที่ด้านขวาบน แล้วเลือก “อนุญาตการตั้งค่าที่จำกัด” จากนั้นเปิด Budgie อีกครั้ง</string>
+    <string name="android_may_refuse_the_first_time">Android อาจปฏิเสธในครั้งแรก (“การตั้งค่าที่จำกัด” หรือ “แอปถูกปฏิเสธการเข้าถึง”) หากคุณติดตั้ง APK เอง เมนู ⋮ จะมีตัวเลือก “อนุญาตการตั้งค่าที่จำกัด” หลังจากนั้นเท่านั้น</string>
     <plurals name="installing_models">
         <item quantity="other">กำลังติดตั้ง %d โมเดล</item>
     </plurals>

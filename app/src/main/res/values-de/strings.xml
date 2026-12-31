@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Der schwebende Button und die Mikrofontaste.</string>
     <string name="tap_below_to_open_androids">Tippe unten, um die Tastatureinstellungen von Android zu öffnen, aktiviere Budgie in der Liste und komm dann zurück.</string>
     <string name="turn_on_keyboard_voice_typing">Tastatur-Spracheingabe aktivieren</string>
-    <string name="step_1_allow_restricted_settings">1. Eingeschränkte Einstellungen zulassen</string>
-    <string name="open_app_info_tap_in">Öffne die App-Info, tippe oben rechts auf ⋮ und wähle „Eingeschränkte Einstellungen zulassen“</string>
     <string name="please_read_and_agree_first">Bitte zuerst lesen und zustimmen</string>
     <string name="try_it">Ausprobieren</string>
     <string name="tap_here_and_dictate_something">Tippe hier und diktiere etwas</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Gib die Serveradresse ein</string>
     <string name="next">Weiter</string>
     <string name="on_this_phone_your_recording">Auf diesem Smartphone: Deine Aufnahme bleibt hier. In der Cloud: Budgie sendet deine Aufnahme an den Anbieter, den du auswählst. KI-Bereinigung und Übersetzung senden den Text, nicht die Aufnahme, an den Anbieter, den du auswählst.</string>
-    <string name="only_needed_if_you_installed">Nur nötig, wenn du die APK selbst installiert hast. Wenn das ⋮-Menü die Option nicht anbietet, mach mit Schritt 2 weiter: Manche Android-Versionen zeigen sie erst, nachdem Android einmal abgelehnt hat („App wurde der Zugriff verweigert“).</string>
     <string name="use_cloud_transcription">Cloud-Transkription verwenden</string>
     <string name="off_your_speech_stays_on">Aus: Deine Aufnahmen bleiben auf diesem Smartphone. An: Deine Aufnahme geht an den Dienst, den du auswählst.</string>
     <string name="transcription_model">Transkriptionsmodell</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Orangefarbener Button: Etwas ist schiefgelaufen. Tippe darauf, um es noch einmal zu versuchen, oder tippe auf das ✕ daneben, um zu verwerfen.</string>
     <string name="recommended_for">Empfohlen für %1$s</string>
     <string name="battery_settings_for_this_phone">Akkueinstellungen für dieses Smartphone</string>
-    <string name="step_2_turn_on_budgie">2. Budgie aktivieren</string>
     <string name="turn_on_budgie">Budgie aktivieren</string>
     <string name="on_but_not_running_turn_it">Aktiviert, läuft aber nicht. Schalte es in den Einstellungen für Bedienungshilfen aus und wieder ein.</string>
     <string name="opens_the_accessibility_settings_find">Öffnet die Einstellungen für Bedienungshilfen: Suche „Budgie“ unter den installierten Apps und aktiviere es</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Modell wird heruntergeladen</string>
     <string name="missing_set_it_in_budgie">Es fehlt: %1$s. Lege es in Budgie fest.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie verwendet den Bedienungshilfen-Dienst von Android für drei Dinge:</string>
+    <string name="did_android_refuse">Hat Android abgelehnt?</string>
+    <string name="open_app_info_then_turn_on_again">Öffne die App-Info, tippe oben rechts auf ⋮ und wähle „Eingeschränkte Einstellungen zulassen“. Aktiviere Budgie danach noch einmal</string>
+    <string name="android_may_refuse_the_first_time">Android lehnt beim ersten Mal möglicherweise ab („Eingeschränkte Einstellung“ oder „App wurde der Zugriff verweigert“), wenn du die APK selbst installiert hast. Erst danach bietet das ⋮-Menü „Eingeschränkte Einstellungen zulassen“ an.</string>
     <plurals name="installing_models">
         <item quantity="one">%d Modell wird installiert</item>
         <item quantity="other">%d Modelle werden installiert</item>

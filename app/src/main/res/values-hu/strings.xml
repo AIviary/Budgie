@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">A lebegő gomb és a mikrofongomb.</string>
     <string name="tap_below_to_open_androids">Koppintson alább az Android billentyűzetbeállításainak megnyitásához, kapcsolja be a Budgie-t a listában, majd térjen vissza ide.</string>
     <string name="turn_on_keyboard_voice_typing">Billentyűzetes hangbevitel bekapcsolása</string>
-    <string name="step_1_allow_restricted_settings">1. Korlátozott beállítások engedélyezése</string>
-    <string name="open_app_info_tap_in">Nyissa meg az Alkalmazásinformáció képernyőt, koppintson a jobb felső sarokban a ⋮ ikonra, és válassza a „Korlátozott beállítások engedélyezése” lehetőséget</string>
     <string name="please_read_and_agree_first">Először olvassa el és fogadja el</string>
     <string name="try_it">Próbálja ki</string>
     <string name="tap_here_and_dictate_something">Koppintson ide, és diktáljon valamit</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Adja meg a szerver címét</string>
     <string name="next">Tovább</string>
     <string name="on_this_phone_your_recording">Ezen a telefonon: a felvétele itt marad. A felhőben: a Budgie elküldi a felvételét az Ön által választott szolgáltatónak. Az AI-szövegtisztítás és a fordítás a szöveget, nem a felvételt küldi el az Ön által választott szolgáltatónak.</string>
-    <string name="only_needed_if_you_installed">Csak akkor szükséges, ha Ön telepítette az APK-t. Ha a ⋮ menüben nincs ilyen, folytassa a 2. lépéssel: egyes Android-verziók csak azután jelenítik meg, hogy az Android egyszer elutasította („Az alkalmazás hozzáférése megtagadva”).</string>
     <string name="use_cloud_transcription">Felhőalapú átírás használata</string>
     <string name="off_your_speech_stays_on">Ki: a beszéde ezen a telefonon marad. Be: a felvétele az Ön által választott szolgáltatáshoz kerül.</string>
     <string name="transcription_model">Átírási modell</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Narancssárga gomb: hiba történt. Koppintson rá az újrapróbáláshoz, vagy koppintson a mellette lévő ✕ jelre az elvetéshez.</string>
     <string name="recommended_for">Ajánlott ehhez: %1$s</string>
     <string name="battery_settings_for_this_phone">A telefon akkumulátorbeállításai</string>
-    <string name="step_2_turn_on_budgie">2. A Budgie bekapcsolása</string>
     <string name="turn_on_budgie">A Budgie bekapcsolása</string>
     <string name="on_but_not_running_turn_it">Be van kapcsolva, de nem fut. Kapcsolja ki, majd újra be a kisegítő lehetőségek beállításaiban.</string>
     <string name="opens_the_accessibility_settings_find">Megnyitja a kisegítő lehetőségek beállításait: keresse meg a „Budgie” elemet a telepített alkalmazások között, és kapcsolja be</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Modell letöltése</string>
     <string name="missing_set_it_in_budgie">Hiányzik: %1$s. Állítsa be a Budgie-ban.</string>
     <string name="budgie_uses_androids_accessibility_service">A Budgie három dologra használja az Android kisegítő szolgáltatását:</string>
+    <string name="did_android_refuse">Az Android elutasította?</string>
+    <string name="open_app_info_then_turn_on_again">Nyissa meg az Alkalmazásinformáció képernyőt, koppintson a jobb felső sarokban a ⋮ ikonra, és válassza a „Korlátozott beállítások engedélyezése” lehetőséget. Ezután kapcsolja be újra a Budgie-t</string>
+    <string name="android_may_refuse_the_first_time">Ha Ön telepítette az APK-t, az Android első alkalommal elutasíthatja („Korlátozott beállítás” vagy „Az alkalmazás hozzáférése megtagadva”). A ⋮ menüben csak ezután jelenik meg az „Korlátozott beállítások engedélyezése” lehetőség.</string>
     <plurals name="installing_models">
         <item quantity="one">%d modell telepítése</item>
         <item quantity="other">%d modell telepítése</item>

@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Тугмаи шиновар ва тугмаи микрофон.</string>
     <string name="tap_below_to_open_androids">Барои кушодани танзимоти клавиатураи Android дар поён пахш кунед, дар рӯйхат Budgie-ро фаъол кунед ва баъд баргардед.</string>
     <string name="turn_on_keyboard_voice_typing">Фаъол кардани навиштан бо овоз аз клавиатура</string>
-    <string name="step_1_allow_restricted_settings">1. Ба танзимоти маҳдудшуда иҷозат диҳед</string>
-    <string name="open_app_info_tap_in">Маълумот дар бораи барномаро кушоед, дар боло аз рост ⋮-ро пахш кунед ва «Иҷозат ба танзимоти маҳдудшуда»-ро интихоб кунед</string>
     <string name="please_read_and_agree_first">Лутфан аввал хонед ва розӣ шавед</string>
     <string name="try_it">Санҷида бинед</string>
     <string name="tap_here_and_dictate_something">Ин ҷоро пахш кунед ва чизеро диктовка кунед</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Нишонии серверро ворид кунед</string>
     <string name="next">Навбатӣ</string>
     <string name="on_this_phone_your_recording">Дар ин телефон: сабти шумо дар ҳамин ҷо мемонад. Дар абр: Budgie сабти шуморо ба провайдере, ки интихоб мекунед, мефиристад. Беҳтарсозӣ бо зеҳни сунъӣ ва тарҷума ба провайдере, ки интихоб мекунед, матнро мефиристанд, на сабтро.</string>
-    <string name="only_needed_if_you_installed">Танҳо вақте лозим аст, ки APK-ро худатон насб карда бошед. Агар менюи ⋮ инро надошта бошад, ба қадами 2 гузаред: баъзе версияҳои Android онро танҳо баъди як бор рад кардани Android нишон медиҳанд («Ба барнома дастрасӣ дода нашуд»).</string>
     <string name="use_cloud_transcription">Истифодаи ба матн гардонидан дар абр</string>
     <string name="off_your_speech_stays_on">Хомӯш: нутқи шумо дар ин телефон мемонад. Фаъол: сабти шумо ба хидмате, ки интихоб мекунед, фиристода мешавад.</string>
     <string name="transcription_model">Модели ба матн гардонидан</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Тугмаи норанҷӣ: хатогӣ рӯй дод. Барои такрор онро, барои партофтан ✕-и паҳлӯяшро пахш кунед.</string>
     <string name="recommended_for">Танзимоти тавсияшуда: %1$s</string>
     <string name="battery_settings_for_this_phone">Танзимоти батарея барои ин телефон</string>
-    <string name="step_2_turn_on_budgie">2. Budgie-ро фаъол кунед</string>
     <string name="turn_on_budgie">Фаъол кардани Budgie</string>
     <string name="on_but_not_running_turn_it">Фаъол аст, вале кор намекунад. Дар танзимоти имкониятҳои махсус онро хомӯш ва боз фаъол кунед.</string>
     <string name="opens_the_accessibility_settings_find">Танзимоти имкониятҳои махсусро мекушояд: дар байни барномаҳои насбшуда «Budgie»-ро ёбед ва фаъол кунед</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Боргирии модел</string>
     <string name="missing_set_it_in_budgie">Намерасад: %1$s. Онро дар Budgie танзим кунед.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie хидмати имкониятҳои махсуси Android-ро барои се кор истифода мебарад:</string>
+    <string name="did_android_refuse">Android рад кард?</string>
+    <string name="open_app_info_then_turn_on_again">Маълумот дар бораи барномаро кушоед, дар боло аз рост ⋮-ро пахш кунед ва «Иҷозат ба танзимоти маҳдудшуда»-ро интихоб кунед. Баъд Budgie-ро аз нав фаъол кунед</string>
+    <string name="android_may_refuse_the_first_time">Агар APK-ро худатон насб карда бошед, Android метавонад бори аввал рад кунад («Танзимоти маҳдудшуда» ё «Ба барнома дастрасӣ дода нашуд»). Танҳо пас аз ин дар менюи ⋮ «Иҷозат ба танзимоти маҳдудшуда» пайдо мешавад.</string>
     <plurals name="installing_models">
         <item quantity="one">%d модел насб мешавад</item>
         <item quantity="other">%d модел насб мешавад</item>

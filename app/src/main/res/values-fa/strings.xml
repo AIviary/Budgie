@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">دکمه شناور و کلید میکروفون.</string>
     <string name="tap_below_to_open_androids">برای باز کردن تنظیمات صفحه‌کلید Android در زیر ضربه بزنید، Budgie را در فهرست روشن کنید و سپس برگردید.</string>
     <string name="turn_on_keyboard_voice_typing">روشن کردن تایپ صوتی صفحه‌کلید</string>
-    <string name="step_1_allow_restricted_settings">۱. اجازه دادن به تنظیمات محدودشده</string>
-    <string name="open_app_info_tap_in">«اطلاعات برنامه» را باز کنید، روی ⋮ در گوشه بالا ضربه بزنید و «اجازه دادن به تنظیمات محدودشده» را انتخاب کنید</string>
     <string name="please_read_and_agree_first">لطفاً ابتدا بخوانید و موافقت کنید</string>
     <string name="try_it">امتحان کنید</string>
     <string name="tap_here_and_dictate_something">اینجا ضربه بزنید و چیزی دیکته کنید</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">نشانی سرور را وارد کنید</string>
     <string name="next">بعدی</string>
     <string name="on_this_phone_your_recording">در این تلفن: صدای ضبط‌شده همین‌جا می‌ماند. در ابر: Budgie صدای ضبط‌شده را به ارائه‌دهنده‌ای که انتخاب می‌کنید می‌فرستد. پیرایش با هوش مصنوعی و ترجمه، متن را و نه صدای ضبط‌شده را به ارائه‌دهنده‌ای که انتخاب می‌کنید می‌فرستند.</string>
-    <string name="only_needed_if_you_installed">فقط اگر خودتان APK را نصب کرده باشید لازم است. اگر منوی ⋮ این گزینه را ندارد، به مرحله ۲ بروید: بعضی نسخه‌های Android آن را فقط پس‌از اینکه Android یک بار مخالفت کرد نشان می‌دهند («دسترسی برنامه رد شد»).</string>
     <string name="use_cloud_transcription">استفاده از رونویسی ابری</string>
     <string name="off_your_speech_stays_on">خاموش: گفتارتان در این تلفن می‌ماند. روشن: صدای ضبط‌شده به سرویسی که انتخاب می‌کنید می‌رود.</string>
     <string name="transcription_model">مدل رونویسی</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">دکمه نارنجی: مشکلی پیش آمد. برای تلاش مجدد روی آن ضربه بزنید، یا برای دور انداختن روی ✕ کنار آن ضربه بزنید.</string>
     <string name="recommended_for">توصیه‌شده برای %1$s</string>
     <string name="battery_settings_for_this_phone">تنظیمات باتری این تلفن</string>
-    <string name="step_2_turn_on_budgie">۲. روشن کردن Budgie</string>
     <string name="turn_on_budgie">روشن کردن Budgie</string>
     <string name="on_but_not_running_turn_it">روشن است اما اجرا نمی‌شود. آن را در تنظیمات دسترس‌پذیری خاموش و دوباره روشن کنید.</string>
     <string name="opens_the_accessibility_settings_find">تنظیمات دسترس‌پذیری را باز می‌کند: «Budgie» را در برنامه‌های نصب‌شده پیدا و روشن کنید</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">درحال بارگیری مدل</string>
     <string name="missing_set_it_in_budgie">کم است: %1$s. آن را در Budgie تنظیم کنید.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie از سرویس دسترس‌پذیری Android برای سه کار استفاده می‌کند:</string>
+    <string name="did_android_refuse">آیا Android مخالفت کرد؟</string>
+    <string name="open_app_info_then_turn_on_again">«اطلاعات برنامه» را باز کنید، روی ⋮ در گوشه بالا ضربه بزنید و «اجازه دادن به تنظیمات محدودشده» را انتخاب کنید. سپس Budgie را دوباره روشن کنید</string>
+    <string name="android_may_refuse_the_first_time">اگر خودتان APK را نصب کرده باشید، ممکن است Android بار اول مخالفت کند («تنظیم محدودشده» یا «دسترسی برنامه رد شد»). فقط پس‌از آن، منوی ⋮ گزینه «اجازه دادن به تنظیمات محدودشده» را نشان می‌دهد.</string>
     <plurals name="installing_models">
         <item quantity="one">درحال نصب %d مدل</item>
         <item quantity="other">درحال نصب %d مدل</item>

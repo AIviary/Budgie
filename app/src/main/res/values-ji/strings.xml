@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">דאָס שוועבנדיקע קנעפּל און די מיקראָפֿאָן־קלאַוויש.</string>
     <string name="tap_below_to_open_androids">דריקט אונטן צו עפֿענען די קלאַוויאַטור־אײַנשטעלונגען פֿון Android, צינדט אָן Budgie אין דער רשימה, און קומט דערנאָך צוריק.</string>
     <string name="turn_on_keyboard_voice_typing">אָנצינדן שרײַבן מיטן קול דורך דער קלאַוויאַטור</string>
-    <string name="step_1_allow_restricted_settings">1. דערלויבט באַגרענעצטע אײַנשטעלונגען</string>
-    <string name="open_app_info_tap_in">עפֿנט „אַפּ־אינפֿאָרמאַציע“, דריקט אויף ⋮ אויבן אין ווינקל, און קלײַבט אויס „דערלויבן באַגרענעצטע אײַנשטעלונגען“</string>
     <string name="please_read_and_agree_first">זײַט אַזוי גוט, לייענט קודם און זײַט מסכּים</string>
     <string name="try_it">פּרוּווט עס</string>
     <string name="tap_here_and_dictate_something">דריקט דאָ און דיקטירט עפּעס</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">שרײַבט אַרײַן דעם סערווער־אַדרעס</string>
     <string name="next">ווײַטער</string>
     <string name="on_this_phone_your_recording">אויף דעם טעלעפֿאָן: אײַער רעקאָרדירונג בלײַבט דאָ. אינעם וואָלקן: Budgie שיקט אײַער רעקאָרדירונג צו דעם צושטעלער וואָס איר קלײַבט אויס. די AI־רייניקונג און די איבערזעצונג שיקן דעם טעקסט, נישט די רעקאָרדירונג, צו דעם צושטעלער וואָס איר קלײַבט אויס.</string>
-    <string name="only_needed_if_you_installed">מע דאַרף עס נאָר אויב איר האָט אַליין אינסטאַלירט די APK. אויב דער מעניו ⋮ לייגט עס נישט פֿאָר, גייט ווײַטער מיט טריט 2: עטלעכע ווערסיעס פֿון Android ווײַזן עס ערשט נאָך דעם ווי Android האָט איין מאָל אָפּגעזאָגט („דער אַפּ האָט מען אָפּגעזאָגט צוטריט“).</string>
     <string name="use_cloud_transcription">ניצן וואָלקן־טראַנסקריפּציע</string>
     <string name="off_your_speech_stays_on">אויסגעלאָשן: אײַער רייד בלײַבט אויף דעם טעלעפֿאָן. אָנגעצונדן: אײַער רעקאָרדירונג גייט צו דעם סערוויס וואָס איר קלײַבט אויס.</string>
     <string name="transcription_model">טראַנסקריפּציע־מאָדעל</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">אַן אָראַנזש קנעפּל: עפּעס איז געגאַנגען קאַליע. דריקט דערויף צו פּרוּוון ווידער, אָדער דריקט אויפֿן ✕ לעבן אים אַוועקצוואַרפֿן.</string>
     <string name="recommended_for">רעקאָמענדירט פֿאַר %1$s</string>
     <string name="battery_settings_for_this_phone">באַטעריע־אײַנשטעלונגען פֿאַר דעם טעלעפֿאָן</string>
-    <string name="step_2_turn_on_budgie">2. צינדט אָן Budgie</string>
     <string name="turn_on_budgie">אָנצינדן Budgie</string>
     <string name="on_but_not_running_turn_it">אָנגעצונדן, אָבער אַרבעט נישט. לעשט עס אויס און צינדט עס ווידער אָן אין די צוטריטלעכקייט־אײַנשטעלונגען.</string>
     <string name="opens_the_accessibility_settings_find">עפֿנט די צוטריטלעכקייט־אײַנשטעלונגען: געפֿינט „Budgie“ צווישן די אינסטאַלירטע אַפּן און צינדט עס אָן</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">מע לאָדט אַראָפּ אַ מאָדעל</string>
     <string name="missing_set_it_in_budgie">עס פֿעלט: %1$s. שטעלט עס אײַן אין Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ניצט דעם צוטריטלעכקייט־סערוויס פֿון Android אויף דרײַ זאַכן:</string>
+    <string name="did_android_refuse">האָט Android אָפּגעזאָגט?</string>
+    <string name="open_app_info_then_turn_on_again">עפֿנט „אַפּ־אינפֿאָרמאַציע“, דריקט אויף ⋮ אויבן אין ווינקל, און קלײַבט אויס „דערלויבן באַגרענעצטע אײַנשטעלונגען“. דערנאָך צינדט ווידער אָן Budgie</string>
+    <string name="android_may_refuse_the_first_time">אויב איר האָט אַליין אינסטאַלירט די APK, קען Android דאָס ערשטע מאָל אָפּזאָגן („באַגרענעצטע אײַנשטעלונג“ אָדער „דער אַפּ האָט מען אָפּגעזאָגט צוטריט“). ערשט דערנאָך ווײַזט דער מעניו ⋮ „דערלויבן באַגרענעצטע אײַנשטעלונגען“.</string>
     <plurals name="installing_models">
         <item quantity="one">מע אינסטאַלירט %d מאָדעל</item>
         <item quantity="other">מע אינסטאַלירט %d מאָדעלן</item>

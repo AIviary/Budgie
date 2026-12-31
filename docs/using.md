@@ -4,7 +4,7 @@ This file holds dictate extras, the insert path, downloads, audio options, vocab
 
 ## Install extras
 
-Some Android versions show **Allow restricted settings** only after enabling the service fails once. The message is "App was denied access".
+Android shows **Allow restricted settings** in App info only after turning on the service was refused once. The message is "Restricted setting" or "App was denied access". Not every phone or way of installing has this restriction.
 
 Release APKs use Budgie's release key.
 

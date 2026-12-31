@@ -580,12 +580,6 @@ class SetupFlowTest {
     }
 
     @Test
-    fun `the turn-on row is numbered only after the restricted-settings row`() {
-        assertShown("2. Turn on Budgie", turnOnTitle(restrictedShown = true))
-        assertShown("Turn on Budgie", turnOnTitle(restrictedShown = false))
-    }
-
-    @Test
     fun `the assistant's service subtitle follows the service`() {
         assertShown("On", assistantServiceSubtitle(ServiceShown.ON))
         assertShown("Starting…", assistantServiceSubtitle(ServiceShown.STARTING))

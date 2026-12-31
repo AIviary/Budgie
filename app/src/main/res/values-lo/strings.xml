@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">ປຸ່ມລອຍ ແລະ ປຸ່ມໄມໂຄຣໂຟນ.</string>
     <string name="tap_below_to_open_androids">ແຕະລຸ່ມນີ້ເພື່ອເປີດການຕັ້ງຄ່າແປ້ນພິມຂອງ Android, ເປີດ Budgie ໃນລາຍຊື່, ແລ້ວກັບມາທີ່ນີ້.</string>
     <string name="turn_on_keyboard_voice_typing">ເປີດການພິມດ້ວຍສຽງຈາກແປ້ນພິມ</string>
-    <string name="step_1_allow_restricted_settings">1. ອະນຸຍາດການຕັ້ງຄ່າທີ່ຈຳກັດໄວ້</string>
-    <string name="open_app_info_tap_in">ເປີດຂໍ້ມູນແອັບ, ແຕະ ⋮ ຢູ່ມຸມຂວາເທິງ, ເລືອກ “ອະນຸຍາດການຕັ້ງຄ່າທີ່ຈຳກັດໄວ້”</string>
     <string name="please_read_and_agree_first">ກະລຸນາອ່ານ ແລະ ຍອມຮັບກ່ອນ</string>
     <string name="try_it">ລອງໃຊ້</string>
     <string name="tap_here_and_dictate_something">ແຕະບ່ອນນີ້ແລ້ວເວົ້າຫຍັງກໍໄດ້</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">ປ້ອນທີ່ຢູ່ເຊີບເວີ</string>
     <string name="next">ຕໍ່ໄປ</string>
     <string name="on_this_phone_your_recording">ໃນໂທລະສັບເຄື່ອງນີ້: ສຽງທີ່ບັນທຶກຂອງທ່ານຢູ່ໃນເຄື່ອງນີ້. ເທິງຄລາວ: Budgie ສົ່ງສຽງທີ່ບັນທຶກຂອງທ່ານໄປຫາຜູ້ໃຫ້ບໍລິການທີ່ທ່ານເລືອກ. ການປັບປຸງຂໍ້ຄວາມດ້ວຍ AI ແລະ ການແປຈະສົ່ງຂໍ້ຄວາມ, ບໍ່ແມ່ນສຽງທີ່ບັນທຶກ, ໄປຫາຜູ້ໃຫ້ບໍລິການທີ່ທ່ານເລືອກ.</string>
-    <string name="only_needed_if_you_installed">ຈຳເປັນສະເພາະເມື່ອທ່ານຕິດຕັ້ງ APK ເອງ. ຖ້າເມນູ ⋮ ບໍ່ມີຕົວເລືອກນີ້, ໃຫ້ເຮັດຂັ້ນຕອນ 2 ຕໍ່: Android ບາງເວີຊັນຈະສະແດງມັນພາຍຫຼັງ Android ໄດ້ປະຕິເສດຄັ້ງໜຶ່ງແລ້ວເທົ່ານັ້ນ (“ແອັບຖືກປະຕິເສດການເຂົ້າເຖິງ”).</string>
     <string name="use_cloud_transcription">ໃຊ້ການຖອດສຽງເທິງຄລາວ</string>
     <string name="off_your_speech_stays_on">ປິດ: ສຽງເວົ້າຂອງທ່ານຢູ່ໃນໂທລະສັບເຄື່ອງນີ້. ເປີດ: ສຽງທີ່ບັນທຶກຂອງທ່ານຈະຖືກສົ່ງໄປຫາບໍລິການທີ່ທ່ານເລືອກ.</string>
     <string name="transcription_model">ໂມເດລຖອດສຽງ</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">ປຸ່ມສີສົ້ມ: ມີບາງຢ່າງຜິດພາດ. ແຕະມັນເພື່ອລອງໃໝ່ ຫຼື ແຕະ ✕ ຂ້າງມັນເພື່ອຖິ້ມ.</string>
     <string name="recommended_for">ແນະນຳສຳລັບ %1$s</string>
     <string name="battery_settings_for_this_phone">ການຕັ້ງຄ່າແບັດເຕີຣີສຳລັບໂທລະສັບເຄື່ອງນີ້</string>
-    <string name="step_2_turn_on_budgie">2. ເປີດ Budgie</string>
     <string name="turn_on_budgie">ເປີດ Budgie</string>
     <string name="on_but_not_running_turn_it">ເປີດຢູ່ແຕ່ບໍ່ເຮັດວຽກ. ປິດແລ້ວເປີດຄືນໃໝ່ໃນການຕັ້ງຄ່າການຊ່ວຍເຂົ້າເຖິງ.</string>
     <string name="opens_the_accessibility_settings_find">ເປີດການຕັ້ງຄ່າການຊ່ວຍເຂົ້າເຖິງ: ຊອກຫາ “Budgie” ໃນແອັບທີ່ຕິດຕັ້ງແລ້ວເປີດມັນ</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">ກຳລັງດາວໂຫຼດໂມເດລ</string>
     <string name="missing_set_it_in_budgie">ຍັງຂາດ: %1$s. ຕັ້ງໃນ Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ໃຊ້ບໍລິການການຊ່ວຍເຂົ້າເຖິງຂອງ Android ເພື່ອສາມຢ່າງ:</string>
+    <string name="did_android_refuse">Android ປະຕິເສດບໍ?</string>
+    <string name="open_app_info_then_turn_on_again">ເປີດຂໍ້ມູນແອັບ, ແຕະ ⋮ ຢູ່ມຸມຂວາເທິງ, ເລືອກ “ອະນຸຍາດການຕັ້ງຄ່າທີ່ຈຳກັດໄວ້”. ຈາກນັ້ນເປີດ Budgie ອີກຄັ້ງ</string>
+    <string name="android_may_refuse_the_first_time">Android ອາດຈະປະຕິເສດໃນຄັ້ງທຳອິດ (“ການຕັ້ງຄ່າທີ່ຈຳກັດໄວ້” ຫຼື “ແອັບຖືກປະຕິເສດການເຂົ້າເຖິງ”) ຖ້າທ່ານຕິດຕັ້ງ APK ເອງ. ຫຼັງຈາກນັ້ນເທົ່ານັ້ນ ເມນູ ⋮ ຈຶ່ງຈະມີ “ອະນຸຍາດການຕັ້ງຄ່າທີ່ຈຳກັດໄວ້”.</string>
     <plurals name="installing_models">
         <item quantity="other">ກຳລັງຕິດຕັ້ງ %d ໂມເດລ</item>
     </plurals>

@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Плавающая кнопка и клавиша микрофона.</string>
     <string name="tap_below_to_open_androids">Нажмите ниже, чтобы открыть настройки клавиатуры Android, включите Budgie в списке и вернитесь.</string>
     <string name="turn_on_keyboard_voice_typing">Включить голосовой ввод с клавиатуры</string>
-    <string name="step_1_allow_restricted_settings">1. Разрешите настройки с ограниченным доступом</string>
-    <string name="open_app_info_tap_in">Откройте «О приложении», нажмите ⋮ вверху справа и выберите «Разрешить настройки с ограниченным доступом»</string>
     <string name="please_read_and_agree_first">Сначала прочитайте и примите</string>
     <string name="try_it">Попробуйте</string>
     <string name="tap_here_and_dictate_something">Нажмите здесь и что-нибудь продиктуйте</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Введите адрес сервера</string>
     <string name="next">Далее</string>
     <string name="on_this_phone_your_recording">На этом телефоне: запись остаётся здесь. В облаке: Budgie отправляет запись выбранному вами провайдеру. При ИИ-правке и переводе выбранному провайдеру отправляется текст, а не запись.</string>
-    <string name="only_needed_if_you_installed">Нужно, только если вы установили APK сами. Если в меню ⋮ этого пункта нет, переходите к шагу 2: некоторые версии Android показывают его только после того, как Android один раз отказал («Приложению отказано в доступе»).</string>
     <string name="use_cloud_transcription">Использовать облачную расшифровку</string>
     <string name="off_your_speech_stays_on">Выкл.: ваша речь остаётся на этом телефоне. Вкл.: запись отправляется в выбранный вами сервис.</string>
     <string name="transcription_model">Модель расшифровки</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Оранжевая кнопка: что-то пошло не так. Нажмите на неё, чтобы повторить, или на ✕ рядом, чтобы удалить.</string>
     <string name="recommended_for">Рекомендуется для %1$s</string>
     <string name="battery_settings_for_this_phone">Настройки батареи на этом телефоне</string>
-    <string name="step_2_turn_on_budgie">2. Включите Budgie</string>
     <string name="turn_on_budgie">Включить Budgie</string>
     <string name="on_but_not_running_turn_it">Включено, но не работает. Выключите и снова включите в настройках специальных возможностей.</string>
     <string name="opens_the_accessibility_settings_find">Открывает настройки специальных возможностей: найдите «Budgie» среди установленных приложений и включите</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Скачивание модели</string>
     <string name="missing_set_it_in_budgie">Не хватает: %1$s. Настройте это в Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie использует службу специальных возможностей Android для трёх вещей:</string>
+    <string name="did_android_refuse">Android отказал?</string>
+    <string name="open_app_info_then_turn_on_again">Откройте «О приложении», нажмите ⋮ вверху справа и выберите «Разрешить настройки с ограниченным доступом». Затем снова включите Budgie</string>
+    <string name="android_may_refuse_the_first_time">Если вы установили APK сами, Android может отказать в первый раз («Настройка с ограниченным доступом» или «Приложению отказано в доступе»). Только после этого в меню ⋮ появляется пункт «Разрешить настройки с ограниченным доступом».</string>
     <plurals name="installing_models">
         <item quantity="one">Установка %d модели</item>
         <item quantity="few">Установка %d моделей</item>

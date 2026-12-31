@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Il-buttuna fluttwanti u t-tasta tal-mikrofonu.</string>
     <string name="tap_below_to_open_androids">Agħfas hawn taħt biex tiftaħ is-settings tat-tastiera ta\' Android, ixgħel Budgie fil-lista, imbagħad erġa\' ejja lura.</string>
     <string name="turn_on_keyboard_voice_typing">Ixgħel l-ittajpjar bil-vuċi tat-tastiera</string>
-    <string name="step_1_allow_restricted_settings">1. Ippermetti settings ristretti</string>
-    <string name="open_app_info_tap_in">Iftaħ l-informazzjoni dwar l-app, agħfas ⋮ fuq fil-lemin, agħżel “Ippermetti settings ristretti”</string>
     <string name="please_read_and_agree_first">L-ewwel aqra u aqbel</string>
     <string name="try_it">Ipprovaha</string>
     <string name="tap_here_and_dictate_something">Agħfas hawn u ddetta xi ħaġa</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Daħħal l-indirizz tas-server</string>
     <string name="next">Li jmiss</string>
     <string name="on_this_phone_your_recording">Fuq dan it-telefon: ir-reġistrazzjoni tiegħek tibqa\' hawn. Fil-cloud: Budgie jibgħat ir-reġistrazzjoni tiegħek lill-fornitur li tagħżel. It-tindif bl-AI u t-traduzzjoni jibagħtu t-test, mhux ir-reġistrazzjoni, lill-fornitur li tagħżel.</string>
-    <string name="only_needed_if_you_installed">Meħtieġ biss jekk installajt l-APK int stess. Jekk il-menu ⋮ ma joffrihx, kompli bil-pass 2: xi verżjonijiet ta\' Android juruh biss wara li Android ikun irrifjuta darba (“L-app ġiet miċħuda aċċess”).</string>
     <string name="use_cloud_transcription">Uża t-traskrizzjoni fil-cloud</string>
     <string name="off_your_speech_stays_on">Mitfi: it-taħdit tiegħek jibqa\' fuq dan it-telefon. Mixgħul: ir-reġistrazzjoni tiegħek tmur għand is-servizz li tagħżel.</string>
     <string name="transcription_model">Mudell tat-traskrizzjoni</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Buttuna oranġjo: xi ħaġa marret ħażin. Agħfasha biex terġa\' tipprova, jew agħfas iċ-✕ ħdejha biex tarmi.</string>
     <string name="recommended_for">Irrakkomandat għal %1$s</string>
     <string name="battery_settings_for_this_phone">Settings tal-batterija għal dan it-telefon</string>
-    <string name="step_2_turn_on_budgie">2. Ixgħel Budgie</string>
     <string name="turn_on_budgie">Ixgħel Budgie</string>
     <string name="on_but_not_running_turn_it">Mixgħul, iżda mhux qed jaħdem. Itfih u erġa\' ixegħlu fis-settings tal-aċċessibbiltà.</string>
     <string name="opens_the_accessibility_settings_find">Jiftaħ is-settings tal-aċċessibbiltà: sib “Budgie” taħt l-apps installati u ixegħlu</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Qed jitniżżel mudell</string>
     <string name="missing_set_it_in_budgie">Nieqes: %1$s. Issettjah f\'Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie juża s-servizz tal-aċċessibbiltà ta\' Android għal tliet affarijiet:</string>
+    <string name="did_android_refuse">Irrifjuta Android?</string>
+    <string name="open_app_info_then_turn_on_again">Iftaħ l-informazzjoni dwar l-app, agħfas ⋮ fuq fil-lemin, agħżel “Ippermetti settings ristretti”. Imbagħad erġa\' ixgħel Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android jista\' jirrifjuta l-ewwel darba (“Setting ristrett” jew “L-app ġiet miċħuda aċċess”) jekk installajt l-APK int stess. Biss wara dan il-menu ⋮ joffri “Ippermetti settings ristretti”.</string>
     <plurals name="installing_models">
         <item quantity="one">Qed jiġi installat %d mudell</item>
         <item quantity="two">Qed jiġu installati %d mudelli</item>

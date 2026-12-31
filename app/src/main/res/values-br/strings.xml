@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Ar bouton war-neuñv hag ar stokell mikro.</string>
     <string name="tap_below_to_open_androids">Stokit amañ dindan evit digeriñ arventennoù klavier Android, gweredekait Budgie er roll, ha distroit goude.</string>
     <string name="turn_on_keyboard_voice_typing">Gweredekaat ar skrivañ dre vouezh gant ar c\'hlavier</string>
-    <string name="step_1_allow_restricted_settings">1. Aotren an arventennoù strishaet</string>
-    <string name="open_app_info_tap_in">Digorit Titouroù an arload, stokit ouzh ⋮ e-krec\'h a-zehou, dibabit « Aotren an arventennoù strishaet »</string>
     <string name="please_read_and_agree_first">Lennit hag asantit da gentañ, mar plij</string>
     <string name="try_it">Esaeañ</string>
     <string name="tap_here_and_dictate_something">Stokit amañ ha diktit un dra bennak</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Skrivit chomlec\'h an dafariad</string>
     <string name="next">War-lerc\'h</string>
     <string name="on_this_phone_your_recording">War ar pellgomz-mañ : chom a ra hoc\'h enrolladenn amañ. Er goumoulenn : kas a ra Budgie hoc\'h enrolladenn d\'ar pourchaser a zibabit. An naetaat dre IA hag an treiñ a gas an destenn, ket an enrolladenn, d\'ar pourchaser a zibabit.</string>
-    <string name="only_needed_if_you_installed">Ezhomm zo eus se nemet m\'hoc\'h eus staliet an APK hoc\'h-unan. Ma ne ginnig ket al lañser ⋮ anezhañ, kendalc\'hit gant ar bazenn 2 : stummoù Android zo ne ziskouezont anezhañ nemet goude m\'en deus nac\'het Android ur wech (« Nac\'het eo bet ar moned d\'an arload »).</string>
     <string name="use_cloud_transcription">Implijout an treuzskrivañ er goumoulenn</string>
     <string name="off_your_speech_stays_on">Diweredekaet : chom a ra ho mouezh war ar pellgomz-mañ. Gweredekaet : kaset e vez hoc\'h enrolladenn d\'ar servij a zibabit.</string>
     <string name="transcription_model">Patrom treuzskrivañ</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Bouton orañjez : ur gudenn zo bet. Stokit outañ evit klask en-dro, pe stokit ouzh ar ✕ e-kichen evit teurel kuit.</string>
     <string name="recommended_for">Erbedet evit %1$s</string>
     <string name="battery_settings_for_this_phone">Arventennoù batiri ar pellgomz-mañ</string>
-    <string name="step_2_turn_on_budgie">2. Gweredekaat Budgie</string>
     <string name="turn_on_budgie">Gweredekaat Budgie</string>
     <string name="on_but_not_running_turn_it">Gweredekaet, met n\'emañ ket o vont en-dro. Diweredekait anezhañ ha gweredekait anezhañ en-dro en arventennoù haezadusted.</string>
     <string name="opens_the_accessibility_settings_find">Digeriñ a ra an arventennoù haezadusted : kavit « Budgie » e-touez an arloadoù staliet ha gweredekait anezhañ</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">O pellgargañ ur patrom</string>
     <string name="missing_set_it_in_budgie">Mankout a ra : %1$s. Kefluniit an dra-se e Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie a implij servij haezadusted Android evit tri zra :</string>
+    <string name="did_android_refuse">Ha nac\'het en deus Android?</string>
+    <string name="open_app_info_then_turn_on_again">Digorit Titouroù an arload, stokit ouzh ⋮ e-krec\'h a-zehou, dibabit « Aotren an arventennoù strishaet ». Goude-se, gweredekait Budgie en-dro</string>
+    <string name="android_may_refuse_the_first_time">Gallout a ra Android nac\'hañ ar wech kentañ (« Arventenn strishaet » pe « Nac\'het eo bet ar moned d\'an arload ») m\'hoc\'h eus staliet an APK hoc\'h-unan. Goude-se hepken e kinnig al lañser ⋮ « Aotren an arventennoù strishaet ».</string>
     <plurals name="installing_models">
         <item quantity="one">O staliañ %d patrom</item>
         <item quantity="two">O staliañ %d batrom</item>

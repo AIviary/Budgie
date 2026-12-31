@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Плаващият бутон и клавишът за микрофон.</string>
     <string name="tap_below_to_open_androids">Докоснете по-долу, за да отворите настройките за клавиатура на Android, включете Budgie в списъка и се върнете.</string>
     <string name="turn_on_keyboard_voice_typing">Включване на гласовото въвеждане от клавиатурата</string>
-    <string name="step_1_allow_restricted_settings">1. Разрешаване на ограничените настройки</string>
-    <string name="open_app_info_tap_in">Отворете информацията за приложението, докоснете ⋮ горе вдясно и изберете „Разрешаване на ограничените настройки“</string>
     <string name="please_read_and_agree_first">Първо прочетете и приемете</string>
     <string name="try_it">Изпробвайте</string>
     <string name="tap_here_and_dictate_something">Докоснете тук и продиктувайте нещо</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Въведете адреса на сървъра</string>
     <string name="next">Напред</string>
     <string name="on_this_phone_your_recording">На този телефон: записът остава тук. В облака: Budgie изпраща записа до избрания от вас доставчик. Редакцията с ИИ и преводът изпращат текста, не записа, до избрания от вас доставчик.</string>
-    <string name="only_needed_if_you_installed">Нужно е само ако сами сте инсталирали APK файла. Ако менюто ⋮ не го предлага, продължете със стъпка 2: някои версии на Android го показват само след като Android е отказал веднъж („Достъпът на приложението бе отказан“).</string>
     <string name="use_cloud_transcription">Използване на облачно транскрибиране</string>
     <string name="off_your_speech_stays_on">Изкл.: речта ви остава на този телефон. Вкл.: записът отива към избраната от вас услуга.</string>
     <string name="transcription_model">Модел за транскрибиране</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Оранжев бутон: нещо се обърка. Докоснете го за нов опит или докоснете ✕ до него, за да отхвърлите.</string>
     <string name="recommended_for">Препоръчително за %1$s</string>
     <string name="battery_settings_for_this_phone">Настройки за батерията на този телефон</string>
-    <string name="step_2_turn_on_budgie">2. Включете Budgie</string>
     <string name="turn_on_budgie">Включване на Budgie</string>
     <string name="on_but_not_running_turn_it">Включено, но не работи. Изключете и включете отново от настройките за достъпност.</string>
     <string name="opens_the_accessibility_settings_find">Отваря настройките за достъпност: намерете „Budgie“ в инсталираните приложения и го включете</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Изтегляне на модел</string>
     <string name="missing_set_it_in_budgie">Липсва: %1$s. Задайте го в Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie използва услугата за достъпност на Android за три неща:</string>
+    <string name="did_android_refuse">Android отказа ли?</string>
+    <string name="open_app_info_then_turn_on_again">Отворете информацията за приложението, докоснете ⋮ горе вдясно и изберете „Разрешаване на ограничените настройки“. След това включете Budgie отново</string>
+    <string name="android_may_refuse_the_first_time">Android може да откаже първия път („Ограничена настройка“ или „Достъпът на приложението бе отказан“), ако сами сте инсталирали APK файла. Едва след това менюто ⋮ предлага „Разрешаване на ограничените настройки“.</string>
     <plurals name="installing_models">
         <item quantity="one">Инсталиране на %d модел</item>
         <item quantity="other">Инсталиране на %d модела</item>

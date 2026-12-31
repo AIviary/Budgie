@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Ke pihi lana a me ke pihi ipuleo.</string>
     <string name="tap_below_to_open_androids">E kaomi ma lalo nei e wehe i nā hoʻonohonoho papa pihi a Android, e hoʻā iā Budgie ma ka papa inoa, a laila e hoʻi mai.</string>
     <string name="turn_on_keyboard_voice_typing">E hoʻā i ke kikokiko leo papa pihi</string>
-    <string name="step_1_allow_restricted_settings">1. E ʻae i nā hoʻonohonoho i kaupalena ʻia</string>
-    <string name="open_app_info_tap_in">E wehe i ka ʻIke polokalamu, e kaomi i ka ⋮ ma luna ʻākau, e koho iā “E ʻae i nā hoʻonohonoho i kaupalena ʻia”</string>
     <string name="please_read_and_agree_first">E ʻoluʻolu e heluhelu a e ʻae mua</string>
     <string name="try_it">E hoʻāʻo</string>
     <string name="tap_here_and_dictate_something">E kaomi ma ʻaneʻi a e kākau leo i kekahi mea</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">E kikokiko i ka helu wahi kikowaena</string>
     <string name="next">Aʻe</string>
     <string name="on_this_phone_your_recording">Ma kēia kelepona: noho kāu hoʻopaʻa leo ma ʻaneʻi. Ma ke ao: hoʻouna ʻo Budgie i kāu hoʻopaʻa leo i ka mea hoʻolako āu e koho ai. Hoʻouna ka hoʻomaʻemaʻe AI a me ka unuhi i ke kikokikona, ʻaʻole ka hoʻopaʻa leo, i ka mea hoʻolako āu e koho ai.</string>
-    <string name="only_needed_if_you_installed">Pono wale nō inā nāu ponoʻī i hoʻouka i ka APK. Inā ʻaʻole ia ma ka papa koho ⋮, e hele i ka ʻanuʻu 2: hōʻike wale nō kekahi mau mana Android iā ia ma hope o ka hōʻole mua ʻana o Android (“Ua hōʻole ʻia ke komo o ka polokalamu”).</string>
     <string name="use_cloud_transcription">E hoʻohana i ka hoʻololi kikokikona ma ke ao</string>
     <string name="off_your_speech_stays_on">Pio: noho kāu ʻōlelo ma kēia kelepona. ʻĀ: hele kāu hoʻopaʻa leo i ka lawelawe āu e koho ai.</string>
     <string name="transcription_model">Kūkohu hoʻololi kikokikona</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Pihi ʻalani: ua hewa kekahi mea. E kaomi iā ia e hoʻāʻo hou, a i ʻole e kaomi i ka ✕ ma kona ʻaoʻao e kiola.</string>
     <string name="recommended_for">Paipai ʻia no %1$s</string>
     <string name="battery_settings_for_this_phone">Nā hoʻonohonoho pākahiko no kēia kelepona</string>
-    <string name="step_2_turn_on_budgie">2. E hoʻā iā Budgie</string>
     <string name="turn_on_budgie">E hoʻā iā Budgie</string>
     <string name="on_but_not_running_turn_it">Ua ʻā, akā ʻaʻole e holo ana. E hoʻopio a e hoʻā hou ma nā hoʻonohonoho Accessibility.</string>
     <string name="opens_the_accessibility_settings_find">Wehe i nā hoʻonohonoho Accessibility: e huli iā “Budgie” ma lalo o nā polokalamu i hoʻouka ʻia a e hoʻā</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Ke hoʻoili nei i kūkohu</string>
     <string name="missing_set_it_in_budgie">Nele: %1$s. E hoʻonoho ma Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Hoʻohana ʻo Budgie i ka lawelawe Accessibility a Android no nā mea ʻekolu:</string>
+    <string name="did_android_refuse">Ua hōʻole anei ʻo Android?</string>
+    <string name="open_app_info_then_turn_on_again">E wehe i ka ʻIke polokalamu, e kaomi i ka ⋮ ma luna ʻākau, e koho iā “E ʻae i nā hoʻonohonoho i kaupalena ʻia”. A laila, e hoʻā hou iā Budgie</string>
+    <string name="android_may_refuse_the_first_time">Hiki iā Android ke hōʻole i ka manawa mua (“Hoʻonohonoho i kaupalena ʻia” a i ʻole “Ua hōʻole ʻia ke komo o ka polokalamu”) inā nāu ponoʻī i hoʻouka i ka APK. Ma hope wale nō o kēlā e hōʻike ai ka papa koho ⋮ iā “E ʻae i nā hoʻonohonoho i kaupalena ʻia”.</string>
     <plurals name="installing_models">
         <item quantity="one">Ke hoʻouka nei i %d kūkohu</item>
         <item quantity="other">Ke hoʻouka nei i %d mau kūkohu</item>

@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Lo boton flotant e la tòca del microfòn.</string>
     <string name="tap_below_to_open_androids">Tocatz çai jos per dobrir los paramètres de clavièr d\'Android, activatz Budgie dins la lista, puèi tornatz.</string>
     <string name="turn_on_keyboard_voice_typing">Activar la sasida vocala al clavièr</string>
-    <string name="step_1_allow_restricted_settings">1. Autorizar los paramètres restrenhuts</string>
-    <string name="open_app_info_tap_in">Dobrissètz las infòs de l\'aplicacion, tocatz ⋮ ennaut a drecha, causissètz « Autorizar los paramètres restrenhuts »</string>
     <string name="please_read_and_agree_first">Mercé de legir e d\'acceptar d\'en primièr</string>
     <string name="try_it">Ensajar</string>
     <string name="tap_here_and_dictate_something">Tocatz aicí e dictatz quicòm</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Picatz l\'adreça del servidor</string>
     <string name="next">Seguent</string>
     <string name="on_this_phone_your_recording">Sus aqueste telefòn : vòstre enregistrament demòra aicí. Dins lo nívol : Budgie manda vòstre enregistrament al provesidor que causissètz. Lo netejatge per IA e la traduccion mandan lo tèxte, pas l\'enregistrament, al provesidor que causissètz.</string>
-    <string name="only_needed_if_you_installed">Necessari pas que s\'avètz installat l\'APK vos. Se lo menú ⋮ o prepausa pas, contunhatz amb l\'etapa 2 : d\'unas versions d\'Android o afichan pas qu\'aprèp qu\'Android a refusat un còp (« L\'accès es estat refusat a l\'aplicacion »).</string>
     <string name="use_cloud_transcription">Utilizar la transcripcion dins lo nívol</string>
     <string name="off_your_speech_stays_on">Desactivat : vòstra votz demòra sus aqueste telefòn. Activat : vòstre enregistrament es mandat al servici que causissètz.</string>
     <string name="transcription_model">Modèl de transcripcion</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Boton irange : i a agut un problèma. Tocatz-lo per tornar ensajar, o tocatz lo ✕ al costat per getar.</string>
     <string name="recommended_for">Recomandat per %1$s</string>
     <string name="battery_settings_for_this_phone">Paramètres de batariá d\'aqueste telefòn</string>
-    <string name="step_2_turn_on_budgie">2. Activar Budgie</string>
     <string name="turn_on_budgie">Activar Budgie</string>
     <string name="on_but_not_running_turn_it">Activat, mas fonciona pas. Desactivatz-lo e tornatz-lo activar dins los paramètres d\'accessibilitat.</string>
     <string name="opens_the_accessibility_settings_find">Dobrís los paramètres d\'accessibilitat : trobatz « Budgie » dins las aplicacions installadas e activatz-lo</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Telecargament d\'un modèl</string>
     <string name="missing_set_it_in_budgie">Manca : %1$s. Configuratz-o dins Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie utiliza lo servici d\'accessibilitat d\'Android per tres causas :</string>
+    <string name="did_android_refuse">Android a refusat ?</string>
+    <string name="open_app_info_then_turn_on_again">Dobrissètz las infòs de l\'aplicacion, tocatz ⋮ ennaut a drecha, causissètz « Autorizar los paramètres restrenhuts ». Puèi activatz tornarmai Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android pòt refusar lo primièr còp (« Paramètre restrenhut » o « L\'accès es estat refusat a l\'aplicacion ») s\'avètz installat l\'APK vos. Es pas qu\'aprèp aquò que lo menú ⋮ prepausa « Autorizar los paramètres restrenhuts ».</string>
     <plurals name="installing_models">
         <item quantity="other">Installacion de %d modèls</item>
     </plurals>

@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Plávajúce tlačidlo aj kláves mikrofónu.</string>
     <string name="tap_below_to_open_androids">Klepnite nižšie, otvorte nastavenia klávesnice Androidu, zapnite v zozname Budgie a vráťte sa.</string>
     <string name="turn_on_keyboard_voice_typing">Zapnúť hlasové zadávanie z klávesnice</string>
-    <string name="step_1_allow_restricted_settings">1. Povoľte obmedzené nastavenia</string>
-    <string name="open_app_info_tap_in">Otvorte Informácie o aplikácii, vpravo hore klepnite na ⋮ a zvoľte „Povoliť obmedzené nastavenia“</string>
     <string name="please_read_and_agree_first">Najprv si to prečítajte a odsúhlaste</string>
     <string name="try_it">Vyskúšajte to</string>
     <string name="tap_here_and_dictate_something">Klepnite sem a niečo nadiktujte</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Zadajte adresu servera</string>
     <string name="next">Ďalej</string>
     <string name="on_this_phone_your_recording">V tomto telefóne: vaša nahrávka zostáva tu. V cloude: Budgie odosiela nahrávku vybranému poskytovateľovi. Úprava AI a preklad odosielajú vybranému poskytovateľovi text, nie nahrávku.</string>
-    <string name="only_needed_if_you_installed">Potrebné len vtedy, ak ste súbor APK nainštalovali sami. Ak to ponuka ⋮ neobsahuje, pokračujte krokom 2: niektoré verzie Androidu to zobrazia až po tom, čo Android raz odmietne („Aplikácii bol zamietnutý prístup“).</string>
     <string name="use_cloud_transcription">Používať prepis v cloude</string>
     <string name="off_your_speech_stays_on">Vypnuté: vaša reč zostáva v tomto telefóne. Zapnuté: nahrávka sa odosiela do vybranej služby.</string>
     <string name="transcription_model">Model na prepis</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Oranžové tlačidlo: niečo sa pokazilo. Klepnutím to skúste znova alebo klepnite na ✕ vedľa neho a zahoďte.</string>
     <string name="recommended_for">Odporúčané pre %1$s</string>
     <string name="battery_settings_for_this_phone">Nastavenia batérie pre tento telefón</string>
-    <string name="step_2_turn_on_budgie">2. Zapnite Budgie</string>
     <string name="turn_on_budgie">Zapnúť Budgie</string>
     <string name="on_but_not_running_turn_it">Zapnuté, ale nebeží. Vypnite a znova zapnite v nastaveniach dostupnosti.</string>
     <string name="opens_the_accessibility_settings_find">Otvorí nastavenia dostupnosti: medzi nainštalovanými aplikáciami nájdite „Budgie“ a zapnite ho</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Sťahuje sa model</string>
     <string name="missing_set_it_in_budgie">Chýba: %1$s. Nastavte to v Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie používa službu dostupnosti Androidu na tri veci:</string>
+    <string name="did_android_refuse">Android odmietol?</string>
+    <string name="open_app_info_then_turn_on_again">Otvorte Informácie o aplikácii, vpravo hore klepnite na ⋮ a zvoľte „Povoliť obmedzené nastavenia“. Potom Budgie znova zapnite</string>
+    <string name="android_may_refuse_the_first_time">Ak ste súbor APK nainštalovali sami, Android môže prvýkrát odmietnuť („Obmedzené nastavenie“ alebo „Aplikácii bol zamietnutý prístup“). Až potom ponuka ⋮ obsahuje možnosť „Povoliť obmedzené nastavenia“.</string>
     <plurals name="installing_models">
         <item quantity="one">Inštaluje sa %d model</item>
         <item quantity="few">Inštalujú sa %d modely</item>

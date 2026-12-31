@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Hõljuv nupp ja mikrofoniklahv.</string>
     <string name="tap_below_to_open_androids">Puudutage allpool, et avada Androidi klaviatuuriseaded, lülitage loendis Budgie sisse ja tulge siis tagasi.</string>
     <string name="turn_on_keyboard_voice_typing">Lülita klaviatuuri häälsisestus sisse</string>
-    <string name="step_1_allow_restricted_settings">1. Lubage piiratud seaded</string>
-    <string name="open_app_info_tap_in">Avage Rakenduse teave, puudutage paremas ülanurgas ikooni ⋮ ja valige „Luba piiratud seaded“</string>
     <string name="please_read_and_agree_first">Lugege ja nõustuge kõigepealt</string>
     <string name="try_it">Proovige järele</string>
     <string name="tap_here_and_dictate_something">Puudutage siin ja dikteerige midagi</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Sisestage serveri aadress</string>
     <string name="next">Edasi</string>
     <string name="on_this_phone_your_recording">Selles telefonis: teie salvestis jääb siia. Pilves: Budgie saadab teie salvestise teie valitud teenusepakkujale. TI-korrastus ja tõlkimine saadavad teie valitud teenusepakkujale teksti, mitte salvestise.</string>
-    <string name="only_needed_if_you_installed">Vajalik ainult siis, kui installisite APK ise. Kui menüüs ⋮ seda valikut pole, minge 2. sammu juurde: mõni Androidi versioon kuvab selle alles pärast seda, kui Android on korra keeldunud („Rakendusel keelati juurdepääs“).</string>
     <string name="use_cloud_transcription">Kasuta pilves transkribeerimist</string>
     <string name="off_your_speech_stays_on">Väljas: teie kõne jääb sellesse telefoni. Sees: teie salvestis saadetakse teie valitud teenusesse.</string>
     <string name="transcription_model">Transkribeerimismudel</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Oranž nupp: midagi läks valesti. Uuesti proovimiseks puudutage seda, loobumiseks puudutage selle kõrval olevat märki ✕.</string>
     <string name="recommended_for">Soovitatav: %1$s</string>
     <string name="battery_settings_for_this_phone">Selle telefoni akuseaded</string>
-    <string name="step_2_turn_on_budgie">2. Lülitage Budgie sisse</string>
     <string name="turn_on_budgie">Lülita Budgie sisse</string>
     <string name="on_but_not_running_turn_it">Sees, aga ei tööta. Lülitage see juurdepääsetavuse seadetes välja ja uuesti sisse.</string>
     <string name="opens_the_accessibility_settings_find">Avab juurdepääsetavuse seaded: otsige installitud rakenduste hulgast „Budgie“ ja lülitage see sisse</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Mudeli allalaadimine</string>
     <string name="missing_set_it_in_budgie">Puudu: %1$s. Määrake see Budgies.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie kasutab Androidi juurdepääsetavuse teenust kolmeks asjaks:</string>
+    <string name="did_android_refuse">Kas Android keeldus?</string>
+    <string name="open_app_info_then_turn_on_again">Avage Rakenduse teave, puudutage paremas ülanurgas ikooni ⋮ ja valige „Luba piiratud seaded“. Seejärel lülitage Budgie uuesti sisse</string>
+    <string name="android_may_refuse_the_first_time">Android võib esimesel korral keelduda („Piiratud seade“ või „Rakendusel keelati juurdepääs“), kui installisite APK ise. Alles pärast seda pakub menüü ⋮ valikut „Luba piiratud seaded“.</string>
     <plurals name="installing_models">
         <item quantity="one">%d mudeli installimine</item>
         <item quantity="other">%d mudeli installimine</item>

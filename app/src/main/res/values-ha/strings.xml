@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Maɓalli mai yawo da maɓallin makirufo.</string>
     <string name="tap_below_to_open_androids">Danna a ƙasa don buɗe saitunan madannai na Android, kunna Budgie a cikin jerin, sannan ku dawo.</string>
     <string name="turn_on_keyboard_voice_typing">Kunna rubutu da murya na madannai</string>
-    <string name="step_1_allow_restricted_settings">1. Ba da izinin saituna masu iyaka (restricted settings)</string>
-    <string name="open_app_info_tap_in">Buɗe Bayanin manhaja, danna ⋮ a sama daga dama, zaɓi \"Ba da izinin saituna masu iyaka\" (Allow restricted settings)</string>
     <string name="please_read_and_agree_first">Da fatan za ku fara karantawa ku yarda</string>
     <string name="try_it">Gwada shi</string>
     <string name="tap_here_and_dictate_something">Danna nan ku yi shiftar wani abu</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Shigar da adireshin sabar</string>
     <string name="next">Gaba</string>
     <string name="on_this_phone_your_recording">A wannan wayar: naɗinku yana tsayawa a nan. A gajimare: Budgie tana aika naɗinku zuwa mai ba da sabis ɗin da kuka zaɓa. Tsaftacewar AI da fassara suna aika rubutun, ba naɗin ba, zuwa mai ba da sabis ɗin da kuka zaɓa.</string>
-    <string name="only_needed_if_you_installed">Ana buƙatar sa ne kawai idan kun shigar da APK da kanku. Idan menu na ⋮ bai nuna shi ba, ci gaba da mataki na 2: wasu sigogin Android suna nuna shi ne kawai bayan Android ta ƙi sau ɗaya (\"An hana manhaja samun dama\").</string>
     <string name="use_cloud_transcription">Yi amfani da mayar da magana rubutu a gajimare</string>
     <string name="off_your_speech_stays_on">A kashe: maganarku tana tsayawa a wannan wayar. A kunne: naɗinku yana zuwa sabis ɗin da kuka zaɓa.</string>
     <string name="transcription_model">Samfurin mayar da magana rubutu</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Maɓalli mai launin lemu: wani abu ya faru ba daidai ba. Danna shi don sake gwadawa, ko danna ✕ da ke gefensa don watsarwa.</string>
     <string name="recommended_for">An ba da shawara ga %1$s</string>
     <string name="battery_settings_for_this_phone">Saitunan baturi na wannan wayar</string>
-    <string name="step_2_turn_on_budgie">2. Kunna Budgie</string>
     <string name="turn_on_budgie">Kunna Budgie</string>
     <string name="on_but_not_running_turn_it">A kunne, amma ba ta aiki. Kashe ta sannan sake kunna ta a saitunan samun dama.</string>
     <string name="opens_the_accessibility_settings_find">Yana buɗe saitunan samun dama: nemo \"Budgie\" a ƙarƙashin manhajojin da aka shigar ku kunna ta</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Sauke samfuri</string>
     <string name="missing_set_it_in_budgie">Abin da babu: %1$s. Saita shi a Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie tana amfani da sabis na samun dama na Android don abubuwa uku:</string>
+    <string name="did_android_refuse">Android ta ƙi?</string>
+    <string name="open_app_info_then_turn_on_again">Buɗe Bayanin manhaja, danna ⋮ a sama daga dama, zaɓi \"Ba da izinin saituna masu iyaka\" (Allow restricted settings). Sannan ku sake kunna Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android tana iya ƙi a karon farko (\"Saiti mai iyaka\" ko \"An hana manhaja samun dama\") idan kun shigar da APK da kanku. Sai bayan haka ne menu na ⋮ yake nuna \"Ba da izinin saituna masu iyaka\".</string>
     <plurals name="installing_models">
         <item quantity="one">Ana shigar da samfuri %d</item>
         <item quantity="other">Ana shigar da samfura %d</item>

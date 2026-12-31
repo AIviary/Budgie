@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Butoni pluskues dhe tasti i mikrofonit.</string>
     <string name="tap_below_to_open_androids">Trokit më poshtë për të hapur cilësimet e tastierës të Android, aktivizo Budgie në listë dhe pastaj kthehu.</string>
     <string name="turn_on_keyboard_voice_typing">Aktivizo shkrimin me zë të tastierës</string>
-    <string name="step_1_allow_restricted_settings">1. Lejo cilësimet e kufizuara</string>
-    <string name="open_app_info_tap_in">Hap informacionin e aplikacionit, trokit ⋮ lart djathtas dhe zgjidh „Lejo cilësimet e kufizuara“</string>
     <string name="please_read_and_agree_first">Lexoje dhe pranoje më parë</string>
     <string name="try_it">Provoje</string>
     <string name="tap_here_and_dictate_something">Trokit këtu dhe dikto diçka</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Fut adresën e serverit</string>
     <string name="next">Përpara</string>
     <string name="on_this_phone_your_recording">Në këtë telefon: regjistrimi yt mbetet këtu. Në re: Budgie ia dërgon regjistrimin tënd ofruesit që zgjedh. Pastrimi me AI dhe përkthimi ia dërgojnë tekstin, jo regjistrimin, ofruesit që zgjedh.</string>
-    <string name="only_needed_if_you_installed">Nevojitet vetëm nëse e ke instaluar vetë APK-në. Nëse menyja ⋮ nuk e ofron, vazhdo me hapin 2: disa versione të Android e shfaqin vetëm pasi Android ta ketë refuzuar një herë („Aplikacionit iu refuzua qasja“).</string>
     <string name="use_cloud_transcription">Përdor transkriptimin në re</string>
     <string name="off_your_speech_stays_on">Joaktiv: e folura jote mbetet në këtë telefon. Aktiv: regjistrimi yt shkon te shërbimi që zgjedh.</string>
     <string name="transcription_model">Modeli i transkriptimit</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Butoni portokalli: diçka shkoi keq. Trokite për të provuar përsëri ose trokit ✕ pranë tij për ta hedhur poshtë.</string>
     <string name="recommended_for">Rekomandohet për %1$s</string>
     <string name="battery_settings_for_this_phone">Cilësimet e baterisë për këtë telefon</string>
-    <string name="step_2_turn_on_budgie">2. Aktivizo Budgie</string>
     <string name="turn_on_budgie">Aktivizo Budgie</string>
     <string name="on_but_not_running_turn_it">Aktiv, por nuk po funksionon. Çaktivizoje dhe riaktivizoje te cilësimet e qasshmërisë.</string>
     <string name="opens_the_accessibility_settings_find">Hap cilësimet e qasshmërisë: gjej „Budgie“ te aplikacionet e instaluara dhe aktivizoje</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Po shkarkohet një model</string>
     <string name="missing_set_it_in_budgie">Mungon: %1$s. Caktoje te Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie e përdor shërbimin e qasshmërisë të Android për tri gjëra:</string>
+    <string name="did_android_refuse">A refuzoi Android?</string>
+    <string name="open_app_info_then_turn_on_again">Hap informacionin e aplikacionit, trokit ⋮ lart djathtas dhe zgjidh „Lejo cilësimet e kufizuara“. Pastaj aktivizoje përsëri Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android mund të refuzojë herën e parë („Cilësim i kufizuar“ ose „Aplikacionit iu refuzua qasja“) nëse e ke instaluar vetë APK-në. Vetëm pas kësaj menyja ⋮ ofron „Lejo cilësimet e kufizuara“.</string>
     <plurals name="installing_models">
         <item quantity="one">Po instalohet %d model</item>
         <item quantity="other">Po instalohen %d modele</item>

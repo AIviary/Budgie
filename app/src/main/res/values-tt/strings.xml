@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Йөзмә төймә һәм микрофон төймәсе.</string>
     <string name="tap_below_to_open_androids">Android клавиатура көйләүләрен ачу өчен аска басыгыз, исемлектә Budgie кушымтасын кабызыгыз, аннары кире кайтыгыз.</string>
     <string name="turn_on_keyboard_voice_typing">Клавиатурадагы тавыш белән язуны кабызу</string>
-    <string name="step_1_allow_restricted_settings">1. Чикләнгән көйләүләргә рөхсәт бирү</string>
-    <string name="open_app_info_tap_in">Кушымта турында мәгълүматны ачыгыз, өске уң яктагы ⋮ билгесенә басыгыз, «Чикләнгән көйләүләргә рөхсәт бирү» вариантын сайлагыз</string>
     <string name="please_read_and_agree_first">Башта укып чыгып, ризалашыгыз</string>
     <string name="try_it">Кулланып карагыз</string>
     <string name="tap_here_and_dictate_something">Монда басып, берәр нәрсә диктовкалагыз</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Сервер адресын кертегез</string>
     <string name="next">Алга</string>
     <string name="on_this_phone_your_recording">Бу телефонда: язмагыз монда кала. Болытта: Budgie язмагызны сез сайлаган провайдерга җибәрә. ЯИ эшкәртүе һәм тәрҗемә сез сайлаган провайдерга язманы түгел, ә текстны җибәрә.</string>
-    <string name="only_needed_if_you_installed">APK файлын үзегез урнаштырган булсагыз гына кирәк. ⋮ менюсында ул булмаса, 2 нче адымга күчегез: кайбер Android версияләре аны бер тапкыр кире какканнан соң гына күрсәтә («Кушымтага рөхсәт бирелмәде»).</string>
     <string name="use_cloud_transcription">Болытта текстка әйләндерүне куллану</string>
     <string name="off_your_speech_stays_on">Сүнгән: сөйләмегез бу телефонда кала. Кабызылган: язмагыз сез сайлаган хезмәткә җибәрелә.</string>
     <string name="transcription_model">Текстка әйләндерү моделе</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Кызгылт сары төймә: нидер дөрес булмады. Кабатлау өчен аңа, ташлау өчен янындагы ✕ билгесенә басыгыз.</string>
     <string name="recommended_for">%1$s өчен киңәш ителә</string>
     <string name="battery_settings_for_this_phone">Бу телефонның батарея көйләүләре</string>
-    <string name="step_2_turn_on_budgie">2. Budgie хезмәтен кабызу</string>
     <string name="turn_on_budgie">Budgie хезмәтен кабызу</string>
     <string name="on_but_not_running_turn_it">Кабызылган, ләкин эшләми. Махсус мөмкинлекләр көйләүләрендә сүндереп, яңадан кабызыгыз.</string>
     <string name="opens_the_accessibility_settings_find">Махсус мөмкинлекләр көйләүләрен ача: урнаштырылган кушымталар арасында «Budgie» табып, аны кабызыгыз</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Модель йөкләп алына</string>
     <string name="missing_set_it_in_budgie">Җитми: %1$s. Budgie кушымтасында көйләгез.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android махсус мөмкинлекләр хезмәтен өч нәрсә өчен куллана:</string>
+    <string name="did_android_refuse">Android кире кактымы?</string>
+    <string name="open_app_info_then_turn_on_again">Кушымта турында мәгълүматны ачыгыз, өске уң яктагы ⋮ билгесенә басыгыз, «Чикләнгән көйләүләргә рөхсәт бирү» вариантын сайлагыз. Аннары Budgie хезмәтен яңадан кабызыгыз</string>
+    <string name="android_may_refuse_the_first_time">APK файлын үзегез урнаштырган булсагыз, Android беренче тапкыр кире кагарга мөмкин («Чикләнгән көйләү» яки «Кушымтага рөхсәт бирелмәде»). Шуннан соң гына ⋮ менюсында «Чикләнгән көйләүләргә рөхсәт бирү» барлыкка килә.</string>
     <plurals name="installing_models">
         <item quantity="other">%d модель урнаштырыла</item>
     </plurals>

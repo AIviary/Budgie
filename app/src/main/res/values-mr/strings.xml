@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">फ्लोटिंग बटण आणि मायक्रोफोन बटण.</string>
     <string name="tap_below_to_open_androids">Android ची कीबोर्ड सेटिंग्ज उघडण्यासाठी खाली टॅप करा, सूचीमध्ये Budgie सुरू करा, नंतर परत या.</string>
     <string name="turn_on_keyboard_voice_typing">कीबोर्डचे व्हॉइस टायपिंग सुरू करा</string>
-    <string name="step_1_allow_restricted_settings">1. प्रतिबंधित सेटिंग्जना परवानगी द्या</string>
-    <string name="open_app_info_tap_in">\"ॲपची माहिती\" उघडा, वर उजवीकडे ⋮ वर टॅप करा, \"प्रतिबंधित सेटिंग्जना परवानगी द्या\" निवडा</string>
     <string name="please_read_and_agree_first">कृपया आधी वाचा आणि मान्य करा</string>
     <string name="try_it">वापरून पहा</string>
     <string name="tap_here_and_dictate_something">इथे टॅप करा आणि काहीतरी डिक्टेट करा</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">सर्व्हरचा पत्ता एंटर करा</string>
     <string name="next">पुढे</string>
     <string name="on_this_phone_your_recording">या फोनवर: तुमचे रेकॉर्डिंग इथेच राहते. क्लाउडमध्ये: Budgie तुमचे रेकॉर्डिंग तुम्ही निवडलेल्या प्रदात्याकडे पाठवते. AI क्लीनअप आणि भाषांतर तुम्ही निवडलेल्या प्रदात्याकडे मजकूर पाठवतात, रेकॉर्डिंग नाही.</string>
-    <string name="only_needed_if_you_installed">तुम्ही APK स्वतः इंस्टॉल केले असल्यासच याची गरज आहे. ⋮ मेनूमध्ये हा पर्याय नसल्यास, पायरी 2 वर जा: Android च्या काही आवृत्त्या Android ने एकदा नकार दिल्यानंतरच तो दाखवतात (\"ॲपला ॲक्सेस नाकारला गेला\").</string>
     <string name="use_cloud_transcription">क्लाउड ट्रान्सक्रिप्शन वापरा</string>
     <string name="off_your_speech_stays_on">बंद: तुमचे बोलणे याच फोनवर राहते. सुरू: तुमचे रेकॉर्डिंग तुम्ही निवडलेल्या सेवेकडे जाते.</string>
     <string name="transcription_model">ट्रान्सक्रिप्शन मॉडेल</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">नारिंगी बटण: काहीतरी चूक झाली. पुन्हा प्रयत्न करण्यासाठी त्यावर टॅप करा किंवा टाकून देण्यासाठी त्याशेजारील ✕ वर टॅप करा.</string>
     <string name="recommended_for">%1$s साठी शिफारस केलेले</string>
     <string name="battery_settings_for_this_phone">या फोनसाठी बॅटरी सेटिंग्ज</string>
-    <string name="step_2_turn_on_budgie">2. Budgie सुरू करा</string>
     <string name="turn_on_budgie">Budgie सुरू करा</string>
     <string name="on_but_not_running_turn_it">सुरू केले आहे, पण चालत नाही. ॲक्सेसिबिलिटी सेटिंग्जमध्ये ते बंद करून पुन्हा सुरू करा.</string>
     <string name="opens_the_accessibility_settings_find">ॲक्सेसिबिलिटी सेटिंग्ज उघडते: इंस्टॉल केलेल्या ॲप्समध्ये \"Budgie\" शोधा आणि ते सुरू करा</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">मॉडेल डाउनलोड होत आहे</string>
     <string name="missing_set_it_in_budgie">हे नाही: %1$s. ते Budgie मध्ये सेट करा.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie तीन गोष्टींसाठी Android ची ॲक्सेसिबिलिटी सेवा वापरते:</string>
+    <string name="did_android_refuse">Android ने नकार दिला का?</string>
+    <string name="open_app_info_then_turn_on_again">\"ॲपची माहिती\" उघडा, वर उजवीकडे ⋮ वर टॅप करा, \"प्रतिबंधित सेटिंग्जना परवानगी द्या\" निवडा. त्यानंतर Budgie पुन्हा सुरू करा</string>
+    <string name="android_may_refuse_the_first_time">तुम्ही APK स्वतः इंस्टॉल केले असल्यास, Android पहिल्यांदा नकार देऊ शकते (\"प्रतिबंधित सेटिंग\" किंवा \"ॲपला ॲक्सेस नाकारला गेला\"). त्यानंतरच ⋮ मेनूमध्ये \"प्रतिबंधित सेटिंग्जना परवानगी द्या\" हा पर्याय दिसतो.</string>
     <plurals name="installing_models">
         <item quantity="one">%d मॉडेल इंस्टॉल होत आहे</item>
         <item quantity="other">%d मॉडेल इंस्टॉल होत आहेत</item>

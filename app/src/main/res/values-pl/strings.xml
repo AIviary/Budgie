@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Pływający przycisk i klawisz mikrofonu.</string>
     <string name="tap_below_to_open_androids">Kliknij poniżej, aby otworzyć ustawienia klawiatury Androida, włącz Budgie na liście i wróć.</string>
     <string name="turn_on_keyboard_voice_typing">Włącz pisanie głosowe z klawiatury</string>
-    <string name="step_1_allow_restricted_settings">1. Zezwól na ustawienia z ograniczeniami</string>
-    <string name="open_app_info_tap_in">Otwórz Informacje o aplikacji, kliknij ⋮ w prawym górnym rogu i wybierz „Zezwól na ustawienia z ograniczeniami”</string>
     <string name="please_read_and_agree_first">Najpierw przeczytaj i zaakceptuj</string>
     <string name="try_it">Wypróbuj</string>
     <string name="tap_here_and_dictate_something">Kliknij tutaj i coś podyktuj</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Wpisz adres serwera</string>
     <string name="next">Dalej</string>
     <string name="on_this_phone_your_recording">Na tym telefonie: nagranie zostaje tutaj. W chmurze: Budgie wysyła nagranie do wybranego dostawcy. Korekta AI i tłumaczenie wysyłają tekst, a nie nagranie, do wybranego dostawcy.</string>
-    <string name="only_needed_if_you_installed">Potrzebne tylko przy samodzielnej instalacji pliku APK. Jeśli menu ⋮ nie ma tej opcji, przejdź do kroku 2: niektóre wersje Androida pokazują ją dopiero po pierwszej odmowie („Odmówiono dostępu aplikacji”).</string>
     <string name="use_cloud_transcription">Używaj transkrypcji w chmurze</string>
     <string name="off_your_speech_stays_on">Wyłączone: mowa zostaje na tym telefonie. Włączone: nagranie trafia do wybranej usługi.</string>
     <string name="transcription_model">Model transkrypcji</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Pomarańczowy przycisk: coś poszło nie tak. Kliknij go, aby ponowić, lub kliknij ✕ obok, aby odrzucić.</string>
     <string name="recommended_for">Zalecane dla %1$s</string>
     <string name="battery_settings_for_this_phone">Ustawienia baterii na tym telefonie</string>
-    <string name="step_2_turn_on_budgie">2. Włącz Budgie</string>
     <string name="turn_on_budgie">Włącz Budgie</string>
     <string name="on_but_not_running_turn_it">Włączone, ale nie działa. Wyłącz i włącz ponownie w ustawieniach ułatwień dostępu.</string>
     <string name="opens_the_accessibility_settings_find">Otwiera ustawienia ułatwień dostępu: znajdź „Budgie” wśród pobranych aplikacji i włącz</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Pobieranie modelu</string>
     <string name="missing_set_it_in_budgie">Brakuje: %1$s. Ustaw to w Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie używa usługi ułatwień dostępu Androida do trzech rzeczy:</string>
+    <string name="did_android_refuse">Android odmówił?</string>
+    <string name="open_app_info_then_turn_on_again">Otwórz Informacje o aplikacji, kliknij ⋮ w prawym górnym rogu i wybierz „Zezwól na ustawienia z ograniczeniami”. Potem włącz Budgie ponownie</string>
+    <string name="android_may_refuse_the_first_time">Przy samodzielnej instalacji pliku APK Android może za pierwszym razem odmówić („Ustawienie z ograniczeniami” lub „Odmówiono dostępu aplikacji”). Dopiero potem w menu ⋮ pojawia się opcja „Zezwól na ustawienia z ograniczeniami”.</string>
     <plurals name="installing_models">
         <item quantity="one">Instalowanie %d modelu</item>
         <item quantity="few">Instalowanie %d modeli</item>

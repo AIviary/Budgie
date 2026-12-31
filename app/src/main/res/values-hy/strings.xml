@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Լողացող կոճակը և խոսափողի ստեղնը։</string>
     <string name="tap_below_to_open_androids">Հպեք ստորև՝ Android-ի ստեղնաշարի կարգավորումները բացելու համար, ցանկում միացրեք Budgie-ն, ապա վերադարձեք։</string>
     <string name="turn_on_keyboard_voice_typing">Միացնել ստեղնաշարի ձայնային մուտքագրումը</string>
-    <string name="step_1_allow_restricted_settings">1. Թույլատրեք սահմանափակված կարգավորումները</string>
-    <string name="open_app_info_tap_in">Բացեք «Հավելվածի մասին», հպեք ⋮ վերևի աջ անկյունում և ընտրեք «Թույլատրել սահմանափակված կարգավորումները»</string>
     <string name="please_read_and_agree_first">Նախ կարդացեք և համաձայնեք</string>
     <string name="try_it">Փորձեք</string>
     <string name="tap_here_and_dictate_something">Հպեք այստեղ և ինչ-որ բան թելադրեք</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Մուտքագրեք սերվերի հասցեն</string>
     <string name="next">Առաջ</string>
     <string name="on_this_phone_your_recording">Այս հեռախոսում՝ ձեր ձայնագրությունը մնում է այստեղ։ Ամպում՝ Budgie-ն ձեր ձայնագրությունն ուղարկում է ձեր ընտրած մատակարարին։ AI մշակումն ու թարգմանությունն ուղարկում են տեքստը, ոչ թե ձայնագրությունը, ձեր ընտրած մատակարարին։</string>
-    <string name="only_needed_if_you_installed">Պետք է միայն, եթե APK-ն ինքներդ եք տեղադրել։ Եթե ⋮ ընտրացանկն այն չի առաջարկում, անցեք 2-րդ քայլին. Android-ի որոշ տարբերակներ այն ցույց են տալիս միայն այն բանից հետո, երբ Android-ը մեկ անգամ մերժի («Հավելվածի հասանելիությունը մերժվել է»)։</string>
     <string name="use_cloud_transcription">Օգտագործել ամպային սղագրում</string>
     <string name="off_your_speech_stays_on">Անջատված՝ ձեր խոսքը մնում է այս հեռախոսում։ Միացված՝ ձեր ձայնագրությունն ուղարկվում է ձեր ընտրած ծառայությանը։</string>
     <string name="transcription_model">Սղագրման մոդել</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Նարնջագույն կոճակ՝ ինչ-որ բան սխալ գնաց։ Հպեք դրան՝ կրկնելու, կամ հպեք կողքի ✕-ին՝ հեռացնելու համար։</string>
     <string name="recommended_for">Խորհուրդ է տրվում %1$s-ի համար</string>
     <string name="battery_settings_for_this_phone">Այս հեռախոսի մարտկոցի կարգավորումները</string>
-    <string name="step_2_turn_on_budgie">2. Միացրեք Budgie-ն</string>
     <string name="turn_on_budgie">Միացնել Budgie-ն</string>
     <string name="on_but_not_running_turn_it">Միացված է, բայց չի աշխատում։ Անջատեք և նորից միացրեք հատուկ գործառույթների կարգավորումներում։</string>
     <string name="opens_the_accessibility_settings_find">Բացում է հատուկ գործառույթների կարգավորումները՝ տեղադրված հավելվածների մեջ գտեք «Budgie»-ն և միացրեք այն</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Մոդելի ներբեռնում</string>
     <string name="missing_set_it_in_budgie">Բացակայում է՝ %1$s։ Կարգավորեք Budgie-ում։</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie-ն Android-ի հատուկ գործառույթների ծառայությունն օգտագործում է երեք բանի համար.</string>
+    <string name="did_android_refuse">Android-ը մերժե՞ց</string>
+    <string name="open_app_info_then_turn_on_again">Բացեք «Հավելվածի մասին», հպեք ⋮ վերևի աջ անկյունում և ընտրեք «Թույլատրել սահմանափակված կարգավորումները»։ Ապա նորից միացրեք Budgie-ն</string>
+    <string name="android_may_refuse_the_first_time">Եթե APK-ն ինքներդ եք տեղադրել, Android-ը կարող է առաջին անգամ մերժել («Սահմանափակված կարգավորում» կամ «Հավելվածի հասանելիությունը մերժվել է»)։ Միայն դրանից հետո ⋮ ընտրացանկն առաջարկում է «Թույլատրել սահմանափակված կարգավորումները» տարբերակը։</string>
     <plurals name="installing_models">
         <item quantity="one">Տեղադրվում է %d մոդել</item>
         <item quantity="other">Տեղադրվում է %d մոդել</item>

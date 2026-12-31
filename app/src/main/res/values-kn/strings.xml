@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">ಫ್ಲೋಟಿಂಗ್ ಬಟನ್ ಮತ್ತು ಮೈಕ್ರೊಫೋನ್ ಕೀ.</string>
     <string name="tap_below_to_open_androids">Android ನ ಕೀಬೋರ್ಡ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ತೆರೆಯಲು ಕೆಳಗೆ ಟ್ಯಾಪ್ ಮಾಡಿ, ಪಟ್ಟಿಯಲ್ಲಿ Budgie ಆನ್ ಮಾಡಿ, ನಂತರ ಹಿಂತಿರುಗಿ.</string>
     <string name="turn_on_keyboard_voice_typing">ಕೀಬೋರ್ಡ್ ಧ್ವನಿ ಟೈಪಿಂಗ್ ಆನ್ ಮಾಡಿ</string>
-    <string name="step_1_allow_restricted_settings">1. ನಿರ್ಬಂಧಿತ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಅನುಮತಿಸಿ</string>
-    <string name="open_app_info_tap_in">ಆ್ಯಪ್ ಮಾಹಿತಿ ತೆರೆಯಿರಿ, ಮೇಲಿನ ಬಲಭಾಗದಲ್ಲಿರುವ ⋮ ಟ್ಯಾಪ್ ಮಾಡಿ, ‘ನಿರ್ಬಂಧಿತ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಅನುಮತಿಸಿ’ ಆಯ್ಕೆಮಾಡಿ</string>
     <string name="please_read_and_agree_first">ದಯವಿಟ್ಟು ಮೊದಲು ಓದಿ ಒಪ್ಪಿಕೊಳ್ಳಿ</string>
     <string name="try_it">ಪ್ರಯತ್ನಿಸಿ ನೋಡಿ</string>
     <string name="tap_here_and_dictate_something">ಇಲ್ಲಿ ಟ್ಯಾಪ್ ಮಾಡಿ ಏನನ್ನಾದರೂ ಡಿಕ್ಟೇಟ್ ಮಾಡಿ</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">ಸರ್ವರ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ</string>
     <string name="next">ಮುಂದೆ</string>
     <string name="on_this_phone_your_recording">ಈ ಫೋನ್‌ನಲ್ಲಿ: ನಿಮ್ಮ ರೆಕಾರ್ಡಿಂಗ್ ಇಲ್ಲಿಯೇ ಉಳಿಯುತ್ತದೆ. ಕ್ಲೌಡ್‌ನಲ್ಲಿ: ನೀವು ಆಯ್ಕೆಮಾಡುವ ಪೂರೈಕೆದಾರರಿಗೆ Budgie ನಿಮ್ಮ ರೆಕಾರ್ಡಿಂಗ್ ಅನ್ನು ಕಳುಹಿಸುತ್ತದೆ. AI ಕ್ಲೀನಪ್ ಮತ್ತು ಅನುವಾದವು ನೀವು ಆಯ್ಕೆಮಾಡುವ ಪೂರೈಕೆದಾರರಿಗೆ ಪಠ್ಯವನ್ನು ಕಳುಹಿಸುತ್ತವೆ, ರೆಕಾರ್ಡಿಂಗ್ ಅನ್ನು ಅಲ್ಲ.</string>
-    <string name="only_needed_if_you_installed">ನೀವು APK ಅನ್ನು ಸ್ವತಃ ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿದ್ದರೆ ಮಾತ್ರ ಅಗತ್ಯ. ⋮ ಮೆನುವಿನಲ್ಲಿ ಇದು ಇಲ್ಲದಿದ್ದರೆ, ಹಂತ 2 ಕ್ಕೆ ಹೋಗಿ: ಕೆಲವು Android ಆವೃತ್ತಿಗಳು ಒಮ್ಮೆ ನಿರಾಕರಿಸಿದ ನಂತರವೇ (“ಆ್ಯಪ್‌ಗೆ ಪ್ರವೇಶವನ್ನು ನಿರಾಕರಿಸಲಾಗಿದೆ”) ಇದನ್ನು ತೋರಿಸುತ್ತವೆ.</string>
     <string name="use_cloud_transcription">ಕ್ಲೌಡ್ ಪ್ರತಿಲೇಖನ ಬಳಸಿ</string>
     <string name="off_your_speech_stays_on">ಆಫ್: ನಿಮ್ಮ ಮಾತು ಈ ಫೋನ್‌ನಲ್ಲಿಯೇ ಉಳಿಯುತ್ತದೆ. ಆನ್: ನಿಮ್ಮ ರೆಕಾರ್ಡಿಂಗ್ ನೀವು ಆಯ್ಕೆಮಾಡುವ ಸೇವೆಗೆ ಹೋಗುತ್ತದೆ.</string>
     <string name="transcription_model">ಪ್ರತಿಲೇಖನ ಮಾಡೆಲ್</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">ಕಿತ್ತಳೆ ಬಣ್ಣದ ಬಟನ್: ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮರುಪ್ರಯತ್ನಿಸಲು ಅದನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ, ಅಥವಾ ತ್ಯಜಿಸಲು ಅದರ ಪಕ್ಕದ ✕ ಟ್ಯಾಪ್ ಮಾಡಿ.</string>
     <string name="recommended_for">%1$s ಗಾಗಿ ಶಿಫಾರಸು ಮಾಡಿದ್ದು</string>
     <string name="battery_settings_for_this_phone">ಈ ಫೋನ್‌ಗಾಗಿ ಬ್ಯಾಟರಿ ಸೆಟ್ಟಿಂಗ್‌ಗಳು</string>
-    <string name="step_2_turn_on_budgie">2. Budgie ಆನ್ ಮಾಡಿ</string>
     <string name="turn_on_budgie">Budgie ಆನ್ ಮಾಡಿ</string>
     <string name="on_but_not_running_turn_it">ಆನ್ ಆಗಿದೆ, ಆದರೆ ಚಾಲನೆಯಲ್ಲಿಲ್ಲ. ಪ್ರವೇಶಿಸುವಿಕೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅದನ್ನು ಆಫ್ ಮಾಡಿ ಮತ್ತೆ ಆನ್ ಮಾಡಿ.</string>
     <string name="opens_the_accessibility_settings_find">ಪ್ರವೇಶಿಸುವಿಕೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ತೆರೆಯುತ್ತದೆ: ಇನ್‌ಸ್ಟಾಲ್ ಆದ ಆ್ಯಪ್‌ಗಳ ಅಡಿಯಲ್ಲಿ “Budgie” ಹುಡುಕಿ ಆನ್ ಮಾಡಿ</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">ಮಾಡೆಲ್ ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ</string>
     <string name="missing_set_it_in_budgie">ಇಲ್ಲದಿರುವುದು: %1$s. ಅದನ್ನು Budgie ನಲ್ಲಿ ಸೆಟ್ ಮಾಡಿ.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android ನ ಪ್ರವೇಶಿಸುವಿಕೆ ಸೇವೆಯನ್ನು ಮೂರು ಕೆಲಸಗಳಿಗೆ ಬಳಸುತ್ತದೆ:</string>
+    <string name="did_android_refuse">Android ನಿರಾಕರಿಸಿತೇ?</string>
+    <string name="open_app_info_then_turn_on_again">ಆ್ಯಪ್ ಮಾಹಿತಿ ತೆರೆಯಿರಿ, ಮೇಲಿನ ಬಲಭಾಗದಲ್ಲಿರುವ ⋮ ಟ್ಯಾಪ್ ಮಾಡಿ, ‘ನಿರ್ಬಂಧಿತ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಅನುಮತಿಸಿ’ ಆಯ್ಕೆಮಾಡಿ. ನಂತರ Budgie ಅನ್ನು ಮತ್ತೆ ಆನ್ ಮಾಡಿ</string>
+    <string name="android_may_refuse_the_first_time">ನೀವು APK ಅನ್ನು ಸ್ವತಃ ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿದ್ದರೆ, Android ಮೊದಲ ಬಾರಿ ನಿರಾಕರಿಸಬಹುದು (‘ನಿರ್ಬಂಧಿತ ಸೆಟ್ಟಿಂಗ್’ ಅಥವಾ “ಆ್ಯಪ್‌ಗೆ ಪ್ರವೇಶವನ್ನು ನಿರಾಕರಿಸಲಾಗಿದೆ”). ಅದರ ನಂತರವೇ ⋮ ಮೆನುವಿನಲ್ಲಿ ‘ನಿರ್ಬಂಧಿತ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಅನುಮತಿಸಿ’ ಕಾಣಿಸುತ್ತದೆ.</string>
     <plurals name="installing_models">
         <item quantity="one">%d ಮಾಡೆಲ್ ಇನ್‌ಸ್ಟಾಲ್ ಆಗುತ್ತಿದೆ</item>
         <item quantity="other">%d ಮಾಡೆಲ್‌ಗಳು ಇನ್‌ಸ್ಟಾಲ್ ಆಗುತ್ತಿವೆ</item>

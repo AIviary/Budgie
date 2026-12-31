@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Fljótandi hnappurinn og hljóðnemalykillinn.</string>
     <string name="tap_below_to_open_androids">Ýttu hér að neðan til að opna lyklaborðsstillingar Android, kveiktu á Budgie í listanum og komdu svo til baka.</string>
     <string name="turn_on_keyboard_voice_typing">Kveikja á raddinnslætti lyklaborðs</string>
-    <string name="step_1_allow_restricted_settings">1. Leyfa takmarkaðar stillingar</string>
-    <string name="open_app_info_tap_in">Opnaðu Upplýsingar um forrit, ýttu á ⋮ efst til hægri og veldu „Leyfa takmarkaðar stillingar“</string>
     <string name="please_read_and_agree_first">Lestu og samþykktu fyrst</string>
     <string name="try_it">Prófaðu</string>
     <string name="tap_here_and_dictate_something">Ýttu hér og lestu eitthvað inn</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Sláðu inn vistfang þjónsins</string>
     <string name="next">Áfram</string>
     <string name="on_this_phone_your_recording">Í þessum síma: upptakan þín fer ekki úr símanum. Í skýinu: Budgie sendir upptökuna til þjónustuaðilans sem þú velur. Gervigreindarhreinsun og þýðing senda textann, ekki upptökuna, til þjónustuaðilans sem þú velur.</string>
-    <string name="only_needed_if_you_installed">Aðeins nauðsynlegt ef þú settir APK-skrána upp sjálf(ur). Ef ⋮-valmyndin býður það ekki skaltu halda áfram í skref 2: sumar Android-útgáfur sýna það aðeins eftir að Android hefur hafnað einu sinni („Forritinu var neitað um aðgang“).</string>
     <string name="use_cloud_transcription">Nota uppskrift í skýinu</string>
     <string name="off_your_speech_stays_on">Slökkt: talið þitt fer ekki úr þessum síma. Kveikt: upptakan þín er send til þjónustunnar sem þú velur.</string>
     <string name="transcription_model">Uppskriftarlíkan</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Appelsínugulur hnappur: eitthvað fór úrskeiðis. Ýttu á hann til að reyna aftur eða ýttu á ✕ við hliðina til að fleygja.</string>
     <string name="recommended_for">Mælt með fyrir %1$s</string>
     <string name="battery_settings_for_this_phone">Rafhlöðustillingar fyrir þennan síma</string>
-    <string name="step_2_turn_on_budgie">2. Kveiktu á Budgie</string>
     <string name="turn_on_budgie">Kveikja á Budgie</string>
     <string name="on_but_not_running_turn_it">Kveikt en keyrir ekki. Slökktu og kveiktu aftur í aðgengisstillingunum.</string>
     <string name="opens_the_accessibility_settings_find">Opnar aðgengisstillingarnar: finndu „Budgie“ undir uppsettum forritum og kveiktu á því</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Sæki líkan</string>
     <string name="missing_set_it_in_budgie">Vantar: %1$s. Stilltu það í Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie notar aðgengisþjónustu Android í þrennum tilgangi:</string>
+    <string name="did_android_refuse">Hafnaði Android?</string>
+    <string name="open_app_info_then_turn_on_again">Opnaðu Upplýsingar um forrit, ýttu á ⋮ efst til hægri og veldu „Leyfa takmarkaðar stillingar“. Kveiktu síðan aftur á Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android gæti hafnað í fyrsta skiptið („Takmörkuð stilling“ eða „Forritinu var neitað um aðgang“) ef þú settir APK-skrána upp sjálf(ur). Fyrst eftir það býður ⋮-valmyndin „Leyfa takmarkaðar stillingar“.</string>
     <plurals name="installing_models">
         <item quantity="one">Set upp %d líkan</item>
         <item quantity="other">Set upp %d líkön</item>

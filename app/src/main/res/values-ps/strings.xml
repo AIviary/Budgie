@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">لامبوونکې تڼۍ او د مایکروفون تڼۍ.</string>
     <string name="tap_below_to_open_androids">د Android د کیبورډ د امستنو د پرانیستلو لپاره لاندې ټک ورکړئ، په لېست کې Budgie فعال کړئ، بیا راستانه شئ.</string>
     <string name="turn_on_keyboard_voice_typing">د کیبورډ غږیز ټایپ فعالول</string>
-    <string name="step_1_allow_restricted_settings">۱. محدودو امستنو ته اجازه ورکول</string>
-    <string name="open_app_info_tap_in">«د اپ معلومات» پرانیزئ، پورته په کونج کې پر ⋮ ټک ورکړئ، «محدودو امستنو ته اجازه ورکول» وټاکئ</string>
     <string name="please_read_and_agree_first">مهرباني وکړئ لومړی یې ولولئ او ومنئ</string>
     <string name="try_it">ویې ازمویئ</string>
     <string name="tap_here_and_dictate_something">دلته ټک ورکړئ او یو څه ډیکټه کړئ</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">د سرور پته ولیکئ</string>
     <string name="next">بل</string>
     <string name="on_this_phone_your_recording">په دې تلیفون کې: ستاسو ثبت شوی غږ همدلته پاتې کېږي. په کلاوډ کې: Budgie ستاسو ثبت شوی غږ هغه چمتو کوونکي ته لېږي چې تاسو یې ټاکئ. AI پاکونه او ژباړه متن، نه ثبت شوی غږ، هغه چمتو کوونکي ته لېږي چې تاسو یې ټاکئ.</string>
-    <string name="only_needed_if_you_installed">یوازې هغه وخت اړین دی چې APK مو پخپله نصب کړی وي. که د ⋮ مېنو یې نه لري، ۲م پړاو ته لاړ شئ: د Android ځینې نسخې یې یوازې هغه وخت ښیي چې Android یو ځل انکار کړی وي («اپ ته لاسرسی رد شو»).</string>
     <string name="use_cloud_transcription">په کلاوډ کې متن ته اړول کارول</string>
     <string name="off_your_speech_stays_on">بند: ستاسو وینا په دې تلیفون کې پاتې کېږي. فعال: ستاسو ثبت شوی غږ هغه خدمت ته ځي چې تاسو یې ټاکئ.</string>
     <string name="transcription_model">متن ته د اړولو ماډل</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">نارنجي تڼۍ: یوه ستونزه رامنځته شوه. د بیا هڅې لپاره پرې ټک ورکړئ، یا د غورځولو لپاره یې ترڅنګ پر ✕ ټک ورکړئ.</string>
     <string name="recommended_for">د %1$s لپاره سپارښتنه کېږي</string>
     <string name="battery_settings_for_this_phone">د دې تلیفون لپاره د بطرۍ امستنې</string>
-    <string name="step_2_turn_on_budgie">۲. Budgie فعالول</string>
     <string name="turn_on_budgie">Budgie فعالول</string>
     <string name="on_but_not_running_turn_it">فعال دی، خو کار نه کوي. د لاسرسي په امستنو کې یې بند او بیا فعال کړئ.</string>
     <string name="opens_the_accessibility_settings_find">د لاسرسي امستنې پرانیزي: په نصب شویو اپونو کې «Budgie» ومومئ او فعال یې کړئ</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">یو ماډل ډاونلوډېږي</string>
     <string name="missing_set_it_in_budgie">کم دي: %1$s. په Budgie کې یې وټاکئ.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie د Android د لاسرسي خدمت د درېیو کارونو لپاره کاروي:</string>
+    <string name="did_android_refuse">ایا Android انکار وکړ؟</string>
+    <string name="open_app_info_then_turn_on_again">«د اپ معلومات» پرانیزئ، پورته په کونج کې پر ⋮ ټک ورکړئ، «محدودو امستنو ته اجازه ورکول» وټاکئ. بیا Budgie یو ځل بیا فعال کړئ</string>
+    <string name="android_may_refuse_the_first_time">که APK مو پخپله نصب کړی وي، Android کېدای شي لومړی ځل انکار وکړي («محدوده امستنه» یا «اپ ته لاسرسی رد شو»). یوازې له هغې وروسته د ⋮ مېنو «محدودو امستنو ته اجازه ورکول» ښیي.</string>
     <plurals name="installing_models">
         <item quantity="one">%d ماډل نصبېږي</item>
         <item quantity="other">%d ماډلونه نصبېږي</item>

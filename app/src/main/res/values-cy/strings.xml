@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Y botwm arnofiol a\'r fysell meicroffon.</string>
     <string name="tap_below_to_open_androids">Tapiwch isod i agor gosodiadau bysellfwrdd Android, trowch Budgie ymlaen yn y rhestr, yna dewch yn ôl.</string>
     <string name="turn_on_keyboard_voice_typing">Troi teipio â llais y bysellfwrdd ymlaen</string>
-    <string name="step_1_allow_restricted_settings">1. Caniatáu gosodiadau cyfyngedig</string>
-    <string name="open_app_info_tap_in">Agorwch wybodaeth am yr ap, tapiwch ⋮ yn y gornel dde uchaf, dewiswch “Caniatáu gosodiadau cyfyngedig”</string>
     <string name="please_read_and_agree_first">Darllenwch a chytunwch yn gyntaf</string>
     <string name="try_it">Rhowch gynnig arni</string>
     <string name="tap_here_and_dictate_something">Tapiwch yma ac arddywedwch rywbeth</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Rhowch gyfeiriad y gweinydd</string>
     <string name="next">Nesaf</string>
     <string name="on_this_phone_your_recording">Ar y ffôn hwn: mae eich recordiad yn aros yma. Yn y cwmwl: mae Budgie yn anfon eich recordiad at y darparwr a ddewiswch. Mae tacluso ag AI a chyfieithu\'n anfon y testun, nid y recordiad, at y darparwr a ddewiswch.</string>
-    <string name="only_needed_if_you_installed">Dim ond ei angen os gosodoch chi\'r APK eich hun. Os nad yw\'r ddewislen ⋮ yn ei gynnig, ewch ymlaen gyda cham 2: dim ond ar ôl i Android wrthod unwaith mae rhai fersiynau o Android yn ei ddangos (“Gwrthodwyd mynediad i\'r ap”).</string>
     <string name="use_cloud_transcription">Defnyddio trawsgrifio yn y cwmwl</string>
     <string name="off_your_speech_stays_on">I ffwrdd: mae eich lleferydd yn aros ar y ffôn hwn. Ymlaen: mae eich recordiad yn mynd i\'r gwasanaeth a ddewiswch.</string>
     <string name="transcription_model">Model trawsgrifio</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Botwm oren: aeth rhywbeth o\'i le. Tapiwch ef i ailgeisio, neu tapiwch yr ✕ wrth ei ymyl i daflu.</string>
     <string name="recommended_for">Argymhellir ar gyfer %1$s</string>
     <string name="battery_settings_for_this_phone">Gosodiadau batri ar gyfer y ffôn hwn</string>
-    <string name="step_2_turn_on_budgie">2. Troi Budgie ymlaen</string>
     <string name="turn_on_budgie">Troi Budgie ymlaen</string>
     <string name="on_but_not_running_turn_it">Ymlaen, ond ddim yn rhedeg. Diffoddwch ef a\'i droi ymlaen eto yn y gosodiadau hygyrchedd.</string>
     <string name="opens_the_accessibility_settings_find">Mae\'n agor y gosodiadau hygyrchedd: chwiliwch am “Budgie” o dan yr apiau sydd wedi\'u gosod a\'i droi ymlaen</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Yn lawrlwytho model</string>
     <string name="missing_set_it_in_budgie">Ar goll: %1$s. Gosodwch hyn yn Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Mae Budgie yn defnyddio gwasanaeth hygyrchedd Android ar gyfer tri pheth:</string>
+    <string name="did_android_refuse">A wnaeth Android wrthod?</string>
+    <string name="open_app_info_then_turn_on_again">Agorwch wybodaeth am yr ap, tapiwch ⋮ yn y gornel dde uchaf, dewiswch “Caniatáu gosodiadau cyfyngedig”. Yna trowch Budgie ymlaen eto</string>
+    <string name="android_may_refuse_the_first_time">Gall Android wrthod y tro cyntaf (“Gosodiad cyfyngedig” neu “Gwrthodwyd mynediad i\'r ap”) os gosodoch chi\'r APK eich hun. Dim ond ar ôl hynny mae\'r ddewislen ⋮ yn cynnig “Caniatáu gosodiadau cyfyngedig”.</string>
     <plurals name="installing_models">
         <item quantity="zero">Yn gosod %d model</item>
         <item quantity="one">Yn gosod %d model</item>

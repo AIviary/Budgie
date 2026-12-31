@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">प्लवमानः पिञ्जः ध्वनिग्राहककीलः च।</string>
     <string name="tap_below_to_open_androids">Android इत्यस्य कीलफलकविन्यासान् उद्घाटयितुम् अधः स्पृशतु, सूच्यां Budgie सक्रियं करोतु, ततः प्रत्यागच्छतु।</string>
     <string name="turn_on_keyboard_voice_typing">कीलफलकस्य ध्वनिटङ्कणं सक्रियं करोतु</string>
-    <string name="step_1_allow_restricted_settings">1. प्रतिबन्धितविन्यासान् अनुमन्यताम्</string>
-    <string name="open_app_info_tap_in">अनुप्रयोगसूचनाम् उद्घाटयतु, उपरि दक्षिणतः ⋮ स्पृशतु, \"प्रतिबन्धितविन्यासान् अनुमन्यताम्\" इति चिनोतु</string>
     <string name="please_read_and_agree_first">कृपया प्रथमं पठतु सम्मन्यतां च</string>
     <string name="try_it">प्रयततु</string>
     <string name="tap_here_and_dictate_something">अत्र स्पृशतु किमपि श्रुतलेखं च करोतु</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">सर्वर्-सङ्केतं लिखतु</string>
     <string name="next">अग्रे</string>
     <string name="on_this_phone_your_recording">अस्यां दूरवाण्याम्: भवतः ध्वनिमुद्रणम् अत्रैव तिष्ठति। मेघे: Budgie भवतः ध्वनिमुद्रणं भवता चितं प्रदातारं प्रति प्रेषयति। AI परिष्कारः अनुवादः च भवता चितं प्रदातारं प्रति पाठं प्रेषयतः, न तु ध्वनिमुद्रणम्।</string>
-    <string name="only_needed_if_you_installed">केवलं तदा आवश्यकं यदि भवान् APK स्वयं संस्थापितवान्। यदि ⋮ सूच्याम् अयं विकल्पः नास्ति, तर्हि पदम् 2 गच्छतु: कानिचन Android संस्करणानि Android-द्वारा एकवारं निषेधे कृते एव तं दर्शयन्ति (\"अनुप्रयोगाय प्रवेशः निषिद्धः\")।</string>
     <string name="use_cloud_transcription">मेघीयम् अनुलेखनम् उपयुञ्जीत</string>
     <string name="off_your_speech_stays_on">निष्क्रियम्: भवतः भाषणम् अस्यां दूरवाण्यां तिष्ठति। सक्रियम्: भवतः ध्वनिमुद्रणं भवता चितां सेवां गच्छति।</string>
     <string name="transcription_model">अनुलेखनप्रतिरूपम्</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">नारङ्गवर्णः पिञ्जः: कश्चन दोषः अभवत्। पुनः प्रयतितुं तं स्पृशतु, अथवा त्यक्तुं तत्पार्श्वस्थं ✕ स्पृशतु।</string>
     <string name="recommended_for">%1$s कृते अनुशंसितम्</string>
     <string name="battery_settings_for_this_phone">अस्याः दूरवाण्याः विद्युत्कोषविन्यासाः</string>
-    <string name="step_2_turn_on_budgie">2. Budgie सक्रियं करोतु</string>
     <string name="turn_on_budgie">Budgie सक्रियं करोतु</string>
     <string name="on_but_not_running_turn_it">सक्रियम्, किन्तु न चलति। सुगम्यताविन्यासेषु निष्क्रियं कृत्वा पुनः सक्रियं करोतु।</string>
     <string name="opens_the_accessibility_settings_find">सुगम्यताविन्यासान् उद्घाटयति: संस्थापितेषु अनुप्रयोगेषु \"Budgie\" इति अन्विष्य सक्रियं करोतु</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">प्रतिरूपम् अवारोप्यते</string>
     <string name="missing_set_it_in_budgie">न्यूनम्: %1$s। तत् Budgie मध्ये स्थापयतु।</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie त्रिभ्यः कार्येभ्यः Android इत्यस्य सुगम्यतासेवाम् उपयुङ्क्ते:</string>
+    <string name="did_android_refuse">किम् Android निषेधम् अकरोत्?</string>
+    <string name="open_app_info_then_turn_on_again">अनुप्रयोगसूचनाम् उद्घाटयतु, उपरि दक्षिणतः ⋮ स्पृशतु, \"प्रतिबन्धितविन्यासान् अनुमन्यताम्\" इति चिनोतु। ततः Budgie पुनः सक्रियं करोतु</string>
+    <string name="android_may_refuse_the_first_time">यदि भवान् APK स्वयं संस्थापितवान्, तर्हि Android प्रथमवारं निषेद्धुं शक्नोति (\"प्रतिबन्धितविन्यासः\" अथवा \"अनुप्रयोगाय प्रवेशः निषिद्धः\")। ततः परम् एव ⋮ सूच्यां \"प्रतिबन्धितविन्यासान् अनुमन्यताम्\" इति विकल्पः दृश्यते।</string>
     <plurals name="installing_models">
         <item quantity="other">%d प्रतिरूपाणां संस्थापनं प्रचलति</item>
     </plurals>

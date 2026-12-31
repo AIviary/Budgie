@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Bhatani rinoyangarara nekiyi yemaikorofoni.</string>
     <string name="tap_below_to_open_androids">Dzvanya pasi apa kuti uvhure masetingi ekibhodhi eAndroid, batidza Budgie parondedzero, wodzoka.</string>
     <string name="turn_on_keyboard_voice_typing">Batidza kutaipa nezwi kwekibhodhi</string>
-    <string name="step_1_allow_restricted_settings">1. Bvumira masetingi akaganhurirwa (restricted settings)</string>
-    <string name="open_app_info_tap_in">Vhura App info, dzvanya ⋮ kumusoro kurudyi, sarudza \"Bvumira masetingi akaganhurirwa\" (Allow restricted settings)</string>
     <string name="please_read_and_agree_first">Ndapota tanga waverenga ubvume</string>
     <string name="try_it">Zviedze</string>
     <string name="tap_here_and_dictate_something">Dzvanya pano woita dictation yechinhu</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Isa kero yesevha</string>
     <string name="next">Mberi</string>
     <string name="on_this_phone_your_recording">Pafoni ino: zvawarekodha zvinogara pano. Mucloud: Budgie inotumira zvawarekodha kumupi wesevhisi waunosarudza. Kugadzirisa kweAI nekududzira zvinotumira mashoko, kwete zvarekodhwa, kumupi wesevhisi waunosarudza.</string>
-    <string name="only_needed_if_you_installed">Zvinodiwa chete kana wakaisa APK wega. Kana menyu ye⋮ isina sarudzo iyi, enderera mberi nedanho 2: mamwe mavhezheni eAndroid anoiratidza chete mushure mekunge Android yaramba kamwe (\"App was denied access\").</string>
     <string name="use_cloud_transcription">Shandisa kunyora zvataurwa mucloud</string>
     <string name="off_your_speech_stays_on">Zvakadzimwa: kutaura kwako kunogara pafoni ino. Zvakabatidzwa: zvawarekodha zvinoenda kusevhisi yaunosarudza.</string>
     <string name="transcription_model">Modhero yekunyora zvataurwa</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Bhatani reorenji: pane chakanganisika. Ridzvanye kuti uedze zvakare, kana dzvanya ✕ iri parutivi paro kuti urase.</string>
     <string name="recommended_for">Zvinokurudzirwa ku%1$s</string>
     <string name="battery_settings_for_this_phone">Masetingi ebhatiri efoni ino</string>
-    <string name="step_2_turn_on_budgie">2. Batidza Budgie</string>
     <string name="turn_on_budgie">Batidza Budgie</string>
     <string name="on_but_not_running_turn_it">Yakabatidzwa, asi haisi kushanda. Idzime woibatidza zvakare mumasetingi eAccessibility.</string>
     <string name="opens_the_accessibility_settings_find">Inovhura masetingi eAccessibility: tsvaga \"Budgie\" pasi pemaapp akaiswa woibatidza</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Kudhawunirodha modhero</string>
     <string name="missing_set_it_in_budgie">Zvisipo: %1$s. Zvisete muBudgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie inoshandisa sevhisi yeAccessibility yeAndroid pazvinhu zvitatu:</string>
+    <string name="did_android_refuse">Android yaramba here?</string>
+    <string name="open_app_info_then_turn_on_again">Vhura App info, dzvanya ⋮ kumusoro kurudyi, sarudza \"Bvumira masetingi akaganhurirwa\" (Allow restricted settings). Wobva wabatidza Budgie zvakare</string>
+    <string name="android_may_refuse_the_first_time">Android inogona kuramba pakutanga (\"Restricted setting\" kana \"App was denied access\") kana wakaisa APK wega. Mushure maizvozvo chete ndipo menyu ye⋮ painoratidza \"Bvumira masetingi akaganhurirwa\".</string>
     <plurals name="installing_models">
         <item quantity="one">Iri kuisa modhero %d</item>
         <item quantity="other">Iri kuisa mamodhero %d</item>

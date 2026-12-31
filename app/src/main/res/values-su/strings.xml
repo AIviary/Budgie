@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Tombol ngambang jeung tombol mikropon.</string>
     <string name="tap_below_to_open_androids">Ketok di handap pikeun muka setélan keyboard Android, hurungkeun Budgie dina daptar, teras balik deui.</string>
     <string name="turn_on_keyboard_voice_typing">Hurungkeun ngetik ku sora dina keyboard</string>
-    <string name="step_1_allow_restricted_settings">1. Idinan setélan anu diwatesan</string>
-    <string name="open_app_info_tap_in">Buka Inpo aplikasi, ketok ⋮ di katuhu luhur, pilih \"Idinan setélan anu diwatesan\"</string>
     <string name="please_read_and_agree_first">Mangga baca sareng satujuan heula</string>
     <string name="try_it">Cobaan</string>
     <string name="tap_here_and_dictate_something">Ketok di dieu sareng diktékeun naon waé</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Asupkeun alamat server</string>
     <string name="next">Salajengna</string>
     <string name="on_this_phone_your_recording">Dina ieu telepon: rékaman anjeun tetep di dieu. Dina cloud: Budgie ngirim rékaman anjeun ka panyadia anu dipilih ku anjeun. Beberesih AI jeung tarjamahan ngirim téks, sanés rékaman, ka panyadia anu dipilih ku anjeun.</string>
-    <string name="only_needed_if_you_installed">Ngan diperlukeun upami anjeun masang APK sorangan. Upami menu ⋮ teu nawarkeun éta, teraskeun ka léngkah 2: sababaraha vérsi Android némbongkeunana ngan saatos Android nampik sakali (\"Aksés aplikasi ditolak\").</string>
     <string name="use_cloud_transcription">Paké transkripsi cloud</string>
     <string name="off_your_speech_stays_on">Pareum: omongan anjeun tetep dina ieu telepon. Hurung: rékaman anjeun dikirim ka layanan anu dipilih ku anjeun.</string>
     <string name="transcription_model">Modél transkripsi</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Tombol oranyeu: aya anu salah. Ketok pikeun nyobaan deui, atawa ketok ✕ gigireunana pikeun miceun.</string>
     <string name="recommended_for">Disarankeun pikeun %1$s</string>
     <string name="battery_settings_for_this_phone">Setélan batré pikeun ieu telepon</string>
-    <string name="step_2_turn_on_budgie">2. Hurungkeun Budgie</string>
     <string name="turn_on_budgie">Hurungkeun Budgie</string>
     <string name="on_but_not_running_turn_it">Hurung, tapi henteu jalan. Pareuman teras hurungkeun deui dina setélan aksésibilitas.</string>
     <string name="opens_the_accessibility_settings_find">Muka setélan aksésibilitas: milarian \"Budgie\" dina aplikasi anu dipasang teras hurungkeun</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Keur ngunduh modél</string>
     <string name="missing_set_it_in_budgie">Kurang: %1$s. Setél dina Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie maké layanan aksésibilitas Android pikeun tilu hal:</string>
+    <string name="did_android_refuse">Naha Android nampik?</string>
+    <string name="open_app_info_then_turn_on_again">Buka Inpo aplikasi, ketok ⋮ di katuhu luhur, pilih \"Idinan setélan anu diwatesan\". Teras hurungkeun deui Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android tiasa nampik dina kahiji kalina (\"Setélan anu diwatesan\" atanapi \"Aksés aplikasi ditolak\") upami anjeun masang APK sorangan. Ngan saatos éta menu ⋮ nawarkeun \"Idinan setélan anu diwatesan\".</string>
     <plurals name="installing_models">
         <item quantity="other">Keur masang %d modél</item>
     </plurals>

@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Ny bokotra mitsinkafona sy ny bokotra mikrô.</string>
     <string name="tap_below_to_open_androids">Tsindrio etsy ambany hanokafana ny fandrindrana klavie an’i Android, velomy ao amin’ny lisitra i Budgie, dia miverena.</string>
     <string name="turn_on_keyboard_voice_typing">Velomy ny fanoratana am-peo amin’ny klavie</string>
-    <string name="step_1_allow_restricted_settings">1. Avelao ny fandrindrana voafetra</string>
-    <string name="open_app_info_tap_in">Sokafy ny « Momba ny rindranasa », tsindrio ny ⋮ eo ambony havanana, safidio ny « Avelao ny fandrindrana voafetra »</string>
     <string name="please_read_and_agree_first">Vakio ary ekeo aloha azafady</string>
     <string name="try_it">Andramo</string>
     <string name="tap_here_and_dictate_something">Tsindrio eto ary mampanorata zavatra</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Ampidiro ny adiresin’ny mpizara</string>
     <string name="next">Manaraka</string>
     <string name="on_this_phone_your_recording">Amin’ity finday ity: mijanona eto ny raki-peonao. Any amin’ny cloud: alefan’i Budgie any amin’ny mpamatsy fidinao ny raki-peonao. Ny fanadiovana AI sy ny fandikan-teny dia mandefa ny soratra, fa tsy ny raki-peo, any amin’ny mpamatsy fidinao.</string>
-    <string name="only_needed_if_you_installed">Tsy ilaina izany raha tsy ianao mihitsy no nametraka ny APK. Raha tsy ao amin’ny menio ⋮ izany, dia mankanesa amin’ny dingana 2: ny kinova Android sasany dia tsy mampiseho azy raha tsy efa nandà indray mandeha i Android (« Nolavina ny fidiran’ny rindranasa »).</string>
     <string name="use_cloud_transcription">Ampiasao ny famadihana ho soratra any amin’ny cloud</string>
     <string name="off_your_speech_stays_on">Maty: mijanona amin’ity finday ity ny feonao. Mandeha: mandeha any amin’ny serivisy fidinao ny raki-peonao.</string>
     <string name="transcription_model">Modely famadihana ho soratra</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Bokotra volomboasary: nisy olana. Tsindrio izy hamerenana, na tsindrio ny ✕ eo anilany hanariana.</string>
     <string name="recommended_for">Atolotra ho an’ny %1$s</string>
     <string name="battery_settings_for_this_phone">Fandrindrana ny bateria ho an’ity finday ity</string>
-    <string name="step_2_turn_on_budgie">2. Velomy i Budgie</string>
     <string name="turn_on_budgie">Velomy i Budgie</string>
     <string name="on_but_not_running_turn_it">Velona, nefa tsy miasa. Vonoy dia velomy indray ao amin’ny fandrindrana accessibilité.</string>
     <string name="opens_the_accessibility_settings_find">Manokatra ny fandrindrana accessibilité: tadiavo ao amin’ny rindranasa voapetraka i « Budgie » ary velomy</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Misintona modely</string>
     <string name="missing_set_it_in_budgie">Tsy ampy: %1$s. Apetraho ao amin’i Budgie izany.</string>
     <string name="budgie_uses_androids_accessibility_service">Mampiasa ny serivisy accessibilité an’i Android amin’ny zavatra telo i Budgie:</string>
+    <string name="did_android_refuse">Nandà ve i Android?</string>
+    <string name="open_app_info_then_turn_on_again">Sokafy ny « Momba ny rindranasa », tsindrio ny ⋮ eo ambony havanana, safidio ny « Avelao ny fandrindrana voafetra ». Avy eo, velomy indray i Budgie</string>
+    <string name="android_may_refuse_the_first_time">Mety handà i Android amin’ny voalohany (« Fandrindrana voafetra » na « Nolavina ny fidiran\'ny rindranasa ») raha ianao mihitsy no nametraka ny APK. Aorian’izay ihany vao aseho ao amin’ny menio ⋮ ny « Avelao ny fandrindrana voafetra ».</string>
     <plurals name="installing_models">
         <item quantity="one">Mametraka modely %d</item>
         <item quantity="other">Mametraka modely %d</item>

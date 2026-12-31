@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Хөвөгч товч ба микрофоны товч.</string>
     <string name="tap_below_to_open_androids">Доор товшиж Android-ийн гарын тохиргоог нээгээд, жагсаалтаас Budgie-г асааж, дараа нь буцаж ирнэ үү.</string>
     <string name="turn_on_keyboard_voice_typing">Гарын дуугаар бичихийг асаах</string>
-    <string name="step_1_allow_restricted_settings">1. Хязгаарласан тохиргоог зөвшөөрөх</string>
-    <string name="open_app_info_tap_in">Аппын мэдээллийг нээж, баруун дээд буланд ⋮ дээр товшоод, “Хязгаарласан тохиргоог зөвшөөрөх”-ийг сонгоно уу</string>
     <string name="please_read_and_agree_first">Эхлээд уншаад зөвшөөрнө үү</string>
     <string name="try_it">Туршаад үзээрэй</string>
     <string name="tap_here_and_dictate_something">Энд товшоод ямар нэгэн зүйл хэлж бичүүлнэ үү</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Серверийн хаягийг оруулна уу</string>
     <string name="next">Дараах</string>
     <string name="on_this_phone_your_recording">Энэ утсанд: таны бичлэг энд үлдэнэ. Үүлэнд: Budgie таны бичлэгийг таны сонгосон нийлүүлэгч рүү илгээнэ. AI цэгцлэлт болон орчуулга нь бичлэгийг биш, текстийг таны сонгосон нийлүүлэгч рүү илгээнэ.</string>
-    <string name="only_needed_if_you_installed">Зөвхөн APK-г өөрөө суулгасан бол хэрэгтэй. Хэрэв ⋮ цэсэнд байхгүй бол 2-р алхам руу шилжинэ үү: Android-ийн зарим хувилбар нэг удаа татгалзсаны дараа л үүнийг харуулдаг (“Аппын хандалтыг татгалзсан”).</string>
     <string name="use_cloud_transcription">Үүлэн дэх текст болголтыг ашиглах</string>
     <string name="off_your_speech_stays_on">Унтраалттай: таны яриа энэ утсанд үлдэнэ. Асаалттай: таны бичлэг таны сонгосон үйлчилгээ рүү очно.</string>
     <string name="transcription_model">Текст болгох загвар</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Улбар шар товч: алдаа гарсан. Дахин оролдох бол түүн дээр, хаях бол хажуугийн ✕ дээр товшино уу.</string>
     <string name="recommended_for">%1$s утсанд зөвлөмж болгох</string>
     <string name="battery_settings_for_this_phone">Энэ утасны батарейн тохиргоо</string>
-    <string name="step_2_turn_on_budgie">2. Budgie-г асаах</string>
     <string name="turn_on_budgie">Budgie-г асаах</string>
     <string name="on_but_not_running_turn_it">Асаалттай боловч ажиллахгүй байна. Хандалтын тохиргоонд унтраагаад дахин асаана уу.</string>
     <string name="opens_the_accessibility_settings_find">Хандалтын тохиргоог нээнэ: суулгасан аппуудаас “Budgie”-г олоод асаана уу</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Загвар татаж байна</string>
     <string name="missing_set_it_in_budgie">Дутуу: %1$s. Budgie-д тохируулна уу.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android-ийн хандалтын үйлчилгээг гурван зүйлд ашигладаг:</string>
+    <string name="did_android_refuse">Android татгалзсан уу?</string>
+    <string name="open_app_info_then_turn_on_again">Аппын мэдээллийг нээж, баруун дээд буланд ⋮ дээр товшоод, “Хязгаарласан тохиргоог зөвшөөрөх”-ийг сонгоно уу. Дараа нь Budgie-г дахин асаана уу</string>
+    <string name="android_may_refuse_the_first_time">APK-г өөрөө суулгасан бол Android эхний удаа татгалзаж болно (“Хязгаарласан тохиргоо” эсвэл “Аппын хандалтыг татгалзсан”). Зөвхөн үүний дараа ⋮ цэсэнд “Хязгаарласан тохиргоог зөвшөөрөх” гарч ирнэ.</string>
     <plurals name="installing_models">
         <item quantity="one">%d загвар суулгаж байна</item>
         <item quantity="other">%d загвар суулгаж байна</item>

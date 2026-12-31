@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">ഫ്ലോട്ടിംഗ് ബട്ടണും മൈക്രോഫോൺ കീയും.</string>
     <string name="tap_below_to_open_androids">Android-ന്റെ കീബോർഡ് ക്രമീകരണം തുറക്കാൻ താഴെ ടാപ്പ് ചെയ്യുക, ലിസ്റ്റിൽ Budgie ഓണാക്കിയ ശേഷം മടങ്ങിവരുക.</string>
     <string name="turn_on_keyboard_voice_typing">കീബോർഡ് വോയ്സ് ടൈപ്പിംഗ് ഓണാക്കുക</string>
-    <string name="step_1_allow_restricted_settings">1. നിയന്ത്രിത ക്രമീകരണം അനുവദിക്കുക</string>
-    <string name="open_app_info_tap_in">ആപ്പ് വിവരങ്ങൾ തുറന്ന്, മുകളിൽ വലതുവശത്തുള്ള ⋮ ടാപ്പ് ചെയ്ത്, ‘നിയന്ത്രിത ക്രമീകരണം അനുവദിക്കുക’ തിരഞ്ഞെടുക്കുക</string>
     <string name="please_read_and_agree_first">ആദ്യം വായിച്ച് സമ്മതിക്കുക</string>
     <string name="try_it">പരീക്ഷിച്ചുനോക്കുക</string>
     <string name="tap_here_and_dictate_something">ഇവിടെ ടാപ്പ് ചെയ്ത് എന്തെങ്കിലും ഡിക്റ്റേറ്റ് ചെയ്യുക</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">സെർവർ വിലാസം നൽകുക</string>
     <string name="next">അടുത്തത്</string>
     <string name="on_this_phone_your_recording">ഈ ഫോണിൽ: നിങ്ങളുടെ റെക്കോർഡിംഗ് ഇവിടെത്തന്നെ നിൽക്കും. ക്ലൗഡിൽ: നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന ദാതാവിന് Budgie റെക്കോർഡിംഗ് അയയ്ക്കും. AI ക്ലീനപ്പും വിവർത്തനവും നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന ദാതാവിന് ടെക്സ്റ്റാണ് അയയ്ക്കുന്നത്, റെക്കോർഡിംഗല്ല.</string>
-    <string name="only_needed_if_you_installed">APK നിങ്ങൾ സ്വയം ഇൻസ്റ്റാൾ ചെയ്തതാണെങ്കിൽ മാത്രം ആവശ്യമാണ്. ⋮ മെനുവിൽ ഇത് ഇല്ലെങ്കിൽ, ഘട്ടം 2-ലേക്ക് പോകുക: ചില Android പതിപ്പുകൾ ഒരിക്കൽ നിരസിച്ച ശേഷമേ (“ആപ്പിന് ആക്സസ് നിഷേധിച്ചു”) ഇത് കാണിക്കൂ.</string>
     <string name="use_cloud_transcription">ക്ലൗഡ് ട്രാൻസ്ക്രിപ്ഷൻ ഉപയോഗിക്കുക</string>
     <string name="off_your_speech_stays_on">ഓഫ്: നിങ്ങളുടെ സംഭാഷണം ഈ ഫോണിൽത്തന്നെ നിൽക്കും. ഓൺ: നിങ്ങളുടെ റെക്കോർഡിംഗ് നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന സേവനത്തിലേക്ക് പോകും.</string>
     <string name="transcription_model">ട്രാൻസ്ക്രിപ്ഷൻ മോഡൽ</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">ഓറഞ്ച് ബട്ടൺ: എന്തോ കുഴപ്പമുണ്ടായി. വീണ്ടും ശ്രമിക്കാൻ അതിൽ ടാപ്പ് ചെയ്യുക, അല്ലെങ്കിൽ ഉപേക്ഷിക്കാൻ അടുത്തുള്ള ✕ ടാപ്പ് ചെയ്യുക.</string>
     <string name="recommended_for">%1$s ഫോണിന് ശുപാർശ ചെയ്യുന്നത്</string>
     <string name="battery_settings_for_this_phone">ഈ ഫോണിനുള്ള ബാറ്ററി ക്രമീകരണം</string>
-    <string name="step_2_turn_on_budgie">2. Budgie ഓണാക്കുക</string>
     <string name="turn_on_budgie">Budgie ഓണാക്കുക</string>
     <string name="on_but_not_running_turn_it">ഓണാണ്, പക്ഷേ പ്രവർത്തിക്കുന്നില്ല. ഉപയോഗസഹായി ക്രമീകരണത്തിൽ അത് ഓഫാക്കി വീണ്ടും ഓണാക്കുക.</string>
     <string name="opens_the_accessibility_settings_find">ഉപയോഗസഹായി ക്രമീകരണം തുറക്കും: ഇൻസ്റ്റാൾ ചെയ്ത ആപ്പുകളിൽ “Budgie” കണ്ടെത്തി ഓണാക്കുക</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">മോഡൽ ഡൗൺലോഡ് ചെയ്യുന്നു</string>
     <string name="missing_set_it_in_budgie">ഇല്ലാത്തത്: %1$s. Budgie-യിൽ സജ്ജീകരിക്കുക.</string>
     <string name="budgie_uses_androids_accessibility_service">Android-ന്റെ ഉപയോഗസഹായി സേവനം Budgie മൂന്ന് കാര്യങ്ങൾക്കായി ഉപയോഗിക്കുന്നു:</string>
+    <string name="did_android_refuse">Android നിരസിച്ചോ?</string>
+    <string name="open_app_info_then_turn_on_again">ആപ്പ് വിവരങ്ങൾ തുറന്ന്, മുകളിൽ വലതുവശത്തുള്ള ⋮ ടാപ്പ് ചെയ്ത്, ‘നിയന്ത്രിത ക്രമീകരണം അനുവദിക്കുക’ തിരഞ്ഞെടുക്കുക. തുടർന്ന് Budgie വീണ്ടും ഓണാക്കുക</string>
+    <string name="android_may_refuse_the_first_time">APK നിങ്ങൾ സ്വയം ഇൻസ്റ്റാൾ ചെയ്തതാണെങ്കിൽ, Android ആദ്യ തവണ നിരസിച്ചേക്കാം (‘നിയന്ത്രിത ക്രമീകരണം’ അല്ലെങ്കിൽ “ആപ്പിന് ആക്സസ് നിഷേധിച്ചു”). അതിനുശേഷം മാത്രമേ ⋮ മെനുവിൽ ‘നിയന്ത്രിത ക്രമീകരണം അനുവദിക്കുക’ കാണിക്കൂ.</string>
     <plurals name="installing_models">
         <item quantity="one">%d മോഡൽ ഇൻസ്റ്റാൾ ചെയ്യുന്നു</item>
         <item quantity="other">%d മോഡലുകൾ ഇൻസ്റ്റാൾ ചെയ്യുന്നു</item>

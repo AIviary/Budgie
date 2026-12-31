@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Suzuvchi tugma va mikrofon tugmasi.</string>
     <string name="tap_below_to_open_androids">Android klaviatura sozlamalarini ochish uchun quyiga bosing, roʻyxatda Budgie’ni yoqing, keyin qaytib keling.</string>
     <string name="turn_on_keyboard_voice_typing">Klaviatura orqali ovoz bilan yozishni yoqish</string>
-    <string name="step_1_allow_restricted_settings">1. Cheklangan sozlamalarga ruxsat bering</string>
-    <string name="open_app_info_tap_in">“Ilova haqida”ni oching, yuqori oʻngdagi ⋮ belgisini bosing, “Cheklangan sozlamalarga ruxsat berish”ni tanlang</string>
     <string name="please_read_and_agree_first">Avval oʻqib chiqing va rozilik bering</string>
     <string name="try_it">Sinab koʻring</string>
     <string name="tap_here_and_dictate_something">Shu yerni bosing va biror narsani diktovka qiling</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Server manzilini kiriting</string>
     <string name="next">Keyingisi</string>
     <string name="on_this_phone_your_recording">Shu telefonda: yozuvingiz shu yerda qoladi. Bulutda: Budgie yozuvingizni siz tanlagan provayderga yuboradi. SI bilan yaxshilash va tarjima siz tanlagan provayderga ovoz yozuvini emas, matnni yuboradi.</string>
-    <string name="only_needed_if_you_installed">Faqat APK’ni oʻzingiz oʻrnatgan boʻlsangiz kerak. ⋮ menyusida bu variant boʻlmasa, 2-qadamga oʻting: baʼzi Android versiyalari uni Android bir marta rad etgandan keyingina koʻrsatadi (“Ilovaga ruxsat berilmadi”).</string>
     <string name="use_cloud_transcription">Bulutda matnga oʻgirishdan foydalanish</string>
     <string name="off_your_speech_stays_on">Oʻchiq: nutqingiz shu telefonda qoladi. Yoqilgan: yozuvingiz siz tanlagan xizmatga yuboriladi.</string>
     <string name="transcription_model">Matnga oʻgirish modeli</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Toʻq sariq tugma: xatolik yuz berdi. Qayta urinish uchun uni, bekor qilish uchun yonidagi ✕ belgisini bosing.</string>
     <string name="recommended_for">Tavsiya etilgan sozlamalar: %1$s</string>
     <string name="battery_settings_for_this_phone">Bu telefon uchun batareya sozlamalari</string>
-    <string name="step_2_turn_on_budgie">2. Budgie’ni yoqing</string>
     <string name="turn_on_budgie">Budgie’ni yoqish</string>
     <string name="on_but_not_running_turn_it">Yoqilgan, lekin ishlamayapti. Maxsus imkoniyatlar sozlamalarida oʻchirib, qayta yoqing.</string>
     <string name="opens_the_accessibility_settings_find">Maxsus imkoniyatlar sozlamalarini ochadi: oʻrnatilgan ilovalar orasidan “Budgie”ni toping va yoqing</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Model yuklab olinmoqda</string>
     <string name="missing_set_it_in_budgie">Yetishmaydi: %1$s. Budgie’da sozlang.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android’ning maxsus imkoniyatlar xizmatidan uch maqsadda foydalanadi:</string>
+    <string name="did_android_refuse">Android rad etdimi?</string>
+    <string name="open_app_info_then_turn_on_again">“Ilova haqida”ni oching, yuqori oʻngdagi ⋮ belgisini bosing, “Cheklangan sozlamalarga ruxsat berish”ni tanlang. Keyin Budgie’ni qayta yoqing</string>
+    <string name="android_may_refuse_the_first_time">APK’ni oʻzingiz oʻrnatgan boʻlsangiz, Android birinchi marta rad etishi mumkin (“Cheklangan sozlama” yoki “Ilovaga ruxsat berilmadi”). ⋮ menyusida “Cheklangan sozlamalarga ruxsat berish” varianti faqat shundan keyin chiqadi.</string>
     <plurals name="installing_models">
         <item quantity="one">%d ta model oʻrnatilmoqda</item>
         <item quantity="other">%d ta model oʻrnatilmoqda</item>

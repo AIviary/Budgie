@@ -351,9 +351,6 @@ internal fun keepRunningSummary(vendorLabel: UiText, makerHasOwnSettings: Boolea
 internal fun showsRestrictedSettings(sdkInt: Int, shown: ServiceShown, play: Boolean): Boolean =
     !play && sdkInt >= 33 && (shown == ServiceShown.OFF || shown == ServiceShown.NOT_RUNNING)
 
-internal fun turnOnTitle(restrictedShown: Boolean): UiText =
-    if (restrictedShown) UiText(R.string.step_2_turn_on_budgie) else UiText(R.string.turn_on_budgie)
-
 /** The accessibility step's "Turn on Budgie" subtitle; "on but not running" gets its own advice. */
 internal fun assistantServiceSubtitle(shown: ServiceShown): UiText = when (shown) {
     ServiceShown.ON -> UiText(R.string.on)
