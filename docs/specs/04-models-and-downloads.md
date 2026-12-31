@@ -669,8 +669,8 @@ sherpa-onnx-whisper-base.en | Whisper Base (English, older) | 161 MB | ★★★
 
 `LocalTranscriberIntegrationTest` is rewritten whole. It keeps every case it has after PR 3, with the same assertions:
 1. every catalog model (all seven, the legacy one included) loads and transcribes the English WAV, with both sentences ("your country" at least twice);
-2. with `WAV_DE`, every multilingual model transcribes German as German ("Wurst" and "Ende"), Whisper with "" and with "de";
-3. with `WAV_DE`, each offered Whisper translates into English ("sausage" or "end", no "Wurst") and then transcribes German again without reloading;
+2. with `WAV_DE`, every multilingual model transcribes German as German ("Ende" and "zwei"), Whisper with "" and with "de";
+3. with `WAV_DE`, each offered Whisper translates into English ("sausage" or "end", no "Wurst") and then transcribes German again without reloading ("Ende" and "zwei");
 4. Whisper models present transcribe about 70 s (the English WAV repeated with 1 s pauses) with at most two "your country" missing;
 5. the live segmenter case (PR 3's API): at least two parts before the end, at least three parts, six "your country", no doubled word at a join;
 6. the silence trimmer case (PR 3's API) with the first catalog model;
