@@ -55,7 +55,9 @@ internal class SileroDetector private constructor(private val vad: Vad) : VoiceD
             val segment = vad.front()
             vad.pop()
             val size = segment.samples.size
-            if (size > 0) return segment.start..segment.start + size - 1
+            // An Int holds 37 hours of 16 kHz samples.
+            val start = segment.start.toInt()
+            if (size > 0) return start..start + size - 1
         }
         return null
     }

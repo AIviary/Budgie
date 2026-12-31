@@ -184,7 +184,7 @@ jobs:
         if: steps.scope.outputs.docs_only != 'true'
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            --install "platforms;android-37.0" "cmake;3.22.1" "ndk;27.2.12479018" > /dev/null
+            --install "platforms;android-37.0" "cmake;3.31.6" "ndk;27.2.12479018" > /dev/null
       # Debug key on push and on pull_request. Fork pull requests receive no secrets; Gradle
       # then keeps the runner debug key. Never decode the release key on a pull request.
       - name: Decode debug signing key (when configured)

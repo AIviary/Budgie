@@ -7,7 +7,7 @@ This file holds the build-from-source steps, the test commands, CI APK details, 
 - JDK 17
 - Android SDK with platform 37
 - NDK r27c (`27.2.12479018`)
-- CMake 3.22.1 exactly (pinned in `app/build.gradle.kts`)
+- CMake 3.31.6 exactly (pinned in `app/build.gradle.kts`)
 
 Set `ANDROID_HOME`, or put `sdk.dir` in `local.properties`. On macOS the Makefile defaults `JAVA_HOME` and `ANDROID_HOME` to the Homebrew and Android Studio paths.
 
@@ -17,7 +17,7 @@ Set `ANDROID_HOME`, or put `sdk.dir` in `local.properties`. On macOS the Makefil
 git clone --recurse-submodules https://github.com/AIviary/Budgie.git && cd Budgie
 ```
 
-If the repository is already cloned, run `git submodule update --init --recursive` before the build. The native build needs the nine pinned submodules under `third_party/`.
+If the repository is already cloned, run `git submodule update --init --recursive` before the build. The native build needs the twelve pinned submodules under `third_party/`.
 
 ## Build
 
@@ -38,7 +38,7 @@ Gradle task names contain the flavor: `assembleFossDebug`, `assembleFossRelease`
 
 ## Native libraries
 
-Gradle builds the sherpa-onnx v1.13.8 JNI library from the pinned submodules under `third_party/`. Gradle takes ONNX Runtime 1.32.0 from Maven Central (`com.microsoft.onnxruntime:onnxruntime-android`). The task `extractOnnxRuntime` unpacks the AAR headers and the arm64-v8a library before CMake runs.
+Gradle builds the sherpa-onnx v2.0.4 JNI library from the pinned submodules under `third_party/`. Gradle takes ONNX Runtime 1.32.0 from Maven Central (`com.microsoft.onnxruntime:onnxruntime-android`). The task `extractOnnxRuntime` unpacks the AAR headers and the arm64-v8a library before CMake runs.
 
 ## Commands
 

@@ -6,9 +6,9 @@ SHELL := /bin/bash
 
 APK        := app/build/outputs/apk/foss/debug/app-foss-debug.apk
 
-# The desktop (Linux x64) JNI build of sherpa-onnx v1.13.8, for make integration-test.
-SHERPA_VERSION      := 1.13.8
-SHERPA_LINUX_SHA256 := f18bf581b408d8c28539c1b28899b4d4811faebb74eede08db21fd6e9243e346
+# The desktop (Linux x64) JNI build of sherpa-onnx v2.0.4, for make integration-test.
+SHERPA_VERSION      := 2.0.4
+SHERPA_LINUX_SHA256 := d255f68767dcf16e39fda1b7608b2848f420502e494130ce76f99793b74657de
 
 # Defaults for macOS/Homebrew; elsewhere set JAVA_HOME/ANDROID_HOME (or local.properties) yourself.
 ifeq ($(shell uname),Darwin)

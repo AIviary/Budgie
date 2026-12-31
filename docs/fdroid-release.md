@@ -21,14 +21,14 @@ If the clone already exists, fetch the submodules:
 git submodule update --init --recursive
 ```
 
-`git submodule status` must list nine paths. Each line must start with a space. A leading `-` means the submodule is missing. A leading `+` means the checkout is not the pinned commit.
+`git submodule status` must list twelve paths. Each line must start with a space. A leading `-` means the submodule is missing. A leading `+` means the checkout is not the pinned commit.
 
 The pins are:
 
-- `third_party/sherpa-onnx` at `11afbd0` (v1.13.8)
-- the other eight FetchContent libraries at the commits in the git index (`git submodule status` prints them)
+- `third_party/sherpa-onnx` at `4d40f91` (v2.0.4)
+- the other eleven FetchContent libraries at the commits in the git index (`git submodule status` prints them)
 
-ONNX Runtime comes from Maven Central as `com.microsoft.onnxruntime:onnxruntime-android:1.32.0`. F-Droid allows prebuilt FLOSS libraries from Maven Central. The build extracts that AAR and copies `libonnxruntime.so` once. It does not build ONNX Runtime from source. The native build needs NDK `27.2.12479018` (r27c), CMake 3.22.1 exactly (pinned in `app/build.gradle.kts`), JDK 17, and Android platform 37.
+ONNX Runtime comes from Maven Central as `com.microsoft.onnxruntime:onnxruntime-android:1.32.0`. F-Droid allows prebuilt FLOSS libraries from Maven Central. The build extracts that AAR and copies `libonnxruntime.so` once. It does not build ONNX Runtime from source. The native build needs NDK `27.2.12479018` (r27c), CMake 3.31.6 exactly (pinned in `app/build.gradle.kts`), JDK 17, and Android platform 37.
 
 ## Build flavor
 

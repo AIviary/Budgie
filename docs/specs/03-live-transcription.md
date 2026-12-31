@@ -160,7 +160,7 @@ If building it throws, the detector goes back to the pool before the exception i
    - Later feeds do nothing. `finish` returns `Failed`.
 6. **`finish()`**, called once on the transcribe worker after the stop:
    - It flushes the detector, collects the last segments and submits what the planner still holds.
-   - It does **not** feed the last incomplete window. The native VAD never classifies fewer than 512 samples, not even on flush (§5.6, confirmed in sherpa-onnx v1.13.8 `voice-activity-detector.cc`: `Flush` ignores `last_`). The padding of the last segment already reaches the end of the audio, so those samples are not lost.
+   - It does **not** feed the last incomplete window. The native VAD never classifies fewer than 512 samples, not even on flush (§5.6). Since sherpa-onnx v2.0.2, `Flush` in `voice-activity-detector.cc` adds the samples left over in `last_` to a segment that is still open, without classifying them (v1.13.8 ignored them). Budgie feeds whole windows only, so nothing is left over. The padding of the last segment already reaches the end of the audio, so those samples are not lost.
    - It closes in a `finally`, so the detector goes back even if flushing throws (§5.1). Then it waits for the parts in order, outside its lock.
    - Results:
      - no part at all: `NoSpeech`;
@@ -583,7 +583,7 @@ Test audio can use samples whose value encodes their position (the tests use `in
   - **Moved to the new API:** the live case uses `LiveSegmenter(SileroDetector.load(...)!!) { ... }`, and the trim case uses `SilenceTrimmer.trim(detector, ...)`.
   - **Three new VAD cases**, needing only `SHERPA_JNI_DIR` and `BUDGIE_TEST_WAV`:
     - positions start at 0 after `reset`, and two passes give the same segments;
-    - feeding a trailing partial window before `flush` doesn't change the segments (§5.6);
+    - feeding a trailing partial window before `flush` only makes the segment that is still open longer by those samples (§5.6; before sherpa-onnx v2.0.2 it changed nothing);
     - `release` twice is safe.
 
 ## Phone checklist

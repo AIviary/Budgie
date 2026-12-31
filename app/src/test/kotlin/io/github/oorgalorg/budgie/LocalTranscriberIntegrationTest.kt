@@ -207,7 +207,7 @@ internal class LocalTranscriberIntegrationTest {
         }
     }
 
-    @Test fun `a partial window before the flush changes no segment of the native VAD`() {
+    @Test fun `a partial window before the flush only makes the open segment of the native VAD longer`() {
         val speech = english()
         // Stops two thirds into the speech, 300 samples into a window.
         val withPause = FloatArray(16_000) + speech.copyOf(speech.size * 2 / 3)
@@ -227,7 +227,8 @@ internal class LocalTranscriberIntegrationTest {
             val out = mutableListOf<IntRange>()
             while (!vad.empty()) {
                 val segment = vad.front()
-                out += segment.start until segment.start + segment.samples.size
+                val start = segment.start.toInt()
+                out += start until start + segment.samples.size
                 vad.pop()
             }
             return out
@@ -235,8 +236,20 @@ internal class LocalTranscriberIntegrationTest {
         afterwards({ vad.release(); detector.release() }) {
             val windowsOnly = native(partial = false)
             assertTrue(windowsOnly.isNotEmpty())
-            assertEquals(windowsOnly, native(partial = true))
+            val open = windowsOnly.last()
+            assertEquals(windowsOnly.dropLast(1).plusElement(open.first..open.last + 300), native(partial = true))
             assertEquals("SileroDetector uses the app's settings", windowsOnly, segments(detector, audio))
+        }
+    }
+
+    @Test fun `a damaged model file gives no transcriber instead of ending the process`() {
+        assumeTrue(jni)
+        val root = Files.createTempDirectory("damaged").toFile()
+        afterwards({ root.deleteRecursively() }) {
+            val dir = File(root, "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8").apply { mkdir() }
+            File(dir, "model.int8.onnx").writeBytes(ByteArray(4_000) { 1 })
+            File(dir, "tokens.txt").writeText("<blk> 0\n")
+            assertNull(LocalTranscriber.create(dir, numThreads = 1))
         }
     }
 
