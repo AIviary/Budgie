@@ -359,7 +359,7 @@ jobs:
           python3 scripts/fetch_integration_fixtures.py build/integration-models build/integration-wavs
       - name: Run integration tests
         if: github.event_name == 'push' || steps.scope.outputs.run_tests == 'true'
-        run: make integration-test MODELS=build/integration-models WAV=build/integration-wavs/en.wav WAV_DE=build/integration-wavs/de.wav
+        run: make integration-test MODELS=build/integration-models WAV=build/integration-wavs/en.wav WAV_DE=build/integration-wavs/de.wav WAVS_SENSE_VOICE=build/integration-wavs
       - name: Check fixture cache size
         if: github.event_name == 'push' || steps.scope.outputs.run_tests == 'true'
         run: |

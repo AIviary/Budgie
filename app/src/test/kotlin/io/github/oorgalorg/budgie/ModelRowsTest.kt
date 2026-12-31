@@ -75,8 +75,8 @@ internal class ModelRowsTest {
             assertEquals(RowSubtitle.Failed("No connection. Tap to continue."), row(lastError = "No connection. Tap to continue.", paused = 0.4f, style = style).subtitle)
             assertEquals(RowSubtitle.Paused(45), row(paused = 0.456f, style = style).subtitle)
         }
-        assertEquals(RowSubtitle.Info("★★★★ Many languages · 375 MB\n99 languages"), row().subtitle)
-        assertEquals("an installed model doesn't show an old error", RowSubtitle.Info("★★★★ Many languages · 375 MB\n99 languages"), row(installed = true, lastError = "x").subtitle)
+        assertEquals(RowSubtitle.Info("Fair accuracy · 375 MB\n99 languages"), row().subtitle)
+        assertEquals("an installed model doesn't show an old error", RowSubtitle.Info("Fair accuracy · 375 MB\n99 languages"), row(installed = true, lastError = "x").subtitle)
         assertEquals(RowSubtitle.Info("375 MB · 99 languages"), row(style = RowStyle.SETUP).subtitle)
         assertEquals(RowSubtitle.Info("Installed · 99 languages"), row(installed = true, style = RowStyle.SETUP).subtitle)
         assertEquals(RowSubtitle.Info("Installed · 99 languages"), row(installed = true, lastError = "x", style = RowStyle.SETUP).subtitle)

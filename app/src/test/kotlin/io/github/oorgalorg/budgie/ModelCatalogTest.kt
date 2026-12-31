@@ -11,7 +11,7 @@ internal class ModelCatalogTest {
     private fun render(catalog: List<Model>): String = buildString {
         for (m in catalog) {
             val offer = if (m.legacy) "legacy" else "offered"
-            append("${m.archive} | ${m.name} | ${m.sizeMb} MB | ${m.quality} | ${m.languages} | ${m.family.name} | $offer\n")
+            append("${m.archive} | ${m.name} | ${m.sizeMb} MB | ${m.accuracy.word} | ${m.languages} | ${m.family.name} | $offer\n")
             for (d in m.downloads) append("  ${d.url} | ${d.size} | ${d.sha256}\n")
         }
     }
@@ -23,7 +23,7 @@ internal class ModelCatalogTest {
         for (i in 0 until maxOf(expected.size, actual.size)) {
             assertEquals("golden line ${i + 1}", expected.getOrNull(i), actual.getOrNull(i))
         }
-        assertEquals(30, golden.count { it == '\n' })
+        assertEquals(33, golden.count { it == '\n' })
     }
 
     @Test fun `downloads are the loose files under the base URL, or the one archive`() {
@@ -46,7 +46,7 @@ internal class ModelCatalogTest {
     @Test fun `archives are distinct catalog names with a size and languages`() {
         val archives = MODEL_CATALOG.map { it.archive }
         assertEquals(archives.size, archives.toSet().size)
-        assertEquals(7, MODEL_CATALOG.size)
+        assertEquals(8, MODEL_CATALOG.size)
         for (m in MODEL_CATALOG) {
             assertTrue(m.archive, m.archive.startsWith("sherpa-onnx-"))
             assertTrue(m.archive, m.sizeMb > 0)
@@ -78,12 +78,16 @@ internal class ModelCatalogTest {
         assertEquals(104_337_827L, (archived.single().source as ModelSource.Archive).size)
     }
 
-    @Test fun `the English-only Whisper Base is the only legacy model`() {
-        assertEquals(listOf("sherpa-onnx-whisper-base.en"), MODEL_CATALOG.filter { it.legacy }.map { it.archive })
+    @Test fun `the replaced models are legacy, last in the list`() {
+        val legacy = listOf(
+            "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8", "sherpa-onnx-moonshine-tiny-en-int8", "sherpa-onnx-whisper-base.en",
+        )
+        assertEquals(legacy, MODEL_CATALOG.filter { it.legacy }.map { it.archive })
+        assertEquals(legacy, MODEL_CATALOG.takeLast(legacy.size).map { it.archive })
         val offeredWhisper = MODEL_CATALOG.filter { !it.legacy && it.family == ModelFamily.WHISPER }
         assertEquals(listOf("Whisper Base", "Whisper Small"), offeredWhisper.map { it.name })
         assertTrue(offeredWhisper.all { it.languages == "99 languages" })
         val european = MODEL_CATALOG.filter { it.languages == "25 European languages" }.map { it.name }
-        assertEquals(listOf("Parakeet 0.6B", "Parakeet Ultra"), european)
+        assertEquals(listOf("Parakeet Ultra", "Parakeet 0.6B v3"), european)
     }
 }

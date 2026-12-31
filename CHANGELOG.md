@@ -4,8 +4,14 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Added
+- SenseVoice Small, a local model for Mandarin, Cantonese, Japanese, Korean and English (240 MB).
+
 ### Changed
 - sherpa-onnx, the library that runs the local models, is now 2.0.4 (was 1.13.8).
+- Each model shows one word for its accuracy (Excellent, Good, Fair or Basic) in place of stars.
+- Parakeet 0.6B is now called Parakeet 0.6B v3. It and Moonshine Tiny are no longer offered for download. An installed one keeps working.
+- The setup assistant recommends Parakeet Ultra in place of Parakeet 0.6B.
 
 ### Fixed
 - A local model that sherpa-onnx cannot load, for example because a file is damaged, no longer ends the app. Budgie reports that the model could not be loaded.

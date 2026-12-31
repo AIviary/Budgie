@@ -360,10 +360,10 @@ internal fun assistantServiceSubtitle(shown: ServiceShown): String = when (shown
 
 /**
  * The model the assistant marks "(recommended)": the small English model on a phone set to
- * English, else the multilingual Parakeet. A test checks that the catalog has both names.
+ * English, else Parakeet Ultra. A test checks that the catalog has both names.
  */
 internal fun recommendedModelName(language: String): String =
-    if (language == "en") "Parakeet 110M" else "Parakeet 0.6B"
+    if (language == "en") "Parakeet 110M" else "Parakeet Ultra"
 
 /** The sizes of the smallest and the largest model the assistant offers, as "min–max" in MB. */
 internal fun downloadSizeRangeMb(): String {

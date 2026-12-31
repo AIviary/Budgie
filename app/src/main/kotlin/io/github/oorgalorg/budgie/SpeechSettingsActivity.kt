@@ -35,7 +35,7 @@ internal class SpeechSettingsActivity : StatusScreen() {
             val localOnly = vertical(0)
             localOnly.addView(sectionHeader("Models on this phone"))
             for (model in MODEL_CATALOG) localOnly.addView(modelRowView(modelRows, model))
-            localOnly.addView(note("Parakeet 110M and Moonshine understand English only."))
+            localOnly.addView(note("Parakeet 110M understands English only."))
             addView(localOnly)
             onRefresh {
                 val local = prefs()[Prefs.USE_LOCAL]
@@ -126,6 +126,6 @@ internal class SpeechSettingsActivity : StatusScreen() {
 
     private companion object {
         const val TAG = "Budgie"
-        const val LANGUAGE_NOTE = "The language you speak. Used by Whisper and cloud transcription, and as the source when translating. Set it if short dictations come out in the wrong language. Parakeet always detects the language itself."
+        const val LANGUAGE_NOTE = "The language you speak. Used by Whisper, SenseVoice and cloud transcription, and as the source when translating. Set it if short dictations come out in the wrong language. Parakeet always detects the language itself."
     }
 }

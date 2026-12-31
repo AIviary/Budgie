@@ -45,7 +45,7 @@ Gradle builds the sherpa-onnx v2.0.4 JNI library from the pinned submodules unde
 ```bash
 make build             # foss debug APK
 make test              # unit tests of both flavors
-make integration-test MODELS=/dir WAV=en.wav [WAV_DE=de.wav] [DOWNLOAD=1]
+make integration-test MODELS=/dir WAV=en.wav [WAV_DE=de.wav] [WAVS_SENSE_VOICE=/dir] [DOWNLOAD=1]
 make adb-install       # build + install via ADB
 make clean
 python3 scripts/inherited_lines.py           # list inherited lines

@@ -283,7 +283,7 @@ internal class DictationOwner(private val context: Context) {
         override fun wantedKey(): ModelLoadKey? = wantedLoadKey()
         override fun load(key: ModelLoadKey): LocalTranscriber? = loadModel(key)
         override fun release(model: LocalTranscriber) = model.release()
-        override fun isWhisper(model: LocalTranscriber): Boolean = model.isWhisper
+        override fun usesLanguage(model: LocalTranscriber): Boolean = model.usesLanguage
         override fun afterUnload() = CpuPin.clear()
     }
 

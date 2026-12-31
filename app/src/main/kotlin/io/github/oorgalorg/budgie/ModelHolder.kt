@@ -18,7 +18,8 @@ internal interface LocalModelSource<M : Any> {
 
     fun release(model: M)
 
-    fun isWhisper(model: M): Boolean
+    /** Its load depends on the language setting. */
+    fun usesLanguage(model: M): Boolean
 
     /** The service: `CpuPin.clear()`. */
     fun afterUnload()
@@ -68,8 +69,8 @@ internal class ModelHolder<M : Any>(
             // Here, not in the caller: loads write the failure on this thread too.
             if (retryFailed || wanted != failed) failed = null
             val now = held
-            val whisper = now != null && source.isWhisper(now.model)
-            when (modelSyncAction(local, now?.key, whisper, wanted, allowLoad)) {
+            val usesLanguage = now != null && source.usesLanguage(now.model)
+            when (modelSyncAction(local, now?.key, usesLanguage, wanted, allowLoad)) {
                 ModelSyncAction.NONE -> false
                 ModelSyncAction.LOAD -> loadKey(wanted)
                 ModelSyncAction.UNLOAD -> {
