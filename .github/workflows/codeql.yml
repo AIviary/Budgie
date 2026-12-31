@@ -53,7 +53,7 @@ jobs:
         name: Install Android platform, CMake, and NDK r27c
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            --install "platforms;android-37.0" "cmake;3.22.1" "ndk;27.2.12479018" > /dev/null
+            --install "platforms;android-37.0" "cmake;3.31.6" "ndk;27.2.12479018" > /dev/null
       - if: matrix.language == 'java-kotlin'
         name: Pin Kotlin for CodeQL
         run: |

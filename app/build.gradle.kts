@@ -32,7 +32,7 @@ android {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             // Exactly the version CI installs and F-Droid builds with, for identical native output.
-            version = "3.22.1"
+            version = "3.31.6"
         }
     }
 

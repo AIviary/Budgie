@@ -4,6 +4,12 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Changed
+- sherpa-onnx, the library that runs the local models, is now 2.0.4 (was 1.13.8).
+
+### Fixed
+- A local model that sherpa-onnx cannot load, for example because a file is damaged, no longer ends the app. Budgie reports that the model could not be loaded.
+
 ## 2.5.0-beta.3 – 2026-12-30
 
 This is a beta of 2.5.0.
