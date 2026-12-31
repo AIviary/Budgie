@@ -6,9 +6,9 @@ SHELL := /bin/bash
 
 APK        := app/build/outputs/apk/foss/debug/app-foss-debug.apk
 
-# The desktop (Linux x64) JNI build of sherpa-onnx v1.13.8, for make integration-test.
-SHERPA_VERSION      := 1.13.8
-SHERPA_LINUX_SHA256 := f18bf581b408d8c28539c1b28899b4d4811faebb74eede08db21fd6e9243e346
+# The desktop (Linux x64) JNI build of sherpa-onnx v2.0.4, for make integration-test.
+SHERPA_VERSION      := 2.0.4
+SHERPA_LINUX_SHA256 := d255f68767dcf16e39fda1b7608b2848f420502e494130ce76f99793b74657de
 
 # Defaults for macOS/Homebrew; elsewhere set JAVA_HOME/ANDROID_HOME (or local.properties) yourself.
 ifeq ($(shell uname),Darwin)
@@ -39,7 +39,7 @@ test:
 	./gradlew testFossDebugUnitTest testPlayDebugUnitTest
 
 ## Load every catalog model through the real JNI and transcribe a WAV (Linux x64).
-## Usage: make integration-test MODELS=/dir/with/one/subdir/per/model WAV=/path/en.wav [WAV_DE=/path/de.wav] [DOWNLOAD=1]
+## Usage: make integration-test MODELS=/dir/with/one/subdir/per/model WAV=/path/en.wav [WAV_DE=/path/de.wav] [WAVS_SENSE_VOICE=/dir] [DOWNLOAD=1]
 ## DOWNLOAD=1 also downloads Moonshine Tiny and Parakeet 110M for real, with one cut connection each (about 230 MB).
 integration-test:
 	@test -n "$(MODELS)" -a -n "$(WAV)" || (echo "Usage: make integration-test MODELS=... WAV=..." && exit 1)
@@ -47,13 +47,17 @@ integration-test:
 	@$(MAKE) --no-print-directory $(SHERPA_LINUX_JNI)
 	set -o pipefail; SHERPA_JNI_DIR=$(abspath $(SHERPA_LINUX_JNI)) LD_LIBRARY_PATH=$(abspath $(SHERPA_LINUX_JNI)) \
 	BUDGIE_MODELS_DIR=$(abspath $(MODELS)) BUDGIE_TEST_WAV=$(abspath $(WAV)) \
-	$(if $(WAV_DE),BUDGIE_TEST_WAV_DE=$(abspath $(WAV_DE))) $(if $(filter 1,$(DOWNLOAD)),BUDGIE_TEST_DOWNLOAD=1) \
-	./gradlew testFossDebugUnitTest --tests '*LocalTranscriberIntegrationTest*' --rerun -i | grep -E '^ *(Parakeet|Whisper|Moonshine|Trimmed)|BUILD|FAIL|Assertion'
+	$(if $(WAV_DE),BUDGIE_TEST_WAV_DE=$(abspath $(WAV_DE))) $(if $(WAVS_SENSE_VOICE),BUDGIE_TEST_WAVS_SENSE_VOICE=$(abspath $(WAVS_SENSE_VOICE))) $(if $(filter 1,$(DOWNLOAD)),BUDGIE_TEST_DOWNLOAD=1) \
+	./gradlew testFossDebugUnitTest --tests '*LocalTranscriberIntegrationTest*' --rerun -i | grep -E '^ *(Parakeet|Whisper|Moonshine|SenseVoice|Trimmed)|BUILD|FAIL|Assertion'
 
 # Unpacked into a temporary folder and renamed when complete, so an interrupted run is repeated.
 $(SHERPA_LINUX_JNI):
 	mkdir -p build
-	curl -fSL -o build/linux-jni.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v$(SHERPA_VERSION)/$(SHERPA_LINUX_NAME).tar.bz2
+	@if [ -f build/linux-jni.tar.bz2 ] && echo "$(SHERPA_LINUX_SHA256)  build/linux-jni.tar.bz2" | sha256sum -c --status; then \
+		echo "Using cached build/linux-jni.tar.bz2"; \
+	else \
+		curl -fSL -o build/linux-jni.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v$(SHERPA_VERSION)/$(SHERPA_LINUX_NAME).tar.bz2; \
+	fi
 	echo "$(SHERPA_LINUX_SHA256)  build/linux-jni.tar.bz2" | sha256sum -c -
 	rm -rf build/linux-jni.tmp build/$(SHERPA_LINUX_NAME)
 	mkdir build/linux-jni.tmp

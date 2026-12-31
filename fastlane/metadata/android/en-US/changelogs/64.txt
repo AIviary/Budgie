@@ -1,0 +1,1 @@
+Beta. Turning on the accessibility service no longer crashes. The overlay asked Android for the window manager while the service was still being created.

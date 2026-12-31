@@ -113,6 +113,7 @@ Backup rules: **Yes** (backed up and restored), **Never** (never leaves the phon
 | `button_right_edge_landscape` | Boolean | portrait's value | Yes | |
 | `button_y_portrait` | Float | `0.5` | Yes | |
 | `button_y_landscape` | Float | portrait's value | Yes | |
+| `button_display` | String | `""` | Yes | empty = main screen; else the display name |
 
 The cloud prefs keep their keys, defaults and reads in PR 2's provider table; they are declared here too, so the backup rules and the golden test cover them: `transcription_provider` and `post_processing_provider` (String, Yes), the nine `<provider>_transcription_model` / `<provider>_post_processing_model` prefs of PR 2's table (String, Yes), `custom_base_url` (String, Yes), and the five key prefs `api_key`, `openrouter_api_key`, `anthropic_api_key`, `gemini_api_key`, `custom_api_key` (String, **Never**). They are built from PR 2's table (`CloudProvider.entries`, `CloudTask`), so a provider added there is covered without an edit here. (tests prep) Each is an `OptionalStringPref` (default null): PR 2's table keeps the real defaults, so the declaration only names the key, type and rule. In the golden table, a landscape button pref's declared `default` is the portrait default (`true`, `0.5`); the fallback itself is `buttonPosition`'s.
 
@@ -265,7 +266,7 @@ On the main screen, the row that opens this screen gets the subtitle "When the b
 
 ### The cleanup note on the main screen (§7.1)
 
-The note under "Clean up with AI" follows the mode and is updated by a refresher: "A language model fixes punctuation, grammar and recognition errors. " followed by `Prefs.cleanupHint(mode)`:
+The note under "Clean up with AI" follows the mode and is updated by a refresher: "A language model fixes punctuation, grammar and recognition errors. " followed by `Prefs.cleanupHint(mode)`. After it, a second note is `CleanupPrompts.DISCLAIMER`: a third-party model can return incomplete, incorrect, or unexpected text. The mode hint:
 - `hold` (and any unknown value): "Tap the button for a plain dictation; hold it to dictate with cleanup (the button turns purple)."
 - `always`: "Every dictation is cleaned up (the button turns purple). To skip cleanup once, hold the button and slide onto the crossed-out sparkle."
 - `never`: "Dictations are inserted as recognized, without cleanup."
@@ -546,4 +547,4 @@ Written while preparing the tests and stubs; for the implementation agent.
 - §7.8 (old keys never removed): left. `use_post_processing` and the old prompt keys are still read by upgrades and are in old backups; removing them gains nothing.
 - The performance-preset dropdown itself: a later PR, built on the functions above.
 - ~~Dropping restored values whose type doesn't match the declaration~~: done in review round 1 (see `SettingsBackup.kt` above); `onRestore` itself is unchanged.
-- Moving the remaining hard-coded UI strings to `strings.xml` (CONTRIBUTING asks for help with it).
+- ~~Moving the remaining hard-coded UI strings to `strings.xml`~~: done, with translations.

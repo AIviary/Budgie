@@ -1,6 +1,6 @@
 # Privacy Policy for Budgie
 
-Last updated: December 28, 2026.
+Last updated: December 30, 2026.
 
 This privacy policy applies to the Budgie Android app, app ID `io.github.oorgalorg.budgie`. It applies to every copy of the app: Google Play, GitHub releases and F-Droid.
 
@@ -40,7 +40,7 @@ In cloud mode, Budgie sends the recording directly from the phone to the transcr
 - Google Gemini API.
 - A custom server that is compatible with the OpenAI API. You enter its address.
 
-Budgie sends the recording, the model name and, if you set one, the language. With silence trimming on (the default), Budgie sends only the parts of the recording with speech. When Budgie finds no speech, it sends nothing.
+Budgie sends the recording, the model name and, if you set one that the service is known to accept, the language. With silence trimming on (the default), Budgie sends only the parts of the recording with speech. When Budgie finds no speech, it sends nothing.
 
 For a long recording, Gemini transcription uploads the audio with the Gemini Files API. Google keeps an uploaded file for a maximum of 48 hours. Budgie asks Google to delete the file when the transcript arrives. If that request fails, or the connection drops before Budgie learns the name of the file, Google deletes the file after 48 hours.
 
@@ -56,6 +56,8 @@ When cleanup runs, or when you select a translation language, Budgie sends the t
 - The target language, for a translation.
 
 Budgie does not send the name of the app that you dictate into. Saved prompts that you do not select stay on the phone.
+
+Budgie uses third-party AI services for cleanup and translation. Those services and models are outside Budgie's control. Instructions that Budgie sends aim to keep your meaning. A model can still change, omit, or add words. Budgie does not guarantee that the result is accurate, complete, or fit for a given use. Review inserted text before you rely on it.
 
 ### API keys
 
@@ -115,7 +117,7 @@ Budgie stores no time and no count of app use. It never sends an app name to a t
 
 ### Local network
 
-On Android 17 and later, a custom server on your home network needs the local network permission. Budgie asks for it when you save such an address. Budgie uses it only to connect to that server.
+On Android 17 and later, a custom server on your home network needs the local network permission. Budgie asks for it when you save such an address, including a LAN-style name such as `pc`, `nas.local` or `box.ts.net`. Budgie uses it only to connect to that server. Loopback does not need this permission.
 
 ### Notifications
 
@@ -163,7 +165,11 @@ On the free tier of the Gemini API, Google can use what you send to improve its 
 
 ## Security
 
-- Budgie connects to the internet only over HTTPS. Android blocks plain HTTP for Budgie, and Budgie refuses an `http://` server address.
+- Public hosts, built-in providers, model downloads and the update check use HTTPS only. Budgie refuses `http://` for those destinations.
+- A custom server may use plain HTTP when the address is this phone (`localhost`, `127.0.0.0/8` or `::1`) or a local network host. Loopback HTTP shows no warning. LAN HTTP shows that others on the network can see the text and the API key. A public host still needs `https://`.
+- Budgie checks the address that the connection actually uses. A name that looks local and then resolves to a public IP is treated as public: HTTP is refused, and a user-installed certificate authority is not trusted.
+- Budgie trusts a user-installed certificate authority only when the resolved peer address is loopback or LAN. Public resolved addresses use the system certificate authorities only.
+- A typed Tailscale address in `100.64.0.0/10` stays a public host. A `.ts.net` name is local only when it resolves to `100.64.0.0/10` or `fd7a:115c:a1e0::/48`.
 - Budgie stores API keys in its private app storage. Android prevents other apps from reading this storage. Budgie does not add its own encryption.
 - API keys never go into Android backup, logs or saved screen state. The AI services screen does not show in screenshots or in recent apps.
 - Budgie sends a key only to the service that issued it. Requests to Anthropic and Gemini do not follow redirects, so a key cannot go to a different host.

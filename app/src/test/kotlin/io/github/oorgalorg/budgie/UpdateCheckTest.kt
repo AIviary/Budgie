@@ -84,7 +84,7 @@ class UpdateCheckTest {
             release("v1.13.3", pre = false),
         )
         assertEquals("1.13.3", UpdateCheck.offer(releases, onStable, includeBeta = false)?.versionName)
-        assertEquals("Update available: 1.13.3", UpdateCheck.rowSubtitle(UpdateCheck.offer(releases, onStable, false)))
+        assertShown("Update available: 1.13.3", UpdateCheck.rowSubtitle(UpdateCheck.offer(releases, onStable, false)))
     }
 
     // --- Failed check ---
@@ -103,7 +103,7 @@ class UpdateCheckTest {
         UpdateCheck.storeFailure(prefs, 10_000L)
         assertEquals(stored, UpdateCheck.cachedReleases(prefs))
         assertEquals(10_000L, UpdateCheck.lastCheckMs(prefs))
-        assertEquals("Update available: 2.0.3", UpdateCheck.rowSubtitle(UpdateCheck.offer(stored, installed, false)))
+        assertShown("Update available: 2.0.3", UpdateCheck.rowSubtitle(UpdateCheck.offer(stored, installed, false)))
         val empty = FakePrefs()
         UpdateCheck.storeFailure(empty, 10_000L)
         assertNull(UpdateCheck.cachedReleases(empty))

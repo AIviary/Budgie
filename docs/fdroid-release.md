@@ -21,14 +21,14 @@ If the clone already exists, fetch the submodules:
 git submodule update --init --recursive
 ```
 
-`git submodule status` must list nine paths. Each line must start with a space. A leading `-` means the submodule is missing. A leading `+` means the checkout is not the pinned commit.
+`git submodule status` must list twelve paths. Each line must start with a space. A leading `-` means the submodule is missing. A leading `+` means the checkout is not the pinned commit.
 
 The pins are:
 
-- `third_party/sherpa-onnx` at `11afbd0` (v1.13.8)
-- the other eight FetchContent libraries at the commits in the git index (`git submodule status` prints them)
+- `third_party/sherpa-onnx` at `4d40f91` (v2.0.4)
+- the other eleven FetchContent libraries at the commits in the git index (`git submodule status` prints them)
 
-ONNX Runtime comes from Maven Central as `com.microsoft.onnxruntime:onnxruntime-android:1.32.0`. F-Droid allows prebuilt FLOSS libraries from Maven Central. The build extracts that AAR and copies `libonnxruntime.so` once. It does not build ONNX Runtime from source. The native build needs NDK `27.2.12479018` (r27c), CMake 3.22.1 exactly (pinned in `app/build.gradle.kts`), JDK 17, and Android platform 37.
+ONNX Runtime comes from Maven Central as `com.microsoft.onnxruntime:onnxruntime-android:1.32.0`. F-Droid allows prebuilt FLOSS libraries from Maven Central. The build extracts that AAR and copies `libonnxruntime.so` once. It does not build ONNX Runtime from source. The native build needs NDK `27.2.12479018` (r27c), CMake 3.31.6 exactly (pinned in `app/build.gradle.kts`), JDK 17, and Android platform 37.
 
 ## Build flavor
 
@@ -89,7 +89,7 @@ git status --porcelain
 git submodule status
 ```
 
-`git status --porcelain` must print nothing. Each `git submodule status` line must start with a space.
+`git status --porcelain` must print nothing. Each `git submodule status` line must start with a space. If a `third_party/` path is dirty, restore it with `git submodule foreach --recursive git restore .`, then run `git submodule update --init --recursive` again.
 
 3. Run the release script.
 
@@ -97,7 +97,7 @@ git submodule status
 python3 scripts/prepare_release.py
 ```
 
-The current branch must be `main`, at the same commit as `origin/main`. The script prints the current `versionName`, `versionCode`, and tags.
+The current branch must be `main`, at the same commit as `origin/main`. The script prints the current `versionName`, `versionCode`, and tags. A cloud agent uses `--cloud-agent` and then follows [beta-release.md](beta-release.md).
 
 4. Pick one numbered choice. The script prints the exact `versionName` for each choice:
 
@@ -108,7 +108,7 @@ The current branch must be `main`, at the same commit as `origin/main`. The scri
 - next beta of the next minor line
 - next beta number, when the current `versionName` is already a beta
 
-Do not type a free version. The script sets `versionCode` to one more than the highest `versionCode` on `main` and in the released tags.
+Do not type a free version. The script sets `versionCode` to one more than the highest `versionCode` on `main` and in the released tags. Pass `--choice` with a printed number or key when stdin is not a terminal.
 
 5. The script writes the release files. It renames the Unreleased section in `CHANGELOG.md` to `## <versionName> – <date>`. It accepts `## Unreleased` and `## [Unreleased]`. For a beta it adds `This is a beta of <x.y.z>.` when that line is missing. It writes `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` from the Unreleased items. If that text is longer than 500 characters, the script stops and writes nothing. Run it again with a short text of your own: `python3 scripts/prepare_release.py --notes "..."`.
 
@@ -142,7 +142,7 @@ python3 scripts/prepare_release.py --self-check
 
 ## Tag from a clean tree
 
-The script creates and pushes the tag after CI passes and you type `yes`. Use this section only when the script cannot push the tag.
+`--resume` creates and pushes the tag after CI passes and you type `yes`. Use this section only when that command cannot push the tag.
 
 Tag only when the release commit is on `main`. Do not tag a dirty tree or a checkout that lacks the submodules.
 

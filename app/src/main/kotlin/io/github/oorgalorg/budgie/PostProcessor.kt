@@ -12,8 +12,8 @@ import java.util.concurrent.TimeUnit
  * generateContent shapes, their deadlines and replies, and the two built-in prompts.
  */
 internal object PostProcessor {
-    /** [statusCode] is the HTTP status of a failed request, for [ErrorMessages.cloud]; null otherwise. */
-    data class Result(val text: String?, val error: String?, val statusCode: Int? = null)
+    /** Same shape as a transcription reply: [TranscriberClient.Result]. */
+    typealias Result = TranscriberClient.Result
 
     /**
      * Repairs what the recognizer misheard. Part of every built-in prompt, at every rewrite level,
@@ -163,7 +163,7 @@ internal object PostProcessor {
     private fun readChoice(choice: JSONObject): Result {
         // OpenRouter reports a provider that failed mid-reply inside the choice.
         choice.optJSONObject("error")?.let { failure ->
-            val message = failure.stringOrNull("message")?.takeIf { it.isNotBlank() }
+            val message = apiErrorText(choice)
             if (message != null) return Result(null, message, httpStatusOrNull(failure.opt("code")))
         }
         when (choice.stringOrNull("finish_reason")) {
@@ -174,7 +174,7 @@ internal object PostProcessor {
         val text = stripTranscriptTags(messageText(message?.opt("content")))
         if (text.isNotEmpty()) return Result(text, null)
         val refusal = message?.stringOrNull("refusal")?.trim()?.takeIf { it.isNotEmpty() }
-        return Result(null, if (refusal != null) "The model declined: ${refusal.take(80)}" else "Empty response")
+        return Result(null, if (refusal != null) MODEL_DECLINED + refusal.take(80) else "Empty response")
     }
 
     /** A choice error's `code` when it is an HTTP error status, for [ErrorMessages.cloud]. */
@@ -294,7 +294,7 @@ internal object PostProcessor {
         val obj = jsonObjectOrNull(json) ?: return Result(null, UNEXPECTED_RESPONSE)
         return when {
             obj.stringOrNull("type") == "error" || obj.has("error") ->
-                Result(null, obj.optJSONObject("error")?.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: "API error")
+                Result(null, apiErrorText(obj) ?: "API error")
             obj.stringOrNull("stop_reason") == "refusal" -> Result(null, "Claude declined to process this text")
             obj.stringOrNull("stop_reason") == "max_tokens" -> Result(null, "The result was cut off (too long)")
             else -> {
@@ -333,18 +333,30 @@ internal object PostProcessor {
     /** The same for another provider's model that reasons before it answers. */
     const val REASONING_EXTRA_MS = 30_000L
 
-    /** OpenAI's reasoning models: the o-series and GPT-5, also behind an OpenRouter `openai/` prefix. */
-    private val OPENAI_REASONING = Regex("^(o\\d|gpt-5)")
+    /**
+     * Chat-completions models known to answer without a reasoning pass: the OpenAI and
+     * OpenRouter cleanup presets. Match the name after the last `/`, so an OpenRouter
+     * `openai/` prefix still counts. A dated suffix still counts.
+     */
+    private val FAST_CHAT_MODELS = listOf(
+        "gpt-4o-mini", "gpt-4.1-mini", "gpt-4.1-nano", "gemini-2.5-flash-lite",
+    )
+
+    /** True when [model] is a chat-completions ID known to answer without reasoning. */
+    private fun knownFastChatModel(model: String): Boolean {
+        val id = model.substringAfterLast('/').lowercase()
+        return FAST_CHAT_MODELS.any { id == it || id.startsWith("$it-") }
+    }
 
     /**
-     * True when the model of [target] reasons before it answers and Budgie can't turn that off:
-     * a Claude model without a thinking-off setting, or an OpenAI reasoning model. Gemini is
-     * covered by [thinksAboveLowest]; what a custom server runs is unknown (it has no deadline).
+     * True when the model of [target] needs extra cleanup time and Budgie can't turn that off:
+     * a Claude model without a thinking-off setting, or an OpenAI or OpenRouter model that is
+     * not known to be fast. Gemini is covered by [thinksAboveLowest]; what a custom server
+     * runs is unknown (it has no deadline).
      */
     fun reasonsFirst(target: CloudTarget): Boolean = when (target.provider) {
         CloudProvider.ANTHROPIC -> anthropicThinkingOff(target.model) == null
-        CloudProvider.OPENAI, CloudProvider.OPENROUTER ->
-            OPENAI_REASONING.containsMatchIn(target.model.substringAfterLast('/').lowercase())
+        CloudProvider.OPENAI, CloudProvider.OPENROUTER -> !knownFastChatModel(target.model)
         CloudProvider.GEMINI, CloudProvider.CUSTOM, null -> false
     }
 
@@ -408,18 +420,16 @@ internal object PostProcessor {
     }
 
     /** Label for a thinking level. Gemma MINIMAL turns thinking off. */
-    fun geminiThinkingLabel(level: String, model: String): String {
+    fun geminiThinkingLabel(level: String, model: String): UiText {
         val name = level.trim().uppercase()
-        val word = when (name) {
-            "MINIMAL" -> "Minimal"
-            "LOW" -> "Low"
-            "MEDIUM" -> "Medium"
-            "HIGH" -> "High"
-            else -> name.lowercase().replaceFirstChar { it.titlecase() }
+        return when (name) {
+            "MINIMAL" ->
+                UiText(if (geminiModelId(model).startsWith("gemma-")) R.string.level_minimal_off else R.string.level_minimal)
+            "LOW" -> UiText(R.string.level_low)
+            "MEDIUM" -> UiText(R.string.level_medium)
+            "HIGH" -> UiText(R.string.level_high)
+            else -> UiText.Raw(name.lowercase().replaceFirstChar { it.titlecase() })
         }
-        return if (name == "MINIMAL" && geminiModelId(model).startsWith("gemma-"))
-            "$word (thinking off)"
-        else word
     }
 
     /**
@@ -494,7 +504,7 @@ internal object PostProcessor {
         val blockReason = obj.optJSONObject("promptFeedback")?.stringOrNull("blockReason").orEmpty()
         return when {
             obj.has("error") ->
-                Result(null, obj.optJSONObject("error")?.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: "API error")
+                Result(null, apiErrorText(obj) ?: "API error")
             blockReason.isNotBlank() && blockReason != "BLOCK_REASON_UNSPECIFIED" ->
                 Result(null, "Gemini declined to process this text")
             else -> {
@@ -526,8 +536,8 @@ internal object PostProcessor {
     /**
      * A cleanup is waited for with the text unsent, so it gets a deadline that grows with the
      * transcript, plus [GEMINI_THINKING_EXTRA_MS] when Gemini thinks above its lowest level and
-     * [REASONING_EXTRA_MS] for another model that reasons first ([reasonsFirst]): 8 s would run
-     * out while it thinks. A custom server may be a slow model on your own computer and keeps
+     * [REASONING_EXTRA_MS] when [reasonsFirst] is true: 8 s would run out while a model
+     * thinks. A custom server may be a slow model on your own computer and keeps
      * the defaults.
      */
     fun callTimeoutMs(target: CloudTarget, text: String, geminiThinkingLevel: String? = null): Long? =
@@ -569,7 +579,7 @@ internal object PostProcessor {
         val missing = target.missingSetup
         val offer = target.provider?.cleanup
         if (missing != null || offer == null) {
-            callback(Result(null, "Set the ${missing ?: "cloud provider"} in Budgie")); return
+            callback(Result(null, NOT_SET_UP)); return
         }
         val client = withDeadline(baseClient.forKeyOf(target), callTimeoutMs(target, text, geminiThinkingLevel))
         when (offer.wire) {

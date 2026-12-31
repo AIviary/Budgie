@@ -6,7 +6,7 @@ package io.github.oorgalorg.budgie
 
 /** In order; [setupSteps] leaves out those that a choice makes pointless. */
 internal enum class SetupStep {
-    WELCOME, MICROPHONE, MODE, LOCAL_MODEL, CLOUD, PATHS, ACCESSIBILITY, KEYBOARD,
+    WELCOME, MICROPHONE, LANGUAGE, MODE, LOCAL_MODEL, CLOUD, PATHS, ACCESSIBILITY, KEYBOARD,
     /** The yes or no question; the four after it are the walkthrough behind a yes. */
     CLEANUP, CLEANUP_SERVICE, CLEANUP_WHEN, CLEANUP_STYLE, CLEANUP_TONE,
     DONE,
@@ -51,6 +51,7 @@ internal fun setupSteps(
 ): List<SetupStep> = buildList {
     add(SetupStep.WELCOME)
     add(SetupStep.MICROPHONE)
+    add(SetupStep.LANGUAGE)
     add(SetupStep.MODE)
     add(if (useLocal) SetupStep.LOCAL_MODEL else SetupStep.CLOUD)
     add(SetupStep.PATHS)
@@ -122,12 +123,14 @@ internal data class SetupReading(
     val transcription: CloudTarget,
     val cleanupMode: String,
     val cleanup: CloudTarget,
-    val vendorLabel: String,
+    val vendorLabel: UiText,
     val keyboardVoiceTypingOn: Boolean = false,
     val paths: InputPaths = InputPaths.FLOATING,
     val pathsPicked: Boolean = true,
     /** A cleanup mode is stored: the assistant's question was answered, or the settings were used. */
     val cleanupAnswered: Boolean = true,
+    /** A dictation language is stored: the assistant's language step was passed, or the settings were used. */
+    val languageAnswered: Boolean = true,
 ) {
     val cleanupAlways: Boolean get() = cleanupMode == Prefs.CLEANUP_ALWAYS
 }
@@ -150,8 +153,10 @@ internal fun isConfigured(now: SetupReading): Boolean {
 internal fun resumeSetupStep(now: SetupReading): SetupStep = when {
     !now.micGranted -> SetupStep.MICROPHONE
     // A download that is running finishes by itself; the model step has nothing left to do.
-    now.useLocal && !now.hasLocalModel && !now.modelDownloading -> SetupStep.LOCAL_MODEL
-    !now.useLocal && !now.transcription.isConfigured -> SetupStep.CLOUD
+    now.useLocal && !now.hasLocalModel && !now.modelDownloading ->
+        if (now.languageAnswered) SetupStep.LOCAL_MODEL else SetupStep.LANGUAGE
+    !now.useLocal && !now.transcription.isConfigured ->
+        if (now.languageAnswered) SetupStep.CLOUD else SetupStep.LANGUAGE
     !now.pathsPicked -> SetupStep.PATHS
     now.paths.needsFloating && now.shown != ServiceShown.ON -> SetupStep.ACCESSIBILITY
     now.paths.needsKeyboard && !now.keyboardVoiceTypingOn -> SetupStep.KEYBOARD
@@ -288,11 +293,11 @@ internal fun cleanupProviderOnNext(picked: CloudProvider?, prefSet: Boolean, pro
     picked ?: proposal.takeIf { !prefSet && it != CloudTask.POST_PROCESSING.defaultProvider }
 
 /** The line under a provider's name on the key pages. */
-internal fun providerHint(provider: CloudProvider, keySaved: Boolean): String = when {
-    keySaved -> "Key already added"
-    provider == CloudProvider.OPENROUTER -> "One key for the models of many companies"
-    provider == CloudProvider.CUSTOM -> "For experts: your own server, or a service such as Groq"
-    else -> ""
+internal fun providerHint(provider: CloudProvider, keySaved: Boolean): UiText? = when {
+    keySaved -> UiText(R.string.key_already_added)
+    provider == CloudProvider.OPENROUTER -> UiText(R.string.one_key_for_the_models)
+    provider == CloudProvider.CUSTOM -> UiText(R.string.for_experts_your_own_server)
+    else -> null
 }
 
 /** How the assistant's save of a provider and key ended. */
@@ -312,34 +317,32 @@ internal fun knownCleanupMode(mode: String): String =
     if (Prefs.CLEANUP_CHOICES.any { it.first == mode }) mode else Prefs.CLEANUP_HOLD
 
 /** "All set", or "Almost done" while [toDo] isn't empty. */
-internal fun doneTitle(toDo: List<String>): String = if (toDo.isEmpty()) "All set" else "Almost done"
+internal fun doneTitle(toDo: List<UiText>): UiText = if (toDo.isEmpty()) UiText(R.string.all_set) else UiText(R.string.almost_done)
 
 /** The last page's text under the status card: how to dictate, what cleanup does, and the orange button. */
-internal fun donePageText(mode: String, cleanupReady: Boolean, paths: InputPaths = InputPaths.FLOATING): String {
+internal fun donePageText(mode: String, cleanupReady: Boolean, paths: InputPaths = InputPaths.FLOATING): UiText {
     val howTo = when (paths) {
         InputPaths.FLOATING ->
-            "Tap into a text field in any app. The Budgie button appears next to the keyboard. " +
-                "Tap it, speak, and tap again to stop."
+            UiText(R.string.tap_into_a_text_field)
         InputPaths.KEYBOARD ->
-            "Tap into a text field in any app, then tap the keyboard microphone key. " +
-                "Close the voice screen to give the previous keyboard back."
+            UiText(R.string.tap_into_a_text_field_in)
         InputPaths.BOTH ->
-            "Tap into a text field in any app. Use the floating button, or tap the keyboard microphone key."
+            UiText(R.string.tap_into_a_text_field_in_any)
     }
     val cleanup = when {
         mode == Prefs.CLEANUP_NEVER -> null
-        !cleanupReady -> "AI cleanup isn't set up yet, so dictations are inserted as recognized."
+        !cleanupReady -> UiText(R.string.ai_cleanup_isnt_set_up)
         // The hint is about the button.
-        paths == InputPaths.KEYBOARD -> "Every dictation is cleaned up before it is inserted."
+        paths == InputPaths.KEYBOARD -> UiText(R.string.every_dictation_is_cleaned_up)
         else -> Prefs.cleanupHint(mode)
     }
-    val retry = "Orange button: something went wrong. Tap it to retry, or tap the ✕ next to it to discard."
-    return listOfNotNull(howTo, cleanup, retry.takeIf { paths.needsFloating }).joinToString("\n\n")
+    val retry = UiText(R.string.orange_button_something_went_wrong)
+    return listOfNotNull(howTo, cleanup, retry.takeIf { paths.needsFloating }).joined("\n\n")
 }
 
 /** The subtitle of the last page's "Keep running" row. */
-internal fun keepRunningSummary(vendorLabel: String, makerHasOwnSettings: Boolean): String =
-    if (makerHasOwnSettings) "Recommended for $vendorLabel" else "Battery settings for this phone"
+internal fun keepRunningSummary(vendorLabel: UiText, makerHasOwnSettings: Boolean): UiText =
+    if (makerHasOwnSettings) UiText(R.string.recommended_for, vendorLabel) else UiText(R.string.battery_settings_for_this_phone)
 
 /**
  * The restricted-settings row: Android 13+ only, only while the service isn't running, and never
@@ -349,19 +352,12 @@ internal fun showsRestrictedSettings(sdkInt: Int, shown: ServiceShown, play: Boo
     !play && sdkInt >= 33 && (shown == ServiceShown.OFF || shown == ServiceShown.NOT_RUNNING)
 
 /** The accessibility step's "Turn on Budgie" subtitle; "on but not running" gets its own advice. */
-internal fun assistantServiceSubtitle(shown: ServiceShown): String = when (shown) {
-    ServiceShown.ON -> "On"
-    ServiceShown.STARTING -> "Starting…"
-    ServiceShown.NOT_RUNNING -> "On, but not running. Turn it off and on again in the accessibility settings."
-    ServiceShown.OFF -> "Opens the accessibility settings: find \"Budgie\" under installed apps and turn it on"
+internal fun assistantServiceSubtitle(shown: ServiceShown): UiText = when (shown) {
+    ServiceShown.ON -> UiText(R.string.on)
+    ServiceShown.STARTING -> UiText(R.string.starting_ellipsis)
+    ServiceShown.NOT_RUNNING -> UiText(R.string.on_but_not_running_turn_it)
+    ServiceShown.OFF -> UiText(R.string.opens_the_accessibility_settings_find)
 }
-
-/**
- * The model the assistant marks "(recommended)": the small English model on a phone set to
- * English, else the multilingual Parakeet. A test checks that the catalog has both names.
- */
-internal fun recommendedModelName(language: String): String =
-    if (language == "en") "Parakeet 110M" else "Parakeet 0.6B"
 
 /** The sizes of the smallest and the largest model the assistant offers, as "min–max" in MB. */
 internal fun downloadSizeRangeMb(): String {

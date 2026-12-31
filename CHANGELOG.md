@@ -4,8 +4,141 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Added
+- SenseVoice Small, a local model for Mandarin, Cantonese, Japanese, Korean and English (240 MB).
+- The setup assistant asks what language you dictate in. It starts with your phone's language.
+- **Your language** has every language a local model knows: 100 in place of 23, Cantonese included. The same languages can be picked for translation.
+- The setup assistant suggests a speech model, and a second one, for your language and your phone's memory. All other models are under **See all models**.
+- The app is in 100 languages, every one a speech model understands, plus Traditional Chinese. All but English are machine translations that still need a check by native speakers: see [CONTRIBUTING.md](CONTRIBUTING.md). On Android 13 and later you can pick the app's language in Android's app settings.
+
 ### Changed
 - Setup assistant: **Turn on Budgie** now comes first. **Allow restricted settings** follows as help for when Android refuses, since App info offers it only after that refusal.
+- Each model says how accurate it is, which languages it knows, and whether it runs well on your phone.
+- sherpa-onnx, the library that runs the local models, is now 2.0.4 (was 1.13.8).
+- The stars of the models are gone. One word says how accurate a model is: Excellent, Good, Fair or Basic.
+- Parakeet 0.6B is now called Parakeet 0.6B v3. It and Moonshine Tiny are no longer offered for download. An installed one keeps working.
+
+### Fixed
+- A local model that sherpa-onnx cannot load, for example because a file is damaged, no longer ends the app. Budgie reports that the model could not be loaded.
+
+## 2.5.0-beta.3 – 2026-12-30
+
+This is a beta of 2.5.0.
+
+### Fixed
+- The LAN HTTP warning stays under the server address while you type an IP address. It disappeared at the first period.
+- **Button and hot bar** shows the **Screen** row on a dual-screen device such as the AYN Thor.
+
+## 2.5.0-beta.2 – 2026-12-30
+
+This is a beta of 2.5.0.
+
+### Fixed
+- Turning on the accessibility service no longer crashes. The overlay asked Android for the window manager while the service was still being created.
+- **Button and hot bar** shows the **Screen** row on a dual-screen device such as the AYN Thor.
+
+## 2.5.0-beta.1 – 2026-12-30
+
+This is a beta of 2.5.0.
+
+### Added
+- A custom server on this phone may use `http://`, for example `http://127.0.0.1:9931`. Budgie shows no warning for loopback HTTP.
+- A custom server on the local network may use `http://`. Budgie warns that others on the network can see the text and the API key. A public host still needs `https://`.
+- Budgie trusts a user-installed certificate authority for a custom server when the resolved address is loopback or LAN. Public hosts still use the system certificate authorities only.
+- **Button and hot bar** has a **Screen** row when more than one screen is connected. The floating button can sit on another screen, such as the bottom screen of a dual-screen handheld.
+
+### Changed
+- **Report a problem** opens the GitHub issues page. Tap **New issue** there to pick a template.
+- The setup assistant's AI cleanup page and the **Cleanup** screen say that a third-party model can return incomplete, incorrect, or unexpected text. Review the text before you use it. The privacy policy says the same.
+- Budgie checks the resolved address of a custom server. A name that looks local and resolves to a public IP is refused for HTTP, with "This name resolves to a public address. Use https."
+- New Parakeet Ultra downloads come from the official sherpa-onnx Hugging Face pack. The installed size is 672 MB. An Ultra model already on the phone still works. Delete it and download it again to get the official files.
+
+## 2.4.0 – 2026-12-29
+
+### Added
+- **Help and about** has a **Privacy policy** row. The setup welcome page links the policy too. The link opens [aiviary.github.io/Budgie/PRIVACY.html](https://aiviary.github.io/Budgie/PRIVACY.html).
+- **The setup assistant asks whether you want AI cleanup**, with a before and after example. A yes walks you through the service and its key, when to clean up, the style (with the same live example as in the settings) and the tone. **Not now** and **Set up later** go straight on, and set cleanup to Never.
+- **Try it**: the last page of the setup assistant has a field for a first dictation, once Budgie is ready.
+- **Get a key** in the setup assistant opens the page of the service's website where you make an API key.
+- **Help and about** has a **Report a problem** row. It opens a new GitHub issue for wrong or harmful AI cleanup output.
+- The Google Play build gets its updates from Play. It asks at most once a day to download a new version, then offers a restart. Its **Updates** row opens the Play Store, it has no GitHub update check and no **Include beta releases** switch, and setup skips **Allow restricted settings**. The GitHub and F-Droid build does not change.
+
+### Changed
+- The setup assistant uses the names, icons and rows of the settings, in plainer words. Its last page has the status card and the next steps of the main screen, and opens the real settings pages. It recommends speech to text on the phone, the floating button, and cleanup set to Always.
+- If you use only keyboard voice typing, the last page of the setup assistant no longer explains cleanup with the floating button.
+- The setup assistant no longer has a page of its own for **Keep running**. Its last page links the **Keep running** settings.
+- AI cleanup with a long vocabulary uses less time, and a very long dictation uses less memory. In a dictation of more than about 2,000 words, Budgie no longer takes back a vocabulary word that cleanup added by itself.
+- The accessibility explanation now covers only what the accessibility service does. The offline or online setup page says where your recording goes. The **Cleanup** screen says that the text of a cleaned-up or translated dictation goes to the cleanup service, and the recording does not.
+- The accessibility service description in Android settings no longer says that it records audio.
+- **About** and the store text link the new project page, [github.com/AIviary/Budgie](https://github.com/AIviary/Budgie).
+- The privacy policy (PRIVACY.md) is rewritten for Google Play. It names the publisher, lists every data flow, adds a table of how long each type of data stays and how to delete it, and links `AIviary/Budgie`. It is published at [aiviary.github.io/Budgie/PRIVACY.html](https://aiviary.github.io/Budgie/PRIVACY.html). The draft Play Data safety answers are in `docs/play-data-safety.md`.
+- The privacy policy says that Google deletes a long Gemini recording after 48 hours if the delete request fails, or if the connection drops before Budgie learns the name of the file.
+- The budgie on the button draws at most 30 times a second while it bobs and flaps, as it already did while singing. On a 120 Hz screen it drew four times as often during transcription and cleanup.
+- A recording kept for a retry (orange button) is discarded when Android reports that the phone is out of memory, but only when it is larger than about 5 MB (about 2.5 minutes). The message "Recording discarded: the phone is out of memory" shows, and the phone does not buzz. Shorter recordings stay. Ordinary memory warnings keep every recording, and a kept text always stays.
+- After you add, edit or delete a style or a saved prompt, the Cleanup screen rebuilds only those lists. The rest of the page stays.
+
+### Fixed
+- The voice screen returns to the previous keyboard after a dictation again. It stayed open.
+- The voice screen's **Record** button no longer records at a password field. Before, the speech was recorded and, in online mode, sent for transcription, and the text was then dropped.
+- When the voice screen can't insert the text, or AI cleanup failed, the message now shows as a toast, since the screen closes.
+- A very long recording now stops and is transcribed before Budgie runs out of memory, with the usual warning 30 s before. Before, it could fail at that point and lose everything said. This stop applies with the limit **Off** and before a set limit. It comes after about 17 minutes on most phones, and earlier on a phone with little memory.
+- Settings restored from a backup of an older Budgie version are brought up to date right after the restore, not at the next start of the app.
+- A list of saved cleanup prompts that Budgie could not read in full no longer brings back an older copy of the list in place of newer prompts.
+- **Keep in sync:** a new phone that joins a shared folder now takes the file's cleanup style, tone and selected prompt. Before, its own defaults went into the file and reset the other phones.
+- When the phone runs out of space while Parakeet 110M is unpacked, Budgie deletes the unpacked files and keeps the download. **Tap to continue** is then no longer refused for the space those files took.
+- When a call or another app takes the microphone during a recording, or the microphone switch is off, Budgie now says so after about 1.5 s of silence ("No sound: the microphone is off, or a call or another app is using it"). The message stays until sound returns or the recording ends. On the voice typing screen, that message no longer ends at once. Only the message is new: the recording goes on, and the silence is still trimmed or uploaded as before.
+- When the voice detector fails to load while memory is short, Budgie tries again after it next frees its memory (idle, screen off or low memory), not only after "Trim silence" is switched.
+- Transcribe while you speak: steady noise or speech without a pause for more than a minute no longer makes Budgie hold more and more audio. The live parts stop, and the whole recording is transcribed after the stop.
+- **Keep in sync** also looks at the folder when a recording starts. Before, changes from another device could stop arriving after Android closed the storage app, until a list changed on this phone.
+- The log no longer names the sync folder when the folder can't be read.
+- The budgie on the floating button now has the same size when it is still and when it moves. Before, it became smaller when an animation stopped.
+- Setup assistant with TalkBack: after you pick a provider, a cleanup mode or an input path, the focus stays on the row you picked. It no longer jumps to the top of the page.
+- With gesture navigation, a press or drag that starts on the floating button is no longer taken as a Back swipe.
+- A vocabulary term of up to three capitals, such as `AM = a m`, no longer makes AI cleanup lose the everyday word ("I am" became nothing).
+- With **Always ready**, a model whose loading ends Budgie (a damaged file, or a model too big for the phone) is no longer loaded again at every start. Budgie stays up, so another model can be picked. The next dictation still tries the model, and another model loads at the start as usual.
+- Cleanup and translation of a long dictation (past about 15 minutes) with Claude or Gemini no longer end as "The result was cut off (too long)".
+- Gemini models whose thinking can't be turned off, such as `gemini-2.5-pro`, get the time and room they need, so cleanup with them no longer times out or gets cut off.
+- After the floating button was turned off and on again, a chosen **CPU cores** setting could stop applying, and two models could be in memory for a moment. The old model is now freed before the next one loads.
+- When a recording can't be handed to the local model, the button turns orange for a retry. It no longer stays busy until you hold it.
+- On the voice typing screen, a short message such as "Loading model…" or the 30-second warning goes away again and the status shows.
+- If the voice screen closes before it can insert the text, Budgie copies the text. Before, the message said the text was copied, but nothing was copied. A password field still gets no copy.
+- In the setup assistant, **Next** with an empty key field keeps the field's focus and the keyboard.
+- The daily update check runs again after the phone's clock was set back. Turning the phone during the check no longer sends a second request.
+- A server whose certificate the phone doesn't trust now gives "The server's certificate isn't trusted by this phone", not a technical error text.
+- An error that says "insufficient" about something other than the account, such as too little audio, no longer reads "No credit left on the API account".
+- A long recording for Gemini is uploaded only to an https address of Google's own servers.
+- If Budgie cannot build the request that deletes a long Gemini recording, it still asks Google to delete that file.
+- Cancelling a download right after continuing it now deletes the part already downloaded, like any other cancel. The row no longer goes back to "Paused". Only when Android refuses to start the download at that moment does the part stay, with the row at "Paused".
+- After a change of Android's font size or **Bold text** setting, the message, the language badge and the ✕ beside the floating button use the new text style at once.
+- If Android drops the floating button's window, Budgie adds the button again.
+- TalkBack reads the ✕ that discards a failed dictation as a button.
+- **App by app** opens faster and uses less memory: it reads the icons of the apps it shows, not of every installed app. In a search, the icons appear a moment after the names.
+- In a right-to-left language, the choice dialogs with descriptions are indented on the correct side.
+- When Budgie finds a second list of saved cleanup prompts that it can't read in full, it now keeps a copy of that one too. Before, only the first such list was kept, so prompts in a later one could be lost.
+- When the floating button is turned off during a dictation, that dictation now ends. Before, it could stay as a retry that nothing could reach, with the voice screen showing **Finish dictation with the floating button**, or keep recording.
+- A floating-button dictation is no longer typed into the voice screen's text field when the floating button goes away meanwhile.
+- The floating button no longer shows the voice screen's dictation as its own, and its ✕ and hot bar no longer change it. A tap or hold on it then shows **Finish the dictation on the voice screen**.
+- In cloud mode, a recording stops before the provider's upload limit. A long OpenAI, OpenRouter or custom-server recording no longer ends as "Recording too long for this provider" with a Retry that cannot succeed. Local mode still uses **Recording limit**.
+- Cleanup through OpenAI or OpenRouter now waits longer for any model that is not known to be fast, so a reasoning model outside the old list no longer times out.
+- A cancelled touch while the hot bar is open now closes the hot bar and starts nothing. Before, the hot bar could stay on the screen with no way to close it.
+- With only keyboard voice typing, Budgie keeps the dictation owner and the loaded model after the voice screen closes. The keep lasts for the idle-release time. The next dictation reuses the loaded model. **Load the model at the first dictation** still skips a load at start. **Free model memory when idle** still frees the model after that idle time. A value of Never keeps the loaded model until screen-off, memory pressure, or the end of the process.
+- A cloud reply whose error is a plain string, such as `"model not loaded"`, now shows that text. Before, cleanup, translation and Gemini transcription could show only "API error".
+- A TalkBack action on the floating button now runs the choice TalkBack named. If that choice is gone, the action does nothing. Before, a changed list could run a different choice.
+
+## 2.4.0-beta.3 – 2026-12-29
+
+This is a beta of 2.4.0.
+
+### Changed
+- After you add, edit or delete a style or a saved prompt, the Cleanup screen rebuilds only those lists. The rest of the page stays.
+
+### Fixed
+- In cloud mode, a recording stops before the provider's upload limit. A long OpenAI, OpenRouter or custom-server recording no longer ends as "Recording too long for this provider" with a Retry that cannot succeed. Local mode still uses **Recording limit**.
+- Cleanup through OpenAI or OpenRouter now waits longer for any model that is not known to be fast, so a reasoning model outside the old list no longer times out.
+- A cancelled touch while the hot bar is open now closes the hot bar and starts nothing. Before, the hot bar could stay on the screen with no way to close it.
+- With only keyboard voice typing, Budgie keeps the dictation owner and the loaded model after the voice screen closes. The keep lasts for the idle-release time. The next dictation reuses the loaded model. **Load the model at the first dictation** still skips a load at start. **Free model memory when idle** still frees the model after that idle time. A value of Never keeps the loaded model until screen-off, memory pressure, or the end of the process.
+- A cloud reply whose error is a plain string, such as `"model not loaded"`, now shows that text. Before, cleanup, translation and Gemini transcription could show only "API error".
+- A TalkBack action on the floating button now runs the choice TalkBack named. If that choice is gone, the action does nothing. Before, a changed list could run a different choice.
 
 ## 2.4.0-beta.2 – 2026-12-28
 

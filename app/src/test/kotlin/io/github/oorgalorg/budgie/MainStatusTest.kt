@@ -55,16 +55,16 @@ class MainStatusTest {
 
     @Test
     fun `ready when nothing is missing and the service runs`() {
-        assertEquals(
-            StatusCard("Ready", "Tap the Budgie button in any text field to dictate", StatusTone.READY),
+        assertShown(
+            StatusCard(ui("Ready"), ui("Tap the Budgie button in any text field to dictate"), StatusTone.READY),
             statusCard(emptyList(), ServiceShown.ON),
         )
     }
 
     @Test
     fun `starting is neutral, not a problem`() {
-        assertEquals(
-            StatusCard("Starting", "Budgie is starting. This takes a moment.", StatusTone.NEUTRAL),
+        assertShown(
+            StatusCard(ui("Starting"), ui("Budgie is starting. This takes a moment."), StatusTone.NEUTRAL),
             statusCard(emptyList(), ServiceShown.STARTING),
         )
     }
@@ -72,38 +72,38 @@ class MainStatusTest {
     @Test
     fun `not running uses the status line's sentence`() {
         val card = statusCard(emptyList(), ServiceShown.NOT_RUNNING)
-        assertEquals(StatusCard("Not running", "The accessibility service is on but not running", StatusTone.ATTENTION), card)
+        assertShown(StatusCard(ui("Not running"), ui("The accessibility service is on but not running."), StatusTone.ATTENTION), card)
         assertEquals(setupStatusLine(emptyList(), AccessibilityState.ENABLED_NOT_RUNNING), card.line)
     }
 
     @Test
     fun `something missing needs setup, with the status line's text`() {
-        val missing = listOf("microphone permission", "accessibility service")
-        assertEquals(
-            StatusCard("Setup needed", "Missing: microphone permission, accessibility service", StatusTone.ATTENTION),
+        val missing = listOf(ui("microphone permission"), ui("accessibility service"))
+        assertShown(
+            StatusCard(ui("Setup needed"), ui("Missing: microphone permission, accessibility service."), StatusTone.ATTENTION),
             statusCard(missing, ServiceShown.OFF),
         )
         assertEquals(setupStatusLine(missing, AccessibilityState.OFF), statusCard(missing, ServiceShown.OFF).line)
-        val one = listOf("OpenAI API key")
+        val one = listOf(ui("OpenAI API key"))
         assertEquals(setupStatusLine(one, AccessibilityState.RUNNING), statusCard(one, ServiceShown.ON).line)
         assertEquals(StatusTone.ATTENTION, statusCard(one, ServiceShown.ON).tone)
     }
 
     @Test
     fun `something missing while not running names both`() {
-        val missing = listOf("microphone permission")
+        val missing = listOf(ui("microphone permission"))
         val card = statusCard(missing, ServiceShown.NOT_RUNNING)
-        assertEquals("Setup needed", card.title)
-        assertEquals("Missing: microphone permission. The accessibility service is on but not running.", card.line)
+        assertShown("Setup needed", card.title)
+        assertShown("Missing: microphone permission. The accessibility service is on but not running.", card.line)
         assertEquals(setupStatusLine(missing, AccessibilityState.ENABLED_NOT_RUNNING), card.line)
         assertEquals(StatusTone.ATTENTION, card.tone)
     }
 
     @Test
     fun `something missing while starting leaves out the not-running sentence`() {
-        val missing = listOf("a local model (download one under Speech to text)")
+        val missing = listOf(ui("a local model (download one under Speech to text)"))
         val card = statusCard(missing, ServiceShown.STARTING)
-        assertEquals(StatusCard("Setup needed", "Missing: a local model (download one under Speech to text)", StatusTone.ATTENTION), card)
+        assertShown(StatusCard(ui("Setup needed"), ui("Missing: a local model (download one under Speech to text)."), StatusTone.ATTENTION), card)
         assertEquals(setupStatusLine(missing, AccessibilityState.RUNNING), card.line)
     }
 
@@ -124,7 +124,7 @@ class MainStatusTest {
     ) = SetupReading(
         micGranted = mic, micBlocked = blocked, shown = shown, useLocal = local, hasLocalModel = model,
         modelDownloading = downloading, transcription = transcription,
-        cleanupMode = if (always) Prefs.CLEANUP_ALWAYS else Prefs.CLEANUP_HOLD, cleanup = cleanup, vendorLabel = vendor,
+        cleanupMode = if (always) Prefs.CLEANUP_ALWAYS else Prefs.CLEANUP_HOLD, cleanup = cleanup, vendorLabel = ui(vendor),
         keyboardVoiceTypingOn = keyboard, paths = paths,
     )
 
@@ -138,8 +138,8 @@ class MainStatusTest {
     @Test
     fun `the card of a reading counts cleanup only in Always`() {
         assertEquals(statusCard(emptyList(), ServiceShown.ON), statusCard(reading(cleanup = keyless)))
-        assertEquals(
-            statusCard(listOf("microphone permission", "OpenRouter API key for cleanup"), ServiceShown.STARTING),
+        assertShown(
+            statusCard(listOf(ui("microphone permission"), ui("OpenRouter API key (for AI cleanup)")), ServiceShown.STARTING),
             statusCard(reading(mic = false, shown = ServiceShown.STARTING, always = true, cleanup = keyless)),
         )
     }
@@ -153,22 +153,22 @@ class MainStatusTest {
 
     @Test
     fun `the microphone step`() {
-        assertEquals(
-            listOf(NextStep(NextStepKind.MICROPHONE, "Allow the microphone", "Tap to allow", NextStepTarget.MIC_ROW)),
+        assertShown(
+            listOf(NextStep(NextStepKind.MICROPHONE, ui("Allow the microphone"), ui("Tap to allow"), NextStepTarget.MIC_ROW)),
             steps(mic = false),
         )
-        assertEquals(
-            listOf(NextStep(NextStepKind.MICROPHONE, "Allow the microphone", "Blocked: tap to allow it in app info", NextStepTarget.MIC_ROW)),
+        assertShown(
+            listOf(NextStep(NextStepKind.MICROPHONE, ui("Allow the microphone"), ui("Blocked: tap to allow it in app info"), NextStepTarget.MIC_ROW)),
             steps(mic = false, blocked = true),
         )
     }
 
     @Test
     fun `a service that is off is turned on through the disclosure`() {
-        assertEquals(
+        assertShown(
             listOf(NextStep(
-                NextStepKind.TURN_ON, "Turn on the floating button",
-                "In the accessibility settings. Budgie needs it to insert your text.", NextStepTarget.DISCLOSURE,
+                NextStepKind.TURN_ON, ui("Turn on the floating button"),
+                ui("In the accessibility settings. Budgie needs it to insert your text."), NextStepTarget.DISCLOSURE,
             )),
             steps(shown = ServiceShown.OFF),
         )
@@ -176,15 +176,15 @@ class MainStatusTest {
 
     @Test
     fun `a service that is not running gets a restart and keep running`() {
-        assertEquals(
+        assertShown(
             listOf(
                 NextStep(
-                    NextStepKind.RESTART, "Turn Budgie off and on again",
-                    "Android stopped the service. Opens the accessibility settings.", NextStepTarget.DISCLOSURE,
+                    NextStepKind.RESTART, ui("Turn Budgie off and on again"),
+                    ui("Android stopped the service. Opens the accessibility settings."), NextStepTarget.DISCLOSURE,
                 ),
                 NextStep(
-                    NextStepKind.KEEP_RUNNING, "Keep Budgie running",
-                    "So Android doesn't stop it again: settings for $vendor", NextStepTarget.BACKGROUND_SCREEN,
+                    NextStepKind.KEEP_RUNNING, ui("Keep Budgie running"),
+                    ui("So Android doesn't stop it again: settings for $vendor"), NextStepTarget.BACKGROUND_SCREEN,
                 ),
             ),
             steps(shown = ServiceShown.NOT_RUNNING),
@@ -198,14 +198,14 @@ class MainStatusTest {
 
     @Test
     fun `a missing model, and one that is downloading`() {
-        assertEquals(
-            listOf(NextStep(NextStepKind.MODEL, "Download a model", "Pick one under Speech to text", NextStepTarget.MODEL_LIST)),
+        assertShown(
+            listOf(NextStep(NextStepKind.MODEL, ui("Download a model"), ui("Pick one under Speech to text"), NextStepTarget.MODEL_LIST)),
             steps(model = false),
         )
-        assertEquals(
+        assertShown(
             listOf(NextStep(
-                NextStepKind.MODEL, "Wait for the model download",
-                "A download is running: see Speech to text", NextStepTarget.MODEL_LIST,
+                NextStepKind.MODEL, ui("Wait for the model download"),
+                ui("A download is running: see Speech to text"), NextStepTarget.MODEL_LIST,
             )),
             steps(model = false, downloading = true),
         )
@@ -215,16 +215,16 @@ class MainStatusTest {
 
     @Test
     fun `cloud transcription needs its provider, then its key`() {
-        assertEquals(
-            listOf(NextStep(NextStepKind.TRANSCRIPTION, "Finish cloud transcription", "Missing: cloud provider", NextStepTarget.TRANSCRIPTION_PROVIDER)),
+        assertShown(
+            listOf(NextStep(NextStepKind.TRANSCRIPTION, ui("Finish cloud transcription"), ui("Missing: cloud provider."), NextStepTarget.TRANSCRIPTION_PROVIDER)),
             steps(local = false, transcription = noProvider),
         )
-        assertEquals(
-            listOf(NextStep(NextStepKind.TRANSCRIPTION, "Finish cloud transcription", "Missing: OpenRouter API key", NextStepTarget.API_KEYS)),
+        assertShown(
+            listOf(NextStep(NextStepKind.TRANSCRIPTION, ui("Finish cloud transcription"), ui("Missing: OpenRouter API key."), NextStepTarget.API_KEYS)),
             steps(local = false, transcription = keyless),
         )
-        assertEquals(
-            listOf(NextStep(NextStepKind.TRANSCRIPTION, "Finish cloud transcription", "Missing: custom server address", NextStepTarget.API_KEYS)),
+        assertShown(
+            listOf(NextStep(NextStepKind.TRANSCRIPTION, ui("Finish cloud transcription"), ui("Missing: custom server address."), NextStepTarget.API_KEYS)),
             steps(local = false, transcription = noAddress),
         )
     }
@@ -239,17 +239,17 @@ class MainStatusTest {
     fun `cleanup counts only when it is Always`() {
         assertEquals(emptyList<NextStep>(), steps(always = false, cleanup = keyless))
         assertEquals(emptyList<NextStep>(), steps(always = false, cleanup = noProvider))
-        assertEquals(
+        assertShown(
             listOf(NextStep(
-                NextStepKind.CLEANUP, "Finish AI cleanup",
-                "Missing: OpenRouter API key. Cleanup is set to Always.", NextStepTarget.API_KEYS,
+                NextStepKind.CLEANUP, ui("Finish AI cleanup"),
+                ui("Missing: OpenRouter API key. Cleanup is set to Always."), NextStepTarget.API_KEYS,
             )),
             steps(always = true, cleanup = keyless),
         )
-        assertEquals(
+        assertShown(
             listOf(NextStep(
-                NextStepKind.CLEANUP, "Finish AI cleanup",
-                "Missing: cloud provider. Cleanup is set to Always.", NextStepTarget.CLEANUP_PROVIDER,
+                NextStepKind.CLEANUP, ui("Finish AI cleanup"),
+                ui("Missing: cloud provider. Cleanup is set to Always."), NextStepTarget.CLEANUP_PROVIDER,
             )),
             steps(always = true, cleanup = noProvider),
         )
@@ -285,7 +285,7 @@ class MainStatusTest {
                         mic, state, local, model, transcription, always, cleanup, keyboard, paths,
                     )
                     val expected = missing.map { item ->
-                        kindOf[item] ?: if (item.endsWith(" for cleanup")) NextStepKind.CLEANUP else NextStepKind.TRANSCRIPTION
+                        kindOf[item.shown] ?: if (item.shown.endsWith("(for AI cleanup)")) NextStepKind.CLEANUP else NextStepKind.TRANSCRIPTION
                     }
                     val kinds = steps(
                         mic, false, shown, local, model, false, transcription, always, cleanup, keyboard, paths,
@@ -297,19 +297,19 @@ class MainStatusTest {
 
     @Test
     fun `floating button only still needs the accessibility service`() {
-        assertEquals(
+        assertShown(
             listOf(NextStep(
-                NextStepKind.TURN_ON, "Turn on the floating button",
-                "In the accessibility settings. Budgie needs it to insert your text.", NextStepTarget.DISCLOSURE,
+                NextStepKind.TURN_ON, ui("Turn on the floating button"),
+                ui("In the accessibility settings. Budgie needs it to insert your text."), NextStepTarget.DISCLOSURE,
             )),
             steps(shown = ServiceShown.OFF, keyboard = true, paths = InputPaths.FLOATING),
         )
-        assertEquals(
-            StatusCard("Setup needed", "Missing: accessibility service", StatusTone.ATTENTION),
+        assertShown(
+            StatusCard(ui("Setup needed"), ui("Missing: accessibility service."), StatusTone.ATTENTION),
             statusCard(reading(shown = ServiceShown.OFF, keyboard = true, paths = InputPaths.FLOATING)),
         )
-        assertEquals(
-            StatusCard("Ready", "Tap the Budgie button in any text field to dictate", StatusTone.READY),
+        assertShown(
+            StatusCard(ui("Ready"), ui("Tap the Budgie button in any text field to dictate"), StatusTone.READY),
             statusCard(reading(paths = InputPaths.FLOATING)),
         )
     }
@@ -317,56 +317,56 @@ class MainStatusTest {
     @Test
     fun `keyboard voice typing only can reach Ready without the accessibility service`() {
         assertEquals(emptyList<NextStep>(), steps(shown = ServiceShown.OFF, keyboard = true, paths = InputPaths.KEYBOARD))
-        assertEquals(
-            StatusCard("Ready", "Tap the keyboard microphone key in any text field to dictate", StatusTone.READY),
+        assertShown(
+            StatusCard(ui("Ready"), ui("Tap the keyboard microphone key in any text field to dictate"), StatusTone.READY),
             statusCard(reading(shown = ServiceShown.OFF, keyboard = true, paths = InputPaths.KEYBOARD)),
         )
-        assertEquals(
+        assertShown(
             listOf(NextStep(
-                NextStepKind.TURN_ON_KEYBOARD, "Turn on keyboard voice typing",
-                "In Android keyboard settings. Budgie has no in-app switch.", NextStepTarget.KEYBOARD_SETTINGS,
+                NextStepKind.TURN_ON_KEYBOARD, ui("Turn on keyboard voice typing"),
+                ui("In Android keyboard settings. Budgie has no in-app switch."), NextStepTarget.KEYBOARD_SETTINGS,
             )),
             steps(shown = ServiceShown.OFF, keyboard = false, paths = InputPaths.KEYBOARD),
         )
-        assertEquals(
-            StatusCard("Setup needed", "Missing: keyboard voice typing", StatusTone.ATTENTION),
+        assertShown(
+            StatusCard(ui("Setup needed"), ui("Missing: keyboard voice typing."), StatusTone.ATTENTION),
             statusCard(reading(shown = ServiceShown.OFF, keyboard = false, paths = InputPaths.KEYBOARD)),
         )
         // A crashed accessibility service does not block keyboard-only setup.
-        assertEquals(
-            StatusCard("Ready", "Tap the keyboard microphone key in any text field to dictate", StatusTone.READY),
+        assertShown(
+            StatusCard(ui("Ready"), ui("Tap the keyboard microphone key in any text field to dictate"), StatusTone.READY),
             statusCard(reading(shown = ServiceShown.NOT_RUNNING, keyboard = true, paths = InputPaths.KEYBOARD)),
         )
     }
 
     @Test
     fun `both paths need the floating button and keyboard voice typing`() {
-        assertEquals(
+        assertShown(
             listOf(
                 NextStep(
-                    NextStepKind.TURN_ON, "Turn on the floating button",
-                    "In the accessibility settings. Budgie needs it to insert your text.", NextStepTarget.DISCLOSURE,
+                    NextStepKind.TURN_ON, ui("Turn on the floating button"),
+                    ui("In the accessibility settings. Budgie needs it to insert your text."), NextStepTarget.DISCLOSURE,
                 ),
                 NextStep(
-                    NextStepKind.TURN_ON_KEYBOARD, "Turn on keyboard voice typing",
-                    "In Android keyboard settings. Budgie has no in-app switch.", NextStepTarget.KEYBOARD_SETTINGS,
+                    NextStepKind.TURN_ON_KEYBOARD, ui("Turn on keyboard voice typing"),
+                    ui("In Android keyboard settings. Budgie has no in-app switch."), NextStepTarget.KEYBOARD_SETTINGS,
                 ),
             ),
             steps(shown = ServiceShown.OFF, keyboard = false, paths = InputPaths.BOTH),
         )
-        assertEquals(
-            StatusCard("Setup needed", "Missing: accessibility service, keyboard voice typing", StatusTone.ATTENTION),
+        assertShown(
+            StatusCard(ui("Setup needed"), ui("Missing: accessibility service, keyboard voice typing."), StatusTone.ATTENTION),
             statusCard(reading(shown = ServiceShown.OFF, keyboard = false, paths = InputPaths.BOTH)),
         )
-        assertEquals(
+        assertShown(
             listOf(NextStep(
-                NextStepKind.TURN_ON, "Turn on the floating button",
-                "In the accessibility settings. Budgie needs it to insert your text.", NextStepTarget.DISCLOSURE,
+                NextStepKind.TURN_ON, ui("Turn on the floating button"),
+                ui("In the accessibility settings. Budgie needs it to insert your text."), NextStepTarget.DISCLOSURE,
             )),
             steps(shown = ServiceShown.OFF, keyboard = true, paths = InputPaths.BOTH),
         )
-        assertEquals(
-            StatusCard("Ready", "Use the floating button or the keyboard microphone key to dictate", StatusTone.READY),
+        assertShown(
+            StatusCard(ui("Ready"), ui("Use the floating button or the keyboard microphone key to dictate"), StatusTone.READY),
             statusCard(reading(shown = ServiceShown.ON, keyboard = true, paths = InputPaths.BOTH)),
         )
     }
@@ -375,21 +375,21 @@ class MainStatusTest {
 
     @Test
     fun `the microphone row`() {
-        assertEquals("Allowed", micRowSubtitle(granted = true, blocked = false))
-        assertEquals("Allowed", micRowSubtitle(granted = true, blocked = true))
-        assertEquals("Tap to allow", micRowSubtitle(granted = false, blocked = false))
-        assertEquals("Blocked: tap to allow it in app info", micRowSubtitle(granted = false, blocked = true))
+        assertShown("Allowed", micRowSubtitle(granted = true, blocked = false))
+        assertShown("Allowed", micRowSubtitle(granted = true, blocked = true))
+        assertShown("Tap to allow", micRowSubtitle(granted = false, blocked = false))
+        assertShown("Blocked: tap to allow it in app info", micRowSubtitle(granted = false, blocked = true))
     }
 
     @Test
     fun `the accessibility row`() {
-        assertEquals("On", serviceRowSubtitle(ServiceShown.ON))
-        assertEquals("Starting…", serviceRowSubtitle(ServiceShown.STARTING))
-        assertEquals(
+        assertShown("On", serviceRowSubtitle(ServiceShown.ON))
+        assertShown("Starting…", serviceRowSubtitle(ServiceShown.STARTING))
+        assertShown(
             "On, but not running. Turn it off and on again, then check \"Keep running\" so it doesn't happen again.",
             serviceRowSubtitle(ServiceShown.NOT_RUNNING),
         )
-        assertEquals("Tap to turn on in settings", serviceRowSubtitle(ServiceShown.OFF))
+        assertShown("Tap to turn on in settings", serviceRowSubtitle(ServiceShown.OFF))
     }
 
     // --- The model pick ---
@@ -444,18 +444,18 @@ class MainStatusTest {
 
     @Test
     fun `the rows say what is in use`() {
-        assertEquals("Off", cleanupSummary(Prefs.CLEANUP_NEVER, "Everyday"))
-        assertEquals("Always: Everyday", cleanupSummary(Prefs.CLEANUP_ALWAYS, "Everyday"))
-        assertEquals("When you hold the button: Everyday", cleanupSummary("sometimes", "Everyday"))
-        assertEquals("The microphone isn't allowed yet", recordingSummary(false, 10))
-        assertEquals("No time limit", recordingSummary(true, 0))
-        assertEquals("Stops after 10 minutes", recordingSummary(true, 10))
-        assertEquals("Every app works the same", appsSummary(emptySet()))
-        assertEquals("2 apps have settings of their own", appsSummary(setOf("a", "b")))
-        assertEquals("None added", servicesSummary(FakePrefs()))
+        assertShown("Off", cleanupSummary(Prefs.CLEANUP_NEVER, ui("Everyday")))
+        assertShown("Always: Everyday", cleanupSummary(Prefs.CLEANUP_ALWAYS, ui("Everyday")))
+        assertShown("When you hold the button: Everyday", cleanupSummary("sometimes", ui("Everyday")))
+        assertShown("The microphone isn't allowed yet", recordingSummary(false, 10))
+        assertShown("No time limit", recordingSummary(true, 0))
+        assertShown("Stops after 10 minutes", recordingSummary(true, 10))
+        assertShown("Every app works the same", appsSummary(emptySet()))
+        assertShown("2 apps have settings of their own", appsSummary(setOf("a", "b")))
+        assertShown("None added", servicesSummary(FakePrefs()))
         // The custom server's key is optional, its address isn't.
-        assertEquals("None added", servicesSummary(FakePrefs(CloudProvider.CUSTOM.keyPref to "k")))
-        assertEquals(
+        assertShown("None added", servicesSummary(FakePrefs(CloudProvider.CUSTOM.keyPref to "k")))
+        assertShown(
             "${CloudProvider.OPENAI.label}, ${CloudProvider.CUSTOM.label}",
             servicesSummary(FakePrefs(CloudProvider.OPENAI.keyPref to "k", CUSTOM_BASE_URL_PREF to "https://host")),
         )

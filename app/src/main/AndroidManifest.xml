@@ -20,7 +20,8 @@
         </intent>
     </queries>
 
-    <!-- No plain-http traffic: a custom server needs https. Backup is key-value only:
+    <!-- Cleartext is permitted in the network security config; Http allows it only for a custom
+         server whose resolved address is loopback or LAN. Backup is key-value only:
          SettingsBackupAgent sends the allowed settings, without API keys. The file rules exclude
          every file, so no file (prefs with API keys, models) leaves the phone by backup or
          phone-to-phone transfer. -->
@@ -34,7 +35,7 @@
         android:icon="${appIcon}"
         android:roundIcon="${appIcon}"
         android:supportsRtl="true"
-        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/Theme.PhoneWhisper">
 
         <activity

@@ -151,6 +151,8 @@ object Prefs {
     /** The language remembered for every app; absent leaves the text as spoken. */
     val HOT_BAR_LANGUAGE = OptionalStringPref("hot_bar_language")
     val OVERLAY_MODE = StringPref("overlay_mode", default = "keyboard")
+    /** Display name of the floating button's screen; empty is the main screen ([OverlayDisplays]). */
+    val BUTTON_DISPLAY = StringPref("button_display", default = "")
     /**
      * When both paths are on, keep the floating button visible while the keyboard is open.
      * Default on.
@@ -234,7 +236,7 @@ object Prefs {
             SIMPLE_FORMAT_LISTS, SIMPLE_SPOKEN_PUNCTUATION, SIMPLE_REMOVE_FILLERS, CLEANUP_EXTRA_INSTRUCTIONS,
             SIMPLE_REWRITE_LEVEL, CLEANUP_TONE, CLEANUP_TECHNICAL, CLEANUP_CUSTOM_STYLE,
             COMPACT_LENGTH, REMEMBER_STYLE, REMEMBER_TONE, REMEMBER_LANGUAGE, HOT_BAR_APPS, HOT_BAR_LANGUAGE,
-            OVERLAY_MODE, KEEP_BUTTON_WITH_KEYBOARD,
+            OVERLAY_MODE, BUTTON_DISPLAY, KEEP_BUTTON_WITH_KEYBOARD,
             PROMPT_FILE_FOLDER, PROMPT_FILE_SYNC, PROMPT_FILE_SYNCED_HASH, APP_LIST, APP_LIST_MODE,
             CANCEL_ON_SCREEN_OFF, HAPTICS, EDGE_GLOW, EDGE_GLOW_WIDTH_DP, BUTTON_SIZE_DP, BUTTON_OUTLINE,
             BUTTON_STATE_WORDS, HOLD_MS, KEEP_SCREEN_ON,
@@ -295,23 +297,43 @@ object Prefs {
     val MAX_RECORDING_CHOICES: List<Int> = listOf(0, 2, 5, 10, 20, 30)
     val IDLE_RELEASE_CHOICES: List<Int> = listOf(0, 2, 5, 15, 30)
 
-    val CLEANUP_CHOICES: List<Pair<String, String>> = listOf(
-        Pair(CLEANUP_HOLD, "Only when I hold the button"),
-        Pair(CLEANUP_ALWAYS, "Always"),
-        Pair(CLEANUP_NEVER, "Never"),
+    val CLEANUP_CHOICES: List<Pair<String, Int>> = listOf(
+        Pair(CLEANUP_HOLD, R.string.only_when_i_hold_the),
+        Pair(CLEANUP_ALWAYS, R.string.always),
+        Pair(CLEANUP_NEVER, R.string.never),
     )
 
-    /** ISO 639-1 code and name; "" lets the model detect the language. */
+    /**
+     * Code (ISO 639-1, or 639-3 where it has none) and English name: every language a local model
+     * knows. "" lets the model detect the language.
+     */
     val LANGUAGES: List<Pair<String, String>> = listOf(
         Pair("", "Detect automatically"),
-        Pair("en", "English"), Pair("de", "German"), Pair("fr", "French"),
-        Pair("es", "Spanish"), Pair("it", "Italian"), Pair("nl", "Dutch"),
-        Pair("pl", "Polish"), Pair("pt", "Portuguese"), Pair("cs", "Czech"),
-        Pair("sv", "Swedish"), Pair("da", "Danish"), Pair("fi", "Finnish"),
-        Pair("hu", "Hungarian"), Pair("ro", "Romanian"), Pair("el", "Greek"),
-        Pair("uk", "Ukrainian"), Pair("ru", "Russian"), Pair("tr", "Turkish"),
-        Pair("ar", "Arabic"), Pair("hi", "Hindi"), Pair("zh", "Chinese"),
-        Pair("ja", "Japanese"), Pair("ko", "Korean"),
+        Pair("af", "Afrikaans"), Pair("sq", "Albanian"), Pair("am", "Amharic"), Pair("ar", "Arabic"),
+        Pair("hy", "Armenian"), Pair("as", "Assamese"), Pair("az", "Azerbaijani"), Pair("ba", "Bashkir"),
+        Pair("eu", "Basque"), Pair("be", "Belarusian"), Pair("bn", "Bengali"), Pair("bs", "Bosnian"),
+        Pair("br", "Breton"), Pair("bg", "Bulgarian"), Pair("my", "Burmese"), Pair("yue", "Cantonese"),
+        Pair("ca", "Catalan"), Pair("zh", "Chinese"), Pair("hr", "Croatian"), Pair("cs", "Czech"),
+        Pair("da", "Danish"), Pair("nl", "Dutch"), Pair("en", "English"), Pair("et", "Estonian"),
+        Pair("fo", "Faroese"), Pair("fi", "Finnish"), Pair("fr", "French"), Pair("gl", "Galician"),
+        Pair("ka", "Georgian"), Pair("de", "German"), Pair("el", "Greek"), Pair("gu", "Gujarati"),
+        Pair("ht", "Haitian Creole"), Pair("ha", "Hausa"), Pair("haw", "Hawaiian"), Pair("he", "Hebrew"),
+        Pair("hi", "Hindi"), Pair("hu", "Hungarian"), Pair("is", "Icelandic"), Pair("id", "Indonesian"),
+        Pair("it", "Italian"), Pair("ja", "Japanese"), Pair("jv", "Javanese"), Pair("kn", "Kannada"),
+        Pair("kk", "Kazakh"), Pair("km", "Khmer"), Pair("ko", "Korean"), Pair("lo", "Lao"),
+        Pair("la", "Latin"), Pair("lv", "Latvian"), Pair("ln", "Lingala"), Pair("lt", "Lithuanian"),
+        Pair("lb", "Luxembourgish"), Pair("mk", "Macedonian"), Pair("mg", "Malagasy"), Pair("ms", "Malay"),
+        Pair("ml", "Malayalam"), Pair("mt", "Maltese"), Pair("mi", "Maori"), Pair("mr", "Marathi"),
+        Pair("mn", "Mongolian"), Pair("ne", "Nepali"), Pair("no", "Norwegian"), Pair("nn", "Norwegian Nynorsk"),
+        Pair("oc", "Occitan"), Pair("ps", "Pashto"), Pair("fa", "Persian"), Pair("pl", "Polish"),
+        Pair("pt", "Portuguese"), Pair("pa", "Punjabi"), Pair("ro", "Romanian"), Pair("ru", "Russian"),
+        Pair("sa", "Sanskrit"), Pair("sr", "Serbian"), Pair("sn", "Shona"), Pair("sd", "Sindhi"),
+        Pair("si", "Sinhala"), Pair("sk", "Slovak"), Pair("sl", "Slovenian"), Pair("so", "Somali"),
+        Pair("es", "Spanish"), Pair("su", "Sundanese"), Pair("sw", "Swahili"), Pair("sv", "Swedish"),
+        Pair("tl", "Tagalog"), Pair("tg", "Tajik"), Pair("ta", "Tamil"), Pair("tt", "Tatar"),
+        Pair("te", "Telugu"), Pair("th", "Thai"), Pair("bo", "Tibetan"), Pair("tr", "Turkish"),
+        Pair("tk", "Turkmen"), Pair("uk", "Ukrainian"), Pair("ur", "Urdu"), Pair("uz", "Uzbek"),
+        Pair("vi", "Vietnamese"), Pair("cy", "Welsh"), Pair("yi", "Yiddish"), Pair("yo", "Yoruba"),
     )
 
     // --- Derived reads ---
@@ -380,11 +402,10 @@ object Prefs {
     }
 
     /** The sentence after "A language model fixes …" for a cleanup mode; an unknown mode reads as hold. */
-    fun cleanupHint(mode: String): String = when (mode) {
-        CLEANUP_ALWAYS -> "Every dictation is cleaned up (the button turns purple). " +
-            "To skip cleanup once, hold the button and slide to As spoken."
-        CLEANUP_NEVER -> "Dictations are inserted as recognized, without cleanup."
-        else -> "Tap the button for a plain dictation; hold it to dictate with cleanup (the button turns purple)."
+    fun cleanupHint(mode: String): UiText = when (mode) {
+        CLEANUP_ALWAYS -> UiText(R.string.every_dictation_is_cleaned_up_the)
+        CLEANUP_NEVER -> UiText(R.string.dictations_are_inserted_as_recognized)
+        else -> UiText(R.string.tap_the_button_for_a)
     }
 
     /**

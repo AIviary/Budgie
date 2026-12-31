@@ -68,7 +68,7 @@ object GeminiTranscribe {
         val obj = jsonObjectOrNull(json) ?: return TranscriberClient.Result(null, UNEXPECTED_RESPONSE)
         return when {
             obj.has("error") -> TranscriberClient.Result(
-                null, obj.optJSONObject("error")?.stringOrNull("message")?.takeIf { it.isNotBlank() } ?: "API error",
+                null, apiErrorText(obj) ?: "API error",
             )
             obj.stringOrNull("status") == "failed" || obj.stringOrNull("status") == "cancelled" ->
                 TranscriberClient.Result(null, interactionError(obj) ?: "Gemini transcription failed")
@@ -116,7 +116,7 @@ object GeminiTranscribe {
     private fun interactionTail(language: String): String = buildString {
         append("]")
         append(",\"generation_config\":{\"transcription_config\":{\"mode\":\"verbatim\"")
-        if (language.isNotEmpty()) {
+        if (language in TranscriberClient.CLOUD_LANGUAGES) {
             append(",\"language_codes\":[").append(JSONObject.quote(language)).append(']')
         }
         append("}}}")
@@ -138,9 +138,7 @@ object GeminiTranscribe {
         }
     }
 
-    private fun interactionError(obj: JSONObject): String? =
-        obj.optJSONObject("error")?.stringOrNull("message")?.takeIf { it.isNotBlank() }
-            ?: obj.stringOrNull("error")?.takeIf { it.isNotBlank() }
+    private fun interactionError(obj: JSONObject): String? = apiErrorText(obj)
 
     private fun sendInteraction(
         client: OkHttpClient, target: CloudTarget, body: RequestBody, handle: Http.CallHandle?,

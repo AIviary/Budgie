@@ -49,7 +49,7 @@ internal interface DictationHost {
     fun captureTarget()
     fun currentApp(): String?
     fun insert(text: String, onResult: (InsertResult) -> Unit)
-    fun reportInsert(result: InsertResult, feedback: String?)
+    fun reportInsert(result: InsertResult, feedback: UiText?)
 
     companion object {
         const val UNTIL_CLEARED = Long.MAX_VALUE
@@ -70,7 +70,8 @@ internal object KeyboardVoiceTyping {
 
 /**
  * Process owner of recording, local model load, silence detection, transcription, cleanup, and
- * dictation state. It outlives the accessibility service while keyboard voice typing still uses it.
+ * dictation state. It outlives each input path while the other path uses it, and after the last
+ * path leaves it stays for the idle-release window while a model, a VAD, a load, or a dictation remains.
  */
 internal class DictationOwner(private val context: Context) {
 
@@ -81,9 +82,9 @@ internal class DictationOwner(private val context: Context) {
         private const val SEGMENTER_JOIN_MS = 2000L
         private const val MAX_EMPTY_READS = 100
         private const val EMPTY_READ_WAIT_MS = 10L
-        private const val MODEL_TASK_REFUSED = "Couldn't start"
-        private const val MIC_SILENCED = "No sound: the microphone is off, or a call or another app is using it"
-        private const val WHISPER_CHECK_TOO_LATE = "Not translated: the recording ended before Budgie had checked for a Whisper model"
+        private val MODEL_TASK_REFUSED: UiText = UiText(R.string.couldnt_start)
+        private val MIC_SILENCED: UiText = UiText(R.string.no_sound_the_microphone_is)
+        private val WHISPER_CHECK_TOO_LATE: UiText = UiText(R.string.not_translated_the_recording_ended)
     }
 
     @Volatile var host: DictationHost? = null
@@ -110,6 +111,20 @@ internal class DictationOwner(private val context: Context) {
         if (loadsAtStart(prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD], diedLoading, prefs[Prefs.MODEL_NAME])) loadSelectedModelNow()
     }
 
+    /** After the last path leaves, keep the idle countdown that frees the model. */
+    @MainThread
+    fun armIdleRelease() {
+        if (!destroyed) scheduleIdleRelease()
+    }
+
+    /** A kept owner applies model settings that changed while no path was attached. */
+    @MainThread
+    fun applyModelSettings() {
+        if (destroyed) return
+        val prefs = prefs()
+        modelSyncRequest(null, prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD])?.let(::requestModelSync)
+    }
+
     /**
      * There while a model loads, holding its name. A damaged model file, or one too big for the phone, ends the
      * process inside the native load, where nothing can be caught; the file is then still there
@@ -126,7 +141,7 @@ internal class DictationOwner(private val context: Context) {
     fun onMemoryPressure(reason: String, severe: Boolean = false) {
         handler.post {
             if (destroyed) return@post
-            if (severe && dictation.dropsWhenOutOfMemory) discardFailed("Recording discarded: the phone is out of memory")
+            if (severe && dictation.dropsWhenOutOfMemory) discardFailed(UiText(R.string.recording_discarded_the_phone_is))
             releaseIdleResources(reason)
         }
     }
@@ -142,7 +157,7 @@ internal class DictationOwner(private val context: Context) {
         when (pathStop(owns = dictationPath == path, dictation)) {
             PathStop.ABORT -> abortRecording()
             PathStop.STOP_WAITING -> {
-                stopWaiting("Stopped")
+                stopWaiting(UiText(R.string.stopped))
                 discardFailed()
             }
             PathStop.DISCARD -> discardFailed()
@@ -268,7 +283,7 @@ internal class DictationOwner(private val context: Context) {
         override fun wantedKey(): ModelLoadKey? = wantedLoadKey()
         override fun load(key: ModelLoadKey): LocalTranscriber? = loadModel(key)
         override fun release(model: LocalTranscriber) = model.release()
-        override fun isWhisper(model: LocalTranscriber): Boolean = model.isWhisper
+        override fun usesLanguage(model: LocalTranscriber): Boolean = model.usesLanguage
         override fun afterUnload() = CpuPin.clear()
     }
 
@@ -277,13 +292,21 @@ internal class DictationOwner(private val context: Context) {
         submit = ::submitModelTask,
         source = modelSource,
         isDestroyed = { state.destroyed },
-        onLoadSettled = { runOnMain { if (!destroyed) scheduleIdleRelease() } },
+        onLoadSettled = {
+            runOnMain {
+                if (destroyed) return@runOnMain
+                scheduleIdleRelease()
+                DictationRuntime.releaseOwnerIfIdle()
+            }
+        },
     )
 
     /** The one VAD for live parts and trimming, kept between dictations. */
     private val vadPool = VadPool { SileroDetector.load(SilenceTrimmer.modelFile(context)) }
 
-    private fun hasLoadedNative(): Boolean = models.loaded || vadPool.loaded
+    internal fun hasLoadedNative(): Boolean = models.loaded || vadPool.loaded
+
+    internal val loadingNative: Boolean get() = models.loading
 
     // --- Releasing the native models ---
 
@@ -320,7 +343,10 @@ internal class DictationOwner(private val context: Context) {
         }
         if (key == null || key == Prefs.IDLE_RELEASE_MINUTES.key) scheduleIdleRelease()
         if (key == null || key == Prefs.TRIM_SILENCE.key) vadPool.retryLoad()
-        modelSyncRequest(key, prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD])?.let(::requestModelSync)
+        // A kept owner with no path does not load or reload a model that nothing can use.
+        if (DictationRuntime.pathAttached) {
+            modelSyncRequest(key, prefs[Prefs.USE_LOCAL], prefs[Prefs.LAZY_MODEL_LOAD])?.let(::requestModelSync)
+        }
     }
 
     /** Keeps the prompts and the vocabulary the same as the file in the picked folder, if the user asked for it. */
@@ -447,6 +473,8 @@ internal class DictationOwner(private val context: Context) {
                     Log.i(TAG, "Releasing native models ($reason)")
                     models.unload()
                     vadPool.release()
+                    // After the last path left, idle release is the end of the keep window.
+                    runOnMain { if (!destroyed) DictationRuntime.releaseOwnerIfIdle() }
                 }
             }
         }
@@ -495,8 +523,8 @@ internal class DictationOwner(private val context: Context) {
 
     /** Messages go through the host overlay or voice screen; any thread. */
     @AnyThread
-    private fun showFeedback(text: String, durationMs: Long = 2000L) {
-        host?.showFeedback(text, durationMs)
+    private fun showFeedback(text: UiText, durationMs: Long = 2000L) {
+        host?.showFeedback(context.text(text), durationMs)
     }
 
     // Callers on any thread use this hop. The action runs on the main thread.
@@ -530,7 +558,7 @@ internal class DictationOwner(private val context: Context) {
                 // A recording that ended by itself takes the Perch along. A hold opens it while Idle.
                 if (before is Dictation.Recording) {
                     host?.dismissPerch()
-                    host?.clearFeedback(MIC_SILENCED)
+                    host?.clearFeedback(context.text(MIC_SILENCED))
                 }
             }
             // A polishing copy is still Transcribing: its network step goes on.
@@ -581,7 +609,7 @@ internal class DictationOwner(private val context: Context) {
             val delayMs = DictationFlow.watchdogDelayMs(deadlineMs) ?: return@runOnMain
             val guard = Runnable {
                 watchdog = null
-                if (state.isActive(sessionId) && dictation is Dictation.Transcribing) stopWaiting("No reply from the server")
+                if (state.isActive(sessionId) && dictation is Dictation.Transcribing) stopWaiting(UiText(R.string.no_reply_from_the_server))
             }
             watchdog = guard
             handler.postDelayed(guard, delayMs)
@@ -632,7 +660,7 @@ internal class DictationOwner(private val context: Context) {
             cleanupThisDictation = pick.style is PerchStyle.Cleanup
             host?.onOwnerStateChanged()
             if (cleanupThisDictation && !prefs().postProcessingTarget().isConfigured) {
-                showFeedback("AI cleanup is not set up: add a provider and API key in Budgie", 4000)
+                showFeedback(UiText(R.string.ai_cleanup_is_not_set), 4000)
             }
         }
         when (val language = pick.language) {
@@ -791,7 +819,7 @@ internal class DictationOwner(private val context: Context) {
      * and marks a discard the user didn't ask for, which doesn't buzz.
      */
     @MainThread
-    fun discardFailed(message: String? = null) {
+    fun discardFailed(message: UiText? = null) {
         val kept = (dictation as? Dictation.Retry)?.payload ?: return
         val sessionId = advanceSession()
         translateTo = null
@@ -800,7 +828,7 @@ internal class DictationOwner(private val context: Context) {
         if (message == null) haptics.play(Haptic.DISCARD)
         enter(Dictation.Idle, sessionId) {
             if (message != null) showFeedback(message, 4000)
-            else showFeedback(if (kept is RetryPayload.Text) "Text discarded" else "Recording discarded")
+            else showFeedback(if (kept is RetryPayload.Text) UiText(R.string.text_discarded) else UiText(R.string.recording_discarded))
         }
     }
 
@@ -815,14 +843,14 @@ internal class DictationOwner(private val context: Context) {
         // Only posts a delayed check: a provider whose process died reports no change of the folder any more.
         promptSync.check()
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            showFeedback("Allow the microphone in the Budgie app", 3000)
+            showFeedback(UiText(R.string.allow_the_microphone_in_the), 3000)
             return
         }
         val readBytes = AudioRecord.getMinBufferSize(
             Audio.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
         )
         if (readBytes <= 0) {
-            showFeedback("Microphone not available", 3000)
+            showFeedback(UiText(R.string.microphone_not_available), 3000)
             return
         }
         // VOICE_RECOGNITION is meant for speech recognition: no call processing on it.
@@ -836,10 +864,10 @@ internal class DictationOwner(private val context: Context) {
                 maxOf(2 * readBytes, RECORDER_BUFFER_BYTES),
             )
         } catch (_: SecurityException) {
-            showFeedback("Microphone not allowed", 3000)
+            showFeedback(UiText(R.string.microphone_not_allowed), 3000)
             return
         } catch (_: IllegalArgumentException) {
-            showFeedback("Microphone not available", 3000)
+            showFeedback(UiText(R.string.microphone_not_available), 3000)
             return
         }
         val recording = recorder.state == AudioRecord.STATE_INITIALIZED && try {
@@ -851,11 +879,16 @@ internal class DictationOwner(private val context: Context) {
         if (!recording) {
             // Another app or a call holds the microphone.
             releaseQuietly(recorder)
-            showFeedback("Microphone is busy", 3000)
+            showFeedback(UiText(R.string.microphone_is_busy), 3000)
             return
         }
 
-        val limitMs = recordingLimitMs(prefs()[Prefs.MAX_RECORDING_MINUTES], Runtime.getRuntime().maxMemory())
+        val limitMs = recordingLimitMs(
+            prefs()[Prefs.MAX_RECORDING_MINUTES],
+            Runtime.getRuntime().maxMemory(),
+            prefs()[Prefs.USE_LOCAL],
+            prefs().transcriptionTarget().provider,
+        )
         val session = CaptureSession(recorder)
         captureSession = session
         val app = host?.currentApp()
@@ -894,7 +927,7 @@ internal class DictationOwner(private val context: Context) {
             try { recorder.stop() } catch (_: IllegalStateException) {}
             if (session.thread == null) releaseQuietly(recorder)
             enter(Dictation.Idle, sessionId)
-            showFeedback("Microphone not available", 3000)
+            showFeedback(UiText(R.string.microphone_not_available), 3000)
             return
         }
         // Last: it may stop the live parts.
@@ -958,7 +991,7 @@ internal class DictationOwner(private val context: Context) {
                         false -> {
                             Log.i(TAG, "The microphone delivers sound again")
                             // Through the same handler as the show, so it can't overtake it.
-                            handler.post { host?.clearFeedback(MIC_SILENCED) }
+                            handler.post { host?.clearFeedback(context.text(MIC_SILENCED)) }
                         }
                         null -> Unit
                     }
@@ -1042,14 +1075,14 @@ internal class DictationOwner(private val context: Context) {
     private val recordingWarning = Runnable {
         if (!dictation.recording) return@Runnable
         haptics.play(Haptic.WARNING)
-        showFeedback("${RECORDING_WARNING_MS / 1000} seconds left", 3000)
+        showFeedback(UiText.Plural(R.plurals.seconds_left, (RECORDING_WARNING_MS / 1000).toInt()), 3000)
     }
 
     /** The recording limit (`max_recording_minutes`): stop and transcribe what was said so far. */
     private val recordingLimit = Runnable {
         if (!dictation.recording) return@Runnable
         stopAndTranscribe()
-        showFeedback("Recording limit reached", 2500)
+        showFeedback(UiText(R.string.recording_limit_reached), 2500)
     }
 
     /** Stop the recorder. The reader thread releases it. Join on a worker so the last buffer is not lost. */
@@ -1080,7 +1113,7 @@ internal class DictationOwner(private val context: Context) {
         } catch (t: Throwable) {
             Log.e(TAG, "Couldn't start transcribing", t)
             session?.live?.cancelLive()
-            finish("Something went wrong", sessionId)
+            finish(UiText(R.string.something_went_wrong), sessionId)
         }
     }
 
@@ -1105,7 +1138,7 @@ internal class DictationOwner(private val context: Context) {
             val live = segmenter.takeIf { audio.isNotEmpty() && !whisper }
             if (live == null) segmenter?.cancel()
             when {
-                audio.isEmpty() -> finish("No audio captured", sessionId)
+                audio.isEmpty() -> finish(UiText(R.string.no_audio_captured), sessionId)
                 live != null -> transcribeLive(live, audio, sessionId)
                 else -> transcribe(audio, trim, sessionId)
             }
@@ -1115,7 +1148,7 @@ internal class DictationOwner(private val context: Context) {
             // the buffer and the VAD; both cancels are no-ops for a segmenter already finished.
             session?.live?.cancelLive()
             segmenter?.cancel()
-            fail(pcm, "Something went wrong (${t.javaClass.simpleName})", sessionId)
+            fail(pcm, UiText(R.string.something_went_wrong_cause, t.javaClass.simpleName), sessionId)
         }
     }
 
@@ -1146,7 +1179,7 @@ internal class DictationOwner(private val context: Context) {
     fun cancelRecording() {
         runOnMain {
             // Announced through the button window, so TalkBack users hear it too.
-            if (abortRecording()) showFeedback("Screen off: recording cancelled", 3000)
+            if (abortRecording()) showFeedback(UiText(R.string.screen_off_recording_cancelled), 3000)
         }
     }
 
@@ -1159,7 +1192,7 @@ internal class DictationOwner(private val context: Context) {
         host?.captureTarget()
         // The payload stays on the state: a hold or the watchdog during the retry keeps it.
         enter(Dictation.Transcribing(sessionId, kept), sessionId)
-        showFeedback("Retrying…", 1200)
+        showFeedback(UiText(R.string.retrying), 1200)
         when (kept) {
             // With a language still picked it translates again; otherwise it is cleaned up again.
             is RetryPayload.Text -> handleTranscriptionResult(kept.text, TranscriptSource.KEPT_TEXT, sessionId)
@@ -1176,7 +1209,7 @@ internal class DictationOwner(private val context: Context) {
     private fun worker(pcm: ByteArray, sessionId: Long, @WorkerThread block: () -> Unit) {
         val onFailure = { t: Throwable ->
             Log.e(TAG, "Transcription worker failed", t)
-            fail(pcm, "Something went wrong (${t.javaClass.simpleName})", sessionId)
+            fail(pcm, UiText(R.string.something_went_wrong_cause, t.javaClass.simpleName), sessionId)
         }
         try {
             thread(name = "Budgie:transcribe") {
@@ -1218,7 +1251,7 @@ internal class DictationOwner(private val context: Context) {
         when (route) {
             Route.CLOUD_PREPARED -> transcribeApi(pcm, Audio.floatsToPcm(samples), sessionId)
             Route.WHISPER_TRANSLATION -> {
-                showFeedback("Translating with Whisper…", 1500)
+                showFeedback(UiText(R.string.translating_with_whisper), 1500)
                 if (!submitModelTask { translateWithWhisper(pcm, samples, sessionId) }) fail(pcm, MODEL_TASK_REFUSED, sessionId)
             }
             Route.LOCAL -> transcribeOnPhone(pcm, samples, sessionId)
@@ -1233,11 +1266,11 @@ internal class DictationOwner(private val context: Context) {
         val modelAhead = models.loaded || models.loading
         if (!modelAhead && LocalTranscriber.availableModels(context).isEmpty()) {
             // A retry can't succeed without a model, so the recording isn't kept.
-            fail(null, "No local model. Download one in the Budgie app.", sessionId)
+            fail(null, UiText(R.string.no_local_model_download_one), sessionId)
             return
         }
         ensureModelLoaded()
-        if (!models.loaded && state.isActive(sessionId)) showFeedback("Loading model…", 1500)
+        if (!models.loaded && state.isActive(sessionId)) showFeedback(UiText(R.string.loading_model), 1500)
         // Queued behind the load: it runs as soon as the model is ready.
         if (!submitModelTask { transcribeLocal(pcm, samples, sessionId) }) fail(pcm, MODEL_TASK_REFUSED, sessionId)
     }
@@ -1254,14 +1287,14 @@ internal class DictationOwner(private val context: Context) {
             fail(pcm, ErrorMessages.local(t), sessionId)
             return
         }
-        if (text == null) return fail(pcm, "Couldn't load the local model", sessionId)
+        if (text == null) return fail(pcm, UiText(R.string.couldnt_load_the_local_model), sessionId)
         try {
             handleTranscriptionResult(text, TranscriptSource.RECOGNIZED, sessionId)
         } catch (t: Throwable) {
             // Reading the vocabulary or prompt, or setting up the cleanup request: without this the
             // button would stay in Transcribing, with no watchdog yet. Ignored once the state moved on.
             Log.e(TAG, "Handling the local transcript failed", t)
-            fail(pcm, "Something went wrong (${t.javaClass.simpleName})", sessionId)
+            fail(pcm, UiText(R.string.something_went_wrong_cause, t.javaClass.simpleName), sessionId)
         }
     }
 
@@ -1292,8 +1325,8 @@ internal class DictationOwner(private val context: Context) {
                 val whisper = translators.firstOrNull { it != triedAsModel }
                 if (whisper == null) {
                     // One dictation, one failing load of a folder (review round 2).
-                    val message = if (triedAsModel != null) "Couldn't load the Whisper model for translation"
-                        else "No Whisper model for offline translation"
+                    val message = if (triedAsModel != null) UiText(R.string.couldnt_load_the_whisper_model)
+                        else UiText(R.string.no_whisper_model_for_offline)
                     fail(pcm, message, sessionId)
                     return
                 }
@@ -1301,7 +1334,7 @@ internal class DictationOwner(private val context: Context) {
                 models.unload()
                 if (!state.isActive(sessionId)) return
                 translateWithTemporaryWhisper(whisper, samples, sessionId) ?: run {
-                    if (state.isActive(sessionId)) fail(pcm, "Couldn't load Whisper for translation", sessionId)
+                    if (state.isActive(sessionId)) fail(pcm, UiText(R.string.couldnt_load_whisper_for_translation), sessionId)
                     return
                 }
             }
@@ -1365,7 +1398,7 @@ internal class DictationOwner(private val context: Context) {
         val prefs = prefs()
         val target = prefs.transcriptionTarget()
         target.missingSetup?.let { missing ->
-            fail(pcm, "Set the $missing in Budgie", sessionId)
+            fail(pcm, UiText(R.string.missing_set_it_in_budgie, missing), sessionId)
             return
         }
         // Custom servers too: their transcription keeps its deadline and the watchdog.
@@ -1448,18 +1481,18 @@ internal class DictationOwner(private val context: Context) {
 
     /** The recording ([pcm]) is kept for a retry; without one the dictation ends. */
     @AnyThread
-    private fun fail(pcm: ByteArray?, message: String, sessionId: Long) {
+    private fun fail(pcm: ByteArray?, message: UiText, sessionId: Long) {
         conclude(DictationFlow.stoppedWaiting(pcm?.let(RetryPayload::Audio), message), sessionId)
     }
 
     /** Nothing is inserted; the transcript is kept, and a tap repeats only the translation or cleanup. */
     @AnyThread
-    private fun failPostProcessing(text: String, message: String, sessionId: Long) {
+    private fun failPostProcessing(text: String, message: UiText, sessionId: Long) {
         conclude(DictationFlow.keptText(text, message), sessionId)
     }
 
     @AnyThread
-    private fun finish(message: String? = null, sessionId: Long) {
+    private fun finish(message: UiText? = null, sessionId: Long) {
         conclude(DictationFlow.finished(message), sessionId)
     }
 
@@ -1546,7 +1579,7 @@ internal class DictationOwner(private val context: Context) {
      * abandoned session that arrive later are dropped.
      */
     @MainThread
-    fun stopWaiting(message: String) {
+    fun stopWaiting(message: UiText) {
         val abandoned = state.abandonTranscribing() ?: return
         // It advanced the session: like every advance, the next try may load a failed model again.
         models.forgetFailure()
@@ -1560,7 +1593,7 @@ internal class DictationOwner(private val context: Context) {
     fun stopInserting() {
         if (destroyed || dictation !is Dictation.Inserting) return
         advanceSession()
-        enter(Dictation.Idle) { showFeedback("Stopped waiting for the app", 3000) }
+        enter(Dictation.Idle) { showFeedback(UiText(R.string.stopped_waiting_for_the_app), 3000) }
     }
 
     // --- Where the text goes: the host inserts; dictation state stays here ---
@@ -1573,7 +1606,7 @@ internal class DictationOwner(private val context: Context) {
      * [feedback] replaces the message of an insert that went in.
      */
     @AnyThread
-    private fun deliver(text: String, sessionId: Long, feedback: String? = null) {
+    private fun deliver(text: String, sessionId: Long, feedback: UiText? = null) {
         runOnMain {
             if (!state.isActive(sessionId)) return@runOnMain
             // Only from this session's Transcribing: a second deliver finds Inserting (or the end)
@@ -1607,7 +1640,8 @@ internal class DictationOwner(private val context: Context) {
 }
 
 /**
- * The one process owner. Paths attach and detach; the last detach shuts the owner down.
+ * The one process owner. Paths attach and detach. After the last detach the owner stays
+ * while idle release would still keep native resources, then shuts down.
  */
 internal object DictationRuntime {
     private val lock = Any()
@@ -1630,6 +1664,9 @@ internal object DictationRuntime {
     ).apply { allowCoreThreadTimeOut(true) }
 
     fun attached(path: DictationPath): Boolean = synchronized(lock) { path in paths }
+
+    /** True while the floating button or keyboard voice typing is attached. A kept owner alone is not enough. */
+    val pathAttached: Boolean get() = synchronized(lock) { paths.isNotEmpty() }
 
     @MainThread
     fun attachFloatingButton(context: Context, host: DictationHost): DictationOwner {
@@ -1694,14 +1731,35 @@ internal object DictationRuntime {
 
     @MainThread
     private fun attach(context: Context, path: DictationPath, host: DictationHost?): DictationOwner {
+        val reused: Boolean
         val live = synchronized(lock) {
             paths += path
+            reused = owner != null
             owner ?: DictationOwner(context.applicationContext).also { owner = it }
         }
         if (host != null) live.attachHost(host)
         live.start()
+        if (reused) live.applyModelSettings()
         live.updateFolderSync()
         return live
+    }
+
+    /**
+     * After idle release, screen off, or memory pressure: shut the owner down when no path
+     * remains and nothing loaded, loading, or held by a dictation.
+     */
+    @MainThread
+    fun releaseOwnerIfIdle() {
+        val live: DictationOwner
+        synchronized(lock) {
+            val current = owner ?: return
+            if (keepDictationOwner(paths, current.hasLoadedNative(), current.loadingNative, current.dictation.holdsNative)) return
+            owner = null
+            live = current
+        }
+        floatingHost = null
+        keyboardHost = null
+        live.shutdown()
     }
 
     @MainThread
@@ -1712,20 +1770,25 @@ internal object DictationRuntime {
             paths -= path
             remaining = paths.toSet()
             live = owner
-            if (shouldUnloadOnDetach(remaining)) owner = null
         }
         if (live == null) return
         if (path == DictationPath.FLOATING_BUTTON) floatingHost = null
         // Without a host while the leaving path's dictation ends: its messages belong to no screen
         // that stays, and its text must not go to the other path's editor.
         live.attachHost(null)
-        if (!shouldUnloadOnDetach(remaining)) live.abandonDictationOf(path)
+        live.abandonDictationOf(path)
         live.attachHost(if (path == DictationPath.FLOATING_BUTTON) keyboardHost else floatingHost)
         live.updateFolderSync()
-        if (shouldUnloadOnDetach(remaining)) {
-            floatingHost = null
-            keyboardHost = null
-            live.shutdown()
+        if (keepDictationOwner(remaining, live.hasLoadedNative(), live.loadingNative, live.dictation.holdsNative)) {
+            if (remaining.isEmpty()) live.armIdleRelease()
+            return
         }
+        synchronized(lock) {
+            if (owner !== live || paths.isNotEmpty()) return
+            owner = null
+        }
+        floatingHost = null
+        keyboardHost = null
+        live.shutdown()
     }
 }

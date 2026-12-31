@@ -172,15 +172,15 @@ internal fun setTextConfirmed(before: String?, after: String?, text: String, fie
  * caller's [feedback] replaces the message of an insert that went in, never that of one that
  * didn't, so the user always learns where the text went.
  */
-internal fun insertMessage(result: InsertResult, feedback: String?): Pair<String?, Long> = when (result) {
+internal fun insertMessage(result: InsertResult, feedback: UiText?): Pair<UiText?, Long> = when (result) {
     InsertResult.COMMITTED, InsertResult.SET_TEXT -> feedback to (if (feedback != null) FEEDBACK_MS else 0L)
-    InsertResult.PASTED -> if (feedback != null) feedback to FEEDBACK_MS else "Pasted (also on the clipboard)" to 2000L
-    InsertResult.OTHER_APP -> "You switched apps: copied to the clipboard" to FEEDBACK_MS
-    InsertResult.FIELD_CHANGED -> "You switched to another field: copied to the clipboard" to FEEDBACK_MS
-    InsertResult.NO_FIELD -> "No text field focused: copied to the clipboard" to FEEDBACK_MS
-    InsertResult.PASSWORD -> "Not typed into a password field" to FEEDBACK_MS
-    InsertResult.UNCONFIRMED -> "Couldn't confirm the text went in: also copied to the clipboard" to FEEDBACK_MS
-    InsertResult.FAILED -> "Couldn't insert: copied to the clipboard" to FEEDBACK_MS
+    InsertResult.PASTED -> if (feedback != null) feedback to FEEDBACK_MS else UiText(R.string.pasted_also_on_the_clipboard) to 2000L
+    InsertResult.OTHER_APP -> UiText(R.string.you_switched_apps_copied_to) to FEEDBACK_MS
+    InsertResult.FIELD_CHANGED -> UiText(R.string.you_switched_to_another_field) to FEEDBACK_MS
+    InsertResult.NO_FIELD -> UiText(R.string.no_text_field_focused_copied) to FEEDBACK_MS
+    InsertResult.PASSWORD -> UiText(R.string.not_typed_into_a_password) to FEEDBACK_MS
+    InsertResult.UNCONFIRMED -> UiText(R.string.couldnt_confirm_the_text_went) to FEEDBACK_MS
+    InsertResult.FAILED -> UiText(R.string.couldnt_insert_copied_to_the) to FEEDBACK_MS
 }
 
 private const val FEEDBACK_MS = 3500L

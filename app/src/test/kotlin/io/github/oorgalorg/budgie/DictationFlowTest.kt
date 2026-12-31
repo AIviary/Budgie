@@ -28,7 +28,7 @@ class DictationFlowTest {
     @Test fun `nothing recognized finishes with no speech`() {
         for (raw in listOf(null, "", "  ", "\n\t")) {
             for (source in TranscriptSource.entries) {
-                assertEquals("'$raw' from $source", TextStep.Finish("No speech detected"),
+                assertShown("'$raw' from $source", TextStep.Finish(ui("No speech detected")),
                     step(raw, source, translateTo = "de", cleanUp = true, aiConfigured = true))
             }
         }
@@ -50,12 +50,12 @@ class DictationFlowTest {
     }
 
     @Test fun `a picked language without a cleanup provider keeps the text and inserts nothing`() {
-        assertEquals(
-            TextStep.KeepText("ask Claude", "Translation needs an AI cleanup provider (API key)"),
+        assertShown(
+            TextStep.KeepText("ask Claude", ui("Translation needs an AI cleanup provider (API key)")),
             step("ask cloud", translateTo = "de"),
         )
-        assertEquals(
-            TextStep.KeepText("ask cloud", "Translation needs an AI cleanup provider (API key)"),
+        assertShown(
+            TextStep.KeepText("ask cloud", ui("Translation needs an AI cleanup provider (API key)")),
             step("ask cloud", KEPT_TEXT, translateTo = "de", cleanUp = true),
         )
     }
@@ -73,8 +73,8 @@ class DictationFlowTest {
     }
 
     @Test fun `cleanup without a provider inserts the raw text with a note`() {
-        assertEquals(
-            TextStep.Insert("ask Claude", "AI cleanup is not set up (provider or API key). Raw text inserted."),
+        assertShown(
+            TextStep.Insert("ask Claude", ui("AI cleanup is not set up (provider or API key). Raw text inserted.")),
             step("ask cloud", cleanUp = true),
         )
     }
@@ -128,8 +128,8 @@ class DictationFlowTest {
     @Test fun `a blank cleanup reply inserts what was sent, with the reason`() {
         val reply = PostProcessor.Result("   ", null)
         val reason = ErrorMessages.cloud(null, null)
-        assertEquals(
-            TextStep.Insert("ask Claude", "AI cleanup failed ($reason). Raw text inserted."),
+        assertShown(
+            TextStep.Insert("ask Claude", ui("AI cleanup failed (${reason.shown}). Raw text inserted.")),
             DictationFlow.afterCleanup("ask Claude", reply, vocabulary),
         )
     }
@@ -141,9 +141,9 @@ class DictationFlowTest {
             PostProcessor.Result("", "overloaded", 529),
         )) {
             val reason = ErrorMessages.cloud(reply.error, reply.statusCode)
-            assertEquals(
+            assertShown(
                 "$reply",
-                TextStep.Insert("ask cloud", "AI cleanup failed ($reason). Raw text inserted."),
+                TextStep.Insert("ask cloud", ui("AI cleanup failed (${reason.shown}). Raw text inserted.")),
                 DictationFlow.afterCleanup("ask cloud", reply, vocabulary),
             )
         }
@@ -164,9 +164,9 @@ class DictationFlowTest {
             PostProcessor.Result(null, "rate limit reached", 429),
         )) {
             val reason = ErrorMessages.cloud(reply.error, reply.statusCode)
-            assertEquals(
+            assertShown(
                 "$reply",
-                TextStep.KeepText("ask Claude", "Translation failed: $reason"),
+                TextStep.KeepText("ask Claude", ui("Translation failed: ${reason.shown}")),
                 DictationFlow.afterTranslation("ask Claude", reply),
             )
         }
@@ -237,47 +237,47 @@ class DictationFlowTest {
     // --- Endings ---
 
     @Test fun `kept text offers its retry`() {
-        val outcome = DictationFlow.keptText("hello", "Translation failed: Rate limit reached")
+        val outcome = DictationFlow.keptText("hello", ui("Translation failed: Rate limit reached"))
         val payload = (outcome.next as Dictation.Retry).payload as RetryPayload.Text
         assertEquals("hello", payload.text)
-        assertEquals("Translation failed: Rate limit reached" + DictationFlow.RETRY_HINT, outcome.message)
+        assertShown("Translation failed: Rate limit reached\n" + DictationFlow.RETRY_HINT.shown, outcome.message)
         assertEquals(6000L, outcome.durationMs)
     }
 
     @Test fun `finishing goes idle with or without a message`() {
-        assertEquals(Outcome(Dictation.Idle, "No speech detected", 2000L), DictationFlow.finished("No speech detected"))
+        assertEquals(Outcome(Dictation.Idle, ui("No speech detected"), 2000L), DictationFlow.finished(ui("No speech detected")))
         assertEquals(Outcome(Dictation.Idle, null, 2000L), DictationFlow.finished(null))
     }
 
     @Test fun `no speech ends idle without a retry`() {
         val outcome = DictationFlow.noSpeech()
         assertEquals(Dictation.Idle, outcome.next)
-        assertEquals("No speech detected", outcome.message)
+        assertShown("No speech detected", outcome.message)
         assertEquals(2000L, outcome.durationMs)
         assertFalse(outcome.next is Dictation.Retry)
-        assertFalse(outcome.message!!.contains(DictationFlow.RETRY_HINT))
+        assertFalse(outcome.message!!.shown.contains(DictationFlow.RETRY_HINT.shown))
     }
 
     @Test fun `a failure or a stop keeps the payload it had`() {
         val text = RetryPayload.Text("hello")
-        val withText = DictationFlow.stoppedWaiting(text, "Stopped waiting")
+        val withText = DictationFlow.stoppedWaiting(text, ui("Stopped waiting"))
         assertSame(text, (withText.next as Dictation.Retry).payload)
-        assertEquals("Stopped waiting\nTap to retry, ✕ to discard", withText.message)
+        assertShown("Stopped waiting\nTap to retry, ✕ to discard", withText.message)
         assertEquals(5000L, withText.durationMs)
 
         val audio = RetryPayload.Audio(byteArrayOf(9))
-        val withAudio = DictationFlow.stoppedWaiting(audio, "No reply from the server")
+        val withAudio = DictationFlow.stoppedWaiting(audio, ui("No reply from the server"))
         assertSame(audio, (withAudio.next as Dictation.Retry).payload)
-        assertEquals("No reply from the server" + DictationFlow.RETRY_HINT, withAudio.message)
+        assertShown("No reply from the server\n" + DictationFlow.RETRY_HINT.shown, withAudio.message)
         assertEquals(5000L, withAudio.durationMs)
     }
 
     @Test fun `a failure or a stop without a payload goes idle`() {
-        assertEquals(Outcome(Dictation.Idle, "Stopped waiting", 4000L), DictationFlow.stoppedWaiting(null, "Stopped waiting"))
+        assertEquals(Outcome(Dictation.Idle, ui("Stopped waiting"), 4000L), DictationFlow.stoppedWaiting(null, ui("Stopped waiting")))
     }
 
     @Test fun `the retry hint and the watchdog margin`() {
-        assertEquals("\nTap to retry, ✕ to discard", DictationFlow.RETRY_HINT)
+        assertShown("Tap to retry, ✕ to discard", DictationFlow.RETRY_HINT)
         assertEquals(15_000L, DictationFlow.WATCHDOG_MARGIN_MS)
     }
 

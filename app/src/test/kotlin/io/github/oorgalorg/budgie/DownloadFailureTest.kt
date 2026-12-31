@@ -68,21 +68,21 @@ internal class DownloadFailureTest {
 
     @Test fun `messages without a suffix`() {
         for (kept in listOf(true, false)) {
-            assertEquals("Not enough storage: 151 MB needed, 99 MB free.", message(DownloadFailure.NoSpace(150_000_001, 99_999_999), kept))
-            assertEquals("Not enough storage: 150 MB needed, 1 MB free.", message(DownloadFailure.NoSpace(150_000_000, 1_000_000), kept))
-            assertEquals("Not enough storage: 1 MB needed, 0 MB free.", message(DownloadFailure.NoSpace(1, 999_999), kept))
-            assertEquals(
+            assertShown("Not enough storage: 151 MB needed, 99 MB free.", message(DownloadFailure.NoSpace(150_000_001, 99_999_999), kept))
+            assertShown("Not enough storage: 150 MB needed, 1 MB free.", message(DownloadFailure.NoSpace(150_000_000, 1_000_000), kept))
+            assertShown("Not enough storage: 1 MB needed, 0 MB free.", message(DownloadFailure.NoSpace(1, 999_999), kept))
+            assertShown(
                 "the space other downloads still need is named (round-2 review)",
                 "Not enough storage: 600 MB needed, 3000 MB free. Other downloads still need 2901 MB of it.",
                 message(DownloadFailure.NoSpace(600_000_000, 3_000_000_000, 2_900_000_001), kept),
             )
-            assertEquals("The model file isn't on the server (HTTP 404).", message(DownloadFailure.Http(404), kept))
-            assertEquals("The model file isn't on the server (HTTP 410).", message(DownloadFailure.Http(410), kept))
-            assertEquals("The server refused the download (HTTP 401).", message(DownloadFailure.Http(401), kept))
-            assertEquals("The server refused the download (HTTP 403).", message(DownloadFailure.Http(403), kept))
-            assertEquals("Downloads can't start right now. Try again later.", message(DownloadFailure.CantStart, kept))
-            assertEquals("The download was damaged. Try again.", message(DownloadFailure.Damaged, kept))
-            assertEquals("Couldn't install the model. Try again.", message(DownloadFailure.InstallFailed, kept))
+            assertShown("The model file isn't on the server (HTTP 404).", message(DownloadFailure.Http(404), kept))
+            assertShown("The model file isn't on the server (HTTP 410).", message(DownloadFailure.Http(410), kept))
+            assertShown("The server refused the download (HTTP 401).", message(DownloadFailure.Http(401), kept))
+            assertShown("The server refused the download (HTTP 403).", message(DownloadFailure.Http(403), kept))
+            assertShown("Downloads can't start right now. Try again later.", message(DownloadFailure.CantStart, kept))
+            assertShown("The download was damaged. Try again.", message(DownloadFailure.Damaged, kept))
+            assertShown("Couldn't install the model. Try again.", message(DownloadFailure.InstallFailed, kept))
         }
     }
 
@@ -97,8 +97,8 @@ internal class DownloadFailureTest {
             DownloadFailure.Unknown to "Download failed.",
         )
         for ((failure, base) in bases) {
-            assertEquals("$base Tap to continue.", message(failure, kept = true))
-            assertEquals("$base Try again.", message(failure, kept = false))
+            assertShown("$base Tap to continue.", message(failure, kept = true))
+            assertShown("$base Try again.", message(failure, kept = false))
         }
     }
 
@@ -111,8 +111,8 @@ internal class DownloadFailureTest {
             DownloadFailure.TimeLimit to "Android's daily time for downloads is used up.",
         )
         for ((failure, base) in bases) {
-            assertEquals("$base Tap to continue later.", message(failure, kept = true))
-            assertEquals("$base Try again later.", message(failure, kept = false))
+            assertShown("$base Tap to continue later.", message(failure, kept = true))
+            assertShown("$base Try again later.", message(failure, kept = false))
         }
     }
 
@@ -123,7 +123,7 @@ internal class DownloadFailureTest {
             DownloadFailure.TimeLimit, DownloadFailure.Unknown,
         )
         for (failure in all) for (kept in listOf(true, false)) {
-            val text = message(failure, kept)
+            val text = message(failure, kept).shown
             assertFalse(text, "/" in text.replace("HTTP", ""))
             assertFalse(text, "Exception" in text)
             assertTrue(text, text.endsWith("."))

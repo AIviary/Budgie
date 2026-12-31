@@ -24,8 +24,9 @@ import java.util.concurrent.TimeUnit
  * (docs/specs/04-models-and-downloads.md, "Integration test"). `make integration-test` sets:
  * - SHERPA_JNI_DIR: the desktop libsherpa-onnx-jni.so of the pinned sherpa-onnx version;
  * - BUDGIE_MODELS_DIR: one folder per catalog `archive`;
- * - BUDGIE_TEST_WAV: "Ask not what your country can do for you..." (the Parakeet 0.6B archive's en.wav);
+ * - BUDGIE_TEST_WAV: "Ask not what your country can do for you..." (the Parakeet 0.6B v3 archive's en.wav);
  * - BUDGIE_TEST_WAV_DE, optional: "Alles hat ein Ende, nur die Wurst hat zwei." (its de.wav);
+ * - BUDGIE_TEST_WAVS_SENSE_VOICE, optional: a folder with zh, yue, ja and ko.wav (the SenseVoice pack's test_wavs);
  * - BUDGIE_TEST_DOWNLOAD=1, optional: also download two models for real, with a cut connection.
  * Without them every case is skipped.
  */
@@ -51,6 +52,9 @@ internal class LocalTranscriberIntegrationTest {
 
     private fun countryCount(text: String) =
         Regex("your country", RegexOption.IGNORE_CASE).findAll(text.replace(Regex("[^A-Za-z ]"), " ").replace(Regex(" +"), " ")).count()
+
+    /** The German WAV says "Alles hat ein Ende … zwei." Whisper Base sometimes writes "Divust". */
+    private fun keptGerman(text: String) = text.contains("Ende") && text.contains("zwei")
 
     /** Load [model] from [modelsDir], run [block] and release it. */
     private fun withModel(model: Model, language: String = "", dir: File = File(modelsDir, model.archive), block: (LocalTranscriber) -> Unit) {
@@ -80,12 +84,36 @@ internal class LocalTranscriberIntegrationTest {
 
     @Test fun `multilingual models keep German in German`() {
         val audio = germanWithModels()
-        for (model in MODEL_CATALOG.filter { it.languages != "English only" }) {
+        for (model in MODEL_CATALOG.filter { "de" in it.languages.codes }) {
             val languages = if (model.family == ModelFamily.WHISPER) listOf("", "de") else listOf("")
             for (language in languages) withModel(model, language) { transcriber ->
                 val text = transcriber.transcribe(audio, 16_000)
                 println("${model.name} (${language.ifEmpty { "detect" }}): $text")
-                assertTrue("${model.name}: '$text'", text.contains("Wurst") && text.contains("Ende"))
+                assertTrue("${model.name}: '$text'", keptGerman(text))
+            }
+        }
+    }
+
+    @Test fun `SenseVoice transcribes its languages, picked or detected, also over a minute`() {
+        val wavs = System.getenv("BUDGIE_TEST_WAVS_SENSE_VOICE")?.let(::File)
+        assumeTrue(jni && modelsDir != null && wavs != null)
+        // Compared without spaces: digital silence before this Korean clip makes the model space it oddly.
+        val said = mapOf("zh" to "时间早上", "yue" to "表达唔到", "ja" to "パンを買う", "ko" to "생각을")
+        val model = MODEL_CATALOG.single { it.family == ModelFamily.SENSE_VOICE }
+        for ((spoken, words) in said) {
+            val (samples, rate) = TestAudio.readWav(File(wavs, "$spoken.wav"))
+            val audio = TestAudio.to16k(samples, rate)
+            for (language in listOf("", spoken)) withModel(model, language) { transcriber ->
+                val text = transcriber.transcribe(audio, 16_000).replace(" ", "")
+                println("${model.name} $spoken (${language.ifEmpty { "detect" }}): $text")
+                assertTrue("$spoken: '$text'", words in text)
+            }
+            val copies = 60 * 16_000 / audio.size + 1
+            val long = List(copies) { audio + FloatArray(16_000) }.reduce(FloatArray::plus)
+            withModel(model, spoken) { transcriber ->
+                val found = transcriber.transcribe(long, 16_000).replace(" ", "").split(words).size - 1
+                println("${model.name} $spoken, ${long.size / 16_000} s: $found of $copies")
+                assertTrue("$spoken: $found of $copies", found >= copies - 1)
             }
         }
     }
@@ -100,7 +128,7 @@ internal class LocalTranscriberIntegrationTest {
             assertFalse("${model.name}: '$translated'", translated.contains("Wurst"))
             // The same recognizer, switched back without a reload.
             val again = transcriber.transcribe(audio, 16_000)
-            assertTrue("${model.name} afterwards: '$again'", again.contains("Wurst"))
+            assertTrue("${model.name} afterwards: '$again'", keptGerman(again))
         }
     }
 
@@ -132,7 +160,7 @@ internal class LocalTranscriberIntegrationTest {
         val audio = listOf(pause, speech, pause, speech, pause, speech, pause).reduce(FloatArray::plus)
         val parakeet = MODEL_CATALOG
             .filter { it.name.startsWith("Parakeet") && File(modelsDir, it.archive).isDirectory }
-            .sortedBy { if (it.name == "Parakeet 0.6B") 0 else 1 }
+            .sortedBy { if (it.name == "Parakeet 0.6B v3") 0 else 1 }
             .firstOrNull()
         assumeTrue("no Parakeet in $modelsDir", parakeet != null)
         val detector = SileroDetector.load(VAD_MODEL)!!
@@ -204,7 +232,7 @@ internal class LocalTranscriberIntegrationTest {
         }
     }
 
-    @Test fun `a partial window before the flush changes no segment of the native VAD`() {
+    @Test fun `a partial window before the flush only makes the open segment of the native VAD longer`() {
         val speech = english()
         // Stops two thirds into the speech, 300 samples into a window.
         val withPause = FloatArray(16_000) + speech.copyOf(speech.size * 2 / 3)
@@ -224,7 +252,8 @@ internal class LocalTranscriberIntegrationTest {
             val out = mutableListOf<IntRange>()
             while (!vad.empty()) {
                 val segment = vad.front()
-                out += segment.start until segment.start + segment.samples.size
+                val start = segment.start.toInt()
+                out += start until start + segment.samples.size
                 vad.pop()
             }
             return out
@@ -232,8 +261,20 @@ internal class LocalTranscriberIntegrationTest {
         afterwards({ vad.release(); detector.release() }) {
             val windowsOnly = native(partial = false)
             assertTrue(windowsOnly.isNotEmpty())
-            assertEquals(windowsOnly, native(partial = true))
+            val open = windowsOnly.last()
+            assertEquals(windowsOnly.dropLast(1).plusElement(open.first..open.last + 300), native(partial = true))
             assertEquals("SileroDetector uses the app's settings", windowsOnly, segments(detector, audio))
+        }
+    }
+
+    @Test fun `a damaged model file gives no transcriber instead of ending the process`() {
+        assumeTrue(jni)
+        val root = Files.createTempDirectory("damaged").toFile()
+        afterwards({ root.deleteRecursively() }) {
+            val dir = File(root, "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8").apply { mkdir() }
+            File(dir, "model.int8.onnx").writeBytes(ByteArray(4_000) { 1 })
+            File(dir, "tokens.txt").writeText("<blk> 0\n")
+            assertNull(LocalTranscriber.create(dir, numThreads = 1))
         }
     }
 

@@ -8,8 +8,8 @@ import android.os.Bundle
  */
 class KeepRunningActivity : SettingsScreen() {
     override fun buildScreen(savedInstanceState: Bundle?) {
-        setScreen("Keep running") {
-            addView(note(KeepRunning.INTRO))
+        setScreen(getString(R.string.keep_running)) {
+            addView(note(getString(KeepRunning.INTRO)))
             addKeepRunningSteps()
         }
     }

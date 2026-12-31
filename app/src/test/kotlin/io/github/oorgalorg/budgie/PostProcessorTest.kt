@@ -303,6 +303,8 @@ internal class PostProcessorTest {
             "Overloaded",
             PostProcessor.parseAnthropicResponse("""{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}""").error
         )
+        assertEquals("model not loaded", PostProcessor.parseAnthropicResponse("""{"error":"model not loaded"}""").error)
+        assertEquals("API error", PostProcessor.parseAnthropicResponse("""{"error":{"message":null}}""").error)
         assertEquals("Empty response", PostProcessor.parseAnthropicResponse("""{"content":[],"stop_reason":"end_turn"}""").error)
         // JSON null must not turn into the text "null" (Android's org.json would).
         assertEquals(
@@ -433,6 +435,7 @@ internal class PostProcessorTest {
             PostProcessor.parseGeminiResponse("""{"candidates":[{"content":{"parts":[{"text":null},{"text":"Hi."}]},"finishReason":null}]}""").text
         )
         assertEquals("API error", PostProcessor.parseGeminiResponse("""{"error":{"message":null}}""").error)
+        assertEquals("model not loaded", PostProcessor.parseGeminiResponse("""{"error":"model not loaded"}""").error)
         assertEquals(
             "Gemini doesn't support this language",
             PostProcessor.parseGeminiResponse("""{"candidates":[{"finishReason":"LANGUAGE"}]}""").error
@@ -593,15 +596,21 @@ internal class PostProcessorTest {
         assertEquals(plain, ms(CloudProvider.ANTHROPIC, "claude-haiku-5-5"))
         assertEquals(plain, ms(CloudProvider.ANTHROPIC, "claude-sonnet-5-5"))
         assertEquals(longer, ms(CloudProvider.ANTHROPIC, "claude-opus-5-5"))
-        // OpenAI: the o-series and GPT-5, also through OpenRouter.
+        // OpenAI and OpenRouter: only models known to be fast keep the short deadline.
         assertEquals(plain, ms(CloudProvider.OPENAI, "gpt-4o-mini"))
         assertEquals(plain, ms(CloudProvider.OPENAI, "gpt-4.1-mini"))
+        assertEquals(plain, ms(CloudProvider.OPENAI, "gpt-4.1-nano"))
+        assertEquals(plain, ms(CloudProvider.OPENAI, "gpt-4o-mini-2024-07-18"))
         assertEquals(longer, ms(CloudProvider.OPENAI, "o4-mini"))
         assertEquals(longer, ms(CloudProvider.OPENAI, "gpt-5-mini"))
+        assertEquals(longer, ms(CloudProvider.OPENAI, "gpt-4o"))
         assertEquals(longer, ms(CloudProvider.OPENROUTER, "openai/o3"))
         assertEquals(longer, ms(CloudProvider.OPENROUTER, "openai/gpt-5.1"))
         assertEquals(plain, ms(CloudProvider.OPENROUTER, "openai/gpt-4o-mini"))
+        assertEquals(plain, ms(CloudProvider.OPENROUTER, "openai/gpt-4.1-mini"))
         assertEquals(plain, ms(CloudProvider.OPENROUTER, "google/gemini-2.5-flash-lite"))
+        assertEquals(longer, ms(CloudProvider.OPENROUTER, "deepseek/deepseek-r1"))
+        assertEquals(longer, ms(CloudProvider.OPENROUTER, "anthropic/claude-sonnet-4"))
         // Gemini keeps its own rule, and a custom server has no deadline.
         assertEquals(plain, ms(CloudProvider.GEMINI, "gemini-3.1-flash-lite"))
         assertNull(PostProcessor.callTimeoutMs(CloudTarget(CloudProvider.CUSTOM, "", "o3", "https://pc/v1"), ""))
@@ -808,15 +817,15 @@ internal class PostProcessorTest {
         return results
     }
 
-    @Test fun `a target that isn't set up sends nothing and says what is missing`() {
-        assertEquals(listOf(PostProcessor.Result(null, "Set the cloud provider in Budgie")), processUnsent(CloudTarget(null, "", "")))
+    @Test fun `a target that isn't set up sends nothing`() {
+        assertShown(listOf(PostProcessor.Result(null, NOT_SET_UP)), processUnsent(CloudTarget(null, "", "")))
         assertEquals(
-            listOf(PostProcessor.Result(null, "Set the OpenAI API key in Budgie")),
+            listOf(PostProcessor.Result(null, NOT_SET_UP)),
             processUnsent(CloudTarget(CloudProvider.OPENAI, "", "gpt-4o-mini")),
         )
         assertEquals(
-            listOf(PostProcessor.Result(null, "Set the https address for the custom server in Budgie")),
-            processUnsent(CloudTarget(CloudProvider.CUSTOM, "", "m", "http://pc:8000/v1")),
+            listOf(PostProcessor.Result(null, NOT_SET_UP)),
+            processUnsent(CloudTarget(CloudProvider.CUSTOM, "", "m", "http://example.com:8000/v1")),
         )
     }
 

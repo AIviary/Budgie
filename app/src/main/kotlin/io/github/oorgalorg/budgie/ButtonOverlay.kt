@@ -21,6 +21,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
+import android.view.Display
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams as WindowParams
 import android.view.accessibility.AccessibilityEvent
@@ -88,7 +89,11 @@ internal class ButtonOverlay(
 
     // Owned by the overlay, so detach can drop exactly what it scheduled; posted messages stay.
     private val handler: Handler = Handler(Looper.getMainLooper())
-    private val windowManager: WindowManager by lazy { service.getSystemService(WindowManager::class.java) }
+    /** Bound to the chosen display at each attach; the service manager is the main screen. */
+    private var uiContext: Context = service
+    // Do not call getSystemService here: the service constructor runs before attachBaseContext.
+    private lateinit var windowManager: WindowManager
+    private var onDefaultDisplay = true
     private val accessibility: AccessibilityManager by lazy { service.getSystemService(AccessibilityManager::class.java) }
 
     private var colors: OverlayColors? = null
@@ -153,6 +158,8 @@ internal class ButtonOverlay(
     private var spokenActions: List<PerchPick>? = emptyList()
     /** An accessibility service read [spokenActions] and nothing has changed them since. */
     private var actionsRead = false
+    /** The list last put on the button's node, so a later action is resolved by id, not by a new index. */
+    private var advertisedActions = emptyList<PerchPick>()
     /** Announcements made while the button was hidden, with their time: a hidden view drops them. */
     private val waitingAnnouncements = ArrayDeque<Pair<String, Long>>()
 
@@ -447,12 +454,13 @@ internal class ButtonOverlay(
      * from a placement that fails leaves the scheduled one as it was.
      */
     private fun attachButton(counted: Boolean) {
-        pxPerDp = service.resources.displayMetrics.density
+        bindOverlayDisplay()
+        pxPerDp = uiContext.resources.displayMetrics.density
         val stored = Prefs.of(service)[Prefs.BUTTON_SIZE_DP]
         buttonDp = OverlaySizes.buttonDp(stored)
         sizeScale = OverlaySizes.scale(stored)
         gesture = ButtonGesture(px(SLOP_DP.toFloat()))
-        val view = buildButton(service)
+        val view = buildButton(uiContext)
         val size = px(windowDp)
         // Hidden until the service decides, so "only while typing" doesn't flash it. Split touch:
         // a second finger elsewhere on the screen isn't held back by this window.
@@ -466,7 +474,7 @@ internal class ButtonOverlay(
                 failedAdds++
                 if (ButtonRetry.tellNow(failedAdds, toldUser)) {
                     toldUser = true
-                    Toast.makeText(service, BUTTON_REFUSED, Toast.LENGTH_LONG).show()
+                    Toast.makeText(service, R.string.button_refused, Toast.LENGTH_LONG).show()
                 }
                 handler.postDelayed(retryAttach, ButtonRetry.delayMs(failedAdds))
             }
@@ -476,7 +484,7 @@ internal class ButtonOverlay(
         failedAdds = 0
         toldUser = false
         shown = false
-        ui = buildSatellites(service, Win(view, params))
+        ui = buildSatellites(uiContext, Win(view, params))
         setColors(OverlayColors.from(service))
         place(rotated = false)
         host.evaluateVisibility()
@@ -518,6 +526,7 @@ internal class ButtonOverlay(
         holdLabel = null
         spokenActions = emptyList()
         actionsRead = false
+        advertisedActions = emptyList()
         placedScreen = null
         failedAdds = 0
         toldUser = false
@@ -589,7 +598,7 @@ internal class ButtonOverlay(
             it.strokeScale = sizeScale
         }
         // No limits: the ring reaches past the screen edge and must stay centred on the button.
-        val ringParams = windowParams(ringSize, ringSize, UNTOUCHABLE or WindowParams.FLAG_LAYOUT_NO_LIMITS)
+        val ringParams = windowParams(ringSize, ringSize, UNTOUCHABLE or unbounded())
 
         val cross = TextView(context).also {
             it.text = "✕"
@@ -621,7 +630,7 @@ internal class ButtonOverlay(
         val messageParams = windowParams(WindowParams.WRAP_CONTENT, WindowParams.WRAP_CONTENT, UNTOUCHABLE)
 
         // No limits: the margin around the lists may reach past the display.
-        val perchParams = windowParams(0, 0, UNTOUCHABLE or WindowParams.FLAG_LAYOUT_NO_LIMITS)
+        val perchParams = windowParams(0, 0, UNTOUCHABLE or unbounded())
 
         val label = TextView(context).also {
             it.setTextSize(TypedValue.COMPLEX_UNIT_SP, LABEL_TEXT_SP)
@@ -641,7 +650,7 @@ internal class ButtonOverlay(
                 width = WindowParams.MATCH_PARENT,
                 height = WindowParams.MATCH_PARENT,
                 // No limits, as the glow always had: the strips reach the very edge of the display.
-                flags = UNTOUCHABLE or WindowParams.FLAG_LAYOUT_NO_LIMITS,
+                flags = UNTOUCHABLE or unbounded(),
             )
             params.gravity = when (edge) {
                 EdgeGlowView.Edge.TOP -> Gravity.TOP
@@ -673,6 +682,21 @@ internal class ButtonOverlay(
         it.flags = flags or WindowParams.FLAG_LAYOUT_IN_SCREEN
         it.gravity = Gravity.TOP or Gravity.LEFT
         it.fitInsetsTypes = 0
+    }
+
+    /** FLAG_LAYOUT_NO_LIMITS on a secondary display can size the window to the main screen. */
+    private fun unbounded(): Int = if (onDefaultDisplay) WindowParams.FLAG_LAYOUT_NO_LIMITS else 0
+
+    private fun bindOverlayDisplay() {
+        val display = OverlayDisplays.chosen(service, Prefs.of(service)[Prefs.BUTTON_DISPLAY])
+        onDefaultDisplay = display.displayId == Display.DEFAULT_DISPLAY
+        if (onDefaultDisplay) {
+            uiContext = service
+            windowManager = service.getSystemService(WindowManager::class.java)
+        } else {
+            uiContext = OverlayDisplays.windowContext(service, display)
+            windowManager = uiContext.getSystemService(WindowManager::class.java)
+        }
     }
 
     /** One IPC: the window metrics' bounds less the system bars and cutouts, shown or not. */
@@ -798,7 +822,7 @@ internal class ButtonOverlay(
 
     /** Made when a state first needs it, between the button and the badge. */
     private fun createBudgie(ui: Attached): BudgieView {
-        val bird = BudgieView(service).also {
+        val bird = BudgieView(uiContext).also {
             it.inset = scaled(BUTTON_PADDING_DP).toFloat()
             it.elevation = px(4f)
             it.visibility = View.GONE
@@ -823,7 +847,7 @@ internal class ButtonOverlay(
         val (view, params) = ui.discard
         val state = host.state
         if (state is Dictation.Retry && shown) {
-            view.contentDescription = if (state.payload is RetryPayload.Text) "Discard the text" else "Discard the recording"
+            view.contentDescription = if (state.payload is RetryPayload.Text) service.getString(R.string.discard_the_text) else service.getString(R.string.discard_the_recording)
             view.visibility = View.VISIBLE
             params.moveTo(crossSpot(buttonSpot(ui), params))
             attachWindow(ui.discard)
@@ -846,7 +870,7 @@ internal class ButtonOverlay(
         if (pick != null && pick != labelText) announce(pick)
         labelText = pick
         val words = Prefs.of(service)[Prefs.BUTTON_STATE_WORDS]
-        val text = if (perch == null) buttonLabel(state, host.cleanupThisDictation, host.pickLabel, words) else null
+        val text = if (perch == null) buttonLabel(state, host.cleanupThisDictation, host.pickLabel?.let(UiText::Raw), words)?.let(service::text) else null
         val view = ui.label.view
         if (text == null || !shown) {
             view.animate().cancel()
@@ -901,18 +925,20 @@ internal class ButtonOverlay(
 
     private fun describe(view: View, state: Dictation, mode: String) {
         val description = buttonDescription(state, mode)
+        val tap = description.click?.let(service::text)
+        val hold = description.longClick?.let(service::text)
         // Building them composes every style's prompt: only after a read, to compare; null is "not built".
         val actions = when {
             state !is Dictation.Idle && state !is Dictation.Recording -> emptyList()
             actionsRead -> host.spokenActions
             else -> null
         }
-        val actionsChanged = description.click != tapLabel || description.longClick != holdLabel || actions != spokenActions
+        val actionsChanged = tap != tapLabel || hold != holdLabel || actions != spokenActions
         if (actions != spokenActions) actionsRead = false
-        tapLabel = description.click
-        holdLabel = description.longClick
+        tapLabel = tap
+        holdLabel = hold
         spokenActions = actions
-        view.contentDescription = description.text
+        view.contentDescription = service.text(description.text)
         // A new description is reported by the view itself; new actions alone are not.
         if (actionsChanged) view.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     }
@@ -932,14 +958,15 @@ internal class ButtonOverlay(
             tapLabel?.let { info.addAction(AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, it)) }
             holdLabel?.let { info.addAction(AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, it)) }
             actionsRead = true
-            actions().forEachIndexed { i, pick ->
-                if (i < ACTION_IDS.size) info.addAction(AccessibilityAction(ACTION_IDS[i], Perch.actionLabel(pick)))
+            advertisedActions = actions()
+            advertisedActions.forEachIndexed { i, pick ->
+                if (i < ACTION_IDS.size) info.addAction(AccessibilityAction(ACTION_IDS[i], service.text(Perch.actionLabel(pick))))
             }
         }
 
         override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
-            val pick = actions().getOrNull(ACTION_IDS.indexOf(action))
-                ?: return super.performAccessibilityAction(host, action, args)
+            if (ACTION_IDS.indexOf(action) < 0) return super.performAccessibilityAction(host, action, args)
+            val pick = spokenActionPick(action, ACTION_IDS, advertisedActions, actions()) ?: return false
             return this@ButtonOverlay.host.onSpokenAction(pick)
         }
     }
@@ -994,10 +1021,8 @@ internal class ButtonOverlay(
                     if (pressUp(event.getRawX(i), event.getRawY(i))) view.performClick()
                 }
                 MotionEvent.ACTION_CANCEL -> if (gesture.isActive) {
-                    // Sliding past the end can take the finger off the screen. That cancel is not a
-                    // release: the Perch stays, and a later up still picks. A cancel with no Perch
-                    // ends the press as before.
-                    if (perch != null) holdPerchAfterCancel() else pressCancel()
+                    // Android sends no later up after a cancel. Close the Perch with no pick.
+                    pressCancel()
                 }
                 // Only the first finger counts.
                 else -> return false
@@ -1056,13 +1081,6 @@ internal class ButtonOverlay(
             GestureStep.RestoreDrag -> moveButton(pressSpot)
             else -> Unit
         }
-    }
-
-    /** The system cancelled the touch while the Perch was open: keep the hold, stop auto-scroll. */
-    private fun holdPerchAfterCancel() {
-        autoScroll = 0
-        handler.removeCallbacks(autoScrollStep)
-        stopRing()
     }
 
     /** Up and cancel: the scheduled hold goes, the ring stops, a placement held back runs. */
@@ -1138,7 +1156,7 @@ internal class ButtonOverlay(
         // The Perch's window is untouchable, so Android doesn't report it to TalkBack: the button speaks.
         if (accessibility.isTouchExplorationEnabled) {
             announce(
-                navigator.description(),
+                service.text(navigator.description()),
             )
         }
     }
@@ -1350,8 +1368,6 @@ internal class ButtonOverlay(
         val SENTENCE_ENDS = setOf('.', '!', '?', '…', ':')
 
         const val UNTOUCHABLE = WindowParams.FLAG_NOT_FOCUSABLE or WindowParams.FLAG_NOT_TOUCHABLE
-
-        const val BUTTON_REFUSED = "Budgie can't show its button right now. If it doesn't come back, turn Budgie off and on in the accessibility settings."
 
         /** One per possible action, [Perch.MAX_ACTIONS]. */
         val ACTION_IDS = intArrayOf(

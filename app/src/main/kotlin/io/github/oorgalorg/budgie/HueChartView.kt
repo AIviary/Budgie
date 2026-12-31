@@ -32,10 +32,10 @@ internal class HueChartView(context: Context) : View(context) {
 
     init {
         isFocusable = true
-        contentDescription = "Color chart"
+        contentDescription = context.getString(R.string.color_chart)
         for ((label, hueStep, saturationStep) in listOf(
-            Triple("Next hue", HUE_STEP, 0f), Triple("Previous hue", -HUE_STEP, 0f),
-            Triple("Stronger color", 0f, SATURATION_STEP), Triple("Paler color", 0f, -SATURATION_STEP),
+            Triple(context.getString(R.string.next_hue), HUE_STEP, 0f), Triple(context.getString(R.string.previous_hue), -HUE_STEP, 0f),
+            Triple(context.getString(R.string.stronger_color), 0f, SATURATION_STEP), Triple(context.getString(R.string.paler_color), 0f, -SATURATION_STEP),
         )) {
             ViewCompat.addAccessibilityAction(this, label) { _, _ -> step(hueStep, saturationStep); true }
         }
@@ -44,7 +44,7 @@ internal class HueChartView(context: Context) : View(context) {
     fun show(hue: Float, saturation: Float) {
         this.hue = hue.coerceIn(0f, 360f)
         this.saturation = saturation.coerceIn(0f, 1f)
-        stateDescription = "Hue ${this.hue.roundToInt()} degrees, strength ${(this.saturation * 100).roundToInt()} percent"
+        stateDescription = context.getString(R.string.hue_degrees_strength_percent, this.hue.roundToInt(), (this.saturation * 100).roundToInt())
         invalidate()
     }
 

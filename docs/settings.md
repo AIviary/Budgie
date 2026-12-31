@@ -8,7 +8,7 @@ Two lines at the top say whether the floating button and keyboard voice typing a
 
 Turn the floating button on under **Button and hot bar**, which opens the accessibility settings. **Keyboard voice typing** opens Android keyboard settings. Budgie has no in-app switch for that path. Its page always says: Keyboard voice typing does not work with Gboard. The Floating button still works with Gboard. When that path is on, its page shows the field-read warning. **Keep the floating button while the keyboard is open** is on by default. It applies when both paths are on.
 
-The setup assistant lets you pick the floating button, keyboard voice typing, or both. It walks through each chosen path. A first run can finish without the accessibility explanation when you use only keyboard voice typing. The last question is AI cleanup. **Not now** sets cleanup to Never. **Yes, set it up** adds a page each for the service and its key, when to clean up, the style, and the tone. The page for when to clean up is left out with keyboard voice typing only, which cleans up in both cases. The tone page is left out for Quick fix, which has no tone. Next steps use **Turn on the floating button** and **Turn on keyboard voice typing**.
+The setup assistant lets you pick the floating button, keyboard voice typing, or both. It walks through each chosen path. A first run can finish without the accessibility explanation when you use only keyboard voice typing. The last question is AI cleanup. That page says that the result can be incomplete, incorrect, or unexpected. **Not now** sets cleanup to Never. **Yes, set it up** adds a page each for the service and its key, when to clean up, the style, and the tone. The page for when to clean up is left out with keyboard voice typing only, which cleans up in both cases. The tone page is left out for Quick fix, which has no tone. Next steps use **Turn on the floating button** and **Turn on keyboard voice typing**.
 
 ## Battery and speed
 
@@ -29,6 +29,7 @@ The thread count never goes above the number of cores. Change any setting by han
 - With **Load the model at the first dictation** off (**Always ready**), Budgie loads the model when it starts. The exception: a model whose loading ended Budgie last time is not loaded at the start, only at the next dictation. Another model loads at the start as usual.
 - **CPU cores** stays hidden when the app cannot read a core layout. Little cores save battery. Big cores are fastest. A choice other than automatic can make transcription slower.
 - Idle time counts sleep. The phone is not woken for this work.
+- After the floating button and keyboard voice typing both leave, Budgie keeps a loaded model for this idle time. The next dictation reuses it. **Never** keeps the loaded model until screen-off release, memory pressure, or the end of the process.
 
 ## Recording
 
@@ -41,7 +42,9 @@ The thread count never goes above the number of cores. Change any setting by han
 
 A saved API key never shows again.
 
-On Android 17, a custom server on your home network needs the local-network permission. Budgie asks when you save that address.
+A public custom server needs an `https://` address. A server on this phone may use `http://`. A local-network server may use `http://`; Budgie then warns that others on the network can see the text and the API key. Budgie checks the address that the connection uses. A name that looks local and resolves to a public IP needs https.
+
+On Android 17, a custom server on your home network needs the local-network permission. Budgie asks when you save that address, including a name such as `pc` or `nas.local`.
 
 ## Hot bar
 

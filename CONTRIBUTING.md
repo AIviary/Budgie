@@ -8,21 +8,26 @@ Open an issue at [github.com/AIviary/Budgie/issues](https://github.com/AIviary/B
 
 ## Translations
 
-**Help wanted!** The app's interface is English only so far. I would love to offer it in German, Spanish, French, and any other language people speak into it.
+The app is in every language its speech models understand: 100, plus Traditional Chinese. English is written by hand. **All other languages are machine translations that no native speaker has checked yet, so help is wanted.** The texts about the accessibility service and about what Budgie sends matter most.
 
-The texts are still written directly in the Kotlin code, so there are two ways to help:
+- The texts are in `app/src/main/res/values-<language>/strings.xml`, for example `values-de/strings.xml`. No coding needed: you can correct them in the GitHub web editor. The English text of the same name in `app/src/main/res/values/strings.xml` often has a comment above it that explains it.
+- Keep model names, provider names and terms such as "API key" recognizable. Keep placeholders such as `%1$s` and `\n` unchanged. Write an apostrophe as `\'` and a quotation mark as `\"`.
+- When you have read a whole file, take the "Machine translation" comment at its top out, in the same pull request.
+- `app_language` is the language of the file. Budgie shows language names in it, so they need no translation.
 
-1. **Android developers**: move the user-visible texts from the Kotlin files (mainly `MainActivity`, `SetupWizardActivity`, the other `*Activity` files, `Prefs.kt`, `ErrorMessages.kt` and the messages in `WhisperAccessibilityService`) into `app/src/main/res/values/strings.xml` and use `getString(R.string.…)`. Small pull requests per screen are perfect.
-2. **Translators**: once a screen's texts are in `strings.xml`, add `app/src/main/res/values-<language>/strings.xml` (for example `values-de/strings.xml`) with the translations. No coding needed; you can do it directly in the GitHub web editor. Until then, you can comment on the issue for your language.
+For developers:
 
-Please keep model names, provider names and technical terms like "API key" recognizable, and keep placeholders such as `%1$s` unchanged.
+- Put every text a person sees or hears in `values/strings.xml`: whole sentences with numbered placeholders, `<plurals>` for counts, and a comment where the text alone doesn't say what it is. Code without a `Context` returns a `UiText`. AI prompts, log messages, stored values, and model and provider names stay in the code, in English.
+- A new text is shown in English until someone translates it. When you change what an English text says, take the translations of it out, so nobody reads the old meaning.
 
 ## Code
 
+Budgie supports Gemini 3.1 and later only. Models older than Gemini 3.1 are unsupported. This includes Gemini 2.5 Flash and `gemini-2.5-flash-lite`. Do not add, test, document, or review work for Gemini models older than 3.1. Ignore mentions of those older models unless the task is to remove them.
+
 - Clone with submodules: `git clone --recurse-submodules https://github.com/AIviary/Budgie.git`. An existing clone needs `git submodule update --init --recursive`.
-- Build and test: see [BUILDING.md](BUILDING.md). Use `make build` and `make test`. [CLAUDE.md](CLAUDE.md) explains the architecture and the conventions.
-- After changes to local transcription, the model catalog or the sherpa-onnx version, run `make integration-test` (see [BUILDING.md](BUILDING.md) and CLAUDE.md).
-- Keep pull requests focused, add unit tests for logic that can run on the JVM, and update README.md, PRIVACY.md and CHANGELOG.md when behavior changes. Keep README.md short: install, setup, use, then tables for models and settings. Put dictate extras in docs/using.md, cleanup rules in docs/cleanup.md, settings and Keep running notes in docs/settings.md, the build steps in BUILDING.md, architecture in CLAUDE.md and version notes in CHANGELOG.md.
+- Build and test: see [BUILDING.md](BUILDING.md). Use `make build` and `make test`. [CLAUDE.md](CLAUDE.md) holds the conventions and a short architecture map. The architecture text is in [docs/architecture/](docs/architecture/).
+- After changes to local transcription, the model catalog or the sherpa-onnx version, run `make integration-test` (see [BUILDING.md](BUILDING.md) and [docs/build.md](docs/build.md)).
+- Keep pull requests focused, add unit tests for logic that can run on the JVM, and update README.md, PRIVACY.md and CHANGELOG.md when behavior changes. Keep README.md short: install, setup, use, then tables for models and settings. Put dictate extras in docs/using.md, cleanup rules in docs/cleanup.md, settings and Keep running notes in docs/settings.md, the build steps in BUILDING.md, architecture in docs/architecture/ and version notes in CHANGELOG.md.
 - Keep a built-in cleanup prompt short: one job per line, one example where a pattern is needed, no lectures. Keep the exact keep-language sentences. Put real newline characters in the list example.
 - To publish a beta, follow [docs/beta-release.md](docs/beta-release.md). Tag `main`. Do not publish from a moving `beta` branch.
 - `PRIVACY.md` must stay in sync with what the app sends over the network.

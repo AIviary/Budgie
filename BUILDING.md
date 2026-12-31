@@ -1,13 +1,13 @@
 # Building Budgie
 
-This file holds the build-from-source steps, the test commands, CI APK details, and the signed release build. Google Play steps are in [docs/play-release.md](docs/play-release.md). User install steps stay in [README.md](README.md). Architecture stays in [CLAUDE.md](CLAUDE.md). F-Droid tag and rebuild checks stay in [docs/fdroid-release.md](docs/fdroid-release.md). Beta tags are in [docs/beta-release.md](docs/beta-release.md).
+This file holds the build-from-source steps, the test commands, CI APK details, and the signed release build. Google Play steps are in [docs/play-release.md](docs/play-release.md). User install steps stay in [README.md](README.md). Architecture lives in [docs/architecture/](docs/architecture/). [CLAUDE.md](CLAUDE.md) holds the short map. F-Droid tag and rebuild checks stay in [docs/fdroid-release.md](docs/fdroid-release.md). Beta tags are in [docs/beta-release.md](docs/beta-release.md).
 
 ## Requirements
 
 - JDK 17
 - Android SDK with platform 37
 - NDK r27c (`27.2.12479018`)
-- CMake 3.22.1 exactly (pinned in `app/build.gradle.kts`)
+- CMake 3.31.6 exactly (pinned in `app/build.gradle.kts`)
 
 Set `ANDROID_HOME`, or put `sdk.dir` in `local.properties`. On macOS the Makefile defaults `JAVA_HOME` and `ANDROID_HOME` to the Homebrew and Android Studio paths.
 
@@ -17,7 +17,7 @@ Set `ANDROID_HOME`, or put `sdk.dir` in `local.properties`. On macOS the Makefil
 git clone --recurse-submodules https://github.com/AIviary/Budgie.git && cd Budgie
 ```
 
-If the repository is already cloned, run `git submodule update --init --recursive` before the build. The native build needs the nine pinned submodules under `third_party/`.
+If the repository is already cloned, run `git submodule update --init --recursive` before the build. The native build needs the twelve pinned submodules under `third_party/`.
 
 ## Build
 
@@ -38,21 +38,21 @@ Gradle task names contain the flavor: `assembleFossDebug`, `assembleFossRelease`
 
 ## Native libraries
 
-Gradle builds the sherpa-onnx v1.13.8 JNI library from the pinned submodules under `third_party/`. Gradle takes ONNX Runtime 1.32.0 from Maven Central (`com.microsoft.onnxruntime:onnxruntime-android`). The task `extractOnnxRuntime` unpacks the AAR headers and the arm64-v8a library before CMake runs.
+Gradle builds the sherpa-onnx v2.0.4 JNI library from the pinned submodules under `third_party/`. Gradle takes ONNX Runtime 1.32.0 from Maven Central (`com.microsoft.onnxruntime:onnxruntime-android`). The task `extractOnnxRuntime` unpacks the AAR headers and the arm64-v8a library before CMake runs.
 
 ## Commands
 
 ```bash
 make build             # foss debug APK
 make test              # unit tests of both flavors
-make integration-test MODELS=/dir WAV=en.wav [WAV_DE=de.wav] [DOWNLOAD=1]
+make integration-test MODELS=/dir WAV=en.wav [WAV_DE=de.wav] [WAVS_SENSE_VOICE=/dir] [DOWNLOAD=1]
 make adb-install       # build + install via ADB
 make clean
 python3 scripts/inherited_lines.py           # list inherited lines
 python3 scripts/inherited_lines.py --check   # fail if any inherited line remains
 ```
 
-`make integration-test` runs every catalog model through the desktop sherpa-onnx JNI on Linux x64. That desktop build uses sherpa-onnx's own ONNX Runtime. The APK uses Maven Central ONNX Runtime 1.32.0. See [CLAUDE.md](CLAUDE.md).
+`make integration-test` runs every catalog model through the desktop sherpa-onnx JNI on Linux x64. That desktop build uses sherpa-onnx's own ONNX Runtime. The APK uses Maven Central ONNX Runtime 1.32.0. See [docs/build.md](docs/build.md).
 
 After changing a built-in cleanup prompt, run `BUDGIE_WRITE_EVAL_PROMPTS=1 ./gradlew testFossDebugUnitTest --tests '*CleanupEvalPromptsTest'`, then `python3 scripts/cleanup_eval/run.py --provider gemini` (or `openai`, `anthropic`, `openrouter`). It sends made-up dictations to the provider and counts errors fixed and good text damaged. It needs that provider's API key, for example in `GEMINI_API_KEY`.
 
@@ -98,8 +98,8 @@ When the `DEBUG_*` secrets exist, CI signs debug APKs and pull request test APKs
 
 The `main` app ID is `io.github.oorgalorg.budgie`. A pull request APK uses `io.github.oorgalorg.budgie.test`, the launcher name Budgie Test, and a launcher icon with teal background `#0E6B6B` and coral accent `#FF7A59`. The same name and icon appear in Android keyboard settings. The keyboard switcher under the keyboard keeps the white parrot. The store app keeps the navy `#0F1E34` and yellow `#FDC42C` icon. That test app installs beside `main` or a GitHub Release. Run setup on the test app. Download models again. Turn its accessibility service on. If two buttons appear, turn one service off. Budgie installs next to Phone Whisper. If Phone Whisper is installed, turn off its accessibility service.
 
-CI runs unit tests, debug and release builds, and Android Lint on pull requests and on pushes to `main`. A second job, `inherited-lines`, runs `python3 scripts/inherited_lines.py --check` on those events and on pushes to `beta`. A push to `beta` runs only that check. The build job skips those pushes, so nothing is signed or cached for them. A `main` APK is named with the version, debug or release, and the commit. A pull request install APK is named with the version, `test`, and the commit. A documentation-only pull request reports required check `build` as success and skips the Gradle build. A pull request that changes any other path runs the full build. A documentation-only push to `main` still skips CI. CodeQL skips a documentation-only pull request and a documentation-only push to `main`. A change that touches any other path runs every CodeQL language scan, including C++. A `v*` tag builds a signed GitHub release with the `foss` APK. The same job builds the `play` App Bundle and keeps it as a workflow artifact only. See [`.github/workflows/release.yml`](.github/workflows/release.yml) for release signing secrets, and [docs/play-release.md](docs/play-release.md) for the Play upload key. Debug signing secrets are `DEBUG_KEYSTORE_BASE64`, `DEBUG_KEYSTORE_PASSWORD`, `DEBUG_KEY_ALIAS`, and `DEBUG_KEY_PASSWORD`.
+CI runs unit tests, debug and release builds, and Android Lint on pull requests and on pushes to `main`. A second job, `inherited-lines`, runs `python3 scripts/inherited_lines.py --check` on those events and on pushes to `beta`. A third job, `integration-test`, runs `make integration-test` with all seven catalog models, `en.wav` and `de.wav`. It uses a standard Linux runner. It caches the JNI tarball, the model files and the WAVs. It does not set `DOWNLOAD=1`. It runs on every push to `main`, including a pull request merge. On a pull request it runs only when a changed path can affect local transcription, the catalog, sherpa-onnx, the desktop JNI pin, or this job. Any other pull request reports check `integration-test` as success and skips the tests. A push to `beta` runs only the inherited-lines check. The build job and the integration-test job skip those pushes, so nothing is signed or cached for them. A `main` APK is named with the version, debug or release, and the commit. A pull request install APK is named with the version, `test`, and the commit. A documentation-only pull request reports required check `build` as success and skips the Gradle build. The same pull request reports check `integration-test` as success and skips the tests. A pull request that changes any other path runs the full build. A documentation-only push to `main` still skips CI. CodeQL skips a documentation-only pull request and a documentation-only push to `main`. A change that touches any other path runs every CodeQL language scan, including C++. A `v*` tag builds a signed GitHub release with the `foss` APK. The same job builds the `play` App Bundle and keeps it as a workflow artifact only. See [`.github/workflows/release.yml`](.github/workflows/release.yml) for release signing secrets, and [docs/play-release.md](docs/play-release.md) for the Play upload key. Debug signing secrets are `DEBUG_KEYSTORE_BASE64`, `DEBUG_KEYSTORE_PASSWORD`, `DEBUG_KEY_ALIAS`, and `DEBUG_KEY_PASSWORD`.
 
 Merge pull requests with a merge commit, never squash. Merge the base branch into the pull request first, so the merge tree is the pull request's own. A squash, or a merge whose tree differs, can give rewritten lines back to the old commits in `git blame`. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Architecture: [CLAUDE.md](CLAUDE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md).
+Architecture: [docs/architecture/](docs/architecture/). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md).

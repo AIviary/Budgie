@@ -182,6 +182,22 @@ class ButtonOverlayRulesTest {
 
     // --- The gesture ---
 
+    // --- TalkBack custom actions ---
+
+    @Test
+    fun `a custom action is the pick advertised for that id, if it is still offered`() {
+        val ids = intArrayOf(10, 11, 12)
+        val spanish = PerchPick(null, PerchLanguage.Into("es"))
+        val german = PerchPick(PerchStyle.AsSpoken)
+        val polish = PerchPick(null, tone = Tone.CASUAL)
+        val advertised = listOf(spanish, german, polish)
+        assertEquals(spanish, spokenActionPick(10, ids, advertised, advertised))
+        assertEquals(german, spokenActionPick(11, ids, advertised, listOf(german, polish, spanish)))
+        assertEquals(null, spokenActionPick(10, ids, advertised, listOf(german, polish)))
+        assertEquals(null, spokenActionPick(99, ids, advertised, advertised))
+        assertEquals(null, spokenActionPick(10, ids, emptyList(), advertised))
+    }
+
     @Test
     fun `a press reports whether it is a drag`() {
         val gesture = ButtonGesture(10f)

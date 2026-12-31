@@ -61,12 +61,8 @@ internal class LocalTranscriberTest {
     }
 
     @Test fun `models that share file names with known ones are refused`() {
-        // SenseVoice and Paraformer have the single model.int8.onnx of a NeMo CTC model.
-        for (type in listOf("sense_voice_ctc", "paraformer")) {
-            withDir("x", listOf("model.int8.onnx", "tokens.txt"), mapOf("model.int8.onnx" to type)) { dir ->
-                assertNull(type, detect(dir))
-            }
-        }
+        // Paraformer has the single model.int8.onnx of a NeMo CTC model.
+        withDir("x", listOf("model.int8.onnx", "tokens.txt"), mapOf("model.int8.onnx" to "paraformer")) { dir -> assertNull(detect(dir)) }
         // Moonshine v2 has an encoder and a decoder but no preprocess.onnx; it isn't Whisper.
         withDir("x", listOf("encoder_model.ort", "decoder_model_merged.ort", "tokens.txt")) { dir -> assertNull(detect(dir)) }
         // Zipformer transducers name their files after the training epoch.
@@ -78,6 +74,20 @@ internal class LocalTranscriberTest {
             mapOf("encoder.int8.onnx" to "zipformer2")) { dir -> assertNull(detect(dir)) }
         withDir("x", listOf("encoder.int8.onnx", "decoder.int8.onnx", "tokens.txt")) { dir -> assertNull(detect(dir)) }
         withDir("x", listOf("tokens.txt", "README.md")) { dir -> assertNull(detect(dir)) }
+    }
+
+    @Test fun `SenseVoice is recognised, keeps its files and gets only a language it knows`() {
+        val catalog = "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
+        for (folder in listOf(catalog, "pushed")) {
+            withDir(folder, listOf("model.int8.onnx", "model.onnx", "tokens.txt"), mapOf("model.int8.onnx" to "sense_voice_ctc")) { dir ->
+                fun language(picked: String) = LocalTranscriber.detectModelConfig(dir, 1, picked)!!.modelConfig.senseVoice.language
+                assertEquals(File(dir, "model.int8.onnx").absolutePath, detect(dir)!!.modelConfig.senseVoice.model)
+                assertEquals("", detect(dir)!!.modelConfig.nemo.model)
+                for (known in listOf("zh", "yue", "ja", "ko", "en")) assertEquals(known, language(known))
+                for (other in listOf("", "de", "vi")) assertEquals("", language(other))
+                assertEquals(setOf("model.int8.onnx", "tokens.txt"), LocalTranscriber.usedFiles(dir, dir.name)!!.map { it.name }.toSet())
+            }
+        }
     }
 
     @Test fun `ORT-format files are not picked`() {
@@ -163,6 +173,9 @@ internal class LocalTranscriberTest {
         assertEquals("transcribe", detected.task)
         val german = LocalTranscriber.detectModelConfig(dir, 2, language = "de")!!.modelConfig
         assertEquals("de", german.whisper.language)
+        fun language(picked: String) = LocalTranscriber.detectModelConfig(dir, 2, picked)!!.modelConfig.whisper.language
+        assertEquals("sherpa-onnx ends the process on a code Whisper lacks", "", language("yue"))
+        assertEquals("Whisper's own code for Javanese", "jw", language("jv"))
         assertEquals("transcribe", german.whisper.task)
     }
 
@@ -171,7 +184,7 @@ internal class LocalTranscriberTest {
     ) { dir ->
         val config = detect(dir)!!.modelConfig
         assertEquals(2000, config.whisper.tailPaddings)
-        assertEquals("whisper", config.modelType)
+        assertEquals("the family sherpa-onnx is told", "whisper", config.modelType)
     }
 
     @Test fun `usedFiles lists exactly the files the recognizer loads`() {

@@ -203,7 +203,7 @@ internal class TextInserter(
     /** The content of the application window with focus; the caller recycles it. */
     @WorkerThread
     private fun frontRoot(): AccessibilityNodeInfo? {
-        val windows = service.windows
+        val windows = service.allInteractiveWindows()
         try {
             return windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused }?.root
         } finally {
@@ -532,7 +532,7 @@ internal class TextInserter(
             val root = activeRoot
             focusIn(root)?.let { fields += it }
             val windows = try {
-                service.windows
+                service.allInteractiveWindows()
             } catch (e: Exception) {
                 Log.w(TAG, "Window list failed", e)
                 emptyList()

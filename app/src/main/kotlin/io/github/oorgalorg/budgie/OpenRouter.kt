@@ -28,12 +28,12 @@ internal object OpenRouter {
 
     /** Fetches the public list (no key is sent) and calls [callback] once with the models or a short error. */
     fun listModels(
-        outputModality: String, baseClient: OkHttpClient = Http.client, callback: (List<String>?, String?) -> Unit,
+        outputModality: String, baseClient: OkHttpClient = Http.client, callback: (List<String>?, UiText?) -> Unit,
     ) {
         val url = "$BASE_URL/models?output_modalities=$outputModality"
         val request = buildRequestOrNull { url(url).get() }
         if (request == null) {
-            callback(null, requestBuildError(url)); return
+            callback(null, UiText.Raw(requestBuildError(url))); return
         }
         fetchModelList(baseClient, request, { parseModels(it, outputModality) }, callback)
     }
@@ -76,12 +76,12 @@ internal object OpenAiModels {
      */
     fun listModels(
         target: CloudTarget, task: CloudTask, baseClient: OkHttpClient = Http.client,
-        callback: (List<String>?, String?) -> Unit,
+        callback: (List<String>?, UiText?) -> Unit,
     ) {
         val url = "${target.baseUrl}/models"
         val request = buildRequestOrNull { url(url).auth(target).get() }
         if (request == null) {
-            callback(null, requestBuildError(url)); return
+            callback(null, UiText.Raw(requestBuildError(url))); return
         }
         val filtered = target.provider?.modelList == ModelListKind.OPENAI_FILTERED
         fetchModelList(baseClient, request, { if (filtered) parseModels(it, task) else parseIds(it) }, callback)
@@ -105,10 +105,10 @@ private fun tidyIds(ids: List<String?>): List<String> = ids.filterNotNull().filt
  */
 private fun fetchModelList(
     baseClient: OkHttpClient, request: Request, parse: (String) -> List<String>?,
-    callback: (List<String>?, String?) -> Unit,
+    callback: (List<String>?, UiText?) -> Unit,
 ) {
     val client = baseClient.newBuilder().callTimeout(MODEL_LIST_TIMEOUT_MS, TimeUnit.MILLISECONDS).build()
-    val unreadable: Pair<List<String>?, String?> = null to UNEXPECTED_RESPONSE
+    val unreadable: Pair<List<String>?, UiText?> = null to UiText(R.string.unexpected_response)
     client.enqueueRead(request, null, unreadable,
         failed = { e -> null to ErrorMessages.cloud(networkError(e), null) },
         read = { code, body ->
@@ -140,7 +140,8 @@ fun modelListSource(target: CloudTarget, task: CloudTask): ModelListSource {
         ModelListKind.SERVER_UNFILTERED -> when {
             target.baseUrl.toHttpUrlOrNull() == null ->
                 ModelListSource.Unavailable(ModelListBlock.NEEDS_ADDRESS)
-            target.usesCleartext -> ModelListSource.Unavailable(ModelListBlock.NEEDS_HTTPS)
+            target.usesCleartext && typedHostClass(customAddressHost(target.baseUrl).orEmpty()) == HostClass.PUBLIC ->
+                ModelListSource.Unavailable(ModelListBlock.NEEDS_HTTPS)
             else -> ModelListSource.Fetch(kind)
         }
     }

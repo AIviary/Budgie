@@ -24,17 +24,17 @@ internal class ApiKeysActivity : SettingsScreen() {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         localNetworkAsked = state?.getBoolean(STATE_LOCAL_NETWORK_ASKED) ?: false
-        setScreen("AI services") {
-            addView(note("Add a service's key once, then pick the service under Speech to text or Cleanup. Dictating on this phone needs none."))
-            addView(sectionHeader("Hosted providers"))
+        setScreen(getString(R.string.ai_services)) {
+            addView(note(getString(R.string.add_a_services_key_once)))
+            addView(sectionHeader(getString(R.string.hosted_providers)))
             for (provider in CloudProvider.entries.filter { it.fixedBaseUrl != null }) {
                 addView(keyRow(provider))
-                provider.keyNote?.let { addView(note(it)) }
+                provider.keyNote?.let { addView(note(getString(it))) }
             }
-            addView(sectionHeader("Custom server"))
+            addView(sectionHeader(getString(R.string.custom_server)))
             addView(addressRow())
             addView(keyRow(CloudProvider.CUSTOM))
-            CloudProvider.CUSTOM.keyNote?.let { addView(note(it)) }
+            CloudProvider.CUSTOM.keyNote?.let { addView(note(getString(it))) }
         }
     }
 
@@ -60,27 +60,27 @@ internal class ApiKeysActivity : SettingsScreen() {
     // --- Keys ---
 
     private fun keyRow(provider: CloudProvider): LinearLayout = valueRow(
-        provider.keyTitle, R.drawable.ic_sym_key,
-        value = { maskedKey(savedKey(provider)).ifEmpty { "Not set" } },
+        if (provider.keyRequired) getString(R.string.named_api_key, provider.label) else getString(R.string.api_key_optional), R.drawable.ic_sym_key,
+        value = { maskedKey(savedKey(provider)).ifEmpty { getString(R.string.not_set) } },
         onClick = { editKey(provider) },
     )
 
     /** The field starts empty and is never filled with the saved key; Save without typing keeps it. */
     private fun editKey(provider: CloudProvider) {
         val saved = savedKey(provider)
-        val hint = if (saved.isEmpty()) "Paste your API key" else "Saved key ${maskedKey(saved)}: leave empty to keep it"
+        val hint = if (saved.isEmpty()) getString(R.string.paste_your_api_key) else getString(R.string.saved_key_leave_empty_to, maskedKey(saved))
         val field = textField(hint) { asKeyField() }
         val builder = MaterialAlertDialogBuilder(this)
-            .setTitle("${provider.label} API key")
+            .setTitle(getString(R.string.named_api_key, provider.label))
             .setView(dialogContent(field))
-            .setPositiveButton("Save") { _, _ ->
+            .setPositiveButton(getString(R.string.save)) { _, _ ->
                 val typed = field.input.text.toString().trim()
                 if (typed.isNotEmpty()) prefs().edit { putString(provider.keyPref, typed) }
                 refresh()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(getString(R.string.cancel), null)
         if (saved.isNotEmpty()) {
-            builder.setNeutralButton("Remove") { _, _ ->
+            builder.setNeutralButton(getString(R.string.remove)) { _, _ ->
                 prefs().edit { remove(provider.keyPref) }
                 refresh()
             }
@@ -94,8 +94,8 @@ internal class ApiKeysActivity : SettingsScreen() {
     // --- The custom server address ---
 
     private fun addressRow(): LinearLayout = valueRow(
-        "Server address", R.drawable.ic_sym_link,
-        value = { addressSummary(storedAddress()) },
+        getString(R.string.server_address), R.drawable.ic_sym_link,
+        value = { text(addressSummary(storedAddress())) },
         onClick = { editAddress() },
     )
 
@@ -105,26 +105,33 @@ internal class ApiKeysActivity : SettingsScreen() {
      * saved key to another host asks first.
      */
     private fun editAddress() {
-        val layout = textField("Server address", placeholder = "https://api.groq.com/openai/v1") {
+        val layout = textField(getString(R.string.server_address), placeholder = "https://api.groq.com/openai/v1") {
             inputType = TYPE_CLASS_TEXT or TYPE_TEXT_VARIATION_URI
             setSingleLine()
             setText(storedAddress())
         }
         val input = layout.input
-        input.doAfterTextChanged { layout.error = null }
+        fun showLanWarning() {
+            layout.helperText = lanHttpWarning(input.text.toString())?.let(::getString)
+        }
+        showLanWarning()
+        input.doAfterTextChanged {
+            layout.error = null
+            showLanWarning()
+        }
         val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle("Server address")
-            .setMessage("An https host, an address that ends in /v1, or a full /audio/transcriptions URL. Plain http is blocked.")
+            .setTitle(getString(R.string.server_address))
+            .setMessage(getString(R.string.an_https_host_an_address))
             .setView(dialogContent(layout))
-            .setPositiveButton("Save", null)
-            .setNegativeButton("Cancel", null)
+            .setPositiveButton(getString(R.string.save), null)
+            .setNegativeButton(getString(R.string.cancel), null)
             .create()
         dialog.setOnShowListener {
             // Set here, not on the builder, so a refused address doesn't close the dialog.
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val typed = input.text.toString().trim()
                 customAddressError(typed)?.let { reason ->
-                    layout.error = reason
+                    layout.error = getString(reason)
                     return@setOnClickListener
                 }
                 val stored = storedAddress()
@@ -166,12 +173,14 @@ internal fun maskedKey(key: String): String = when {
 }
 
 /** The address row's subtitle for the stored address as typed. */
-internal fun addressSummary(stored: String): String {
-    if (stored.isBlank()) return "Not set"
+internal fun addressSummary(stored: String): UiText {
+    if (stored.isBlank()) return UiText(R.string.not_set)
     val base = normalizeBaseUrl(stored)
     return when {
-        base.isEmpty() -> "Not a valid address"
-        base.startsWith("http://", ignoreCase = true) -> "$base\nBlocked: Budgie only connects over https"
-        else -> base
+        base.isEmpty() -> UiText(R.string.not_a_valid_address)
+        base.startsWith("http://", ignoreCase = true) &&
+            typedHostClass(customAddressHost(base).orEmpty()) == HostClass.PUBLIC ->
+            UiText(R.string.blocked_budgie_only_connects_to, base)
+        else -> listOfNotNull(UiText.Raw(base), lanHttpWarning(base)?.let { UiText(it) }).joined("\n")
     }
 }

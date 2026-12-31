@@ -34,6 +34,7 @@ Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.m
 - Floating button over the focused text field. Tap to record. Hold to clean up or translate.
 - Keyboard voice typing. Turn it on in Android keyboard settings. A keyboard microphone key can open Budgie.
 - Local transcription.
+- The app itself in 100 languages. All but English are machine translations: [corrections are welcome](CONTRIBUTING.md#translations).
 - Optional cleanup and translation with your own API key. No Budgie account.
 - Inserts text into the field where you started. Never writes into a password field.
 - Vocabulary for names and spellings. Cleanup styles you can switch and adjust.
@@ -66,12 +67,13 @@ The setup assistant walks through:
 
 1. Welcome, with a link to the privacy policy
 2. Microphone permission
-3. Offline or online transcription. This page says where your recording goes.
-4. A local model, or a cloud provider and API key
-5. Floating button, keyboard voice typing, or both
-6. Each chosen path. The floating button needs the accessibility service. Read the explanation and agree first. Keyboard voice typing opens Android keyboard settings. A keyboard-only first run skips the accessibility explanation.
-7. AI cleanup, yes or not now. A yes walks you through the service and its key, when to clean up, a style with a live example, and a tone
-8. A last page with the status card, anything still to do, a field to try a dictation in, and links to your settings
+3. The language you dictate in. It starts with your phone's language
+4. Offline or online transcription. This page says where your recording goes.
+5. A local model, or a cloud provider and API key. Budgie suggests one or two models for your language and your phone's memory; the others are under **See all models**
+6. Floating button, keyboard voice typing, or both
+7. Each chosen path. The floating button needs the accessibility service. Read the explanation and agree first. Keyboard voice typing opens Android keyboard settings. A keyboard-only first run skips the accessibility explanation.
+8. AI cleanup, yes or not now. A yes walks you through the service and its key, when to clean up, a style with a live example, and a tone
+9. A last page with the status card, anything still to do, a field to try a dictation in, and links to your settings
 
 Skip the assistant if you prefer. Run it again under **Help and about → Run setup again**.
 
@@ -98,7 +100,7 @@ When both paths are on, only one dictation can run at a time. The two paths shar
 | Hold while it transcribes | Stop waiting. The recording or transcript stays for a retry. |
 | Hold while you record | The hot bar opens. A pick applies to this dictation only. A tap still stops and transcribes. |
 
-The button shows while a text field has focus. It stays hidden over password fields and on the lock screen. **App by app** can hide the floating button in some apps. It does not turn off keyboard voice typing. Drag the button to either edge.
+The button shows while a text field has focus. It stays hidden over password fields and on the lock screen. **App by app** can hide the floating button in some apps. It does not turn off keyboard voice typing. Drag the button to either edge. When more than one screen is connected, **Button and hot bar → Screen** picks the screen that holds the button.
 
 TalkBack names the button action in each state. More dictate notes: [docs/using.md](docs/using.md).
 
@@ -118,22 +120,21 @@ Insert order: [docs/using.md](docs/using.md).
 
 **Offline (default).** Audio never leaves the phone.
 
-| Model | Size | Languages | Notes |
+| Model | Size | Languages | Accuracy |
 |---|---:|---|---|
-| Parakeet 110M | 132 MB | English | Best value |
-| Moonshine Tiny | 124 MB | English | Fastest |
-| Whisper Base | 161 MB | 99 languages | Small, many languages |
-| Whisper Small | 375 MB | 99 languages | More accurate Whisper |
-| Parakeet 0.6B | 671 MB | 25 European languages | Best quality |
-| Parakeet Ultra | 630 MB | 25 European languages | Most accurate |
+| Parakeet 110M | 132 MB | English | Good |
+| Whisper Base | 161 MB | 99 languages | Basic |
+| Whisper Small | 375 MB | 99 languages | Fair |
+| SenseVoice Small | 240 MB | Mandarin, Cantonese, Japanese, Korean, English | Good |
+| Parakeet Ultra | 672 MB | 25 European languages | Excellent |
 
 Tap a model to download it. Tap again to select it. Use the bin icon to delete it. **✕** cancels a download and throws away what it fetched. An interrupted download can continue. Tap the row. A damaged download shows "The download was damaged. Try again."
 
-Whisper and cloud transcription use **Your language** (default: detect).
+Whisper, SenseVoice and cloud transcription use **Your language** (default: detect).
 
 Downloads: [docs/using.md](docs/using.md).
 
-**Online.** OpenAI, OpenRouter, Google Gemini, or your own OpenAI-compatible server over https. Pick the model from the provider list.
+**Online.** OpenAI, OpenRouter, Google Gemini, or your own OpenAI-compatible server. A public custom server needs https. A server on this phone or on the local network may use `http://`. Budgie checks the resolved address. Pick the model from the provider list.
 
 | Provider | Transcription default | Cleanup default |
 |---|---|---|
@@ -143,7 +144,7 @@ Downloads: [docs/using.md](docs/using.md).
 | Google (Gemini) | `gemini-transcribe-1` | `gemini-3.1-flash-lite` |
 | Custom | `whisper-1` | `gpt-4o-mini` |
 
-Claude does cleanup and translation only. Gemini transcribes, cleans up and translates. Create a Claude key in the [Claude Console](https://platform.claude.com). Create a Gemini key in [Google AI Studio](https://aistudio.google.com). The same Gemini key works for transcription and for cleanup. A custom server such as `https://api.groq.com/openai/v1` may omit the key. Put keys under **AI services**.
+Claude does cleanup and translation only. Gemini transcribes, cleans up and translates. Budgie supports Gemini 3.1 and later only. Models older than Gemini 3.1 are unsupported. Create a Claude key in the [Claude Console](https://platform.claude.com). Create a Gemini key in [Google AI Studio](https://aistudio.google.com). The same Gemini key works for transcription and for cleanup. A custom server such as `https://api.groq.com/openai/v1` may omit the key. A server on this phone or the local network may use `http://`. Budgie checks the resolved address. Put keys under **AI services**.
 
 API key notes: [docs/settings.md](docs/settings.md).
 
@@ -162,6 +163,8 @@ Audio options, vocabulary, and sync: [docs/using.md](docs/using.md).
 ## AI cleanup and translation
 
 A chat model fixes punctuation, grammar, and recognition errors. It keeps your language.
+
+The setup assistant and the **Cleanup** screen warn that the result can be incomplete, incorrect, or unexpected. Review the text before you use it.
 
 Hold the button for cleanup (default). You can set cleanup to always or never.
 
@@ -187,15 +190,15 @@ The main screen shows the status, then one row per topic with what is in use now
 | Vocabulary | Your words and names. Each row has the correct spelling and the heard spellings that should become that word. |
 | Translation | Up to 6 languages for the hot bar |
 | **Dictating** | |
-| Button and hot bar | Turns the floating button on, and sets when it shows. What the hot bar remembers, the hold time, the slide distance, and the text size. The size, color, opacity and outline of the button, a label with the state in words, and its animations. Vibration, edge glow (off, thin or wide; off by default), and **Keep running** with the battery settings of your phone maker. |
+| Button and hot bar | Turns the floating button on, and sets when it shows. The screen that holds the button, when more than one screen is connected. What the hot bar remembers, the hold time, the slide distance, and the text size. The size, color, opacity and outline of the button, a label with the state in words, and its animations. Vibration, edge glow (off, thin or wide; off by default), and **Keep running** with the battery settings of your phone maker. |
 | Keyboard voice typing | Opens Android keyboard settings. Keep the button while the keyboard is open (on by default). |
 | Recording | Microphone access and mode, recording limit (default 10 min), keep the screen on (on by default), cancel on screen off, skip silence, even out the sound |
 | App by app | Where the floating button shows, and the style, tone and language an app has of its own |
 | **Budgie** | |
-| AI services | Provider keys and custom server address (https only) |
+| AI services | Provider keys and custom server address. Public hosts need https. Loopback and the local network may use http. |
 | Battery and speed | *Save battery*, *Balanced* (default) or *Always ready*, and each setting they are made of. For speech to text on this phone. |
 | Backup and sync | Your words, prompts and style in one file |
-| Help and about | Run setup again, updates, beta releases (not in the Play build), the privacy policy, a report of a problem with AI output, the installed version. Builds from GitHub Actions also show the commit. |
+| Help and about | Run setup again, updates, beta releases (not in the Play build), the privacy policy, a problem report, the installed version. Builds from GitHub Actions also show the commit. |
 
 What the presets set, and the defaults: [docs/settings.md](docs/settings.md).
 
@@ -246,7 +249,7 @@ There is no backend. Full policy: [PRIVACY.md](PRIVACY.md).
 
 Build from source, tests, CI APKs, and the signed release build: [BUILDING.md](BUILDING.md).
 
-Using: [docs/using.md](docs/using.md). Cleanup: [docs/cleanup.md](docs/cleanup.md). Settings: [docs/settings.md](docs/settings.md). Architecture: [CLAUDE.md](CLAUDE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md). F-Droid checks: [docs/fdroid-release.md](docs/fdroid-release.md). Beta tags: [docs/beta-release.md](docs/beta-release.md).
+Using: [docs/using.md](docs/using.md). Cleanup: [docs/cleanup.md](docs/cleanup.md). Settings: [docs/settings.md](docs/settings.md). Architecture: [docs/architecture/](docs/architecture/) (short map in [CLAUDE.md](CLAUDE.md)). Changes: [CHANGELOG.md](CHANGELOG.md). Help: [CONTRIBUTING.md](CONTRIBUTING.md). F-Droid checks: [docs/fdroid-release.md](docs/fdroid-release.md). Beta tags: [docs/beta-release.md](docs/beta-release.md).
 
 ## Credits
 
@@ -264,8 +267,8 @@ Budgie started as a fork of [Phone Whisper](https://github.com/kafkasl/phone-whi
 | [Silero VAD](https://github.com/snakers4/silero-vad) | Silero Team | MIT |
 | Parakeet 110M, Parakeet 0.6B v3 | NVIDIA | CC BY 4.0 |
 | [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) | Moondream | CC BY 4.0 |
-| [Parakeet Ultra int8](https://huggingface.co/mldecode/parakeet-ultra-onnx-int8) | mldecode | CC BY 4.0 |
 | Whisper Base, Whisper Small | OpenAI | Apache 2.0 (weights), MIT (code) |
+| [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice) | FunAudioLLM, Alibaba Group | [FunASR Model License 1.1](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE) |
 | Moonshine Tiny | Useful Sensors | MIT |
 | sherpa-onnx conversions | Fangjun Kuang ([csukuangfj](https://huggingface.co/csukuangfj)) | as the original models |
 | OkHttp, AndroidX, Material Components, Apache Commons Compress | Square, Google, Apache Software Foundation | Apache 2.0 |

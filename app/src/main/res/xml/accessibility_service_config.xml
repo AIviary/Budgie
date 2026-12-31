@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- flagRetrieveInteractiveWindows: getWindows() lists the keyboard window.
+<!-- flagRetrieveInteractiveWindows: window lists include the keyboard, on every display.
      flagInputMethodEditor (Android 13+): the service gets input-method callbacks when a field gains
      or loses input, and can type into the field through its input connection.
      The event types cover Android 11-12; on 13+ the service narrows them to window changes, and adds

@@ -22,6 +22,8 @@ val onnxRuntimeAar = configurations.create("onnxRuntimeAar") {
 android {
     namespace = "io.github.oorgalorg.budgie"
     compileSdk = 37
+    // Android 13+ then offers the app's languages, one file under res/values-<language>/ each.
+    androidResources { generateLocaleConfig = true }
     buildFeatures {
         resValues = true
     }
@@ -32,7 +34,7 @@ android {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             // Exactly the version CI installs and F-Droid builds with, for identical native output.
-            version = "3.22.1"
+            version = "3.31.6"
         }
     }
 
@@ -41,8 +43,8 @@ android {
         minSdk = 30
         targetSdk = 37
         // Must grow with every release, or the APK won't install over the previous one.
-        versionCode = 60
-        versionName = "2.4.0-beta.2"
+        versionCode = 65
+        versionName = "2.5.0-beta.3"
         // CI sets BUDGIE_GIT_SHA so About shows which commit a test APK contains.
         System.getenv("BUDGIE_GIT_SHA")?.take(7)?.takeIf { it.isNotEmpty() }?.let {
             versionNameSuffix = "-$it"

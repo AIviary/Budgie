@@ -71,7 +71,7 @@ internal sealed interface PromptVocabularyContent {
     /** Nothing in it yet: a sync may write it. */
     data object Empty : PromptVocabularyContent
     /** Not a file this version can read, for [reason]. It is never overwritten by a sync. */
-    data class Unreadable(val reason: String) : PromptVocabularyContent
+    data class Unreadable(val reason: UiText) : PromptVocabularyContent
 }
 
 /**
@@ -142,23 +142,23 @@ internal object PromptVocabularyFile {
         return try {
             parse(JSONObject(text))
         } catch (_: Exception) {
-            PromptVocabularyContent.Unreadable("This is not a prompts and vocabulary file")
+            PromptVocabularyContent.Unreadable(UiText(R.string.this_is_not_a_prompts))
         } catch (_: StackOverflowError) {
             // Android's parser recurses into nested JSON.
-            PromptVocabularyContent.Unreadable("This is not a prompts and vocabulary file")
+            PromptVocabularyContent.Unreadable(UiText(R.string.this_is_not_a_prompts))
         }
     }
 
     private fun parse(root: JSONObject): PromptVocabularyContent {
         when (root.opt("format")) {
-            null, JSONObject.NULL -> return PromptVocabularyContent.Unreadable("This is not a prompts and vocabulary file")
+            null, JSONObject.NULL -> return PromptVocabularyContent.Unreadable(UiText(R.string.this_is_not_a_prompts))
             FORMAT -> Unit
-            else -> return PromptVocabularyContent.Unreadable("This file needs a newer version of Budgie")
+            else -> return PromptVocabularyContent.Unreadable(UiText(R.string.this_file_needs_a_newer))
         }
         val vocabulary = when (val value = root.opt("vocabulary")) {
             null, JSONObject.NULL -> ""
             is String -> value
-            else -> return PromptVocabularyContent.Unreadable("The vocabulary in this file is damaged")
+            else -> return PromptVocabularyContent.Unreadable(UiText(R.string.the_vocabulary_in_this_file))
         }
         val prompts = when (val value = root.opt("prompts")) {
             null, JSONObject.NULL -> emptyList()
@@ -166,7 +166,7 @@ internal object PromptVocabularyFile {
                 parsed.size == value.length() && parsed.distinctBy { it.id }.size == parsed.size
             }
             else -> null
-        } ?: return PromptVocabularyContent.Unreadable("The prompts in this file are damaged")
+        } ?: return PromptVocabularyContent.Unreadable(UiText(R.string.the_prompts_in_this_file))
         // An id that is neither built in nor in the file means Simple, as in the app.
         val selectedRaw = when {
             root.has("selected_cleanup_prompt") -> root.opt("selected_cleanup_prompt")
@@ -176,10 +176,10 @@ internal object PromptVocabularyFile {
         val extra = when (val value = root.opt("extra_instructions")) {
             null, JSONObject.NULL -> ""
             is String -> value
-            else -> return PromptVocabularyContent.Unreadable("The extra instructions in this file are damaged")
+            else -> return PromptVocabularyContent.Unreadable(UiText(R.string.the_extra_instructions_in_this))
         }
         val style = parseStyle(root) ?: if (STYLE_KEYS.any { root.has(it) }) {
-            return PromptVocabularyContent.Unreadable("The cleanup style in this file is damaged")
+            return PromptVocabularyContent.Unreadable(UiText(R.string.the_cleanup_style_in_this))
         } else null
         val history = root.optJSONArray("history")?.let { list -> (0 until list.length()).mapNotNull { list.opt(it) as? String } }
         return PromptVocabularyContent.Lists(PromptVocabularyLists(vocabulary, prompts, selected, extra, style), history.orEmpty())
@@ -360,12 +360,11 @@ internal object PromptVocabularyFile {
             (style == null || style == PromptVocabularyStyle.DEFAULT)
 
     /** What the import dialog says about [lists]. */
-    fun describe(lists: PromptVocabularyLists): String {
-        fun count(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
+    fun describe(lists: PromptVocabularyLists): UiText {
         val words = Vocabulary.acceptedEntries(lists.vocabulary).size
-        val selected = lists.prompts.firstOrNull { it.id == lists.selected }?.name
+        val selected = lists.prompts.firstOrNull { it.id == lists.selected }?.let { UiText.Raw(it.name) }
             ?: when (lists.selected) {
-                CleanupPrompts.DEV -> "the ${CleanupStyle.DEV.title} style"
+                CleanupPrompts.DEV -> UiText(CleanupStyle.DEV.title)
                 else -> lists.style?.let { style ->
                     val settings = CleanupSettings(
                         wording = Wording.of(style.rewriteLevel),
@@ -379,12 +378,16 @@ internal object PromptVocabularyFile {
                         spokenPunctuation = style.spokenPunctuation,
                         technical = style.technical,
                     )
-                    "the ${settings.style()?.title ?: CleanupPrompts.CUSTOM_TITLE} style"
-                } ?: "a built-in style"
+                    UiText(settings.style()?.title ?: CleanupPrompts.CUSTOM_TITLE)
+                } ?: UiText(R.string.a_built_in_style)
             }
         val (styles, prompts) = lists.prompts.partition { it.settings != null }
-        val own = if (styles.isEmpty()) "" else ", ${count(styles.size, "saved style")}"
-        return "The file has ${count(words, "vocabulary word")}$own and ${count(prompts.size, "saved prompt")}, " +
-            "with $selected selected."
+        return listOfNotNull(
+            UiText(R.string.what_the_file_has),
+            UiText(R.string.vocabulary_words, words),
+            if (styles.isEmpty()) null else UiText(R.string.styles_of_your_own, styles.size),
+            UiText(R.string.saved_prompts, prompts.size),
+            UiText(R.string.selected, selected),
+        ).joined("\n")
     }
 }

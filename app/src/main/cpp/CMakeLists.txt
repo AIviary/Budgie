@@ -7,7 +7,8 @@
 # All FetchContent deps are pre-vendored as git submodules in third_party/.
 # FETCHCONTENT_FULLY_DISCONNECTED prevents any network access at build time.
 
-cmake_minimum_required(VERSION 3.22)
+# kaldifst links with $<LINK_LIBRARY:...>, which CMake 3.24 added.
+cmake_minimum_required(VERSION 3.24)
 project(budgie-jni LANGUAGES CXX C)
 
 # ---------------------------------------------------------------------------
@@ -86,6 +87,12 @@ set("FETCHCONTENT_SOURCE_DIR_SIMPLE-SENTENCEPIECE"
     "${THIRD_PARTY}/simple-sentencepiece" CACHE PATH "" FORCE)
 set(FETCHCONTENT_SOURCE_DIR_JSON
     "${THIRD_PARTY}/json" CACHE PATH "" FORCE)
+set(FETCHCONTENT_SOURCE_DIR_UTF8PROC
+    "${THIRD_PARTY}/utf8proc" CACHE PATH "" FORCE)
+set(FETCHCONTENT_SOURCE_DIR_KALDI_NATIVE_IO
+    "${THIRD_PARTY}/kaldi_native_io" CACHE PATH "" FORCE)
+set(FETCHCONTENT_SOURCE_DIR_KALDI_HMM_GMM
+    "${THIRD_PARTY}/kaldi-hmm-gmm" CACHE PATH "" FORCE)
 
 # ---------------------------------------------------------------------------
 # Sherpa-ONNX build options (JNI only, no TTS, no binaries, no tests).

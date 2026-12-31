@@ -37,9 +37,15 @@ object CleanupPrompts {
      */
     const val CUSTOM_ID = "custom"
     /** The first name of that style. */
-    const val CUSTOM_TITLE = "Custom"
+    val CUSTOM_TITLE: Int = R.string.custom
     /** Pref that keeps a `custom_cleanup_prompts` value [parseCustom] could not read in full (declared in [Prefs]). */
     val UNREADABLE_BACKUP: String get() = Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE.key
+    /**
+     * Shown on the setup cleanup question and on the Cleanup screen. A third-party model can
+     * return text that the instructions did not ask for.
+     */
+    val DISCLAIMER: Int =
+        R.string.ai_cleanup_and_translation_use
 
     /** The selected prompt's text and the raw pref strings it was read from. */
     private class Cached(val selected: String?, val custom: String?, val settings: CleanupSettings, val text: String)
@@ -87,7 +93,7 @@ object CleanupPrompts {
         val custom = (live ?: CleanupSettings.parse(prefs[Prefs.CLEANUP_CUSTOM_STYLE]) ?: return).copy(tone = Tone.MINE)
         val store = load(prefs)
         val existing = store.custom.firstOrNull { it.settings == custom }
-        val style = existing ?: ownStyle(uniqueName(CUSTOM_TITLE, store.custom), custom).let { new ->
+        val style = existing ?: ownStyle(uniqueName("Custom", store.custom), custom).let { new ->
             if (store.custom.none { it.id == CUSTOM_ID }) new.copy(id = CUSTOM_ID) else new
         }
         val inUse = live != null && store.selectedId == SIMPLE
@@ -144,10 +150,11 @@ object CleanupPrompts {
     }
 
     /** The [StyleOption.id] in use: a saved style's or prompt's, or a [CleanupStyle.id] ([CUSTOM_ID] only before [moveCustom]). */
-    fun selectedId(prefs: SharedPreferences): String {
-        val store = load(prefs)
-        return store.custom.firstOrNull { it.id == store.selectedId }?.id ?: settings(prefs).style()?.id ?: CUSTOM_ID
-    }
+    fun selectedId(prefs: SharedPreferences): String = selectedId(load(prefs), prefs)
+
+    /** Same as [selectedId], from a store already loaded. */
+    fun selectedId(store: CleanupPromptStore, prefs: SharedPreferences): String =
+        store.custom.firstOrNull { it.id == store.selectedId }?.id ?: settings(prefs).style()?.id ?: CUSTOM_ID
 
     /** Uses the option with this [StyleOption.id]; nothing happens for one that is gone. */
     fun selectId(prefs: SharedPreferences, id: String) {
@@ -159,10 +166,10 @@ object CleanupPrompts {
     }
 
     /** The name of the saved style or prompt, or the preset's title. */
-    fun selectedName(prefs: SharedPreferences): String {
+    internal fun selectedName(prefs: SharedPreferences): UiText {
         val store = load(prefs)
-        return store.custom.firstOrNull { it.id == store.selectedId }?.name
-            ?: settings(prefs).style()?.title ?: CUSTOM_TITLE
+        return store.custom.firstOrNull { it.id == store.selectedId }?.let { UiText.Raw(it.name) }
+            ?: UiText(settings(prefs).style()?.title ?: CUSTOM_TITLE)
     }
 
     /** True unless a saved prompt, which is sent as written, or Quick fix is selected. */
@@ -172,8 +179,8 @@ object CleanupPrompts {
     }
 
     /** [selectedName] and the tone, if the style takes one: "Everyday · Casual". */
-    fun selectedStyleAndTone(prefs: SharedPreferences): String =
-        selectedName(prefs) + if (takesTone(prefs)) " · ${tone(prefs).label}" else ""
+    internal fun selectedStyleAndTone(prefs: SharedPreferences): UiText =
+        listOfNotNull(selectedName(prefs), UiText(tone(prefs).label).takeIf { takesTone(prefs) }).joined(" · ")
 
     /**
      * What the Perch offers: the presets, the user's own styles and the saved prompts, in the
@@ -183,13 +190,13 @@ object CleanupPrompts {
     internal fun options(
         prefs: SharedPreferences, inUse: String = selectedId(prefs), tone: Tone = tone(prefs),
     ): List<StyleOption> {
-        fun option(id: String, title: String, settings: CleanupSettings) =
+        fun option(id: String, title: UiText, settings: CleanupSettings) =
             StyleOption(id, title, CleanupComposer.compose(settings), id == inUse, settings.takeIf { it.takesTone })
         return buildList {
-            for (style in CleanupStyle.entries) add(option(style.id, style.title, preset(prefs, style).copy(tone = tone)))
+            for (style in CleanupStyle.entries) add(option(style.id, UiText(style.title), preset(prefs, style).copy(tone = tone)))
             val (styles, prompts) = load(prefs).custom.partition { it.settings != null }
-            for (own in styles) add(option(own.id, own.name, own.settings!!.copy(tone = tone)))
-            for (prompt in prompts) add(StyleOption(prompt.id, prompt.name, prompt.text, prompt.id == inUse))
+            for (own in styles) add(option(own.id, UiText.Raw(own.name), own.settings!!.copy(tone = tone)))
+            for (prompt in prompts) add(StyleOption(prompt.id, UiText.Raw(prompt.name), prompt.text, prompt.id == inUse))
         }
     }
 
@@ -208,14 +215,8 @@ object CleanupPrompts {
     /** The first line of [text] that says something, for a list row. */
     fun preview(text: String): String = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
 
-    /** A name for a saved prompt copied from the style called [title]. */
-    fun copyName(title: String, existing: List<SavedCleanupPrompt>): String = uniqueName("$title copy", existing)
-
-    /** A name for a style of the user's own that starts from [preset]. */
-    fun ownName(preset: CleanupStyle, existing: List<SavedCleanupPrompt>): String = uniqueName("My ${preset.title}", existing)
-
     /** [base], or [base] with the first number from 2 that no prompt in [existing] has. */
-    private fun uniqueName(base: String, existing: List<SavedCleanupPrompt>): String {
+    fun uniqueName(base: String, existing: List<SavedCleanupPrompt>): String {
         if (existing.none { it.name == base }) return base
         var n = 2
         while (existing.any { it.name == "$base $n" }) n++

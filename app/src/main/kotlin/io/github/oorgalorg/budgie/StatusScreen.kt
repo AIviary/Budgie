@@ -24,7 +24,7 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
     internal val mic = MicPermissionAsker(this) { code -> requestMicrophone(code) }
 
     /** The screen's model rows, if it shows any; built with the screen, before [onCreate] runs. */
-    internal open val modelRows = ModelRowBinder(this, RowStyle.SETUP)
+    internal open val modelRows: ModelRowBinder? = null
 
     /**
      * The binder updates only its rows. A finished download changes the rest of the screen, and any
@@ -42,14 +42,14 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
 
     /** Attaches everything, then the base class refreshes. */
     override fun onResume() {
-        modelRows.resume()
+        modelRows?.resume()
         ModelDownloader.addListener(downloadEnded)
         service.attach()
         super.onResume()
     }
 
     override fun onPause() {
-        modelRows.pause()
+        modelRows?.pause()
         ModelDownloader.removeListener(downloadEnded)
         service.detach()
         super.onPause()
@@ -128,10 +128,10 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
             badge.imageTintList = ColorStateList.valueOf(attrColor(onBadge))
             heading.setTextColor(attrColor(onContainer))
             line.setTextColor(attrColor(onContainer))
-            heading.text = status.title
-            line.text = status.line
+            heading.text = text(status.title)
+            line.text = text(status.line)
             // An equal description announces nothing, so a refresh without a change stays quiet.
-            card.contentDescription = "${status.title}. ${status.line}"
+            card.contentDescription = "${heading.text}. ${line.text}"
         }
         fill(statusCard(reading()))
         onRefresh { fill(statusCard(reading())) }
@@ -142,7 +142,7 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
     internal fun nextStepsView(reading: () -> SetupReading): View {
         val rows = vertical(0)
         val section = vertical(0).apply {
-            addView(sectionHeader("Next steps"))
+            addView(sectionHeader(getString(R.string.next_steps)))
             addView(rows)
         }
         var listed: List<NextStep>? = null
@@ -152,7 +152,7 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
             listed = steps
             rows.removeAllViews()
             for (step in steps) {
-                rows.addView(reportAsButton(settingsRow(step.title, step.subtitle, icon = nextStepIcon(step.kind)) { follow(step.target) }))
+                rows.addView(reportAsButton(settingsRow(text(step.title), text(step.subtitle), icon = nextStepIcon(step.kind)) { follow(step.target) }))
             }
         }
         show(nextSteps(reading()))
@@ -213,11 +213,12 @@ abstract class StatusScreen protected constructor() : SettingsScreen() {
             transcription = prefs.transcriptionTarget(),
             cleanupMode = prefs.cleanupMode(),
             cleanup = prefs.postProcessingTarget(),
-            vendorLabel = KeepRunningScreens.current().label,
+            vendorLabel = UiText(KeepRunningScreens.current().label),
             keyboardVoiceTypingOn = VoiceInputMethodService.isEnabled(this),
             paths = parseInputPaths(prefs[Prefs.INPUT_PATHS]),
             pathsPicked = prefs.contains(Prefs.INPUT_PATHS.key),
             cleanupAnswered = prefs.cleanupModeStored(),
+            languageAnswered = prefs.contains(Prefs.LANGUAGE.key),
         )
     }
 }

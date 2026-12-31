@@ -135,8 +135,8 @@ internal class PerchView(context: Context) : View(context) {
         textPaint.textSize = systemText * scale
         fun widest(titles: List<String>) = titles.maxOf { textPaint.measureText(it) } + px(TEXT_START_DP + BIRD_ROOM_DP)
         // The main list shows the picks of all the others.
-        val choices = widest(menu.styles.map { it.title } + Tone.entries.map { it.label } + menu.languages.map(Perch::title))
-        val hintWidth = menu.hint?.let { textPaint.measureText(it) + px(TEXT_START_DP) } ?: 0f
+        val choices = widest(menu.styles.map { context.text(it.title) } + Tone.entries.map { context.getString(it.label) } + menu.languages.map { context.text(Perch.title(it)) })
+        val hintWidth = menu.hint?.let { textPaint.measureText(context.getString(it)) + px(TEXT_START_DP) } ?: 0f
         val widest = px(MAX_WIDTH_DP * scale)
         return maxOf(choices, hintWidth).coerceIn(px(Perch.MAIN_MIN_DP), widest) to choices.coerceIn(px(96f), widest)
     }
@@ -145,14 +145,14 @@ internal class PerchView(context: Context) : View(context) {
         scale = layout.scale
         textPaint.textSize = systemText * scale
         mainRows = menu.rows
-        hint = menu.hint
+        hint = menu.hint?.let(context::getString)
         columns = PerchList.entries.associateWith { column(menu, layout, it, navigator.row(it)) }
         for (list in PerchList.entries) columns.getValue(list).marked = Perch.markedRow(menu, list)
-        for ((i, option) in menu.styles.withIndex()) columns.getValue(PerchList.STYLES).label(i, option.title)
-        for ((i, tone) in Tone.entries.withIndex()) columns.getValue(PerchList.TONES).label(i, tone.label)
+        for ((i, option) in menu.styles.withIndex()) columns.getValue(PerchList.STYLES).label(i, context.text(option.title))
+        for ((i, tone) in Tone.entries.withIndex()) columns.getValue(PerchList.TONES).label(i, context.getString(tone.label))
         for ((i, language) in menu.languages.withIndex()) {
             val column = columns.getValue(PerchList.LANGUAGES)
-            column.label(i, Perch.title(language))
+            column.label(i, context.text(Perch.title(language)))
             column.colors[i] = Perch.color(language)
         }
         showPicks(navigator)
@@ -190,8 +190,8 @@ internal class PerchView(context: Context) : View(context) {
         val main = columns.getValue(PerchList.MAIN)
         for ((i, row) in mainRows.withIndex()) {
             val value = navigator.value(row)
-            main.captions[i] = row.title.uppercase(Locale.ROOT).takeIf { value != null }
-            main.label(i, value ?: row.title)
+            main.captions[i] = context.getString(row.title).uppercase(resources.configuration.locales[0]).takeIf { value != null }
+            main.label(i, value?.let(context::text) ?: context.getString(row.title))
             main.colors[i] = Perch.color(row, navigator.styleOn)
             main.open[i] = navigator.opens(row) != null
             main.muted[i] = row.opens != null && !main.open[i]
@@ -280,7 +280,7 @@ internal class PerchView(context: Context) : View(context) {
     private fun drawColumn(canvas: Canvas, column: Column, dim: Float) {
         val box = column.box
         canvas.drawRoundRect(box, px(CORNER_DP), px(CORNER_DP), panelPaint)
-        val title = if (column.list == PerchList.MAIN) hint else column.list.title
+        val title = if (column.list == PerchList.MAIN) hint else column.list.title?.let(context::getString)
         title?.let { drawSmall(canvas, it, TITLE_TEXT_DP, box, column.rowsTop() - px(8f), birdColor, 1 - 0.4f * dim) }
         canvas.withClip(column.clip) {
             // Rows scroll away under the title, not over it.

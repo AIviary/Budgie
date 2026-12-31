@@ -156,22 +156,22 @@ class VocabularyTest {
 
     @Test fun `editor rejects a blank or duplicate term and a repeated heard spelling`() {
         val existing = listOf(VocabularyEntry("Claude Code", listOf("cloud code")))
-        assertEquals("Enter the correct spelling", Vocabulary.editorError(existing, null, "  ", emptyList()))
-        assertEquals("The correct spelling can't start with #", Vocabulary.editorError(existing, null, "#general", emptyList()))
-        assertEquals(
+        assertShown("Enter the correct spelling", Vocabulary.editorError(existing, null, "  ", emptyList()))
+        assertShown("The correct spelling can't start with #", Vocabulary.editorError(existing, null, "#general", emptyList()))
+        assertShown(
             "That spelling is already in the list",
             Vocabulary.editorError(existing, null, "claude code", emptyList())
         )
         assertNull(Vocabulary.editorError(existing, 0, "Claude Code", listOf("cloud code")))
-        assertEquals(
+        assertShown(
             "Each heard spelling can appear only once",
             Vocabulary.editorError(existing, null, "Budgie", listOf("budgy", "Budgy"))
         )
-        assertEquals(
+        assertShown(
             "A heard spelling can't contain a comma",
             Vocabulary.editorError(existing, null, "Budgie", listOf("budgy, bird"))
         )
-        assertEquals(
+        assertShown(
             "Each heard spelling can appear only once",
             Vocabulary.editorError(existing, null, "Budgie", listOf("bud  gy", "bud gy"))
         )
@@ -255,23 +255,23 @@ class VocabularyTest {
 
     @Test fun `editor at 500 entries refuses adding and allows editing`() {
         val full = Vocabulary.acceptedEntries(numbered(500))
-        assertEquals("At most 500 words fit in the vocabulary", Vocabulary.editorError(full, null, "Budgie", emptyList()))
+        assertShown("At most 500 words fit in the vocabulary", Vocabulary.editorError(full, null, "Budgie", emptyList()))
         assertNull(Vocabulary.editorError(full, 3, "Budgie", listOf("budgy")))
         assertNull(Vocabulary.editorError(full.take(499), null, "Budgie", emptyList()))
     }
 
     @Test fun `editor messages come in their order`() {
         val full = Vocabulary.acceptedEntries(numbered(500))
-        assertEquals("Enter the correct spelling", Vocabulary.editorError(full, null, "", listOf("a, b")))
-        assertEquals("The correct spelling can't contain =", Vocabulary.editorError(emptyList(), null, "a=b, c", emptyList()))
-        assertEquals("The correct spelling can't contain =", Vocabulary.editorError(emptyList(), null, "#a=b", emptyList()))
-        assertEquals("The correct spelling can't contain a comma", Vocabulary.editorError(emptyList(), null, "#a, b", emptyList()))
-        assertEquals("The correct spelling can't start with #", Vocabulary.editorError(full, null, " #tag", emptyList()))
-        assertEquals("At most 500 words fit in the vocabulary", Vocabulary.editorError(full, null, "Term1", listOf("x, y")))
-        assertEquals("That spelling is already in the list", Vocabulary.editorError(full, 0, "TERM2", listOf("x, y")))
+        assertShown("Enter the correct spelling", Vocabulary.editorError(full, null, "", listOf("a, b")))
+        assertShown("The correct spelling can't contain =", Vocabulary.editorError(emptyList(), null, "a=b, c", emptyList()))
+        assertShown("The correct spelling can't contain =", Vocabulary.editorError(emptyList(), null, "#a=b", emptyList()))
+        assertShown("The correct spelling can't contain a comma", Vocabulary.editorError(emptyList(), null, "#a, b", emptyList()))
+        assertShown("The correct spelling can't start with #", Vocabulary.editorError(full, null, " #tag", emptyList()))
+        assertShown("At most 500 words fit in the vocabulary", Vocabulary.editorError(full, null, "Term1", listOf("x, y")))
+        assertShown("That spelling is already in the list", Vocabulary.editorError(full, 0, "TERM2", listOf("x, y")))
         assertNull(Vocabulary.editorError(full, 0, "term1", emptyList()))
-        assertEquals("A heard spelling can't contain a comma", Vocabulary.editorError(emptyList(), null, "Budgie", listOf("x, y", "a", "a")))
-        assertEquals("Each heard spelling can appear only once", Vocabulary.editorError(emptyList(), null, "Budgie", listOf("a", "A", "x, y")))
+        assertShown("A heard spelling can't contain a comma", Vocabulary.editorError(emptyList(), null, "Budgie", listOf("x, y", "a", "a")))
+        assertShown("Each heard spelling can appear only once", Vocabulary.editorError(emptyList(), null, "Budgie", listOf("a", "A", "x, y")))
         assertNull(Vocabulary.editorError(emptyList(), null, "  Budgie  ", listOf("", "  ", "budgy")))
     }
 

@@ -112,6 +112,7 @@ class PrefsTest {
         Golden("button_right_edge_landscape", BOOLEAN, true, BACKED_UP),
         Golden("button_y_portrait", FLOAT, 0.5f, BACKED_UP),
         Golden("button_y_landscape", FLOAT, 0.5f, BACKED_UP),
+        Golden("button_display", STRING, "", BACKED_UP),
         Golden("include_beta_releases", BOOLEAN, false, BACKED_UP),
         Golden("update_check_at", STRING, null, NEVER),
         Golden("update_check_cache", STRING, null, NEVER),
@@ -160,6 +161,7 @@ class PrefsTest {
             Prefs.CUSTOM_CLEANUP_PROMPTS_UNREADABLE to "custom_cleanup_prompts_unreadable",
             Prefs.SELECTED_CLEANUP_PROMPT to "selected_cleanup_prompt", Prefs.OVERLAY_MODE to "overlay_mode",
             Prefs.KEEP_BUTTON_WITH_KEYBOARD to "keep_button_with_keyboard",
+            Prefs.BUTTON_DISPLAY to "button_display",
             Prefs.SIMPLE_FIX_RECOGNITION to "simple_fix_recognition",
             Prefs.SIMPLE_QUESTION_MARKS to "simple_question_marks",
             Prefs.SIMPLE_DROP_RESTARTS to "simple_drop_restarts",
@@ -202,7 +204,7 @@ class PrefsTest {
             Prefs.INCLUDE_BETA_RELEASES to "include_beta_releases",
             Prefs.UPDATE_CHECK_AT to "update_check_at", Prefs.UPDATE_CHECK_CACHE to "update_check_cache",
         )
-        assertEquals(78, named.size)
+        assertEquals(79, named.size)
         for ((pref, key) in named) {
             assertEquals(key, pref.key)
             assertTrue(key, Prefs.declared.any { it === pref })
@@ -327,19 +329,18 @@ class PrefsTest {
         assertEquals(listOf(0, 2, 5, 15, 30), Prefs.IDLE_RELEASE_CHOICES)
         assertEquals(
             listOf("hold" to "Only when I hold the button", "always" to "Always", "never" to "Never"),
-            Prefs.CLEANUP_CHOICES,
+            Prefs.CLEANUP_CHOICES.map { (mode, name) -> mode to name.shown },
         )
     }
 
-    @Test fun `the language list`() {
-        val expected = listOf(
-            "" to "Detect automatically", "en" to "English", "de" to "German", "fr" to "French",
-            "es" to "Spanish", "it" to "Italian", "nl" to "Dutch", "pl" to "Polish", "pt" to "Portuguese",
-            "cs" to "Czech", "sv" to "Swedish", "da" to "Danish", "fi" to "Finnish", "hu" to "Hungarian",
-            "ro" to "Romanian", "el" to "Greek", "uk" to "Ukrainian", "ru" to "Russian", "tr" to "Turkish",
-            "ar" to "Arabic", "hi" to "Hindi", "zh" to "Chinese", "ja" to "Japanese", "ko" to "Korean",
-        )
-        assertEquals(expected, Prefs.LANGUAGES)
+    @Test fun `the language list has each language once, by name, after detection`() {
+        assertEquals("" to "Detect automatically", Prefs.LANGUAGES.first())
+        val rest = Prefs.LANGUAGES.drop(1)
+        assertEquals("Whisper's 99 and Cantonese", 100, rest.map { it.first }.distinct().size)
+        assertEquals(rest.map { it.second }.distinct().sorted(), rest.map { it.second })
+        val earlier = "en de fr es it nl pl pt cs sv da fi hu ro el uk ru tr ar hi zh ja ko".split(" ")
+        val added = "bg hr et lv lt mt sk sl vi th id ms yue".split(" ")
+        assertTrue(rest.map { it.first }.containsAll(earlier + added))
     }
 
     @Test fun `the recording limit is the minutes in milliseconds, at most an eighth of the heap`() {
@@ -351,6 +352,38 @@ class PrefsTest {
         assertEquals(1_048_000L, recordingLimitMs(30, 256L shl 20))
         assertEquals(1_048_000L, recordingLimitMs(20, 256L shl 20))
         assertEquals(524_000L, recordingLimitMs(10, 128L shl 20))
+    }
+
+    @Test fun `cloud mode caps the recording at the provider upload limit`() {
+        val heap = 256L shl 20
+        val openAiLimit = 25_000_000L
+        assertEquals(openAiLimit, CloudProvider.OPENAI.transcriptionUploadLimitBytes)
+        val openAiCap = cloudRecordingMs(openAiLimit)
+        val wavAtCap = WavWriter.HEADER_SIZE + openAiCap / 1000 * Audio.SAMPLE_RATE * 2L
+        assertTrue(wavAtCap + CLOUD_UPLOAD_SLACK_BYTES <= openAiLimit)
+        assertEquals(openAiLimit, CloudProvider.OPENROUTER.transcriptionUploadLimitBytes)
+        assertEquals(openAiLimit, CloudProvider.CUSTOM.transcriptionUploadLimitBytes)
+        assertNull(CloudProvider.GEMINI.transcriptionUploadLimitBytes)
+        assertNull(CloudProvider.ANTHROPIC.transcriptionUploadLimitBytes)
+
+        // Local mode keeps the minutes and the heap ceiling.
+        assertEquals(600_000L, recordingLimitMs(10, heap, useLocal = true, CloudProvider.OPENAI))
+        assertEquals(1_048_000L, recordingLimitMs(20, heap, useLocal = true, CloudProvider.OPENAI))
+        assertEquals(1_048_000L, recordingLimitMs(0, heap, useLocal = true, CloudProvider.OPENAI))
+
+        // Cloud: 10 minutes still fit; 20, 30 and Off stop at the provider cap.
+        assertEquals(600_000L, recordingLimitMs(10, heap, useLocal = false, CloudProvider.OPENAI))
+        assertEquals(openAiCap, recordingLimitMs(20, heap, useLocal = false, CloudProvider.OPENAI))
+        assertEquals(openAiCap, recordingLimitMs(30, heap, useLocal = false, CloudProvider.OPENAI))
+        assertEquals(openAiCap, recordingLimitMs(0, heap, useLocal = false, CloudProvider.OPENAI))
+        assertEquals(openAiCap, recordingLimitMs(20, heap, useLocal = false, CloudProvider.OPENROUTER))
+        assertEquals(openAiCap, recordingLimitMs(20, heap, useLocal = false, CloudProvider.CUSTOM))
+        assertEquals(openAiCap, recordingLimitMs(20, heap, useLocal = false, provider = null))
+
+        // Gemini Files API is far above the heap, so 20 minutes still stop at the heap ceiling.
+        assertEquals(1_048_000L, recordingLimitMs(20, heap, useLocal = false, CloudProvider.GEMINI))
+        // A heap ceiling tighter than the provider cap still wins.
+        assertEquals(524_000L, recordingLimitMs(10, 128L shl 20, useLocal = false, CloudProvider.OPENAI))
     }
 
     // --- Derived reads ---
@@ -426,11 +459,11 @@ class PrefsTest {
         val always = "Every dictation is cleaned up (the button turns purple). " +
             "To skip cleanup once, hold the button and slide to As spoken."
         val never = "Dictations are inserted as recognized, without cleanup."
-        assertEquals(hold, Prefs.cleanupHint("hold"))
-        assertEquals(always, Prefs.cleanupHint("always"))
-        assertEquals(never, Prefs.cleanupHint("never"))
-        assertEquals(hold, Prefs.cleanupHint("sometimes"))
-        assertEquals(hold, Prefs.cleanupHint(""))
+        assertShown(hold, Prefs.cleanupHint("hold"))
+        assertShown(always, Prefs.cleanupHint("always"))
+        assertShown(never, Prefs.cleanupHint("never"))
+        assertShown(hold, Prefs.cleanupHint("sometimes"))
+        assertShown(hold, Prefs.cleanupHint(""))
     }
 
     // --- First start ---

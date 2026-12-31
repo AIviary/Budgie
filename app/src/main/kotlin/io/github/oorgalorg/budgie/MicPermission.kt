@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
@@ -39,7 +40,7 @@ internal fun micTap(granted: Boolean, memory: MicMemory): MicTap = when {
 }
 
 /** [message] is a toast; null for none. */
-internal data class MicOutcome(val memory: MicMemory, val openAppInfo: Boolean, val message: String?)
+internal data class MicOutcome(val memory: MicMemory, val openAppInfo: Boolean, @StringRes val message: Int?)
 
 /** [fromTap]: the request came from a tap on the row, not from the screen's own request on launch. */
 internal fun micResult(answer: MicAnswer, memory: MicMemory, fromTap: Boolean): MicOutcome = when (answer) {
@@ -74,9 +75,9 @@ internal fun micRequest(requestCode: Int, resultCount: Int): MicRequest = when {
     else -> MicRequest.ON_LAUNCH
 }
 
-private const val MIC_BLOCKED = "Microphone blocked. Tap again to allow it in app info."
-private const val MIC_UNCLEAR = "Microphone not allowed. Tap again if no prompt appeared."
-private const val MIC_IN_APP_INFO = "Allow the microphone under Permissions"
+private val MIC_BLOCKED: Int = R.string.microphone_blocked_tap_again_to
+private val MIC_UNCLEAR: Int = R.string.microphone_not_allowed_tap_again
+private val MIC_IN_APP_INFO: Int = R.string.allow_the_microphone_under_permissions
 
 /**
  * A screen's microphone requests: notes the rationale before each one, remembers what the answers
@@ -141,7 +142,7 @@ internal class MicPermissionAsker(private val activity: Activity, private val re
     private fun rationaleNow(): Boolean =
         ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.RECORD_AUDIO)
 
-    private fun openAppInfo(message: String?) {
+    private fun openAppInfo(message: Int?) {
         message?.let { Toast.makeText(activity, it, Toast.LENGTH_LONG).show() }
         AccessibilityDisclosure.openAppInfo(activity)
     }

@@ -65,7 +65,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun controlsDictation(): Boolean =
         pathControlsDictation(owner?.dictationPath, DictationPath.FLOATING_BUTTON, dictation)
 
-    private fun tellBusyElsewhere() = showFeedback("Finish the dictation on the voice screen")
+    private fun tellBusyElsewhere() = showFeedback(getString(R.string.finish_the_dictation_on_the))
 
     private val haptics = Haptics(this) { prefs()[Prefs.HAPTICS] }
 
@@ -78,7 +78,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         override val translateTo: String? get() = owner?.translateTo
         override val cleanupMode: String get() = prefs().cleanupMode()
         override val pickLabel: String?
-            get() = Perch.label(owner?.pickThisDictation, owner?.translateTo)
+            get() = Perch.label(owner?.pickThisDictation, owner?.translateTo)?.let(::text)
         override val spokenActions: List<PerchPick>
             get() {
                 val live = owner
@@ -144,7 +144,13 @@ class WhisperAccessibilityService : AccessibilityService() {
             requestEvaluate()
         }
         // Every overlay size follows the button's, read when the overlay is built.
-        if (key == Prefs.BUTTON_SIZE_DP.key) handler.post { if (!destroyed) overlay.rebuild() }
+        if (key == Prefs.BUTTON_SIZE_DP.key || key == Prefs.BUTTON_DISPLAY.key) {
+            handler.post {
+                if (destroyed) return@post
+                displayRotation = overlayDisplay()?.rotation ?: -1
+                overlay.rebuild()
+            }
+        }
         if (key == null || key in BUTTON_LOOK_KEYS) handler.post { if (!destroyed) overlay.render() }
         else if (key in BUTTON_ACTION_KEYS) handler.post {
             if (!destroyed && (dictation is Dictation.Idle || dictation is Dictation.Recording)) overlay.render()
@@ -169,7 +175,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         densityDpi = resources.configuration.densityDpi
         textStyle = resources.configuration.textStyle()
         val displays = getSystemService(DisplayManager::class.java)
-        displayRotation = displays.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: -1
+        displayRotation = overlayDisplay()?.rotation ?: -1
         displays.registerDisplayListener(displayListener, handler)
     }
 
@@ -295,7 +301,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         overlay.detach()
         inserter.close()
         owner = null
-        // Leaves the owner alive when keyboard voice typing still uses it.
+        // Leaves the owner alive when keyboard voice typing still uses it, or for the idle-release window.
         DictationRuntime.detachFloatingButton()
         super.onDestroy()
     }
@@ -304,13 +310,24 @@ class WhisperAccessibilityService : AccessibilityService() {
     private var textStyle = 0f to 0
     private fun Configuration.textStyle() = fontScale to if (Build.VERSION.SDK_INT >= 31) fontWeightAdjustment else 0
     private var displayRotation = -1
+    private fun overlayDisplay(): Display? =
+        OverlayDisplays.chosen(this, prefs()[Prefs.BUTTON_DISPLAY])
+
     private val displayListener = object : DisplayManager.DisplayListener {
-        override fun onDisplayAdded(displayId: Int) {}
-        override fun onDisplayRemoved(displayId: Int) {}
+        override fun onDisplayAdded(displayId: Int) {
+            handler.post { if (!destroyed) overlay.rebuild() }
+        }
+        override fun onDisplayRemoved(displayId: Int) {
+            handler.post { if (!destroyed) overlay.rebuild() }
+        }
         override fun onDisplayChanged(displayId: Int) {
-            if (displayId != Display.DEFAULT_DISPLAY) return
-            val rotation = getSystemService(DisplayManager::class.java).getDisplay(displayId)?.rotation ?: return
-            if (rotation == displayRotation) return
+            val display = overlayDisplay() ?: return
+            if (displayId != display.displayId) return
+            val rotation = display.rotation
+            if (rotation == displayRotation) {
+                handler.post { if (!destroyed) overlay.place(rotated = false) }
+                return
+            }
             displayRotation = rotation
             handler.post { if (!destroyed) overlay.place(rotated = true) }
         }
@@ -403,7 +420,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     @MainThread
     private fun queryImeVisible(): Boolean = try {
-        windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        allInteractiveWindows().any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
     } catch (e: Exception) {
         Log.w(TAG, "Couldn't read the windows: ${e.javaClass.simpleName}")
         false
@@ -430,9 +447,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         override fun insert(text: String, onResult: (InsertResult) -> Unit) {
             inserter.insert(text, onResult)
         }
-        override fun reportInsert(result: InsertResult, feedback: String?) {
+        override fun reportInsert(result: InsertResult, feedback: UiText?) {
             val (message, durationMs) = insertMessage(result, feedback)
-            message?.let { showFeedback(it, durationMs) }
+            message?.let { showFeedback(text(it), durationMs) }
         }
     }
 
@@ -468,7 +485,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             is Dictation.Retry -> live.discardFailed()
             is Dictation.Transcribing -> {
                 haptics.play(Haptic.DISCARD)
-                live.stopWaiting("Stopped waiting")
+                live.stopWaiting(UiText(R.string.stopped_waiting))
             }
             is Dictation.Inserting -> {
                 haptics.play(Haptic.DISCARD)
@@ -516,7 +533,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             live.requestWhisperCheck(recording.sessionId)
         }
         if (chosen == PerchPick(null)) {
-            if (live.cleanupThisDictation) showFeedback("Recording with AI cleanup", 1500)
+            if (live.cleanupThisDictation) showFeedback(getString(R.string.recording_with_ai_cleanup), 1500)
         } else {
             live.applyPick(chosen)
         }
@@ -552,6 +569,35 @@ internal fun keepPayload(current: Dictation, next: Dictation): Dictation {
 internal fun recordingLimitMs(minutes: Int, maxHeapBytes: Long): Long {
     val ceiling = maxHeapBytes / 8 / (Audio.SAMPLE_RATE * 2) * 1000
     return if (minutes > 0) minOf(minutes * 60_000L, ceiling) else ceiling
+}
+
+/** Multipart fields and boundaries sit beside the WAV; keep this much of the limit free. */
+internal const val CLOUD_UPLOAD_SLACK_BYTES = 4_096L
+
+/**
+ * How long a 16 kHz mono PCM16 WAV may be and still fit [uploadLimitBytes] after the header
+ * and [CLOUD_UPLOAD_SLACK_BYTES]. Whole seconds, like [recordingLimitMs].
+ */
+internal fun cloudRecordingMs(uploadLimitBytes: Long): Long {
+    val pcmBudget = (uploadLimitBytes - WavWriter.HEADER_SIZE - CLOUD_UPLOAD_SLACK_BYTES).coerceAtLeast(0L)
+    return pcmBudget / (Audio.SAMPLE_RATE * 2L) * 1000L
+}
+
+/**
+ * The recording limit. Local mode keeps [recordingLimitMs]. Cloud mode also stops before the
+ * provider's upload limit, so a long recording is not sent and then kept for a Retry that cannot
+ * succeed. A missing provider uses OpenAI's limit.
+ */
+internal fun recordingLimitMs(
+    minutes: Int,
+    maxHeapBytes: Long,
+    useLocal: Boolean,
+    provider: CloudProvider?,
+): Long {
+    val limit = recordingLimitMs(minutes, maxHeapBytes)
+    if (useLocal) return limit
+    val bytes = (provider ?: CloudProvider.OPENAI).transcriptionUploadLimitBytes ?: return limit
+    return minOf(limit, cloudRecordingMs(bytes))
 }
 
 internal fun recordingWarningMs(limitMs: Long): Long? =

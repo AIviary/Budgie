@@ -23,13 +23,13 @@ class AccessibilityDisclosureTest {
                 "field, in memory only. It never logs, saves or sends what your text fields or your screen " +
                 "contain.",
         )
-        assertEquals(parts.joinToString("\n\n"), AccessibilityDisclosure.TEXT)
+        assertShown(parts.joinToString("\n\n"), AccessibilityDisclosure.TEXT)
     }
 
     /** Play wants the disclosure about the accessibility use only; the setup's mode page says where audio goes. */
     @Test fun `the disclosure says nothing about audio`() {
         for (word in listOf("record", "audio", "microphone", "provider")) {
-            assertFalse(word, AccessibilityDisclosure.TEXT.contains(word, ignoreCase = true))
+            assertFalse(word, AccessibilityDisclosure.TEXT.shown.contains(word, ignoreCase = true))
         }
     }
 

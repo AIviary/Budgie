@@ -18,7 +18,7 @@ Turn **Keyboard voice typing** on in Android keyboard settings. Budgie has no in
 
 The voice screen shows the Budgie name and icon. The style and tone chosen for this dictation sit beside the icon. The budgie on that screen sings while you speak. Tap Stop to transcribe. Budgie inserts the text, then returns to the previous keyboard. The screen uses the saved style, tone, language, and cleanup defaults. It has no hot bar. If Hot Bar remembers a pick for the editor app, that pick is used. If that app has no saved pick, the default is used. If the microphone or the local model is missing, Budgie settings open. Record is off in a password field. A password field gets no text and no clipboard copy. A failed insert copies the text. A failed transcription offers **Retry** and **Close**. Retry of a kept recording listens again until you tap Stop. Retry of kept text sends that text again. Budgie does not retry by itself. If the floating button is dictating, the voice screen says **Finish dictation with the floating button**. Retry stays on the path that started the dictation.
 
-When both paths are on, a second start does nothing while the other path dictates. The floating button stays idle while the voice screen dictates. A tap or hold on it then shows **Finish the dictation on the voice screen**. The paths share one model and one idle timer. **Keep the floating button while the keyboard is open** is on by default.
+When both paths are on, a second start does nothing while the other path dictates. The floating button stays idle while the voice screen dictates. A tap or hold on it then shows **Finish the dictation on the voice screen**. The paths share one model and one idle timer. **Keep the floating button while the keyboard is open** is on by default. After the voice screen returns to the previous keyboard, Budgie keeps a loaded model for the idle-release time. The next dictation reuses it.
 
 Main settings show **Floating button is on** or **Floating button is off**. They also show **Keyboard voice typing is on** or **Keyboard voice typing is off**. The Keyboard voice typing settings page always says: Keyboard voice typing does not work with Gboard. The Floating button still works with Gboard. When keyboard voice typing is on, its settings page shows this warning: when voice typing is on, Budgie can see the selected text field. Budgie does not read that field. The permission is required.
 
@@ -36,7 +36,7 @@ Only how far you slide counts. The thumb position does not change the pick. It a
 
 **During a recording.** A tap stops the recording and transcribes. Hold the Floating button until the ring is full (0.8 s by default). The hot bar opens. The menu says the pick is for this dictation only. The recording menu shows **Style**, **Tone**, **Language** and **As spoken**. A pick can change style, tone, language, Compact, or As spoken for this dictation only. Compact uses the saved Compact length. A style pick turns cleanup on for this dictation if it was off. **As spoken** turns cleanup off for this dictation. Budgie keeps the saved remember values. Lift with no slide to change nothing. The recording goes on. TalkBack offers matching actions during the recording. An idle hold still opens the hot bar before recording starts.
 
-The button shows while a text field has focus. On Android 13 and later it still shows after you close the keyboard, if the field keeps focus. Portrait and landscape keep separate spots. Drag the button to either edge.
+The button shows while a text field has focus. On Android 13 and later it still shows after you close the keyboard, if the field keeps focus. Portrait and landscape keep separate spots. Drag the button to either edge. When more than one screen is connected, **Button and hot bar → Screen** picks the screen that holds the button. A drag stays on that screen.
 
 The budgie on the button sings while you speak, nods while it transcribes, and flaps a wing during cleanup.
 
@@ -80,9 +80,11 @@ Budgie keeps an unfinished download until 7 days have passed since the last atte
 
 Before a download starts, Budgie checks that the phone has room for it. Every file is checked against a pinned SHA-256.
 
-Parakeet detects the spoken language. Whisper and cloud transcription use **Your language** (default: detect).
+Parakeet detects the spoken language. Whisper, SenseVoice and cloud transcription use **Your language** (default: detect). SenseVoice detects the language when yours is not one of its five. Whisper detects it when yours is Cantonese. A cloud service gets your language only when it is one of 57 common ones, and detects it otherwise.
 
-The English-only Whisper Base of earlier versions stays usable while installed. Budgie no longer offers it for download.
+The setup assistant suggests a model for your language. **Runs well on your phone** and **May be slow on this phone** go by the phone's total memory: from 5 GB on, every model runs well. Budgie reads that on the phone and sends it nowhere.
+
+Parakeet 0.6B v3, Moonshine Tiny and the English-only Whisper Base stay usable while installed. Budgie no longer offers them for download.
 
 ## Audio options
 

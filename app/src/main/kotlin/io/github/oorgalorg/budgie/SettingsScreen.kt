@@ -65,6 +65,8 @@ import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
+import java.text.Collator
+import java.util.Locale
 
 /**
  * Base of the settings screens (docs/specs/06-settings-and-prefs.md, "Settings screens: the
@@ -129,6 +131,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         if (listPrefs.isEmpty()) return
+        // Rebuild a changed list. Do not refresh here: [onResume] does that once.
         rebuildIfStale()
         prefs().registerOnSharedPreferenceChangeListener(listListener)
     }
@@ -332,7 +335,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         val toolbar = MaterialToolbar(this)
         if (showsBackArrow) {
             toolbar.setNavigationIcon(R.drawable.ic_sym_arrow_back)
-            toolbar.navigationContentDescription = "Back"
+            toolbar.navigationContentDescription = getString(R.string.back)
             toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
         }
         val collapsing = CollapsingToolbarLayout(this, null, MR.attr.collapsingToolbarLayoutLargeStyle).apply {
@@ -530,6 +533,18 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         refreshers += update
     }
 
+    /** How many refreshers the page has now, for [refreshersFrom]. */
+    protected fun refresherCount(): Int = refreshers.size
+
+    /** The refreshers registered since [from], so a list refill can drop only those. */
+    protected fun refreshersFrom(from: Int): List<() -> Unit> =
+        if (from in 0..refreshers.size) refreshers.subList(from, refreshers.size).toList() else emptyList()
+
+    /** Drops [updates] from [refresh], when a list is filled again without a full page rebuild. */
+    protected fun dropRefreshers(updates: List<() -> Unit>) {
+        refreshers.removeAll { candidate -> updates.any { it === candidate } }
+    }
+
     // Rows: each returns the row; the caller adds it.
 
     /**
@@ -666,6 +681,16 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     protected fun <T> choiceRow(title: String, options: List<Pair<T, String>>, icon: Int?, pref: Pref<T>): LinearLayout =
         choiceRow(title, options, icon, current = { prefs()[pref] }, onPick = { picked -> prefs().edit { put(pref, picked) } })
 
+    /** [Prefs.LANGUAGES] without detection, named and sorted in the app's language. */
+    protected fun languageRows(): List<Pair<String, String>> {
+        val order = Collator.getInstance(Locale.forLanguageTag(getString(R.string.app_language)))
+        return Prefs.LANGUAGES.map { it.first }.filter { it.isNotEmpty() }.map { it to text(UiText.Language(it)) }
+            .sortedWith { a, b -> order.compare(a.second, b.second) }
+    }
+
+    /** What "Your language" offers. */
+    protected fun spokenLanguages(): List<Pair<String, String>> = listOf("" to getString(R.string.detect_automatically)) + languageRows()
+
     /** A row whose subtitle shows [value], read again on every refresh. */
     protected fun valueRow(title: String, icon: Int, value: () -> String, onClick: () -> Unit): LinearLayout =
         settingsRow(title, "", icon = icon, onClick = onClick).also { showValue(it, value) }
@@ -763,7 +788,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         onPick = { provider ->
             if (provider != null) forgettingStaleThinkingLevel(task) { prefs().edit { putString(task.providerPref, provider.prefValue) } }
         },
-        unknownLabel = NOT_SET,
+        unknownLabel = getString(R.string.not_set),
     )
 
     protected fun modelRow(task: CloudTask, title: String): LinearLayout {
@@ -771,7 +796,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         val model = row.subtitle()
         onRefresh {
             val target = prefs().cloudTarget(task)
-            model.text = if (target.provider == null) NOT_SET else target.model
+            model.text = if (target.provider == null) getString(R.string.not_set) else target.model
             model.visibility = View.VISIBLE
         }
         return row
@@ -786,7 +811,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         val target = prefs().cloudTarget(task)
         val provider = target.provider ?: return toast(getString(R.string.pick_provider_first))
         val placeholder = if (provider == CloudProvider.OPENROUTER) "provider/model" else "model"
-        val idField = textField("Model ID", placeholder) {
+        val idField = textField(getString(R.string.model_id), placeholder) {
             isSingleLine = true
             setText(target.model)
         }
@@ -835,12 +860,12 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             is ModelListSource.Unavailable -> say(unavailableMessage(source.reason))
             is ModelListSource.Fetch -> {
                 say(getString(R.string.loading_models, provider.label))
-                val arrived: (List<String>?, String?) -> Unit = { models, error ->
+                val arrived: (List<String>?, UiText?) -> Unit = { models, error ->
                     runOnUiThread {
                         if (isDestroyed) return@runOnUiThread
                         when {
                             models.isNullOrEmpty() -> say(getString(
-                                R.string.model_list_load_failed, error ?: getString(R.string.model_list_empty),
+                                R.string.model_list_load_failed, error?.let(::text) ?: getString(R.string.model_list_empty),
                             ))
                             else -> {
                                 allIds = models
@@ -857,14 +882,14 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
 
         val picker = MaterialAlertDialogBuilder(this).setTitle("$title (${provider.label})")
         picker.setView(dialogContent(idField, status, ids))
-        picker.setPositiveButton("Save") { _, _ ->
+        picker.setPositiveButton(getString(R.string.save)) { _, _ ->
             val typed = idField.input.text.toString().trim()
             forgettingStaleThinkingLevel(task) {
                 prefs().edit { putString(task.modelPref(provider), typed.ifEmpty { task.defaultModel(provider) }) }
             }
             refresh()
         }
-        picker.setNeutralButton("Default") { _, _ ->
+        picker.setNeutralButton(getString(R.string.size_default)) { _, _ ->
             forgettingStaleThinkingLevel(task) { prefs().edit { remove(task.modelPref(provider)) } }
             refresh()
         }
@@ -904,11 +929,11 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             val levels = if (target.provider == CloudProvider.GEMINI) PostProcessor.geminiThinkingLevels(target.model) else emptyList()
             return Pair(target.model, levels)
         }
-        val row = settingsRow("Gemini thinking", "", icon = R.drawable.ic_sym_auto_awesome) {
+        val row = settingsRow(getString(R.string.gemini_thinking), "", icon = R.drawable.ic_sym_auto_awesome) {
             val (model, levels) = levelsNow()
             if (levels.isEmpty()) return@settingsRow
             val resolved = PostProcessor.resolveGeminiThinkingLevel(model, prefs().geminiThinkingLevel())
-            chooseOne("Gemini thinking", levels.map { PostProcessor.geminiThinkingLabel(it, model) }, levels.indexOf(resolved)) { i ->
+            chooseOne(getString(R.string.gemini_thinking), levels.map { text(PostProcessor.geminiThinkingLabel(it, model)) }, levels.indexOf(resolved)) { i ->
                 prefs().edit {
                     if (i == 0) remove(Prefs.GEMINI_THINKING_LEVEL) else put(Prefs.GEMINI_THINKING_LEVEL, levels[i])
                 }
@@ -919,7 +944,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             val (model, levels) = levelsNow()
             row.visibility = if (levels.isEmpty()) View.GONE else View.VISIBLE
             val resolved = PostProcessor.resolveGeminiThinkingLevel(model, prefs().geminiThinkingLevel())
-            level.text = resolved?.let { PostProcessor.geminiThinkingLabel(it, model) }.orEmpty()
+            level.text = resolved?.let { text(PostProcessor.geminiThinkingLabel(it, model)) }.orEmpty()
             level.visibility = if (level.text.isEmpty()) View.GONE else View.VISIBLE
         }
         return row
@@ -933,7 +958,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
      * [RowStyle.LIST] has a delete button. While the radio shows, the row reads as a radio button
      * with its state, in one stop; otherwise as a plain button.
      */
-    internal fun modelRowView(rows: ModelRowBinder, model: Model, recommended: Boolean = false): LinearLayout {
+    internal fun modelRowView(rows: ModelRowBinder, model: Model, reason: UiText? = null): LinearLayout {
         // Icon buttons keep a touch target of at least 48 dp.
         fun iconButton(styleAttr: Int) = MaterialButton(this, null, styleAttr).also {
             it.minWidth = dp(48)
@@ -950,13 +975,12 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
             it.setIconResource(R.drawable.ic_sym_delete)
             it.iconTint = ColorStateList.valueOf(attrColor(MR.attr.colorOnSurfaceVariant))
         }
-        val title = if (recommended) "${model.name} (recommended)" else model.name
         // The buttons and the radio side by side at the row's end, centred vertically.
         val ends = LinearLayout(this).also { box ->
             box.gravity = android.view.Gravity.CENTER_VERTICAL
             listOfNotNull(action, delete, radio).forEach(box::addView)
         }
-        val row = settingsRow(title, "", ends)
+        val row = settingsRow(model.name, "", ends)
         row.isFocusable = true
         val progress = LinearProgressIndicator(this).also {
             it.trackThickness = dp(4)
@@ -977,7 +1001,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         }
         // A download's end can check another row without a refresh of the screen.
         radio.setOnCheckedChangeListener { _, _ -> reportCheck() }
-        rows.bind(model, ModelRowBinder.Views(row, row.subtitle(), progress, radio, action, delete))
+        rows.bind(model, ModelRowBinder.Views(row, row.subtitle(), progress, radio, action, delete), reason)
         reportCheck()
         onRefresh {
             rows.update(model)
@@ -1011,16 +1035,16 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         val entry = KeepRunningScreens.current()
         entry.steps.forEachIndexed { index, step ->
             // Starts with the how-to, so the subtitle is visible before the first refresh.
-            val stepRow = settingsRow(title = "${index + 1}. ${step.title}", subtitle = step.howTo) {
+            val stepRow = settingsRow(title = "${index + 1}. ${getString(step.title)}", subtitle = getString(step.howTo)) {
                 KeepRunningScreens.open(this@SettingsScreen, step)
             }
             val howToLine = stepRow.subtitle()
             // Read on every refresh, so coming back from the system screen shows the new state.
-            onRefresh { howToLine.text = KeepRunning.subtitle(KeepRunningScreens.status(this@SettingsScreen, step), step.howTo) }
+            onRefresh { howToLine.text = text(KeepRunning.subtitle(KeepRunningScreens.status(this@SettingsScreen, step), step.howTo)) }
             addView(stepRow)
         }
-        KeepRunning.recentsNote(entry.recentsLock)?.let { addView(note(it)) }
-        addView(note(KeepRunning.closingNote(entry.label)))
+        KeepRunning.recentsNote(entry.recentsLock)?.let { addView(note(getString(it))) }
+        addView(note(text(KeepRunning.closingNote(entry.label))))
     }
 
     // --- The cleanup example ---
@@ -1045,11 +1069,11 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         addView(said)
         onRefresh {
             val shown = settings()
-            val text = if (shown == null) "A saved prompt is sent as you wrote it, so there is no example."
-                else "You get:\n${StyleExample.result(shown)}"
+            val text = if (shown == null) getString(R.string.a_saved_prompt_is_sent_as)
+                else getString(R.string.you_get, StyleExample.result(shown))
             // Set only when it changed, or TalkBack reads it again on every refresh.
             if (result.text.toString() != text) result.text = text
-            val sentence = "Example. You say: “${StyleExample.said(shown ?: CleanupSettings())}”"
+            val sentence = getString(R.string.example_you_say, StyleExample.said(shown ?: CleanupSettings()))
             said.text = sentence
             said.isVisible = shown != null
         }
@@ -1153,7 +1177,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
         } catch (_: ActivityNotFoundException) {
-            toast("No browser installed")
+            toast(getString(R.string.no_browser_installed))
         }
     }
 
@@ -1168,12 +1192,11 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
     protected fun askAboutCustomKey(oldAddress: String, newAddress: String, decided: (removeKey: Boolean) -> Unit): AlertDialog {
         val oldHost = customAddressHost(oldAddress).orEmpty()
         val newHost = customAddressHost(newAddress)
-        val keepIf = if (newHost == null) "you'll use it with this server again" else "$newHost should receive it"
         return showDialog(MaterialAlertDialogBuilder(this)
-            .setTitle("Remove the saved API key?")
-            .setMessage("The custom server key was saved for $oldHost. Keep it only if $keepIf.")
-            .setPositiveButton("Remove key") { _, _ -> decided(true) }
-            .setNegativeButton("Keep key") { _, _ -> decided(false) }
+            .setTitle(getString(R.string.remove_the_saved_api_key))
+            .setMessage(if (newHost == null) getString(R.string.keep_key_same_server, oldHost) else getString(R.string.keep_key_new_server, oldHost, newHost))
+            .setPositiveButton(getString(R.string.remove_key)) { _, _ -> decided(true) }
+            .setNegativeButton(getString(R.string.keep_key)) { _, _ -> decided(false) }
             .create())
     }
 
@@ -1207,9 +1230,8 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         const val REQUEST_LOCAL_NETWORK: Int = 3
         const val REQUEST_MIC_ROW: Int = 4
 
-        private const val NOT_SET = "Not set"
         private const val PICKER_LIST_DP = 300
-        private const val CANCEL = "Cancel"
+        private const val CANCEL = R.string.cancel
     }
 }
 

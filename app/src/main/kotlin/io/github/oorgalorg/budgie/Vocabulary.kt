@@ -298,22 +298,22 @@ class Vocabulary(val entries: List<VocabularyEntry>) {
         fun format(entries: List<VocabularyEntry>): String = entries.joinToString("\n", transform = ::lineFor)
 
         /** Why the editor can't save this entry, or null. */
-        fun editorError(existing: List<VocabularyEntry>, editingIndex: Int?, term: String, heard: List<String>): String? {
+        fun editorError(existing: List<VocabularyEntry>, editingIndex: Int?, term: String, heard: List<String>): UiText? {
             val name = term.trim()
             when {
-                name.isEmpty() -> return "Enter the correct spelling"
-                '=' in name -> return "The correct spelling can't contain ="
-                ',' in name -> return "The correct spelling can't contain a comma"
+                name.isEmpty() -> return UiText(R.string.enter_the_correct_spelling)
+                '=' in name -> return UiText(R.string.the_correct_spelling_cant_contain)
+                ',' in name -> return UiText(R.string.the_correct_spelling_cant_contain_a)
                 // The line would read as a comment.
-                name.startsWith('#') -> return "The correct spelling can't start with #"
-                editingIndex == null && existing.size >= MAX_ENTRIES -> return "At most $MAX_ENTRIES words fit in the vocabulary"
+                name.startsWith('#') -> return UiText(R.string.the_correct_spelling_cant_start)
+                editingIndex == null && existing.size >= MAX_ENTRIES -> return UiText(R.string.at_most_words_fit_in, MAX_ENTRIES)
             }
             val taken = existing.withIndex().any { (index, entry) -> index != editingIndex && entry.term.equals(name, ignoreCase = true) }
-            if (taken) return "That spelling is already in the list"
+            if (taken) return UiText(R.string.that_spelling_is_already_in)
             val keys = HashSet<String>()
             for (spelling in heard.map(String::trim).filter(String::isNotEmpty)) {
-                if (',' in spelling) return "A heard spelling can't contain a comma"
-                if (!keys.add(keyOf(spelling))) return "Each heard spelling can appear only once"
+                if (',' in spelling) return UiText(R.string.a_heard_spelling_cant_contain)
+                if (!keys.add(keyOf(spelling))) return UiText(R.string.each_heard_spelling_can_appear)
             }
             return null
         }
