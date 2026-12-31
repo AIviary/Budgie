@@ -36,15 +36,15 @@ object WhisperChunks {
      */
     private const val LOUD_PERCENTILE = 0.98
 
-    /** Consecutive ranges covering [samples], each at most [MAX_S] long. */
-    fun split(samples: FloatArray, sampleRate: Int): List<IntRange> {
-        if (samples.size <= (MAX_S * sampleRate).toInt()) return listOf(samples.indices)
-        return split(samples, sampleRate, frameEnergies(samples, frameLength(sampleRate)))
+    /** Consecutive ranges covering [samples], each at most [maxS] long. */
+    fun split(samples: FloatArray, sampleRate: Int, maxS: Float = MAX_S): List<IntRange> {
+        if (samples.size <= (maxS * sampleRate).toInt()) return listOf(samples.indices)
+        return split(samples, sampleRate, frameEnergies(samples, frameLength(sampleRate)), maxS)
     }
 
     /** [split] with the frame energies of [samples] already computed. */
-    private fun split(samples: FloatArray, sampleRate: Int, energies: DoubleArray): List<IntRange> {
-        val max = (MAX_S * sampleRate).toInt()
+    private fun split(samples: FloatArray, sampleRate: Int, energies: DoubleArray, maxS: Float): List<IntRange> {
+        val max = (maxS * sampleRate).toInt()
         val search = (SEARCH_S * sampleRate).toInt()
         val minTail = (MIN_TAIL_S * sampleRate).toInt()
         val frame = frameLength(sampleRate)
@@ -70,11 +70,11 @@ object WhisperChunks {
      * The pieces of [split] that hold some sound. If none does, all of them, so a quiet
      * recording is still decoded as before.
      */
-    fun pieces(samples: FloatArray, sampleRate: Int): List<IntRange> {
-        if (samples.size <= (MAX_S * sampleRate).toInt()) return listOf(samples.indices)
+    fun pieces(samples: FloatArray, sampleRate: Int, maxS: Float = MAX_S): List<IntRange> {
+        if (samples.size <= (maxS * sampleRate).toInt()) return listOf(samples.indices)
         val frame = frameLength(sampleRate)
         val energies = frameEnergies(samples, frame)
-        val chunks = split(samples, sampleRate, energies)
+        val chunks = split(samples, sampleRate, energies, maxS)
         val heard = chunks.filter { chunk ->
             val first = chunk.first / frame
             val last = chunk.last / frame

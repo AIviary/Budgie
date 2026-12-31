@@ -119,7 +119,7 @@ internal fun installFolder(folder: File, archive: String, target: File, syncDire
     }
     pruneUnusedFiles(folder, archive)
     // The files' names are on disk before the marker that vouches for them.
-    syncDirectory(folder)
+    folder.walkBottomUp().filter { it.isDirectory }.forEach(syncDirectory)
     writeMarker(folder)
     val models = target.parentFile ?: throw DownloadException(DownloadFailure.InstallFailed)
     if (!models.isDirectory && !models.mkdirs()) throw DownloadException(DownloadFailure.InstallFailed, IOException("Can't create models"))

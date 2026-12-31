@@ -21,9 +21,9 @@ internal class ModelRowsTest {
         pending: String? = null,
         deleting: Boolean = false,
         style: RowStyle = RowStyle.LIST,
-        enoughMemory: Boolean = true,
-        reason: UiText? = null,
-    ) = modelRowState(ModelRowInput(model, installed, download, lastError, paused, selected, pending, deleting, style, enoughMemory, "th", reason))
+        memory: PhoneMemory = PhoneMemory.FROM_6_GB,
+        suggested: Suggested? = null,
+    ) = modelRowState(ModelRowInput(model, installed, download, lastError, paused, selected, pending, deleting, style, memory, "th", suggested))
 
     private val both = RowStyle.entries
 
@@ -84,11 +84,11 @@ internal class ModelRowsTest {
             assertEquals(model + "Installed, 375 MB", lines(row(installed = true, style = style)))
             assertEquals("an installed model doesn't show an old error", model + "Installed, 375 MB", lines(row(installed = true, lastError = ui("x"), style = style)))
         }
-        val second = row(style = RowStyle.SETUP, enoughMemory = false, reason = UiText(R.string.reason_more_accurate))
-        assertEquals(
-            listOf("More accurate, larger download", "Fair accuracy", "99 languages, including Thai", "May be slow on this phone", "Download: 375 MB"),
-            lines(second),
-        )
+        val issues = listOf(UiText(R.string.issue_fair, "Thai"), UiText(R.string.fit_may_be_slow))
+        val second = row(style = RowStyle.SETUP, memory = PhoneMemory.UNDER_6_GB, suggested = Suggested(whisper, ui("Why"), issues))
+        assertShown(ui("Why"), (second.subtitle as RowSubtitle.Info).reason)
+        assertEquals(issues, second.subtitle.issues)
+        assertEquals("said in red, so not again", listOf("Fair accuracy", "99 languages, including Thai", "Download: 375 MB"), lines(second))
     }
 
     @Test fun `the button downloads or cancels, in both styles`() {

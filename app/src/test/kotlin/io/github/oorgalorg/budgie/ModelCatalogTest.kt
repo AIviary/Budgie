@@ -23,7 +23,7 @@ internal class ModelCatalogTest {
         for (i in 0 until maxOf(expected.size, actual.size)) {
             assertEquals("golden line ${i + 1}", expected.getOrNull(i), actual.getOrNull(i))
         }
-        assertEquals(33, golden.count { it == '\n' })
+        assertEquals(44, golden.count { it == '\n' })
     }
 
     @Test fun `downloads are the loose files under the base URL, or the one archive`() {
@@ -46,7 +46,7 @@ internal class ModelCatalogTest {
     @Test fun `archives are distinct catalog names with a size`() {
         val archives = MODEL_CATALOG.map { it.archive }
         assertEquals(archives.size, archives.toSet().size)
-        assertEquals(8, MODEL_CATALOG.size)
+        assertEquals(10, MODEL_CATALOG.size)
         for (m in MODEL_CATALOG) {
             assertTrue(m.archive, m.archive.startsWith("sherpa-onnx-"))
             assertTrue(m.archive, m.sizeMb > 0)
@@ -60,7 +60,7 @@ internal class ModelCatalogTest {
             val source = m.source
             if (source !is ModelSource.Files) continue
             assertTrue(source.baseUrl, pinned.matches(source.baseUrl))
-            assertTrue("${m.name} has a tokens file", source.files.any { it.name == "tokens.txt" || it.name.endsWith("-tokens.txt") })
+            assertTrue("${m.name} has a tokens file", source.files.any { it.name == "tokens.txt" || it.name.endsWith("-tokens.txt") || it.name == "tokenizer/vocab.json" })
             for (f in source.files) {
                 assertTrue(f.name, sha.matches(f.sha256))
                 assertTrue(f.name, f.size > 0)

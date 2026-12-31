@@ -4,6 +4,7 @@ import io.github.oorgalorg.budgie.TestModels.withDir
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
+import java.util.Locale
 import java.nio.file.Files
 
 /** Turning a model folder into a recognizer config (docs/specs/04-models-and-downloads.md, "Loading a model"). */
@@ -74,6 +75,43 @@ internal class LocalTranscriberTest {
             mapOf("encoder.int8.onnx" to "zipformer2")) { dir -> assertNull(detect(dir)) }
         withDir("x", listOf("encoder.int8.onnx", "decoder.int8.onnx", "tokens.txt")) { dir -> assertNull(detect(dir)) }
         withDir("x", listOf("tokens.txt", "README.md")) { dir -> assertNull(detect(dir)) }
+    }
+
+    @Test fun `Canary is recognised and always gets a language it knows, never a translation`() {
+        for (folder in listOf("sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8", "pushed")) {
+            withDir(folder, listOf("encoder.int8.onnx", "decoder.int8.onnx", "tokens.txt"), mapOf("encoder.int8.onnx" to "EncDecMultiTaskModel")) { dir ->
+                fun canary(picked: String) = LocalTranscriber.detectModelConfig(dir, 1, picked)!!.modelConfig.canary
+                val before = Locale.getDefault()
+                try {
+                    Locale.setDefault(Locale.FRANCE)
+                    for (known in listOf("en", "de", "fr", "es")) assertEquals(known to known, canary(known).let { it.srcLang to it.tgtLang })
+                    assertEquals("the phone's", "fr", canary("").srcLang)
+                    Locale.setDefault(Locale.ITALY)
+                    assertEquals("en", canary("it").srcLang)
+                } finally {
+                    Locale.setDefault(before)
+                }
+                assertEquals("", detect(dir)!!.modelConfig.whisper.encoder)
+                assertEquals(3, LocalTranscriber.usedFiles(dir, dir.name)!!.size)
+            }
+        }
+    }
+
+    @Test fun `Qwen3-ASR needs its whole tokenizer folder and keeps it`() {
+        withDir("sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25", listOf("conv_frontend.onnx", "encoder.int8.onnx", "decoder.int8.onnx")) { dir ->
+            assertNull("no tokenizer", detect(dir))
+            val tokenizer = File(dir, "tokenizer").apply { mkdir() }
+            for (name in listOf("vocab.json", "merges.txt")) File(tokenizer, name).writeText("x")
+            assertNull("half a tokenizer", detect(dir))
+            File(tokenizer, "tokenizer_config.json").writeText("x")
+            File(dir, "README.md").writeText("x")
+            val model = detect(dir)!!.modelConfig
+            assertEquals(tokenizer.absolutePath, model.qwen3Asr.tokenizer)
+            assertEquals("", model.tokens)
+            pruneUnusedFiles(dir, dir.name)
+            assertEquals(setOf("conv_frontend.onnx", "encoder.int8.onnx", "decoder.int8.onnx", "tokenizer"), dir.list()!!.toSet())
+            assertEquals(3, tokenizer.list()!!.size)
+        }
     }
 
     @Test fun `SenseVoice is recognised, keeps its files and gets only a language it knows`() {

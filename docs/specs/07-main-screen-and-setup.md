@@ -164,7 +164,7 @@ Colors come from the theme only: `READY` the primary container and primary badge
 
 **Transcription and AI cleanup sections.** As today (and as PRs 2, 4 and 6 left them):
 - "Use cloud transcription" (`toggleRow`, "OpenAI, OpenRouter, Gemini or your own server", cloud icon): writes `use_local` to the opposite. Nothing else: the service loads or frees the model (PR 6).
-- "Your language" (`choiceRow` over `Prefs.LANGUAGES`, language icon) and its note: "The language you speak. Used by Whisper, SenseVoice and cloud transcription, and as the source when translating. Set it if short dictations come out in the wrong language. Parakeet Ultra always detects the language itself, and Parakeet 110M understands English only."
+- "Your language" (`choiceRow` over `Prefs.LANGUAGES`, language icon) and its note: "The language you speak. Used by Whisper, SenseVoice, Canary, Qwen3-ASR and cloud transcription, and as the source when translating. Set it if short dictations come out in the wrong language. Parakeet Ultra always detects the language itself, and Parakeet 110M understands English only."
 - Cloud mode only: `providerRow(TRANSCRIPTION, "Transcription provider")`, `modelRow(TRANSCRIPTION, "Transcription model")`.
 - "Vocabulary" (`navRow` to `VocabularyActivity`, spellcheck icon). Subtitle: "Names and words to always spell your way" with none, "1 word" or "N words" (`Vocabulary.parse(...).entries.size`).
 - Local mode only: header "Local models", one model row per catalog model (`RowStyle.LIST`, see "The model row"), and the note "Parakeet 110M understands English only."
@@ -544,7 +544,7 @@ fun showsRestrictedSettings(sdkInt: Int, shown: ServiceShown): Boolean
 fun assistantServiceSubtitle(shown: ServiceShown): String
 
 // kept from today, verbatim
-fun suggestModels(spoken: String, phone: String, enoughMemory: Boolean): ModelSuggestion
+fun suggestModels(spoken: String, phone: String, memory: PhoneMemory): ModelSuggestion
 fun downloadSizeRangeMb(): String
 ```
 `SetupWizardActivity.EXTRA_STEP = "setup_step"` (the intent extra with a step's name). (tests prep) The stub declares it in `companion object Extras`. Every type and function above, and those of the two files below, is `internal` in the stubs, `SetupStep` and `ServiceShown` included: only `internal` code uses them.

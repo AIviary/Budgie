@@ -69,7 +69,7 @@ The setup assistant walks through:
 2. Microphone permission
 3. The language you dictate in. It starts with your phone's language
 4. Offline or online transcription. This page says where your recording goes.
-5. A local model, or a cloud provider and API key. Budgie suggests one or two models for your language and your phone's memory; the others are under **See all models**
+5. A local model, or a cloud provider and API key. Budgie suggests one or two models for the language you dictate in, your phone's language and its memory, and says why; the others are under **See all models**
 6. Floating button, keyboard voice typing, or both
 7. Each chosen path. The floating button needs the accessibility service. Read the explanation and agree first. Keyboard voice typing opens Android keyboard settings. A keyboard-only first run skips the accessibility explanation.
 8. AI cleanup, yes or not now. A yes walks you through the service and its key, when to clean up, a style with a live example, and a tone
@@ -127,10 +127,14 @@ Insert order: [docs/using.md](docs/using.md).
 | Whisper Small | 375 MB | 99 languages | Fair |
 | SenseVoice Small | 240 MB | Mandarin, Cantonese, Japanese, Korean, English | Good |
 | Parakeet Ultra | 672 MB | 25 European languages | Excellent |
+| Canary 180M Flash | 207 MB | English, German, French, Spanish | Good |
+| Qwen3-ASR 0.6B | 987 MB | 30 languages, such as Hindi, Turkish, Thai, Indonesian and Malay | Good |
 
 Tap a model to download it. Tap again to select it. Use the bin icon to delete it. **✕** cancels a download and throws away what it fetched. An interrupted download can continue. Tap the row. A damaged download shows "The download was damaged. Try again."
 
-Whisper, SenseVoice and cloud transcription use **Your language** (default: detect).
+Qwen3-ASR is for phones with 12 GB of memory or more.
+
+Whisper, SenseVoice, Canary, Qwen3-ASR and cloud transcription use **Your language** (default: detect). Canary can't detect it.
 
 Downloads: [docs/using.md](docs/using.md).
 
@@ -269,6 +273,8 @@ Budgie started as a fork of [Phone Whisper](https://github.com/kafkasl/phone-whi
 | [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) | Moondream | CC BY 4.0 |
 | Whisper Base, Whisper Small | OpenAI | Apache 2.0 (weights), MIT (code) |
 | [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice) | FunAudioLLM, Alibaba Group | [FunASR Model License 1.1](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE) |
+| [Canary 180M Flash](https://huggingface.co/nvidia/canary-180m-flash) | NVIDIA | CC BY 4.0 |
+| [Qwen3-ASR 0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) | Qwen, Alibaba Cloud ([ONNX export](https://github.com/Wasser1462/Qwen3-ASR-onnx) by Wasser1462) | Apache 2.0 |
 | Moonshine Tiny | Useful Sensors | MIT |
 | sherpa-onnx conversions | Fangjun Kuang ([csukuangfj](https://huggingface.co/csukuangfj)) | as the original models |
 | OkHttp, AndroidX, Material Components, Apache Commons Compress | Square, Google, Apache Software Foundation | Apache 2.0 |

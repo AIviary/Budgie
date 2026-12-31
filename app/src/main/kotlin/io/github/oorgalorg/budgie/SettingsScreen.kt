@@ -958,7 +958,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
      * [RowStyle.LIST] has a delete button. While the radio shows, the row reads as a radio button
      * with its state, in one stop; otherwise as a plain button.
      */
-    internal fun modelRowView(rows: ModelRowBinder, model: Model, reason: UiText? = null): LinearLayout {
+    internal fun modelRowView(rows: ModelRowBinder, model: Model, suggested: Suggested? = null): LinearLayout {
         // Icon buttons keep a touch target of at least 48 dp.
         fun iconButton(styleAttr: Int) = MaterialButton(this, null, styleAttr).also {
             it.minWidth = dp(48)
@@ -1001,7 +1001,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         }
         // A download's end can check another row without a refresh of the screen.
         radio.setOnCheckedChangeListener { _, _ -> reportCheck() }
-        rows.bind(model, ModelRowBinder.Views(row, row.subtitle(), progress, radio, action, delete), reason)
+        rows.bind(model, ModelRowBinder.Views(row, row.subtitle(), progress, radio, action, delete), suggested)
         reportCheck()
         onRefresh {
             rows.update(model)

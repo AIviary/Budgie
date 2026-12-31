@@ -235,7 +235,9 @@ fun fetchFile(
         Log.w(FETCH_TAG, "${file.fileName}: a finished file from earlier doesn't match its SHA-256")
     }
     finished.delete()
-    if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Can't create ${dir.name}")
+    // Not always [dir]: a name can hold a folder ("tokenizer/vocab.json").
+    val folder = finished.parentFile ?: dir
+    if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Can't create ${folder.name}")
     OneFileFetch(fetcher, file, File(dir, file.fileName + ".part"), finished, counter, control, onBytes).run()
 }
 

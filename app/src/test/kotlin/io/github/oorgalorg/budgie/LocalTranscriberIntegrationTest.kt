@@ -85,7 +85,12 @@ internal class LocalTranscriberIntegrationTest {
     @Test fun `multilingual models keep German in German`() {
         val audio = germanWithModels()
         for (model in MODEL_CATALOG.filter { "de" in it.languages.codes }) {
-            val languages = if (model.family == ModelFamily.WHISPER) listOf("", "de") else listOf("")
+            // Canary can't detect the language.
+            val languages = when (model.family) {
+                ModelFamily.WHISPER, ModelFamily.QWEN -> listOf("", "de")
+                ModelFamily.CANARY -> listOf("de")
+                else -> listOf("")
+            }
             for (language in languages) withModel(model, language) { transcriber ->
                 val text = transcriber.transcribe(audio, 16_000)
                 println("${model.name} (${language.ifEmpty { "detect" }}): $text")
@@ -132,7 +137,7 @@ internal class LocalTranscriberIntegrationTest {
         }
     }
 
-    @Test fun `Whisper keeps about 70 seconds of speech whole`() {
+    @Test fun `models that need pieces keep about 70 seconds of speech whole`() {
         val speech = englishWithModels()
         val oneSecond = FloatArray(16_000)
         var long = FloatArray(0)
@@ -141,14 +146,15 @@ internal class LocalTranscriberIntegrationTest {
             long += speech + oneSecond
             copies++
         }
-        val whispers = MODEL_CATALOG.filter { it.family == ModelFamily.WHISPER && File(modelsDir, it.archive).isDirectory }
-        assumeTrue("no Whisper in $modelsDir", whispers.isNotEmpty())
-        for (model in whispers) withModel(model, "en") { transcriber ->
+        val cut = setOf(ModelFamily.WHISPER, ModelFamily.CANARY, ModelFamily.QWEN)
+        val models = MODEL_CATALOG.filter { it.family in cut && File(modelsDir, it.archive).isDirectory }
+        assumeTrue("none of them in $modelsDir", models.isNotEmpty())
+        for (model in models) withModel(model, "en") { transcriber ->
             val text = transcriber.transcribe(long, 16_000)
             val found = countryCount(text)
             println("${model.name}, ${long.size / 16_000} s: $found of ${2 * copies}: $text")
-            // Cut after 30 s it would be under half.
-            assertTrue("${model.name}: $found of ${2 * copies}", found >= 2 * copies - 2)
+            // Cut after 30 s it would be under half; more than all means repeated text.
+            assertTrue("${model.name}: $found of ${2 * copies}", found in 2 * copies - 2..2 * copies)
         }
     }
 
