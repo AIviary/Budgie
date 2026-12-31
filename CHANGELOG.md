@@ -10,6 +10,8 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 - **Your language** has every language a local model knows: 100 in place of 23, Cantonese included. The same languages can be picked for translation.
 - The setup assistant suggests a speech model, and a second one, for your language and your phone's memory. All other models are under **See all models**.
 
+- The app is in 100 languages, every one a speech model understands, plus Traditional Chinese. All but English are machine translations that still need a check by native speakers: see [CONTRIBUTING.md](CONTRIBUTING.md). On Android 13 and later you can pick the app's language in Android's app settings.
+
 ### Changed
 - Each model says how accurate it is, which languages it knows, and whether it runs well on your phone.
 - sherpa-onnx, the library that runs the local models, is now 2.0.4 (was 1.13.8).

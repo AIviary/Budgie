@@ -817,14 +817,14 @@ internal class PostProcessorTest {
         return results
     }
 
-    @Test fun `a target that isn't set up sends nothing and says what is missing`() {
-        assertEquals(listOf(PostProcessor.Result(null, "Set the cloud provider in Budgie")), processUnsent(CloudTarget(null, "", "")))
+    @Test fun `a target that isn't set up sends nothing`() {
+        assertShown(listOf(PostProcessor.Result(null, NOT_SET_UP)), processUnsent(CloudTarget(null, "", "")))
         assertEquals(
-            listOf(PostProcessor.Result(null, "Set the OpenAI API key in Budgie")),
+            listOf(PostProcessor.Result(null, NOT_SET_UP)),
             processUnsent(CloudTarget(CloudProvider.OPENAI, "", "gpt-4o-mini")),
         )
         assertEquals(
-            listOf(PostProcessor.Result(null, "Set the https address for the custom server in Budgie")),
+            listOf(PostProcessor.Result(null, NOT_SET_UP)),
             processUnsent(CloudTarget(CloudProvider.CUSTOM, "", "m", "http://example.com:8000/v1")),
         )
     }

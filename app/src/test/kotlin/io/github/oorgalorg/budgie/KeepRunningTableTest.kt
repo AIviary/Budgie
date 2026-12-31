@@ -14,12 +14,12 @@ class KeepRunningTableTest {
     private fun render(table: List<MakerEntry>): String = buildString {
         for (entry in table) {
             appendLine("maker ${entry.maker}")
-            appendLine("  label: ${entry.label}")
+            appendLine("  label: ${entry.label.shown}")
             appendLine("  names: ${entry.names.sorted().joinToString(", ").ifEmpty { "-" }}")
             appendLine("  recents: ${entry.recentsLock}")
             entry.steps.forEachIndexed { i, step ->
-                appendLine("  step ${i + 1}: ${step.title}")
-                appendLine("    how-to: ${step.howTo}")
+                appendLine("  step ${i + 1}: ${step.title.shown}")
+                appendLine("    how-to: ${step.howTo.shown}")
                 if (step.screens.isEmpty()) appendLine("    screens: -")
                 step.screens.forEach { appendLine("    screen: $it") }
                 val extras = step.extras.entries.joinToString(", ") { (key, value) -> "$key=$value" }

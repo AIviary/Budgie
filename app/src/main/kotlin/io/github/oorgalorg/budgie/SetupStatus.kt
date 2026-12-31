@@ -21,26 +21,24 @@ internal fun missingSetup(
     audioGranted: Boolean, accessibility: AccessibilityState, useLocal: Boolean, hasLocalModel: Boolean,
     transcription: CloudTarget, usePostProcessing: Boolean, postProcessing: CloudTarget,
     keyboardVoiceTypingOn: Boolean = false, paths: InputPaths = InputPaths.FLOATING,
-): List<String> = buildList {
-    if (!audioGranted) add("microphone permission")
+): List<UiText> = buildList {
+    if (!audioGranted) add(UiText(R.string.microphone_permission))
     // On but not running isn't missing: setupStatusLine gives it a sentence of its own.
-    if (paths.needsFloating && accessibility == AccessibilityState.OFF) add("accessibility service")
-    if (paths.needsKeyboard && !keyboardVoiceTypingOn) add("keyboard voice typing")
+    if (paths.needsFloating && accessibility == AccessibilityState.OFF) add(UiText(R.string.accessibility_service))
+    if (paths.needsKeyboard && !keyboardVoiceTypingOn) add(UiText(R.string.keyboard_voice_typing_in_list))
     if (useLocal) {
-        if (!hasLocalModel) add("a local model (download one under Speech to text)")
+        if (!hasLocalModel) add(UiText(R.string.a_local_model_download_one))
     } else {
         transcription.missingSetup?.let(::add)
     }
-    if (usePostProcessing) postProcessing.missingSetup?.let { add("$it for cleanup") }
+    if (usePostProcessing) postProcessing.missingSetup?.let { add(UiText(R.string.for_ai_cleanup, it)) }
 }
 
 /** The status line while setup is incomplete ([missing] is from [missingSetup]); null when Budgie is ready. */
-fun setupStatusLine(missing: List<String>, accessibility: AccessibilityState): String? {
-    val notRunning = "The accessibility service is on but not running"
-    return when {
-        accessibility != AccessibilityState.ENABLED_NOT_RUNNING ->
-            if (missing.isEmpty()) null else "Missing: ${missing.joinToString()}"
-        missing.isEmpty() -> notRunning
-        else -> "Missing: ${missing.joinToString()}. $notRunning."
+internal fun setupStatusLine(missing: List<UiText>, accessibility: AccessibilityState): UiText? {
+    val sentences = buildList {
+        if (missing.isNotEmpty()) add(UiText(R.string.missing_list, missing.joined(", ")))
+        if (accessibility == AccessibilityState.ENABLED_NOT_RUNNING) add(UiText(R.string.the_accessibility_service_is_on))
     }
+    return if (sentences.isEmpty()) null else sentences.joined(" ")
 }

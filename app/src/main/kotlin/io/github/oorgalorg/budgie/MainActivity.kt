@@ -110,9 +110,9 @@ class MainActivity : StatusScreen() {
         }
         fun fill() {
             val status = inputPathStatus(reading.shown != ServiceShown.OFF, reading.keyboardVoiceTypingOn)
-            floating.text = status.floatingButton
-            voice.text = status.keyboardVoiceTyping
-            area.contentDescription = "${status.floatingButton}. ${status.keyboardVoiceTyping}"
+            floating.text = getString(status.floatingButton)
+            voice.text = getString(status.keyboardVoiceTyping)
+            area.contentDescription = "${floating.text}. ${voice.text}"
         }
         fill()
         onRefresh { fill() }
@@ -123,49 +123,48 @@ class MainActivity : StatusScreen() {
 
     /** Every row shows what is in use, so most questions need no second screen. */
     private fun sections(page: LinearLayout) {
-        page.addView(sectionHeader("Your text"))
-        page.addHomeRow("Speech to text", SpeechSettingsActivity::class.java, R.drawable.ic_sym_mic) {
-            speechSummary(reading, prefs()[Prefs.MODEL_NAME])
+        page.addView(sectionHeader(getString(R.string.your_text)))
+        page.addHomeRow(getString(R.string.speech_to_text), SpeechSettingsActivity::class.java, R.drawable.ic_sym_mic) {
+            text(speechSummary(reading, prefs()[Prefs.MODEL_NAME]))
         }
-        page.addHomeRow("Cleanup", CleanupPromptsActivity::class.java, R.drawable.ic_sym_auto_awesome) {
-            cleanupSummary(reading.cleanupMode, CleanupPrompts.selectedStyleAndTone(prefs()))
+        page.addHomeRow(getString(R.string.cleanup), CleanupPromptsActivity::class.java, R.drawable.ic_sym_auto_awesome) {
+            text(cleanupSummary(reading.cleanupMode, CleanupPrompts.selectedStyleAndTone(prefs())))
         }
-        page.addHomeRow("Vocabulary", VocabularyActivity::class.java, R.drawable.ic_sym_spellcheck) {
+        page.addHomeRow(getString(R.string.vocabulary), VocabularyActivity::class.java, R.drawable.ic_sym_spellcheck) {
             when (val count = Vocabulary.parse(prefs()[Prefs.VOCABULARY]).entries.size) {
-                0 -> "Names and words to always spell your way"
-                1 -> "1 word"
-                else -> "$count words"
+                0 -> getString(R.string.names_and_words_to_always)
+                else -> resources.getQuantityString(R.plurals.words, count, count)
             }
         }
-        page.addHomeRow("Translation", TranslationSettingsActivity::class.java, R.drawable.ic_sym_translate) {
-            Translation.mainSubtitle(prefs().translationLanguages(), prefs()[Prefs.LANGUAGE], reading.cleanup.isConfigured)
+        page.addHomeRow(getString(R.string.translation), TranslationSettingsActivity::class.java, R.drawable.ic_sym_translate) {
+            text(Translation.mainSubtitle(prefs().translationLanguages(), prefs()[Prefs.LANGUAGE], reading.cleanup.isConfigured))
         }
 
-        page.addView(sectionHeader("Dictating"))
-        page.addHomeRow("Button and hot bar", ButtonSettingsActivity::class.java, R.drawable.ic_sym_touch_app) {
-            if (reading.shown != ServiceShown.ON) serviceRowSubtitle(reading.shown)
-            else if (prefs().overlayKeyboardOnly()) "On, only while typing in a text field" else "On, always visible"
+        page.addView(sectionHeader(getString(R.string.dictating)))
+        page.addHomeRow(getString(R.string.button_and_hot_bar), ButtonSettingsActivity::class.java, R.drawable.ic_sym_touch_app) {
+            if (reading.shown != ServiceShown.ON) text(serviceRowSubtitle(reading.shown))
+            else if (prefs().overlayKeyboardOnly()) getString(R.string.on_only_while_typing_in) else getString(R.string.on_always_visible)
         }
-        page.addHomeRow("Keyboard voice typing", KeyboardSettingsActivity::class.java, R.drawable.ic_sym_edit_note) {
-            if (reading.keyboardVoiceTypingOn) "On" else "Off"
+        page.addHomeRow(getString(R.string.keyboard_voice_typing), KeyboardSettingsActivity::class.java, R.drawable.ic_sym_edit_note) {
+            if (reading.keyboardVoiceTypingOn) getString(R.string.on) else getString(R.string.off)
         }
-        page.addHomeRow("Recording", RecordingSettingsActivity::class.java, R.drawable.ic_sym_timer) {
-            recordingSummary(reading.micGranted, prefs()[Prefs.MAX_RECORDING_MINUTES])
+        page.addHomeRow(getString(R.string.recording), RecordingSettingsActivity::class.java, R.drawable.ic_sym_timer) {
+            text(recordingSummary(reading.micGranted, prefs()[Prefs.MAX_RECORDING_MINUTES]))
         }
-        page.addHomeRow("App by app", AppsActivity::class.java, R.drawable.ic_sym_tune) {
-            appsSummary(AppFilter.from(prefs()).apps + HotBar.apps(prefs()).keys)
+        page.addHomeRow(getString(R.string.app_by_app), AppsActivity::class.java, R.drawable.ic_sym_tune) {
+            text(appsSummary(AppFilter.from(prefs()).apps + HotBar.apps(prefs()).keys))
         }
 
         page.addView(sectionHeader("Budgie"))
-        page.addHomeRow("AI services", ApiKeysActivity::class.java, R.drawable.ic_sym_key) { servicesSummary(prefs()) }
-        page.addHomeRow("Battery and speed", BatterySettingsActivity::class.java, R.drawable.ic_sym_battery_full) {
-            SpeedPreset.of(prefs(), Runtime.getRuntime().availableProcessors(), CpuLayout.clusters())?.title ?: SpeedPreset.OWN_MIX
+        page.addHomeRow(getString(R.string.ai_services), ApiKeysActivity::class.java, R.drawable.ic_sym_key) { text(servicesSummary(prefs())) }
+        page.addHomeRow(getString(R.string.battery_and_speed), BatterySettingsActivity::class.java, R.drawable.ic_sym_battery_full) {
+            getString(SpeedPreset.of(prefs(), Runtime.getRuntime().availableProcessors(), CpuLayout.clusters())?.title ?: SpeedPreset.OWN_MIX)
         }
-        page.addHomeRow("Backup and sync", PromptVocabularyActivity::class.java, R.drawable.ic_sym_link) {
-            if (prefs()[Prefs.PROMPT_FILE_SYNC]) "Syncing with a folder" else "Your words, styles and prompts"
+        page.addHomeRow(getString(R.string.backup_and_sync), PromptVocabularyActivity::class.java, R.drawable.ic_sym_link) {
+            if (prefs()[Prefs.PROMPT_FILE_SYNC]) getString(R.string.syncing_with_a_folder) else getString(R.string.your_words_styles_and_prompts)
         }
-        page.addHomeRow("Help and about", HelpActivity::class.java, R.drawable.ic_sym_info) {
-            UpdateCheck.currentOffer(prefs(), installed)?.let { UpdateCheck.rowSubtitle(it) } ?: "Setup, updates, version ${installed.versionName}"
+        page.addHomeRow(getString(R.string.help_and_about), HelpActivity::class.java, R.drawable.ic_sym_info) {
+            UpdateCheck.currentOffer(prefs(), installed)?.let { text(UpdateCheck.rowSubtitle(it)) } ?: getString(R.string.setup_updates_version, installed.versionName)
         }
     }
 

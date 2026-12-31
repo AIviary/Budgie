@@ -17,23 +17,23 @@ internal class SpeechSettingsActivity : StatusScreen() {
     )
 
     override fun buildScreen(savedInstanceState: Bundle?) {
-        setScreen("Speech to text") {
+        setScreen(getString(R.string.speech_to_text)) {
             addView(toggleRow(
-                "Use cloud transcription", "Off: your speech stays on this phone. On: your recording goes to the service you pick.",
+                getString(R.string.use_cloud_transcription), getString(R.string.off_your_speech_stays_on),
                 R.drawable.ic_sym_cloud, get = { !prefs()[Prefs.USE_LOCAL] },
             ) { cloud -> prefs().edit { put(Prefs.USE_LOCAL, !cloud) } })
-            addView(choiceRow(getString(R.string.your_language), Prefs.LANGUAGES, R.drawable.ic_sym_language, Prefs.LANGUAGE))
+            addView(choiceRow(getString(R.string.your_language), spokenLanguages(), R.drawable.ic_sym_language, Prefs.LANGUAGE))
             addView(note(getString(R.string.your_language_note)))
 
             val cloudOnly = vertical(0)
-            cloudOnly.addView(sectionHeader("In the cloud"))
-            cloudOnly.addView(providerRow(CloudTask.TRANSCRIPTION, "Service"))
-            cloudOnly.addView(modelRow(CloudTask.TRANSCRIPTION, "Transcription model"))
-            cloudOnly.addView(reportAsButton(navRow("AI services", ApiKeysActivity::class.java, R.drawable.ic_sym_key) { servicesSummary(prefs()) }))
+            cloudOnly.addView(sectionHeader(getString(R.string.setup_mode_cloud)))
+            cloudOnly.addView(providerRow(CloudTask.TRANSCRIPTION, getString(R.string.service)))
+            cloudOnly.addView(modelRow(CloudTask.TRANSCRIPTION, getString(R.string.transcription_model)))
+            cloudOnly.addView(reportAsButton(navRow(getString(R.string.ai_services), ApiKeysActivity::class.java, R.drawable.ic_sym_key) { text(servicesSummary(prefs())) }))
             addView(cloudOnly)
 
             val localOnly = vertical(0)
-            localOnly.addView(sectionHeader("Models on this phone"))
+            localOnly.addView(sectionHeader(getString(R.string.models_on_this_phone)))
             for (model in MODEL_CATALOG) localOnly.addView(modelRowView(modelRows, model))
             addView(localOnly)
             onRefresh {
@@ -59,10 +59,10 @@ internal class SpeechSettingsActivity : StatusScreen() {
 
     private fun confirmDelete(model: Model) {
         val question = MaterialAlertDialogBuilder(this).apply {
-            setTitle("Delete ${model.name}?")
-            setMessage("Frees about ${model.sizeMb} MB. You can download it again later.")
-            setPositiveButton("Delete") { _, _ -> deleteModel(model) }
-            setNegativeButton("Cancel") { _, _ -> }
+            setTitle(getString(R.string.delete_question, model.name))
+            setMessage(getString(R.string.frees_about_mb_you_can, model.sizeMb))
+            setPositiveButton(getString(R.string.delete)) { _, _ -> deleteModel(model) }
+            setNegativeButton(getString(R.string.cancel)) { _, _ -> }
         }
         showDialog(question.create())
     }
@@ -91,7 +91,7 @@ internal class SpeechSettingsActivity : StatusScreen() {
 
     /** The resumed screen's hand-off for [Deletes.ended]. */
     private val deleteEnded: (Model, Boolean) -> Unit = { model, removed ->
-        if (!removed) toast("Couldn't delete ${model.name}")
+        if (!removed) toast(getString(R.string.couldnt_delete, model.name))
         refresh()
     }
 

@@ -26,7 +26,7 @@ data class ModelRowInput(
     val model: Model,
     val installed: Boolean,
     val download: DownloadState?,
-    val lastError: String?,
+    val lastError: UiText?,
     val paused: Float?,
     val selected: String?,
     val pending: String?,
@@ -48,7 +48,7 @@ sealed interface RowSubtitle {
     data object Installing : RowSubtitle
 
     /** The last error, in the theme's error color. */
-    data class Failed(val message: String) : RowSubtitle
+    data class Failed(val message: UiText) : RowSubtitle
 
     /** "Paused at N%. Tap to continue." */
     data class Paused(val percent: Int) : RowSubtitle
@@ -76,9 +76,9 @@ data class ModelRowState(
     val progress: RowProgress,
     val subtitle: RowSubtitle,
     val button: RowButton,
-    val buttonDescription: String?,
+    val buttonDescription: UiText?,
     val delete: RowDelete,
-    val deleteDescription: String?,
+    val deleteDescription: UiText?,
     val tap: RowTap,
 )
 
@@ -126,14 +126,14 @@ fun modelRowState(input: ModelRowInput): ModelRowState {
         subtitle = subtitle,
         button = button,
         buttonDescription = when (button) {
-            RowButton.DOWNLOAD -> "Download ${model.name}"
-            RowButton.CANCEL -> "Cancel download of ${model.name}"
+            RowButton.DOWNLOAD -> UiText(R.string.download_named, model.name)
+            RowButton.CANCEL -> UiText(R.string.cancel_download_of, model.name)
             RowButton.NONE -> null
         },
         delete = delete,
         deleteDescription = when (delete) {
-            RowDelete.INSTALLED -> "Delete ${model.name}"
-            RowDelete.PARTIAL -> "Delete the paused download of ${model.name}"
+            RowDelete.INSTALLED -> UiText(R.string.delete_named, model.name)
+            RowDelete.PARTIAL -> UiText(R.string.delete_the_paused_download_of, model.name)
             RowDelete.NONE -> null
         },
         tap = when {
@@ -351,11 +351,11 @@ internal class ModelRowBinder(
                 RowButton.CANCEL -> button.setIconResource(R.drawable.ic_sym_close)
                 RowButton.NONE -> Unit
             }
-            button.contentDescription = state.buttonDescription
+            button.contentDescription = state.buttonDescription?.let(screen::text)
         }
         views.delete?.let {
             it.visibility = if (state.delete == RowDelete.NONE) View.GONE else View.VISIBLE
-            it.contentDescription = state.deleteDescription
+            it.contentDescription = state.deleteDescription?.let(screen::text)
         }
         bound.shown = state
     }
@@ -365,8 +365,8 @@ internal class ModelRowBinder(
         view.text = when (subtitle) {
             is RowSubtitle.Progress -> screen.getString(R.string.download_progress, subtitle.percent)
             RowSubtitle.Installing -> screen.getString(R.string.installing)
-            is RowSubtitle.Failed -> subtitle.message
-            is RowSubtitle.Paused -> "Paused at ${subtitle.percent}%. Tap to continue."
+            is RowSubtitle.Failed -> screen.text(subtitle.message)
+            is RowSubtitle.Paused -> screen.getString(R.string.paused_at_tap_to_continue, subtitle.percent)
             is RowSubtitle.Info -> subtitle.lines.joinToString("\n") { screen.text(it) }
         }
         val color = if (subtitle is RowSubtitle.Failed) androidx.appcompat.R.attr.colorError else MR.attr.colorOnSurfaceVariant

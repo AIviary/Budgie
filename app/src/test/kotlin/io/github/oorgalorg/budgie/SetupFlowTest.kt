@@ -45,7 +45,7 @@ class SetupFlowTest {
         micGranted = mic, micBlocked = false, shown = shown, useLocal = local, hasLocalModel = model,
         modelDownloading = downloading,
         transcription = CloudTarget(CloudProvider.OPENAI, if (cloudReady) "sk-test" else "", "gpt-4o-mini-transcribe"),
-        cleanupMode = Prefs.CLEANUP_HOLD, cleanup = CloudTarget(null, "", ""), vendorLabel = "",
+        cleanupMode = Prefs.CLEANUP_HOLD, cleanup = CloudTarget(null, "", ""), vendorLabel = ui(""),
         keyboardVoiceTypingOn = keyboard, paths = paths, pathsPicked = pathsPicked,
         cleanupAnswered = cleanupAnswered, languageAnswered = languageAnswered,
     )
@@ -513,9 +513,9 @@ class SetupFlowTest {
 
     @Test
     fun `a saved key is said before anything else about a provider`() {
-        for (provider in CloudProvider.entries) assertEquals("Key already added", providerHint(provider, keySaved = true))
-        assertEquals("", providerHint(CloudProvider.OPENAI, keySaved = false))
-        assertTrue(providerHint(CloudProvider.CUSTOM, keySaved = false).startsWith("For experts"))
+        for (provider in CloudProvider.entries) assertShown("Key already added", providerHint(provider, keySaved = true))
+        assertEquals(null, providerHint(CloudProvider.OPENAI, keySaved = false))
+        assertTrue(providerHint(CloudProvider.CUSTOM, keySaved = false)!!.shown.startsWith("For experts"))
     }
 
     // --- The last page ---
@@ -525,27 +525,27 @@ class SetupFlowTest {
 
     @Test
     fun `the last page's title says whether anything is left`() {
-        assertEquals("All set", doneTitle(emptyList()))
-        assertEquals("Almost done", doneTitle(listOf("Turn on the floating button")))
-        assertEquals("Almost done", doneTitle(listOf("Allow the microphone", "Turn on the floating button")))
+        assertShown("All set", doneTitle(emptyList()))
+        assertShown("Almost done", doneTitle(listOf(ui("Turn on the floating button"))))
+        assertShown("Almost done", doneTitle(listOf(ui("Allow the microphone"), ui("Turn on the floating button"))))
     }
 
     @Test
     fun `the last page follows the cleanup mode`() {
         for (mode in listOf(Prefs.CLEANUP_HOLD, Prefs.CLEANUP_ALWAYS)) {
-            assertEquals(mode, listOf(howTo, Prefs.cleanupHint(mode), orange).joinToString("\n\n"), donePageText(mode, cleanupReady = true))
+            assertShown(mode, listOf(howTo, Prefs.cleanupHint(mode).shown, orange).joinToString("\n\n"), donePageText(mode, cleanupReady = true))
             val notSetUp = "AI cleanup isn't set up yet, so dictations are inserted as recognized."
-            assertEquals(mode, listOf(howTo, notSetUp, orange).joinToString("\n\n"), donePageText(mode, cleanupReady = false))
+            assertShown(mode, listOf(howTo, notSetUp, orange).joinToString("\n\n"), donePageText(mode, cleanupReady = false))
         }
         for (ready in listOf(true, false)) {
-            assertEquals(listOf(howTo, orange).joinToString("\n\n"), donePageText(Prefs.CLEANUP_NEVER, ready))
+            assertShown(listOf(howTo, orange).joinToString("\n\n"), donePageText(Prefs.CLEANUP_NEVER, ready))
         }
     }
 
     @Test
     fun `with keyboard voice typing only, the last page doesn't speak of the button`() {
         for (mode in listOf(Prefs.CLEANUP_HOLD, Prefs.CLEANUP_ALWAYS)) {
-            val text = donePageText(mode, cleanupReady = true, paths = InputPaths.KEYBOARD)
+            val text = donePageText(mode, cleanupReady = true, paths = InputPaths.KEYBOARD).shown
             assertFalse(text, text.contains("button", ignoreCase = true))
             assertTrue(text, text.contains("Every dictation is cleaned up"))
         }
@@ -553,8 +553,8 @@ class SetupFlowTest {
 
     @Test
     fun `the keep running row's summary`() {
-        assertEquals("Recommended for Samsung (One UI)", keepRunningSummary("Samsung (One UI)", makerHasOwnSettings = true))
-        assertEquals("Battery settings for this phone", keepRunningSummary("this phone", makerHasOwnSettings = false))
+        assertShown("Recommended for Samsung (One UI)", keepRunningSummary(ui("Samsung (One UI)"), makerHasOwnSettings = true))
+        assertShown("Battery settings for this phone", keepRunningSummary(ui("this phone"), makerHasOwnSettings = false))
     }
 
     // --- The accessibility step ---
@@ -581,19 +581,19 @@ class SetupFlowTest {
 
     @Test
     fun `the turn-on row is numbered only after the restricted-settings row`() {
-        assertEquals("2. Turn on Budgie", turnOnTitle(restrictedShown = true))
-        assertEquals("Turn on Budgie", turnOnTitle(restrictedShown = false))
+        assertShown("2. Turn on Budgie", turnOnTitle(restrictedShown = true))
+        assertShown("Turn on Budgie", turnOnTitle(restrictedShown = false))
     }
 
     @Test
     fun `the assistant's service subtitle follows the service`() {
-        assertEquals("On", assistantServiceSubtitle(ServiceShown.ON))
-        assertEquals("Starting…", assistantServiceSubtitle(ServiceShown.STARTING))
-        assertEquals(
+        assertShown("On", assistantServiceSubtitle(ServiceShown.ON))
+        assertShown("Starting…", assistantServiceSubtitle(ServiceShown.STARTING))
+        assertShown(
             "On, but not running. Turn it off and on again in the accessibility settings.",
             assistantServiceSubtitle(ServiceShown.NOT_RUNNING),
         )
-        assertEquals(
+        assertShown(
             "Opens the accessibility settings: find \"Budgie\" under installed apps and turn it on",
             assistantServiceSubtitle(ServiceShown.OFF),
         )

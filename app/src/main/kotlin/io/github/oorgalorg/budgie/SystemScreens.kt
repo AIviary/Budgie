@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.util.Log
 import android.widget.Toast
+import androidx.annotation.StringRes
 
 private const val SCREENS_TAG = "Budgie"
 
@@ -24,7 +25,7 @@ fun Activity.openKeyboardVoiceTypingSettings() {
  * any other `RuntimeException` move on to the next. If none opens, shows [failure] as a long toast
  * and returns false. Adds no flags (docs/specs/08-phone-makers.md, "startFirst").
  */
-fun Activity.startFirst(intents: List<Intent>, failure: String): Boolean {
+fun Activity.startFirst(intents: List<Intent>, @StringRes failure: Int): Boolean {
     for (intent in intents) {
         val target = describeTarget(intent)
         val refusal: Exception = try {

@@ -1,5 +1,7 @@
 package io.github.oorgalorg.budgie
 
+import androidx.annotation.StringRes
+
 /**
  * "Keep running": the system settings each phone maker needs so the accessibility service survives
  * "clear all" and the maker's battery saving (docs/specs/08-phone-makers.md). Pure Kotlin, no
@@ -26,8 +28,8 @@ enum class ExtraValue { PACKAGE_NAME, APP_LABEL }
 
 /** The table leaves out an argument that equals its default. */
 data class KeepRunningStep(
-    val title: String,
-    val howTo: String,
+    @StringRes val title: Int,
+    @StringRes val howTo: Int,
     val status: StatusSource,
     /** `package/class`, the class written in full, the newest system version first. */
     val screens: List<String> = emptyList(),
@@ -38,7 +40,7 @@ data class KeepRunningStep(
 
 data class MakerEntry(
     val maker: Maker,
-    val label: String,
+    @StringRes val label: Int,
     /** Whole-word tokens of `Build.MANUFACTURER` or `Build.BRAND` that select this entry. */
     val names: Set<String>,
     val recentsLock: RecentsLock,
@@ -57,29 +59,29 @@ sealed interface OpenTarget {
 
 object KeepRunning {
 
-    const val INTRO = "Many phones stop apps in the background to save battery, or when you clear the recent apps. Android then often doesn't restart Budgie: the accessibility settings show it as not working until you turn it off and on again. These settings prevent that."
+    val INTRO: Int = R.string.many_phones_stop_apps_in
 
-    const val OPEN_FAILED = "Can't open this setting on this phone"
+    val OPEN_FAILED: Int = R.string.cant_open_this_setting_on
 
     /** Matching order: the first entry whose name matches wins. [Maker.OTHER] is last. */
     val TABLE: List<MakerEntry> = listOf(
         MakerEntry(
             maker = Maker.XIAOMI,
-            label = "Xiaomi, Redmi and POCO (HyperOS, MIUI)",
+            label = R.string.xiaomi_redmi_and_poco_hyperos,
             names = setOf("xiaomi", "redmi", "poco"),
             recentsLock = RecentsLock.LOCK,
             steps = listOf(
                 KeepRunningStep(
-                    title = "Allow Autostart",
-                    howTo = "Turn on Autostart for Budgie. Without it the system won't restart the service after clearing recent apps.",
+                    title = R.string.allow_autostart,
+                    howTo = R.string.turn_on_autostart_for_budgie,
                     screens = listOf(
                         "com.miui.securitycenter/com.miui.permcenter.autostart.AutoStartManagementActivity",
                     ),
                     status = StatusSource.XIAOMI_AUTOSTART,
                 ),
                 KeepRunningStep(
-                    title = "Battery saver: No restrictions",
-                    howTo = "Tap Battery saver and choose \"No restrictions\"",
+                    title = R.string.battery_saver_no_restrictions,
+                    howTo = R.string.tap_battery_saver_and_choose,
                     screens = listOf(
                         "com.miui.securitycenter/com.miui.appmanager.ApplicationsDetailsActivity",
                         "com.miui.powerkeeper/com.miui.powerkeeper.ui.HiddenAppsConfigActivity",
@@ -91,18 +93,18 @@ object KeepRunning {
         ),
         MakerEntry(
             maker = Maker.SAMSUNG,
-            label = "Samsung (One UI)",
+            label = R.string.samsung_one_ui,
             names = setOf("samsung"),
             recentsLock = RecentsLock.KEEP_OPEN,
             steps = listOf(
                 KeepRunningStep(
-                    title = "Battery: Unrestricted",
-                    howTo = "Tap Battery and choose \"Unrestricted\"",
+                    title = R.string.battery_unrestricted,
+                    howTo = R.string.tap_battery_and_choose_unrestricted,
                     status = StatusSource.BATTERY_ALLOWLIST,
                 ),
                 KeepRunningStep(
-                    title = "Never auto sleeping apps",
-                    howTo = "Background usage limits → Never auto sleeping apps (Never sleeping apps on older versions) → + → Budgie. Also make sure it isn't under Sleeping or Deep sleeping apps.",
+                    title = R.string.never_auto_sleeping_apps,
+                    howTo = R.string.background_usage_limits_never_auto,
                     screens = listOf(
                         "com.samsung.android.lool/com.samsung.android.sm.battery.ui.BatteryActivity",
                         "com.samsung.android.sm/com.samsung.android.sm.battery.ui.BatteryActivity",
@@ -114,13 +116,13 @@ object KeepRunning {
         ),
         MakerEntry(
             maker = Maker.HONOR,
-            label = "Honor (MagicOS)",
+            label = R.string.honor_magicos,
             names = setOf("honor"),
             recentsLock = RecentsLock.LOCK,
             steps = listOf(
                 KeepRunningStep(
-                    title = "App launch: manage manually",
-                    howTo = "Turn off \"Manage automatically\" for Budgie, then keep Auto-launch, Secondary launch and Run in background on",
+                    title = R.string.app_launch_manage_manually,
+                    howTo = R.string.turn_off_manage_automatically_for,
                     screens = listOf(
                         "com.hihonor.systemmanager/com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
                         "com.hihonor.systemmanager/com.hihonor.systemmanager.appcontrol.activity.StartupAppControlActivity",
@@ -128,8 +130,8 @@ object KeepRunning {
                     status = StatusSource.NONE,
                 ),
                 KeepRunningStep(
-                    title = "Battery optimization: Don't allow",
-                    howTo = "Choose \"All apps\", find Budgie and choose \"Don't allow\"",
+                    title = R.string.battery_optimization_dont_allow,
+                    howTo = R.string.choose_all_apps_find_budgie,
                     fallbacks = listOf(Fallback.BATTERY_LIST, Fallback.APP_INFO),
                     status = StatusSource.BATTERY_ALLOWLIST,
                 ),
@@ -137,13 +139,13 @@ object KeepRunning {
         ),
         MakerEntry(
             maker = Maker.HUAWEI,
-            label = "Huawei and older Honor (EMUI)",
+            label = R.string.huawei_and_older_honor_emui,
             names = setOf("huawei"),
             recentsLock = RecentsLock.LOCK,
             steps = listOf(
                 KeepRunningStep(
-                    title = "App launch: manage manually",
-                    howTo = "Turn off \"Manage automatically\" for Budgie, then keep Auto-launch, Secondary launch and Run in background on",
+                    title = R.string.app_launch_manage_manually,
+                    howTo = R.string.turn_off_manage_automatically_for,
                     screens = listOf(
                         "com.huawei.systemmanager/com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
                         "com.huawei.systemmanager/com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity",
@@ -151,8 +153,8 @@ object KeepRunning {
                     status = StatusSource.NONE,
                 ),
                 KeepRunningStep(
-                    title = "Battery optimization: Don't allow",
-                    howTo = "Choose \"All apps\", find Budgie and choose \"Don't allow\"",
+                    title = R.string.battery_optimization_dont_allow,
+                    howTo = R.string.choose_all_apps_find_budgie,
                     fallbacks = listOf(Fallback.BATTERY_LIST, Fallback.APP_INFO),
                     status = StatusSource.BATTERY_ALLOWLIST,
                 ),
@@ -160,13 +162,13 @@ object KeepRunning {
         ),
         MakerEntry(
             maker = Maker.OPPO,
-            label = "OPPO, OnePlus and realme (ColorOS, OxygenOS, realme UI)",
+            label = R.string.oppo_oneplus_and_realme_coloros,
             names = setOf("oppo", "realme", "oneplus"),
             recentsLock = RecentsLock.LOCK,
             steps = listOf(
                 KeepRunningStep(
-                    title = "Allow auto launch",
-                    howTo = "Turn on auto launch (Auto startup) for Budgie. Where Budgie's app info opens instead, it's under Battery usage.",
+                    title = R.string.allow_auto_launch,
+                    howTo = R.string.turn_on_auto_launch_auto,
                     screens = listOf(
                         "com.coloros.safecenter/com.coloros.safecenter.startupapp.StartupAppListActivity",
                         "com.coloros.safecenter/com.coloros.safecenter.permission.startup.StartupAppListActivity",
@@ -175,21 +177,21 @@ object KeepRunning {
                     status = StatusSource.NONE,
                 ),
                 KeepRunningStep(
-                    title = "Battery: allow background activity",
-                    howTo = "Tap Battery usage and turn on \"Allow background activity\"",
+                    title = R.string.battery_allow_background_activity,
+                    howTo = R.string.tap_battery_usage_and_turn,
                     status = StatusSource.NONE,
                 ),
             ),
         ),
         MakerEntry(
             maker = Maker.VIVO,
-            label = "vivo and iQOO (OriginOS, Funtouch OS)",
+            label = R.string.vivo_and_iqoo_originos_funtouch,
             names = setOf("vivo", "iqoo"),
             recentsLock = RecentsLock.LOCK,
             steps = listOf(
                 KeepRunningStep(
-                    title = "Allow background and auto start",
-                    howTo = "Allow auto start and high background power consumption for Budgie",
+                    title = R.string.allow_background_and_auto_start,
+                    howTo = R.string.allow_auto_start_and_high,
                     screens = listOf(
                         "com.vivo.permissionmanager/com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
                         "com.iqoo.secure/com.iqoo.secure.ui.phoneoptimize.BgStartUpManager",
@@ -199,21 +201,21 @@ object KeepRunning {
                     status = StatusSource.NONE,
                 ),
                 KeepRunningStep(
-                    title = "Battery: Unrestricted",
-                    howTo = "Tap Battery and choose \"Unrestricted\" or allow high background usage",
+                    title = R.string.battery_unrestricted,
+                    howTo = R.string.tap_battery_and_choose_unrestricted_or,
                     status = StatusSource.NONE,
                 ),
             ),
         ),
         MakerEntry(
             maker = Maker.ASUS,
-            label = "ASUS",
+            label = R.string.asus,
             names = setOf("asus", "asustek"),
             recentsLock = RecentsLock.NONE,
             steps = listOf(
                 KeepRunningStep(
-                    title = "Allow auto-start",
-                    howTo = "Allow auto-start for Budgie",
+                    title = R.string.allow_auto_start,
+                    howTo = R.string.allow_auto_start_for_budgie,
                     screens = listOf(
                         "com.asus.mobilemanager/com.asus.mobilemanager.autostart.AutoStartActivity",
                         "com.asus.mobilemanager/com.asus.mobilemanager.entry.FunctionActivity",
@@ -221,63 +223,63 @@ object KeepRunning {
                     status = StatusSource.NONE,
                 ),
                 KeepRunningStep(
-                    title = "Battery: Unrestricted",
-                    howTo = "Tap Battery and choose \"Unrestricted\"",
+                    title = R.string.battery_unrestricted,
+                    howTo = R.string.tap_battery_and_choose_unrestricted,
                     status = StatusSource.BATTERY_ALLOWLIST,
                 ),
             ),
         ),
         MakerEntry(
             maker = Maker.MEIZU,
-            label = "Meizu (Flyme)",
+            label = R.string.meizu_flyme,
             names = setOf("meizu"),
             recentsLock = RecentsLock.LOCK,
             steps = listOf(
                 KeepRunningStep(
-                    title = "Allow running in the background",
-                    howTo = "Allow Budgie to run in the background",
+                    title = R.string.allow_running_in_the_background,
+                    howTo = R.string.allow_budgie_to_run_in,
                     screens = listOf(
                         "com.meizu.safe/com.meizu.safe.permission.SmartBGActivity",
                     ),
                     status = StatusSource.NONE,
                 ),
                 KeepRunningStep(
-                    title = "Battery: Unrestricted",
-                    howTo = "Tap Battery and choose \"Unrestricted\"",
+                    title = R.string.battery_unrestricted,
+                    howTo = R.string.tap_battery_and_choose_unrestricted,
                     status = StatusSource.BATTERY_ALLOWLIST,
                 ),
             ),
         ),
         MakerEntry(
             maker = Maker.TRANSSION,
-            label = "Tecno, Infinix and itel",
+            label = R.string.tecno_infinix_and_itel,
             names = setOf("tecno", "infinix", "itel"),
             recentsLock = RecentsLock.LOCK,
             steps = listOf(
                 KeepRunningStep(
-                    title = "Allow auto start",
-                    howTo = "Turn on auto start for Budgie",
+                    title = R.string.allow_auto_start_spaced,
+                    howTo = R.string.turn_on_auto_start_for,
                     screens = listOf(
                         "com.transsion.phonemaster/com.cyin.himgr.autostart.AutoStartActivity",
                     ),
                     status = StatusSource.NONE,
                 ),
                 KeepRunningStep(
-                    title = "Battery: Unrestricted",
-                    howTo = "Tap Battery and choose \"Unrestricted\"",
+                    title = R.string.battery_unrestricted,
+                    howTo = R.string.tap_battery_and_choose_unrestricted,
                     status = StatusSource.BATTERY_ALLOWLIST,
                 ),
             ),
         ),
         MakerEntry(
             maker = Maker.OTHER,
-            label = "this phone",
+            label = R.string.this_phone,
             names = emptySet(),
             recentsLock = RecentsLock.NONE,
             steps = listOf(
                 KeepRunningStep(
-                    title = "Battery: Unrestricted",
-                    howTo = "Tap App battery usage (Battery on older versions), turn on \"Allow background usage\" if it's there, and choose \"Unrestricted\"",
+                    title = R.string.battery_unrestricted,
+                    howTo = R.string.tap_app_battery_usage_battery,
                     status = StatusSource.BATTERY_ALLOWLIST,
                 ),
             ),
@@ -342,22 +344,22 @@ object KeepRunning {
         }
 
     /** D1 (a): "Done · <how-to>" once done, else the how-to alone. */
-    fun subtitle(status: StepStatus, howTo: String): String =
-        if (status == StepStatus.DONE) "Done \u00B7 $howTo" else howTo
+    fun subtitle(status: StepStatus, @StringRes howTo: Int): UiText =
+        if (status == StepStatus.DONE) UiText(R.string.done_with, UiText(howTo)) else UiText(howTo)
 
     /** Null for [RecentsLock.NONE]. */
-    fun recentsNote(lock: RecentsLock): String? = when (lock) {
+    fun recentsNote(lock: RecentsLock): Int? = when (lock) {
         RecentsLock.NONE -> null
         RecentsLock.LOCK -> LOCK_NOTE
         RecentsLock.KEEP_OPEN -> KEEP_OPEN_NOTE
     }
 
-    fun closingNote(label: String): String =
-        "Settings for $label. If a step's screen doesn't exist on this phone, the next screen Budgie knows opens instead, ending at Budgie's app info. Makers move these settings between versions: if the screen that opens doesn't have it, search the phone's settings for its name."
+    fun closingNote(@StringRes label: Int): UiText =
+        UiText(R.string.settings_for_if_a_steps, UiText(label))
 
-    private const val LOCK_NOTE = "Also lock Budgie in the recent apps: open this screen, open the recent apps, then long-press (or swipe down on) Budgie and tap the lock. \"Clear all\" then leaves it running."
+    private val LOCK_NOTE: Int = R.string.also_lock_budgie_in_the
 
-    private const val KEEP_OPEN_NOTE = "Also keep Budgie open in the recent apps: open this screen, open the recent apps, tap Budgie's icon above its preview and choose \"Keep open\". \"Close all\" then leaves it running."
+    private val KEEP_OPEN_NOTE: Int = R.string.also_keep_budgie_open_in
 
     private const val APP_LABEL = "Budgie"
 

@@ -127,15 +127,15 @@ internal class SharedFolder(context: Context, val tree: Uri) {
         }
 
         /** The folder's name out of its document id, such as `primary:Documents/Budgie`. */
-        fun nameOf(documentId: String): String =
-            documentId.trimEnd('/').substringAfterLast('/').substringAfterLast(':').ifBlank { "The picked folder" }
+        fun nameOf(documentId: String): String? =
+            documentId.trimEnd('/').substringAfterLast('/').substringAfterLast(':').ifBlank { null }
 
         @WorkerThread
         fun read(resolver: ContentResolver, file: Uri): PromptVocabularyContent = io {
             val stream = resolver.openInputStream(file) ?: throw IOException("The file has no content")
             // One byte more than allowed is enough to tell.
             val bytes = stream.use { it.readNBytesCompat(PromptVocabularyFile.MAX_BYTES + 1) }
-            if (bytes.size > PromptVocabularyFile.MAX_BYTES) PromptVocabularyContent.Unreadable("This file is too large")
+            if (bytes.size > PromptVocabularyFile.MAX_BYTES) PromptVocabularyContent.Unreadable(UiText(R.string.this_file_is_too_large))
             else PromptVocabularyFile.parse(bytes)
         }
 

@@ -61,7 +61,7 @@ class CleanupStyleTest {
     @Test fun `every style but Quick fix has four tones`() {
         for (style in CleanupStyle.entries) {
             val prompts = Tone.entries.map { compose(style.settings.copy(tone = it)) }.toSet()
-            assertEquals(style.title, if (style == CleanupStyle.QUICK_FIX) 1 else 4, prompts.size)
+            assertEquals(style.name, if (style == CleanupStyle.QUICK_FIX) 1 else 4, prompts.size)
             assertEquals(style != CleanupStyle.QUICK_FIX, style.settings.takesTone)
         }
     }
@@ -113,7 +113,7 @@ class CleanupStyleTest {
 
     @Test fun `Rewrite picked in Advanced before there was a style for it is now Reworked`() {
         val prefs = FakePrefs("selected_cleanup_prompt" to "simple", "simple_rewrite_level" to "rewrite", "cleanup_tone" to "professional")
-        assertEquals("Reworked · Professional", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertShown("Reworked · Professional", CleanupPrompts.selectedStyleAndTone(prefs))
         CleanupPrompts.migratePrefs(prefs)
         assertTrue(CleanupPrompts.load(prefs).custom.isEmpty())
     }
@@ -135,12 +135,12 @@ class CleanupStyleTest {
         val prefs = FakePrefs()
         CleanupPrompts.migratePrefs(prefs)
         CleanupPrompts.setCompactLength(prefs, Wording.MINIMAL)
-        assertEquals("only Compact changes", "Everyday", CleanupPrompts.selectedName(prefs))
+        assertShown("only Compact changes", "Everyday", CleanupPrompts.selectedName(prefs))
         assertEquals(Wording.KEEP, CleanupPrompts.settings(prefs).wording)
         CleanupPrompts.selectTone(prefs, Tone.FORMAL)
         CleanupPrompts.selectStyle(prefs, CleanupStyle.COMPACT)
         val minimal = CleanupStyle.COMPACT.settings.copy(wording = Wording.MINIMAL, tone = Tone.FORMAL)
-        assertEquals("Compact · Formal", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertShown("Compact · Formal", CleanupPrompts.selectedStyleAndTone(prefs))
         assertEquals(compose(minimal), CleanupPrompts.selectedText(prefs))
         assertEquals(compose(minimal), CleanupPrompts.options(prefs).single { it.selected }.text)
 
@@ -159,7 +159,7 @@ class CleanupStyleTest {
         CleanupPrompts.selectStyle(prefs, CleanupStyle.COMPACT)
         CleanupPrompts.upsert(prefs, SavedCleanupPrompt("p1", "Mine", "Write as notes."))
         CleanupPrompts.setCompactLength(prefs, Wording.MINIMAL)
-        assertEquals("Mine", CleanupPrompts.selectedName(prefs))
+        assertShown("Mine", CleanupPrompts.selectedName(prefs))
     }
 
     @Test fun `settings round-trip through their pref, and anything else is no settings`() {
@@ -174,12 +174,12 @@ class CleanupStyleTest {
         CleanupPrompts.migratePrefs(prefs)
         val settings = CleanupStyle.POLISHED.settings.copy(formatLists = false)
         CleanupPrompts.upsert(prefs, CleanupPrompts.ownStyle("Letters", settings.copy(tone = Tone.FORMAL), "own"))
-        assertEquals("Letters · My tone", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertShown("Letters · My tone", CleanupPrompts.selectedStyleAndTone(prefs))
         assertEquals("own", CleanupPrompts.selectedId(prefs))
         assertEquals(compose(settings), CleanupPrompts.selectedText(prefs))
         for (style in CleanupStyle.entries) {
             CleanupPrompts.selectStyle(prefs, style)
-            assertEquals(style.title, CleanupPrompts.selectedName(prefs))
+            assertShown(style.title.shown, CleanupPrompts.selectedName(prefs))
             assertEquals(style.settings, CleanupPrompts.settings(prefs))
             assertEquals(compose(style.settings), CleanupPrompts.selectedText(prefs))
         }
@@ -191,7 +191,7 @@ class CleanupStyleTest {
         CleanupPrompts.upsert(prefs, CleanupPrompts.ownStyle("Letters", settings.copy(technical = true), "own"))
         assertEquals(compose(settings.copy(technical = true, tone = Tone.CASUAL)), CleanupPrompts.selectedText(prefs))
         CleanupPrompts.delete(prefs, "own")
-        assertEquals("the one before Dev", "Compact", CleanupPrompts.selectedName(prefs))
+        assertShown("the one before Dev", "Compact", CleanupPrompts.selectedName(prefs))
     }
 
     @Test fun `Custom of an older version becomes a saved style, in use or remembered`() {
@@ -199,18 +199,18 @@ class CleanupStyleTest {
         val live = FakePrefs("selected_cleanup_prompt" to "simple", "simple_format_lists" to false, "cleanup_tone" to "casual")
         val sentBefore = CleanupPrompts.selectedText(live)
         CleanupPrompts.migratePrefs(live)
-        assertEquals("Custom · Casual", CleanupPrompts.selectedStyleAndTone(live))
+        assertShown("Custom · Casual", CleanupPrompts.selectedStyleAndTone(live))
         assertEquals(sentBefore, CleanupPrompts.selectedText(live))
         assertEquals(listOf("custom" to own), CleanupPrompts.load(live).custom.map { it.id to it.settings })
         CleanupPrompts.delete(live, "custom")
-        assertEquals("Everyday · Casual", CleanupPrompts.selectedStyleAndTone(live))
+        assertShown("Everyday · Casual", CleanupPrompts.selectedStyleAndTone(live))
 
         val kept = FakePrefs(
             "selected_cleanup_prompt" to "simple", "simple_rewrite_level" to "polished", "cleanup_custom_style" to own.encode(),
         )
         CleanupPrompts.migratePrefs(kept)
         CleanupPrompts.migratePrefs(kept)
-        assertEquals("Polished", CleanupPrompts.selectedName(kept))
+        assertShown("Polished", CleanupPrompts.selectedName(kept))
         assertEquals("only once", listOf(own), CleanupPrompts.load(kept).custom.map { it.settings })
         assertNull(kept[Prefs.CLEANUP_CUSTOM_STYLE])
 
@@ -227,24 +227,24 @@ class CleanupStyleTest {
     @Test fun `the tone is its own choice and stays when the style changes`() {
         val prefs = FakePrefs()
         CleanupPrompts.migratePrefs(prefs)
-        assertEquals("Everyday · My tone", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertShown("Everyday · My tone", CleanupPrompts.selectedStyleAndTone(prefs))
         CleanupPrompts.upsert(prefs, CleanupPrompts.ownStyle("Own", CleanupSettings(removeFillers = false), "own"))
         CleanupPrompts.selectTone(prefs, Tone.CASUAL)
-        assertEquals("Own · Casual", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertShown("Own · Casual", CleanupPrompts.selectedStyleAndTone(prefs))
         for (style in CleanupStyle.entries) {
             CleanupPrompts.selectStyle(prefs, style)
-            assertEquals(style.title, CleanupPrompts.selectedName(prefs))
+            assertShown(style.title.shown, CleanupPrompts.selectedName(prefs))
             assertEquals(compose(style.settings.copy(tone = Tone.CASUAL)), CleanupPrompts.selectedText(prefs))
         }
-        assertEquals("Dev · Casual", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertShown("Dev · Casual", CleanupPrompts.selectedStyleAndTone(prefs))
         CleanupPrompts.selectStyle(prefs, CleanupStyle.QUICK_FIX)
-        assertEquals("Quick fix", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertShown("Quick fix", CleanupPrompts.selectedStyleAndTone(prefs))
         // A style of the user's own comes back in the tone in use, not in the one it was left with.
         CleanupPrompts.selectTone(prefs, Tone.FORMAL)
         CleanupPrompts.selectId(prefs, "own")
         assertEquals(CleanupSettings(tone = Tone.FORMAL, removeFillers = false), CleanupPrompts.settings(prefs))
         CleanupPrompts.upsert(prefs, SavedCleanupPrompt("p1", "Mine", "Write as notes."))
-        assertEquals("Mine", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertShown("Mine", CleanupPrompts.selectedStyleAndTone(prefs))
         assertEquals("Write as notes.", CleanupPrompts.selectedText(prefs))
     }
 
@@ -253,7 +253,7 @@ class CleanupStyleTest {
             "selected_cleanup_prompt" to "simple", "simple_rewrite_level" to "polished", "cleanup_tone" to "professional",
         )
         CleanupPrompts.migratePrefs(prefs)
-        assertEquals("Polished · Professional", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertShown("Polished · Professional", CleanupPrompts.selectedStyleAndTone(prefs))
         assertTrue(CleanupPrompts.load(prefs).custom.isEmpty())
     }
 
@@ -268,10 +268,10 @@ class CleanupStyleTest {
         CleanupPrompts.migratePrefs(prefs)
         CleanupPrompts.selectStyle(prefs, CleanupStyle.POLISHED)
         CleanupPrompts.upsert(prefs, SavedCleanupPrompt("p1", "Mine", "Write as notes."))
-        assertEquals("Mine", CleanupPrompts.selectedName(prefs))
+        assertShown("Mine", CleanupPrompts.selectedName(prefs))
         assertEquals("Write as notes.", CleanupPrompts.selectedText(prefs))
         CleanupPrompts.delete(prefs, "p1")
-        assertEquals("Polished", CleanupPrompts.selectedName(prefs))
+        assertShown("Polished", CleanupPrompts.selectedName(prefs))
     }
 
     // --- Settings of 1.13.1 ---
@@ -280,19 +280,19 @@ class CleanupStyleTest {
         fun upgraded(vararg stored: Pair<String, Any>) =
             FakePrefs("selected_cleanup_prompt" to "simple", *stored).also { CleanupPrompts.migratePrefs(it) }
         for (level in listOf("light", "standard", "unknown")) {
-            assertEquals(level, "Everyday", CleanupPrompts.selectedName(upgraded("simple_rewrite_level" to level)))
+            assertShown(level, "Everyday", CleanupPrompts.selectedName(upgraded("simple_rewrite_level" to level)))
         }
         val polished = CleanupPrompts.settings(upgraded("simple_rewrite_level" to "polished"))
         assertEquals(CleanupSettings(Wording.POLISH, Tone.MINE), polished)
 
         val switched = upgraded("simple_remove_fillers" to false, "simple_spoken_punctuation" to true)
-        assertEquals("Custom", CleanupPrompts.selectedName(switched))
+        assertShown("Custom", CleanupPrompts.selectedName(switched))
         assertEquals(CleanupSettings(removeFillers = false, spokenPunctuation = true), CleanupPrompts.settings(switched))
 
         // Dev ignored the switches; they are Custom now, and Dev stays selected.
         val dev = FakePrefs("selected_cleanup_prompt" to "dev", "simple_format_lists" to false)
         CleanupPrompts.migratePrefs(dev)
-        assertEquals("Dev", CleanupPrompts.selectedName(dev))
+        assertShown("Dev", CleanupPrompts.selectedName(dev))
         assertEquals(listOf(CleanupSettings(formatLists = false)), CleanupPrompts.load(dev).custom.map { it.settings })
     }
 
@@ -363,8 +363,8 @@ class CleanupStyleTest {
     }
 
     @Test fun `the summary names what a style does`() {
-        assertEquals("Keep my words, no filler words, lists", CleanupSettings().summary())
-        assertEquals(
+        assertShown("Keep my words, no filler words, lists", CleanupSettings().summary())
+        assertShown(
             "Better grammar and flow, keeps filler words, no lists, technical terms",
             CleanupSettings(Wording.POLISH, Tone.FORMAL, removeFillers = false, formatLists = false, technical = true).summary(),
         )
@@ -383,19 +383,19 @@ class CleanupStyleTest {
                 "Short, natural sentences",
                 "As few words as possible",
             ),
-            Wording.entries.map { it.label },
+            Wording.entries.map { it.label.shown },
         )
-        assertEquals(listOf("Short, natural sentences", "As few words as possible"), Wording.COMPACT.map { it.label })
+        assertEquals(listOf("Short, natural sentences", "As few words as possible"), Wording.COMPACT.map { it.label.shown })
         assertEquals(
             listOf(
                 "Cuts rambling. Keeps full sentences, requests, names, numbers, and dates.",
                 "Cuts to a short note. Fragments are fine. Keeps requests, names, numbers, and dates.",
             ),
-            Wording.COMPACT.map { it.compactDescription },
+            Wording.COMPACT.map { it.compactDescription.shown },
         )
-        assertEquals(
+        assertShown(
             "Cuts rambling, repeats, and side comments. Keeps full sentences and every request, name, number, and date.",
-            Wording.SHORTEN.description,
+            Wording.SHORTEN.description.shown,
         )
         assertEquals(Wording.KEEP.description, Wording.KEEP.compactDescription)
     }

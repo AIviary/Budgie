@@ -70,14 +70,14 @@ class PromptVocabularyFileTest {
 
     @Test fun `other files are refused as a whole`() {
         val other = "This is not a prompts and vocabulary file"
-        for (text in listOf("not json", "[]", "{}", """{"format":null}""", "{\"format\":1,")) assertEquals(text, other, reason(text))
-        assertEquals("This file needs a newer version of Budgie", reason("""{"format":2}"""))
-        assertEquals("The vocabulary in this file is damaged", reason("""{"format":1,"vocabulary":["iPhone"]}"""))
-        assertEquals("The extra instructions in this file are damaged", reason("""{"format":1,"extra_instructions":["x"]}"""))
+        for (text in listOf("not json", "[]", "{}", """{"format":null}""", "{\"format\":1,")) assertShown(text, other, reason(text))
+        assertShown("This file needs a newer version of Budgie", reason("""{"format":2}"""))
+        assertShown("The vocabulary in this file is damaged", reason("""{"format":1,"vocabulary":["iPhone"]}"""))
+        assertShown("The extra instructions in this file are damaged", reason("""{"format":1,"extra_instructions":["x"]}"""))
         val damaged = "The prompts in this file are damaged"
-        assertEquals(damaged, reason("""{"format":1,"prompts":{}}"""))
-        assertEquals("no text", damaged, reason("""{"format":1,"prompts":[{"id":"a","name":"A"}]}"""))
-        assertEquals("one id twice", damaged, reason("""{"format":1,"prompts":[{"id":"a","name":"A","text":"x"},{"id":"a","name":"B","text":"y"}]}"""))
+        assertShown(damaged, reason("""{"format":1,"prompts":{}}"""))
+        assertShown("no text", damaged, reason("""{"format":1,"prompts":[{"id":"a","name":"A"}]}"""))
+        assertShown("one id twice", damaged, reason("""{"format":1,"prompts":[{"id":"a","name":"A","text":"x"},{"id":"a","name":"B","text":"y"}]}"""))
     }
 
     @Test fun `the file holds the lists and extra instructions, and no keys`() {
@@ -113,16 +113,16 @@ class PromptVocabularyFileTest {
         assertEquals(exported, parsed)
         val other = FakePrefs(Prefs.SIMPLE_REWRITE_LEVEL to "standard")
         PromptVocabularyFile.store(other, parsed)
-        assertEquals("Letters", CleanupPrompts.selectedName(other))
+        assertShown("Letters", CleanupPrompts.selectedName(other))
         assertEquals(CleanupSettings(formatLists = false, tone = Tone.CASUAL), CleanupPrompts.settings(other))
-        assertTrue(PromptVocabularyFile.describe(parsed).contains("1 saved style and 0 saved prompts, with Letters selected"))
+        assertTrue(PromptVocabularyFile.describe(parsed).shown.endsWith("Styles of your own: 1\nSaved prompts: 0\nSelected: Letters"))
     }
 
     @Test fun `the Custom style in an older version's file becomes a saved style, once`() {
         val file = parsed("""{"format":1,"selected":"simple","simple_format_lists":false,"cleanup_tone":"casual"}""")
         val prefs = FakePrefs()
         repeat(2) { PromptVocabularyFile.store(prefs, file.copy(prompts = CleanupPrompts.load(prefs).custom)) }
-        assertEquals("Custom · Casual", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertShown("Custom · Casual", CleanupPrompts.selectedStyleAndTone(prefs))
         assertEquals(listOf(CleanupSettings(formatLists = false)), CleanupPrompts.load(prefs).custom.map { it.settings })
     }
 
@@ -130,11 +130,11 @@ class PromptVocabularyFileTest {
         val prefs = FakePrefs(Prefs.SELECTED_CLEANUP_PROMPT to "simple", Prefs.SIMPLE_FORMAT_LISTS to false)
         PromptVocabularyFile.store(prefs, parsed("""{"format":1,"vocabulary":"iPhone"}"""))
         assertEquals("iPhone", prefs[Prefs.VOCABULARY])
-        assertEquals(CleanupPrompts.CUSTOM_TITLE, CleanupPrompts.selectedName(prefs))
+        assertShown("Custom", CleanupPrompts.selectedName(prefs))
     }
 
     @Test fun `a damaged cleanup style is refused`() {
-        assertEquals("The cleanup style in this file is damaged", reason("""{"format":1,"simple_format_lists":"no"}"""))
+        assertShown("The cleanup style in this file is damaged", reason("""{"format":1,"simple_format_lists":"no"}"""))
     }
 
     // --- The phone's side ---
@@ -318,11 +318,11 @@ class PromptVocabularyFileTest {
     // --- Texts ---
 
     @Test fun `the import says what the file has`() {
-        assertEquals(
-            "The file has 1 vocabulary word and 1 saved prompt, with Notes selected.", PromptVocabularyFile.describe(base),
+        assertShown(
+            "What the file has:\nVocabulary words: 1\nSaved prompts: 1\nSelected: Notes", PromptVocabularyFile.describe(base),
         )
-        assertEquals(
-            "The file has 0 vocabulary words and 2 saved prompts, with the Dev style selected.",
+        assertShown(
+            "What the file has:\nVocabulary words: 0\nSaved prompts: 2\nSelected: Dev",
             PromptVocabularyFile.describe(PromptVocabularyLists("# none", listOf(notes, mail), "dev")),
         )
     }
@@ -331,6 +331,6 @@ class PromptVocabularyFileTest {
         assertEquals("Budgie", SharedFolder.nameOf("primary:Documents/Budgie"))
         assertEquals("Budgie", SharedFolder.nameOf("primary:Budgie"))
         assertEquals("C++ notes", SharedFolder.nameOf("primary:C++ notes/"))
-        assertEquals("The picked folder", SharedFolder.nameOf("primary:"))
+        assertEquals(null, SharedFolder.nameOf("primary:"))
     }
 }

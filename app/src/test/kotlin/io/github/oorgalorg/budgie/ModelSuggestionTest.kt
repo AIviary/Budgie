@@ -51,7 +51,7 @@ class ModelSuggestionTest {
             if (second == null) continue
             assertFalse(first == second)
             val larger = second.sizeMb > first.sizeMb
-            when (val reason = secondReason(first, second).id) {
+            when (val reason = (secondReason(first, second) as UiText.Res).id) {
                 R.string.reason_more_accurate -> assertTrue(larger && second.accuracy < first.accuracy)
                 R.string.reason_smaller -> assertTrue(!larger && second.accuracy > first.accuracy)
                 else -> {

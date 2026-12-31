@@ -268,13 +268,13 @@ class InsertDecisionTest {
     @Test fun `a typed insert says nothing unless the caller has a message`() {
         assertNull(insertMessage(InsertResult.COMMITTED, null).first)
         assertNull(insertMessage(InsertResult.SET_TEXT, null).first)
-        assertEquals("Cleanup failed" to 3500L, insertMessage(InsertResult.COMMITTED, "Cleanup failed"))
-        assertEquals("Cleanup failed" to 3500L, insertMessage(InsertResult.SET_TEXT, "Cleanup failed"))
+        assertShown("Cleanup failed" to 3500L, insertMessage(InsertResult.COMMITTED, ui("Cleanup failed")))
+        assertShown("Cleanup failed" to 3500L, insertMessage(InsertResult.SET_TEXT, ui("Cleanup failed")))
     }
 
     @Test fun `a paste says so unless the caller has a message`() {
-        assertEquals("Pasted (also on the clipboard)" to 2000L, insertMessage(InsertResult.PASTED, null))
-        assertEquals("Cleanup failed" to 3500L, insertMessage(InsertResult.PASTED, "Cleanup failed"))
+        assertShown("Pasted (also on the clipboard)" to 2000L, insertMessage(InsertResult.PASTED, null))
+        assertShown("Cleanup failed" to 3500L, insertMessage(InsertResult.PASTED, ui("Cleanup failed")))
     }
 
     @Test fun `every result that did not insert has its own message, whatever the caller passed`() {
@@ -287,8 +287,8 @@ class InsertDecisionTest {
             InsertResult.FAILED to "Couldn't insert: copied to the clipboard",
         )
         for ((result, message) in expected) {
-            assertEquals(result.name, message to 3500L, insertMessage(result, null))
-            assertEquals(result.name, message to 3500L, insertMessage(result, "Cleanup failed"))
+            assertShown(result.name, message to 3500L, insertMessage(result, null))
+            assertShown(result.name, message to 3500L, insertMessage(result, ui("Cleanup failed")))
         }
     }
 

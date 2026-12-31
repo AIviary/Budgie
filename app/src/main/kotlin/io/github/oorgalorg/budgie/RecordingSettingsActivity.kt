@@ -7,48 +7,47 @@ import androidx.core.content.edit
 internal class RecordingSettingsActivity : StatusScreen() {
 
     override fun buildScreen(savedInstanceState: Bundle?) {
-        setScreen("Recording") {
-            addView(sectionHeader("Microphone"))
+        setScreen(getString(R.string.recording)) {
+            addView(sectionHeader(getString(R.string.microphone)))
             addView(reportAsButton(valueRow(
-                "Microphone access", R.drawable.ic_sym_mic, { micRowSubtitle(mic.granted, mic.memory == MicMemory.BLOCKED) },
+                getString(R.string.microphone_access), R.drawable.ic_sym_mic, { text(micRowSubtitle(mic.granted, mic.memory == MicMemory.BLOCKED)) },
             ) { mic.tap() }))
             val micOptions = listOf(
-                Pair(Prefs.MIC_VOICE_RECOGNITION, "Tuned for speech (recommended)"),
-                Pair(Prefs.MIC_RAW, "Standard microphone"),
+                Pair(Prefs.MIC_VOICE_RECOGNITION, getString(R.string.tuned_for_speech_recommended)),
+                Pair(Prefs.MIC_RAW, getString(R.string.standard_microphone)),
             )
             addView(choiceRow(
-                "Microphone mode", micOptions, R.drawable.ic_sym_tune,
+                getString(R.string.microphone_mode), micOptions, R.drawable.ic_sym_tune,
                 // Only "mic" picks the raw microphone; anything else records for speech recognition.
                 current = { if (prefs()[Prefs.MIC_SOURCE] == Prefs.MIC_RAW) Prefs.MIC_RAW else Prefs.MIC_VOICE_RECOGNITION },
                 onPick = { source -> prefs().edit { put(Prefs.MIC_SOURCE, source) } },
             ))
-            addView(note("Try \"Standard microphone\" if recordings are too quiet on your phone."))
+            addView(note(getString(R.string.try_standard_microphone_if_recordings)))
 
-            addView(sectionHeader("While you talk"))
-            val limitOptions = Prefs.MAX_RECORDING_CHOICES.map { Pair(it, if (it == 0) "Off" else "$it minutes") }
-            addView(choiceRow("Recording limit", limitOptions, R.drawable.ic_sym_timer, Prefs.MAX_RECORDING_MINUTES))
+            addView(sectionHeader(getString(R.string.while_you_talk)))
+            val limitOptions = Prefs.MAX_RECORDING_CHOICES.map { Pair(it, if (it == 0) getString(R.string.off) else resources.getQuantityString(R.plurals.minutes, it, it)) }
+            addView(choiceRow(getString(R.string.recording_limit), limitOptions, R.drawable.ic_sym_timer, Prefs.MAX_RECORDING_MINUTES))
             addView(note(
-                "A recording stops and is transcribed after this long, with a warning 30 seconds before. " +
-                    "OpenAI accepts about 13 minutes of audio."
+                getString(R.string.a_recording_stops_and_is)
             ))
             addView(switchRow(
-                "Keep the screen on while dictating",
-                "The screen doesn't time out while you speak or the text is transcribed",
+                getString(R.string.keep_the_screen_on_while),
+                getString(R.string.the_screen_doesnt_time_out),
                 Prefs.KEEP_SCREEN_ON, R.drawable.ic_sym_brightness_high,
             ))
             addView(switchRow(
-                "Cancel when the screen turns off",
-                "Discards the recording, so audio from a pocket isn't transcribed",
+                getString(R.string.cancel_when_the_screen_turns),
+                getString(R.string.discards_the_recording_so_audio),
                 Prefs.CANCEL_ON_SCREEN_OFF, R.drawable.ic_sym_lock,
             ))
 
-            addView(sectionHeader("Sound"))
+            addView(sectionHeader(getString(R.string.sound)))
             addView(switchRow(
-                "Skip silence", "Cuts pauses before transcribing: faster, cheaper, and fewer invented words",
+                getString(R.string.skip_silence), getString(R.string.cuts_pauses_before_transcribing_faster),
                 Prefs.TRIM_SILENCE, R.drawable.ic_sym_content_cut,
             ))
             addView(switchRow(
-                "Even out the sound", "Filters out low rumble and balances the volume before transcribing",
+                getString(R.string.even_out_the_sound), getString(R.string.filters_out_low_rumble_and),
                 Prefs.CLEAN_AUDIO, R.drawable.ic_sym_speed,
             ))
         }

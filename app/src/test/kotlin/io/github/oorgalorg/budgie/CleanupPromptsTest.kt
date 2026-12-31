@@ -117,9 +117,9 @@ class CleanupPromptsTest {
     }
 
     @Test fun `copy names`() {
-        assertEquals("Everyday copy", CleanupPrompts.copyName("Everyday", emptyList()))
+        assertEquals("Everyday copy", CleanupPrompts.uniqueName("Everyday copy", emptyList()))
         val taken = listOf(SavedCleanupPrompt("p1", "Everyday copy", "Hi."))
-        assertEquals("Everyday copy 2", CleanupPrompts.copyName("Everyday", taken))
+        assertEquals("Everyday copy 2", CleanupPrompts.uniqueName("Everyday copy", taken))
     }
 
     @Test fun `saving a copied built-in prompt selects the custom prompt`() {
@@ -129,7 +129,7 @@ class CleanupPromptsTest {
         CleanupPrompts.upsert(prefs, copied)
         assertEquals("copy", prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT.key, null))
         assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.selectedText(prefs))
-        assertEquals("Everyday copy", CleanupPrompts.selectedName(prefs))
+        assertShown("Everyday copy", CleanupPrompts.selectedName(prefs))
     }
 
     @Test fun `migratePrefs keeps an old custom prompt from the string keys`() {

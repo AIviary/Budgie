@@ -297,10 +297,10 @@ object Prefs {
     val MAX_RECORDING_CHOICES: List<Int> = listOf(0, 2, 5, 10, 20, 30)
     val IDLE_RELEASE_CHOICES: List<Int> = listOf(0, 2, 5, 15, 30)
 
-    val CLEANUP_CHOICES: List<Pair<String, String>> = listOf(
-        Pair(CLEANUP_HOLD, "Only when I hold the button"),
-        Pair(CLEANUP_ALWAYS, "Always"),
-        Pair(CLEANUP_NEVER, "Never"),
+    val CLEANUP_CHOICES: List<Pair<String, Int>> = listOf(
+        Pair(CLEANUP_HOLD, R.string.only_when_i_hold_the),
+        Pair(CLEANUP_ALWAYS, R.string.always),
+        Pair(CLEANUP_NEVER, R.string.never),
     )
 
     /**
@@ -402,11 +402,10 @@ object Prefs {
     }
 
     /** The sentence after "A language model fixes …" for a cleanup mode; an unknown mode reads as hold. */
-    fun cleanupHint(mode: String): String = when (mode) {
-        CLEANUP_ALWAYS -> "Every dictation is cleaned up (the button turns purple). " +
-            "To skip cleanup once, hold the button and slide to As spoken."
-        CLEANUP_NEVER -> "Dictations are inserted as recognized, without cleanup."
-        else -> "Tap the button for a plain dictation; hold it to dictate with cleanup (the button turns purple)."
+    fun cleanupHint(mode: String): UiText = when (mode) {
+        CLEANUP_ALWAYS -> UiText(R.string.every_dictation_is_cleaned_up_the)
+        CLEANUP_NEVER -> UiText(R.string.dictations_are_inserted_as_recognized)
+        else -> UiText(R.string.tap_the_button_for_a)
     }
 
     /**

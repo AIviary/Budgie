@@ -547,4 +547,4 @@ Written while preparing the tests and stubs; for the implementation agent.
 - §7.8 (old keys never removed): left. `use_post_processing` and the old prompt keys are still read by upgrades and are in old backups; removing them gains nothing.
 - The performance-preset dropdown itself: a later PR, built on the functions above.
 - ~~Dropping restored values whose type doesn't match the declaration~~: done in review round 1 (see `SettingsBackup.kt` above); `onRestore` itself is unchanged.
-- Moving the remaining hard-coded UI strings to `strings.xml` (CONTRIBUTING asks for help with it).
+- ~~Moving the remaining hard-coded UI strings to `strings.xml`~~: done, with translations.

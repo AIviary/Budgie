@@ -1,15 +1,16 @@
 package io.github.oorgalorg.budgie
 
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
 import androidx.core.content.edit
 import org.json.JSONException
 import org.json.JSONObject
 
 /** What becomes of a style, tone or language picked on the hot bar. */
-internal enum class Remember(val stored: String, val label: String) {
-    BY_APP("app", "Separately for each app"),
-    EVERYWHERE("everywhere", "For all apps"),
-    ONCE("once", "No, only for one dictation");
+internal enum class Remember(val stored: String, @StringRes val label: Int) {
+    BY_APP("app", R.string.separately_for_each_app),
+    EVERYWHERE("everywhere", R.string.for_all_apps),
+    ONCE("once", R.string.no_only_for_one_dictation);
 
     companion object {
         /** What an unknown value reads as, too. */
@@ -153,12 +154,12 @@ internal object HotBar {
         prefs.edit { put(Prefs.HOT_BAR_APPS, format(apps)) }
 
     /** "Everyday · Casual · Spanish" from the style, tone and language saved for that app. */
-    fun describe(prefs: SharedPreferences, picks: AppPicks): String {
+    fun describe(prefs: SharedPreferences, picks: AppPicks): UiText {
         val style = picks.style?.let { id -> CleanupPrompts.options(prefs).firstOrNull { it.id == id }?.title }
-        val tone = picks.tone?.label
+        val tone = picks.tone?.let { UiText(it.label) }
         val language = picks.language
-            ?.let { if (it.isEmpty()) Perch.title(PerchLanguage.Original) else Translation.languageName(it) }
-        return listOfNotNull(style, tone, language).joinToString(" · ")
+            ?.let { if (it.isEmpty()) Perch.title(PerchLanguage.Original) else UiText.Language(it) }
+        return listOfNotNull(style, tone, language).joined(" · ")
     }
 
     /** Anything unreadable is left out, so a damaged entry costs only itself. */

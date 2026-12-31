@@ -109,48 +109,47 @@ internal object Translation {
     }
 
     /** The message for a pick of [code] and how long it shows; [method] null means refused. */
-    fun pickMessage(code: String, method: Method?): Pair<String, Long> = when (method) {
-        null -> Pair("To translate, set up an AI cleanup provider, or install Whisper Base or Small for English", 4000L)
-        Method.AI -> Pair("Translating into ${languageName(code)}", 2000L)
-        Method.WHISPER -> Pair("Translating into ${languageName(code)} with Whisper, on the phone", 2000L)
+    fun pickMessage(code: String, method: Method?): Pair<UiText, Long> = when (method) {
+        null -> Pair(UiText(R.string.to_translate_set_up_an), 4000L)
+        Method.AI -> Pair(UiText(R.string.translating_into, UiText.Language(code)), 2000L)
+        Method.WHISPER -> Pair(UiText(R.string.translating_into_with_whisper_on, UiText.Language(code)), 2000L)
     }
 
     /**
      * The "How it works" row's subtitle: up to three paragraphs. [whisperInstalled] null (lookup not
      * answered yet) leaves out the paragraph on how it translates when no provider is set up.
      */
-    fun statusText(selected: List<String>, spoken: String, aiConfigured: Boolean, whisperInstalled: Boolean?): String {
-        val paragraphs = mutableListOf(
-            "Hold the button until the ring closes, then slide your thumb towards the middle of the screen, down to a language, and let go. Budgie transcribes as usual, then translates the text.",
+    fun statusText(selected: List<String>, spoken: String, aiConfigured: Boolean, whisperInstalled: Boolean?): UiText {
+        val paragraphs = mutableListOf<UiText>(
+            UiText(R.string.hold_the_button_until_the),
         )
         when {
-            aiConfigured -> {
-                val fromPart = spoken.takeIf { it.isNotEmpty() }?.let { " from ${languageName(it)}" }.orEmpty()
-                paragraphs += "Your cleanup and translation model translates$fromPart into the language you pick."
-            }
-            whisperInstalled == true -> paragraphs += "No cleanup and translation provider is set up, so only English is offered: an installed Whisper model translates into English on the phone. Add an API key to translate into other languages."
-            whisperInstalled == false -> paragraphs += "Translation needs a cleanup and translation provider with an API key. For English only, Whisper Base or Small can translate on the phone instead."
+            aiConfigured -> paragraphs +=
+                if (spoken.isEmpty()) UiText(R.string.your_cleanup_and_translation_model)
+                else UiText(R.string.your_cleanup_and_translation_model_translates, UiText.Language(spoken))
+            whisperInstalled == true -> paragraphs += UiText(R.string.no_cleanup_and_translation_provider)
+            whisperInstalled == false -> paragraphs += UiText(R.string.translation_needs_a_cleanup_and)
         }
         paragraphs += languagesParagraph(selected, spoken, aiConfigured)
-        return paragraphs.joinToString("\n\n")
+        return paragraphs.joined("\n\n")
     }
 
-    private fun languagesParagraph(selected: List<String>, spoken: String, aiConfigured: Boolean): String {
-        if (selected.isEmpty()) return "No languages picked yet."
+    private fun languagesParagraph(selected: List<String>, spoken: String, aiConfigured: Boolean): UiText {
+        if (selected.isEmpty()) return UiText(R.string.no_languages_picked_yet)
         val facts = summary(selected, spoken, aiConfigured)
-        fun names(codes: List<String>) = codes.joinToString(", ") { languageName(it) }
-        val sentences = mutableListOf<String>()
-        sentences += if (facts.offered.isEmpty()) "None of them is offered right now." else "Offered: ${names(facts.offered)}."
-        facts.ownLanguage?.let { sentences += "${languageName(it)} is your own language, so it is left out." }
-        if (facts.needProvider.isNotEmpty()) sentences += "These need a provider: ${names(facts.needProvider)}."
-        return sentences.joinToString(" ")
+        fun names(codes: List<String>) = codes.map(UiText::Language).joined(", ")
+        val sentences = mutableListOf<UiText>()
+        sentences += if (facts.offered.isEmpty()) UiText(R.string.none_of_them_is_offered) else UiText(R.string.offered, names(facts.offered))
+        facts.ownLanguage?.let { sentences += UiText(R.string.is_your_own_language_so, UiText.Language(it)) }
+        if (facts.needProvider.isNotEmpty()) sentences += UiText(R.string.these_need_a_provider, names(facts.needProvider))
+        return sentences.joined(" ")
     }
 
     /** The Translation row's subtitle on the main screen. */
-    fun mainSubtitle(selected: List<String>, spoken: String, aiConfigured: Boolean): String {
-        if (selected.isEmpty()) return "Hold the button, then slide inward: pick languages"
+    fun mainSubtitle(selected: List<String>, spoken: String, aiConfigured: Boolean): UiText {
+        if (selected.isEmpty()) return UiText(R.string.hold_the_button_then_slide)
         val offer = offered(selected, spoken, aiConfigured)
-        if (offer.isEmpty()) return "Hold the button, then slide inward: none offered now"
-        return "Hold the button, then slide inward: " + offer.joinToString(" · ") { it.uppercase(Locale.ROOT) }
+        if (offer.isEmpty()) return UiText(R.string.hold_the_button_then_slide_inward)
+        return UiText(R.string.hold_the_button_then_slide_inward_offered, offer.joinToString(" · ") { it.uppercase(Locale.ROOT) })
     }
 }

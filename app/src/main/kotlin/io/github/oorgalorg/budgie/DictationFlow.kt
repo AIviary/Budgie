@@ -9,9 +9,9 @@ internal enum class TranscriptSource { RECOGNIZED, WHISPER_TRANSLATION, KEPT_TEX
 
 /** What the service does next with a transcript or a reply. */
 internal sealed interface TextStep {
-    data class Finish(val message: String) : TextStep
-    data class Insert(val text: String, val feedback: String? = null) : TextStep
-    data class KeepText(val text: String, val message: String) : TextStep
+    data class Finish(val message: UiText) : TextStep
+    data class Insert(val text: String, val feedback: UiText? = null) : TextStep
+    data class KeepText(val text: String, val message: UiText) : TextStep
     data class Translate(val text: String, val language: String) : TextStep
     data class CleanUp(val text: String) : TextStep
 }
@@ -19,22 +19,22 @@ internal sealed interface TextStep {
 /** A cloud transcription's reply, read. */
 internal sealed interface CloudOutcome {
     data class Transcript(val text: String?) : CloudOutcome
-    data class Failed(val message: String) : CloudOutcome
+    data class Failed(val message: UiText) : CloudOutcome
 }
 
 /** How a recording is transcribed. */
 internal enum class Route { CLOUD_AS_RECORDED, CLOUD_NORMALIZED, CLOUD_PREPARED, WHISPER_TRANSLATION, LOCAL }
 
 /** The state an ending enters, and the message shown with it. */
-internal data class Outcome(val next: Dictation, val message: String?, val durationMs: Long)
+internal data class Outcome(val next: Dictation, val message: UiText?, val durationMs: Long)
 
 internal object DictationFlow {
-    const val RETRY_HINT = "\nTap to retry, ✕ to discard"
+    val RETRY_HINT: UiText = UiText(R.string.tap_to_retry_to_discard)
     const val WATCHDOG_MARGIN_MS = 15_000L
 
-    const val NO_SPEECH = "No speech detected"
-    const val TRANSLATION_NEEDS_PROVIDER = "Translation needs an AI cleanup provider (API key)"
-    const val CLEANUP_NOT_SET_UP = "AI cleanup is not set up (provider or API key). Raw text inserted."
+    val NO_SPEECH: UiText = UiText(R.string.no_speech_detected)
+    val TRANSLATION_NEEDS_PROVIDER: UiText = UiText(R.string.translation_needs_an_ai_cleanup)
+    val CLEANUP_NOT_SET_UP: UiText = UiText(R.string.ai_cleanup_is_not_set_up)
 
     private const val WITH_PAYLOAD_MS = 5000L
     private const val WITHOUT_PAYLOAD_MS = 4000L
@@ -75,14 +75,14 @@ internal object DictationFlow {
             return TextStep.Insert(vocabulary.withoutInventedTerms(sent, cleaned))
         }
         val reason = ErrorMessages.cloud(reply.error, reply.statusCode)
-        return TextStep.Insert(sent, "AI cleanup failed ($reason). Raw text inserted.")
+        return TextStep.Insert(sent, UiText(R.string.ai_cleanup_failed_raw_text, reason))
     }
 
     /** [TextStep.Insert] or [TextStep.KeepText]. */
     fun afterTranslation(sent: String, reply: PostProcessor.Result): TextStep {
         val translated = reply.text
         if (!translated.isNullOrBlank()) return TextStep.Insert(translated)
-        return TextStep.KeepText(sent, "Translation failed: ${ErrorMessages.cloud(reply.error, reply.statusCode)}")
+        return TextStep.KeepText(sent, UiText(R.string.translation_failed, ErrorMessages.cloud(reply.error, reply.statusCode)))
     }
 
     fun afterCloudTranscription(result: TranscriberClient.Result): CloudOutcome {
@@ -102,10 +102,10 @@ internal object DictationFlow {
         else -> Route.CLOUD_AS_RECORDED
     }
 
-    fun keptText(text: String, message: String): Outcome =
-        Outcome(Dictation.Retry(RetryPayload.Text(text)), message + RETRY_HINT, KEPT_TEXT_MS)
+    fun keptText(text: String, message: UiText): Outcome =
+        Outcome(Dictation.Retry(RetryPayload.Text(text)), listOf(message, RETRY_HINT).joined("\n"), KEPT_TEXT_MS)
 
-    fun finished(message: String?): Outcome = Outcome(Dictation.Idle, message, FINISHED_MS)
+    fun finished(message: UiText?): Outcome = Outcome(Dictation.Idle, message, FINISHED_MS)
 
     /** No speech after trim, or an empty transcript: nothing to keep, so the dictation ends idle. */
     fun noSpeech(): Outcome = finished(NO_SPEECH)
@@ -114,8 +114,8 @@ internal object DictationFlow {
      * A failure or a stop: [payload] is kept for a retry; without one (no recording, or no model
      * installed) the dictation ends.
      */
-    fun stoppedWaiting(payload: RetryPayload?, message: String): Outcome =
-        if (payload != null) Outcome(Dictation.Retry(payload), message + RETRY_HINT, WITH_PAYLOAD_MS)
+    fun stoppedWaiting(payload: RetryPayload?, message: UiText): Outcome =
+        if (payload != null) Outcome(Dictation.Retry(payload), listOf(message, RETRY_HINT).joined("\n"), WITH_PAYLOAD_MS)
         else Outcome(Dictation.Idle, message, WITHOUT_PAYLOAD_MS)
 
     /** The watchdog is the backstop past the requests' own deadline; none without a deadline. */

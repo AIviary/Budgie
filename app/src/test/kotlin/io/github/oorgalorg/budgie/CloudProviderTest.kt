@@ -25,21 +25,21 @@ internal class CloudProviderTest {
         val order = listOf(CloudProvider.OPENAI, CloudProvider.OPENROUTER, CloudProvider.ANTHROPIC, CloudProvider.GEMINI, CloudProvider.CUSTOM)
         assertEquals(order, CloudProvider.entries.toList())
         data class Row(
-            val prefValue: String, val label: String, val keyPref: String, val keyTitle: String, val baseUrl: String?,
+            val prefValue: String, val label: String, val keyPref: String, val baseUrl: String?,
             val auth: AuthStyle, val keyRequired: Boolean, val modelList: ModelListKind, val cleanupHasDeadline: Boolean,
         )
         fun row(p: CloudProvider) =
-            Row(p.prefValue, p.label, p.keyPref, p.keyTitle, p.fixedBaseUrl, p.auth, p.keyRequired, p.modelList, p.cleanupHasDeadline)
+            Row(p.prefValue, p.label, p.keyPref, p.fixedBaseUrl, p.auth, p.keyRequired, p.modelList, p.cleanupHasDeadline)
         val expected = mapOf(
-            CloudProvider.OPENAI to Row("openai", "OpenAI", "api_key", "OpenAI API key", "https://api.openai.com/v1",
+            CloudProvider.OPENAI to Row("openai", "OpenAI", "api_key", "https://api.openai.com/v1",
                 AuthStyle.BEARER, true, ModelListKind.OPENAI_FILTERED, true),
-            CloudProvider.OPENROUTER to Row("openrouter", "OpenRouter", "openrouter_api_key", "OpenRouter API key",
+            CloudProvider.OPENROUTER to Row("openrouter", "OpenRouter", "openrouter_api_key",
                 "https://openrouter.ai/api/v1", AuthStyle.BEARER, true, ModelListKind.OPENROUTER_PUBLIC, true),
-            CloudProvider.ANTHROPIC to Row("anthropic", "Anthropic (Claude)", "anthropic_api_key", "Anthropic API key",
+            CloudProvider.ANTHROPIC to Row("anthropic", "Anthropic (Claude)", "anthropic_api_key",
                 "https://api.anthropic.com/v1", AuthStyle.ANTHROPIC, true, ModelListKind.PRESETS, true),
-            CloudProvider.GEMINI to Row("gemini", "Google (Gemini)", "gemini_api_key", "Gemini API key",
+            CloudProvider.GEMINI to Row("gemini", "Google (Gemini)", "gemini_api_key",
                 "https://generativelanguage.googleapis.com/v1beta", AuthStyle.GOOGLE, true, ModelListKind.PRESETS, true),
-            CloudProvider.CUSTOM to Row("custom", "Custom (OpenAI-compatible)", "custom_api_key", "API key (optional)", null,
+            CloudProvider.CUSTOM to Row("custom", "Custom (OpenAI-compatible)", "custom_api_key", null,
                 AuthStyle.BEARER, false, ModelListKind.SERVER_UNFILTERED, false),
         )
         for ((provider, want) in expected) assertEquals(provider.name, want, row(provider))
@@ -137,8 +137,8 @@ internal class CloudProviderTest {
         assertNull(CloudProvider.OPENROUTER.keyNote)
         for (provider in CloudProvider.entries - CloudProvider.CUSTOM) assertTrue(provider.keyUrl!!.startsWith("https://"))
         assertNull(CloudProvider.CUSTOM.keyUrl)
-        assertTrue(CloudProvider.ANTHROPIC.keyNote!!.contains("platform.claude.com"))
-        assertTrue(CloudProvider.GEMINI.keyNote!!.contains("aistudio.google.com"))
+        assertTrue(CloudProvider.ANTHROPIC.keyNote!!.shown.contains("platform.claude.com"))
+        assertTrue(CloudProvider.GEMINI.keyNote!!.shown.contains("aistudio.google.com"))
     }
 
     // --- Resolving prefs into a target ---
@@ -215,7 +215,7 @@ internal class CloudProviderTest {
             assertEquals("", target.apiKey)
             assertEquals("", target.model)
             assertEquals("", target.baseUrl)
-            assertEquals("cloud provider", target.missingSetup)
+            assertShown("cloud provider", target.missingSetup)
             assertFalse(target.isConfigured)
             assertEquals(0, headersFor(target).size)
         }
@@ -226,18 +226,18 @@ internal class CloudProviderTest {
     }
 
     @Test fun `what a target still needs, in order`() {
-        assertEquals("cloud provider", CloudTarget(null, "k", "m", "https://host/v1").missingSetup)
-        assertEquals("custom server address", customTranscription("").missingSetup)
-        assertEquals("custom server address", customTranscription("my server").missingSetup)
+        assertShown("cloud provider", CloudTarget(null, "k", "m", "https://host/v1").missingSetup)
+        assertShown("custom server address", customTranscription("").missingSetup)
+        assertShown("custom server address", customTranscription("my server").missingSetup)
         assertNull(customTranscription("http://pc:8000").missingSetup)
-        assertEquals("https address for the custom server", customTranscription("http://example.com:8000").missingSetup)
+        assertShown("https address for the custom server", customTranscription("http://example.com:8000").missingSetup)
         assertNull(customTranscription("https://pc.example:8000").missingSetup)
-        assertEquals("OpenAI API key", CloudTarget(CloudProvider.OPENAI, "", "m").missingSetup)
-        assertEquals("OpenRouter API key", FakePrefs("transcription_provider" to "openrouter").transcriptionTarget().missingSetup)
-        assertEquals("Anthropic (Claude) API key", CloudTarget(CloudProvider.ANTHROPIC, "", "m").missingSetup)
-        assertEquals("Google (Gemini) API key", FakePrefs("transcription_provider" to "gemini").transcriptionTarget().missingSetup)
+        assertShown("OpenAI API key", CloudTarget(CloudProvider.OPENAI, "", "m").missingSetup)
+        assertShown("OpenRouter API key", FakePrefs("transcription_provider" to "openrouter").transcriptionTarget().missingSetup)
+        assertShown("Anthropic (Claude) API key", CloudTarget(CloudProvider.ANTHROPIC, "", "m").missingSetup)
+        assertShown("Google (Gemini) API key", FakePrefs("transcription_provider" to "gemini").transcriptionTarget().missingSetup)
         // A key that cleans to nothing is no key.
-        assertEquals("OpenAI API key", FakePrefs("api_key" to " \u200B\n").transcriptionTarget().missingSetup)
+        assertShown("OpenAI API key", FakePrefs("api_key" to " \u200B\n").transcriptionTarget().missingSetup)
         assertNull(CloudTarget(CloudProvider.OPENAI, "sk", "m").missingSetup)
     }
 
@@ -322,7 +322,7 @@ internal class CloudProviderTest {
     @Test fun `an address that is no http URL normalizes to nothing`() {
         for (bad in listOf("https://", "http://", "https:// /v1", "https://exa mple.com", "ftp://example.com/v1", "://x", "https://host:99999", "my server")) {
             assertEquals(bad, "", normalizeBaseUrl(bad))
-            assertEquals(bad, "custom server address", customTranscription(bad).missingSetup)
+            assertShown(bad, "custom server address", customTranscription(bad).missingSetup)
         }
     }
 
@@ -330,23 +330,23 @@ internal class CloudProviderTest {
         assertNull(customAddressError(""))
         assertNull(customAddressError("   "))
         for (bad in listOf("my server", "https://", "ftp://host/v1", "https://host:70000")) {
-            assertEquals(bad, "Not a valid address", customAddressError(bad))
+            assertShown(bad, "Not a valid address", customAddressError(bad)?.shown)
         }
         val userinfo = "Leave out the user name and password: Budgie doesn't send them. Put a key under API key instead."
-        assertEquals(userinfo, customAddressError("https://user:pw@host.example"))
-        assertEquals(userinfo, customAddressError("https://user@host.example/v1"))
-        assertEquals(userinfo, customAddressError("user:pw@host.example"))
+        assertEquals(userinfo, customAddressError("https://user:pw@host.example")?.shown)
+        assertEquals(userinfo, customAddressError("https://user@host.example/v1")?.shown)
+        assertEquals(userinfo, customAddressError("user:pw@host.example")?.shown)
         assertNull(customAddressError("http://pc:8000"))
         assertNull(customAddressError("http://127.0.0.1:8000"))
         assertNull(customAddressError("http://localhost:9931"))
         assertEquals(CLEARTEXT_ADDRESS_MESSAGE, customAddressError("http://example.com:8000"))
         assertEquals(CLEARTEXT_ADDRESS_MESSAGE, customAddressError("http://100.64.1.2:8000"))
-        assertEquals(
+        assertShown(
             "Use an https address: plain http is only for this phone and the local network",
-            CLEARTEXT_ADDRESS_MESSAGE,
+            CLEARTEXT_ADDRESS_MESSAGE.shown,
         )
         // The user name is named before plain http.
-        assertEquals(userinfo, customAddressError("http://user:pw@pc:8000"))
+        assertEquals(userinfo, customAddressError("http://user:pw@pc:8000")?.shown)
         for (good in listOf("pc.example.com", "https://api.groq.com/openai/v1", "https://x.io/v1/audio/transcriptions")) {
             assertNull(good, customAddressError(good))
         }
@@ -501,15 +501,15 @@ internal class CloudProviderTest {
     }
 
     @Test fun `the address row says what the stored address is`() {
-        assertEquals("Not set", addressSummary(""))
-        assertEquals("Not set", addressSummary("  \n"))
-        assertEquals("Not a valid address", addressSummary("my server"))
-        assertEquals("Not a valid address", addressSummary("ftp://files.example/v1"))
-        assertEquals("http://pc:8000/v1\n$LAN_HTTP_WARNING", addressSummary("http://pc:8000"))
-        assertEquals("http://127.0.0.1:8000/v1", addressSummary("http://127.0.0.1:8000"))
-        assertEquals("http://example.com:8000/v1\nBlocked: Budgie only connects to a public host over https", addressSummary("http://example.com:8000"))
-        assertEquals("https://api.groq.com/openai/v1", addressSummary("api.groq.com/openai/v1"))
-        assertEquals("https://pc.example/v1", addressSummary("https://user:pw@pc.example"))
+        assertShown("Not set", addressSummary(""))
+        assertShown("Not set", addressSummary("  \n"))
+        assertShown("Not a valid address", addressSummary("my server"))
+        assertShown("Not a valid address", addressSummary("ftp://files.example/v1"))
+        assertShown("http://pc:8000/v1\n${LAN_HTTP_WARNING.shown}", addressSummary("http://pc:8000"))
+        assertShown("http://127.0.0.1:8000/v1", addressSummary("http://127.0.0.1:8000"))
+        assertShown("http://example.com:8000/v1\nBlocked: Budgie only connects to a public host over https", addressSummary("http://example.com:8000"))
+        assertShown("https://api.groq.com/openai/v1", addressSummary("api.groq.com/openai/v1"))
+        assertShown("https://pc.example/v1", addressSummary("https://user:pw@pc.example"))
     }
 
     @Test fun `a provider the task doesn't offer has no model list`() {

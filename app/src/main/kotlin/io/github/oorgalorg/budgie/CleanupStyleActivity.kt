@@ -52,7 +52,7 @@ class CleanupStyleActivity : SettingsScreen() {
         // Same list: [onResume] refreshes on start; a toggle already refreshed.
         if (json == shownJson) return
         readOwn()
-        val name = preset?.title ?: own()?.name
+        val name = preset?.title?.let(::getString) ?: own()?.name
         when (name) {
             // Deleted here, or by a sync or an import.
             null -> finish()
@@ -86,7 +86,7 @@ class CleanupStyleActivity : SettingsScreen() {
     private fun showScreen(keepPosition: Boolean = false) {
         // The example is drawn from [settings] before [onResume] refreshes.
         refresh()
-        shownName = preset?.title ?: own()?.name.orEmpty()
+        shownName = preset?.title?.let(::getString) ?: own()?.name.orEmpty()
         val result = exampleText()
         setScreen(shownName, bottomBar = exampleBar(result), keepPosition = keepPosition) {
             addExample(result) { settings }
@@ -94,54 +94,54 @@ class CleanupStyleActivity : SettingsScreen() {
             addView(useRow())
             if (preset != null) {
                 val save = reportAsButton(settingsRow(
-                    "Save as my own style", "$shownName itself stays as it was", icon = R.drawable.ic_sym_edit_note,
+                    getString(R.string.save_as_my_own_style), getString(R.string.itself_stays_as_it_was, shownName), icon = R.drawable.ic_sym_edit_note,
                 ) { askName(leaving = false) })
                 addView(save)
                 onRefresh { save.isVisible = draft != null }
-                addView(note("Change anything below to make a style of your own from this one."))
+                addView(note(getString(R.string.change_anything_below_to_make)))
             }
 
-            addView(sectionHeader("Word changes"))
+            addView(sectionHeader(getString(R.string.word_changes)))
             addView(choiceRow(
-                "How much the words may change", Wording.entries.map { it to it.label },
+                getString(R.string.how_much_the_words_may), Wording.entries.map { it to getString(it.label) },
                 current = { settings.wording }, onPick = { change(settings.copy(wording = it)) },
-                descriptions = Wording.entries.map { it.description },
+                descriptions = Wording.entries.map { getString(it.description) },
             ))
 
-            addView(sectionHeader("Speech"))
-            addView(switch("Remove filler words", "Um, uh, hmm, huh, like, you know", { it.removeFillers }) { s, on -> s.copy(removeFillers = on) })
+            addView(sectionHeader(getString(R.string.speech)))
+            addView(switch(getString(R.string.remove_filler_words), getString(R.string.um_uh_hmm_huh_like), { it.removeFillers }) { s, on -> s.copy(removeFillers = on) })
             addView(switch(
-                "Drop restarted phrases", "\"I need, I know we need eggs\" becomes \"I know we need eggs\"",
+                getString(R.string.drop_restarted_phrases), getString(R.string.i_need_i_know_we),
                 { it.dropRestarts },
             ) { s, on -> s.copy(dropRestarts = on) })
             addView(switch(
-                "Keep only the correction", "\"Tuesday, I mean Wednesday\" becomes \"Wednesday\"",
+                getString(R.string.keep_only_the_correction), getString(R.string.tuesday_i_mean_wednesday_becomes),
                 { it.keepCorrections },
             ) { s, on -> s.copy(keepCorrections = on) })
 
-            addView(sectionHeader("Punctuation and layout"))
+            addView(sectionHeader(getString(R.string.punctuation_and_layout)))
             addView(switch(
-                "Fix punctuation and capitalization", "Counts for Keep my words; rewritten sentences always have it",
+                getString(R.string.fix_punctuation_and_capitalization), getString(R.string.counts_for_keep_my_words),
                 { it.punctuation },
             ) { s, on -> s.copy(punctuation = on) })
-            addView(switch("End questions with a question mark", "", { it.questionMarks }) { s, on -> s.copy(questionMarks = on) })
+            addView(switch(getString(R.string.end_questions_with_a_question), "", { it.questionMarks }) { s, on -> s.copy(questionMarks = on) })
             addView(switch(
-                "Spoken punctuation", "\"Hello comma world\" becomes \"Hello, world\"",
+                getString(R.string.spoken_punctuation), getString(R.string.hello_comma_world_becomes_hello),
                 { it.spokenPunctuation },
             ) { s, on -> s.copy(spokenPunctuation = on) })
-            addView(switch("Make lists", "3 or more items go on separate lines", { it.formatLists }) { s, on -> s.copy(formatLists = on) })
+            addView(switch(getString(R.string.make_lists), getString(R.string.three_or_more_items_go), { it.formatLists }) { s, on -> s.copy(formatLists = on) })
 
-            addView(sectionHeader("Special"))
+            addView(sectionHeader(getString(R.string.special)))
             addView(switch(
-                "Technical terms", "Names of programs, spoken symbols, and \"command: …\" for a shell command",
+                getString(R.string.technical_terms), getString(R.string.names_of_programs_spoken_symbols),
                 { it.technical },
             ) { s, on -> s.copy(technical = on) })
-            addView(note("Misheard words and missing letters are always repaired."))
+            addView(note(getString(R.string.misheard_words_and_missing_letters)))
 
             if (preset == null) {
-                addView(sectionHeader("This style"))
-                addView(reportAsButton(settingsRow("Rename", "", icon = R.drawable.ic_sym_edit_note) { askName(leaving = false) }))
-                addView(reportAsButton(settingsRow("Delete", "", icon = R.drawable.ic_sym_delete) { confirmDelete() }))
+                addView(sectionHeader(getString(R.string.this_style)))
+                addView(reportAsButton(settingsRow(getString(R.string.rename), "", icon = R.drawable.ic_sym_edit_note) { askName(leaving = false) }))
+                addView(reportAsButton(settingsRow(getString(R.string.delete), "", icon = R.drawable.ic_sym_delete) { confirmDelete() }))
             }
         }
         // First build is before resume; [onResume] refreshes then. A rebuild while resumed fills the new rows.
@@ -151,7 +151,7 @@ class CleanupStyleActivity : SettingsScreen() {
     private fun useRow() = MaterialRadioButton(this).let { radio ->
         radio.isClickable = false
         radio.isFocusable = false
-        settingsRow("Use this style", "For every app without a style of its own", radio) {
+        settingsRow(getString(R.string.use_this_style), getString(R.string.for_every_app_without_a), radio) {
             CleanupPrompts.selectId(prefs(), id)
             refresh()
         }.also { row ->
@@ -184,17 +184,17 @@ class CleanupStyleActivity : SettingsScreen() {
     /** Names the [draft] and saves it, or renames a style of the user's own. [leaving]: closes the screen after that. */
     private fun askName(leaving: Boolean) {
         val changed = draft
-        val field = textField("Name", placeholder = "Work emails") {
+        val field = textField(getString(R.string.name), placeholder = getString(R.string.work_emails)) {
             isSingleLine = true
-            setText(preset?.let { CleanupPrompts.ownName(it, CleanupPrompts.load(prefs()).custom) } ?: shownName)
+            setText(preset?.let { CleanupPrompts.uniqueName(getString(R.string.my_style, getString(it.title)), CleanupPrompts.load(prefs()).custom) } ?: shownName)
         }
         val builder = MaterialAlertDialogBuilder(this)
-            .setTitle(if (changed != null) "Save as my own style?" else "Rename style")
+            .setTitle(if (changed != null) getString(R.string.save_as_my_own_style_question) else getString(R.string.rename_style))
             .setView(dialogContent(field))
-            .setPositiveButton("Save", null)
-            .setNegativeButton("Cancel", null)
-        if (changed != null) builder.setMessage("It joins your styles and the hot bar. ${preset?.title} stays as it was.")
-        if (leaving) builder.setNeutralButton("Discard") { _, _ ->
+            .setPositiveButton(getString(R.string.save), null)
+            .setNegativeButton(getString(R.string.cancel), null)
+        if (changed != null) builder.setMessage(getString(R.string.it_joins_your_styles_and, shownName))
+        if (leaving) builder.setNeutralButton(getString(R.string.discard)) { _, _ ->
             draft = null
             finish()
         }
@@ -203,7 +203,7 @@ class CleanupStyleActivity : SettingsScreen() {
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val name = field.input.text.toString().trim()
                 if (name.isEmpty()) {
-                    toast("Enter a name")
+                    toast(getString(R.string.enter_a_name))
                     return@setOnClickListener
                 }
                 dialog.dismiss()
@@ -221,19 +221,19 @@ class CleanupStyleActivity : SettingsScreen() {
             id = style.id
             draft = null
             CleanupPrompts.upsert(prefs(), style)
-            toast("$name is saved and in use")
+            toast(getString(R.string.is_saved_and_in_use, name))
         } else own()?.let { CleanupPrompts.upsert(prefs(), it.copy(name = name)) }
     }
 
     private fun confirmDelete() {
         showDialog(MaterialAlertDialogBuilder(this)
-            .setTitle("Delete $shownName?")
-            .setMessage("If it is in use, the built-in style you used last is used instead.")
-            .setPositiveButton("Delete") { _, _ ->
+            .setTitle(getString(R.string.delete_question, shownName))
+            .setMessage(getString(R.string.if_it_is_in_use))
+            .setPositiveButton(getString(R.string.delete)) { _, _ ->
                 CleanupPrompts.delete(prefs(), id)
                 finish()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(getString(R.string.cancel), null)
             .create())
     }
 

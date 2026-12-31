@@ -22,8 +22,8 @@ class TranslationSettingsActivity :
     private var statusText: TextView? = null
 
     override fun buildScreen(savedInstanceState: Bundle?) {
-        setScreen(title = "Translation") {
-            val howItWorks = settingsRow("How it works", "", icon = R.drawable.ic_sym_info)
+        setScreen(title = getString(R.string.translation)) {
+            val howItWorks = settingsRow(getString(R.string.how_it_works), "", icon = R.drawable.ic_sym_info)
             statusText = howItWorks.subtitle()
             // The row is built with an empty subtitle, which it hides: fill it at once.
             showStatus()
@@ -34,19 +34,17 @@ class TranslationSettingsActivity :
             }
             addView(howItWorks)
 
-            addView(sectionHeader("Languages"))
-            addView(note("Pick up to 6. Budgie offers them in this order when you hold the button. Your own language (set under Speech to text) is left out."))
-            Prefs.LANGUAGES.forEach { (code, name) ->
-                // The list's "" entry means detection, which is no target.
-                if (code.isEmpty()) return@forEach
+            addView(sectionHeader(getString(R.string.languages)))
+            addView(note(getString(R.string.pick_up_to_6_budgie)))
+            languageRows().forEach { (code, name) ->
                 addView(toggleRow(name, "", get = { prefs().translationLanguages().contains(code) }) { on -> switchLanguage(code, on) })
             }
 
-            addView(sectionHeader("Translated by"))
-            addView(reportAsButton(navRow("Service and model", CleanupPromptsActivity::class.java, R.drawable.ic_sym_auto_awesome) {
+            addView(sectionHeader(getString(R.string.translated_by)))
+            addView(reportAsButton(navRow(getString(R.string.service_and_model), CleanupPromptsActivity::class.java, R.drawable.ic_sym_auto_awesome) {
                 val target = prefs().postProcessingTarget()
-                val using = target.provider?.let { "${it.label}, ${target.model}" } ?: "No service picked"
-                "$using. The same as for cleanup, and set there."
+                val using = target.provider?.let { "${it.label}, ${target.model}" } ?: getString(R.string.no_service_picked)
+                getString(R.string.the_same_as_for_cleanup, using)
             }))
         }
     }
@@ -57,7 +55,7 @@ class TranslationSettingsActivity :
         val after = Translation.toggle(before, code)
         if (after == before) {
             // The row reads the pref again on refresh, so it stays off.
-            if (on) toast("Only ${Translation.MAX_LANGUAGES} languages fit: switch one off first")
+            if (on) toast(getString(R.string.only_languages_fit_switch_one, Translation.MAX_LANGUAGES))
             return
         }
         prefs().edit { put(Prefs.TRANSLATION_LANGUAGES, after.joinToString(",")) }
@@ -67,9 +65,9 @@ class TranslationSettingsActivity :
         val view = statusText ?: return
         val prefs = prefs()
         val aiConfigured = prefs.postProcessingTarget().isConfigured
-        view.text = Translation.statusText(
+        view.text = text(Translation.statusText(
             prefs.translationLanguages(), prefs[Prefs.LANGUAGE], aiConfigured, whisperFound.takeUnless { aiConfigured },
-        )
+        ))
         // A row hides an empty subtitle when it is built; the status always has text.
         view.isVisible = view.text.isNotEmpty()
     }

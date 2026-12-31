@@ -17,7 +17,7 @@ import android.widget.Toast
 // docs/specs/04-models-and-downloads.md, "Starting a download" and "The service".
 
 /** What the one download notification shows. */
-internal data class DownloadNotification(val title: String, val percent: Int, val indeterminate: Boolean)
+internal data class DownloadNotification(val title: UiText, val percent: Int, val indeterminate: Boolean)
 
 /** How [DownloadService.start] went. */
 enum class StartResult { STARTED, ALREADY_RUNNING, NO_SPACE, REFUSED }
@@ -32,13 +32,13 @@ internal fun summarizeDownloads(
     if (single != null) {
         val name = catalog.firstOrNull { it.archive == single.key }?.name ?: single.key
         val state = single.value
-        return if (state is DownloadState.Downloading) DownloadNotification("Downloading $name", wholePercent(state.progress), false)
-        else DownloadNotification("Installing $name", 0, true)
+        return if (state is DownloadState.Downloading) DownloadNotification(UiText(R.string.downloading_named, name), wholePercent(state.progress), false)
+        else DownloadNotification(UiText(R.string.installing_named, name), 0, true)
     }
-    if (active.values.none { it is DownloadState.Downloading }) return DownloadNotification("Installing ${active.size} models", 0, true)
+    if (active.values.none { it is DownloadState.Downloading }) return DownloadNotification(UiText.Plural(R.plurals.installing_models, active.size), 0, true)
     // One that is already installing has all its bytes.
     val percents = active.values.map { if (it is DownloadState.Downloading) wholePercent(it.progress) else 100 }
-    return DownloadNotification("Downloading ${active.size} models", percents.sum() / percents.size, false)
+    return DownloadNotification(UiText.Plural(R.plurals.downloading_models, active.size), percents.sum() / percents.size, false)
 }
 
 /** Keeps the process alive while downloads run; [ModelDownloader] does the work. */
@@ -82,8 +82,8 @@ class DownloadService : Service() {
         }
 
         /** A refused start is the one message that is read long after the tap: a long toast. */
-        private fun toast(ctx: Context, text: String, long: Boolean = false) =
-            Toast.makeText(ctx, text, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+        private fun toast(ctx: Context, text: UiText, long: Boolean = false) =
+            Toast.makeText(ctx, ctx.text(text), if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
@@ -101,7 +101,7 @@ class DownloadService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        val channel = NotificationChannel(CHANNEL_ID, "Model downloads", NotificationManager.IMPORTANCE_LOW)
+        val channel = NotificationChannel(CHANNEL_ID, getString(R.string.model_downloads), NotificationManager.IMPORTANCE_LOW)
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         ModelDownloader.addListener(listener)
         wakeLock = getSystemService(PowerManager::class.java)
@@ -121,7 +121,7 @@ class DownloadService : Service() {
         val archive = intent?.getStringExtra(EXTRA_ARCHIVE)
         val model = MODEL_CATALOG.firstOrNull { it.archive == archive }
         val summary = summarizeDownloads(ModelDownloader.activeDownloads())
-            ?: DownloadNotification("Downloading ${model?.name ?: "a model"}", 0, true)
+            ?: DownloadNotification(model?.let { UiText(R.string.downloading_named, it.name) } ?: UiText(R.string.downloading_a_model), 0, true)
         try {
             startForeground(NOTIFICATION_ID, notification(summary), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             shown = summary
@@ -177,9 +177,9 @@ class DownloadService : Service() {
         if (state is DownloadState.Paused) return
         val ours = model.archive in handled
         when (state) {
-            DownloadState.Done -> toast(this, "${model.name} ready")
-            is DownloadState.Error -> if (ours) toast(this, "${model.name}: ${state.message}")
-            DownloadState.Cancelled -> if (ours) toast(this, "${model.name}: download cancelled")
+            DownloadState.Done -> toast(this, UiText(R.string.model_ready, model.name))
+            is DownloadState.Error -> if (ours) toast(this, UiText(R.string.model_and_error, model.name, state.message))
+            DownloadState.Cancelled -> if (ours) toast(this, UiText(R.string.download_cancelled, model.name))
             else -> Unit
         }
         if (state == DownloadState.Done || state is DownloadState.Error || state == DownloadState.Cancelled) handled -= model.archive
@@ -239,13 +239,13 @@ class DownloadService : Service() {
         )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(summary.title)
+            .setContentTitle(text(summary.title))
             .setContentText(if (summary.indeterminate) "" else "${summary.percent}%")
             .setProgress(100, summary.percent, summary.indeterminate)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
-            .addAction(Notification.Action.Builder(null, "Cancel", cancel).build())
+            .addAction(Notification.Action.Builder(null, getString(R.string.cancel), cancel).build())
             .build()
     }
 }

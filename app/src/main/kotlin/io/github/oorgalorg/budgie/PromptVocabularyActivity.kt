@@ -31,57 +31,54 @@ internal class PromptVocabularyActivity : SettingsScreen() {
             SharedFolder.pick(this, uri)
         } catch (e: SecurityException) {
             Log.w("Budgie", "No lasting access to the picked folder: ${e.javaClass.simpleName}")
-            return@registerForActivityResult toast("This folder can't be used. Pick another one.")
+            return@registerForActivityResult toast(getString(R.string.this_folder_cant_be_used))
         }
         checkSync()
         refresh()
     }
 
     override fun buildScreen(savedInstanceState: Bundle?) {
-        setScreen("Backup and sync") {
+        setScreen(getString(R.string.backup_and_sync)) {
             addView(note(
-                "Moves your vocabulary, your cleanup prompts, and your cleanup style to another phone, in one file. It holds no API " +
-                    "keys. The file includes extra instructions. Android's backup already includes both lists, extra instructions, and the cleanup style."
+                getString(R.string.moves_your_vocabulary_your_cleanup)
             ))
-            addView(sectionHeader("File"))
-            addView(reportAsButton(settingsRow("Export", "Save both lists to a file", icon = R.drawable.ic_sym_download) {
+            addView(sectionHeader(getString(R.string.file)))
+            addView(reportAsButton(settingsRow(getString(R.string.export_file), getString(R.string.save_both_lists_to_a), icon = R.drawable.ic_sym_download) {
                 launch { createFile.launch(PromptVocabularyFile.NAME) }
             }))
-            addView(reportAsButton(settingsRow("Import", "Add a file's lists to yours, or replace yours", icon = R.drawable.ic_sym_edit_note) {
+            addView(reportAsButton(settingsRow(getString(R.string.import_file), getString(R.string.add_a_files_lists_to), icon = R.drawable.ic_sym_edit_note) {
                 // Many file managers report a .json file as something else.
                 launch { openFile.launch(arrayOf("*/*")) }
             }))
 
-            addView(sectionHeader("Folder"))
-            val folderRow = reportAsButton(settingsRow("Folder", "", icon = R.drawable.ic_sym_link) {
+            addView(sectionHeader(getString(R.string.folder)))
+            val folderRow = reportAsButton(settingsRow(getString(R.string.folder), "", icon = R.drawable.ic_sym_link) {
                 launch { pickFolder.launch(SharedFolder.of(this@PromptVocabularyActivity)?.tree) }
             })
             addView(folderRow)
             val sync = toggleRow(
-                "Keep in sync", "", R.drawable.ic_sym_dns,
+                getString(R.string.keep_in_sync), "", R.drawable.ic_sym_dns,
                 get = { prefs()[Prefs.PROMPT_FILE_SYNC] },
                 set = { on -> prefs().edit { put(Prefs.PROMPT_FILE_SYNC, on) } },
             )
             addView(sync)
-            val save = reportAsButton(settingsRow("Save to the folder", "Replaces the file there", icon = R.drawable.ic_sym_download) {
+            val save = reportAsButton(settingsRow(getString(R.string.save_to_the_folder), getString(R.string.replaces_the_file_there), icon = R.drawable.ic_sym_download) {
                 val folder = SharedFolder.of(this@PromptVocabularyActivity) ?: return@settingsRow
                 export({ folder.save(it) }, ::checkSync)
             })
             addView(save)
-            val load = reportAsButton(settingsRow("Load from the folder", "Add its lists to yours, or replace yours", icon = R.drawable.ic_sym_edit_note) {
+            val load = reportAsButton(settingsRow(getString(R.string.load_from_the_folder), getString(R.string.add_its_lists_to_yours), icon = R.drawable.ic_sym_edit_note) {
                 val folder = SharedFolder.of(this@PromptVocabularyActivity) ?: return@settingsRow
                 import(folder.tree)
             })
             addView(load)
-            val forget = reportAsButton(settingsRow("Forget the folder", "The file stays where it is", icon = R.drawable.ic_sym_close) {
+            val forget = reportAsButton(settingsRow(getString(R.string.forget_the_folder), getString(R.string.the_file_stays_where_it), icon = R.drawable.ic_sym_close) {
                 SharedFolder.pick(this@PromptVocabularyActivity, null)
                 refresh()
             })
             addView(forget)
             addView(note(
-                "Pick a folder that something else copies between your phones, such as Syncthing. While it is " +
-                    "kept in sync, an edit on one phone reaches the other; if both changed, the lists are " +
-                    "merged. It runs only while Budgie's accessibility service is on."
+                getString(R.string.pick_a_folder_that_something)
             ))
 
             savedInstanceState?.getString(DialogTags.ARG_URI)?.let { import(Uri.parse(it)) }
@@ -130,29 +127,29 @@ internal class PromptVocabularyActivity : SettingsScreen() {
         val sync = DictationRuntime.promptSync
         val running = sync?.watching == true
         return when {
-            !on -> "Edits here go to the file in the folder, and its edits come here"
+            !on -> getString(R.string.edits_here_go_to_the)
             // Until the voice input method is registered, this is the accessibility service.
-            !running -> "Waiting: Budgie's accessibility service is off"
-            else -> sync.problem ?: "On"
+            !running -> getString(R.string.waiting_budgies_accessibility_service_is)
+            else -> sync.problem?.let(::text) ?: getString(R.string.on)
         }
     }
 
     private fun showFolderName(folder: SharedFolder?, into: TextView) {
-        into.text = if (folder == null) "Pick a folder for the file" else SharedFolder.nameOf(DocumentsContract.getTreeDocumentId(folder.tree))
+        into.text = if (folder == null) getString(R.string.pick_a_folder_for_the) else SharedFolder.nameOf(DocumentsContract.getTreeDocumentId(folder.tree)) ?: getString(R.string.the_picked_folder)
     }
 
     /** A phone without a file picker app has nothing that opens. */
     private fun launch(open: () -> Unit) = try {
         open()
     } catch (_: ActivityNotFoundException) {
-        toast("This phone has no file picker")
+        toast(getString(R.string.this_phone_has_no_file))
     }
 
     private fun export(write: (PromptVocabularyLists) -> Unit, saved: () -> Unit = {}) {
         val lists = PromptVocabularyFile.fromPhone(prefs())
-            ?: return toast("The saved prompts can't be read in full. Open Cleanup first.")
+            ?: return toast(getString(R.string.the_saved_prompts_cant_be))
         inBackground({ write(lists) }) { done ->
-            toast(if (done != null) "Saved" else "The file couldn't be saved")
+            toast(if (done != null) getString(R.string.saved) else getString(R.string.the_file_couldnt_be_saved))
             if (done != null) saved()
         }
     }
@@ -164,9 +161,9 @@ internal class PromptVocabularyActivity : SettingsScreen() {
         inBackground({ folder?.load() ?: SharedFolder.read(contentResolver, source) }) { content ->
             importing = null
             when (content) {
-                null -> toast("The file couldn't be read")
-                PromptVocabularyContent.Empty -> toast(if (folder != null) "The folder has no file yet" else "This file is empty")
-                is PromptVocabularyContent.Unreadable -> toast(content.reason)
+                null -> toast(getString(R.string.the_file_couldnt_be_read))
+                PromptVocabularyContent.Empty -> toast(if (folder != null) getString(R.string.the_folder_has_no_file) else getString(R.string.this_file_is_empty))
+                is PromptVocabularyContent.Unreadable -> toast(text(content.reason))
                 is PromptVocabularyContent.Lists -> askHow(content.lists, source)
             }
         }
@@ -174,28 +171,27 @@ internal class PromptVocabularyActivity : SettingsScreen() {
 
     private fun askHow(lists: PromptVocabularyLists, source: Uri) {
         showDialog(MaterialAlertDialogBuilder(this)
-            .setTitle("Import")
+            .setTitle(getString(R.string.import_file))
             .setMessage(
-                PromptVocabularyFile.describe(lists) +
-                    "\n\nMerge keeps your lists and adds what is new. A prompt that differs is added as a second one. Replace deletes your lists and takes the file's."
+                listOf(PromptVocabularyFile.describe(lists), UiText(R.string.merge_or_replace)).joined("\n\n").let(::text)
             )
-            .setPositiveButton("Merge") { _, _ ->
+            .setPositiveButton(getString(R.string.merge)) { _, _ ->
                 // The phone's lists as they are now, not as they were when the file was read.
                 val phone = PromptVocabularyFile.fromPhone(prefs())
-                    ?: return@setPositiveButton toast("The saved prompts can't be read in full. Open Cleanup first.")
-                finishImport(PromptVocabularyFile.merge(phone, lists), "Merged")
+                    ?: return@setPositiveButton toast(getString(R.string.the_saved_prompts_cant_be))
+                finishImport(PromptVocabularyFile.merge(phone, lists), getString(R.string.merged))
             }
-            .setNeutralButton("Replace") { _, _ -> confirmReplace(lists) }
-            .setNegativeButton("Cancel", null)
+            .setNeutralButton(getString(R.string.replace)) { _, _ -> confirmReplace(lists) }
+            .setNegativeButton(getString(R.string.cancel), null)
             .create(), DialogTags.IMPORT, bundleOf(DialogTags.ARG_URI to source.toString()))
     }
 
     private fun confirmReplace(lists: PromptVocabularyLists) {
         showDialog(MaterialAlertDialogBuilder(this)
-            .setTitle("Replace your lists?")
-            .setMessage("Your vocabulary, your saved prompts, your extra instructions, and your cleanup style on this phone are deleted.")
-            .setPositiveButton("Replace") { _, _ -> finishImport(lists, "Replaced") }
-            .setNegativeButton("Cancel", null)
+            .setTitle(getString(R.string.replace_your_lists))
+            .setMessage(getString(R.string.your_vocabulary_your_saved_prompts))
+            .setPositiveButton(getString(R.string.replace)) { _, _ -> finishImport(lists, getString(R.string.replaced)) }
+            .setNegativeButton(getString(R.string.cancel), null)
             .create())
     }
 

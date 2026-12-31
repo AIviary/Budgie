@@ -19,7 +19,7 @@ sealed interface DownloadState {
     data class Downloading(val progress: Float) : DownloadState
     data object Extracting : DownloadState
     data object Done : DownloadState
-    data class Error(val message: String) : DownloadState
+    data class Error(val message: UiText) : DownloadState
     data object Cancelled : DownloadState
 
     /**
@@ -73,7 +73,7 @@ object ModelDownloader {
 
     private val lock = Any()
     private val running = LinkedHashMap<String, Running>()
-    private val lastErrors = HashMap<String, String>()
+    private val lastErrors = HashMap<String, UiText>()
     private val paused = HashMap<String, Float>()
     /** Models whose folder is being deleted in place: no start, delete or discard until it's gone. */
     private val deleting = HashSet<String>()
@@ -104,7 +104,7 @@ object ModelDownloader {
 
     fun activeCount(): Int = synchronized(lock) { running.size }
 
-    fun lastError(model: Model): String? = synchronized(lock) { lastErrors[model.archive] }
+    fun lastError(model: Model): UiText? = synchronized(lock) { lastErrors[model.archive] }
 
     fun pausedProgress(model: Model): Float? = synchronized(lock) { paused[model.archive] }
 
@@ -645,7 +645,7 @@ object ModelDownloader {
     // --- Events ---
 
     /** Records [message] as the model's last error and tells the listeners. */
-    private fun recordError(model: Model, message: String) {
+    private fun recordError(model: Model, message: UiText) {
         synchronized(lock) { lastErrors[model.archive] = message }
         post(model, DownloadState.Error(message))
     }

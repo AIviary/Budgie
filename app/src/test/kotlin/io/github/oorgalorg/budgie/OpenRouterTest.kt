@@ -106,7 +106,7 @@ internal class OpenRouterTest {
 
     // --- Fetching, against canned replies ---
 
-    private class Fetched(val models: List<String>?, val error: String?, val url: String?, val headers: okhttp3.Headers?, val timeoutMs: Long?)
+    private class Fetched(val models: List<String>?, val error: UiText?, val url: String?, val headers: okhttp3.Headers?, val timeoutMs: Long?)
 
     private fun clientAnswering(status: Int, reply: String, seen: MutableList<okhttp3.Interceptor.Chain>) =
         OkHttpClient.Builder().addInterceptor { chain ->
@@ -115,9 +115,9 @@ internal class OpenRouterTest {
                 .body(ResponseBody.create(null, reply)).build()
         }.build()
 
-    private fun fetch(status: Int, reply: String, start: (OkHttpClient, (List<String>?, String?) -> Unit) -> Unit): Fetched {
+    private fun fetch(status: Int, reply: String, start: (OkHttpClient, (List<String>?, UiText?) -> Unit) -> Unit): Fetched {
         val seen = Collections.synchronizedList(mutableListOf<okhttp3.Interceptor.Chain>())
-        val answers = Collections.synchronizedList(mutableListOf<Pair<List<String>?, String?>>())
+        val answers = Collections.synchronizedList(mutableListOf<Pair<List<String>?, UiText?>>())
         val done = CountDownLatch(1)
         start(clientAnswering(status, reply, seen)) { models, error -> answers += models to error; done.countDown() }
         assertTrue("no callback", done.await(10, TimeUnit.SECONDS))
@@ -171,30 +171,30 @@ internal class OpenRouterTest {
         val rejected = fetch(401, """{"error": {"message": "Incorrect API key provided: sk-wr***ng"}}""") { client, cb ->
             OpenAiModels.listModels(target, CloudTask.POST_PROCESSING, client, cb)
         }
-        assertEquals(null to "API key rejected", rejected.models to rejected.error)
+        assertShown(null to "API key rejected", rejected.models to rejected.error)
         val down = fetch(503, "") { client, cb -> OpenRouter.listModels("text", client, cb) }
-        assertEquals(null to "The provider is overloaded, try again shortly", down.models to down.error)
+        assertShown(null to "The provider is overloaded, try again shortly", down.models to down.error)
     }
 
     @Test fun `an unreadable list is an unexpected response`() {
         val target = CloudTarget(CloudProvider.CUSTOM, "", "m", "https://pc.example/v1")
         val custom = fetch(200, "<html>Welcome</html>") { client, cb -> OpenAiModels.listModels(target, CloudTask.TRANSCRIPTION, client, cb) }
-        assertEquals(null to UNEXPECTED_RESPONSE, custom.models to custom.error)
+        assertShown(null to UNEXPECTED_RESPONSE, custom.models to custom.error)
         val openRouter = fetch(200, """{"models": []}""") { client, cb -> OpenRouter.listModels("text", client, cb) }
-        assertEquals(null to UNEXPECTED_RESPONSE, openRouter.models to openRouter.error)
+        assertShown(null to UNEXPECTED_RESPONSE, openRouter.models to openRouter.error)
     }
 
     @Test fun `a list request that can't be built says why, once`() {
         val seen = Collections.synchronizedList(mutableListOf<okhttp3.Interceptor.Chain>())
         val client = clientAnswering(500, "{}", seen)
-        val answers = mutableListOf<Pair<List<String>?, String?>>()
+        val answers = mutableListOf<Pair<List<String>?, UiText?>>()
         val badHost = CloudTarget(CloudProvider.CUSTOM, "", "m", "https://bad host.example/v1")
         OpenAiModels.listModels(badHost, CloudTask.TRANSCRIPTION, client) { models, error -> answers += models to error }
         val badKey = CloudTarget(CloudProvider.CUSTOM, "gsk\u0001", "m", "https://pc.example/v1")
         OpenAiModels.listModels(badKey, CloudTask.TRANSCRIPTION, client) { models, error -> answers += models to error }
         Thread.sleep(50)
-        assertEquals(
-            listOf<Pair<List<String>?, String?>>(null to "Invalid server address", null to "The API key contains invalid characters"),
+        assertShown(
+            listOf(null to "Invalid server address", null to "The API key contains invalid characters"),
             answers,
         )
         assertEquals(0, seen.size)

@@ -166,13 +166,13 @@ internal class TranslationTest {
     // --- Messages ---
 
     @Test fun `each pick has its message and duration`() {
-        assertEquals("Translating into Spanish" to 2000L, Translation.pickMessage("es", AI))
-        assertEquals("Translating into English" to 2000L, Translation.pickMessage("en", AI))
-        assertEquals(
+        assertShown("Translating into Spanish" to 2000L, Translation.pickMessage("es", AI))
+        assertShown("Translating into English" to 2000L, Translation.pickMessage("en", AI))
+        assertShown(
             "Translating into English with Whisper, on the phone" to 2000L,
             Translation.pickMessage("en", WHISPER),
         )
-        assertEquals(
+        assertShown(
             "To translate, set up an AI cleanup provider, or install Whisper Base or Small for English" to 4000L,
             Translation.pickMessage("fr", null),
         )
@@ -236,44 +236,44 @@ internal class TranslationTest {
         "only, Whisper Base or Small can translate on the phone instead."
 
     @Test fun `with a provider the status says its model translates, from your language if set`() {
-        assertEquals(
+        assertShown(
             "$howTo\n\nYour cleanup and translation model translates from German into the language you pick." +
                 "\n\nOffered: Spanish, French.",
             Translation.statusText(listOf("es", "fr"), "de", aiConfigured = true, whisperInstalled = null),
         )
-        assertEquals(
+        assertShown(
             "$howTo\n\nYour cleanup and translation model translates into the language you pick.\n\nNo languages picked yet.",
             Translation.statusText(emptyList(), "", aiConfigured = true, whisperInstalled = false),
         )
     }
 
     @Test fun `without a provider the status says what translates once the lookup answered`() {
-        assertEquals(
+        assertShown(
             "$howTo\n\n$withWhisper\n\nOffered: English.",
             Translation.statusText(listOf("en"), "", aiConfigured = false, whisperInstalled = true),
         )
-        assertEquals(
+        assertShown(
             "$howTo\n\n$withoutWhisper\n\nOffered: English.",
             Translation.statusText(listOf("en"), "", aiConfigured = false, whisperInstalled = false),
         )
         // Until the lookup answers, that paragraph is left out.
-        assertEquals(
+        assertShown(
             "$howTo\n\nOffered: English.",
             Translation.statusText(listOf("en"), "", aiConfigured = false, whisperInstalled = null),
         )
     }
 
     @Test fun `the languages paragraph names your own language and those that need a provider`() {
-        assertEquals(
+        assertShown(
             "$howTo\n\n$withoutWhisper\n\nOffered: English. German is your own language, so it is left out. " +
                 "These need a provider: Italian, Polish.",
             Translation.statusText(listOf("it", "de", "en", "pl"), "de", aiConfigured = false, whisperInstalled = false),
         )
-        assertEquals(
+        assertShown(
             "$howTo\n\n$withWhisper\n\nNone of them is offered right now. These need a provider: Spanish, French.",
             Translation.statusText(listOf("es", "fr"), "", aiConfigured = false, whisperInstalled = true),
         )
-        assertEquals(
+        assertShown(
             "$howTo\n\nYour cleanup and translation model translates from English into the language you pick." +
                 "\n\nNone of them is offered right now. English is your own language, so it is left out.",
             Translation.statusText(listOf("en"), "en", aiConfigured = true, whisperInstalled = null),
@@ -281,16 +281,16 @@ internal class TranslationTest {
     }
 
     @Test fun `the main screen lists only the offered codes`() {
-        assertEquals(
+        assertShown(
             "Hold the button, then slide inward: pick languages",
             Translation.mainSubtitle(emptyList(), "", aiConfigured = true),
         )
-        assertEquals(
+        assertShown(
             "Hold the button, then slide inward: none offered now",
             Translation.mainSubtitle(listOf("de", "es"), "", aiConfigured = false),
         )
-        assertEquals("Hold the button, then slide inward: ES · FR", Translation.mainSubtitle(listOf("es", "de", "fr"), "de", aiConfigured = true))
-        assertEquals("Hold the button, then slide inward: EN", Translation.mainSubtitle(listOf("es", "en"), "", aiConfigured = false))
+        assertShown("Hold the button, then slide inward: ES · FR", Translation.mainSubtitle(listOf("es", "de", "fr"), "de", aiConfigured = true))
+        assertShown("Hold the button, then slide inward: EN", Translation.mainSubtitle(listOf("es", "en"), "", aiConfigured = false))
     }
 
     // --- Which Whisper can translate (the names, without metadata) ---

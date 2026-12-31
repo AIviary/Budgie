@@ -24,9 +24,9 @@ internal class SetupStatusTest {
 
     @Test fun `each missing step is named, in order`() {
         val localMode = missing(audio = false, service = AccessibilityState.OFF, local = true, model = false, transcription = keyless)
-        assertEquals(listOf("microphone permission", "accessibility service", "a local model (download one under Speech to text)"), localMode)
+        assertShown(listOf("microphone permission", "accessibility service", "a local model (download one under Speech to text)"), localMode)
         val cloudMode = missing(audio = false, service = AccessibilityState.OFF, transcription = keyless, cleanup = true, cleanupTarget = keyless)
-        assertEquals(listOf("microphone permission", "accessibility service", "OpenAI API key", "OpenAI API key for cleanup"), cloudMode)
+        assertShown(listOf("microphone permission", "accessibility service", "OpenAI API key", "OpenAI API key (for AI cleanup)"), cloudMode)
     }
 
     @Test fun `a service that is on but not running is not missing`() {
@@ -35,30 +35,30 @@ internal class SetupStatusTest {
 
     @Test fun `local mode doesn't need a cloud transcription target`() {
         assertEquals(emptyList<String>(), missing(local = true, model = true, transcription = keyless))
-        assertEquals(listOf("a local model (download one under Speech to text)"), missing(local = true, transcription = keyless))
+        assertShown(listOf("a local model (download one under Speech to text)"), missing(local = true, transcription = keyless))
     }
 
     @Test fun `each task needs the key of its own provider`() {
         val openRouter = CloudTarget(CloudProvider.OPENROUTER, "sk-or-6", "openai/gpt-4o-mini")
-        assertEquals(listOf("OpenAI API key"), missing(transcription = keyless, cleanup = true, cleanupTarget = openRouter))
-        assertEquals(listOf("OpenAI API key for cleanup"), missing(local = true, model = true, cleanup = true, cleanupTarget = keyless))
+        assertShown(listOf("OpenAI API key"), missing(transcription = keyless, cleanup = true, cleanupTarget = openRouter))
+        assertShown(listOf("OpenAI API key (for AI cleanup)"), missing(local = true, model = true, cleanup = true, cleanupTarget = keyless))
     }
 
     @Test fun `a custom transcription server needs an https address`() {
         fun custom(address: String) = FakePrefs("transcription_provider" to "custom", CUSTOM_BASE_URL_PREF to address).transcriptionTarget()
-        assertEquals(listOf("custom server address"), missing(transcription = custom("")))
-        assertEquals(listOf("custom server address"), missing(transcription = custom("not an address")))
+        assertShown(listOf("custom server address"), missing(transcription = custom("")))
+        assertShown(listOf("custom server address"), missing(transcription = custom("not an address")))
         assertEquals(emptyList<String>(), missing(transcription = custom("http://pc:8000")))
-        assertEquals(listOf("https address for the custom server"), missing(transcription = custom("http://example.com:8000")))
+        assertShown(listOf("https address for the custom server"), missing(transcription = custom("http://example.com:8000")))
         assertEquals(emptyList<String>(), missing(transcription = custom("https://pc:8000")))
     }
 
     @Test fun `no provider is named as such for either task`() {
-        assertEquals(listOf("cloud provider"), missing(transcription = noProvider))
-        assertEquals(listOf("cloud provider for cleanup"), missing(cleanup = true, cleanupTarget = noProvider))
+        assertShown(listOf("cloud provider"), missing(transcription = noProvider))
+        assertShown(listOf("cloud provider (for AI cleanup)"), missing(cleanup = true, cleanupTarget = noProvider))
         val restored = FakePrefs("transcription_provider" to "anthropic", "post_processing_provider" to "newer-provider", "api_key" to "sk")
         val both = missing(transcription = restored.transcriptionTarget(), cleanup = true, cleanupTarget = restored.postProcessingTarget())
-        assertEquals(listOf("cloud provider", "cloud provider for cleanup"), both)
+        assertShown(listOf("cloud provider", "cloud provider (for AI cleanup)"), both)
     }
 
     @Test fun `in hold mode a missing cleanup key or provider doesn't block setup`() {
@@ -66,20 +66,20 @@ internal class SetupStatusTest {
         val speech = FakePrefs("api_key" to "sk-6").transcriptionTarget()
         assertEquals(emptyList<String>(), missing(transcription = speech, cleanup = false, cleanupTarget = noKey))
         assertEquals(emptyList<String>(), missing(transcription = speech, cleanup = false, cleanupTarget = noProvider))
-        assertEquals(listOf("OpenAI API key for cleanup"), missing(transcription = speech, cleanup = true, cleanupTarget = noKey))
+        assertShown(listOf("OpenAI API key (for AI cleanup)"), missing(transcription = speech, cleanup = true, cleanupTarget = noKey))
     }
 
     @Test fun `the status line is null only when ready`() {
         assertNull(setupStatusLine(emptyList(), AccessibilityState.RUNNING))
-        assertEquals("Missing: microphone permission, accessibility service",
-            setupStatusLine(listOf("microphone permission", "accessibility service"), AccessibilityState.OFF))
+        assertShown("Missing: microphone permission, accessibility service.",
+            setupStatusLine(listOf(ui("microphone permission"), ui("accessibility service")), AccessibilityState.OFF))
     }
 
     @Test fun `a service that is on but not running gets its own sentence`() {
-        assertEquals("The accessibility service is on but not running",
+        assertShown("The accessibility service is on but not running.",
             setupStatusLine(emptyList(), AccessibilityState.ENABLED_NOT_RUNNING))
-        assertEquals("Missing: microphone permission. The accessibility service is on but not running.",
-            setupStatusLine(listOf("microphone permission"), AccessibilityState.ENABLED_NOT_RUNNING))
+        assertShown("Missing: microphone permission. The accessibility service is on but not running.",
+            setupStatusLine(listOf(ui("microphone permission")), AccessibilityState.ENABLED_NOT_RUNNING))
     }
 
     @Test fun `the accessibility states`() {
@@ -87,7 +87,7 @@ internal class SetupStatusTest {
     }
 
     @Test fun `floating button only still lists the accessibility service`() {
-        assertEquals(
+        assertShown(
             listOf("accessibility service"),
             missing(service = AccessibilityState.OFF, keyboard = true, paths = InputPaths.FLOATING),
         )
@@ -99,22 +99,22 @@ internal class SetupStatusTest {
             emptyList<String>(),
             missing(service = AccessibilityState.OFF, keyboard = true, paths = InputPaths.KEYBOARD),
         )
-        assertEquals(
+        assertShown(
             listOf("keyboard voice typing"),
             missing(service = AccessibilityState.OFF, keyboard = false, paths = InputPaths.KEYBOARD),
         )
     }
 
     @Test fun `both paths list each path that is off`() {
-        assertEquals(
+        assertShown(
             listOf("accessibility service", "keyboard voice typing"),
             missing(service = AccessibilityState.OFF, keyboard = false, paths = InputPaths.BOTH),
         )
-        assertEquals(
+        assertShown(
             listOf("accessibility service"),
             missing(service = AccessibilityState.OFF, keyboard = true, paths = InputPaths.BOTH),
         )
-        assertEquals(
+        assertShown(
             listOf("keyboard voice typing"),
             missing(service = AccessibilityState.RUNNING, keyboard = false, paths = InputPaths.BOTH),
         )

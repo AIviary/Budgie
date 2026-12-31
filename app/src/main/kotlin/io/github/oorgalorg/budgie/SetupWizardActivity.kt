@@ -139,21 +139,21 @@ class SetupWizardActivity : StatusScreen() {
     private class Page(val title: String, val nextLabel: String, val fill: (LinearLayout) -> Unit, val example: TextView? = null)
 
     private fun pageFor(target: SetupStep): Page = when (target) {
-        SetupStep.WELCOME -> Page("Welcome to Budgie", "Start setup", ::welcomePage)
-        SetupStep.MICROPHONE -> Page("Microphone", NEXT, ::microphonePage)
-        SetupStep.LANGUAGE -> Page(getString(R.string.setup_language_title), NEXT, ::languagePage)
-        SetupStep.MODE -> Page("Speech to text", NEXT, ::modePage)
-        SetupStep.LOCAL_MODEL -> Page(getString(R.string.setup_model_title), NEXT, ::modelPage)
-        SetupStep.CLOUD -> Page("Speech service", NEXT, ::cloudPage)
-        SetupStep.PATHS -> Page("How will you dictate?", NEXT, ::pathsPage)
-        SetupStep.ACCESSIBILITY -> Page("Floating button", NEXT, ::accessibilityPage)
-        SetupStep.KEYBOARD -> Page("Keyboard voice typing", NEXT, ::keyboardPage)
-        SetupStep.CLEANUP -> Page("AI cleanup", NEXT, ::cleanupPage)
-        SetupStep.CLEANUP_SERVICE -> Page("Cleanup service", NEXT, ::cleanupServicePage)
-        SetupStep.CLEANUP_WHEN -> Page("When to clean up", NEXT, ::cleanupWhenPage)
-        SetupStep.CLEANUP_STYLE -> exampleText().let { result -> Page("Style", NEXT, { cleanupStylePage(it, result) }, result) }
-        SetupStep.CLEANUP_TONE -> Page("Tone", NEXT, ::cleanupTonePage)
-        SetupStep.DONE -> Page(doneTitle(toDoTitles()), "Finish", ::donePage)
+        SetupStep.WELCOME -> Page(getString(R.string.welcome_to_budgie), getString(R.string.start_setup), ::welcomePage)
+        SetupStep.MICROPHONE -> Page(getString(R.string.microphone), getString(R.string.next), ::microphonePage)
+        SetupStep.LANGUAGE -> Page(getString(R.string.setup_language_title), getString(R.string.next), ::languagePage)
+        SetupStep.MODE -> Page(getString(R.string.speech_to_text), getString(R.string.next), ::modePage)
+        SetupStep.LOCAL_MODEL -> Page(getString(R.string.setup_model_title), getString(R.string.next), ::modelPage)
+        SetupStep.CLOUD -> Page(getString(R.string.speech_service), getString(R.string.next), ::cloudPage)
+        SetupStep.PATHS -> Page(getString(R.string.how_will_you_dictate), getString(R.string.next), ::pathsPage)
+        SetupStep.ACCESSIBILITY -> Page(getString(R.string.floating_button), getString(R.string.next), ::accessibilityPage)
+        SetupStep.KEYBOARD -> Page(getString(R.string.keyboard_voice_typing), getString(R.string.next), ::keyboardPage)
+        SetupStep.CLEANUP -> Page(getString(R.string.ai_cleanup), getString(R.string.next), ::cleanupPage)
+        SetupStep.CLEANUP_SERVICE -> Page(getString(R.string.cleanup_service), getString(R.string.next), ::cleanupServicePage)
+        SetupStep.CLEANUP_WHEN -> Page(getString(R.string.when_to_clean_up), getString(R.string.next), ::cleanupWhenPage)
+        SetupStep.CLEANUP_STYLE -> exampleText().let { result -> Page(getString(R.string.style), getString(R.string.next), { cleanupStylePage(it, result) }, result) }
+        SetupStep.CLEANUP_TONE -> Page(getString(R.string.tone), getString(R.string.next), ::cleanupTonePage)
+        SetupStep.DONE -> Page(text(doneTitle(toDoTitles())), getString(R.string.finish), ::donePage)
     }
 
     /**
@@ -203,7 +203,7 @@ class SetupWizardActivity : StatusScreen() {
     private fun next() {
         val stays = when (step) {
             SetupStep.LOCAL_MODEL -> !catalogModelChosen().also { chosen ->
-                if (!chosen) toast("Download a model first, or go back and pick In the cloud")
+                if (!chosen) toast(getString(R.string.download_a_model_first_or))
             }
             SetupStep.CLOUD -> saveCloud(shownProvider(CloudTask.TRANSCRIPTION)) != CloudSave.SAVED
             SetupStep.CLEANUP_SERVICE -> !storeCleanupService()
@@ -265,7 +265,7 @@ class SetupWizardActivity : StatusScreen() {
         onRefresh {
             val total = setupSteps(useLocal(), paths(), cleanupPages()).size
             progress.max = total
-            val position = "Step $number of $total"
+            val position = getString(R.string.step_of, number, total)
             words.text = position
         }
         progress.max = setupSteps(useLocal(), paths(), cleanupPages()).size
@@ -332,24 +332,24 @@ class SetupWizardActivity : StatusScreen() {
 
     private fun welcomePage(page: LinearLayout) {
         page.addView(appIcon())
-        page.addView(body("Speak, and your words appear in almost any app. A few questions and you're ready. It takes about two minutes, plus a download if your speech stays on this phone."))
-        page.addView(sectionHeader("What you set up"))
-        page.addView(settingsRow("Speech to text", "The microphone, and what turns your speech into text", icon = R.drawable.ic_sym_mic))
-        page.addView(settingsRow("Dictating", "A floating button, your keyboard's microphone key, or both", icon = R.drawable.ic_sym_touch_app))
-        page.addView(settingsRow("AI cleanup", "If you like: tidies up what you said", icon = R.drawable.ic_sym_auto_awesome))
-        page.addView(note("You can change all of it later in the settings."))
-        page.addView(reportAsButton(settingsRow("Skip setup", "Set everything up yourself in the settings", icon = R.drawable.ic_sym_tune) { complete() }))
+        page.addView(body(getString(R.string.speak_and_your_words_appear)))
+        page.addView(sectionHeader(getString(R.string.what_you_set_up)))
+        page.addView(settingsRow(getString(R.string.speech_to_text), getString(R.string.the_microphone_and_what_turns), icon = R.drawable.ic_sym_mic))
+        page.addView(settingsRow(getString(R.string.dictating), getString(R.string.a_floating_button_your_keyboards), icon = R.drawable.ic_sym_touch_app))
+        page.addView(settingsRow(getString(R.string.ai_cleanup), getString(R.string.if_you_like_tidies_up), icon = R.drawable.ic_sym_auto_awesome))
+        page.addView(note(getString(R.string.you_can_change_all_of)))
+        page.addView(reportAsButton(settingsRow(getString(R.string.skip_setup), getString(R.string.set_everything_up_yourself_in), icon = R.drawable.ic_sym_tune) { complete() }))
         page.addView(reportAsButton(settingsRow(
-            "Privacy policy", "What Budgie keeps on your phone and what it sends", icon = R.drawable.ic_sym_lock,
+            getString(R.string.privacy_policy), getString(R.string.what_budgie_keeps_on_your), icon = R.drawable.ic_sym_lock,
         ) { openUrl(HelpActivity.PRIVACY_URL) }))
     }
 
     private fun microphonePage(page: LinearLayout) {
-        page.addView(body("Budgie records only while you dictate: from your tap until your second tap."))
-        val allow = reportAsButton(settingsRow("Allow microphone", "", icon = R.drawable.ic_sym_mic) { mic.tap() })
+        page.addView(body(getString(R.string.budgie_records_only_while_you)))
+        val allow = reportAsButton(settingsRow(getString(R.string.allow_microphone), "", icon = R.drawable.ic_sym_mic) { mic.tap() })
         val state = allow.subtitle()
         onRefresh {
-            state.text = micRowSubtitle(mic.granted, mic.memory == MicMemory.BLOCKED)
+            state.text = text(micRowSubtitle(mic.granted, mic.memory == MicMemory.BLOCKED))
             state.isVisible = true
         }
         page.addView(allow)
@@ -357,7 +357,7 @@ class SetupWizardActivity : StatusScreen() {
 
     private fun languagePage(page: LinearLayout) {
         page.addView(body(getString(R.string.setup_language_question)))
-        page.addView(choiceRow(getString(R.string.your_language), Prefs.LANGUAGES, R.drawable.ic_sym_language, current = ::shownLanguage, onPick = ::storeLanguage))
+        page.addView(choiceRow(getString(R.string.your_language), spokenLanguages(), R.drawable.ic_sym_language, current = ::shownLanguage, onPick = ::storeLanguage))
         page.addView(note(getString(R.string.setup_language_note)))
     }
 
@@ -380,7 +380,7 @@ class SetupWizardActivity : StatusScreen() {
         page.addView(option(
             getString(R.string.setup_mode_cloud), getString(R.string.setup_mode_cloud_note), R.drawable.ic_sym_cloud, checked = { !useLocal() },
         ) { chooseMode(local = false) })
-        page.addView(note(AUDIO_NOTE))
+        page.addView(note(getString(AUDIO_NOTE)))
     }
 
     /** Writes the mode only when it changes; the service loads or frees the model itself. */
@@ -422,29 +422,29 @@ class SetupWizardActivity : StatusScreen() {
     }
 
     private fun cloudPage(page: LinearLayout) {
-        page.addView(body("Pick the service that turns your speech into text, then add your API key for it. $KEY_EXPLAINED"))
+        page.addView(body(getString(R.string.pick_the_service_that_turns, getString(R.string.key_explained))))
         providerChoice(page, CloudTask.TRANSCRIPTION)
-        page.addView(note("Claude (Anthropic) can't turn speech into text. You can pick it for AI cleanup in a later step."))
+        page.addView(note(getString(R.string.claude_anthropic_cant_turn_speech)))
     }
 
     private fun pathsPage(page: LinearLayout) {
-        page.addView(body("Pick what suits you. You can run this setup again to change it."))
+        page.addView(body(getString(R.string.pick_what_suits_you_you)))
         page.addView(option(
-            "Floating button (recommended)",
-            "A small button appears next to your keyboard while you type. Works with every keyboard. Needs Android's accessibility permission.",
+            getString(R.string.floating_button_recommended),
+            getString(R.string.a_small_button_appears_next),
             R.drawable.ic_sym_touch_app, checked = { paths() == InputPaths.FLOATING },
         ) { choosePaths(InputPaths.FLOATING) })
         page.addView(option(
-            "Keyboard voice typing",
-            "The microphone key of your keyboard opens Budgie. Depends on the keyboard.",
+            getString(R.string.keyboard_voice_typing),
+            getString(R.string.the_microphone_key_of_your),
             R.drawable.ic_sym_edit_note, checked = { paths() == InputPaths.KEYBOARD },
         ) { choosePaths(InputPaths.KEYBOARD) })
         page.addView(option(
-            "Both",
-            "The floating button and the microphone key.",
+            getString(R.string.both),
+            getString(R.string.the_floating_button_and_the),
             R.drawable.ic_sym_tune, checked = { paths() == InputPaths.BOTH },
         ) { choosePaths(InputPaths.BOTH) })
-        page.addView(note(KEYBOARD_VOICE_TYPING_GBOARD))
+        page.addView(note(getString(KEYBOARD_VOICE_TYPING_GBOARD)))
     }
 
     private fun choosePaths(paths: InputPaths) {
@@ -455,22 +455,22 @@ class SetupWizardActivity : StatusScreen() {
     }
 
     private fun keyboardPage(page: LinearLayout) {
-        page.addView(body("Tap below to open Android's keyboard settings, turn on Budgie in the list, then come back."))
-        val turnOn = reportAsButton(settingsRow("Turn on keyboard voice typing", "", icon = R.drawable.ic_sym_mic) {
+        page.addView(body(getString(R.string.tap_below_to_open_androids)))
+        val turnOn = reportAsButton(settingsRow(getString(R.string.turn_on_keyboard_voice_typing), "", icon = R.drawable.ic_sym_mic) {
             openKeyboardVoiceTypingSettings()
         })
         val state = turnOn.subtitle()
         page.addView(turnOn)
         onRefresh {
-            state.text = keyboardVoiceTypingRowSubtitle(VoiceInputMethodService.isEnabled(this))
+            state.text = text(keyboardVoiceTypingRowSubtitle(VoiceInputMethodService.isEnabled(this)))
             state.isVisible = true
         }
-        page.addView(note(KEYBOARD_VOICE_TYPING_GBOARD))
-        page.addView(note(KEYBOARD_VOICE_TYPING_WARNING))
+        page.addView(note(getString(KEYBOARD_VOICE_TYPING_GBOARD)))
+        page.addView(note(getString(KEYBOARD_VOICE_TYPING_WARNING)))
     }
 
     private fun accessibilityPage(page: LinearLayout) {
-        page.addView(body(AccessibilityDisclosure.TEXT))
+        page.addView(body(text(AccessibilityDisclosure.TEXT)))
         val agree = MaterialCheckBox(this)
         agree.setText(R.string.i_agree)
         // Ticking gives consent and unticking takes it back, right on the page that shows the disclosure.
@@ -481,11 +481,11 @@ class SetupWizardActivity : StatusScreen() {
         })
 
         val restricted = reportAsButton(settingsRow(
-            "1. Allow restricted settings", "Open App info, tap ⋮ in the top right, choose \"Allow restricted settings\"",
+            getString(R.string.step_1_allow_restricted_settings), getString(R.string.open_app_info_tap_in),
             icon = R.drawable.ic_sym_lock,
         ) { AccessibilityDisclosure.openAppInfo(this) })
-        val restrictedNote = note(RESTRICTED_NOTE)
-        val turnOn = reportAsButton(settingsRow(turnOnTitle(false), "", icon = R.drawable.ic_sym_accessibility_new) { openServiceSettings() })
+        val restrictedNote = note(getString(RESTRICTED_NOTE))
+        val turnOn = reportAsButton(settingsRow(text(turnOnTitle(false)), "", icon = R.drawable.ic_sym_accessibility_new) { openServiceSettings() })
         val turnOnHeading = turnOn.textColumn().getChildAt(0) as TextView
         val turnOnState = turnOn.subtitle()
         page.addView(restricted)
@@ -497,8 +497,8 @@ class SetupWizardActivity : StatusScreen() {
             val withRestricted = showsRestrictedSettings(Build.VERSION.SDK_INT, shown, Store.PLAY)
             restricted.isVisible = withRestricted
             restrictedNote.isVisible = withRestricted
-            turnOnHeading.text = turnOnTitle(withRestricted)
-            turnOnState.text = assistantServiceSubtitle(shown)
+            turnOnHeading.text = text(turnOnTitle(withRestricted))
+            turnOnState.text = text(assistantServiceSubtitle(shown))
             turnOnState.isVisible = true
         }
     }
@@ -512,7 +512,7 @@ class SetupWizardActivity : StatusScreen() {
     /** Google Play wants the disclosure agreed to before the accessibility settings open. */
     private fun openServiceSettings() {
         if (!AccessibilityDisclosure.hasConsent(this)) {
-            toast("Please read and agree first")
+            toast(getString(R.string.please_read_and_agree_first))
             return
         }
         AccessibilityDisclosure.openSettings(this)
@@ -523,52 +523,52 @@ class SetupWizardActivity : StatusScreen() {
         var now = readSetup()
         onRefresh {
             now = readSetup()
-            retitle(doneTitle(toDoTitles(now)))
+            retitle(text(doneTitle(toDoTitles(now))))
         }
         page.addView(statusCardView { now })
         page.addView(nextStepsView { now })
         val text = body("")
         page.addView(text)
         val tryIt = vertical(0)
-        tryIt.addView(sectionHeader("Try it"))
-        addField(tryIt, textField("Tap here and dictate something") {
+        tryIt.addView(sectionHeader(getString(R.string.try_it)))
+        addField(tryIt, textField(getString(R.string.tap_here_and_dictate_something)) {
             inputType = TYPE_CLASS_TEXT or TYPE_TEXT_FLAG_MULTI_LINE or TYPE_TEXT_FLAG_CAP_SENTENCES
             minLines = 3
             gravity = android.view.Gravity.TOP or android.view.Gravity.START
         })
         page.addView(tryIt)
         onRefresh {
-            text.text = donePageText(now.cleanupMode, now.cleanup.isConfigured, now.paths)
+            text.text = text(donePageText(now.cleanupMode, now.cleanup.isConfigured, now.paths))
             tryIt.isVisible = statusCard(now).tone == StatusTone.READY
         }
-        page.addView(sectionHeader("Your settings"))
-        page.addHomeRow("Speech to text", SpeechSettingsActivity::class.java, R.drawable.ic_sym_mic) {
-            speechSummary(now, prefs()[Prefs.MODEL_NAME])
+        page.addView(sectionHeader(getString(R.string.your_settings)))
+        page.addHomeRow(getString(R.string.speech_to_text), SpeechSettingsActivity::class.java, R.drawable.ic_sym_mic) {
+            text(speechSummary(now, prefs()[Prefs.MODEL_NAME]))
         }
-        page.addHomeRow("Cleanup", CleanupPromptsActivity::class.java, R.drawable.ic_sym_auto_awesome) {
-            cleanupSummary(now.cleanupMode, CleanupPrompts.selectedStyleAndTone(prefs()))
+        page.addHomeRow(getString(R.string.cleanup), CleanupPromptsActivity::class.java, R.drawable.ic_sym_auto_awesome) {
+            text(cleanupSummary(now.cleanupMode, CleanupPrompts.selectedStyleAndTone(prefs())))
         }
         val maker = KeepRunningScreens.current()
-        page.addHomeRow("Keep running", KeepRunningActivity::class.java, R.drawable.ic_sym_battery_full) {
-            keepRunningSummary(maker.label, maker.maker != Maker.OTHER)
+        page.addHomeRow(getString(R.string.keep_running), KeepRunningActivity::class.java, R.drawable.ic_sym_battery_full) {
+            text(keepRunningSummary(UiText(maker.label), maker.maker != Maker.OTHER))
         }
-        page.addView(note("Run this setup again any time under Help and about."))
+        page.addView(note(getString(R.string.run_this_setup_again_any)))
     }
 
     /** The titles of the main screen's next steps, so both screens say the same. */
-    private fun toDoTitles(now: SetupReading = readSetup()): List<String> = nextSteps(now).map { it.title }
+    private fun toDoTitles(now: SetupReading = readSetup()): List<UiText> = nextSteps(now).map { it.title }
 
     // --- The cleanup pages ---
 
     private fun cleanupPage(page: LinearLayout) {
-        page.addView(body("People don't speak the way they write. AI cleanup turns what you said into text you can send."))
-        page.addView(settingsRow("You say", "um can you can you send me the report by tuesday i mean wednesday", icon = R.drawable.ic_sym_mic))
-        page.addView(settingsRow("Budgie writes", "Can you send me the report by Wednesday?", icon = R.drawable.ic_sym_auto_awesome))
-        page.addView(note("The text of your dictation, never the recording, goes to an AI service you pick. You need an API key for it, and most services charge a little for each use."))
-        page.addView(note(CleanupPrompts.DISCLAIMER))
-        page.addView(sectionHeader("Do you want AI cleanup?"))
-        page.addView(option("Yes, set it up", "Pick a service, a style and a tone in the next steps", checked = { saysYesToCleanup() }) { answerCleanup(true) })
-        page.addView(option("Not now", "Your words are inserted as they were recognized", checked = { !saysYesToCleanup() }) { answerCleanup(false) })
+        page.addView(body(getString(R.string.people_dont_speak_the_way)))
+        page.addView(settingsRow(getString(R.string.you_say), getString(R.string.um_can_you_can_you), icon = R.drawable.ic_sym_mic))
+        page.addView(settingsRow(getString(R.string.budgie_writes), getString(R.string.can_you_send_me_the), icon = R.drawable.ic_sym_auto_awesome))
+        page.addView(note(getString(R.string.the_text_of_your_dictation)))
+        page.addView(note(getString(CleanupPrompts.DISCLAIMER)))
+        page.addView(sectionHeader(getString(R.string.do_you_want_ai_cleanup)))
+        page.addView(option(getString(R.string.yes_set_it_up), getString(R.string.pick_a_service_a_style), checked = { saysYesToCleanup() }) { answerCleanup(true) })
+        page.addView(option(getString(R.string.not_now), getString(R.string.your_words_are_inserted_as), checked = { !saysYesToCleanup() }) { answerCleanup(false) })
     }
 
     private fun answerCleanup(yes: Boolean) {
@@ -586,13 +586,13 @@ class SetupWizardActivity : StatusScreen() {
     }
 
     private fun cleanupServicePage(page: LinearLayout) {
-        page.addView(body("Pick the AI service that tidies up your text, then add your API key for it. $KEY_EXPLAINED"))
+        page.addView(body(getString(R.string.pick_the_ai_service_that, getString(R.string.key_explained))))
         providerChoice(page, CloudTask.POST_PROCESSING)
         // Without a key there is no way on from here but this one.
         if (shownProvider(CloudTask.POST_PROCESSING)?.let { setupOf(it).isConfigured } != true) {
-            page.addView(sectionHeader("No key yet?"))
+            page.addView(sectionHeader(getString(R.string.no_key_yet)))
             page.addView(reportAsButton(settingsRow(
-                "Set up later", "Go on without AI cleanup. You can add it any time under Cleanup in the settings.", icon = R.drawable.ic_sym_timer,
+                getString(R.string.set_up_later), getString(R.string.go_on_without_ai_cleanup), icon = R.drawable.ic_sym_timer,
             ) {
                 declineCleanup()
                 openStep(SetupStep.DONE)
@@ -614,16 +614,16 @@ class SetupWizardActivity : StatusScreen() {
     }
 
     private fun cleanupWhenPage(page: LinearLayout) {
-        page.addView(body("Should Budgie clean up everything you dictate, or only when you ask for it?"))
+        page.addView(body(getString(R.string.should_budgie_clean_up_everything)))
         page.addView(option(
-            "Always (recommended)", Prefs.cleanupHint(Prefs.CLEANUP_ALWAYS), R.drawable.ic_sym_auto_awesome,
+            getString(R.string.always_recommended), text(Prefs.cleanupHint(Prefs.CLEANUP_ALWAYS)), R.drawable.ic_sym_auto_awesome,
             checked = { shownCleanupMode() == Prefs.CLEANUP_ALWAYS },
         ) { pickCleanupMode(Prefs.CLEANUP_ALWAYS) })
         page.addView(option(
-            "Only when I hold the button", Prefs.cleanupHint(Prefs.CLEANUP_HOLD), R.drawable.ic_sym_touch_app,
+            getString(R.string.only_when_i_hold_the), text(Prefs.cleanupHint(Prefs.CLEANUP_HOLD)), R.drawable.ic_sym_touch_app,
             checked = { shownCleanupMode() == Prefs.CLEANUP_HOLD },
         ) { pickCleanupMode(Prefs.CLEANUP_HOLD) })
-        if (paths().needsKeyboard) page.addView(note("With keyboard voice typing, both clean up every dictation."))
+        if (paths().needsKeyboard) page.addView(note(getString(R.string.with_keyboard_voice_typing_both)))
     }
 
     private fun pickCleanupMode(mode: String) {
@@ -639,32 +639,33 @@ class SetupWizardActivity : StatusScreen() {
     }
 
     private fun cleanupStylePage(page: LinearLayout, example: TextView) {
-        page.addView(body("How much may Budgie change? Tap a style and watch the example below."))
+        page.addView(body(getString(R.string.how_much_may_budgie_change)))
         page.addExample(example) { styleSettings() }
         fun add(id: String, title: String, subtitle: String) = page.addView(option(title, subtitle, checked = { CleanupPrompts.selectedId(prefs()) == id }) {
             CleanupPrompts.selectId(prefs(), id)
             refresh()
         })
         for (style in CleanupStyle.entries) {
-            add(style.id, if (style == CleanupStyle.EVERYDAY) "${style.title} (recommended)" else style.title, style.subtitle)
+            val title = getString(style.title)
+            add(style.id, if (style == CleanupStyle.EVERYDAY) getString(R.string.recommended_named, title) else title, getString(style.subtitle))
         }
         // Not on a first run: styles and prompts of the user's own.
         for (own in CleanupPrompts.load(prefs()).custom) {
-            add(own.id, own.name, own.settings?.summary() ?: CleanupPrompts.preview(own.text))
+            add(own.id, own.name, own.settings?.let { text(it.summary()) } ?: CleanupPrompts.preview(own.text))
         }
-        page.addView(note("Under Cleanup in the settings you can make a style of your own."))
+        page.addView(note(getString(R.string.under_cleanup_in_the_settings)))
     }
 
     private fun cleanupTonePage(page: LinearLayout) {
-        page.addView(body("How should the result sound?"))
+        page.addView(body(getString(R.string.how_should_the_result_sound)))
         for (tone in Tone.entries) {
-            val title = if (tone == Tone.MINE) "${tone.label} (recommended)" else tone.label
-            page.addView(option(title, tone.subtitle, checked = { CleanupPrompts.tone(prefs()) == tone }) {
+            val title = if (tone == Tone.MINE) getString(R.string.recommended_named, getString(tone.label)) else getString(tone.label)
+            page.addView(option(title, getString(tone.subtitle), checked = { CleanupPrompts.tone(prefs()) == tone }) {
                 CleanupPrompts.selectTone(prefs(), tone)
                 refresh()
             })
         }
-        if (paths().needsFloating) page.addView(note("For a single dictation, hold the button and slide to pick another style or tone."))
+        if (paths().needsFloating) page.addView(note(getString(R.string.for_a_single_dictation_hold)))
     }
 
     // --- Providers and keys ---
@@ -686,23 +687,23 @@ class SetupWizardActivity : StatusScreen() {
     /** One option per provider of [task], then the address field (custom only) and the key field. */
     private fun providerChoice(page: LinearLayout, task: CloudTask) {
         for (provider in task.providers) {
-            page.addView(option(provider.label, providerHint(provider, savedKey(provider).isNotEmpty()), checked = { shownProvider(task) == provider }) { pickProvider(task, provider) })
+            page.addView(option(provider.label, providerHint(provider, savedKey(provider).isNotEmpty())?.let(::text).orEmpty(), checked = { shownProvider(task) == provider }) { pickProvider(task, provider) })
         }
         val provider = shownProvider(task)
-        if (provider != null) page.addView(sectionHeader(if (provider == CloudProvider.CUSTOM) "Your server" else "Your key"))
+        if (provider != null) page.addView(sectionHeader(if (provider == CloudProvider.CUSTOM) getString(R.string.your_server) else getString(R.string.your_key)))
         provider?.keyUrl?.takeIf { savedKey(provider).isEmpty() }?.let { url ->
             page.addView(reportAsButton(settingsRow(
-                "Get a key", "Opens the ${provider.label} website. Sign in, create a key and copy it. Then paste it below.", icon = R.drawable.ic_sym_key,
+                getString(R.string.get_a_key), getString(R.string.opens_the_website_sign_in, provider.label), icon = R.drawable.ic_sym_key,
             ) { openUrl(url) }))
         }
         val address = if (provider != CloudProvider.CUSTOM) null else {
             val start = restoredAddress ?: drafts.address() ?: storedAddress()
-            textField("Server address", placeholder = "https://api.groq.com/openai/v1") { asAddressField(start) }.also { field ->
+            textField(getString(R.string.server_address), placeholder = "https://api.groq.com/openai/v1") { asAddressField(start) }.also { field ->
                 // An answer to the key question was about the address it asked for.
-                field.helperText = lanHttpWarning(start)
+                field.helperText = lanHttpWarning(start)?.let(::getString)
                 field.input.doAfterTextChanged { typed ->
                     keyAnswer = null
-                    field.helperText = lanHttpWarning(typed?.toString().orEmpty())
+                    field.helperText = lanHttpWarning(typed?.toString().orEmpty())?.let(::getString)
                 }
                 addField(page, field)
             }
@@ -723,10 +724,10 @@ class SetupWizardActivity : StatusScreen() {
     }
 
     private fun keyLabel(provider: CloudProvider?): String = when {
-        provider == null -> "Pick a provider"
-        savedKey(provider).isNotEmpty() -> "Key saved: paste a new one to replace it"
-        provider == CloudProvider.CUSTOM -> "API key (optional)"
-        else -> "${provider.label} API key"
+        provider == null -> getString(R.string.pick_a_provider)
+        savedKey(provider).isNotEmpty() -> getString(R.string.key_saved_paste_a_new)
+        provider == CloudProvider.CUSTOM -> getString(R.string.api_key_optional)
+        else -> getString(R.string.named_api_key, provider.label)
     }
 
     private fun addField(page: LinearLayout, field: TextInputLayout) {
@@ -761,7 +762,7 @@ class SetupWizardActivity : StatusScreen() {
      */
     private fun saveCloud(provider: CloudProvider?): CloudSave {
         if (provider == null) {
-            toast("Pick a service")
+            toast(getString(R.string.pick_a_service))
             return CloudSave.INCOMPLETE
         }
         val own = fields?.takeIf { it.provider == provider }
@@ -770,7 +771,7 @@ class SetupWizardActivity : StatusScreen() {
         var removeKey = false
         if (typedAddress != null) {
             customAddressError(typedAddress)?.let { reason ->
-                toast(reason)
+                toast(getString(reason))
                 return CloudSave.REFUSED
             }
             val oldAddress = storedAddress()
@@ -810,8 +811,8 @@ class SetupWizardActivity : StatusScreen() {
         typedAddress?.let { requestLocalNetworkFor(it) }
         val target = setupOf(provider)
         if (target.isConfigured) return CloudSave.SAVED
-        val keyMissing = target.missingSetup == "${provider.label} API key"
-        toast(if (keyMissing) "Paste your ${provider.label} API key" else "Enter the server address")
+        val keyMissing = target.missingSetup == UiText(R.string.named_api_key, provider.label)
+        toast(if (keyMissing) getString(R.string.paste_your_named_api_key, provider.label) else getString(R.string.enter_the_server_address))
         return CloudSave.INCOMPLETE
     }
 
@@ -825,13 +826,10 @@ class SetupWizardActivity : StatusScreen() {
         private const val STATE_WANTS_CLEANUP = "wants_cleanup"
         private const val STATE_PICKED_PROVIDER = "picked_cleanup_provider"
         private const val STATE_PICKED_MODE = "picked_cleanup_mode"
-        private const val NEXT = "Next"
 
-        private const val KEY_EXPLAINED = "The key is like a password for your account there. Budgie keeps it on this phone and sends it only to that service."
 
-        private const val AUDIO_NOTE = "On this phone: your recording stays here. In the cloud: Budgie sends your recording " +
-            "to the provider you pick. AI cleanup and translation send the text, not the recording, to the provider you pick."
+        private const val AUDIO_NOTE = R.string.on_this_phone_your_recording
 
-        private const val RESTRICTED_NOTE = "Only needed if you installed the APK yourself. If the ⋮ menu doesn't offer it, go on with step 2: some Android versions show it only after Android has refused once (\"App was denied access\")."
+        private const val RESTRICTED_NOTE = R.string.only_needed_if_you_installed
     }
 }

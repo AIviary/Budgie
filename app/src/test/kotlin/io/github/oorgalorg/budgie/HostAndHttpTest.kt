@@ -57,7 +57,7 @@ internal class HostAndHttpTest {
 
     @Test fun `malformed addresses stay refused`() {
         for (bad in listOf("https://", "http://", "ftp://example.com/v1", "my server", "http://")) {
-            assertEquals(bad, "Not a valid address", customAddressError(bad))
+            assertShown(bad, "Not a valid address", customAddressError(bad)?.shown)
             assertEquals(bad, "", normalizeBaseUrl(bad))
         }
         assertTrue(redirectAllowed(

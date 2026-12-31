@@ -15,7 +15,7 @@ internal class ModelRowsTest {
         model: Model = whisper,
         installed: Boolean = false,
         download: DownloadState? = null,
-        lastError: String? = null,
+        lastError: UiText? = null,
         paused: Float? = null,
         selected: String? = null,
         pending: String? = null,
@@ -71,10 +71,10 @@ internal class ModelRowsTest {
 
     @Test fun `the subtitle shows progress, installing, the error, the pause or the model`() {
         for (style in both) {
-            assertEquals(RowSubtitle.Progress(50), row(download = DownloadState.Downloading(0.5f), lastError = "old", style = style).subtitle)
+            assertEquals(RowSubtitle.Progress(50), row(download = DownloadState.Downloading(0.5f), lastError = ui("old"), style = style).subtitle)
             assertEquals(RowSubtitle.Progress(100), row(download = DownloadState.Downloading(2f), style = style).subtitle)
             assertEquals(RowSubtitle.Installing, row(download = DownloadState.Extracting, style = style).subtitle)
-            assertEquals(RowSubtitle.Failed("No connection. Tap to continue."), row(lastError = "No connection. Tap to continue.", paused = 0.4f, style = style).subtitle)
+            assertEquals(RowSubtitle.Failed(ui("No connection. Tap to continue.")), row(lastError = ui("No connection. Tap to continue."), paused = 0.4f, style = style).subtitle)
             assertEquals(RowSubtitle.Paused(45), row(paused = 0.456f, style = style).subtitle)
         }
         fun lines(row: ModelRowState) = (row.subtitle as RowSubtitle.Info).lines.map(TestStrings::of)
@@ -82,7 +82,7 @@ internal class ModelRowsTest {
             val model = listOf("Fair accuracy", "99 languages, including Thai", "Runs well on your phone")
             assertEquals(model + "Download: 375 MB", lines(row(style = style)))
             assertEquals(model + "Installed, 375 MB", lines(row(installed = true, style = style)))
-            assertEquals("an installed model doesn't show an old error", model + "Installed, 375 MB", lines(row(installed = true, lastError = "x", style = style)))
+            assertEquals("an installed model doesn't show an old error", model + "Installed, 375 MB", lines(row(installed = true, lastError = ui("x"), style = style)))
         }
         val second = row(style = RowStyle.SETUP, enoughMemory = false, reason = UiText(R.string.reason_more_accurate))
         assertEquals(
@@ -95,11 +95,11 @@ internal class ModelRowsTest {
         for (style in both) {
             val idle = row(style = style)
             assertEquals(RowButton.DOWNLOAD, idle.button)
-            assertEquals("Download Whisper Small", idle.buttonDescription)
+            assertShown("Download Whisper Small", idle.buttonDescription)
             for (running in listOf(DownloadState.Downloading(0.3f), DownloadState.Extracting)) {
                 val busy = row(download = running, style = style)
                 assertEquals(RowButton.CANCEL, busy.button)
-                assertEquals("Cancel download of Whisper Small", busy.buttonDescription)
+                assertShown("Cancel download of Whisper Small", busy.buttonDescription)
             }
             val installed = row(installed = true, style = style)
             assertEquals(RowButton.NONE, installed.button)
@@ -113,13 +113,13 @@ internal class ModelRowsTest {
     @Test fun `delete shows in the list for installed models and paused downloads`() {
         val installed = row(installed = true)
         assertEquals(RowDelete.INSTALLED, installed.delete)
-        assertEquals("Delete Whisper Small", installed.deleteDescription)
+        assertShown("Delete Whisper Small", installed.deleteDescription)
         assertEquals(RowDelete.INSTALLED, row(model = legacy, installed = true).delete)
         assertEquals(RowDelete.NONE, row(installed = true, deleting = true).delete)
         assertEquals(RowDelete.NONE, row(installed = true, download = DownloadState.Downloading(0.1f)).delete)
         val paused = row(paused = 0.4f)
         assertEquals(RowDelete.PARTIAL, paused.delete)
-        assertEquals("Delete the paused download of Whisper Small", paused.deleteDescription)
+        assertShown("Delete the paused download of Whisper Small", paused.deleteDescription)
         assertEquals(RowDelete.NONE, row(paused = 0.4f, download = DownloadState.Downloading(0.4f)).delete)
         val plain = row()
         assertEquals(RowDelete.NONE, plain.delete)
@@ -137,7 +137,7 @@ internal class ModelRowsTest {
             assertEquals(RowTap.PICK, row(download = DownloadState.Downloading(0.2f), style = style).tap)
             assertEquals(RowTap.PICK, row(download = DownloadState.Extracting, style = style).tap)
             assertEquals(RowTap.DOWNLOAD, row(style = style).tap)
-            assertEquals(RowTap.DOWNLOAD, row(paused = 0.2f, lastError = "x", style = style).tap)
+            assertEquals(RowTap.DOWNLOAD, row(paused = 0.2f, lastError = ui("x"), style = style).tap)
             assertEquals(RowTap.NONE, row(installed = true, deleting = true, style = style).tap)
             assertEquals(RowTap.NONE, row(download = DownloadState.Downloading(0.2f), deleting = true, style = style).tap)
         }

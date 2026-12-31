@@ -41,7 +41,7 @@ class SetupScreensTest {
         val now = SetupReading(
             micGranted = true, micBlocked = false, shown = ServiceShown.OFF, useLocal = true,
             hasLocalModel = false, modelDownloading = true, transcription = CloudTarget(null, "", ""),
-            cleanupMode = Prefs.CLEANUP_HOLD, cleanup = CloudTarget(null, "", ""), vendorLabel = "",
+            cleanupMode = Prefs.CLEANUP_HOLD, cleanup = CloudTarget(null, "", ""), vendorLabel = ui(""),
         )
         val actions = entryActions(entryKind(false, 0, download), setupDone = false, now = now, disclosureAsked = false)
         assertEquals(listOf(EntryAction.StartAssistant(SetupStep.ACCESSIBILITY)), actions)

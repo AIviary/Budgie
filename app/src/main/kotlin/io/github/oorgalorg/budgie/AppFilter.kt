@@ -21,17 +21,16 @@ internal data class AppFilter(val onlyListed: Boolean, val apps: Set<String>) {
     fun allows(app: String?): Boolean = !isActive || (app in apps) == onlyListed
 
     /** One line for the settings row that opens the list. */
-    fun summary(): String {
-        if (!isActive) return "The floating button can show in every app"
-        val count = if (apps.size == 1) "1 app" else "${apps.size} apps"
-        return if (onlyListed) "Shown only in $count" else "Hidden in $count"
+    fun summary(): UiText {
+        if (!isActive) return UiText(R.string.the_floating_button_can_show)
+        return UiText.Plural(if (onlyListed) R.plurals.shown_only_in_apps else R.plurals.hidden_in_apps, apps.size)
     }
 
     /** What the list means for [app], as its row in the app's own settings says it. */
-    fun describe(app: String): String = when {
-        onlyListed && !isActive -> "Shows in every app. Tap to show it only in the apps you pick."
-        allows(app) -> "Shows here"
-        else -> "Hidden here"
+    fun describe(app: String): UiText = when {
+        onlyListed && !isActive -> UiText(R.string.shows_in_every_app_tap)
+        allows(app) -> UiText(R.string.shows_here)
+        else -> UiText(R.string.hidden_here)
     }
 
     /** Puts [app] on the list, or takes it off. */
