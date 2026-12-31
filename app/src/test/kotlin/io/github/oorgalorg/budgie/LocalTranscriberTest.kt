@@ -184,7 +184,7 @@ internal class LocalTranscriberTest {
     ) { dir ->
         val config = detect(dir)!!.modelConfig
         assertEquals(2000, config.whisper.tailPaddings)
-        assertEquals("whisper", config.modelType)
+        assertEquals("the family sherpa-onnx is told", "whisper", config.modelType)
     }
 
     @Test fun `usedFiles lists exactly the files the recognizer loads`() {
