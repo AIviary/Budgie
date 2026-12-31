@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Le bouton flottant et la touche micro.</string>
     <string name="tap_below_to_open_androids">Appuyez ci-dessous pour ouvrir les paramètres de clavier d\'Android, activez Budgie dans la liste, puis revenez.</string>
     <string name="turn_on_keyboard_voice_typing">Activer la saisie vocale au clavier</string>
-    <string name="step_1_allow_restricted_settings">1. Autoriser les paramètres restreints</string>
-    <string name="open_app_info_tap_in">Ouvrez Infos sur l\'appli, appuyez sur ⋮ en haut à droite et choisissez « Autoriser les paramètres restreints »</string>
     <string name="please_read_and_agree_first">Veuillez d\'abord lire et accepter</string>
     <string name="try_it">Essayer</string>
     <string name="tap_here_and_dictate_something">Appuyez ici et dictez quelque chose</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Saisissez l\'adresse du serveur</string>
     <string name="next">Suivant</string>
     <string name="on_this_phone_your_recording">Sur ce téléphone : votre enregistrement reste ici. Dans le cloud : Budgie envoie votre enregistrement au fournisseur de votre choix. Le nettoyage par IA et la traduction envoient le texte, pas l\'enregistrement, au fournisseur de votre choix.</string>
-    <string name="only_needed_if_you_installed">Nécessaire uniquement si vous avez installé l\'APK vous-même. Si le menu ⋮ ne le propose pas, passez à l\'étape 2 : certaines versions d\'Android ne l\'affichent qu\'après un premier refus d\'Android (« L\'accès a été refusé à l\'appli »).</string>
     <string name="use_cloud_transcription">Utiliser la transcription dans le cloud</string>
     <string name="off_your_speech_stays_on">Désactivé : votre voix reste sur ce téléphone. Activé : votre enregistrement est envoyé au service de votre choix.</string>
     <string name="transcription_model">Modèle de transcription</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Bouton orange : un problème est survenu. Appuyez dessus pour réessayer, ou appuyez sur le ✕ à côté pour supprimer.</string>
     <string name="recommended_for">Recommandé pour %1$s</string>
     <string name="battery_settings_for_this_phone">Paramètres de batterie de ce téléphone</string>
-    <string name="step_2_turn_on_budgie">2. Activer Budgie</string>
     <string name="turn_on_budgie">Activer Budgie</string>
     <string name="on_but_not_running_turn_it">Activé, mais ne fonctionne pas. Désactivez-le puis réactivez-le dans les paramètres d\'accessibilité.</string>
     <string name="opens_the_accessibility_settings_find">Ouvre les paramètres d\'accessibilité : trouvez « Budgie » parmi les applis installées et activez-le</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Téléchargement d\'un modèle</string>
     <string name="missing_set_it_in_budgie">Il manque : %1$s. Configurez cela dans Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie utilise le service d\'accessibilité d\'Android pour trois choses :</string>
+    <string name="did_android_refuse">Android a refusé ?</string>
+    <string name="open_app_info_then_turn_on_again">Ouvrez Infos sur l\'appli, appuyez sur ⋮ en haut à droite et choisissez « Autoriser les paramètres restreints ». Activez ensuite de nouveau Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android peut refuser la première fois (« Paramètre restreint » ou « L\'accès a été refusé à l\'appli ») si vous avez installé l\'APK vous-même. Ce n\'est qu\'après ce refus que le menu ⋮ propose « Autoriser les paramètres restreints ».</string>
     <plurals name="installing_models">
         <item quantity="one">Installation de %d modèle</item>
         <item quantity="many">Installation de %d de modèles</item>

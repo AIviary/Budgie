@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Butang terapung dan kekunci mikrofon.</string>
     <string name="tap_below_to_open_androids">Ketik di bawah untuk membuka tetapan papan kekunci Android, hidupkan Budgie dalam senarai, kemudian kembali.</string>
     <string name="turn_on_keyboard_voice_typing">Hidupkan penaipan suara papan kekunci</string>
-    <string name="step_1_allow_restricted_settings">1. Benarkan tetapan terhad</string>
-    <string name="open_app_info_tap_in">Buka Maklumat apl, ketik ⋮ di bahagian atas sebelah kanan, pilih \"Benarkan tetapan terhad\"</string>
     <string name="please_read_and_agree_first">Sila baca dan bersetuju dahulu</string>
     <string name="try_it">Cuba</string>
     <string name="tap_here_and_dictate_something">Ketik di sini dan imlakkan sesuatu</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Masukkan alamat pelayan</string>
     <string name="next">Seterusnya</string>
     <string name="on_this_phone_your_recording">Pada telefon ini: rakaman anda kekal di sini. Di awan: Budgie menghantar rakaman anda kepada penyedia yang anda pilih. Pembersihan AI dan terjemahan menghantar teks, bukan rakaman, kepada penyedia yang anda pilih.</string>
-    <string name="only_needed_if_you_installed">Hanya diperlukan jika anda memasang APK sendiri. Jika menu ⋮ tidak menawarkannya, teruskan ke langkah 2: sesetengah versi Android memaparkannya hanya selepas Android menolak sekali (\"Akses apl ditolak\").</string>
     <string name="use_cloud_transcription">Gunakan transkripsi awan</string>
     <string name="off_your_speech_stays_on">Mati: pertuturan anda kekal pada telefon ini. Hidup: rakaman anda dihantar ke perkhidmatan yang anda pilih.</string>
     <string name="transcription_model">Model transkripsi</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Butang jingga: berlaku kesilapan. Ketik untuk cuba semula, atau ketik ✕ di sebelahnya untuk membuang.</string>
     <string name="recommended_for">Disyorkan untuk %1$s</string>
     <string name="battery_settings_for_this_phone">Tetapan bateri untuk telefon ini</string>
-    <string name="step_2_turn_on_budgie">2. Hidupkan Budgie</string>
     <string name="turn_on_budgie">Hidupkan Budgie</string>
     <string name="on_but_not_running_turn_it">Hidup, tetapi tidak berjalan. Matikan dan hidupkan semula dalam tetapan kebolehcapaian.</string>
     <string name="opens_the_accessibility_settings_find">Membuka tetapan kebolehcapaian: cari \"Budgie\" di bawah apl yang dipasang dan hidupkannya</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Memuat turun model</string>
     <string name="missing_set_it_in_budgie">Tiada: %1$s. Tetapkannya dalam Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie menggunakan perkhidmatan kebolehcapaian Android untuk tiga perkara:</string>
+    <string name="did_android_refuse">Adakah Android menolak?</string>
+    <string name="open_app_info_then_turn_on_again">Buka Maklumat apl, ketik ⋮ di bahagian atas sebelah kanan, pilih \"Benarkan tetapan terhad\". Kemudian hidupkan Budgie sekali lagi</string>
+    <string name="android_may_refuse_the_first_time">Android mungkin menolak pada kali pertama (\"Tetapan terhad\" atau \"Akses apl ditolak\") jika anda memasang APK sendiri. Hanya selepas itu menu ⋮ menawarkan \"Benarkan tetapan terhad\".</string>
     <plurals name="installing_models">
         <item quantity="other">Memasang %d model</item>
     </plurals>

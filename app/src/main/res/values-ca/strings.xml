@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">El botó flotant i la tecla del micròfon.</string>
     <string name="tap_below_to_open_androids">Toca a sota per obrir la configuració del teclat d\'Android, activa Budgie a la llista i després torna.</string>
     <string name="turn_on_keyboard_voice_typing">Activa l\'escriptura per veu al teclat</string>
-    <string name="step_1_allow_restricted_settings">1. Permet la configuració restringida</string>
-    <string name="open_app_info_tap_in">Obre Informació de l\'aplicació, toca ⋮ a dalt a la dreta i tria «Permet la configuració restringida»</string>
     <string name="please_read_and_agree_first">Primer llegeix-ho i accepta-ho</string>
     <string name="try_it">Prova-ho</string>
     <string name="tap_here_and_dictate_something">Toca aquí i dicta alguna cosa</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Introdueix l\'adreça del servidor</string>
     <string name="next">Següent</string>
     <string name="on_this_phone_your_recording">En aquest telèfon: la gravació es queda aquí. Al núvol: Budgie envia la gravació al proveïdor que tries. La neteja amb IA i la traducció envien el text, no la gravació, al proveïdor que tries.</string>
-    <string name="only_needed_if_you_installed">Només cal si has instal·lat l\'APK tu mateix. Si el menú ⋮ no ho ofereix, continua amb el pas 2: algunes versions d\'Android només ho mostren després que Android ho hagi denegat una vegada («S\'ha denegat l\'accés a l\'aplicació»).</string>
     <string name="use_cloud_transcription">Fes servir la transcripció al núvol</string>
     <string name="off_your_speech_stays_on">Desactivat: la teva veu es queda en aquest telèfon. Activat: la gravació s\'envia al servei que tries.</string>
     <string name="transcription_model">Model de transcripció</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Botó taronja: hi ha hagut un error. Toca\'l per tornar-ho a provar, o toca la ✕ del costat per descartar.</string>
     <string name="recommended_for">Recomanat per a %1$s</string>
     <string name="battery_settings_for_this_phone">Configuració de la bateria d\'aquest telèfon</string>
-    <string name="step_2_turn_on_budgie">2. Activa Budgie</string>
     <string name="turn_on_budgie">Activa Budgie</string>
     <string name="on_but_not_running_turn_it">Activat, però no s\'executa. Desactiva\'l i torna\'l a activar a la configuració d\'accessibilitat.</string>
     <string name="opens_the_accessibility_settings_find">Obre la configuració d\'accessibilitat: busca «Budgie» a les aplicacions instal·lades i activa\'l</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">S\'està baixant un model</string>
     <string name="missing_set_it_in_budgie">Falta: %1$s. Configura-ho a Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie fa servir el servei d\'accessibilitat d\'Android per a tres coses:</string>
+    <string name="did_android_refuse">Android ho ha denegat?</string>
+    <string name="open_app_info_then_turn_on_again">Obre Informació de l\'aplicació, toca ⋮ a dalt a la dreta i tria «Permet la configuració restringida». Després, torna a activar Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android ho pot denegar la primera vegada («Configuració restringida» o «S\'ha denegat l\'accés a l\'aplicació») si has instal·lat l\'APK tu mateix. Només després d\'això el menú ⋮ ofereix «Permet la configuració restringida».</string>
     <plurals name="installing_models">
         <item quantity="one">S\'està instal·lant %d model</item>
         <item quantity="many">S\'estan instal·lant %d de models</item>

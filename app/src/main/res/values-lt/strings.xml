@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Slankusis mygtukas ir mikrofono klavišas.</string>
     <string name="tap_below_to_open_androids">Palieskite toliau, kad atidarytumėte „Android“ klaviatūros nustatymus, sąraše įjunkite Budgie ir grįžkite.</string>
     <string name="turn_on_keyboard_voice_typing">Įjungti klaviatūros rinkimą balsu</string>
-    <string name="step_1_allow_restricted_settings">1. Leiskite apribotus nustatymus</string>
-    <string name="open_app_info_tap_in">Atidarykite programos informaciją, viršuje dešinėje palieskite ⋮ ir pasirinkite „Leisti apribotus nustatymus“</string>
     <string name="please_read_and_agree_first">Pirmiausia perskaitykite ir sutikite</string>
     <string name="try_it">Išbandykite</string>
     <string name="tap_here_and_dictate_something">Palieskite čia ir ką nors padiktuokite</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Įveskite serverio adresą</string>
     <string name="next">Toliau</string>
     <string name="on_this_phone_your_recording">Šiame telefone: įrašas lieka čia. Debesyje: Budgie siunčia įrašą jūsų pasirinktam teikėjui. DI tvarkymas ir vertimas siunčia pasirinktam teikėjui tekstą, o ne įrašą.</string>
-    <string name="only_needed_if_you_installed">Reikia tik tada, jei APK įdiegėte patys. Jei meniu ⋮ to nesiūlo, pereikite prie 2 veiksmo: kai kurios „Android“ versijos tai parodo tik po to, kai „Android“ vieną kartą atsisako („Programai nesuteikta prieiga“).</string>
     <string name="use_cloud_transcription">Naudoti transkribavimą debesyje</string>
     <string name="off_your_speech_stays_on">Išjungta: jūsų šneka lieka šiame telefone. Įjungta: įrašas siunčiamas į jūsų pasirinktą paslaugą.</string>
     <string name="transcription_model">Transkribavimo modelis</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Oranžinis mygtukas: kažkas nepavyko. Palieskite jį, kad bandytumėte vėl, arba ✕ šalia, kad atmestumėte.</string>
     <string name="recommended_for">Rekomenduojama: %1$s</string>
     <string name="battery_settings_for_this_phone">Šio telefono akumuliatoriaus nustatymai</string>
-    <string name="step_2_turn_on_budgie">2. Įjunkite Budgie</string>
     <string name="turn_on_budgie">Įjungti Budgie</string>
     <string name="on_but_not_running_turn_it">Įjungta, bet neveikia. Išjunkite ir vėl įjunkite pritaikymo neįgaliesiems nustatymuose.</string>
     <string name="opens_the_accessibility_settings_find">Atidaro pritaikymo neįgaliesiems nustatymus: tarp įdiegtų programų raskite „Budgie“ ir ją įjunkite</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Atsisiunčiamas modelis</string>
     <string name="missing_set_it_in_budgie">Trūksta: %1$s. Nustatykite programoje Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie naudoja „Android“ pritaikymo neįgaliesiems paslaugą trims dalykams:</string>
+    <string name="did_android_refuse">Ar „Android“ atsisakė?</string>
+    <string name="open_app_info_then_turn_on_again">Atidarykite programos informaciją, viršuje dešinėje palieskite ⋮ ir pasirinkite „Leisti apribotus nustatymus“. Tada vėl įjunkite Budgie</string>
+    <string name="android_may_refuse_the_first_time">„Android“ pirmą kartą gali atsisakyti („Apribotas nustatymas“ arba „Programai nesuteikta prieiga“), jei APK įdiegėte patys. Tik po to meniu ⋮ pasiūlo „Leisti apribotus nustatymus“.</string>
     <plurals name="installing_models">
         <item quantity="one">Diegiamas %d modelis</item>
         <item quantity="few">Diegiami %d modeliai</item>

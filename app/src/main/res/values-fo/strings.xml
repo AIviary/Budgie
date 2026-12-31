@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Svevandi knøtturin og mikrofonknappurin.</string>
     <string name="tap_below_to_open_androids">Trýst niðanfyri fyri at lata knappaborðsinnstillingarnar hjá Android upp, tendra Budgie á listanum, og kom so aftur.</string>
     <string name="turn_on_keyboard_voice_typing">Tendra taluskriving á knappaborðinum</string>
-    <string name="step_1_allow_restricted_settings">1. Loyv avmarkaðum innstillingum</string>
-    <string name="open_app_info_tap_in">Lat Appupplýsingar upp, trýst á ⋮ ovast til høgru, og vel „Loyv avmarkaðum innstillingum“</string>
     <string name="please_read_and_agree_first">Les og góðtak fyrst</string>
     <string name="try_it">Royn tað</string>
     <string name="tap_here_and_dictate_something">Trýst her, og diktera okkurt</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Skriva adressuna á ambætaranum</string>
     <string name="next">Næsta</string>
     <string name="on_this_phone_your_recording">Á hesi telefon: upptøkan verður verandi her. Í skýnum: Budgie sendir upptøku tína til veitaran, sum tú velur. Rudding við vitlíki og umseting senda tekstin, ikki upptøkuna, til veitaran, sum tú velur.</string>
-    <string name="only_needed_if_you_installed">Bert neyðugt, um tú sjálv/ur legði APK inn. Er tað ikki í ⋮-valmyndini, so far víðari til stig 2: nakrar Android-útgávur vísa tað bert, eftir at Android hevur noktað eina ferð („Appini varð noktað atgongd“).</string>
     <string name="use_cloud_transcription">Brúka avskriving í skýnum</string>
     <string name="off_your_speech_stays_on">Sløkt: tala tín verður verandi á hesi telefon. Tendrað: upptøkan verður send til tænastuna, sum tú velur.</string>
     <string name="transcription_model">Avskrivingarmodell</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Appilsingulur knøttur: okkurt gekk galið. Trýst á hann fyri at royna aftur, ella trýst á ✕ við síðuna av fyri at vraka.</string>
     <string name="recommended_for">Viðmælt til %1$s</string>
     <string name="battery_settings_for_this_phone">Battaríinnstillingar fyri hesa telefonina</string>
-    <string name="step_2_turn_on_budgie">2. Tendra Budgie</string>
     <string name="turn_on_budgie">Tendra Budgie</string>
     <string name="on_but_not_running_turn_it">Tendrað, men koyrir ikki. Sløkk og tendra aftur í atkomuinnstillingunum.</string>
     <string name="opens_the_accessibility_settings_find">Letur atkomuinnstillingarnar upp: finn „Budgie“ undir innløgdum appum, og tendra</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Tekur eitt modell niður</string>
     <string name="missing_set_it_in_budgie">Manglar: %1$s. Set tað í Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie brúkar atkomutænastuna hjá Android til trý ting:</string>
+    <string name="did_android_refuse">Noktaði Android?</string>
+    <string name="open_app_info_then_turn_on_again">Lat Appupplýsingar upp, trýst á ⋮ ovast til høgru, og vel „Loyv avmarkaðum innstillingum“. Tendra síðani Budgie aftur</string>
+    <string name="android_may_refuse_the_first_time">Android kann nokta fyrstu ferð („Avmarkað innstilling“ ella „Appini varð noktað atgongd“), um tú sjálv/ur legði APK inn. Fyrst eftir tað vísir ⋮-valmyndin „Loyv avmarkaðum innstillingum“.</string>
     <plurals name="installing_models">
         <item quantity="one">Innleggur %d modell</item>
         <item quantity="other">Innleggur %d modell</item>

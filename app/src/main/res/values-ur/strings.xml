@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">فلوٹنگ بٹن اور مائیکروفون کلید۔</string>
     <string name="tap_below_to_open_androids">Android کی کی بورڈ ترتیبات کھولنے کے لیے نیچے تھپتھپائیں، فہرست میں Budgie آن کریں، پھر واپس آئیں۔</string>
     <string name="turn_on_keyboard_voice_typing">کی بورڈ کی صوتی ٹائپنگ آن کریں</string>
-    <string name="step_1_allow_restricted_settings">1. محدود کردہ ترتیبات کی اجازت دیں</string>
-    <string name="open_app_info_tap_in">\"ایپ کی معلومات\" کھولیں، اوپر کونے میں ⋮ پر تھپتھپائیں، \"محدود کردہ ترتیبات کی اجازت دیں\" منتخب کریں</string>
     <string name="please_read_and_agree_first">براہ کرم پہلے پڑھیں اور منظور کریں</string>
     <string name="try_it">آزمائیں</string>
     <string name="tap_here_and_dictate_something">یہاں تھپتھپائیں اور کچھ ڈکٹیٹ کریں</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">سرور کا پتہ درج کریں</string>
     <string name="next">اگلا</string>
     <string name="on_this_phone_your_recording">اس فون پر: آپ کی ریکارڈنگ یہیں رہتی ہے۔ کلاؤڈ میں: Budgie آپ کی ریکارڈنگ آپ کے منتخب کردہ فراہم کنندہ کو بھیجتی ہے۔ AI نکھار اور ترجمہ آپ کے منتخب کردہ فراہم کنندہ کو متن بھیجتے ہیں، ریکارڈنگ نہیں۔</string>
-    <string name="only_needed_if_you_installed">صرف تب ضروری ہے جب آپ نے APK خود انسٹال کی ہو۔ اگر ⋮ مینیو میں یہ اختیار نہ ہو تو مرحلہ 2 پر جائیں: کچھ Android ورژن اسے صرف تب دکھاتے ہیں جب Android ایک بار انکار کر چکا ہو (\"ایپ کو رسائی سے انکار کر دیا گیا\")۔</string>
     <string name="use_cloud_transcription">کلاؤڈ ٹرانسکرپشن استعمال کریں</string>
     <string name="off_your_speech_stays_on">آف: آپ کی آواز اسی فون پر رہتی ہے۔ آن: آپ کی ریکارڈنگ آپ کی منتخب کردہ سروس کو جاتی ہے۔</string>
     <string name="transcription_model">ٹرانسکرپشن کا ماڈل</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">نارنجی بٹن: کچھ غلط ہو گیا۔ دوبارہ کوشش کے لیے اس پر تھپتھپائیں، یا رد کرنے کے لیے اس کے ساتھ ✕ پر تھپتھپائیں۔</string>
     <string name="recommended_for">%1$s کے لیے تجویز کردہ</string>
     <string name="battery_settings_for_this_phone">اس فون کے لیے بیٹری کی ترتیبات</string>
-    <string name="step_2_turn_on_budgie">2. Budgie آن کریں</string>
     <string name="turn_on_budgie">Budgie آن کریں</string>
     <string name="on_but_not_running_turn_it">آن ہے لیکن چل نہیں رہی۔ ایکسیسبیلٹی کی ترتیبات میں اسے آف کر کے دوبارہ آن کریں۔</string>
     <string name="opens_the_accessibility_settings_find">ایکسیسبیلٹی کی ترتیبات کھولتا ہے: انسٹال کردہ ایپس میں \"Budgie\" تلاش کریں اور اسے آن کریں</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">ماڈل ڈاؤن لوڈ ہو رہا ہے</string>
     <string name="missing_set_it_in_budgie">کمی ہے: %1$s۔ اسے Budgie میں سیٹ کریں۔</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie تین کاموں کے لیے Android کی ایکسیسبیلٹی سروس استعمال کرتی ہے:</string>
+    <string name="did_android_refuse">کیا Android نے انکار کیا؟</string>
+    <string name="open_app_info_then_turn_on_again">\"ایپ کی معلومات\" کھولیں، اوپر کونے میں ⋮ پر تھپتھپائیں، \"محدود کردہ ترتیبات کی اجازت دیں\" منتخب کریں۔ پھر Budgie کو دوبارہ آن کریں</string>
+    <string name="android_may_refuse_the_first_time">اگر آپ نے APK خود انسٹال کی ہے تو Android پہلی بار انکار کر سکتا ہے (\"محدود کردہ ترتیب\" یا \"ایپ کو رسائی سے انکار کر دیا گیا\")۔ اس کے بعد ہی ⋮ مینیو میں \"محدود کردہ ترتیبات کی اجازت دیں\" کا اختیار آتا ہے۔</string>
     <plurals name="installing_models">
         <item quantity="one">%d ماڈل انسٹال ہو رہا ہے</item>
         <item quantity="other">%d ماڈلز انسٹال ہو رہے ہیں</item>

@@ -493,8 +493,8 @@
     <string name="the_floating_button_and_the">The floating button and the microphone key.</string>
     <string name="tap_below_to_open_androids">Tap below to open Android\'s keyboard settings, turn on Budgie in the list, then come back.</string>
     <string name="turn_on_keyboard_voice_typing">Turn on keyboard voice typing</string>
-    <string name="step_1_allow_restricted_settings">1. Allow restricted settings</string>
-    <string name="open_app_info_tap_in">Open App info, tap ⋮ in the top right, choose \"Allow restricted settings\"</string>
+    <string name="did_android_refuse">Did Android refuse?</string>
+    <string name="open_app_info_then_turn_on_again">Open App info, tap ⋮ in the top right, choose \"Allow restricted settings\", then turn on Budgie again</string>
     <string name="please_read_and_agree_first">Please read and agree first</string>
     <string name="try_it">Try it</string>
     <string name="tap_here_and_dictate_something">Tap here and dictate something</string>
@@ -539,7 +539,7 @@
     <string name="enter_the_server_address">Enter the server address</string>
     <string name="next">Next</string>
     <string name="on_this_phone_your_recording">On this phone: your recording stays here. In the cloud: Budgie sends your recording to the provider you pick. AI cleanup and translation send the text, not the recording, to the provider you pick.</string>
-    <string name="only_needed_if_you_installed">Only needed if you installed the APK yourself. If the ⋮ menu doesn\'t offer it, go on with step 2: some Android versions show it only after Android has refused once (\"App was denied access\").</string>
+    <string name="android_may_refuse_the_first_time">Android may refuse the first time (\"Restricted setting\" or \"App was denied access\") if you installed the APK yourself. Only after that does the ⋮ menu offer \"Allow restricted settings\".</string>
     <string name="use_cloud_transcription">Use cloud transcription</string>
     <string name="off_your_speech_stays_on">Off: your speech stays on this phone. On: your recording goes to the service you pick.</string>
     <string name="transcription_model">Transcription model</string>
@@ -661,7 +661,6 @@
     <!-- %1$s: a phone maker -->
     <string name="recommended_for">Recommended for %1$s</string>
     <string name="battery_settings_for_this_phone">Battery settings for this phone</string>
-    <string name="step_2_turn_on_budgie">2. Turn on Budgie</string>
     <string name="turn_on_budgie">Turn on Budgie</string>
     <string name="on_but_not_running_turn_it">On, but not running. Turn it off and on again in the accessibility settings.</string>
     <string name="opens_the_accessibility_settings_find">Opens the accessibility settings: find \"Budgie\" under installed apps and turn it on</string>

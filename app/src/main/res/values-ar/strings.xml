@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">الزر العائم ومفتاح الميكروفون.</string>
     <string name="tap_below_to_open_androids">انقر أدناه لفتح إعدادات لوحة المفاتيح في Android، وفعِّل Budgie في القائمة، ثم ارجع إلى هنا.</string>
     <string name="turn_on_keyboard_voice_typing">تفعيل الكتابة بالصوت من لوحة المفاتيح</string>
-    <string name="step_1_allow_restricted_settings">1. السماح بالإعدادات المحظورة</string>
-    <string name="open_app_info_tap_in">افتح \"معلومات التطبيق\"، وانقر على ⋮ في الزاوية العلوية، واختَر \"السماح بالإعدادات المحظورة\"</string>
     <string name="please_read_and_agree_first">يُرجى القراءة والموافقة أولًا</string>
     <string name="try_it">تجربة الإملاء</string>
     <string name="tap_here_and_dictate_something">انقر هنا وأملِ شيئًا</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">أدخِل عنوان الخادم</string>
     <string name="next">التالي</string>
     <string name="on_this_phone_your_recording">على هذا الهاتف: يبقى تسجيلك هنا. في السحابة: يرسل Budgie تسجيلك إلى المزوّد الذي تختاره. يرسل التنقيح بالذكاء الاصطناعي والترجمة النص، وليس التسجيل، إلى المزوّد الذي تختاره.</string>
-    <string name="only_needed_if_you_installed">هذه الخطوة ضرورية فقط إذا ثبَّتَّ ملف APK بنفسك. إذا لم يظهر الخيار في قائمة ⋮، فانتقل إلى الخطوة 2: لا تعرضه بعض إصدارات Android إلا بعد أن يرفض Android مرة واحدة (\"تم رفض وصول التطبيق\").</string>
     <string name="use_cloud_transcription">استخدام التحويل إلى نص في السحابة</string>
     <string name="off_your_speech_stays_on">غير مفعَّل: يبقى كلامك على هذا الهاتف. مفعَّل: يُرسَل تسجيلك إلى الخدمة التي تختارها.</string>
     <string name="transcription_model">نموذج التحويل إلى نص</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">الزر البرتقالي: حدث خطأ. انقر عليه لإعادة المحاولة، أو انقر على ✕ بجانبه للتجاهل.</string>
     <string name="recommended_for">يُنصح به لأجهزة %1$s</string>
     <string name="battery_settings_for_this_phone">إعدادات البطارية لهذا الهاتف</string>
-    <string name="step_2_turn_on_budgie">2. تفعيل Budgie</string>
     <string name="turn_on_budgie">تفعيل Budgie</string>
     <string name="on_but_not_running_turn_it">مفعَّل لكنه لا يعمل. أوقِفه ثم فعِّله مجددًا في إعدادات تسهيل الاستخدام.</string>
     <string name="opens_the_accessibility_settings_find">يفتح إعدادات تسهيل الاستخدام: ابحث عن \"Budgie\" ضمن التطبيقات المثبَّتة وفعِّله</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">جارٍ تنزيل نموذج</string>
     <string name="missing_set_it_in_budgie">ينقص: %1$s. اضبطه في Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">يستخدم Budgie خدمة تسهيل الاستخدام في Android لثلاثة أغراض:</string>
+    <string name="did_android_refuse">هل رفض Android؟</string>
+    <string name="open_app_info_then_turn_on_again">افتح \"معلومات التطبيق\"، وانقر على ⋮ في الزاوية العلوية، واختَر \"السماح بالإعدادات المحظورة\"، ثم فعِّل Budgie مرة أخرى</string>
+    <string name="android_may_refuse_the_first_time">قد يرفض Android في المرة الأولى (\"إعداد محظور\" أو \"تم رفض وصول التطبيق\") إذا ثبَّتَّ ملف APK بنفسك. وبعد ذلك فقط تعرض قائمة ⋮ الخيار \"السماح بالإعدادات المحظورة\".</string>
     <plurals name="installing_models">
         <item quantity="zero">جارٍ تثبيت %d نموذج</item>
         <item quantity="one">جارٍ تثبيت نموذج واحد</item>

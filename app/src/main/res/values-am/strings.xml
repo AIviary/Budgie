@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">ተንሳፋፊ አዝራሩ እና የማይክሮፎን ቁልፉ።</string>
     <string name="tap_below_to_open_androids">የAndroid ቁልፍ ሰሌዳ ቅንብሮችን ለመክፈት ከታች መታ ያድርጉ፣ በዝርዝሩ ውስጥ Budgieን ያብሩ፣ ከዚያ ይመለሱ።</string>
     <string name="turn_on_keyboard_voice_typing">በቁልፍ ሰሌዳ በድምፅ መተየብን አብራ</string>
-    <string name="step_1_allow_restricted_settings">1. የተገደቡ ቅንብሮችን ይፍቀዱ</string>
-    <string name="open_app_info_tap_in">“የመተግበሪያ መረጃ”ን ይክፈቱ፣ ከላይ በስተቀኝ ያለውን ⋮ መታ ያድርጉ፣ “የተገደቡ ቅንብሮችን ፍቀድ”ን ይምረጡ</string>
     <string name="please_read_and_agree_first">እባክዎ መጀመሪያ ያንብቡ እና ይስማሙ</string>
     <string name="try_it">ይሞክሩት</string>
     <string name="tap_here_and_dictate_something">እዚህ መታ ያድርጉ እና የሆነ ነገር ያስጽፉ</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">የአገልጋዩን አድራሻ ያስገቡ</string>
     <string name="next">ቀጣይ</string>
     <string name="on_this_phone_your_recording">በዚህ ስልክ ላይ፦ ቅጂዎ እዚሁ ይቆያል። በደመና ውስጥ፦ Budgie ቅጂዎን ወደሚመርጡት አቅራቢ ይልካል። AI ማጥራት እና ትርጉም ቅጂውን ሳይሆን ጽሑፉን ወደሚመርጡት አቅራቢ ይልካሉ።</string>
-    <string name="only_needed_if_you_installed">የሚያስፈልገው APKውን ራስዎ ከጫኑት ብቻ ነው። የ⋮ ምናሌው ካላቀረበው ወደ ደረጃ 2 ይሂዱ፦ አንዳንድ የAndroid ስሪቶች የሚያሳዩት Android አንድ ጊዜ ከከለከለ በኋላ ብቻ ነው (“መተግበሪያው መዳረሻ ተከልክሏል”)።</string>
     <string name="use_cloud_transcription">በደመና ወደ ጽሑፍ መቀየርን ተጠቀም</string>
     <string name="off_your_speech_stays_on">ጠፍቷል፦ ንግግርዎ በዚህ ስልክ ላይ ይቆያል። በርቷል፦ ቅጂዎ ወደሚመርጡት አገልግሎት ይሄዳል።</string>
     <string name="transcription_model">ወደ ጽሑፍ የመቀየሪያ ሞዴል</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">ብርቱካናማ አዝራር፦ የሆነ ችግር ተፈጥሯል። እንደገና ለመሞከር መታ ያድርጉት፣ ወይም ለማስወገድ ከጎኑ ያለውን ✕ መታ ያድርጉ።</string>
     <string name="recommended_for">ለ%1$s የሚመከር</string>
     <string name="battery_settings_for_this_phone">የዚህ ስልክ የባትሪ ቅንብሮች</string>
-    <string name="step_2_turn_on_budgie">2. Budgieን ያብሩ</string>
     <string name="turn_on_budgie">Budgieን አብራ</string>
     <string name="on_but_not_running_turn_it">በርቷል፣ ግን እየሠራ አይደለም። በተደራሽነት ቅንብሮች ውስጥ ያጥፉት እና እንደገና ያብሩት።</string>
     <string name="opens_the_accessibility_settings_find">የተደራሽነት ቅንብሮችን ይከፍታል፦ በተጫኑ መተግበሪያዎች ስር “Budgie”ን ያግኙ እና ያብሩት</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">ሞዴል በማውረድ ላይ</string>
     <string name="missing_set_it_in_budgie">የሚጎድል፦ %1$s። በBudgie ውስጥ ያቀናብሩት።</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie የAndroid ተደራሽነት አገልግሎትን ለሦስት ነገሮች ይጠቀማል፦</string>
+    <string name="did_android_refuse">Android ከለከለ?</string>
+    <string name="open_app_info_then_turn_on_again">“የመተግበሪያ መረጃ”ን ይክፈቱ፣ ከላይ በስተቀኝ ያለውን ⋮ መታ ያድርጉ፣ “የተገደቡ ቅንብሮችን ፍቀድ”ን ይምረጡ። ከዚያ Budgieን እንደገና ያብሩ</string>
+    <string name="android_may_refuse_the_first_time">APKውን ራስዎ ከጫኑት፣ Android በመጀመሪያው ጊዜ ሊከለክል ይችላል (“የተገደበ ቅንብር” ወይም “መተግበሪያው መዳረሻ ተከልክሏል”)። የ⋮ ምናሌው “የተገደቡ ቅንብሮችን ፍቀድ” የሚለውን የሚያቀርበው ከዚያ በኋላ ብቻ ነው።</string>
     <plurals name="installing_models">
         <item quantity="one">%d ሞዴል በመጫን ላይ</item>
         <item quantity="other">%d ሞዴሎች በመጫን ላይ</item>

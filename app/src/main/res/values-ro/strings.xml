@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Butonul flotant și tasta microfon.</string>
     <string name="tap_below_to_open_androids">Atinge mai jos ca să deschizi setările de tastatură Android, activează Budgie în listă, apoi revino.</string>
     <string name="turn_on_keyboard_voice_typing">Activează tastarea vocală de la tastatură</string>
-    <string name="step_1_allow_restricted_settings">1. Permite setările restricționate</string>
-    <string name="open_app_info_tap_in">Deschide Informații despre aplicație, atinge ⋮ în dreapta sus și alege „Permite setările restricționate”</string>
     <string name="please_read_and_agree_first">Citește și acceptă mai întâi</string>
     <string name="try_it">Încearcă</string>
     <string name="tap_here_and_dictate_something">Atinge aici și dictează ceva</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Introdu adresa serverului</string>
     <string name="next">Înainte</string>
     <string name="on_this_phone_your_recording">Pe acest telefon: înregistrarea rămâne aici. În cloud: Budgie trimite înregistrarea furnizorului ales de tine. Curățarea AI și traducerea trimit textul, nu înregistrarea, furnizorului ales de tine.</string>
-    <string name="only_needed_if_you_installed">Necesar doar dacă ai instalat chiar tu APK-ul. Dacă meniul ⋮ nu oferă opțiunea, treci la pasul 2: unele versiuni Android o afișează doar după ce Android a refuzat o dată („Accesul la aplicație a fost refuzat”).</string>
     <string name="use_cloud_transcription">Folosește transcrierea în cloud</string>
     <string name="off_your_speech_stays_on">Dezactivat: vorbirea rămâne pe acest telefon. Activat: înregistrarea ajunge la serviciul ales de tine.</string>
     <string name="transcription_model">Model de transcriere</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Buton portocaliu: ceva nu a mers bine. Atinge-l ca să reîncerci sau atinge ✕ de lângă el ca să renunți.</string>
     <string name="recommended_for">Recomandat pentru %1$s</string>
     <string name="battery_settings_for_this_phone">Setări de baterie pentru acest telefon</string>
-    <string name="step_2_turn_on_budgie">2. Activează Budgie</string>
     <string name="turn_on_budgie">Activează Budgie</string>
     <string name="on_but_not_running_turn_it">Activat, dar nu rulează. Dezactivează-l și activează-l din nou în setările de accesibilitate.</string>
     <string name="opens_the_accessibility_settings_find">Deschide setările de accesibilitate: găsește „Budgie” la aplicațiile instalate și activează-l</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Se descarcă un model</string>
     <string name="missing_set_it_in_budgie">Lipsește: %1$s. Setează în Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie folosește serviciul de accesibilitate Android pentru trei lucruri:</string>
+    <string name="did_android_refuse">Android a refuzat?</string>
+    <string name="open_app_info_then_turn_on_again">Deschide Informații despre aplicație, atinge ⋮ în dreapta sus și alege „Permite setările restricționate”. Apoi activează din nou Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android poate refuza prima dată („Setare restricționată” sau „Accesul la aplicație a fost refuzat”) dacă ai instalat chiar tu APK-ul. Abia după aceea meniul ⋮ oferă opțiunea „Permite setările restricționate”.</string>
     <plurals name="installing_models">
         <item quantity="one">Se instalează %d model</item>
         <item quantity="few">Se instalează %d modele</item>

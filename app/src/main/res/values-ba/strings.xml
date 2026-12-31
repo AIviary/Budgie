@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Йөҙмә төймә һәм микрофон төймәһе.</string>
     <string name="tap_below_to_open_androids">Android клавиатура көйләүҙәрен асыу өсөн аҫҡа баҫығыҙ, исемлектә Budgie ҡушымтаһын ҡабыҙығыҙ, һуңынан кире ҡайтығыҙ.</string>
     <string name="turn_on_keyboard_voice_typing">Клавиатуралағы тауыш менән яҙыуҙы ҡабыҙыу</string>
-    <string name="step_1_allow_restricted_settings">1. Сикләнгән көйләүҙәргә рөхсәт биреү</string>
-    <string name="open_app_info_tap_in">Ҡушымта тураһында мәғлүмәтте асығыҙ, өҫкө уң яҡтағы ⋮ билдәһенә баҫығыҙ, «Сикләнгән көйләүҙәргә рөхсәт биреү» вариантын һайлағыҙ</string>
     <string name="please_read_and_agree_first">Башта уҡып сығып, ризалашығыҙ</string>
     <string name="try_it">Ҡулланып ҡарағыҙ</string>
     <string name="tap_here_and_dictate_something">Бында баҫып, берәй нәмә диктовкалағыҙ</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Сервер адресын индерегеҙ</string>
     <string name="next">Алға</string>
     <string name="on_this_phone_your_recording">Был телефонда: яҙмағыҙ бында ҡала. Болотта: Budgie яҙмағыҙҙы һеҙ һайлаған провайдерға ебәрә. ЯИ эшкәртеүе һәм тәржемә һеҙ һайлаған провайдерға яҙманы түгел, ә текстты ебәрә.</string>
-    <string name="only_needed_if_you_installed">APK файлын үҙегеҙ ҡуйған булһағыҙ ғына кәрәк. ⋮ менюһында ул булмаһа, 2-се аҙымға күсегеҙ: ҡайһы бер Android версиялары уны бер тапҡыр кире ҡаҡҡандан һуң ғына күрһәтә («Ҡушымтаға рөхсәт бирелмәне»).</string>
     <string name="use_cloud_transcription">Болотта текстҡа әйләндереүҙе ҡулланыу</string>
     <string name="off_your_speech_stays_on">Һүнгән: телмәрегеҙ был телефонда ҡала. Ҡабыҙылған: яҙмағыҙ һеҙ һайлаған хеҙмәткә ебәрелә.</string>
     <string name="transcription_model">Текстҡа әйләндереү моделе</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Ҡыҙғылт һары төймә: нимәлер дөрөҫ булманы. Ҡабатлау өсөн уға, ташлау өсөн янындағы ✕ билдәһенә баҫығыҙ.</string>
     <string name="recommended_for">%1$s өсөн кәңәш ителә</string>
     <string name="battery_settings_for_this_phone">Был телефондың батарея көйләүҙәре</string>
-    <string name="step_2_turn_on_budgie">2. Budgie хеҙмәтен ҡабыҙыу</string>
     <string name="turn_on_budgie">Budgie хеҙмәтен ҡабыҙыу</string>
     <string name="on_but_not_running_turn_it">Ҡабыҙылған, әммә эшләмәй. Махсус мөмкинлектәр көйләүҙәрендә һүндереп, яңынан ҡабыҙығыҙ.</string>
     <string name="opens_the_accessibility_settings_find">Махсус мөмкинлектәр көйләүҙәрен аса: ҡуйылған ҡушымталар араһында «Budgie» табып, уны ҡабыҙығыҙ</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Модель йөкләп алына</string>
     <string name="missing_set_it_in_budgie">Етмәй: %1$s. Budgie ҡушымтаһында көйләгеҙ.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android махсус мөмкинлектәр хеҙмәтен өс нәмә өсөн ҡуллана:</string>
+    <string name="did_android_refuse">Android кире ҡаҡтымы?</string>
+    <string name="open_app_info_then_turn_on_again">Ҡушымта тураһында мәғлүмәтте асығыҙ, өҫкө уң яҡтағы ⋮ билдәһенә баҫығыҙ, «Сикләнгән көйләүҙәргә рөхсәт биреү» вариантын һайлағыҙ. Шунан Budgie хеҙмәтен яңынан ҡабыҙығыҙ</string>
+    <string name="android_may_refuse_the_first_time">APK файлын үҙегеҙ ҡуйған булһағыҙ, Android тәүге тапҡыр кире ҡағырға мөмкин («Сикләнгән көйләү» йәки «Ҡушымтаға рөхсәт бирелмәне»). Шунан һуң ғына ⋮ менюһында «Сикләнгән көйләүҙәргә рөхсәт биреү» барлыҡҡа килә.</string>
     <plurals name="installing_models">
         <item quantity="other">%d модель ҡуйыла</item>
     </plurals>

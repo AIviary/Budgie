@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Il pulsante mobile e il tasto microfono.</string>
     <string name="tap_below_to_open_androids">Tocca qui sotto per aprire le impostazioni tastiera di Android, attiva Budgie nell\'elenco, poi torna indietro.</string>
     <string name="turn_on_keyboard_voice_typing">Attiva la digitazione vocale da tastiera</string>
-    <string name="step_1_allow_restricted_settings">1. Consenti le impostazioni con limitazioni</string>
-    <string name="open_app_info_tap_in">Apri Informazioni app, tocca ⋮ in alto a destra e scegli \"Consenti impostazioni con limitazioni\"</string>
     <string name="please_read_and_agree_first">Prima leggi e accetta</string>
     <string name="try_it">Provalo</string>
     <string name="tap_here_and_dictate_something">Tocca qui e detta qualcosa</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Inserisci l\'indirizzo del server</string>
     <string name="next">Avanti</string>
     <string name="on_this_phone_your_recording">Su questo telefono: la registrazione resta qui. Nel cloud: Budgie invia la registrazione al provider che scegli. La pulizia AI e la traduzione inviano il testo, non la registrazione, al provider che scegli.</string>
-    <string name="only_needed_if_you_installed">Serve solo se hai installato l\'APK da te. Se il menu ⋮ non lo propone, vai al passaggio 2: alcune versioni di Android lo mostrano solo dopo che Android ha rifiutato una volta (\"Accesso all\'app negato\").</string>
     <string name="use_cloud_transcription">Usa la trascrizione nel cloud</string>
     <string name="off_your_speech_stays_on">Disattivata: la tua voce resta su questo telefono. Attivata: la registrazione viene inviata al servizio che scegli.</string>
     <string name="transcription_model">Modello di trascrizione</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Pulsante arancione: qualcosa è andato storto. Toccalo per riprovare, oppure tocca la ✕ accanto per scartare.</string>
     <string name="recommended_for">Consigliato per %1$s</string>
     <string name="battery_settings_for_this_phone">Impostazioni batteria per questo telefono</string>
-    <string name="step_2_turn_on_budgie">2. Attiva Budgie</string>
     <string name="turn_on_budgie">Attiva Budgie</string>
     <string name="on_but_not_running_turn_it">Attivo ma non in esecuzione. Disattivalo e riattivalo nelle impostazioni di accessibilità.</string>
     <string name="opens_the_accessibility_settings_find">Apre le impostazioni di accessibilità: trova \"Budgie\" tra le app installate e attivalo</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Download di un modello</string>
     <string name="missing_set_it_in_budgie">Manca: %1$s. Impostalo in Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie usa il servizio di accessibilità di Android per tre cose:</string>
+    <string name="did_android_refuse">Android ha rifiutato?</string>
+    <string name="open_app_info_then_turn_on_again">Apri Informazioni app, tocca ⋮ in alto a destra e scegli \"Consenti impostazioni con limitazioni\". Poi attiva di nuovo Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android potrebbe rifiutare la prima volta (\"Impostazione con limitazioni\" o \"Accesso all\'app negato\") se hai installato l\'APK da te. Solo dopo il menu ⋮ propone \"Consenti impostazioni con limitazioni\".</string>
     <plurals name="installing_models">
         <item quantity="one">Installazione di %d modello</item>
         <item quantity="many">Installazione di %d di modelli</item>

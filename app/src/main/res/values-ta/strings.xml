@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">மிதக்கும் பட்டனும் மைக்ரோஃபோன் பட்டனும்.</string>
     <string name="tap_below_to_open_androids">Android இன் கீபோர்டு அமைப்புகளைத் திறக்க கீழே தட்டி, பட்டியலில் Budgie ஐ இயக்கிவிட்டுத் திரும்பி வரவும்.</string>
     <string name="turn_on_keyboard_voice_typing">கீபோர்டு குரல் டைப்பிங்கை இயக்கு</string>
-    <string name="step_1_allow_restricted_settings">1. கட்டுப்படுத்தப்பட்ட அமைப்புகளை அனுமதி</string>
-    <string name="open_app_info_tap_in">ஆப்ஸ் தகவலைத் திறந்து, மேல் வலதுபுறத்தில் ⋮ ஐத் தட்டி, ‘கட்டுப்படுத்தப்பட்ட அமைப்புகளை அனுமதி’ என்பதைத் தேர்ந்தெடுக்கவும்</string>
     <string name="please_read_and_agree_first">முதலில் படித்து ஏற்கவும்</string>
     <string name="try_it">முயன்று பார்க்கவும்</string>
     <string name="tap_here_and_dictate_something">இங்கே தட்டி எதையாவது டிக்டேட் செய்யவும்</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">சேவையக முகவரியை உள்ளிடவும்</string>
     <string name="next">அடுத்து</string>
     <string name="on_this_phone_your_recording">இந்த மொபைலில்: உங்கள் ரெக்கார்டிங் இங்கேயே இருக்கும். கிளவுடில்: நீங்கள் தேர்ந்தெடுக்கும் வழங்குநருக்கு Budgie உங்கள் ரெக்கார்டிங்கை அனுப்பும். AI சீரமைப்பும் மொழிபெயர்ப்பும் நீங்கள் தேர்ந்தெடுக்கும் வழங்குநருக்கு உரையை அனுப்பும், ரெக்கார்டிங்கை அல்ல.</string>
-    <string name="only_needed_if_you_installed">APKயை நீங்களே நிறுவியிருந்தால் மட்டுமே தேவை. ⋮ மெனுவில் இது இல்லையெனில், படி 2 க்குச் செல்லவும்: சில Android பதிப்புகள் ஒருமுறை மறுத்த பிறகே (“ஆப்ஸுக்கு அணுகல் மறுக்கப்பட்டது”) இதைக் காட்டும்.</string>
     <string name="use_cloud_transcription">கிளவுடு உரையாக்கத்தைப் பயன்படுத்து</string>
     <string name="off_your_speech_stays_on">முடக்கினால்: உங்கள் பேச்சு இந்த மொபைலிலேயே இருக்கும். இயக்கினால்: உங்கள் ரெக்கார்டிங் நீங்கள் தேர்ந்தெடுக்கும் சேவைக்குச் செல்லும்.</string>
     <string name="transcription_model">உரையாக்க மாடல்</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">ஆரஞ்சு பட்டன்: ஏதோ தவறு நேர்ந்தது. மீண்டும் முயல அதைத் தட்டவும் அல்லது நிராகரிக்க அதற்கு அருகிலுள்ள ✕ ஐத் தட்டவும்.</string>
     <string name="recommended_for">%1$s மொபைலுக்குப் பரிந்துரைக்கப்படுவது</string>
     <string name="battery_settings_for_this_phone">இந்த மொபைலுக்கான பேட்டரி அமைப்புகள்</string>
-    <string name="step_2_turn_on_budgie">2. Budgie ஐ இயக்கு</string>
     <string name="turn_on_budgie">Budgie ஐ இயக்கு</string>
     <string name="on_but_not_running_turn_it">இயக்கப்பட்டுள்ளது, ஆனால் இயங்கவில்லை. அணுகல்தன்மை அமைப்புகளில் அதை முடக்கி மீண்டும் இயக்கவும்.</string>
     <string name="opens_the_accessibility_settings_find">அணுகல்தன்மை அமைப்புகளைத் திறக்கும்: நிறுவிய ஆப்ஸில் “Budgie” ஐக் கண்டறிந்து அதை இயக்கவும்</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">மாடலைப் பதிவிறக்குகிறது</string>
     <string name="missing_set_it_in_budgie">இல்லாதவை: %1$s. Budgie இல் அமைக்கவும்.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android இன் அணுகல்தன்மைச் சேவையை மூன்று விஷயங்களுக்குப் பயன்படுத்துகிறது:</string>
+    <string name="did_android_refuse">Android மறுத்ததா?</string>
+    <string name="open_app_info_then_turn_on_again">ஆப்ஸ் தகவலைத் திறந்து, மேல் வலதுபுறத்தில் ⋮ ஐத் தட்டி, ‘கட்டுப்படுத்தப்பட்ட அமைப்புகளை அனுமதி’ என்பதைத் தேர்ந்தெடுக்கவும். பிறகு Budgie ஐ மீண்டும் இயக்கவும்</string>
+    <string name="android_may_refuse_the_first_time">APKயை நீங்களே நிறுவியிருந்தால், Android முதல்முறை மறுக்கலாம் (‘கட்டுப்படுத்தப்பட்ட அமைப்பு’ அல்லது “ஆப்ஸுக்கு அணுகல் மறுக்கப்பட்டது”). அதன் பிறகே ⋮ மெனுவில் ‘கட்டுப்படுத்தப்பட்ட அமைப்புகளை அனுமதி’ காட்டப்படும்.</string>
     <plurals name="installing_models">
         <item quantity="one">%d மாடலை நிறுவுகிறது</item>
         <item quantity="other">%d மாடல்களை நிறுவுகிறது</item>

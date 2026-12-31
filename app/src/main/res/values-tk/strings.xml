@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Ýüzýän düwme we mikrofon düwmesi.</string>
     <string name="tap_below_to_open_androids">Android-iň klawiatura sazlamalaryny açmak üçin aşakda basyň, sanawda Budgie-ni işlediň, soňra yza dolanyň.</string>
     <string name="turn_on_keyboard_voice_typing">Klawiatura arkaly ses bilen ýazmagy işlet</string>
-    <string name="step_1_allow_restricted_settings">1. Çäklendirilen sazlamalara rugsat beriň</string>
-    <string name="open_app_info_tap_in">Programma barada maglumaty açyň, ýokarda sagdaky ⋮ nyşanyna basyň, “Çäklendirilen sazlamalara rugsat ber” saýlaň</string>
     <string name="please_read_and_agree_first">Ilki okap, razylyk beriň</string>
     <string name="try_it">Synap görüň</string>
     <string name="tap_here_and_dictate_something">Şu ýere basyň we bir zat diktowka ediň</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Serweriň salgysyny giriziň</string>
     <string name="next">Indiki</string>
     <string name="on_this_phone_your_recording">Şu telefonda: ses ýazgyňyz şu ýerde galýar. Bulutda: Budgie ses ýazgyňyzy siz saýlan üpjün edijiňize iberýär. Emeli aň bilen gowulandyrma we terjime siz saýlan üpjün edijiňize ses ýazgysyny däl, teksti iberýär.</string>
-    <string name="only_needed_if_you_installed">Diňe APK-ny özüňiz gurnan bolsaňyz gerek. ⋮ menýusynda bu saýlaw ýok bolsa, 2-nji ädime geçiň: käbir Android wersiýalary ony diňe Android bir gezek ret edenden soň görkezýär (“Programma rugsat berilmedi”).</string>
     <string name="use_cloud_transcription">Bulutda tekste öwürmegi ulan</string>
     <string name="off_your_speech_stays_on">Öçük: gepleýşiňiz şu telefonda galýar. Açyk: ses ýazgyňyz siz saýlan hyzmatyňyza iberilýär.</string>
     <string name="transcription_model">Tekste öwürmek modeli</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Mämişi düwme: ýalňyşlyk ýüze çykdy. Gaýtalamak üçin oňa, taşlamak üçin ýanyndaky ✕ belgisine basyň.</string>
     <string name="recommended_for">Maslahat berilýän sazlamalar: %1$s</string>
     <string name="battery_settings_for_this_phone">Bu telefon üçin batareýa sazlamalary</string>
-    <string name="step_2_turn_on_budgie">2. Budgie-ni işlediň</string>
     <string name="turn_on_budgie">Budgie-ni işlet</string>
     <string name="on_but_not_running_turn_it">Açyk, ýöne işlemeýär. Elýeterlilik sazlamalarynda öçürip, ýene işlediň.</string>
     <string name="opens_the_accessibility_settings_find">Elýeterlilik sazlamalaryny açýar: gurnalan programmalaryň arasyndan “Budgie” tapyň we işlediň</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Model ýüklenip alynýar</string>
     <string name="missing_set_it_in_budgie">Ýetmeýär: %1$s. Budgie-de sazlaň.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android-iň elýeterlilik hyzmatyny üç zat üçin ulanýar:</string>
+    <string name="did_android_refuse">Android ret etdimi?</string>
+    <string name="open_app_info_then_turn_on_again">Programma barada maglumaty açyň, ýokarda sagdaky ⋮ nyşanyna basyň, “Çäklendirilen sazlamalara rugsat ber” saýlaň. Soňra Budgie-ni täzeden işlediň</string>
+    <string name="android_may_refuse_the_first_time">APK-ny özüňiz gurnan bolsaňyz, Android ilkinji gezek ret edip biler (“Çäklendirilen sazlama” ýa-da “Programma rugsat berilmedi”). ⋮ menýusynda “Çäklendirilen sazlamalara rugsat ber” saýlawy diňe şondan soň görünýär.</string>
     <plurals name="installing_models">
         <item quantity="one">%d model gurnalýar</item>
         <item quantity="other">%d model gurnalýar</item>

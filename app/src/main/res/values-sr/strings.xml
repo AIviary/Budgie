@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Плутајуће дугме и тастер микрофона.</string>
     <string name="tap_below_to_open_androids">Додирните испод да бисте отворили Android подешавања тастатуре, укључите Budgie на листи, а затим се вратите.</string>
     <string name="turn_on_keyboard_voice_typing">Укључи гласовни унос преко тастатуре</string>
-    <string name="step_1_allow_restricted_settings">1. Дозволите ограничена подешавања</string>
-    <string name="open_app_info_tap_in">Отворите Информације о апликацији, додирните ⋮ горе десно и изаберите \"Дозволи ограничена подешавања\"</string>
     <string name="please_read_and_agree_first">Прво прочитајте и прихватите</string>
     <string name="try_it">Испробајте</string>
     <string name="tap_here_and_dictate_something">Додирните овде и издиктирајте нешто</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Унесите адресу сервера</string>
     <string name="next">Даље</string>
     <string name="on_this_phone_your_recording">На овом телефону: ваш снимак остаје овде. У облаку: Budgie шаље ваш снимак добављачу којег изаберете. AI сређивање и превод шаљу текст, а не снимак, добављачу којег изаберете.</string>
-    <string name="only_needed_if_you_installed">Потребно само ако сте сами инсталирали APK. Ако мени ⋮ то не нуди, наставите са 2. кораком: неке верзије Android-а то приказују тек пошто Android једном одбије („Апликацији је одбијен приступ“).</string>
     <string name="use_cloud_transcription">Користи транскрипцију у облаку</string>
     <string name="off_your_speech_stays_on">Искључено: ваш говор остаје на овом телефону. Укључено: ваш снимак се шаље услузи коју изаберете.</string>
     <string name="transcription_model">Модел за транскрипцију</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Наранџасто дугме: нешто је пошло наопако. Додирните га за поновни покушај или додирните ✕ поред њега за одбацивање.</string>
     <string name="recommended_for">Препоручено за %1$s</string>
     <string name="battery_settings_for_this_phone">Подешавања батерије за овај телефон</string>
-    <string name="step_2_turn_on_budgie">2. Укључите Budgie</string>
     <string name="turn_on_budgie">Укључи Budgie</string>
     <string name="on_but_not_running_turn_it">Укључено, али не ради. Искључите га па поново укључите у подешавањима приступачности.</string>
     <string name="opens_the_accessibility_settings_find">Отвара подешавања приступачности: пронађите \"Budgie\" међу инсталираним апликацијама и укључите га</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Преузимање модела</string>
     <string name="missing_set_it_in_budgie">Недостаје: %1$s. Подесите у апликацији Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie користи Android услугу приступачности за три ствари:</string>
+    <string name="did_android_refuse">Да ли је Android одбио?</string>
+    <string name="open_app_info_then_turn_on_again">Отворите Информације о апликацији, додирните ⋮ горе десно и изаберите \"Дозволи ограничена подешавања\". Затим поново укључите Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android може први пут да одбије („Ограничено подешавање“ или „Апликацији је одбијен приступ“) ако сте сами инсталирали APK. Тек после тога мени ⋮ нуди \"Дозволи ограничена подешавања\".</string>
     <plurals name="installing_models">
         <item quantity="one">Инсталирање %d модела</item>
         <item quantity="few">Инсталирање %d модела</item>

@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Bọ́tìnì tó ń léfòó àti bọ́tìnì máíkírófóònù.</string>
     <string name="tap_below_to_open_androids">Tẹ ìsàlẹ̀ láti ṣí ààtò kíbọ́ọ̀dù Android, tan Budgie nínú àkójọ náà, lẹ́yìn náà padà wá.</string>
     <string name="turn_on_keyboard_voice_typing">Tan fífi ohùn tẹ̀wé lórí kíbọ́ọ̀dù</string>
-    <string name="step_1_allow_restricted_settings">1. Gba ààtò tí a ní ìhámọ́ (restricted settings) láàyè</string>
-    <string name="open_app_info_tap_in">Ṣí Ìwífún áàpù, tẹ ⋮ ní òkè lápá ọ̀tún, yan \"Gba ààtò tí a ní ìhámọ́ láàyè\" (Allow restricted settings)</string>
     <string name="please_read_and_agree_first">Jọ̀wọ́ kọ́kọ́ kà á kí o sì gbà</string>
     <string name="try_it">Gbìyànjú rẹ̀</string>
     <string name="tap_here_and_dictate_something">Tẹ ibí kí o sì ṣe àpèkọ nǹkan kan</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Tẹ àdírẹ́sì sáfà</string>
     <string name="next">Tókàn</string>
     <string name="on_this_phone_your_recording">Lórí fóònù yìí: ohùn tí o gbà sílẹ̀ máa dúró síbí. Lórí àwọsánmà: Budgie máa fi ohùn tí o gbà sílẹ̀ ránṣẹ́ sí olùpèsè tí o bá yàn. Ìtúnṣe AI àti ìtumọ̀ máa ń fi ọ̀rọ̀ náà, kì í ṣe ohùn tí a gbà sílẹ̀, ránṣẹ́ sí olùpèsè tí o bá yàn.</string>
-    <string name="only_needed_if_you_installed">O nílò rẹ̀ kìkì tí o bá fi APK sórí ẹ̀rọ fúnra rẹ. Tí àkójọ ⋮ kò bá ní in, tẹ̀síwájú sí ìgbésẹ̀ 2: àwọn ẹ̀yà Android kan máa ń fi í hàn kìkì lẹ́yìn tí Android bá ti kọ̀ lẹ́ẹ̀kan (\"A kọ ìráyèsí fún áàpù\").</string>
     <string name="use_cloud_transcription">Lo ìkọsílẹ̀ ọ̀rọ̀ lórí àwọsánmà</string>
     <string name="off_your_speech_stays_on">Pípa: ọ̀rọ̀ rẹ máa dúró sórí fóònù yìí. Títàn: ohùn tí o gbà sílẹ̀ máa lọ sí iṣẹ́ tí o bá yàn.</string>
     <string name="transcription_model">Àwòṣe ìkọsílẹ̀ ọ̀rọ̀</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Bọ́tìnì aláwọ̀ ọsàn: nǹkan kan ṣe àṣìṣe. Tẹ̀ ẹ́ láti gbìyànjú lẹ́ẹ̀kan sí i, tàbí tẹ ✕ tó wà lẹ́gbẹ̀ẹ́ rẹ̀ láti jù ú nù.</string>
     <string name="recommended_for">A dámọ̀ràn rẹ̀ fún %1$s</string>
     <string name="battery_settings_for_this_phone">Ààtò bátìrì fún fóònù yìí</string>
-    <string name="step_2_turn_on_budgie">2. Tan Budgie</string>
     <string name="turn_on_budgie">Tan Budgie</string>
     <string name="on_but_not_running_turn_it">Ó wà ní títàn, ṣùgbọ́n kò ṣiṣẹ́. Pa á kí o sì tún un tàn nínú ààtò ìráyèsí.</string>
     <string name="opens_the_accessibility_settings_find">Ó máa ṣí ààtò ìráyèsí: wá \"Budgie\" lábẹ́ àwọn áàpù tó wà lórí ẹ̀rọ kí o sì tàn án</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Ìgbàwálẹ̀ àwòṣe kan</string>
     <string name="missing_set_it_in_budgie">Ohun tó kù: %1$s. Ṣètò rẹ̀ nínú Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ń lo iṣẹ́ ìráyèsí Android fún nǹkan mẹ́ta:</string>
+    <string name="did_android_refuse">Ṣé Android kọ̀?</string>
+    <string name="open_app_info_then_turn_on_again">Ṣí Ìwífún áàpù, tẹ ⋮ ní òkè lápá ọ̀tún, yan \"Gba ààtò tí a ní ìhámọ́ láàyè\" (Allow restricted settings). Lẹ́yìn náà, tan Budgie lẹ́ẹ̀kan sí i</string>
+    <string name="android_may_refuse_the_first_time">Android lè kọ̀ ní ìgbà àkọ́kọ́ (\"Ààtò tí a ní ìhámọ́\" tàbí \"A kọ ìráyèsí fún áàpù\") tí o bá fi APK sórí ẹ̀rọ fúnra rẹ. Lẹ́yìn ìyẹn nìkan ni àkójọ ⋮ máa ń fi \"Gba ààtò tí a ní ìhámọ́ láàyè\" hàn.</string>
     <plurals name="installing_models">
         <item quantity="other">Ń fi àwòṣe %d sórí ẹ̀rọ</item>
     </plurals>

@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">De schwiewende Knäppchen an d\'Mikro-Tast.</string>
     <string name="tap_below_to_open_androids">Tippt hei drënner, fir d\'Tastatur-Astellunge vun Android opzemaachen, schalt Budgie an der Lëscht un a kommt dann zréck.</string>
     <string name="turn_on_keyboard_voice_typing">Stëmmagab iwwer d\'Tastatur uschalten</string>
-    <string name="step_1_allow_restricted_settings">1. Limitéiert Astellungen erlaben</string>
-    <string name="open_app_info_tap_in">Maacht d\'App-Infoen op, tippt uewe riets op ⋮ a wielt „Limitéiert Astellungen erlaben“</string>
     <string name="please_read_and_agree_first">Liest et w.e.g. fir d\'éischt a gitt Ären Accord</string>
     <string name="try_it">Probéiert et aus</string>
     <string name="tap_here_and_dictate_something">Tippt hei an diktéiert eppes</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Gitt d\'Serveradress an</string>
     <string name="next">Weider</string>
     <string name="on_this_phone_your_recording">Op dësem Telefon: Är Opnam bleift hei. An der Cloud: Budgie schéckt Är Opnam un den Ubidder, deen Dir wielt. KI-Bereinegung an Iwwersetzung schécken den Text, net d\'Opnam, un den Ubidder, deen Dir wielt.</string>
-    <string name="only_needed_if_you_installed">Nëmme gebraucht, wann Dir d\'APK selwer installéiert hutt. Wann de ⋮-Menü et net ubitt, maacht mam Schrëtt 2 weider: verschidde Versioune vun Android weisen et eréischt, nodeems Android eemol refuséiert huet („App krut keen Zougrëff“).</string>
     <string name="use_cloud_transcription">Cloud-Transkriptioun benotzen</string>
     <string name="off_your_speech_stays_on">Aus: wat Dir sot, bleift op dësem Telefon. Un: Är Opnam geet un de Service, deen Dir wielt.</string>
     <string name="transcription_model">Transkriptiounsmodell</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Orange Knäppchen: et ass eppes schifgaangen. Tippt drop, fir et nei ze probéieren, oder tippt op de ✕ doniewent, fir ze verwerfen.</string>
     <string name="recommended_for">Recommandéiert fir %1$s</string>
     <string name="battery_settings_for_this_phone">Batterie-Astellunge fir dësen Telefon</string>
-    <string name="step_2_turn_on_budgie">2. Budgie uschalten</string>
     <string name="turn_on_budgie">Budgie uschalten</string>
     <string name="on_but_not_running_turn_it">Un, mee leeft net. Schalt et an den Accessibilitéits-Astellungen aus an nees un.</string>
     <string name="opens_the_accessibility_settings_find">Mécht d\'Accessibilitéits-Astellungen op: sicht „Budgie“ ënner den installéierten Appen a schalt et un</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Modell gëtt erofgelueden</string>
     <string name="missing_set_it_in_budgie">Et feelt: %1$s. Leet et a Budgie fest.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie benotzt den Accessibilitéits-Service vun Android fir dräi Saachen:</string>
+    <string name="did_android_refuse">Huet Android refuséiert?</string>
+    <string name="open_app_info_then_turn_on_again">Maacht d\'App-Infoen op, tippt uewe riets op ⋮ a wielt „Limitéiert Astellungen erlaben“. Schalt Budgie duerno nach eng Kéier un</string>
+    <string name="android_may_refuse_the_first_time">Android refuséiert vläicht déi éischte Kéier („Limitéiert Astellung“ oder „App krut keen Zougrëff“), wann Dir d\'APK selwer installéiert hutt. Eréischt duerno bitt de ⋮-Menü „Limitéiert Astellungen erlaben“ un.</string>
     <plurals name="installing_models">
         <item quantity="one">%d Modell gëtt installéiert</item>
         <item quantity="other">%d Modeller ginn installéiert</item>

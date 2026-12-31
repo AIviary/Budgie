@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">მოტივტივე ღილაკი და მიკროფონის ღილაკი.</string>
     <string name="tap_below_to_open_androids">შეეხეთ ქვემოთ, რომ გახსნათ Android-ის კლავიატურის პარამეტრები, ჩართეთ Budgie სიაში, შემდეგ დაბრუნდით.</string>
     <string name="turn_on_keyboard_voice_typing">კლავიატურის ხმოვანი აკრეფის ჩართვა</string>
-    <string name="step_1_allow_restricted_settings">1. შეზღუდული პარამეტრების დაშვება</string>
-    <string name="open_app_info_tap_in">გახსენით აპის ინფორმაცია, შეეხეთ ⋮-ს ზედა მარჯვენა კუთხეში, აირჩიეთ „შეზღუდული პარამეტრების დაშვება“</string>
     <string name="please_read_and_agree_first">ჯერ წაიკითხეთ და დაეთანხმეთ</string>
     <string name="try_it">სცადეთ</string>
     <string name="tap_here_and_dictate_something">შეეხეთ აქ და რამე უკარნახეთ</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">შეიყვანეთ სერვერის მისამართი</string>
     <string name="next">შემდეგი</string>
     <string name="on_this_phone_your_recording">ამ ტელეფონზე: თქვენი ჩანაწერი აქ რჩება. ღრუბელში: Budgie თქვენს ჩანაწერს თქვენ მიერ არჩეულ პროვაიდერს უგზავნის. AI დახვეწა და თარგმნა თქვენ მიერ არჩეულ პროვაიდერს უგზავნის ტექსტს და არა ჩანაწერს.</string>
-    <string name="only_needed_if_you_installed">საჭიროა მხოლოდ მაშინ, თუ APK თავად დააინსტალირეთ. თუ ის ⋮ მენიუში არ არის, გადადით მე-2 ნაბიჯზე: Android-ის ზოგი ვერსია მას მხოლოდ მას შემდეგ აჩვენებს, რაც Android ერთხელ უარს იტყვის („აპს წვდომაზე უარი ეთქვა“).</string>
     <string name="use_cloud_transcription">ღრუბლოვანი ტრანსკრიფციის გამოყენება</string>
     <string name="off_your_speech_stays_on">გამორთული: თქვენი მეტყველება ამ ტელეფონზე რჩება. ჩართული: თქვენი ჩანაწერი იგზავნება თქვენ მიერ არჩეულ სერვისში.</string>
     <string name="transcription_model">ტრანსკრიფციის მოდელი</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">ნარინჯისფერი ღილაკი: მოხდა შეცდომა. შეეხეთ მას ხელახლა საცდელად ან გვერდით ✕-ს წასაშლელად.</string>
     <string name="recommended_for">რეკომენდებულია: %1$s</string>
     <string name="battery_settings_for_this_phone">ამ ტელეფონის ბატარეის პარამეტრები</string>
-    <string name="step_2_turn_on_budgie">2. Budgie-ს ჩართვა</string>
     <string name="turn_on_budgie">Budgie-ს ჩართვა</string>
     <string name="on_but_not_running_turn_it">ჩართულია, მაგრამ არ მუშაობს. გამორთეთ და ხელახლა ჩართეთ მისაწვდომობის პარამეტრებში.</string>
     <string name="opens_the_accessibility_settings_find">ხსნის მისაწვდომობის პარამეტრებს: იპოვეთ „Budgie“ დაინსტალირებულ აპებში და ჩართეთ</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">მოდელის ჩამოტვირთვა</string>
     <string name="missing_set_it_in_budgie">აკლია: %1$s. მიუთითეთ Budgie-ში.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android-ის მისაწვდომობის სერვისს სამი რამისთვის იყენებს:</string>
+    <string name="did_android_refuse">Android-მა უარი თქვა?</string>
+    <string name="open_app_info_then_turn_on_again">გახსენით აპის ინფორმაცია, შეეხეთ ⋮-ს ზედა მარჯვენა კუთხეში, აირჩიეთ „შეზღუდული პარამეტრების დაშვება“. შემდეგ ხელახლა ჩართეთ Budgie</string>
+    <string name="android_may_refuse_the_first_time">თუ APK თავად დააინსტალირეთ, Android-მა პირველად შეიძლება უარი თქვას („შეზღუდული პარამეტრი“ ან „აპს წვდომაზე უარი ეთქვა“). მხოლოდ ამის შემდეგ ჩნდება ⋮ მენიუში „შეზღუდული პარამეტრების დაშვება“.</string>
     <plurals name="installing_models">
         <item quantity="one">ინსტალირდება %d მოდელი</item>
         <item quantity="other">ინსტალირდება %d მოდელი</item>

@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Το αιωρούμενο κουμπί και το πλήκτρο μικροφώνου.</string>
     <string name="tap_below_to_open_androids">Πατήστε παρακάτω για να ανοίξετε τις ρυθμίσεις πληκτρολογίου του Android, ενεργοποιήστε το Budgie στη λίστα και επιστρέψτε.</string>
     <string name="turn_on_keyboard_voice_typing">Ενεργοποίηση φωνητικής πληκτρολόγησης</string>
-    <string name="step_1_allow_restricted_settings">1. Να επιτραπούν οι περιορισμένες ρυθμίσεις</string>
-    <string name="open_app_info_tap_in">Ανοίξτε τις Πληροφορίες εφαρμογής, πατήστε ⋮ πάνω δεξιά και επιλέξτε «Να επιτρέπονται οι περιορισμένες ρυθμίσεις»</string>
     <string name="please_read_and_agree_first">Διαβάστε και συμφωνήστε πρώτα</string>
     <string name="try_it">Δοκιμάστε το</string>
     <string name="tap_here_and_dictate_something">Πατήστε εδώ και υπαγορεύστε κάτι</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Εισαγάγετε τη διεύθυνση διακομιστή</string>
     <string name="next">Επόμενο</string>
     <string name="on_this_phone_your_recording">Σε αυτό το τηλέφωνο: η ηχογράφησή σας μένει εδώ. Στο cloud: το Budgie στέλνει την ηχογράφησή σας στον πάροχο που επιλέγετε. Η επιμέλεια AI και η μετάφραση στέλνουν το κείμενο, όχι την ηχογράφηση, στον πάροχο που επιλέγετε.</string>
-    <string name="only_needed_if_you_installed">Χρειάζεται μόνο αν εγκαταστήσατε μόνοι σας το APK. Αν το μενού ⋮ δεν το προσφέρει, προχωρήστε στο βήμα 2: ορισμένες εκδόσεις του Android το εμφανίζουν μόνο αφού το Android αρνηθεί μία φορά («Δεν επιτράπηκε η πρόσβαση στην εφαρμογή»).</string>
     <string name="use_cloud_transcription">Χρήση μεταγραφής στο cloud</string>
     <string name="off_your_speech_stays_on">Ανενεργό: η ομιλία σας μένει σε αυτό το τηλέφωνο. Ενεργό: η ηχογράφησή σας στέλνεται στην υπηρεσία που επιλέγετε.</string>
     <string name="transcription_model">Μοντέλο μεταγραφής</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Πορτοκαλί κουμπί: κάτι πήγε στραβά. Πατήστε το για επανάληψη ή πατήστε το ✕ δίπλα του για απόρριψη.</string>
     <string name="recommended_for">Προτείνεται για %1$s</string>
     <string name="battery_settings_for_this_phone">Ρυθμίσεις μπαταρίας για αυτό το τηλέφωνο</string>
-    <string name="step_2_turn_on_budgie">2. Ενεργοποιήστε το Budgie</string>
     <string name="turn_on_budgie">Ενεργοποίηση του Budgie</string>
     <string name="on_but_not_running_turn_it">Ενεργό αλλά δεν εκτελείται. Απενεργοποιήστε το και ενεργοποιήστε το ξανά στις ρυθμίσεις προσβασιμότητας.</string>
     <string name="opens_the_accessibility_settings_find">Ανοίγει τις ρυθμίσεις προσβασιμότητας: βρείτε το «Budgie» στις εγκατεστημένες εφαρμογές και ενεργοποιήστε το</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Λήψη μοντέλου</string>
     <string name="missing_set_it_in_budgie">Λείπουν: %1$s. Ρυθμίστε τα στο Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Το Budgie χρησιμοποιεί την υπηρεσία προσβασιμότητας του Android για τρία πράγματα:</string>
+    <string name="did_android_refuse">Αρνήθηκε το Android;</string>
+    <string name="open_app_info_then_turn_on_again">Ανοίξτε τις Πληροφορίες εφαρμογής, πατήστε ⋮ πάνω δεξιά και επιλέξτε «Να επιτρέπονται οι περιορισμένες ρυθμίσεις». Στη συνέχεια, ενεργοποιήστε ξανά το Budgie</string>
+    <string name="android_may_refuse_the_first_time">Το Android ενδέχεται να αρνηθεί την πρώτη φορά («Περιορισμένη ρύθμιση» ή «Δεν επιτράπηκε η πρόσβαση στην εφαρμογή»), αν εγκαταστήσατε μόνοι σας το APK. Μόνο μετά από αυτό το μενού ⋮ προσφέρει την επιλογή «Να επιτρέπονται οι περιορισμένες ρυθμίσεις».</string>
     <plurals name="installing_models">
         <item quantity="one">Εγκατάσταση %d μοντέλου</item>
         <item quantity="other">Εγκατάσταση %d μοντέλων</item>

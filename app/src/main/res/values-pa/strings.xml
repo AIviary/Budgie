@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">ਫਲੋਟਿੰਗ ਬਟਨ ਅਤੇ ਮਾਈਕ੍ਰੋਫ਼ੋਨ ਕੁੰਜੀ।</string>
     <string name="tap_below_to_open_androids">Android ਦੀਆਂ ਕੀ-ਬੋਰਡ ਸੈਟਿੰਗਾਂ ਖੋਲ੍ਹਣ ਲਈ ਹੇਠਾਂ ਟੈਪ ਕਰੋ, ਸੂਚੀ ਵਿੱਚ Budgie ਨੂੰ ਚਾਲੂ ਕਰੋ, ਫਿਰ ਵਾਪਸ ਆਓ।</string>
     <string name="turn_on_keyboard_voice_typing">ਕੀ-ਬੋਰਡ ਅਵਾਜ਼ੀ ਟਾਈਪਿੰਗ ਚਾਲੂ ਕਰੋ</string>
-    <string name="step_1_allow_restricted_settings">1. ਪ੍ਰਤਿਬੰਧਿਤ ਸੈਟਿੰਗਾਂ ਦੀ ਆਗਿਆ ਦਿਓ</string>
-    <string name="open_app_info_tap_in">ਐਪ ਜਾਣਕਾਰੀ ਖੋਲ੍ਹੋ, ਉੱਪਰ ਸੱਜੇ ਪਾਸੇ ⋮ \'ਤੇ ਟੈਪ ਕਰੋ, “ਪ੍ਰਤਿਬੰਧਿਤ ਸੈਟਿੰਗਾਂ ਦੀ ਆਗਿਆ ਦਿਓ” ਚੁਣੋ</string>
     <string name="please_read_and_agree_first">ਕਿਰਪਾ ਕਰਕੇ ਪਹਿਲਾਂ ਪੜ੍ਹੋ ਅਤੇ ਸਹਿਮਤ ਹੋਵੋ</string>
     <string name="try_it">ਅਜ਼ਮਾ ਕੇ ਦੇਖੋ</string>
     <string name="tap_here_and_dictate_something">ਇੱਥੇ ਟੈਪ ਕਰੋ ਅਤੇ ਕੁਝ ਡਿਕਟੇਟ ਕਰੋ</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">ਸਰਵਰ ਦਾ ਪਤਾ ਦਾਖਲ ਕਰੋ</string>
     <string name="next">ਅੱਗੇ</string>
     <string name="on_this_phone_your_recording">ਇਸ ਫ਼ੋਨ \'ਤੇ: ਤੁਹਾਡੀ ਰਿਕਾਰਡਿੰਗ ਇੱਥੇ ਹੀ ਰਹਿੰਦੀ ਹੈ। ਕਲਾਊਡ ਵਿੱਚ: Budgie ਤੁਹਾਡੀ ਰਿਕਾਰਡਿੰਗ ਤੁਹਾਡੇ ਚੁਣੇ ਪ੍ਰਦਾਨਕ ਨੂੰ ਭੇਜਦੀ ਹੈ। AI ਕਲੀਨਅੱਪ ਅਤੇ ਅਨੁਵਾਦ ਤੁਹਾਡੇ ਚੁਣੇ ਪ੍ਰਦਾਨਕ ਨੂੰ ਲਿਖਤ ਭੇਜਦੇ ਹਨ, ਰਿਕਾਰਡਿੰਗ ਨਹੀਂ।</string>
-    <string name="only_needed_if_you_installed">ਸਿਰਫ਼ ਤਾਂ ਲੋੜੀਂਦਾ ਹੈ ਜੇ ਤੁਸੀਂ APK ਖੁਦ ਸਥਾਪਤ ਕੀਤੀ ਹੈ। ਜੇ ⋮ ਮੀਨੂ ਵਿੱਚ ਇਹ ਨਾ ਹੋਵੇ, ਤਾਂ ਪੜਾਅ 2 \'ਤੇ ਜਾਓ: ਕੁਝ Android ਵਰਜਨ ਇਸਨੂੰ ਉਦੋਂ ਹੀ ਦਿਖਾਉਂਦੇ ਹਨ ਜਦੋਂ Android ਇੱਕ ਵਾਰ ਮਨ੍ਹਾ ਕਰ ਚੁੱਕਾ ਹੋਵੇ (“ਐਪ ਨੂੰ ਪਹੁੰਚ ਤੋਂ ਇਨਕਾਰ ਕੀਤਾ ਗਿਆ”)।</string>
     <string name="use_cloud_transcription">ਕਲਾਊਡ ਟ੍ਰਾਂਸਕ੍ਰਿਪਸ਼ਨ ਵਰਤੋ</string>
     <string name="off_your_speech_stays_on">ਬੰਦ: ਤੁਹਾਡੀ ਬੋਲੀ ਇਸ ਫ਼ੋਨ \'ਤੇ ਰਹਿੰਦੀ ਹੈ। ਚਾਲੂ: ਤੁਹਾਡੀ ਰਿਕਾਰਡਿੰਗ ਤੁਹਾਡੀ ਚੁਣੀ ਸੇਵਾ ਨੂੰ ਜਾਂਦੀ ਹੈ।</string>
     <string name="transcription_model">ਟ੍ਰਾਂਸਕ੍ਰਿਪਸ਼ਨ ਮਾਡਲ</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">ਸੰਤਰੀ ਬਟਨ: ਕੋਈ ਗੜਬੜ ਹੋ ਗਈ। ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰਨ ਲਈ ਇਸ \'ਤੇ ਟੈਪ ਕਰੋ, ਜਾਂ ਰੱਦ ਕਰਨ ਲਈ ਇਸਦੇ ਨਾਲ ਵਾਲੇ ✕ \'ਤੇ ਟੈਪ ਕਰੋ।</string>
     <string name="recommended_for">%1$s ਲਈ ਸਿਫ਼ਾਰਸ਼ੀ</string>
     <string name="battery_settings_for_this_phone">ਇਸ ਫ਼ੋਨ ਦੀਆਂ ਬੈਟਰੀ ਸੈਟਿੰਗਾਂ</string>
-    <string name="step_2_turn_on_budgie">2. Budgie ਚਾਲੂ ਕਰੋ</string>
     <string name="turn_on_budgie">Budgie ਚਾਲੂ ਕਰੋ</string>
     <string name="on_but_not_running_turn_it">ਚਾਲੂ ਕੀਤੀ ਹੋਈ ਹੈ, ਪਰ ਚੱਲ ਨਹੀਂ ਰਹੀ। ਪਹੁੰਚਯੋਗਤਾ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਇਸਨੂੰ ਬੰਦ ਕਰਕੇ ਮੁੜ ਚਾਲੂ ਕਰੋ।</string>
     <string name="opens_the_accessibility_settings_find">ਪਹੁੰਚਯੋਗਤਾ ਸੈਟਿੰਗਾਂ ਖੋਲ੍ਹਦਾ ਹੈ: ਸਥਾਪਤ ਐਪਾਂ ਵਿੱਚ “Budgie” ਲੱਭੋ ਅਤੇ ਇਸਨੂੰ ਚਾਲੂ ਕਰੋ</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">ਮਾਡਲ ਡਾਊਨਲੋਡ ਹੋ ਰਿਹਾ ਹੈ</string>
     <string name="missing_set_it_in_budgie">ਨਹੀਂ ਹੈ: %1$s। ਇਸਨੂੰ Budgie ਵਿੱਚ ਸੈੱਟ ਕਰੋ।</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ਤਿੰਨ ਚੀਜ਼ਾਂ ਲਈ Android ਦੀ ਪਹੁੰਚਯੋਗਤਾ ਸੇਵਾ ਵਰਤਦੀ ਹੈ:</string>
+    <string name="did_android_refuse">ਕੀ Android ਨੇ ਮਨ੍ਹਾ ਕੀਤਾ?</string>
+    <string name="open_app_info_then_turn_on_again">ਐਪ ਜਾਣਕਾਰੀ ਖੋਲ੍ਹੋ, ਉੱਪਰ ਸੱਜੇ ਪਾਸੇ ⋮ \'ਤੇ ਟੈਪ ਕਰੋ, “ਪ੍ਰਤਿਬੰਧਿਤ ਸੈਟਿੰਗਾਂ ਦੀ ਆਗਿਆ ਦਿਓ” ਚੁਣੋ। ਫਿਰ Budgie ਨੂੰ ਦੁਬਾਰਾ ਚਾਲੂ ਕਰੋ</string>
+    <string name="android_may_refuse_the_first_time">ਜੇ ਤੁਸੀਂ APK ਖੁਦ ਸਥਾਪਤ ਕੀਤੀ ਹੈ, ਤਾਂ Android ਪਹਿਲੀ ਵਾਰ ਮਨ੍ਹਾ ਕਰ ਸਕਦਾ ਹੈ (“ਪ੍ਰਤਿਬੰਧਿਤ ਸੈਟਿੰਗ” ਜਾਂ “ਐਪ ਨੂੰ ਪਹੁੰਚ ਤੋਂ ਇਨਕਾਰ ਕੀਤਾ ਗਿਆ”)। ਉਸ ਤੋਂ ਬਾਅਦ ਹੀ ⋮ ਮੀਨੂ ਵਿੱਚ “ਪ੍ਰਤਿਬੰਧਿਤ ਸੈਟਿੰਗਾਂ ਦੀ ਆਗਿਆ ਦਿਓ” ਦਿਸਦਾ ਹੈ।</string>
     <plurals name="installing_models">
         <item quantity="one">%d ਮਾਡਲ ਸਥਾਪਤ ਹੋ ਰਿਹਾ ਹੈ</item>
         <item quantity="other">%d ਮਾਡਲ ਸਥਾਪਤ ਹੋ ਰਹੇ ਹਨ</item>

@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">ভাসমান বোতাম ও মাইক্রোফোন কী।</string>
     <string name="tap_below_to_open_androids">Android-এর কীবোর্ড সেটিংস খুলতে নিচে ট্যাপ করুন, তালিকায় Budgie চালু করুন, তারপর ফিরে আসুন।</string>
     <string name="turn_on_keyboard_voice_typing">কীবোর্ড ভয়েস টাইপিং চালু করুন</string>
-    <string name="step_1_allow_restricted_settings">১. সীমাবদ্ধ সেটিংসের অনুমতি দিন</string>
-    <string name="open_app_info_tap_in">অ্যাপের তথ্য খুলুন, উপরে ডানদিকে ⋮ ট্যাপ করুন, “সীমাবদ্ধ সেটিংসের অনুমতি দিন” বেছে নিন</string>
     <string name="please_read_and_agree_first">আগে পড়ে সম্মতি দিন</string>
     <string name="try_it">ব্যবহার করে দেখুন</string>
     <string name="tap_here_and_dictate_something">এখানে ট্যাপ করে কিছু ডিক্টেট করুন</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">সার্ভারের ঠিকানা লিখুন</string>
     <string name="next">পরবর্তী</string>
     <string name="on_this_phone_your_recording">এই ফোনে: আপনার রেকর্ডিং এখানেই থাকে। ক্লাউডে: Budgie আপনার বেছে নেওয়া প্রোভাইডারকে রেকর্ডিং পাঠায়। AI ক্লিনআপ ও অনুবাদ আপনার বেছে নেওয়া প্রোভাইডারকে লেখা পাঠায়, রেকর্ডিং নয়।</string>
-    <string name="only_needed_if_you_installed">শুধু APK নিজে ইনস্টল করে থাকলে দরকার। ⋮ মেনুতে এটি না থাকলে ২ নম্বর ধাপে যান: কিছু Android ভার্সন একবার অনুমতি না দেওয়ার পরেই এটি দেখায় (“অ্যাপটিকে অ্যাক্সেস দেওয়া হয়নি”)।</string>
     <string name="use_cloud_transcription">ক্লাউড ট্রান্সক্রিপশন ব্যবহার করুন</string>
     <string name="off_your_speech_stays_on">বন্ধ: আপনার কথা এই ফোনেই থাকে। চালু: আপনার রেকর্ডিং আপনার বেছে নেওয়া পরিষেবায় যায়।</string>
     <string name="transcription_model">ট্রান্সক্রিপশন মডেল</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">কমলা বোতাম: কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করতে এতে ট্যাপ করুন, বাতিল করতে পাশের ✕ ট্যাপ করুন।</string>
     <string name="recommended_for">%1$s-এর জন্য প্রস্তাবিত</string>
     <string name="battery_settings_for_this_phone">এই ফোনের ব্যাটারি সেটিংস</string>
-    <string name="step_2_turn_on_budgie">২. Budgie চালু করুন</string>
     <string name="turn_on_budgie">Budgie চালু করুন</string>
     <string name="on_but_not_running_turn_it">চালু করা আছে, কিন্তু চলছে না। অ্যাক্সেসিবিলিটি সেটিংসে বন্ধ করে আবার চালু করুন।</string>
     <string name="opens_the_accessibility_settings_find">অ্যাক্সেসিবিলিটি সেটিংস খোলে: ইনস্টল করা অ্যাপের মধ্যে “Budgie” খুঁজে চালু করুন</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">মডেল ডাউনলোড হচ্ছে</string>
     <string name="missing_set_it_in_budgie">যা নেই: %1$s। Budgie-তে সেট করুন।</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie তিনটি কাজে Android-এর অ্যাক্সেসিবিলিটি পরিষেবা ব্যবহার করে:</string>
+    <string name="did_android_refuse">Android কি অনুমতি দেয়নি?</string>
+    <string name="open_app_info_then_turn_on_again">অ্যাপের তথ্য খুলুন, উপরে ডানদিকে ⋮ ট্যাপ করুন, “সীমাবদ্ধ সেটিংসের অনুমতি দিন” বেছে নিন। তারপর Budgie আবার চালু করুন</string>
+    <string name="android_may_refuse_the_first_time">আপনি নিজে APK ইনস্টল করে থাকলে Android প্রথমবার অনুমতি নাও দিতে পারে (“সীমাবদ্ধ সেটিং” বা “অ্যাপটিকে অ্যাক্সেস দেওয়া হয়নি”)। তার পরেই ⋮ মেনুতে “সীমাবদ্ধ সেটিংসের অনুমতি দিন” দেখা যায়।</string>
     <plurals name="installing_models">
         <item quantity="one">%dটি মডেল ইনস্টল হচ্ছে</item>
         <item quantity="other">%dটি মডেল ইনস্টল হচ্ছে</item>

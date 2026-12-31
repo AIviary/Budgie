@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">O botón flotante e a tecla de micrófono.</string>
     <string name="tap_below_to_open_androids">Toca abaixo para abrir a configuración de teclado de Android, activa Budgie na lista e volve.</string>
     <string name="turn_on_keyboard_voice_typing">Activar a escritura por voz do teclado</string>
-    <string name="step_1_allow_restricted_settings">1. Permitir a configuración restrinxida</string>
-    <string name="open_app_info_tap_in">Abre Información da aplicación, toca ⋮ arriba á dereita e escolle \"Permitir configuración restrinxida\"</string>
     <string name="please_read_and_agree_first">Primeiro le e acepta</string>
     <string name="try_it">Próbao</string>
     <string name="tap_here_and_dictate_something">Toca aquí e dita algo</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Introduce o enderezo do servidor</string>
     <string name="next">Seguinte</string>
     <string name="on_this_phone_your_recording">Neste teléfono: a túa gravación queda aquí. Na nube: Budgie envía a túa gravación ao provedor que escollas. A limpeza con IA e a tradución envían o texto, non a gravación, ao provedor que escollas.</string>
-    <string name="only_needed_if_you_installed">Só é necesario se instalaches o APK pola túa conta. Se o menú ⋮ non o ofrece, continúa co paso 2: algunhas versións de Android só o mostran despois de que Android o rexeitase unha vez (\"Denegouse o acceso á aplicación\").</string>
     <string name="use_cloud_transcription">Usar a transcrición na nube</string>
     <string name="off_your_speech_stays_on">Desactivado: a túa voz queda neste teléfono. Activado: a túa gravación envíase ao servizo que escollas.</string>
     <string name="transcription_model">Modelo de transcrición</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Botón laranxa: algo saíu mal. Tócao para tentalo de novo ou toca a ✕ que está ao lado para desbotar.</string>
     <string name="recommended_for">Recomendado para %1$s</string>
     <string name="battery_settings_for_this_phone">Configuración de batería para este teléfono</string>
-    <string name="step_2_turn_on_budgie">2. Activa Budgie</string>
     <string name="turn_on_budgie">Activar Budgie</string>
     <string name="on_but_not_running_turn_it">Activado, pero non se está executando. Desactívao e volve activalo na configuración de accesibilidade.</string>
     <string name="opens_the_accessibility_settings_find">Abre a configuración de accesibilidade: busca \"Budgie\" nas aplicacións instaladas e actívao</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Descargando un modelo</string>
     <string name="missing_set_it_in_budgie">Falta: %1$s. Configúrao en Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie usa o servizo de accesibilidade de Android para tres cousas:</string>
+    <string name="did_android_refuse">Android rexeitouno?</string>
+    <string name="open_app_info_then_turn_on_again">Abre Información da aplicación, toca ⋮ arriba á dereita e escolle \"Permitir configuración restrinxida\". Despois, volve activar Budgie</string>
+    <string name="android_may_refuse_the_first_time">É posible que Android o rexeite a primeira vez (\"Configuración restrinxida\" ou \"Denegouse o acceso á aplicación\") se instalaches o APK pola túa conta. Só despois diso o menú ⋮ ofrece \"Permitir configuración restrinxida\".</string>
     <plurals name="installing_models">
         <item quantity="one">Instalando %d modelo</item>
         <item quantity="other">Instalando %d modelos</item>

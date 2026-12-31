@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Te pātene mānu me te pātuhi hopuoro.</string>
     <string name="tap_below_to_open_androids">Pāwhiria i raro nei ki te huaki i ngā tautuhinga papa pātuhi a Android, whakakāngia a Budgie i te rārangi, kātahi ka hoki mai.</string>
     <string name="turn_on_keyboard_voice_typing">Whakakāngia te pātuhi ā-reo o te papa pātuhi</string>
-    <string name="step_1_allow_restricted_settings">1. Whakaaetia ngā tautuhinga kua rāhuitia</string>
-    <string name="open_app_info_tap_in">Huakina te Pārongo taupānga, pāwhiria te ⋮ i runga i te taha matau, kōwhiria a “Whakaaetia ngā tautuhinga kua rāhuitia”</string>
     <string name="please_read_and_agree_first">Tēnā pānuitia, whakaaetia i te tuatahi</string>
     <string name="try_it">Whakamātauria</string>
     <string name="tap_here_and_dictate_something">Pāwhiria i konei, ka tuhi ā-waha i tētahi mea</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Tāurua te wāhitau tūmau</string>
     <string name="next">Panuku</string>
     <string name="on_this_phone_your_recording">I tēnei waea: ka noho tō hopukanga ki konei. I te kapua: ka tukuna e Budgie tō hopukanga ki te kaiwhakarato ka kōwhiria e koe. Ka tukuna e te whakapai AI me te whakawhiti reo te kuputuhi, kaua te hopukanga, ki te kaiwhakarato ka kōwhiria e koe.</string>
-    <string name="only_needed_if_you_installed">E hiahiatia ana anake mēnā nāu tonu te APK i tāuta. Mēnā kāore i te tahua ⋮, haere ki te hipanga 2: ka whakaaturia noatia e ētahi putanga Android i muri i tā Android whakakāhoretanga kotahi (“Kua whakakāhoretia te uru o te taupānga”).</string>
     <string name="use_cloud_transcription">Whakamahia te huri hei kuputuhi i te kapua</string>
     <string name="off_your_speech_stays_on">Weto: ka noho tō kōrero ki tēnei waea. Kā: ka haere tō hopukanga ki te ratonga ka kōwhiria e koe.</string>
     <string name="transcription_model">Tauira huri hei kuputuhi</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Pātene karaka: i hē tētahi mea. Pāwhiria ki te ngana anō, pāwhiria rānei te ✕ i tōna taha ki te maka.</string>
     <string name="recommended_for">E tūtohutia ana mō %1$s</string>
     <string name="battery_settings_for_this_phone">Tautuhinga pūhiko mō tēnei waea</string>
-    <string name="step_2_turn_on_budgie">2. Whakakāngia a Budgie</string>
     <string name="turn_on_budgie">Whakakāngia a Budgie</string>
     <string name="on_but_not_running_turn_it">Kei te kā, engari kāore i te haere. Whakawetohia, ka whakakā anō i ngā tautuhinga āheinga.</string>
     <string name="opens_the_accessibility_settings_find">Ka huaki i ngā tautuhinga āheinga: kimihia a “Budgie” i raro i ngā taupānga kua tāutaina, ka whakakā</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Kei te tikiake tauira</string>
     <string name="missing_set_it_in_budgie">E ngaro ana: %1$s. Tautuhia i Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Ka whakamahi a Budgie i te ratonga āheinga a Android mō ngā mea e toru:</string>
+    <string name="did_android_refuse">I whakakāhore a Android?</string>
+    <string name="open_app_info_then_turn_on_again">Huakina te Pārongo taupānga, pāwhiria te ⋮ i runga i te taha matau, kōwhiria a “Whakaaetia ngā tautuhinga kua rāhuitia”. Kātahi ka whakakā anō i a Budgie</string>
+    <string name="android_may_refuse_the_first_time">Tērā pea ka whakakāhore a Android i te wā tuatahi (“Tautuhinga kua rāhuitia” rānei, “Kua whakakāhoretia te uru o te taupānga” rānei) mēnā nāu tonu te APK i tāuta. Ā muri anake i tērā ka whakaatu te tahua ⋮ i a “Whakaaetia ngā tautuhinga kua rāhuitia”.</string>
     <plurals name="installing_models">
         <item quantity="other">Kei te tāuta tauira (%d)</item>
     </plurals>

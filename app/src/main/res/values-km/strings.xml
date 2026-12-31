@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">ប៊ូតុងអណ្ដែត និងគ្រាប់ចុចមីក្រូហ្វូន។</string>
     <string name="tap_below_to_open_androids">ចុចខាងក្រោមដើម្បីបើកការកំណត់ក្ដារចុចរបស់ Android បើក Budgie ក្នុងបញ្ជី រួចត្រឡប់មកវិញ។</string>
     <string name="turn_on_keyboard_voice_typing">បើកការវាយបញ្ចូលដោយសំឡេងពីក្ដារចុច</string>
-    <string name="step_1_allow_restricted_settings">1. អនុញ្ញាតការកំណត់ដែលបានដាក់កំហិត</string>
-    <string name="open_app_info_tap_in">បើកព័ត៌មានកម្មវិធី ចុច ⋮ នៅខាងលើផ្នែកខាងស្ដាំ រួចជ្រើសរើស “អនុញ្ញាតការកំណត់ដែលបានដាក់កំហិត”</string>
     <string name="please_read_and_agree_first">សូមអាន និងយល់ព្រមជាមុនសិន</string>
     <string name="try_it">សាកល្បង</string>
     <string name="tap_here_and_dictate_something">ចុចទីនេះ រួចនិយាយអ្វីមួយ</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">បញ្ចូលអាសយដ្ឋានម៉ាស៊ីនមេ</string>
     <string name="next">បន្ទាប់</string>
     <string name="on_this_phone_your_recording">លើទូរសព្ទនេះ៖ សំឡេងដែលថតរបស់អ្នកស្ថិតនៅទីនេះ។ លើក្លោដ៖ Budgie ផ្ញើសំឡេងដែលថតរបស់អ្នកទៅក្រុមហ៊ុនផ្ដល់សេវាដែលអ្នកជ្រើសរើស។ ការសម្អាតអត្ថបទដោយ AI និងការបកប្រែផ្ញើអត្ថបទ មិនមែនសំឡេងដែលថតទេ ទៅក្រុមហ៊ុនផ្ដល់សេវាដែលអ្នកជ្រើសរើស។</string>
-    <string name="only_needed_if_you_installed">ត្រូវការតែប្រសិនបើអ្នកបានដំឡើង APK ដោយខ្លួនឯង។ ប្រសិនបើម៉ឺនុយ ⋮ មិនមានវាទេ សូមបន្តទៅជំហានទី 2៖ កំណែ Android ខ្លះបង្ហាញវាតែក្រោយពេល Android បានបដិសេធម្ដង (“កម្មវិធីត្រូវបានបដិសេធការចូលប្រើ”)។</string>
     <string name="use_cloud_transcription">ប្រើការបម្លែងជាអត្ថបទលើក្លោដ</string>
     <string name="off_your_speech_stays_on">បិទ៖ សំឡេងនិយាយរបស់អ្នកស្ថិតនៅលើទូរសព្ទនេះ។ បើក៖ សំឡេងដែលថតរបស់អ្នកត្រូវផ្ញើទៅសេវាកម្មដែលអ្នកជ្រើសរើស។</string>
     <string name="transcription_model">ម៉ូដែលបម្លែងជាអត្ថបទ</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">ប៊ូតុងពណ៌ទឹកក្រូច៖ មានអ្វីមួយខុសប្រក្រតី។ ចុចវាដើម្បីព្យាយាមម្ដងទៀត ឬចុច ✕ ក្បែរវាដើម្បីលុបចោល។</string>
     <string name="recommended_for">ណែនាំសម្រាប់ %1$s</string>
     <string name="battery_settings_for_this_phone">ការកំណត់ថ្មសម្រាប់ទូរសព្ទនេះ</string>
-    <string name="step_2_turn_on_budgie">2. បើក Budgie</string>
     <string name="turn_on_budgie">បើក Budgie</string>
     <string name="on_but_not_running_turn_it">បើក ប៉ុន្តែមិនដំណើរការ។ សូមបិទវា រួចបើកវិញក្នុងការកំណត់ភាពងាយស្រួល។</string>
     <string name="opens_the_accessibility_settings_find">បើកការកំណត់ភាពងាយស្រួល៖ រក “Budgie” ក្នុងកម្មវិធីដែលបានដំឡើង រួចបើកវា</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">កំពុងទាញយកម៉ូដែល</string>
     <string name="missing_set_it_in_budgie">នៅខ្វះ៖ %1$s។ កំណត់វាក្នុង Budgie។</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ប្រើសេវាកម្មភាពងាយស្រួលរបស់ Android សម្រាប់រឿងបី៖</string>
+    <string name="did_android_refuse">តើ Android បានបដិសេធទេ?</string>
+    <string name="open_app_info_then_turn_on_again">បើកព័ត៌មានកម្មវិធី ចុច ⋮ នៅខាងលើផ្នែកខាងស្ដាំ រួចជ្រើសរើស “អនុញ្ញាតការកំណត់ដែលបានដាក់កំហិត”។ បន្ទាប់មក បើក Budgie ម្ដងទៀត</string>
+    <string name="android_may_refuse_the_first_time">Android អាចនឹងបដិសេធនៅលើកដំបូង (“ការកំណត់ដែលបានដាក់កំហិត” ឬ “កម្មវិធីត្រូវបានបដិសេធការចូលប្រើ”) ប្រសិនបើអ្នកបានដំឡើង APK ដោយខ្លួនឯង។ មានតែក្រោយពេលនោះទេ ទើបម៉ឺនុយ ⋮ បង្ហាញ “អនុញ្ញាតការកំណត់ដែលបានដាក់កំហិត”។</string>
     <plurals name="installing_models">
         <item quantity="other">កំពុងដំឡើងម៉ូដែលចំនួន %d</item>
     </plurals>

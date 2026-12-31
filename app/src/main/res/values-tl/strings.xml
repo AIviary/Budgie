@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Ang lumulutang na button at ang key ng mikropono.</string>
     <string name="tap_below_to_open_androids">I-tap sa ibaba para buksan ang mga setting ng keyboard ng Android, i-on ang Budgie sa listahan, saka bumalik.</string>
     <string name="turn_on_keyboard_voice_typing">I-on ang pag-type gamit ang boses ng keyboard</string>
-    <string name="step_1_allow_restricted_settings">1. Payagan ang mga pinaghihigpitang setting</string>
-    <string name="open_app_info_tap_in">Buksan ang Impormasyon ng app, i-tap ang ⋮ sa kanang itaas, piliin ang \"Payagan ang mga pinaghihigpitang setting\"</string>
     <string name="please_read_and_agree_first">Basahin muna at sumang-ayon</string>
     <string name="try_it">Subukan</string>
     <string name="tap_here_and_dictate_something">I-tap dito at magdikta ng kahit ano</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Ilagay ang address ng server</string>
     <string name="next">Susunod</string>
     <string name="on_this_phone_your_recording">Sa teleponong ito: nananatili rito ang recording mo. Sa cloud: ipinapadala ng Budgie ang recording mo sa provider na pipiliin mo. Ang paglilinis ng AI at pagsasalin ay nagpapadala ng text, hindi ng recording, sa provider na pipiliin mo.</string>
-    <string name="only_needed_if_you_installed">Kailangan lang kung ikaw mismo ang nag-install ng APK. Kung hindi ito inaalok ng menu na ⋮, magpatuloy sa hakbang 2: ang ilang bersyon ng Android ay ipinapakita lang ito pagkatapos tumanggi ang Android nang isang beses (\"Tinanggihan ang access ng app\").</string>
     <string name="use_cloud_transcription">Gumamit ng transkripsyon sa cloud</string>
     <string name="off_your_speech_stays_on">Naka-off: nananatili sa teleponong ito ang pananalita mo. Naka-on: napupunta ang recording mo sa serbisyong pipiliin mo.</string>
     <string name="transcription_model">Modelo ng transkripsyon</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Orange na button: nagkaproblema. I-tap para subukan ulit, o i-tap ang ✕ sa tabi nito para itapon.</string>
     <string name="recommended_for">Inirerekomenda para sa %1$s</string>
     <string name="battery_settings_for_this_phone">Mga setting ng baterya para sa teleponong ito</string>
-    <string name="step_2_turn_on_budgie">2. I-on ang Budgie</string>
     <string name="turn_on_budgie">I-on ang Budgie</string>
     <string name="on_but_not_running_turn_it">Naka-on, pero hindi tumatakbo. I-off at i-on ulit sa mga setting ng accessibility.</string>
     <string name="opens_the_accessibility_settings_find">Binubuksan ang mga setting ng accessibility: hanapin ang \"Budgie\" sa mga naka-install na app at i-on</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Nagda-download ng modelo</string>
     <string name="missing_set_it_in_budgie">Kulang: %1$s. Itakda sa Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Ginagamit ng Budgie ang serbisyo ng accessibility ng Android para sa tatlong bagay:</string>
+    <string name="did_android_refuse">Tumanggi ba ang Android?</string>
+    <string name="open_app_info_then_turn_on_again">Buksan ang Impormasyon ng app, i-tap ang ⋮ sa kanang itaas, piliin ang \"Payagan ang mga pinaghihigpitang setting\". Pagkatapos, i-on ulit ang Budgie</string>
+    <string name="android_may_refuse_the_first_time">Posibleng tumanggi ang Android sa unang pagkakataon (\"Pinaghihigpitang setting\" o \"Tinanggihan ang access ng app\") kung ikaw mismo ang nag-install ng APK. Pagkatapos lang noon iaalok ng menu na ⋮ ang \"Payagan ang mga pinaghihigpitang setting\".</string>
     <plurals name="installing_models">
         <item quantity="one">Ini-install ang %d modelo</item>
         <item quantity="other">Ini-install ang %d na modelo</item>

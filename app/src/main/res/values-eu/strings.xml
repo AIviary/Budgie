@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Botoi gainerakorra eta mikrofonoaren tekla.</string>
     <string name="tap_below_to_open_androids">Sakatu behean Android-en teklatu-ezarpenak irekitzeko, aktibatu Budgie zerrendan, eta itzuli hona.</string>
     <string name="turn_on_keyboard_voice_typing">Aktibatu teklatuaren ahozko idazketa</string>
-    <string name="step_1_allow_restricted_settings">1. Baimendu ezarpen mugatuak</string>
-    <string name="open_app_info_tap_in">Ireki aplikazioari buruzko informazioa, sakatu ⋮ goian eskuinean eta aukeratu «Baimendu ezarpen mugatuak»</string>
     <string name="please_read_and_agree_first">Irakurri eta onartu lehenik</string>
     <string name="try_it">Probatu</string>
     <string name="tap_here_and_dictate_something">Sakatu hemen eta diktatu zerbait</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Idatzi zerbitzariaren helbidea</string>
     <string name="next">Hurrengoa</string>
     <string name="on_this_phone_your_recording">Telefono honetan: grabazioa hemen geratzen da. Hodeian: Budgie-k zuk aukeratutako hornitzaileari bidaltzen dio grabazioa. AA bidezko garbiketak eta itzulpenak testua bidaltzen diote zuk aukeratutako hornitzaileari, ez grabazioa.</string>
-    <string name="only_needed_if_you_installed">APKa zuk zeuk instalatu baduzu bakarrik behar da. ⋮ menuak ez badu eskaintzen, jarraitu 2. urratsarekin: Android bertsio batzuek Android-ek behin ukatu ondoren bakarrik erakusten dute («Sarbidea ukatu zaio aplikazioari»).</string>
     <string name="use_cloud_transcription">Erabili hodeiko transkripzioa</string>
     <string name="off_your_speech_stays_on">Desaktibatuta: zure hizketa telefono honetan geratzen da. Aktibatuta: grabazioa zuk aukeratutako zerbitzura bidaltzen da.</string>
     <string name="transcription_model">Transkripzio-eredua</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Botoi laranja: arazo bat izan da. Sakatu berriro saiatzeko, edo sakatu ondoko ✕ baztertzeko.</string>
     <string name="recommended_for">Gomendatua: %1$s</string>
     <string name="battery_settings_for_this_phone">Telefono honetarako bateria-ezarpenak</string>
-    <string name="step_2_turn_on_budgie">2. Aktibatu Budgie</string>
     <string name="turn_on_budgie">Aktibatu Budgie</string>
     <string name="on_but_not_running_turn_it">Aktibatuta, baina ez dabil. Desaktibatu eta aktibatu berriro erabilerraztasun-ezarpenetan.</string>
     <string name="opens_the_accessibility_settings_find">Erabilerraztasun-ezarpenak irekitzen ditu: bilatu «Budgie» instalatutako aplikazioetan eta aktibatu</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Eredu bat deskargatzen</string>
     <string name="missing_set_it_in_budgie">Falta da: %1$s. Ezarri Budgie-n.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie-k hiru gauzatarako erabiltzen du Android-en erabilerraztasun-zerbitzua:</string>
+    <string name="did_android_refuse">Android-ek ukatu egin du?</string>
+    <string name="open_app_info_then_turn_on_again">Ireki aplikazioari buruzko informazioa, sakatu ⋮ goian eskuinean eta aukeratu «Baimendu ezarpen mugatuak». Ondoren, aktibatu berriro Budgie</string>
+    <string name="android_may_refuse_the_first_time">Baliteke Android-ek lehen aldian ukatzea («Ezarpen mugatua» edo «Sarbidea ukatu zaio aplikazioari»), APKa zuk zeuk instalatu baduzu. Horren ondoren bakarrik eskaintzen du ⋮ menuak «Baimendu ezarpen mugatuak».</string>
     <plurals name="installing_models">
         <item quantity="one">%d eredu instalatzen</item>
         <item quantity="other">%d eredu instalatzen</item>

@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Nút nổi và phím micrô.</string>
     <string name="tap_below_to_open_androids">Nhấn vào bên dưới để mở phần cài đặt bàn phím của Android, bật Budgie trong danh sách, rồi quay lại đây.</string>
     <string name="turn_on_keyboard_voice_typing">Bật tính năng nhập bằng giọng nói từ bàn phím</string>
-    <string name="step_1_allow_restricted_settings">1. Cho phép chế độ cài đặt bị hạn chế</string>
-    <string name="open_app_info_tap_in">Mở Thông tin ứng dụng, nhấn vào ⋮ ở trên cùng bên phải, chọn “Cho phép chế độ cài đặt bị hạn chế”</string>
     <string name="please_read_and_agree_first">Trước tiên, vui lòng đọc và đồng ý</string>
     <string name="try_it">Dùng thử</string>
     <string name="tap_here_and_dictate_something">Nhấn vào đây và đọc một câu gì đó</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Nhập địa chỉ máy chủ</string>
     <string name="next">Tiếp theo</string>
     <string name="on_this_phone_your_recording">Trên điện thoại này: bản ghi âm của bạn ở lại đây. Trên đám mây: Budgie gửi bản ghi âm đến nhà cung cấp bạn chọn. Tính năng chỉnh sửa bằng AI và dịch gửi văn bản, không gửi bản ghi âm, đến nhà cung cấp bạn chọn.</string>
-    <string name="only_needed_if_you_installed">Chỉ cần nếu bạn tự cài đặt APK. Nếu trình đơn ⋮ không có mục này, hãy tiếp tục với bước 2: một số phiên bản Android chỉ hiện mục này sau khi Android đã từ chối một lần (“Ứng dụng bị từ chối quyền truy cập”).</string>
     <string name="use_cloud_transcription">Chép lời trên đám mây</string>
     <string name="off_your_speech_stays_on">Tắt: lời nói của bạn ở lại trên điện thoại này. Bật: bản ghi âm của bạn được gửi đến dịch vụ bạn chọn.</string>
     <string name="transcription_model">Mô hình chép lời</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Nút màu cam: đã xảy ra lỗi. Nhấn vào nút để thử lại, hoặc nhấn vào ✕ bên cạnh để bỏ.</string>
     <string name="recommended_for">Đề xuất cho %1$s</string>
     <string name="battery_settings_for_this_phone">Chế độ cài đặt pin cho điện thoại này</string>
-    <string name="step_2_turn_on_budgie">2. Bật Budgie</string>
     <string name="turn_on_budgie">Bật Budgie</string>
     <string name="on_but_not_running_turn_it">Đã bật nhưng không chạy. Hãy tắt rồi bật lại trong phần cài đặt hỗ trợ tiếp cận.</string>
     <string name="opens_the_accessibility_settings_find">Mở phần cài đặt hỗ trợ tiếp cận: tìm “Budgie” trong mục ứng dụng đã cài đặt và bật lên</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Đang tải một mô hình xuống</string>
     <string name="missing_set_it_in_budgie">Còn thiếu: %1$s. Hãy đặt trong Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie dùng dịch vụ hỗ trợ tiếp cận của Android cho ba việc:</string>
+    <string name="did_android_refuse">Android đã từ chối?</string>
+    <string name="open_app_info_then_turn_on_again">Mở Thông tin ứng dụng, nhấn vào ⋮ ở trên cùng bên phải, chọn “Cho phép chế độ cài đặt bị hạn chế”. Sau đó bật lại Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android có thể từ chối lần đầu (“Chế độ cài đặt bị hạn chế” hoặc “Ứng dụng bị từ chối quyền truy cập”) nếu bạn tự cài đặt APK. Chỉ sau đó trình đơn ⋮ mới có mục “Cho phép chế độ cài đặt bị hạn chế”.</string>
     <plurals name="installing_models">
         <item quantity="other">Đang cài đặt %d mô hình</item>
     </plurals>

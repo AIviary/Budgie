@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Қалқымалы түйме де, микрофон пернесі де.</string>
     <string name="tap_below_to_open_androids">Android пернетақта параметрлерін ашу үшін төменді түртіп, тізімнен Budgie қолданбасын қосыңыз да, қайта оралыңыз.</string>
     <string name="turn_on_keyboard_voice_typing">Пернетақтадағы дауыспен теруді қосу</string>
-    <string name="step_1_allow_restricted_settings">1. Шектелген параметрлерге рұқсат беру</string>
-    <string name="open_app_info_tap_in">Қолданба ақпаратын ашып, жоғарғы оң жақтағы ⋮ белгішесін түртіңіз де, «Шектелген параметрлерге рұқсат беру» пәрменін таңдаңыз</string>
     <string name="please_read_and_agree_first">Алдымен оқып шығып, келісіңіз</string>
     <string name="try_it">Қолданып көріңіз</string>
     <string name="tap_here_and_dictate_something">Осында түртіп, бірдеңе диктовкалаңыз</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Сервер мекенжайын енгізіңіз</string>
     <string name="next">Келесі</string>
     <string name="on_this_phone_your_recording">Осы телефонда: жазбаңыз осында қалады. Бұлтта: Budgie жазбаңызды өзіңіз таңдаған провайдерге жібереді. ЖИ өңдеуі мен аударма өзіңіз таңдаған провайдерге жазбаны емес, мәтінді жібереді.</string>
-    <string name="only_needed_if_you_installed">APK файлын өзіңіз орнатқан болсаңыз ғана керек. Егер ⋮ мәзірінде ол болмаса, 2-қадамға өтіңіз: кейбір Android нұсқалары оны бір рет бас тартқаннан кейін ғана көрсетеді («Қолданбаға рұқсат берілмеді»).</string>
     <string name="use_cloud_transcription">Бұлтта мәтінге айналдыруды пайдалану</string>
     <string name="off_your_speech_stays_on">Өшірулі: сөзіңіз осы телефонда қалады. Қосулы: жазбаңыз өзіңіз таңдаған қызметке жіберіледі.</string>
     <string name="transcription_model">Мәтінге айналдыру моделі</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Қызғылт сары түйме: бірдеңе дұрыс болмады. Қайталау үшін оны, ал тастау үшін жанындағы ✕ белгісін түртіңіз.</string>
     <string name="recommended_for">%1$s үшін ұсынылады</string>
     <string name="battery_settings_for_this_phone">Осы телефонның батарея параметрлері</string>
-    <string name="step_2_turn_on_budgie">2. Budgie қызметін қосу</string>
     <string name="turn_on_budgie">Budgie қызметін қосу</string>
     <string name="on_but_not_running_turn_it">Қосулы, бірақ жұмыс істемей тұр. Арнайы мүмкіндіктер параметрлерінде өшіріп, қайта қосыңыз.</string>
     <string name="opens_the_accessibility_settings_find">Арнайы мүмкіндіктер параметрлерін ашады: орнатылған қолданбалар ішінен «Budgie» тауып, қосыңыз</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Модель жүктеп алынуда</string>
     <string name="missing_set_it_in_budgie">Жетіспейді: %1$s. Budgie қолданбасында орнатыңыз.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android арнайы мүмкіндіктер қызметін үш нәрсеге пайдаланады:</string>
+    <string name="did_android_refuse">Android бас тартты ма?</string>
+    <string name="open_app_info_then_turn_on_again">Қолданба ақпаратын ашып, жоғарғы оң жақтағы ⋮ белгішесін түртіңіз де, «Шектелген параметрлерге рұқсат беру» пәрменін таңдаңыз. Содан кейін Budgie қызметін қайта қосыңыз</string>
+    <string name="android_may_refuse_the_first_time">APK файлын өзіңіз орнатқан болсаңыз, Android бірінші рет бас тартуы мүмкін («Шектелген параметр» немесе «Қолданбаға рұқсат берілмеді»). ⋮ мәзірінде «Шектелген параметрлерге рұқсат беру» пәрмені содан кейін ғана шығады.</string>
     <plurals name="installing_models">
         <item quantity="one">%d модель орнатылуда</item>
         <item quantity="other">%d модель орнатылуда</item>

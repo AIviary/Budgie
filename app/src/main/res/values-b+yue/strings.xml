@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">浮動按鈕同咪高峰鍵。</string>
     <string name="tap_below_to_open_androids">撳下面打開 Android 鍵盤設定，喺清單度開啟 Budgie，然後返嚟。</string>
     <string name="turn_on_keyboard_voice_typing">開啟鍵盤語音輸入</string>
-    <string name="step_1_allow_restricted_settings">1. 允許受限制嘅設定</string>
-    <string name="open_app_info_tap_in">打開「應用程式資料」，撳右上角嘅 ⋮，揀「允許受限制的設定」</string>
     <string name="please_read_and_agree_first">請先閱讀同同意</string>
     <string name="try_it">試下</string>
     <string name="tap_here_and_dictate_something">撳呢度聽寫啲嘢</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">輸入伺服器地址</string>
     <string name="next">下一步</string>
     <string name="on_this_phone_your_recording">喺呢部手機：你嘅錄音留喺度。喺雲端：Budgie 會將你嘅錄音傳去你揀嘅供應商。AI 整理同翻譯傳送嘅係文字，唔係錄音，傳去你揀嘅供應商。</string>
-    <string name="only_needed_if_you_installed">只有你自己裝 APK 先需要。如果 ⋮ 選單冇呢個選項，就繼續做第 2 步：有啲 Android 版本要喺 Android 拒絕過一次之後（「應用程式存取遭拒」）先會顯示。</string>
     <string name="use_cloud_transcription">用雲端轉文字</string>
     <string name="off_your_speech_stays_on">關：你嘅語音留喺呢部手機。開：你嘅錄音會傳去你揀嘅服務。</string>
     <string name="transcription_model">轉文字模型</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">橙色按鈕：出咗啲問題。撳佢再試，或者撳旁邊嘅 ✕ 丟棄。</string>
     <string name="recommended_for">建議畀 %1$s</string>
     <string name="battery_settings_for_this_phone">呢部手機嘅電池設定</string>
-    <string name="step_2_turn_on_budgie">2. 開啟 Budgie</string>
     <string name="turn_on_budgie">開啟 Budgie</string>
     <string name="on_but_not_running_turn_it">開咗，但冇運行。喺無障礙設定度閂咗再開過。</string>
     <string name="opens_the_accessibility_settings_find">打開無障礙設定：喺已安裝嘅應用程式度搵「Budgie」然後開啟</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">下載緊模型</string>
     <string name="missing_set_it_in_budgie">欠缺：%1$s。喺 Budgie 度設定。</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie 用 Android 嘅無障礙服務做三樣嘢：</string>
+    <string name="did_android_refuse">Android 拒絕咗？</string>
+    <string name="open_app_info_then_turn_on_again">打開「應用程式資料」，撳右上角嘅 ⋮，揀「允許受限制的設定」。之後再開啟 Budgie</string>
+    <string name="android_may_refuse_the_first_time">如果你自己裝 APK，Android 第一次可能會拒絕（「受限制的設定」或者「應用程式存取遭拒」）。之後 ⋮ 選單先會有「允許受限制的設定」。</string>
     <plurals name="installing_models">
         <item quantity="other">安裝緊 %d 個模型</item>
     </plurals>

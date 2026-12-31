@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">フローティングボタンとマイクキー。</string>
     <string name="tap_below_to_open_androids">下をタップして Android のキーボード設定を開き、一覧で Budgie をオンにしてから戻ってください。</string>
     <string name="turn_on_keyboard_voice_typing">キーボード音声入力をオンにする</string>
-    <string name="step_1_allow_restricted_settings">1. 制限付き設定を許可する</string>
-    <string name="open_app_info_tap_in">アプリ情報を開き、右上の ⋮ をタップして「制限付き設定を許可」を選んでください</string>
     <string name="please_read_and_agree_first">先に内容を読んで同意してください</string>
     <string name="try_it">試してみる</string>
     <string name="tap_here_and_dictate_something">ここをタップして何か音声入力してください</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">サーバーアドレスを入力</string>
     <string name="next">次へ</string>
     <string name="on_this_phone_your_recording">このスマートフォン上：録音は端末内に残ります。クラウド上：Budgie は選んだプロバイダに録音を送信します。AI クリーンアップと翻訳では、録音ではなくテキストを選んだプロバイダに送信します。</string>
-    <string name="only_needed_if_you_installed">APK を自分でインストールした場合のみ必要です。⋮ メニューにこの項目がない場合は、手順2に進んでください。Android のバージョンによっては、一度 Android に拒否された後（「アプリへのアクセスは拒否されました」）にのみ表示されます。</string>
     <string name="use_cloud_transcription">クラウド文字起こしを使う</string>
     <string name="off_your_speech_stays_on">オフ：音声は端末内に残ります。オン：録音は選んだサービスに送信されます。</string>
     <string name="transcription_model">文字起こしモデル</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">オレンジのボタン：問題が発生しました。タップして再試行するか、横の ✕ をタップして破棄してください。</string>
     <string name="recommended_for">%1$s におすすめ</string>
     <string name="battery_settings_for_this_phone">このスマートフォンのバッテリー設定</string>
-    <string name="step_2_turn_on_budgie">2. Budgie をオンにする</string>
     <string name="turn_on_budgie">Budgie をオンにする</string>
     <string name="on_but_not_running_turn_it">オンですが動作していません。ユーザー補助の設定でいったんオフにしてからオンにしてください。</string>
     <string name="opens_the_accessibility_settings_find">ユーザー補助の設定を開きます。インストール済みアプリから「Budgie」を探してオンにしてください</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">モデルをダウンロード中</string>
     <string name="missing_set_it_in_budgie">不足：%1$s。Budgie で設定してください。</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie は Android のユーザー補助サービスを次の3つの目的で使います：</string>
+    <string name="did_android_refuse">Android に拒否されましたか？</string>
+    <string name="open_app_info_then_turn_on_again">アプリ情報を開き、右上の ⋮ をタップして「制限付き設定を許可」を選んでください。その後、もう一度 Budgie をオンにしてください</string>
+    <string name="android_may_refuse_the_first_time">APK を自分でインストールした場合、最初は Android に拒否されることがあります（「制限付き設定」または「アプリへのアクセスは拒否されました」）。⋮ メニューに「制限付き設定を許可」が表示されるのは、その後だけです。</string>
     <plurals name="installing_models">
         <item quantity="other">%d 個のモデルをインストール中</item>
     </plurals>

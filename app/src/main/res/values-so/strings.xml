@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Badhanka sabbaynaya iyo furaha makarafoonka.</string>
     <string name="tap_below_to_open_androids">Hoos taabo si aad u furto dejinta kiiboodhka ee Android, liiska ka shid Budgie, ka dibna soo noqo.</string>
     <string name="turn_on_keyboard_voice_typing">Shid ku qorista codka ee kiiboodhka</string>
-    <string name="step_1_allow_restricted_settings">1. Oggolow dejinta xaddidan</string>
-    <string name="open_app_info_tap_in">Fur “Macluumaadka app-ka”, taabo ⋮ ee midigta sare, dooro “Oggolow dejinta xaddidan”</string>
     <string name="please_read_and_agree_first">Fadlan marka hore akhri oo oggolow</string>
     <string name="try_it">Tijaabi</string>
     <string name="tap_here_and_dictate_something">Halkan taabo oo wax yeeri</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Geli cinwaanka server-ka</string>
     <string name="next">Xiga</string>
     <string name="on_this_phone_your_recording">Telefoonkan: duubistaadu halkan ayay ku hadhaa. Daruurta: Budgie waxay duubistaada u dirtaa bixiyaha aad doorato. Nadiifinta AI iyo turjumaaddu qoraalka, ma aha duubista, ayay u diraan bixiyaha aad doorato.</string>
-    <string name="only_needed_if_you_installed">Waxaa loo baahan yahay oo keliya haddii aad adigu APK-ga rakibtay. Haddii menu-ka ⋮ uusan soo bandhigin, u gudub tallaabada 2: noocyada Android qaarkood waxay tusaan oo keliya ka dib marka Android hal mar diiddo (“App-ka gelitaankii waa loo diiday”).</string>
     <string name="use_cloud_transcription">Isticmaal qoraal u beddelidda daruurta</string>
     <string name="off_your_speech_stays_on">Damsan: hadalkaagu wuxuu ku hadhaa telefoonkan. Shidan: duubistaadu waxay tagtaa adeegga aad doorato.</string>
     <string name="transcription_model">Moodalka qoraal u beddelidda</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Badhan oranji ah: wax baa khaldamay. Taabo si aad mar kale isugu daydo, ama taabo ✕ ee dhinaciisa si aad u tuurto.</string>
     <string name="recommended_for">Lagula taliyay %1$s</string>
     <string name="battery_settings_for_this_phone">Dejinta batariga ee telefoonkan</string>
-    <string name="step_2_turn_on_budgie">2. Shid Budgie</string>
     <string name="turn_on_budgie">Shid Budgie</string>
     <string name="on_but_not_running_turn_it">Shidan, laakiin ma shaqaynayso. Ka dami oo mar kale ka shid dejinta helitaanka.</string>
     <string name="opens_the_accessibility_settings_find">Waxay furaysaa dejinta helitaanka: “Budgie” ka hel app-yada rakiban oo shid</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Moodal baa la soo dejinayaa</string>
     <string name="missing_set_it_in_budgie">Waxaa maqan: %1$s. Ka deji Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie waxay adeegga helitaanka ee Android u isticmaashaa saddex shay:</string>
+    <string name="did_android_refuse">Android ma diiday?</string>
+    <string name="open_app_info_then_turn_on_again">Fur “Macluumaadka app-ka”, taabo ⋮ ee midigta sare, dooro “Oggolow dejinta xaddidan”. Kaddib mar kale shid Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android waxaa laga yaabaa inuu diido marka hore (“Dejin xaddidan” ama “App-ka gelitaankii waa loo diiday”) haddii aad adigu APK-ga rakibtay. Intaas ka dib oo keliya ayay menu-ka ⋮ soo bandhigtaa “Oggolow dejinta xaddidan”.</string>
     <plurals name="installing_models">
         <item quantity="one">%d moodal ayaa la rakibayaa</item>
         <item quantity="other">%d moodal ayaa la rakibayaa</item>

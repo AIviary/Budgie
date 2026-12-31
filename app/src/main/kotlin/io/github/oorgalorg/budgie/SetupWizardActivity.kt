@@ -480,24 +480,23 @@ class SetupWizardActivity : StatusScreen() {
             bottomMargin = dp(8)
         })
 
+        val turnOn = reportAsButton(settingsRow(getString(R.string.turn_on_budgie), "", icon = R.drawable.ic_sym_accessibility_new) { openServiceSettings() })
+        val turnOnState = turnOn.subtitle()
+        // After the turn-on row: App info offers "Allow restricted settings" only once Android has refused.
         val restricted = reportAsButton(settingsRow(
-            getString(R.string.step_1_allow_restricted_settings), getString(R.string.open_app_info_tap_in),
+            getString(R.string.did_android_refuse), getString(R.string.open_app_info_then_turn_on_again),
             icon = R.drawable.ic_sym_lock,
         ) { AccessibilityDisclosure.openAppInfo(this) })
         val restrictedNote = note(getString(RESTRICTED_NOTE))
-        val turnOn = reportAsButton(settingsRow(text(turnOnTitle(false)), "", icon = R.drawable.ic_sym_accessibility_new) { openServiceSettings() })
-        val turnOnHeading = turnOn.textColumn().getChildAt(0) as TextView
-        val turnOnState = turnOn.subtitle()
+        page.addView(turnOn)
         page.addView(restricted)
         page.addView(restrictedNote)
-        page.addView(turnOn)
         onRefresh {
             agree.isChecked = AccessibilityDisclosure.hasConsent(this)
             val shown = service.shown(service.state())
             val withRestricted = showsRestrictedSettings(Build.VERSION.SDK_INT, shown, Store.PLAY)
             restricted.isVisible = withRestricted
             restrictedNote.isVisible = withRestricted
-            turnOnHeading.text = text(turnOnTitle(withRestricted))
             turnOnState.text = text(assistantServiceSubtitle(shown))
             turnOnState.isVisible = true
         }
@@ -830,6 +829,6 @@ class SetupWizardActivity : StatusScreen() {
 
         private const val AUDIO_NOTE = R.string.on_this_phone_your_recording
 
-        private const val RESTRICTED_NOTE = R.string.only_needed_if_you_installed
+        private const val RESTRICTED_NOTE = R.string.android_may_refuse_the_first_time
     }
 }

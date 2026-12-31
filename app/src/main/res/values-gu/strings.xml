@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">ફ્લોટિંગ બટન અને માઇક્રોફોન કી.</string>
     <string name="tap_below_to_open_androids">Androidનાં કીબોર્ડ સેટિંગ ખોલવા નીચે ટૅપ કરો, સૂચિમાં Budgie ચાલુ કરો, પછી પાછા આવો.</string>
     <string name="turn_on_keyboard_voice_typing">કીબોર્ડ વૉઇસ ટાઇપિંગ ચાલુ કરો</string>
-    <string name="step_1_allow_restricted_settings">1. પ્રતિબંધિત સેટિંગને મંજૂરી આપો</string>
-    <string name="open_app_info_tap_in">ઍપની માહિતી ખોલો, ઉપર જમણે ⋮ પર ટૅપ કરો, “પ્રતિબંધિત સેટિંગને મંજૂરી આપો” પસંદ કરો</string>
     <string name="please_read_and_agree_first">કૃપા કરીને પહેલાં વાંચો અને સંમત થાઓ</string>
     <string name="try_it">અજમાવી જુઓ</string>
     <string name="tap_here_and_dictate_something">અહીં ટૅપ કરો અને કંઈક ડિક્ટેટ કરો</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">સર્વરનું સરનામું દાખલ કરો</string>
     <string name="next">આગળ</string>
     <string name="on_this_phone_your_recording">આ ફોન પર: તમારું રેકોર્ડિંગ અહીં જ રહે છે. ક્લાઉડમાં: Budgie તમારું રેકોર્ડિંગ તમે પસંદ કરેલા પ્રદાતાને મોકલે છે. AI ક્લિનઅપ અને અનુવાદ તમે પસંદ કરેલા પ્રદાતાને ટેક્સ્ટ મોકલે છે, રેકોર્ડિંગ નહીં.</string>
-    <string name="only_needed_if_you_installed">જો તમે APK જાતે ઇન્સ્ટૉલ કરી હોય તો જ જરૂરી. ⋮ મેનૂમાં તે ન હોય, તો પગલા 2 પર આગળ વધો: કેટલાંક Android વર્ઝન તેને Android એક વાર ના પાડે (“ઍપને ઍક્સેસ નકારવામાં આવ્યો”) પછી જ બતાવે છે.</string>
     <string name="use_cloud_transcription">ક્લાઉડ ટ્રાન્સ્ક્રિપ્શન વાપરો</string>
     <string name="off_your_speech_stays_on">બંધ: તમારી વાણી આ ફોન પર જ રહે છે. ચાલુ: તમારું રેકોર્ડિંગ તમે પસંદ કરેલી સેવાને જાય છે.</string>
     <string name="transcription_model">ટ્રાન્સ્ક્રિપ્શન મૉડલ</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">નારંગી બટન: કંઈક ખોટું થયું. ફરી પ્રયાસ કરવા તેના પર ટૅપ કરો, અથવા કાઢી નાખવા બાજુના ✕ પર ટૅપ કરો.</string>
     <string name="recommended_for">%1$s માટે ભલામણ કરેલું</string>
     <string name="battery_settings_for_this_phone">આ ફોનનાં બૅટરી સેટિંગ</string>
-    <string name="step_2_turn_on_budgie">2. Budgie ચાલુ કરો</string>
     <string name="turn_on_budgie">Budgie ચાલુ કરો</string>
     <string name="on_but_not_running_turn_it">ચાલુ કરેલી છે, પણ ચાલી રહી નથી. ઍક્સેસિબિલિટી સેટિંગમાં તેને બંધ કરીને ફરી ચાલુ કરો.</string>
     <string name="opens_the_accessibility_settings_find">ઍક્સેસિબિલિટી સેટિંગ ખોલે છે: ઇન્સ્ટૉલ કરેલી ઍપમાં “Budgie” શોધો અને તેને ચાલુ કરો</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">મૉડલ ડાઉનલોડ થઈ રહ્યું છે</string>
     <string name="missing_set_it_in_budgie">ખૂટે છે: %1$s. તેને Budgieમાં સેટ કરો.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ત્રણ બાબતો માટે Androidની ઍક્સેસિબિલિટી સેવા વાપરે છે:</string>
+    <string name="did_android_refuse">શું Androidએ ના પાડી?</string>
+    <string name="open_app_info_then_turn_on_again">ઍપની માહિતી ખોલો, ઉપર જમણે ⋮ પર ટૅપ કરો, “પ્રતિબંધિત સેટિંગને મંજૂરી આપો” પસંદ કરો. પછી Budgie ફરી ચાલુ કરો</string>
+    <string name="android_may_refuse_the_first_time">જો તમે APK જાતે ઇન્સ્ટૉલ કરી હોય, તો Android પહેલી વાર ના પાડી શકે છે (“પ્રતિબંધિત સેટિંગ” અથવા “ઍપને ઍક્સેસ નકારવામાં આવ્યો”). તે પછી જ ⋮ મેનૂમાં “પ્રતિબંધિત સેટિંગને મંજૂરી આપો” દેખાય છે.</string>
     <plurals name="installing_models">
         <item quantity="one">%d મૉડલ ઇન્સ્ટૉલ થઈ રહ્યું છે</item>
         <item quantity="other">%d મૉડલ ઇન્સ્ટૉલ થઈ રહ્યાં છે</item>

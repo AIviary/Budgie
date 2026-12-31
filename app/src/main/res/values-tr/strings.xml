@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Kayan düğme ve mikrofon tuşu.</string>
     <string name="tap_below_to_open_androids">Android\'in klavye ayarlarını açmak için aşağıya dokunun, listede Budgie\'yi açın, sonra geri dönün.</string>
     <string name="turn_on_keyboard_voice_typing">Klavyeyle sesle yazmayı aç</string>
-    <string name="step_1_allow_restricted_settings">1. Kısıtlanmış ayarlara izin verin</string>
-    <string name="open_app_info_tap_in">Uygulama bilgilerini açın, sağ üstteki ⋮ simgesine dokunun, “Kısıtlanmış ayarlara izin ver”i seçin</string>
     <string name="please_read_and_agree_first">Lütfen önce okuyup kabul edin</string>
     <string name="try_it">Deneyin</string>
     <string name="tap_here_and_dictate_something">Buraya dokunun ve bir şey dikte edin</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Sunucu adresini girin</string>
     <string name="next">İleri</string>
     <string name="on_this_phone_your_recording">Bu telefonda: Kaydınız burada kalır. Bulutta: Budgie, kaydınızı seçtiğiniz sağlayıcıya gönderir. Yapay zeka iyileştirmesi ve çeviri, seçtiğiniz sağlayıcıya ses kaydını değil metni gönderir.</string>
-    <string name="only_needed_if_you_installed">Yalnızca APK\'yı kendiniz yüklediyseniz gerekir. ⋮ menüsünde bu seçenek yoksa 2. adımla devam edin: Bazı Android sürümleri bunu ancak Android bir kez reddettikten sonra gösterir (“Uygulamanın erişimi reddedildi”).</string>
     <string name="use_cloud_transcription">Bulutta yazıya dökmeyi kullan</string>
     <string name="off_your_speech_stays_on">Kapalı: Konuşmanız bu telefonda kalır. Açık: Kaydınız seçtiğiniz hizmete gönderilir.</string>
     <string name="transcription_model">Yazıya dökme modeli</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Turuncu düğme: Bir sorun oluştu. Tekrar denemek için düğmeye, silmek için yanındaki ✕ simgesine dokunun.</string>
     <string name="recommended_for">Önerilen ayarlar: %1$s</string>
     <string name="battery_settings_for_this_phone">Bu telefon için pil ayarları</string>
-    <string name="step_2_turn_on_budgie">2. Budgie\'yi açın</string>
     <string name="turn_on_budgie">Budgie\'yi aç</string>
     <string name="on_but_not_running_turn_it">Açık ama çalışmıyor. Erişilebilirlik ayarlarında kapatıp yeniden açın.</string>
     <string name="opens_the_accessibility_settings_find">Erişilebilirlik ayarlarını açar: Yüklü uygulamalar altında “Budgie”yi bulup açın</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Model indiriliyor</string>
     <string name="missing_set_it_in_budgie">Eksik: %1$s. Budgie\'de ayarlayın.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie, Android\'in erişilebilirlik hizmetini üç şey için kullanır:</string>
+    <string name="did_android_refuse">Android reddetti mi?</string>
+    <string name="open_app_info_then_turn_on_again">Uygulama bilgilerini açın, sağ üstteki ⋮ simgesine dokunun, “Kısıtlanmış ayarlara izin ver”i seçin. Ardından Budgie\'yi yeniden açın</string>
+    <string name="android_may_refuse_the_first_time">APK\'yı kendiniz yüklediyseniz Android ilk seferde reddedebilir (“Kısıtlanmış ayar” veya “Uygulamanın erişimi reddedildi”). ⋮ menüsünde “Kısıtlanmış ayarlara izin ver” seçeneği ancak bundan sonra görünür.</string>
     <plurals name="installing_models">
         <item quantity="one">%d model yükleniyor</item>
         <item quantity="other">%d model yükleniyor</item>

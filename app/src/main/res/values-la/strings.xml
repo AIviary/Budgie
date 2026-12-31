@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Bulla natans et clavis microphoni.</string>
     <string name="tap_below_to_open_androids">Tange infra ut optiones claviaturae Android aperias, accende Budgie in indice, deinde redi.</string>
     <string name="turn_on_keyboard_voice_typing">Accende scriptionem vocalem claviaturae</string>
-    <string name="step_1_allow_restricted_settings">1. Permitte optiones restrictas</string>
-    <string name="open_app_info_tap_in">Aperi informationes applicationis, tange ⋮ in angulo dextro superiore, elige «Permitte optiones restrictas»</string>
     <string name="please_read_and_agree_first">Primum lege et consenti</string>
     <string name="try_it">Tempta</string>
     <string name="tap_here_and_dictate_something">Tange hic et aliquid dicta</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Insere inscriptionem servitri</string>
     <string name="next">Proximum</string>
     <string name="on_this_phone_your_recording">In hoc telephono: registratio tua hic manet. In nube: Budgie registrationem tuam ad praebitorem a te electum mittit. Emendatio per IA et versio textum, non registrationem, ad praebitorem a te electum mittunt.</string>
-    <string name="only_needed_if_you_installed">Tantum necessarium si ipse APK installavisti. Si index ⋮ id non offert, perge ad gradum 2: quaedam versiones Android id tantum ostendunt postquam Android semel recusavit («Applicationi accessus negatus est»).</string>
     <string name="use_cloud_transcription">Utere transcriptione in nube</string>
     <string name="off_your_speech_stays_on">Exstinctum: loquela tua in hoc telephono manet. Accensum: registratio tua ad ministerium a te electum mittitur.</string>
     <string name="transcription_model">Exemplar transcriptionis</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Bulla aurantiaca: aliquid male evenit. Tange eam ut iterum temptes, aut tange ✕ iuxta eam ut abicias.</string>
     <string name="recommended_for">Commendatur pro %1$s</string>
     <string name="battery_settings_for_this_phone">Optiones pilae huius telephoni</string>
-    <string name="step_2_turn_on_budgie">2. Accende Budgie</string>
     <string name="turn_on_budgie">Accende Budgie</string>
     <string name="on_but_not_running_turn_it">Accensum, sed non operatur. Exstingue et rursus accende in optionibus accessibilitatis.</string>
     <string name="opens_the_accessibility_settings_find">Aperit optiones accessibilitatis: inveni «Budgie» sub applicationibus installatis et accende</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Exemplar depromitur</string>
     <string name="missing_set_it_in_budgie">Deest: %1$s. Constitue id in Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ministerio accessibilitatis Android ad tres res utitur:</string>
+    <string name="did_android_refuse">Recusavitne Android?</string>
+    <string name="open_app_info_then_turn_on_again">Aperi informationes applicationis, tange ⋮ in angulo dextro superiore, elige «Permitte optiones restrictas». Deinde Budgie iterum accende</string>
+    <string name="android_may_refuse_the_first_time">Android primum recusare potest («Optio restricta» aut «Applicationi accessus negatus est»), si ipse APK installavisti. Tantum postea index ⋮ offert «Permitte optiones restrictas».</string>
     <plurals name="installing_models">
         <item quantity="other">Exemplaria quae installantur: %d</item>
     </plurals>

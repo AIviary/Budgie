@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Üzən düymə və mikrofon düyməsi.</string>
     <string name="tap_below_to_open_androids">Android-in klaviatura ayarlarını açmaq üçün aşağıya toxunun, siyahıda Budgie-ni aktiv edin, sonra geri qayıdın.</string>
     <string name="turn_on_keyboard_voice_typing">Klaviatura ilə səslə yazmanı aktiv et</string>
-    <string name="step_1_allow_restricted_settings">1. Məhdudlaşdırılmış ayarlara icazə verin</string>
-    <string name="open_app_info_tap_in">Tətbiq məlumatını açın, yuxarı sağdakı ⋮ işarəsinə toxunun, “Məhdudlaşdırılmış ayarlara icazə verin” seçin</string>
     <string name="please_read_and_agree_first">Əvvəlcə oxuyub razılaşın</string>
     <string name="try_it">Yoxlayın</string>
     <string name="tap_here_and_dictate_something">Bura toxunun və nəsə diktə edin</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Server ünvanını daxil edin</string>
     <string name="next">Növbəti</string>
     <string name="on_this_phone_your_recording">Bu telefonda: səsyazmanız burada qalır. Buludda: Budgie səsyazmanızı seçdiyiniz provayderə göndərir. Süni intellektlə təkmilləşdirmə və tərcümə seçdiyiniz provayderə səsyazmanı deyil, mətni göndərir.</string>
-    <string name="only_needed_if_you_installed">Yalnız APK-nı özünüz quraşdırmısınızsa lazımdır. ⋮ menyusunda bu seçim yoxdursa, 2-ci addıma keçin: bəzi Android versiyaları onu yalnız Android bir dəfə imtina etdikdən sonra göstərir (“Tətbiqin girişi rədd edildi”).</string>
     <string name="use_cloud_transcription">Buludda mətnə çevirmədən istifadə et</string>
     <string name="off_your_speech_stays_on">Deaktiv: nitqiniz bu telefonda qalır. Aktiv: səsyazmanız seçdiyiniz xidmətə göndərilir.</string>
     <string name="transcription_model">Mətnə çevirmə modeli</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Narıncı düymə: xəta baş verib. Təkrar etmək üçün ona, atmaq üçün yanındakı ✕ işarəsinə toxunun.</string>
     <string name="recommended_for">Tövsiyə olunan ayarlar: %1$s</string>
     <string name="battery_settings_for_this_phone">Bu telefon üçün batareya ayarları</string>
-    <string name="step_2_turn_on_budgie">2. Budgie-ni aktiv edin</string>
     <string name="turn_on_budgie">Budgie-ni aktiv edin</string>
     <string name="on_but_not_running_turn_it">Aktivdir, amma işləmir. Əlçatımlılıq ayarlarında söndürüb yenidən aktiv edin.</string>
     <string name="opens_the_accessibility_settings_find">Əlçatımlılıq ayarlarını açır: quraşdırılmış tətbiqlər arasında “Budgie”ni tapın və aktiv edin</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Model endirilir</string>
     <string name="missing_set_it_in_budgie">Çatışmır: %1$s. Budgie-də təyin edin.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android-in əlçatımlılıq xidmətindən üç məqsədlə istifadə edir:</string>
+    <string name="did_android_refuse">Android imtina etdi?</string>
+    <string name="open_app_info_then_turn_on_again">Tətbiq məlumatını açın, yuxarı sağdakı ⋮ işarəsinə toxunun, “Məhdudlaşdırılmış ayarlara icazə verin” seçin. Sonra Budgie-ni yenidən aktiv edin</string>
+    <string name="android_may_refuse_the_first_time">APK-nı özünüz quraşdırmısınızsa, Android ilk dəfə imtina edə bilər (“Məhdudlaşdırılmış ayar” və ya “Tətbiqin girişi rədd edildi”). ⋮ menyusunda “Məhdudlaşdırılmış ayarlara icazə verin” seçimi yalnız bundan sonra görünür.</string>
     <plurals name="installing_models">
         <item quantity="one">%d model quraşdırılır</item>
         <item quantity="other">%d model quraşdırılır</item>

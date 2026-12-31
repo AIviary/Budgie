@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">ఫ్లోటింగ్ బటన్, మైక్రోఫోన్ కీ.</string>
     <string name="tap_below_to_open_androids">Android కీబోర్డ్ సెట్టింగ్‌లను తెరవడానికి కింద ట్యాప్ చేసి, లిస్ట్‌లో Budgieని ఆన్ చేసి, తిరిగి రండి.</string>
     <string name="turn_on_keyboard_voice_typing">కీబోర్డ్ వాయిస్ టైపింగ్‌ను ఆన్ చేయి</string>
-    <string name="step_1_allow_restricted_settings">1. పరిమితం చేసిన సెట్టింగ్‌లను అనుమతించు</string>
-    <string name="open_app_info_tap_in">యాప్ సమాచారాన్ని తెరిచి, పైన కుడివైపు ఉన్న ⋮ను ట్యాప్ చేసి, ‘పరిమితం చేసిన సెట్టింగ్‌లను అనుమతించు’ను ఎంచుకోండి</string>
     <string name="please_read_and_agree_first">దయచేసి ముందుగా చదివి అంగీకరించండి</string>
     <string name="try_it">ట్రై చేయండి</string>
     <string name="tap_here_and_dictate_something">ఇక్కడ ట్యాప్ చేసి ఏదైనా డిక్టేట్ చేయండి</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">సర్వర్ అడ్రస్‌ను ఎంటర్ చేయండి</string>
     <string name="next">తర్వాత</string>
     <string name="on_this_phone_your_recording">ఈ ఫోన్‌లో: మీ రికార్డింగ్ ఇక్కడే ఉంటుంది. క్లౌడ్‌లో: మీరు ఎంచుకున్న ప్రొవైడర్‌కు Budgie మీ రికార్డింగ్‌ను పంపుతుంది. AI క్లీనప్, అనువాదం మీరు ఎంచుకున్న ప్రొవైడర్‌కు టెక్స్ట్‌ను పంపుతాయి, రికార్డింగ్‌ను కాదు.</string>
-    <string name="only_needed_if_you_installed">మీరు APKని స్వయంగా ఇన్‌స్టాల్ చేసి ఉంటేనే అవసరం. ⋮ మెనూలో ఇది లేకపోతే, 2వ దశకు వెళ్లండి: కొన్ని Android వెర్షన్‌లు ఒకసారి నిరాకరించిన తర్వాతే (“యాప్‌కు యాక్సెస్ నిరాకరించబడింది”) దీన్ని చూపుతాయి.</string>
     <string name="use_cloud_transcription">క్లౌడ్ ట్రాన్స్‌క్రిప్షన్‌ను ఉపయోగించు</string>
     <string name="off_your_speech_stays_on">ఆఫ్: మీ మాటలు ఈ ఫోన్‌లోనే ఉంటాయి. ఆన్: మీ రికార్డింగ్ మీరు ఎంచుకున్న సర్వీస్‌కు వెళ్తుంది.</string>
     <string name="transcription_model">ట్రాన్స్‌క్రిప్షన్ మోడల్</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">నారింజ రంగు బటన్: ఏదో తప్పు జరిగింది. మళ్లీ ట్రై చేయడానికి దాన్ని ట్యాప్ చేయండి లేదా విస్మరించడానికి పక్కన ఉన్న ✕ను ట్యాప్ చేయండి.</string>
     <string name="recommended_for">%1$s కోసం సిఫార్సు చేయబడినవి</string>
     <string name="battery_settings_for_this_phone">ఈ ఫోన్ బ్యాటరీ సెట్టింగ్‌లు</string>
-    <string name="step_2_turn_on_budgie">2. Budgieని ఆన్ చేయి</string>
     <string name="turn_on_budgie">Budgieని ఆన్ చేయి</string>
     <string name="on_but_not_running_turn_it">ఆన్‌లో ఉంది, కానీ నడవడం లేదు. యాక్సెసిబిలిటీ సెట్టింగ్‌లలో దాన్ని ఆఫ్ చేసి మళ్లీ ఆన్ చేయండి.</string>
     <string name="opens_the_accessibility_settings_find">యాక్సెసిబిలిటీ సెట్టింగ్‌లను తెరుస్తుంది: ఇన్‌స్టాల్ అయిన యాప్‌ల కింద “Budgie”ని కనుగొని ఆన్ చేయండి</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">మోడల్ డౌన్‌లోడ్ అవుతోంది</string>
     <string name="missing_set_it_in_budgie">లేనివి: %1$s. Budgieలో సెట్ చేయండి.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android యాక్సెసిబిలిటీ సర్వీస్‌ను మూడు పనుల కోసం ఉపయోగిస్తుంది:</string>
+    <string name="did_android_refuse">Android నిరాకరించిందా?</string>
+    <string name="open_app_info_then_turn_on_again">యాప్ సమాచారాన్ని తెరిచి, పైన కుడివైపు ఉన్న ⋮ను ట్యాప్ చేసి, ‘పరిమితం చేసిన సెట్టింగ్‌లను అనుమతించు’ను ఎంచుకోండి. తర్వాత Budgieని మళ్లీ ఆన్ చేయండి</string>
+    <string name="android_may_refuse_the_first_time">మీరు APKని స్వయంగా ఇన్‌స్టాల్ చేసి ఉంటే, Android మొదటిసారి నిరాకరించవచ్చు (‘పరిమితం చేసిన సెట్టింగ్’ లేదా “యాప్‌కు యాక్సెస్ నిరాకరించబడింది”). ఆ తర్వాతే ⋮ మెనూలో ‘పరిమితం చేసిన సెట్టింగ్‌లను అనుమతించు’ కనిపిస్తుంది.</string>
     <plurals name="installing_models">
         <item quantity="one">%d మోడల్ ఇన్‌స్టాల్ అవుతోంది</item>
         <item quantity="other">%d మోడల్స్ ఇన్‌స్టాల్ అవుతున్నాయి</item>

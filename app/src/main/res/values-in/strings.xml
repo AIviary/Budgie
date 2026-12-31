@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Tombol mengambang dan tombol mikrofon.</string>
     <string name="tap_below_to_open_androids">Ketuk di bawah untuk membuka setelan keyboard Android, aktifkan Budgie dalam daftar, lalu kembali.</string>
     <string name="turn_on_keyboard_voice_typing">Aktifkan pengetikan suara keyboard</string>
-    <string name="step_1_allow_restricted_settings">1. Izinkan setelan terbatas</string>
-    <string name="open_app_info_tap_in">Buka Info aplikasi, ketuk ⋮ di kanan atas, pilih \"Izinkan setelan terbatas\"</string>
     <string name="please_read_and_agree_first">Baca dan setujui terlebih dahulu</string>
     <string name="try_it">Coba</string>
     <string name="tap_here_and_dictate_something">Ketuk di sini dan diktekan sesuatu</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Masukkan alamat server</string>
     <string name="next">Berikutnya</string>
     <string name="on_this_phone_your_recording">Di ponsel ini: rekaman Anda tetap di sini. Di cloud: Budgie mengirim rekaman Anda ke penyedia yang Anda pilih. Pembersihan AI dan terjemahan mengirim teks, bukan rekaman, ke penyedia yang Anda pilih.</string>
-    <string name="only_needed_if_you_installed">Hanya diperlukan jika Anda menginstal APK sendiri. Jika menu ⋮ tidak menawarkannya, lanjutkan ke langkah 2: beberapa versi Android baru menampilkannya setelah Android menolak sekali (\"Aplikasi ditolak aksesnya\").</string>
     <string name="use_cloud_transcription">Gunakan transkripsi cloud</string>
     <string name="off_your_speech_stays_on">Nonaktif: ucapan Anda tetap di ponsel ini. Aktif: rekaman Anda dikirim ke layanan yang Anda pilih.</string>
     <string name="transcription_model">Model transkripsi</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Tombol oranye: terjadi kesalahan. Ketuk untuk mencoba lagi, atau ketuk ✕ di sebelahnya untuk membuang.</string>
     <string name="recommended_for">Disarankan untuk %1$s</string>
     <string name="battery_settings_for_this_phone">Setelan baterai untuk ponsel ini</string>
-    <string name="step_2_turn_on_budgie">2. Aktifkan Budgie</string>
     <string name="turn_on_budgie">Aktifkan Budgie</string>
     <string name="on_but_not_running_turn_it">Aktif, tetapi tidak berjalan. Nonaktifkan lalu aktifkan lagi di setelan aksesibilitas.</string>
     <string name="opens_the_accessibility_settings_find">Membuka setelan aksesibilitas: cari \"Budgie\" di bagian aplikasi terinstal lalu aktifkan</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Mendownload model</string>
     <string name="missing_set_it_in_budgie">Belum ada: %1$s. Setel di Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie memakai layanan aksesibilitas Android untuk tiga hal:</string>
+    <string name="did_android_refuse">Apakah Android menolak?</string>
+    <string name="open_app_info_then_turn_on_again">Buka Info aplikasi, ketuk ⋮ di kanan atas, pilih \"Izinkan setelan terbatas\". Lalu aktifkan lagi Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android mungkin menolak pada kali pertama (\"Setelan terbatas\" atau \"Aplikasi ditolak aksesnya\") jika Anda menginstal APK sendiri. Baru setelah itu menu ⋮ menawarkan \"Izinkan setelan terbatas\".</string>
     <plurals name="installing_models">
         <item quantity="other">Menginstal %d model</item>
     </plurals>

@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Den flytende knappen og mikrofontasten.</string>
     <string name="tap_below_to_open_androids">Trykk nedenfor for å åpne tastaturinnstillingene i Android, slå på Budgie i listen, og kom så tilbake.</string>
     <string name="turn_on_keyboard_voice_typing">Slå på taleskriving på tastaturet</string>
-    <string name="step_1_allow_restricted_settings">1. Tillat begrensede innstillinger</string>
-    <string name="open_app_info_tap_in">Åpne Appinfo, trykk på ⋮ øverst til høyre, og velg «Tillat begrensede innstillinger»</string>
     <string name="please_read_and_agree_first">Les og godta først</string>
     <string name="try_it">Prøv det</string>
     <string name="tap_here_and_dictate_something">Trykk her og dikter noe</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Angi serveradressen</string>
     <string name="next">Neste</string>
     <string name="on_this_phone_your_recording">På denne telefonen: opptaket blir her. I skyen: Budgie sender opptaket til leverandøren du velger. KI-opprydding og oversettelse sender teksten, ikke opptaket, til leverandøren du velger.</string>
-    <string name="only_needed_if_you_installed">Bare nødvendig hvis du installerte APK-filen selv. Hvis ⋮-menyen ikke har valget, går du videre til trinn 2: noen Android-versjoner viser det først etter at Android har nektet én gang («Appen ble nektet tilgang»).</string>
     <string name="use_cloud_transcription">Bruk transkribering i skyen</string>
     <string name="off_your_speech_stays_on">Av: talen din blir på denne telefonen. På: opptaket sendes til tjenesten du velger.</string>
     <string name="transcription_model">Transkriberingsmodell</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Oransje knapp: noe gikk galt. Trykk på den for å prøve på nytt, eller trykk på ✕ ved siden av for å forkaste.</string>
     <string name="recommended_for">Anbefalt for %1$s</string>
     <string name="battery_settings_for_this_phone">Batteriinnstillinger for denne telefonen</string>
-    <string name="step_2_turn_on_budgie">2. Slå på Budgie</string>
     <string name="turn_on_budgie">Slå på Budgie</string>
     <string name="on_but_not_running_turn_it">På, men kjører ikke. Slå den av og på igjen i tilgjengelighetsinnstillingene.</string>
     <string name="opens_the_accessibility_settings_find">Åpner tilgjengelighetsinnstillingene: finn «Budgie» under installerte apper, og slå den på</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Laster ned en modell</string>
     <string name="missing_set_it_in_budgie">Mangler: %1$s. Angi det i Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie bruker Androids tilgjengelighetstjeneste til tre ting:</string>
+    <string name="did_android_refuse">Nektet Android?</string>
+    <string name="open_app_info_then_turn_on_again">Åpne Appinfo, trykk på ⋮ øverst til høyre, og velg «Tillat begrensede innstillinger». Slå deretter på Budgie igjen</string>
+    <string name="android_may_refuse_the_first_time">Android nekter kanskje første gang («Begrenset innstilling» eller «Appen ble nektet tilgang») hvis du installerte APK-filen selv. Først etter det har ⋮-menyen valget «Tillat begrensede innstillinger».</string>
     <plurals name="installing_models">
         <item quantity="one">Installerer %d modell</item>
         <item quantity="other">Installerer %d modeller</item>

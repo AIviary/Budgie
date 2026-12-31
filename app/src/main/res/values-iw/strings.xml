@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">הלחצן הצף ומקש המיקרופון.</string>
     <string name="tap_below_to_open_androids">מקישים למטה כדי לפתוח את הגדרות המקלדת של Android, מפעילים את Budgie ברשימה וחוזרים לכאן.</string>
     <string name="turn_on_keyboard_voice_typing">הפעלת הקלדה קולית במקלדת</string>
-    <string name="step_1_allow_restricted_settings">1. התרת ההגדרות המוגבלות</string>
-    <string name="open_app_info_tap_in">פותחים את \"פרטי האפליקציה\", מקישים על ⋮ בפינה העליונה ובוחרים \"התרת ההגדרות המוגבלות\"</string>
     <string name="please_read_and_agree_first">קודם צריך לקרוא ולהסכים</string>
     <string name="try_it">רוצים לנסות?</string>
     <string name="tap_here_and_dictate_something">מקישים כאן ומכתיבים משהו</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">צריך להזין את כתובת השרת</string>
     <string name="next">הבא</string>
     <string name="on_this_phone_your_recording">בטלפון הזה: ההקלטה נשארת כאן. בענן: Budgie שולח את ההקלטה לספק שבוחרים. הליטוש ב-AI והתרגום שולחים את הטקסט, ולא את ההקלטה, לספק שבוחרים.</string>
-    <string name="only_needed_if_you_installed">נדרש רק אם התקנת את ה-APK בעצמך. אם האפשרות לא מופיעה בתפריט ⋮, ממשיכים לשלב 2: בחלק מגרסאות Android היא מופיעה רק אחרי ש-Android סירב פעם אחת (\"הגישה של האפליקציה נדחתה\").</string>
     <string name="use_cloud_transcription">שימוש בתמלול בענן</string>
     <string name="off_your_speech_stays_on">כבוי: הדיבור נשאר בטלפון הזה. פועל: ההקלטה נשלחת לשירות שבוחרים.</string>
     <string name="transcription_model">מודל תמלול</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">לחצן כתום: משהו השתבש. מקישים עליו לניסיון חוזר, או על ✕ לידו כדי למחוק.</string>
     <string name="recommended_for">מומלץ למכשירי %1$s</string>
     <string name="battery_settings_for_this_phone">הגדרות הסוללה בטלפון הזה</string>
-    <string name="step_2_turn_on_budgie">2. הפעלת Budgie</string>
     <string name="turn_on_budgie">הפעלת Budgie</string>
     <string name="on_but_not_running_turn_it">מופעל אבל לא פועל. צריך לכבות ולהפעיל אותו מחדש בהגדרות הנגישות.</string>
     <string name="opens_the_accessibility_settings_find">הגדרות הנגישות ייפתחו: מאתרים את \"Budgie\" ברשימת האפליקציות המותקנות ומפעילים אותו</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">מתבצעת הורדה של מודל</string>
     <string name="missing_set_it_in_budgie">חסר: %1$s. אפשר להגדיר ב-Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie משתמש בשירות הנגישות של Android לשלוש מטרות:</string>
+    <string name="did_android_refuse">Android סירב?</string>
+    <string name="open_app_info_then_turn_on_again">פותחים את \"פרטי האפליקציה\", מקישים על ⋮ בפינה העליונה ובוחרים \"התרת ההגדרות המוגבלות\". לאחר מכן מפעילים שוב את Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android עשוי לסרב בפעם הראשונה (\"הגדרה מוגבלת\" או \"הגישה של האפליקציה נדחתה\") אם התקנת את ה-APK בעצמך. רק אחרי זה מופיעה בתפריט ⋮ האפשרות \"התרת ההגדרות המוגבלות\".</string>
     <plurals name="installing_models">
         <item quantity="one">מתבצעת התקנה של מודל אחד</item>
         <item quantity="two">מתבצעת התקנה של %d מודלים</item>

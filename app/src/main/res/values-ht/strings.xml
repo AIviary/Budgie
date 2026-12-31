@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Bouton flotan an ak touch mikwo a.</string>
     <string name="tap_below_to_open_androids">Peze anba a pou louvri paramèt klavye Android yo, limen Budgie nan lis la, epi retounen.</string>
     <string name="turn_on_keyboard_voice_typing">Limen ekriti ak vwa sou klavye</string>
-    <string name="step_1_allow_restricted_settings">1. Pèmèt paramèt limite yo</string>
-    <string name="open_app_info_tap_in">Louvri Enfòmasyon aplikasyon an, peze ⋮ anwo adwat, chwazi “Pèmèt paramèt limite yo”</string>
     <string name="please_read_and_agree_first">Tanpri li epi dakò anvan</string>
     <string name="try_it">Eseye l</string>
     <string name="tap_here_and_dictate_something">Peze isit la epi dikte yon bagay</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Antre adrès sèvè a</string>
     <string name="next">Swivan</string>
     <string name="on_this_phone_your_recording">Sou telefòn sa a: anrejistreman ou rete isit la. Nan nwaj la: Budgie voye anrejistreman ou bay founisè ou chwazi a. Netwayaj IA ak tradiksyon voye tèks la, pa anrejistreman an, bay founisè ou chwazi a.</string>
-    <string name="only_needed_if_you_installed">Li nesesè sèlman si ou te enstale APK a ou menm. Si meni ⋮ la pa ofri l, kontinye ak etap 2: kèk vèsyon Android montre l sèlman apre Android fin refize yon fwa (“Aplikasyon an pa jwenn aksè”).</string>
     <string name="use_cloud_transcription">Sèvi ak transkripsyon nan nwaj la</string>
     <string name="off_your_speech_stays_on">Etenn: vwa ou rete sou telefòn sa a. Limen: anrejistreman ou ale nan sèvis ou chwazi a.</string>
     <string name="transcription_model">Modèl transkripsyon</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Bouton oranj: yon pwoblèm rive. Peze l pou eseye ankò, oswa peze ✕ ki bò kote l la pou jete.</string>
     <string name="recommended_for">Rekòmande pou %1$s</string>
     <string name="battery_settings_for_this_phone">Paramèt batri pou telefòn sa a</string>
-    <string name="step_2_turn_on_budgie">2. Limen Budgie</string>
     <string name="turn_on_budgie">Limen Budgie</string>
     <string name="on_but_not_running_turn_it">Li limen, men li pa mache. Etenn li epi limen l ankò nan paramèt aksesibilite yo.</string>
     <string name="opens_the_accessibility_settings_find">Li louvri paramèt aksesibilite yo: jwenn “Budgie” nan aplikasyon ki enstale yo epi limen l</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">L ap telechaje yon modèl</string>
     <string name="missing_set_it_in_budgie">Sa ki manke: %1$s. Mete l nan Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie sèvi ak sèvis aksesibilite Android la pou twa bagay:</string>
+    <string name="did_android_refuse">Èske Android refize?</string>
+    <string name="open_app_info_then_turn_on_again">Louvri Enfòmasyon aplikasyon an, peze ⋮ anwo adwat, chwazi “Pèmèt paramèt limite yo”. Apre sa, limen Budgie ankò</string>
+    <string name="android_may_refuse_the_first_time">Android ka refize premye fwa a (“Paramèt limite” oswa “Aplikasyon an pa jwenn aksè”) si ou te enstale APK a ou menm. Se sèlman apre sa meni ⋮ la ofri “Pèmèt paramèt limite yo”.</string>
     <plurals name="installing_models">
         <item quantity="other">L ap enstale %d modèl</item>
     </plurals>

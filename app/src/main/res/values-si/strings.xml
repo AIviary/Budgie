@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">පාවෙන බොත්තම සහ මයික්‍රෆෝන යතුර.</string>
     <string name="tap_below_to_open_androids">Android හි යතුරු පුවරු සැකසීම් විවෘත කිරීමට පහත තට්ටු කර, ලැයිස්තුවේ Budgie ක්‍රියාත්මක කර, ඉන්පසු ආපසු එන්න.</string>
     <string name="turn_on_keyboard_voice_typing">යතුරු පුවරු හඬ ටයිප් කිරීම ක්‍රියාත්මක කරන්න</string>
-    <string name="step_1_allow_restricted_settings">1. සීමා කළ සැකසීම්වලට ඉඩ දෙන්න</string>
-    <string name="open_app_info_tap_in">යෙදුම් තොරතුරු විවෘත කර, ඉහළ දකුණේ ⋮ තට්ටු කර, “සීමා කළ සැකසීම්වලට ඉඩ දෙන්න” තෝරන්න</string>
     <string name="please_read_and_agree_first">කරුණාකර පළමුව කියවා එකඟ වන්න</string>
     <string name="try_it">අත්හදා බලන්න</string>
     <string name="tap_here_and_dictate_something">මෙහි තට්ටු කර යමක් හඬින් ලියන්න</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">සේවාදායකයේ ලිපිනය ඇතුළු කරන්න</string>
     <string name="next">ඊළඟ</string>
     <string name="on_this_phone_your_recording">මෙම දුරකථනයේ: ඔබේ පටිගත කිරීම මෙහිම රැඳේ. ක්ලවුඩ් තුළ: Budgie ඔබේ පටිගත කිරීම ඔබ තෝරන සපයන්නා වෙත යවයි. AI පිරිසිදු කිරීම සහ පරිවර්තනය ඔබ තෝරන සපයන්නා වෙත යවන්නේ පෙළයි, පටිගත කිරීම නොවේ.</string>
-    <string name="only_needed_if_you_installed">අවශ්‍ය වන්නේ ඔබ APK එක ඔබම ස්ථාපනය කළේ නම් පමණි. ⋮ මෙනුවේ එය නොමැති නම්, 2 වන පියවරට යන්න: සමහර Android අනුවාද එය පෙන්වන්නේ Android එක් වරක් ප්‍රතික්ෂේප කළ පසුව පමණි (“යෙදුමට ප්‍රවේශය ප්‍රතික්ෂේප විය”).</string>
     <string name="use_cloud_transcription">ක්ලවුඩ් පෙළට හැරවීම භාවිත කරන්න</string>
     <string name="off_your_speech_stays_on">ක්‍රියාවිරහිත: ඔබේ කථනය මෙම දුරකථනයේ රැඳේ. ක්‍රියාත්මක: ඔබේ පටිගත කිරීම ඔබ තෝරන සේවාවට යයි.</string>
     <string name="transcription_model">පෙළට හැරවීමේ ආකෘතිය</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">තැඹිලි බොත්තම: යම් දෙයක් වැරදුණි. නැවත උත්සාහ කිරීමට එය තට්ටු කරන්න, නැතහොත් ඉවත ලීමට ඒ අසල ඇති ✕ තට්ටු කරන්න.</string>
     <string name="recommended_for">%1$s සඳහා නිර්දේශිතයි</string>
     <string name="battery_settings_for_this_phone">මෙම දුරකථනයේ බැටරි සැකසීම්</string>
-    <string name="step_2_turn_on_budgie">2. Budgie ක්‍රියාත්මක කරන්න</string>
     <string name="turn_on_budgie">Budgie ක්‍රියාත්මක කරන්න</string>
     <string name="on_but_not_running_turn_it">ක්‍රියාත්මක කර ඇත, නමුත් ධාවනය නොවේ. ප්‍රවේශ්‍යතා සැකසීම් තුළ එය ක්‍රියාවිරහිත කර නැවත ක්‍රියාත්මක කරන්න.</string>
     <string name="opens_the_accessibility_settings_find">ප්‍රවේශ්‍යතා සැකසීම් විවෘත කරයි: ස්ථාපිත යෙදුම් යටතේ “Budgie” සොයා එය ක්‍රියාත්මක කරන්න</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">ආකෘතියක් බාගනිමින්</string>
     <string name="missing_set_it_in_budgie">නොමැත: %1$s. එය Budgie හි සකසන්න.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie කරුණු තුනක් සඳහා Android හි ප්‍රවේශ්‍යතා සේවාව භාවිත කරයි:</string>
+    <string name="did_android_refuse">Android ප්‍රතික්ෂේප කළාද?</string>
+    <string name="open_app_info_then_turn_on_again">යෙදුම් තොරතුරු විවෘත කර, ඉහළ දකුණේ ⋮ තට්ටු කර, “සීමා කළ සැකසීම්වලට ඉඩ දෙන්න” තෝරන්න. ඉන්පසු Budgie නැවත ක්‍රියාත්මක කරන්න</string>
+    <string name="android_may_refuse_the_first_time">ඔබ APK එක ඔබම ස්ථාපනය කළේ නම්, Android පළමු වර ප්‍රතික්ෂේප කළ හැක (“සීමා කළ සැකසීම” හෝ “යෙදුමට ප්‍රවේශය ප්‍රතික්ෂේප විය”). ⋮ මෙනුවේ “සීමා කළ සැකසීම්වලට ඉඩ දෙන්න” පෙන්වන්නේ ඉන් පසුව පමණි.</string>
     <plurals name="installing_models">
         <item quantity="one">ආකෘති %dක් ස්ථාපනය කරමින්</item>
         <item quantity="other">ආකෘති %dක් ස්ථාපනය කරමින්</item>

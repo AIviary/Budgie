@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Плаваюча кнопка та клавіша мікрофона.</string>
     <string name="tap_below_to_open_androids">Натисніть нижче, щоб відкрити налаштування клавіатури Android, увімкніть Budgie у списку й поверніться.</string>
     <string name="turn_on_keyboard_voice_typing">Увімкнути голосовий ввід із клавіатури</string>
-    <string name="step_1_allow_restricted_settings">1. Дозвольте налаштування з обмеженим доступом</string>
-    <string name="open_app_info_tap_in">Відкрийте «Про додаток», натисніть ⋮ угорі праворуч і виберіть «Дозволити налаштування з обмеженим доступом»</string>
     <string name="please_read_and_agree_first">Спочатку прочитайте й прийміть</string>
     <string name="try_it">Спробуйте</string>
     <string name="tap_here_and_dictate_something">Торкніться тут і щось продиктуйте</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Введіть адресу сервера</string>
     <string name="next">Далі</string>
     <string name="on_this_phone_your_recording">На цьому телефоні: ваш запис лишається тут. У хмарі: Budgie надсилає запис вибраному вами провайдеру. Під час ШІ-редагування та перекладу вибраному провайдеру надсилається текст, а не запис.</string>
-    <string name="only_needed_if_you_installed">Потрібно, лише якщо ви встановили APK самостійно. Якщо в меню ⋮ цього пункту немає, переходьте до кроку 2: деякі версії Android показують його лише після того, як Android один раз відмовив («Додатку відмовлено в доступі»).</string>
     <string name="use_cloud_transcription">Використовувати хмарне розшифрування</string>
     <string name="off_your_speech_stays_on">Вимк.: ваше мовлення лишається на цьому телефоні. Увімк.: запис надсилається до вибраного вами сервісу.</string>
     <string name="transcription_model">Модель розшифрування</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Помаранчева кнопка: щось пішло не так. Торкніться її, щоб повторити, або ✕ поруч, щоб відкинути.</string>
     <string name="recommended_for">Рекомендовано для %1$s</string>
     <string name="battery_settings_for_this_phone">Налаштування акумулятора на цьому телефоні</string>
-    <string name="step_2_turn_on_budgie">2. Увімкніть Budgie</string>
     <string name="turn_on_budgie">Увімкнути Budgie</string>
     <string name="on_but_not_running_turn_it">Увімкнено, але не працює. Вимкніть і знову ввімкніть у налаштуваннях спеціальних можливостей.</string>
     <string name="opens_the_accessibility_settings_find">Відкриває налаштування спеціальних можливостей: знайдіть «Budgie» серед установлених додатків і ввімкніть</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Завантаження моделі</string>
     <string name="missing_set_it_in_budgie">Бракує: %1$s. Налаштуйте це в Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie використовує службу спеціальних можливостей Android для трьох речей:</string>
+    <string name="did_android_refuse">Android відмовив?</string>
+    <string name="open_app_info_then_turn_on_again">Відкрийте «Про додаток», натисніть ⋮ угорі праворуч і виберіть «Дозволити налаштування з обмеженим доступом». Потім знову ввімкніть Budgie</string>
+    <string name="android_may_refuse_the_first_time">Якщо ви встановили APK самостійно, Android може відмовити першого разу («Налаштування з обмеженим доступом» або «Додатку відмовлено в доступі»). Лише після цього в меню ⋮ з’являється пункт «Дозволити налаштування з обмеженим доступом».</string>
     <plurals name="installing_models">
         <item quantity="one">Установлення %d моделі</item>
         <item quantity="few">Установлення %d моделей</item>

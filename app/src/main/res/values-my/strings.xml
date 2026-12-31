@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">လွင့်မျောခလုတ်နှင့် မိုက်ခရိုဖုန်းခလုတ်။</string>
     <string name="tap_below_to_open_androids">Android ၏ ကီးဘုတ်ဆက်တင်များကို ဖွင့်ရန် အောက်တွင်တို့ပါ၊ စာရင်းတွင် Budgie ကို ဖွင့်ပါ၊ ထို့နောက် ပြန်လာပါ။</string>
     <string name="turn_on_keyboard_voice_typing">ကီးဘုတ်မှ အသံဖြင့် စာရိုက်ခြင်းကို ဖွင့်ရန်</string>
-    <string name="step_1_allow_restricted_settings">၁။ ကန့်သတ်ဆက်တင်များကို ခွင့်ပြုရန်</string>
-    <string name="open_app_info_tap_in">အက်ပ်အချက်အလက်ကို ဖွင့်ပါ၊ ညာဘက်အပေါ်ရှိ ⋮ ကိုတို့ပါ၊ “ကန့်သတ်ဆက်တင်များကို ခွင့်ပြုရန်” ကို ရွေးပါ</string>
     <string name="please_read_and_agree_first">အရင်ဖတ်ပြီး သဘောတူပေးပါ</string>
     <string name="try_it">စမ်းကြည့်ရန်</string>
     <string name="tap_here_and_dictate_something">ဤနေရာကိုတို့ပြီး တစ်ခုခုပြောပါ</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">ဆာဗာလိပ်စာ ထည့်ပါ</string>
     <string name="next">ရှေ့သို့</string>
     <string name="on_this_phone_your_recording">ဤဖုန်းပေါ်တွင်: သင့်အသံဖမ်းချက်သည် ဤနေရာတွင်သာ ရှိနေမည်။ ကလောက်ဒ်တွင်: Budgie က သင့်အသံဖမ်းချက်ကို သင်ရွေးထားသော ဝန်ဆောင်မှုပေးသူထံ ပို့သည်။ AI ဖြင့် စာသားသန့်စင်ခြင်းနှင့် ဘာသာပြန်ခြင်းသည် အသံဖမ်းချက်ကို မဟုတ်ဘဲ စာသားကို သင်ရွေးထားသော ဝန်ဆောင်မှုပေးသူထံ ပို့သည်။</string>
-    <string name="only_needed_if_you_installed">APK ကို သင်ကိုယ်တိုင် ထည့်သွင်းခဲ့မှသာ လိုအပ်သည်။ ⋮ မီနူးတွင် ၎င်းမပါလျှင် အဆင့် ၂ ကို ဆက်လုပ်ပါ: Android ဗားရှင်းအချို့သည် Android က တစ်ကြိမ် ငြင်းပယ်ပြီးမှသာ ၎င်းကို ပြသည် (“အက်ပ်ကို ဝင်သုံးခွင့် ငြင်းပယ်လိုက်သည်”)။</string>
     <string name="use_cloud_transcription">ကလောက်ဒ်စာသားပြောင်းခြင်းကို သုံးရန်</string>
     <string name="off_your_speech_stays_on">ပိတ်: သင့်စကားပြောသည် ဤဖုန်းပေါ်တွင်သာ ရှိနေမည်။ ဖွင့်: သင့်အသံဖမ်းချက်ကို သင်ရွေးထားသော ဝန်ဆောင်မှုသို့ ပို့မည်။</string>
     <string name="transcription_model">စာသားပြောင်းသည့် မော်ဒယ်</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">လိမ္မော်ရောင်ခလုတ်: တစ်ခုခု မှားယွင်းသွားသည်။ ထပ်စမ်းရန် ၎င်းကိုတို့ပါ သို့မဟုတ် စွန့်ပစ်ရန် ဘေးရှိ ✕ ကိုတို့ပါ။</string>
     <string name="recommended_for">%1$s အတွက် အကြံပြုထားသည်</string>
     <string name="battery_settings_for_this_phone">ဤဖုန်းအတွက် ဘက်ထရီဆက်တင်များ</string>
-    <string name="step_2_turn_on_budgie">၂။ Budgie ကို ဖွင့်ရန်</string>
     <string name="turn_on_budgie">Budgie ကို ဖွင့်ရန်</string>
     <string name="on_but_not_running_turn_it">ဖွင့်ထားသော်လည်း အလုပ်မလုပ်ပါ။ အများသုံးနိုင်မှု ဆက်တင်များတွင် ပိတ်ပြီး ပြန်ဖွင့်ပါ။</string>
     <string name="opens_the_accessibility_settings_find">အများသုံးနိုင်မှု ဆက်တင်များကို ဖွင့်သည်: ထည့်သွင်းထားသော အက်ပ်များအောက်တွင် “Budgie” ကို ရှာပြီး ဖွင့်ပါ</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">မော်ဒယ်တစ်ခုကို ဒေါင်းလုဒ်လုပ်နေသည်</string>
     <string name="missing_set_it_in_budgie">လိုအပ်နေသည်: %1$s။ Budgie တွင် သတ်မှတ်ပါ။</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie သည် Android ၏ အများသုံးနိုင်မှု ဝန်ဆောင်မှုကို အရာသုံးခုအတွက် သုံးသည်:</string>
+    <string name="did_android_refuse">Android က ငြင်းပယ်ခဲ့သလား။</string>
+    <string name="open_app_info_then_turn_on_again">အက်ပ်အချက်အလက်ကို ဖွင့်ပါ၊ ညာဘက်အပေါ်ရှိ ⋮ ကိုတို့ပါ၊ “ကန့်သတ်ဆက်တင်များကို ခွင့်ပြုရန်” ကို ရွေးပါ။ ထို့နောက် Budgie ကို ထပ်ဖွင့်ပါ</string>
+    <string name="android_may_refuse_the_first_time">APK ကို သင်ကိုယ်တိုင် ထည့်သွင်းခဲ့လျှင် Android က ပထမအကြိမ်တွင် ငြင်းပယ်နိုင်သည် (“ကန့်သတ်ဆက်တင်” သို့မဟုတ် “အက်ပ်ကို ဝင်သုံးခွင့် ငြင်းပယ်လိုက်သည်”)။ ထို့နောက်မှသာ ⋮ မီနူးတွင် “ကန့်သတ်ဆက်တင်များကို ခွင့်ပြုရန်” ပေါ်လာမည်။</string>
     <plurals name="installing_models">
         <item quantity="other">မော်ဒယ် %d ခုကို ထည့်သွင်းနေသည်</item>
     </plurals>

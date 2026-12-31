@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">ترندڙ بٽڻ ۽ مائڪروفون بٽڻ.</string>
     <string name="tap_below_to_open_androids">Android جون ڪيبورڊ سيٽنگون کولڻ لاءِ هيٺ ٽيپ ڪريو، فهرست ۾ Budgie کي چالو ڪريو، پوءِ واپس اچو.</string>
     <string name="turn_on_keyboard_voice_typing">ڪيبورڊ جي آواز سان ٽائپنگ چالو ڪريو</string>
-    <string name="step_1_allow_restricted_settings">1. پابندي وارين سيٽنگن جي اجازت ڏيو</string>
-    <string name="open_app_info_tap_in">“ايپ جي معلومات” کوليو، مٿئين ڪنڊ ۾ ⋮ تي ٽيپ ڪريو، “پابندي وارين سيٽنگن جي اجازت ڏيو” چونڊيو</string>
     <string name="please_read_and_agree_first">مهرباني ڪري پهرين پڙهو ۽ متفق ٿيو</string>
     <string name="try_it">آزمائي ڏسو</string>
     <string name="tap_here_and_dictate_something">هتي ٽيپ ڪريو ۽ ڪجهه ڊڪٽيٽ ڪريو</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">سرور جو پتو لکو</string>
     <string name="next">اڳتي</string>
     <string name="on_this_phone_your_recording">هن فون تي: توهان جي رڪارڊنگ هتي ئي رهي ٿي. ڪلائوڊ ۾: Budgie توهان جي رڪارڊنگ توهان جي چونڊيل فراهم ڪندڙ ڏانهن موڪلي ٿو. AI صفائي ۽ ترجمو توهان جي چونڊيل فراهم ڪندڙ ڏانهن متن موڪلين ٿا، رڪارڊنگ نه.</string>
-    <string name="only_needed_if_you_installed">صرف تڏهن ضروري آهي جڏهن توهان APK پاڻ انسٽال ڪئي هجي. جيڪڏهن ⋮ مينيو ۾ اهو اختيار نه هجي ته قدم 2 تي وڃو: Android جا ڪجهه ورجن ان کي تڏهن ئي ڏيکارين ٿا جڏهن Android هڪ ڀيرو انڪار ڪري چڪو هجي (“ايپ کي رسائي نه ڏني وئي”).</string>
     <string name="use_cloud_transcription">ڪلائوڊ ٽرانسڪرپشن استعمال ڪريو</string>
     <string name="off_your_speech_stays_on">بند: توهان جو ڳالهائڻ هن فون تي ئي رهي ٿو. چالو: توهان جي رڪارڊنگ توهان جي چونڊيل سروس ڏانهن وڃي ٿي.</string>
     <string name="transcription_model">ٽرانسڪرپشن جو ماڊل</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">نارنگي بٽڻ: ڪا خرابي ٿي. ٻيهر ڪوشش لاءِ ان تي ٽيپ ڪريو، يا رد ڪرڻ لاءِ ان ڀرسان ✕ تي ٽيپ ڪريو.</string>
     <string name="recommended_for">%1$s لاءِ تجويز ڪيل</string>
     <string name="battery_settings_for_this_phone">هن فون لاءِ بيٽريءَ جون سيٽنگون</string>
-    <string name="step_2_turn_on_budgie">2. Budgie چالو ڪريو</string>
     <string name="turn_on_budgie">Budgie چالو ڪريو</string>
     <string name="on_but_not_running_turn_it">چالو آهي، پر هلي نٿو رهيو. رسائي سيٽنگن ۾ ان کي بند ڪري ٻيهر چالو ڪريو.</string>
     <string name="opens_the_accessibility_settings_find">رسائي سيٽنگون کولي ٿو: انسٽال ٿيل ايپن ۾ “Budgie” ڳوليو ۽ ان کي چالو ڪريو</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">ماڊل ڊائون لوڊ ٿي رهيو آهي</string>
     <string name="missing_set_it_in_budgie">هي موجود ناهي: %1$s. ان کي Budgie ۾ مقرر ڪريو.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ٽن ڪمن لاءِ Android جي رسائي سروس استعمال ڪري ٿو:</string>
+    <string name="did_android_refuse">ڇا Android انڪار ڪيو؟</string>
+    <string name="open_app_info_then_turn_on_again">“ايپ جي معلومات” کوليو، مٿئين ڪنڊ ۾ ⋮ تي ٽيپ ڪريو، “پابندي وارين سيٽنگن جي اجازت ڏيو” چونڊيو. پوءِ Budgie ٻيهر چالو ڪريو</string>
+    <string name="android_may_refuse_the_first_time">جيڪڏهن توهان APK پاڻ انسٽال ڪئي آهي ته Android پهريون ڀيرو انڪار ڪري سگهي ٿو (“پابندي واري سيٽنگ” يا “ايپ کي رسائي نه ڏني وئي”). ان کان پوءِ ئي ⋮ مينيو ۾ “پابندي وارين سيٽنگن جي اجازت ڏيو” ڏيکاربو.</string>
     <plurals name="installing_models">
         <item quantity="one">%d ماڊل انسٽال ٿي رهيو آهي</item>
         <item quantity="other">%d ماڊل انسٽال ٿي رهيا آهن</item>

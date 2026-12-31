@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">ལྡིང་བའི་མཐེབ་གཅུས་དང་སྒྲ་སྡུད་མཐེབ།</string>
     <string name="tap_below_to_open_androids">Android ཀྱི་མཐེབ་གཞོང་སྒྲིག་འགོད་ཁ་ཕྱེ་བར་གཤམ་དུ་གནོན་རོགས། ཐོའི་ནང་ Budgie སྤར་རྗེས་ཕྱིར་ལོག་རོགས།</string>
     <string name="turn_on_keyboard_voice_typing">མཐེབ་གཞོང་གི་སྐད་ཀྱིས་ཡིག་འཇུག་སྤོར</string>
-    <string name="step_1_allow_restricted_settings">1. བཀག་སྡོམ་བྱས་པའི་སྒྲིག་འགོད་ལ་ཆོག་མཆན་སྤྲོད</string>
-    <string name="open_app_info_tap_in">མཉེན་ཆས་ཀྱི་ཆ་འཕྲིན་ཁ་ཕྱེ་ནས་གཡས་སྟེང་གི་ ⋮ མནན་ཏེ། “བཀག་སྡོམ་བྱས་པའི་སྒྲིག་འགོད་ལ་ཆོག་མཆན་སྤྲོད”འདེམས་རོགས</string>
     <string name="please_read_and_agree_first">ཐོག་མར་བཀླགས་ནས་འཐད་པ་གནང་རོགས</string>
     <string name="try_it">ཚོད་ལྟ་བྱེད</string>
     <string name="tap_here_and_dictate_something">འདི་གར་མནན་ནས་གང་རུང་ཞིག་ངག་འབྲི་བྱེད་རོགས</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">ཞབས་ཞུའི་འཕྲུལ་ཆས་ཀྱི་གནས་ཡུལ་འབྲི་རོགས</string>
     <string name="next">རྗེས་མ</string>
     <string name="on_this_phone_your_recording">ཁ་པར་འདིའི་ནང: ཁྱེད་ཀྱི་སྒྲ་ཕབ་འདི་གར་གནས། སྤྲིན་ཐོག་ཏུ: Budgie ཡིས་ཁྱེད་ཀྱི་སྒྲ་ཕབ་ཁྱེད་ཀྱིས་འདེམས་པའི་མཁོ་སྤྲོད་པར་གཏོང་། AI ལེགས་སྒྲིག་དང་ཡིག་སྒྱུར་གྱིས་སྒྲ་ཕབ་མིན་པར་ཡི་གེ་ཁྱེད་ཀྱིས་འདེམས་པའི་མཁོ་སྤྲོད་པར་གཏོང་།</string>
-    <string name="only_needed_if_you_installed">ཁྱེད་རང་གིས་ APK སྒྲིག་འཇུག་བྱས་ཡོད་ན་མ་གཏོགས་མི་དགོས། ⋮ ཐོའི་ནང་འདི་མེད་ན་གོམ་པ་ 2 པར་འགྲོ་རོགས: Android པར་གཞི་ཁ་ཤས་ཀྱིས་ཐེངས་གཅིག་ངོས་ལེན་མ་བྱས་པའི་ (“མཉེན་ཆས་ལ་འཛུལ་སྤྱོད་བཀག་ཟིན”) རྗེས་སུ་མ་གཏོགས་དེ་མི་སྟོན།</string>
     <string name="use_cloud_transcription">སྤྲིན་ཐོག་ཡི་གེར་སྒྱུར་བ་བེད་སྤྱོད</string>
     <string name="off_your_speech_stays_on">བསད་ཡོད་ན: ཁྱེད་ཀྱི་སྐད་ཆ་ཁ་པར་འདིའི་ནང་གནས། སྤར་ཡོད་ན: ཁྱེད་ཀྱི་སྒྲ་ཕབ་ཁྱེད་ཀྱིས་འདེམས་པའི་ཞབས་ཞུར་འགྲོ།</string>
     <string name="transcription_model">ཡི་གེར་སྒྱུར་བའི་མ་དཔེ</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">མཐེབ་གཅུས་ལི་ཝང་མདོག: ནོར་འཁྲུལ་ཞིག་བྱུང་སོང་། བསྐྱར་དུ་ཚོད་ལྟ་བྱེད་པར་དེ་གནོན་པའམ། དོར་བར་འགྲམ་གྱི་ ✕ གནོན་རོགས།</string>
     <string name="recommended_for">%1$s ལ་འོས་སྦྱོར</string>
     <string name="battery_settings_for_this_phone">ཁ་པར་འདིའི་གློག་རྫས་སྒྲིག་འགོད</string>
-    <string name="step_2_turn_on_budgie">2. Budgie སྤོར</string>
     <string name="turn_on_budgie">Budgie སྤོར</string>
     <string name="on_but_not_running_turn_it">སྤར་ཡོད་ཀྱང་འཁོར་གྱི་མི་འདུག སྤྱོད་བདེའི་ནུས་པའི་སྒྲིག་འགོད་ནང་དེ་བསད་ནས་བསྐྱར་དུ་སྤོར་རོགས།</string>
     <string name="opens_the_accessibility_settings_find">སྤྱོད་བདེའི་ནུས་པའི་སྒྲིག་འགོད་ཁ་ཕྱེ: སྒྲིག་འཇུག་བྱས་པའི་མཉེན་ཆས་འོག་“Budgie”བཙལ་ནས་སྤོར་རོགས</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">མ་དཔེ་ཞིག་ཕབ་ལེན་བྱེད་བཞིན་པ</string>
     <string name="missing_set_it_in_budgie">མེད་པ: %1$s། Budgie ནང་སྒྲིག་རོགས།</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ཡིས་ Android ཀྱི་སྤྱོད་བདེའི་ཞབས་ཞུ་དོན་གསུམ་གྱི་ཆེད་བེད་སྤྱོད་བྱེད:</string>
+    <string name="did_android_refuse">Android ཡིས་ངོས་ལེན་མ་བྱས་སམ།</string>
+    <string name="open_app_info_then_turn_on_again">མཉེན་ཆས་ཀྱི་ཆ་འཕྲིན་ཁ་ཕྱེ་ནས་གཡས་སྟེང་གི་ ⋮ མནན་ཏེ། “བཀག་སྡོམ་བྱས་པའི་སྒྲིག་འགོད་ལ་ཆོག་མཆན་སྤྲོད”འདེམས་རོགས། དེ་ནས་ Budgie བསྐྱར་དུ་སྤོར་རོགས</string>
+    <string name="android_may_refuse_the_first_time">ཁྱེད་རང་གིས་ APK སྒྲིག་འཇུག་བྱས་ཡོད་ན། Android ཡིས་ཐེངས་དང་པོར་ངོས་ལེན་མི་བྱེད་སྲིད། (“བཀག་སྡོམ་བྱས་པའི་སྒྲིག་འགོད” ཡང་ན་ “མཉེན་ཆས་ལ་འཛུལ་སྤྱོད་བཀག་ཟིན”) དེའི་རྗེས་སུ་མ་གཏོགས་ ⋮ ཐོའི་ནང་ “བཀག་སྡོམ་བྱས་པའི་སྒྲིག་འགོད་ལ་ཆོག་མཆན་སྤྲོད” མི་སྟོན།</string>
     <plurals name="installing_models">
         <item quantity="other">མ་དཔེ་ %d སྒྲིག་འཇུག་བྱེད་བཞིན་ཡོད</item>
     </plurals>

@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">Die swewende knoppie en die mikrofoonsleutel.</string>
     <string name="tap_below_to_open_androids">Tik hieronder om Android se sleutelbordinstellings oop te maak, skakel Budgie in die lys aan, en kom dan terug.</string>
     <string name="turn_on_keyboard_voice_typing">Skakel stemtik met die sleutelbord aan</string>
-    <string name="step_1_allow_restricted_settings">1. Laat beperkte instellings toe</string>
-    <string name="open_app_info_tap_in">Maak Appinligting oop, tik op ⋮ regs bo, kies “Laat beperkte instellings toe”</string>
     <string name="please_read_and_agree_first">Lees asseblief eers en stem in</string>
     <string name="try_it">Probeer dit</string>
     <string name="tap_here_and_dictate_something">Tik hier en dikteer iets</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">Voer die bedieneradres in</string>
     <string name="next">Volgende</string>
     <string name="on_this_phone_your_recording">Op hierdie foon: jou opname bly hier. In die wolk: Budgie stuur jou opname na die verskaffer wat jy kies. KI-skoonmaak en vertaling stuur die teks, nie die opname nie, na die verskaffer wat jy kies.</string>
-    <string name="only_needed_if_you_installed">Net nodig as jy die APK self geïnstalleer het. As die ⋮-kieslys dit nie aanbied nie, gaan voort met stap 2: sommige Android-weergawes wys dit eers nadat Android een keer geweier het (“App is toegang geweier”).</string>
     <string name="use_cloud_transcription">Gebruik wolktranskripsie</string>
     <string name="off_your_speech_stays_on">Af: jou spraak bly op hierdie foon. Aan: jou opname gaan na die diens wat jy kies.</string>
     <string name="transcription_model">Transkripsiemodel</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">Oranje knoppie: iets het verkeerd geloop. Tik daarop om weer te probeer, of tik op die ✕ langsaan om weg te gooi.</string>
     <string name="recommended_for">Aanbeveel vir %1$s</string>
     <string name="battery_settings_for_this_phone">Batteryinstellings vir hierdie foon</string>
-    <string name="step_2_turn_on_budgie">2. Skakel Budgie aan</string>
     <string name="turn_on_budgie">Skakel Budgie aan</string>
     <string name="on_but_not_running_turn_it">Aan, maar loop nie. Skakel dit in die toeganklikheidinstellings af en weer aan.</string>
     <string name="opens_the_accessibility_settings_find">Maak die toeganklikheidinstellings oop: soek “Budgie” onder geïnstalleerde apps en skakel dit aan</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">Laai tans ’n model af</string>
     <string name="missing_set_it_in_budgie">Ontbreek: %1$s. Stel dit in Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie gebruik Android se toeganklikheidsdiens vir drie dinge:</string>
+    <string name="did_android_refuse">Het Android geweier?</string>
+    <string name="open_app_info_then_turn_on_again">Maak Appinligting oop, tik op ⋮ regs bo, kies “Laat beperkte instellings toe”. Skakel Budgie daarna weer aan</string>
+    <string name="android_may_refuse_the_first_time">Android kan die eerste keer weier (“Beperkte instelling” of “App is toegang geweier”) as jy die APK self geïnstalleer het. Eers daarna bied die ⋮-kieslys “Laat beperkte instellings toe” aan.</string>
     <plurals name="installing_models">
         <item quantity="one">Installeer tans %d model</item>
         <item quantity="other">Installeer tans %d modelle</item>

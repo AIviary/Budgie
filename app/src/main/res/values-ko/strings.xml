@@ -448,8 +448,6 @@
     <string name="the_floating_button_and_the">플로팅 버튼과 마이크 키.</string>
     <string name="tap_below_to_open_androids">아래를 탭해 Android 키보드 설정을 열고 목록에서 Budgie를 켠 다음 돌아오세요.</string>
     <string name="turn_on_keyboard_voice_typing">키보드 음성 입력 켜기</string>
-    <string name="step_1_allow_restricted_settings">1. 제한된 설정 허용</string>
-    <string name="open_app_info_tap_in">앱 정보를 열고 오른쪽 상단의 ⋮를 탭한 다음 \'제한된 설정 허용\'을 선택하세요</string>
     <string name="please_read_and_agree_first">먼저 읽고 동의해 주세요</string>
     <string name="try_it">사용해 보기</string>
     <string name="tap_here_and_dictate_something">여기를 탭하고 무언가 받아써 보세요</string>
@@ -489,7 +487,6 @@
     <string name="enter_the_server_address">서버 주소 입력</string>
     <string name="next">다음</string>
     <string name="on_this_phone_your_recording">이 휴대전화에서: 녹음이 여기에 남습니다. 클라우드에서: Budgie가 녹음을 선택한 제공업체로 보냅니다. AI 다듬기와 번역은 녹음이 아닌 텍스트를 선택한 제공업체로 보냅니다.</string>
-    <string name="only_needed_if_you_installed">APK를 직접 설치한 경우에만 필요합니다. ⋮ 메뉴에 해당 항목이 없으면 2단계로 진행하세요. 일부 Android 버전은 Android가 한 번 거부한 후(\'앱 액세스가 거부됨\')에만 표시합니다.</string>
     <string name="use_cloud_transcription">클라우드 변환 사용</string>
     <string name="off_your_speech_stays_on">끄기: 음성이 이 휴대전화에 남습니다. 켜기: 녹음이 선택한 서비스로 전송됩니다.</string>
     <string name="transcription_model">변환 모델</string>
@@ -593,7 +590,6 @@
     <string name="orange_button_something_went_wrong">주황색 버튼: 문제가 발생했습니다. 탭해 다시 시도하거나 옆의 ✕를 탭해 버리세요.</string>
     <string name="recommended_for">%1$s 권장</string>
     <string name="battery_settings_for_this_phone">이 휴대전화의 배터리 설정</string>
-    <string name="step_2_turn_on_budgie">2. Budgie 켜기</string>
     <string name="turn_on_budgie">Budgie 켜기</string>
     <string name="on_but_not_running_turn_it">켜져 있지만 실행되지 않습니다. 접근성 설정에서 껐다가 다시 켜세요.</string>
     <string name="opens_the_accessibility_settings_find">접근성 설정을 엽니다. 설치된 앱에서 \'Budgie\'를 찾아 켜세요</string>
@@ -830,6 +826,9 @@
     <string name="downloading_a_model">모델 다운로드 중</string>
     <string name="missing_set_it_in_budgie">누락: %1$s. Budgie에서 설정하세요.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie는 Android의 접근성 서비스를 다음 세 가지에 사용합니다.</string>
+    <string name="did_android_refuse">Android에서 거부했나요?</string>
+    <string name="open_app_info_then_turn_on_again">앱 정보를 열고 오른쪽 상단의 ⋮를 탭한 다음 \'제한된 설정 허용\'을 선택하세요. 그런 다음 Budgie를 다시 켜세요</string>
+    <string name="android_may_refuse_the_first_time">APK를 직접 설치한 경우 처음에는 Android가 거부할 수 있습니다(\'제한된 설정\' 또는 \'앱 액세스가 거부됨\'). 그 후에만 ⋮ 메뉴에 \'제한된 설정 허용\' 항목이 표시됩니다.</string>
     <plurals name="installing_models">
         <item quantity="other">모델 %d개 설치 중</item>
     </plurals>
