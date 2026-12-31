@@ -64,6 +64,11 @@ internal class ModelFetchTest {
         assertEquals(reported.sorted(), reported)
     }
 
+    @Test fun `a file name can hold a folder`() {
+        fetch(file = remote.copy(fileName = "tokenizer/vocab.json"))
+        assertArrayEquals(data, File(dir, "tokenizer/vocab.json").readBytes())
+    }
+
     @Test fun `any read error in the middle of a body resumes like a dropped connection`() {
         fake.script(URL, Reply(cutAfter = 70_000, cutWith = java.io.IOException("stream was reset: PROTOCOL_ERROR")))
         val control = InstantControl()

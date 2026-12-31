@@ -2,35 +2,56 @@ package io.github.oorgalorg.budgie
 
 import android.content.Context
 import android.util.Log
+import com.k2fsa.sherpa.onnx.OfflineCanaryModelConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
+import com.k2fsa.sherpa.onnx.OfflineQwen3AsrModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import java.io.File
+import java.util.Locale
 
 // docs/specs/04-models-and-downloads.md, "Loading a model".
 
 /** A loaded sherpa-onnx recognizer. Not thread-safe: the service serializes every call. */
-class LocalTranscriber private constructor(private val recognizer: OfflineRecognizer, private val config: OfflineRecognizerConfig) {
+class LocalTranscriber private constructor(
+    private val recognizer: OfflineRecognizer,
+    private val config: OfflineRecognizerConfig,
+    /** The user's language as Qwen3-ASR's prompt names it, or null to detect it. */
+    private val qwenLanguage: String?,
+) {
 
     /** A multilingual Whisper, which can translate into English; computed once, on first use. */
     val canTranslateToEnglish: Boolean by lazy { isMultilingualWhisper(config) }
 
-    /** Whisper and SenseVoice: loaded with the user's language, and accurate only on short pieces. */
-    val usesLanguage: Boolean
-        get() = config.modelConfig.whisper.encoder.isNotEmpty() || config.modelConfig.senseVoice.model.isNotEmpty()
+    /**
+     * The longest piece the model decodes well, or null for a model that takes any length. Canary
+     * makes many more mistakes in 7 s pieces and says things twice in 15 s ones; Qwen3-ASR's 512
+     * tokens hold a piece and its text up to about 20 s.
+     */
+    private val maxPieceS: Float? = config.modelConfig.run {
+        when {
+            whisper.encoder.isNotEmpty() || senseVoice.model.isNotEmpty() -> WhisperChunks.MAX_S
+            canary.encoder.isNotEmpty() -> 12f
+            qwen3Asr.encoder.isNotEmpty() -> 20f
+            else -> null
+        }
+    }
 
-    /** Blocking. Whisper and SenseVoice audio is decoded in [WhisperChunks] pieces. */
+    /** Loaded with the user's language: Whisper, SenseVoice, Canary and Qwen3-ASR, the models that need pieces too. */
+    val usesLanguage: Boolean get() = maxPieceS != null
+
+    /** Blocking. Audio for a model with a [maxPieceS] is decoded in [WhisperChunks] pieces. */
     fun transcribe(samples: FloatArray, sampleRate: Int = Audio.SAMPLE_RATE, translateToEnglish: Boolean = false): String {
         val translating = translateToEnglish && canTranslateToEnglish
         try {
             // Inside the try: a switch that throws half-way is still switched back below.
             if (translating) recognizer.setConfig(withWhisperTask(config, "translate"))
-            val ranges = if (usesLanguage) WhisperChunks.pieces(samples, sampleRate) else listOf(samples.indices)
+            val ranges = maxPieceS?.let { WhisperChunks.pieces(samples, sampleRate, it) } ?: listOf(samples.indices)
             val whole = ranges.singleOrNull()?.let { it.first == 0 && it.last == samples.lastIndex } == true
             if (whole) return decode(samples, sampleRate)
             val seconds = samples.size.toFloat() / sampleRate
@@ -47,6 +68,7 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
         val stream = recognizer.createStream()
         try {
             stream.acceptWaveform(samples, sampleRate)
+            qwenLanguage?.let { stream.setOption("language", it) }
             recognizer.decode(stream)
             return recognizer.getResult(stream).text.trim()
         } finally {
@@ -125,6 +147,9 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
                 model.moonshine.uncachedDecoder, model.moonshine.cachedDecoder,
                 model.nemo.model,
                 model.senseVoice.model,
+                model.canary.encoder, model.canary.decoder,
+                // The tokenizer is a folder.
+                model.qwen3Asr.convFrontend, model.qwen3Asr.encoder, model.qwen3Asr.decoder, model.qwen3Asr.tokenizer,
             )
             return paths.filter { it.isNotEmpty() }.distinct().map(::File)
         }
@@ -147,7 +172,15 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
                 return null
             }
             Log.i(TAG, "Loaded model: ${modelDir.name} ($numThreads threads)")
-            return LocalTranscriber(recognizer, config)
+            val qwenLanguage = language.takeIf { config.modelConfig.qwen3Asr.encoder.isNotEmpty() && it in ModelLanguages.QWEN.codes }
+            return LocalTranscriber(recognizer, config, qwenLanguage?.let(::qwenName))
+        }
+
+        /** The name Qwen3-ASR was trained with, where it isn't the one of [Prefs.LANGUAGES]. */
+        private fun qwenName(code: String): String = when (code) {
+            "zh" -> "Chinese"
+            "tl" -> "Filipino"
+            else -> Translation.languageName(code)
         }
 
         fun isMultilingualWhisper(config: OfflineRecognizerConfig): Boolean {
@@ -169,11 +202,11 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
         /** [detectModelConfig], with the family of the catalog model [archive] when it is one. */
         private fun configFor(dir: File, numThreads: Int, language: String, archive: String): OfflineRecognizerConfig? {
             val names = dir.list()?.asList() ?: return null
-            val tokens = pickTokens(names) ?: return null
             // A catalog model is configured by its family, without reading any file.
             val family = MODEL_CATALOG.firstOrNull { it.archive == archive }?.family ?: detectFamily(dir, names) ?: return null
             fun path(part: String): String? = pick(names, part)?.let { File(dir, it).absolutePath }
-            val model = OfflineModelConfig(tokens = File(dir, tokens).absolutePath, numThreads = numThreads)
+            val tokens = if (family == ModelFamily.QWEN) "" else File(dir, pickTokens(names) ?: return null).absolutePath
+            val model = OfflineModelConfig(tokens = tokens, numThreads = numThreads)
             when (family) {
                 ModelFamily.MOONSHINE -> model.moonshine = OfflineMoonshineModelConfig(
                     preprocessor = path("preprocess") ?: return null,
@@ -208,9 +241,35 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
                     // sherpa-onnx refuses any other language; "" detects.
                     language = language.takeIf { it in ModelLanguages.SENSE_VOICE.codes }.orEmpty(),
                 )
+                ModelFamily.CANARY -> {
+                    // It can't detect the language: the user's, else the phone's, else English.
+                    val spoken = listOf(language, dictationLanguage(Locale.getDefault())).firstOrNull { it in ModelLanguages.CANARY.codes } ?: "en"
+                    model.canary = OfflineCanaryModelConfig(
+                        encoder = path("encoder") ?: return null,
+                        decoder = path("decoder") ?: return null,
+                        srcLang = spoken,
+                        // Any other target makes it translate.
+                        tgtLang = spoken,
+                    )
+                }
+                ModelFamily.QWEN -> {
+                    val tokenizer = File(dir, "tokenizer")
+                    // sherpa-onnx may end the process over a missing one.
+                    if (QWEN_TOKENIZER.any { !File(tokenizer, it).isFile }) return null
+                    model.qwen3Asr = OfflineQwen3AsrModelConfig(
+                        convFrontend = path("conv_frontend") ?: return null,
+                        encoder = path("encoder") ?: return null,
+                        decoder = path("decoder") ?: return null,
+                        tokenizer = tokenizer.absolutePath,
+                        // The default 128 cuts off 20 s of Thai or Hindi.
+                        maxNewTokens = 256,
+                    )
+                }
             }
             return OfflineRecognizerConfig(modelConfig = model)
         }
+
+        private val QWEN_TOKENIZER = listOf("vocab.json", "merges.txt", "tokenizer_config.json")
 
         /** [config] with Whisper's task set to [task]; the copies leave [config] itself as it was. */
         private fun withWhisperTask(config: OfflineRecognizerConfig, task: String): OfflineRecognizerConfig {
@@ -227,7 +286,14 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
                 pick(names, "preprocess") != null -> ModelFamily.MOONSHINE
                 encoder && decoder && pick(names, "joiner") != null ->
                     ModelFamily.NEMO_TRANSDUCER.takeIf { type("encoder").startsWith("EncDec") }
-                encoder && decoder -> ModelFamily.WHISPER.takeIf { type("encoder").startsWith("whisper") }
+                pick(names, "conv_frontend") != null -> ModelFamily.QWEN
+                encoder && decoder -> type("encoder").let { t ->
+                    when {
+                        t.startsWith("whisper") -> ModelFamily.WHISPER
+                        t == "EncDecMultiTaskModel" -> ModelFamily.CANARY
+                        else -> null
+                    }
+                }
                 pick(names, "model") != null ->
                     type("model").let { t ->
                         when {

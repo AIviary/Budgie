@@ -4,6 +4,14 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Added
+- Canary 180M Flash, a local model for English, German, French and Spanish (207 MB). It runs well on any phone.
+- Qwen3-ASR 0.6B, a local model for 30 languages, such as Hindi, Turkish, Thai, Indonesian and Malay (987 MB), for phones with 12 GB of memory or more.
+
+### Changed
+- The setup assistant suggests a speech model that knows both the language you dictate in and your phone's language, where a good one does.
+- Each suggested model says why it is suggested, and in red what speaks against it, such as "Doesn't support Hindi".
+
 ## 2.6.0-beta.1 – 2026-12-31
 
 This is a beta of 2.6.0.

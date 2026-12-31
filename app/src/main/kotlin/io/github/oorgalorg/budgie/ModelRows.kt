@@ -10,6 +10,8 @@ import android.widget.TextView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.text.buildSpannedString
+import androidx.core.text.color
 import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
@@ -22,7 +24,7 @@ import java.util.Locale
 enum class RowStyle { LIST, SETUP }
 
 /** Everything a model row depends on. [selected] is `model_name`, [pending] the pending selection. */
-data class ModelRowInput(
+internal data class ModelRowInput(
     val model: Model,
     val installed: Boolean,
     val download: DownloadState?,
@@ -32,11 +34,11 @@ data class ModelRowInput(
     val pending: String?,
     val deleting: Boolean,
     val style: RowStyle,
-    val enoughMemory: Boolean,
+    val memory: PhoneMemory,
     /** The dictation language, or the phone's while it is detected. */
     val language: String,
-    /** Why to pick the assistant's second suggestion. */
-    val reason: UiText? = null,
+    /** Why the assistant suggests the model, and what speaks against it. */
+    val suggested: Suggested? = null,
 )
 
 /** The row's second line; the binder turns it into text. */
@@ -53,8 +55,8 @@ sealed interface RowSubtitle {
     /** "Paused at N%. Tap to continue." */
     data class Paused(val percent: Int) : RowSubtitle
 
-    /** One line each. */
-    data class Info(val lines: List<UiText>) : RowSubtitle
+    /** One line each: [reason], [issues] in the theme's error color, then [lines]. */
+    data class Info(val lines: List<UiText>, val reason: UiText? = null, val issues: List<UiText> = emptyList()) : RowSubtitle
 }
 
 sealed interface RowProgress {
@@ -83,7 +85,7 @@ data class ModelRowState(
 )
 
 /** What a model row shows and what a tap does (the table in the description). Pure. */
-fun modelRowState(input: ModelRowInput): ModelRowState {
+internal fun modelRowState(input: ModelRowInput): ModelRowState {
     val model = input.model
     val list = input.style == RowStyle.LIST
     val download = input.download
@@ -94,13 +96,17 @@ fun modelRowState(input: ModelRowInput): ModelRowState {
         // An installed model never shows an error of an earlier attempt.
         !input.installed && input.lastError != null -> RowSubtitle.Failed(input.lastError)
         !input.installed && input.paused != null -> RowSubtitle.Paused(wholePercent(input.paused))
-        else -> RowSubtitle.Info(listOfNotNull(
-            input.reason,
-            UiText(model.accuracy.text),
-            languagesText(model, input.language),
-            fitText(model, input.enoughMemory),
-            if (input.installed) UiText(R.string.model_installed, model.sizeMb) else UiText(R.string.download_size, model.sizeMb),
-        ))
+        else -> RowSubtitle.Info(
+            lines = listOf(
+                UiText(model.accuracy.text),
+                languagesText(model, input.language),
+                fitText(model, input.memory),
+                if (input.installed) UiText(R.string.model_installed, model.sizeMb) else UiText(R.string.download_size, model.sizeMb),
+                // An issue in red already says it.
+            ) - input.suggested?.issues.orEmpty().toSet(),
+            reason = input.suggested?.reason,
+            issues = input.suggested?.issues.orEmpty(),
+        )
     }
     val button = when {
         running -> RowButton.CANCEL
@@ -171,7 +177,7 @@ internal class ModelRowBinder(
         val delete: MaterialButton? = null,
     )
 
-    private class Bound(val model: Model, val views: Views, val reason: UiText?) {
+    private class Bound(val model: Model, val views: Views, val suggested: Suggested?) {
         var shown: ModelRowState? = null
     }
 
@@ -179,8 +185,8 @@ internal class ModelRowBinder(
     private var listening = false
     private val listener: (Model, DownloadState) -> Unit = { model, state -> onEvent(model, state) }
 
-    fun bind(model: Model, views: Views, reason: UiText? = null) {
-        rows[model.archive] = Bound(model, views, reason)
+    fun bind(model: Model, views: Views, suggested: Suggested? = null) {
+        rows[model.archive] = Bound(model, views, suggested)
         views.row.setOnClickListener { onTap(model) }
         views.action?.setOnClickListener {
             when (rows[model.archive]?.shown?.button) {
@@ -213,9 +219,9 @@ internal class ModelRowBinder(
             pending = ModelDownloader.pendingSelection(),
             deleting = isDeleting(model),
             style = style,
-            enoughMemory = screen.hasEnoughMemory(),
+            memory = screen.phoneMemory(),
             language = prefs[Prefs.LANGUAGE].ifEmpty { dictationLanguage(Locale.getDefault()) },
-            reason = bound.reason,
+            suggested = bound.suggested,
         ))
         show(bound, state)
     }
@@ -362,15 +368,19 @@ internal class ModelRowBinder(
 
     private fun setSubtitle(view: TextView, subtitle: RowSubtitle) {
         view.visibility = View.VISIBLE
+        val error = MaterialColors.getColor(view, androidx.appcompat.R.attr.colorError)
         view.text = when (subtitle) {
             is RowSubtitle.Progress -> screen.getString(R.string.download_progress, subtitle.percent)
             RowSubtitle.Installing -> screen.getString(R.string.installing)
             is RowSubtitle.Failed -> screen.text(subtitle.message)
             is RowSubtitle.Paused -> screen.getString(R.string.paused_at_tap_to_continue, subtitle.percent)
-            is RowSubtitle.Info -> subtitle.lines.joinToString("\n") { screen.text(it) }
+            is RowSubtitle.Info -> buildSpannedString {
+                subtitle.reason?.let { color(MaterialColors.getColor(view, MR.attr.colorOnSurface)) { appendLine(screen.text(it)) } }
+                for (issue in subtitle.issues) color(error) { appendLine(screen.text(issue)) }
+                append(subtitle.lines.joinToString("\n") { screen.text(it) })
+            }
         }
-        val color = if (subtitle is RowSubtitle.Failed) androidx.appcompat.R.attr.colorError else MR.attr.colorOnSurfaceVariant
-        view.setTextColor(MaterialColors.getColor(view, color))
+        view.setTextColor(if (subtitle is RowSubtitle.Failed) error else MaterialColors.getColor(view, MR.attr.colorOnSurfaceVariant))
     }
 
     private companion object {

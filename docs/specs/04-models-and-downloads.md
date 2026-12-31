@@ -38,13 +38,13 @@ What the user sees stays the same, except where "What changes" and D1 say otherw
 
 ### The catalog
 
-Eight models, in this order (the list order on both screens): Parakeet 110M, Whisper Base, Whisper Small, SenseVoice Small, Parakeet Ultra, and the legacy Parakeet 0.6B v3, Moonshine Tiny and English-only Whisper Base.
+Ten models, in this order (the list order on both screens): Parakeet 110M, Whisper Base, Whisper Small, SenseVoice Small, Parakeet Ultra, Canary 180M Flash, Qwen3-ASR 0.6B, and the legacy Parakeet 0.6B v3, Moonshine Tiny and English-only Whisper Base.
 
 - **`archive`** is the install folder's name under `files/models/` and the value stored in the `model_name` pref. It never changes for an existing model.
 - **`sizeMb`** is the installed size in decimal MB, shown on the rows and in the delete dialog. For a model of loose files it is within 1 MB of the sum of its file sizes.
 - **`accuracy`** is one word (`Accuracy`: Excellent, Good, Fair, Basic), shown as "Good accuracy". **`languages`** is a display string.
 - **`legacy`**: not offered for download; shown only while installed, so it can be used or deleted.
-- **`family`**: how sherpa-onnx loads it (`NEMO_CTC`, `NEMO_TRANSDUCER`, `WHISPER`, `MOONSHINE`, `SENSE_VOICE`). An installed catalog model is configured by its family, never by guessing.
+- **`family`**: how sherpa-onnx loads it (`NEMO_CTC`, `NEMO_TRANSDUCER`, `WHISPER`, `MOONSHINE`, `SENSE_VOICE`, `CANARY`, `QWEN`). An installed catalog model is configured by its family, never by guessing.
 - **`source`**, one of:
   - **Loose files** from Hugging Face: a `baseUrl` pinned to a 40-hex commit (`…/resolve/<commit>`), and per file its name, byte size and SHA-256. Only the int8 weights and the tokens are listed. Downloading these is faster than decoding a bz2 archive on the phone.
   - **An archive** (`<archive>.tar.bz2` from the sherpa-onnx `asr-models` GitHub release), with its byte size and SHA-256. Only Parakeet 110M, which has no complete mirror. Its size, **104 337 827 bytes**, is new: it was read from the release on 2026-12-21, and the file then hashed to the pinned SHA-256. The archive holds `./<archive>/model.int8.onnx`, `tokens.txt` and two test WAVs.
@@ -264,10 +264,11 @@ What a tap does (the binder): `SELECT` clears the pending selection and, if the 
 - otherwise builds sherpa-onnx's `OfflineRecognizer(assetManager = null, config)`; logs "Loaded model: <folder name> (<n> threads)";
 - an `Exception` from the native side is logged ("Failed to load model: <message>") and gives null. An `Error` (out of memory, a missing native library) is not caught: the service's `loadSelectedModel` handles it in its `finally` (it unpins the model thread and records the failed load).
 
-**`detectModelConfig(dir, numThreads, language = ""): OfflineRecognizerConfig?`** lists the folder once. Null without a tokens file (`tokens.txt`, or `<name>-tokens.txt`, the shortest match). The family is the catalog model's (the folder is named after its `archive`: no file is read), else `detectFamily` (kept verbatim):
+**`detectModelConfig(dir, numThreads, language = ""): OfflineRecognizerConfig?`** lists the folder once. Null without a tokens file (`tokens.txt`, or `<name>-tokens.txt`, the shortest match), except for Qwen3-ASR, which has a `tokenizer/` folder instead. The family is the catalog model's (the folder is named after its `archive`: no file is read), else `detectFamily` (kept verbatim):
 - `preprocess` present: Moonshine;
 - encoder + decoder + joiner: NeMo transducer, only if the encoder's `model_type` starts with `EncDec`;
-- encoder + decoder: Whisper, only if the encoder's `model_type` starts with `whisper`;
+- `conv_frontend`: Qwen3-ASR;
+- encoder + decoder: Whisper, only if the encoder's `model_type` starts with `whisper`, or Canary, only if it is `EncDecMultiTaskModel`;
 - a single `model`: NeMo CTC, only if its `model_type` starts with `EncDec` and contains `CTC`, or SenseVoice, only if it is `sense_voice_ctc`;
 - otherwise unknown (logged with the folder's file names).
 
@@ -277,6 +278,8 @@ File names come from `pick` (kept): `<part>.onnx` or `<part>.int8.onnx`, optiona
 - **NeMo transducer:** `encoder`, `decoder`, `joiner`, `modelType = "nemo_transducer"`.
 - **NeMo CTC:** `nemo.model` ← `model`.
 - **SenseVoice:** `senseVoice.model` ← `model`, `language` = the argument if it is `zh`, `yue`, `ja`, `ko` or `en` (sherpa-onnx refuses any other), else "" (detect).
+- **Canary:** `encoder`, `decoder`, `srcLang` = `tgtLang` = the argument if it is `en`, `de`, `fr` or `es`, else the phone's language if it is one of them, else `en`: it can't detect, and another target translates.
+- **Qwen3-ASR:** `convFrontend` ← `conv_frontend`, `encoder`, `decoder`, `tokenizer` ← the folder (null without its three files), `maxNewTokens = 256`. The language goes to each stream as the option `language`, by its English name.
 
 **`usedFiles(dir, archive): List<File>?`**: the files that config loads (tokens and every non-empty model path), or null if there is no model. **`hasModelFiles(dir, archive)`**: a config can be built (`detectModelConfig(dir, 1) != null` for a folder named `archive`). (deep review) Only these forms remain: `archive` names the model also when the folder has another name (`unpacked/`, a staging root); the one-argument forms, which only tests called, are gone.
 
@@ -287,7 +290,7 @@ File names come from `pick` (kept): `<part>.onnx` or `<part>.int8.onnx`, optiona
 **`modelsDir(ctx)`** = `files/models`. **`DEFAULT_THREADS`** = the core count clamped to 1–4 (the fallback for an install that never stored `num_threads`). **`defaultThreadsForInstall(cores)`** kept: half the cores, at least 1, at most 4.
 
 **The transcriber** (not thread-safe; the service serializes every call on the model thread under `transcriberLock`, and never releases during a transcribe):
-- `usesLanguage`: a Whisper or SenseVoice model. Its audio is cut with `WhisperChunks`, and it is loaded again when the language changes.
+- `usesLanguage`: a Whisper, SenseVoice, Canary or Qwen3-ASR model. Its audio is cut with `WhisperChunks` (pieces of at most 7 s, for Canary 12 s, for Qwen3-ASR 20 s), and it is loaded again when the language changes.
 - `canTranslateToEnglish`: `isMultilingualWhisper(config)`, computed once, on first use.
 - **`transcribe(samples, sampleRate = Audio.SAMPLE_RATE, translateToEnglish = false): String`**, blocking:
   1. If `translateToEnglish` and the model can: switch the recognizer to `task = "translate"` with `setConfig` (no reload). (review round 1) The switch is inside the `try` of step 5, so a switch that throws half-way is switched back too.
@@ -609,6 +612,17 @@ sherpa-onnx-parakeet-ultra-int8 | Parakeet Ultra | 672 MB | EXCELLENT | EUROPEAN
   https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/4b0343cafa24552cee726dedd0c36d7aaf97d87d/decoder.int8.onnx | 11845274 | 1fab98fe6c12aded87d2da66272cc9e148d0a0044ce3850a12fe56302ec4a922
   https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/4b0343cafa24552cee726dedd0c36d7aaf97d87d/joiner.int8.onnx | 6355277 | 8a71aaccfdba3d451775507a889afd2257d2e754463fd81095a8c8f290f924c2
   https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/4b0343cafa24552cee726dedd0c36d7aaf97d87d/tokens.txt | 93939 | d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d
+sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8 | Canary 180M Flash | 207 MB | GOOD | CANARY | CANARY | offered
+  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/resolve/9077164e0d3dd1d5353743e89ceaa1d3a770838c/encoder.int8.onnx | 132678643 | 7a75b4e2a5857a6dcc0819503bbe3fad66943db4a3ccf21d3f27c633667d303f
+  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/resolve/9077164e0d3dd1d5353743e89ceaa1d3a770838c/decoder.int8.onnx | 74437848 | e41a2ab9c0c2fe81a1e8ade5a45fb02a74bc4db7d1f91b89a54a25e2cf79cba2
+  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/resolve/9077164e0d3dd1d5353743e89ceaa1d3a770838c/tokens.txt | 53555 | 2dae6fc7815f9640645e0c765522b278ee0cef49b482d91f6913e334628d3e77
+sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25 | Qwen3-ASR 0.6B | 987 MB | GOOD | QWEN | QWEN | offered
+  https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/conv_frontend.onnx | 44148281 | d22dc4423e0940e49884e903d2ea2f7e5567c14fc1aed97e4e26d6b8f208ef9e
+  https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/encoder.int8.onnx | 182491662 | 60748d3e6744a57c9c91e1b17424a6c2990567e8adceb0783940c03ed98fa9d9
+  https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/decoder.int8.onnx | 755914231 | 4f6885be5959ae26af3089d38ee7972c5fafbeeb1cf8d5e76eab6d8b61ca5771
+  https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/tokenizer/merges.txt | 1671853 | 8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5
+  https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/tokenizer/tokenizer_config.json | 12487 | 4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c
+  https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/68818b2313fe77bd06f6a7c5068ff3ef59d02b8a/tokenizer/vocab.json | 2776833 | ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910
 sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8 | Parakeet 0.6B v3 | 671 MB | EXCELLENT | EUROPEAN | NEMO_TRANSDUCER | legacy
   https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78/encoder.int8.onnx | 652184281 | acfc2b4456377e15d04f0243af540b7fe7c992f8d898d751cf134c3a55fd2247
   https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78/decoder.int8.onnx | 11845275 | 179e50c43d1a9de79c8a24149a2f9bac6eb5981823f2a2ed88d655b24248db4e

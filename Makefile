@@ -48,7 +48,7 @@ integration-test:
 	set -o pipefail; SHERPA_JNI_DIR=$(abspath $(SHERPA_LINUX_JNI)) LD_LIBRARY_PATH=$(abspath $(SHERPA_LINUX_JNI)) \
 	BUDGIE_MODELS_DIR=$(abspath $(MODELS)) BUDGIE_TEST_WAV=$(abspath $(WAV)) \
 	$(if $(WAV_DE),BUDGIE_TEST_WAV_DE=$(abspath $(WAV_DE))) $(if $(WAVS_SENSE_VOICE),BUDGIE_TEST_WAVS_SENSE_VOICE=$(abspath $(WAVS_SENSE_VOICE))) $(if $(filter 1,$(DOWNLOAD)),BUDGIE_TEST_DOWNLOAD=1) \
-	./gradlew testFossDebugUnitTest --tests '*LocalTranscriberIntegrationTest*' --rerun -i | grep -E '^ *(Parakeet|Whisper|Moonshine|SenseVoice|Trimmed)|BUILD|FAIL|Assertion'
+	./gradlew testFossDebugUnitTest --tests '*LocalTranscriberIntegrationTest*' --rerun -i | grep -E '^ *(Parakeet|Whisper|Moonshine|SenseVoice|Canary|Qwen|Trimmed)|BUILD|FAIL|Assertion'
 
 # Unpacked into a temporary folder and renamed when complete, so an interrupted run is repeated.
 $(SHERPA_LINUX_JNI):
@@ -101,11 +101,11 @@ push-model:
 	$(ADB) shell "rm -rf \"$$tmp\""; \
 	$(ADB) push '$(MODEL_DIR)/' "$$tmp/"; \
 	$(ADB) shell "run-as io.github.oorgalorg.budgie mkdir -p \"$$dest\""; \
-	for f in '$(MODEL_DIR)'/*.onnx '$(MODEL_DIR)'/*.ort '$(MODEL_DIR)'/*.txt; do \
+	for f in '$(MODEL_DIR)'/*.onnx '$(MODEL_DIR)'/*.ort '$(MODEL_DIR)'/*.txt '$(MODEL_DIR)'/tokenizer; do \
 		[ -e "$$f" ] || continue; \
 		name=$$(basename "$$f"); \
 		echo "  copying $$name..."; \
-		$(ADB) shell "run-as io.github.oorgalorg.budgie cp \"$$tmp/$$name\" \"$$dest/$$name\"" < /dev/null; \
+		$(ADB) shell "run-as io.github.oorgalorg.budgie cp -r \"$$tmp/$$name\" \"$$dest/$$name\"" < /dev/null; \
 	done; \
 	$(ADB) shell "run-as io.github.oorgalorg.budgie touch \"$$dest/.installed\""
 	@echo "Model pushed: $(MODEL_NAME)"

@@ -4,15 +4,22 @@ import android.app.ActivityManager
 import android.content.Context
 import java.util.Locale
 
-// Which models the setup assistant suggests, and the words for a model's languages and fit. Pure, except [hasEnoughMemory].
+// Which models the setup assistant suggests and why, and the words for a model's languages and fit. Pure, except [phoneMemory].
 
-private const val ENOUGH_MEMORY_BYTES = 5_000_000_000L
+/** The phone's memory, by the size it is sold as. A phone reports less than that, so the limits are lower. */
+internal enum class PhoneMemory(val minBytes: Long) {
+    UNDER_6_GB(0), FROM_6_GB(5_000_000_000), FROM_12_GB(10_000_000_000);
 
-/** Whether the large models run well on this phone. Read on the phone, and it stays there. */
-internal fun Context.hasEnoughMemory(): Boolean {
+    companion object {
+        fun of(totalBytes: Long): PhoneMemory = entries.last { totalBytes >= it.minBytes }
+    }
+}
+
+/** Read on the phone, and it stays there. */
+internal fun Context.phoneMemory(): PhoneMemory {
     val info = ActivityManager.MemoryInfo()
     getSystemService(ActivityManager::class.java).getMemoryInfo(info)
-    return info.totalMem >= ENOUGH_MEMORY_BYTES
+    return PhoneMemory.of(info.totalMem)
 }
 
 /** The [Prefs.LANGUAGES] code for the phone's language, or "" when the list lacks it. */
@@ -34,49 +41,79 @@ internal fun dictationLanguage(phone: Locale): String {
 internal fun proposedLanguage(stored: String?, setupDone: Boolean, phone: String): String =
     stored ?: if (setupDone) "" else phone
 
-internal data class ModelSuggestion(val first: Model, val second: Model?)
+/** A model the assistant suggests: why ([reason]), and what speaks against it ([issues], shown in red). */
+internal data class Suggested(val model: Model, val reason: UiText?, val issues: List<UiText>)
+
+internal data class ModelSuggestion(val first: Suggested, val second: Suggested?)
 
 /**
- * The model for the [spoken] language ("" is detected: then the [phone]'s), and the next best one.
- * The first depends on the spoken language and the memory only.
+ * The model for the [spoken] language ("" is detected: then the [phone]'s), and another one.
+ *
+ * First: the most accurate model that runs well and knows both languages. If only Whisper knows both,
+ * the most accurate one for the spoken language instead.
+ * Second: a model that knows both, if the first doesn't; else a more accurate one that may be slow
+ * here; else the next step down.
  */
-internal fun suggestModels(spoken: String, phone: String, enoughMemory: Boolean): ModelSuggestion {
+internal fun suggestModels(spoken: String, phone: String, memory: PhoneMemory): ModelSuggestion {
     val language = spoken.ifEmpty { phone }
-    val archive = when {
-        language == "en" -> if (enoughMemory) PARAKEET_ULTRA else PARAKEET_110M
-        language in ModelLanguages.SENSE_VOICE.codes -> SENSE_VOICE
-        language in ModelLanguages.EUROPEAN.codes -> if (enoughMemory) PARAKEET_ULTRA else WHISPER_BASE
-        else -> if (enoughMemory) WHISPER_SMALL else WHISPER_BASE
-    }
-    val first = MODEL_CATALOG.first { it.archive == archive }
-    val second = MODEL_CATALOG
+    val known = MODEL_CATALOG.filter {
         // An unknown language needs a model that knows many.
-        .filter { !it.legacy && it != first && if (language.isEmpty()) it.languages == ModelLanguages.WHISPER else language in it.languages.codes }
-        // Of two equally good ones, the smaller download.
-        .sortedBy { it.sizeMb }
-        .maxByOrNull { score(it, phone, enoughMemory) }
-    return ModelSuggestion(first, second)
-}
-
-/**
- * Accuracy counts most, and being slow costs less than the step up to Excellent. Also knowing the
- * phone's language decides between models that are close.
- */
-private fun score(model: Model, phone: String, enoughMemory: Boolean): Int {
-    val accuracy = when (model.accuracy) {
-        Accuracy.EXCELLENT -> 5
-        Accuracy.GOOD -> 2
-        Accuracy.FAIR -> 1
-        Accuracy.BASIC -> 0
+        !it.legacy && if (language.isEmpty()) it.languages == ModelLanguages.WHISPER else language in it.languages.codes
     }
-    return accuracy + (if (phone in model.languages.codes) 1 else 0) - (if (runsWell(model, enoughMemory)) 0 else 2)
+    val fits = known.filter { runsWell(it, memory) }
+    val both = fits.filter { phone in it.languages.codes }
+    val first = both.filter { it.family != ModelFamily.WHISPER }.best() ?: fits.best()!!
+    val second = both.takeIf { first !in it }?.best()
+        // One step above the phone's memory is slow; two could be too much for it.
+        ?: known.filter { it.accuracy < first.accuracy && neededMemory(it).ordinal <= memory.ordinal + 1 }.best()
+        ?: (fits - first).let { rest -> rest.filter { neededMemory(it) < PhoneMemory.FROM_12_GB }.best() ?: rest.best() }
+
+    val other = phone.takeIf { it.isNotEmpty() && it != language }
+    fun suggested(model: Model, reason: UiText?) = Suggested(model, reason, issues(model, language, other, memory, first))
+    return ModelSuggestion(
+        suggested(first, when {
+            language.isEmpty() -> null
+            other != null && other in first.languages.codes -> UiText(R.string.reason_best_for_both, UiText.Language(language), UiText.Language(other))
+            else -> UiText(R.string.reason_best_for, UiText.Language(language))
+        }),
+        second?.let { suggested(it, secondReason(first, it, language, other)) },
+    )
 }
 
-/** Whisper Small (375 MB) and the 0.6B Parakeets are slow with little memory; the others are at most 240 MB. */
-internal fun runsWell(model: Model, enoughMemory: Boolean): Boolean = enoughMemory || model.sizeMb < 300
+/** The most accurate; of equally accurate ones, the smallest download. */
+private fun List<Model>.best(): Model? = minWithOrNull(compareBy({ it.accuracy }, { it.sizeMb }))
 
-internal fun fitText(model: Model, enoughMemory: Boolean): UiText =
-    UiText(if (runsWell(model, enoughMemory)) R.string.fit_runs_well else R.string.fit_may_be_slow)
+private fun secondReason(first: Model, second: Model, language: String, other: String?): UiText = when {
+    other != null && other in second.languages.codes && other !in first.languages.codes ->
+        UiText(R.string.reason_supports_both, UiText.Language(language), UiText.Language(other))
+    second.accuracy < first.accuracy -> UiText(R.string.reason_better)
+    second.sizeMb < first.sizeMb -> UiText(R.string.reason_smaller_download)
+    else -> UiText(R.string.reason_knows_more_languages)
+}
+
+private fun issues(model: Model, language: String, other: String?, memory: PhoneMemory, first: Model): List<UiText> = listOfNotNull(
+    if (other != null && other !in model.languages.codes) UiText(R.string.issue_not_supported, UiText.Language(other)) else null,
+    when {
+        language.isNotEmpty() && model.accuracy == Accuracy.FAIR -> UiText(R.string.issue_fair, UiText.Language(language))
+        language.isNotEmpty() && model.accuracy == Accuracy.BASIC -> UiText(R.string.issue_basic, UiText.Language(language))
+        model.accuracy > first.accuracy -> UiText(R.string.issue_less_accurate, first.name)
+        else -> null
+    },
+    if (model.family == ModelFamily.CANARY && other != null && other in model.languages.codes) UiText(R.string.issue_one_language) else null,
+    if (runsWell(model, memory)) null else UiText(R.string.fit_may_be_slow),
+)
+
+/** By size: Whisper Small (375 MB) and the 0.6B Parakeets need 6 GB, Qwen3-ASR (987 MB, 2.8 GB while it runs) 12 GB. */
+private fun neededMemory(model: Model): PhoneMemory = when {
+    model.sizeMb < 300 -> PhoneMemory.UNDER_6_GB
+    model.sizeMb < 900 -> PhoneMemory.FROM_6_GB
+    else -> PhoneMemory.FROM_12_GB
+}
+
+internal fun runsWell(model: Model, memory: PhoneMemory): Boolean = neededMemory(model) <= memory
+
+internal fun fitText(model: Model, memory: PhoneMemory): UiText =
+    UiText(if (runsWell(model, memory)) R.string.fit_runs_well else R.string.fit_may_be_slow)
 
 /** [spoken] is named when it is one of many the model knows. */
 internal fun languagesText(model: Model, spoken: String): UiText {
@@ -84,18 +121,3 @@ internal fun languagesText(model: Model, spoken: String): UiText {
     return if (including == null || spoken !in model.languages.codes) UiText(model.languages.text)
     else UiText(including, Translation.languageName(spoken))
 }
-
-/** Why to pick [second] over [first]. */
-internal fun secondReason(first: Model, second: Model): UiText = UiText(
-    when {
-        second.accuracy < first.accuracy -> R.string.reason_more_accurate
-        second.sizeMb < first.sizeMb -> R.string.reason_smaller
-        else -> R.string.reason_more_languages
-    },
-)
-
-private const val PARAKEET_ULTRA = "sherpa-onnx-parakeet-ultra-int8"
-private const val PARAKEET_110M = "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8"
-private const val SENSE_VOICE = "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
-private const val WHISPER_BASE = "sherpa-onnx-whisper-base"
-private const val WHISPER_SMALL = "sherpa-onnx-whisper-small"

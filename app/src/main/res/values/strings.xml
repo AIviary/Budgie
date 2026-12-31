@@ -41,18 +41,33 @@
     <!-- %1$s is a language, such as Thai -->
     <string name="languages_whisper_including">99 languages, including %1$s</string>
     <string name="languages_sense_voice">Mandarin, Cantonese, Japanese, Korean and English</string>
+    <string name="languages_canary">English, German, French and Spanish</string>
+    <string name="languages_qwen">30 languages</string>
+    <!-- %1$s is a language, such as Hindi -->
+    <string name="languages_qwen_including">30 languages, including %1$s</string>
     <string name="fit_runs_well">Runs well on your phone</string>
     <string name="fit_may_be_slow">May be slow on this phone</string>
     <string name="download_size">Download: %1$d MB</string>
     <string name="model_installed">Installed, %1$d MB</string>
-    <string name="reason_more_accurate">More accurate, larger download</string>
-    <string name="reason_smaller">Smaller download, less accurate</string>
-    <string name="reason_more_languages">Understands more languages, larger download</string>
+    <!-- Why Budgie suggests a speech model. %1$s and %2$s are languages, such as English and Hindi -->
+    <string name="reason_best_for">Best model for %1$s on this phone</string>
+    <string name="reason_best_for_both">Best model for both %1$s and %2$s on this phone</string>
+    <string name="reason_supports_both">Supports both %1$s and %2$s</string>
+    <string name="reason_better">More accurate than the suggested model</string>
+    <string name="reason_smaller_download">Smaller download than the suggested model</string>
+    <string name="reason_knows_more_languages">Understands more languages than the suggested model</string>
+    <!-- What speaks against a suggested model, shown in red. %1$s is a language, such as Hindi -->
+    <string name="issue_not_supported">Doesn\'t support %1$s</string>
+    <string name="issue_fair">Only fair accuracy in %1$s</string>
+    <string name="issue_basic">Only basic accuracy in %1$s</string>
+    <!-- %1$s is a speech model, such as Parakeet Ultra -->
+    <string name="issue_less_accurate">Less accurate than %1$s</string>
+    <string name="issue_one_language">Can\'t detect which language you speak: change Your language in the settings each time you switch</string>
     <string name="setup_language_title">Your language</string>
     <string name="setup_language_question">What language do you dictate in?</string>
     <string name="setup_language_note">Budgie suggests a speech model for it. If you speak more than one, pick the one you use most, or Detect automatically.</string>
     <string name="your_language">Your language</string>
-    <string name="your_language_note">The language you speak. Used by Whisper, SenseVoice and cloud transcription, and as the source when translating. Set it if short dictations come out in the wrong language. Parakeet Ultra always detects the language itself, and Parakeet 110M understands English only.</string>
+    <string name="your_language_note">The language you speak. Used by Whisper, SenseVoice, Canary, Qwen3-ASR and cloud transcription, and as the source when translating. Set it if short dictations come out in the wrong language. Parakeet Ultra always detects the language itself, and Parakeet 110M understands English only.</string>
     <string name="setup_mode_question">Where should your speech be turned into text?</string>
     <string name="setup_mode_offline">On this phone (recommended)</string>
     <!-- %1$s is a range such as 132–672 -->

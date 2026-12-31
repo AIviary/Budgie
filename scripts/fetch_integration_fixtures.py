@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch the eight catalog model folders and the WAVs for make integration-test.
+"""Fetch the ten catalog model folders and the WAVs for make integration-test.
 
 Reads URLs, sizes and SHA-256 values from app/src/test/resources/model_catalog.txt.
 The WAVs are the Parakeet 0.6B v3 and SenseVoice test_wavs at the catalog commits.
@@ -81,8 +81,8 @@ def parse_catalog(text: str) -> list[tuple[str, list[tuple[str, int, str]]]]:
         archive = raw.split("|", 1)[0].strip()
         current = (archive, [])
         models.append(current)
-    if len(models) != 8:
-        raise SystemExit(f"catalog has {len(models)} models, need 8")
+    if len(models) != 10:
+        raise SystemExit(f"catalog has {len(models)} models, need 10")
     for archive, files in models:
         if not files:
             raise SystemExit(f"{archive} has no files")
@@ -129,7 +129,7 @@ def fetch_models(models_dir: Path, models: list[tuple[str, list[tuple[str, int, 
             marker.write_text(digest + "\n")
             continue
         for url, size, digest in files:
-            download(url, folder / Path(url).name, size, digest)
+            download(url, folder / url.split("/resolve/", 1)[1].split("/", 1)[1], size, digest)
 
 
 def fetch_wavs(wavs_dir: Path, models: list[tuple[str, list[tuple[str, int, str]]]]) -> None:

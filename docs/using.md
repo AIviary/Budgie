@@ -80,9 +80,11 @@ Budgie keeps an unfinished download until 7 days have passed since the last atte
 
 Before a download starts, Budgie checks that the phone has room for it. Every file is checked against a pinned SHA-256.
 
-Parakeet detects the spoken language. Whisper, SenseVoice and cloud transcription use **Your language** (default: detect). SenseVoice detects the language when yours is not one of its five. Whisper detects it when yours is Cantonese. A cloud service gets your language only when it is one of 57 common ones, and detects it otherwise.
+Parakeet detects the spoken language. Whisper, SenseVoice, Canary, Qwen3-ASR and cloud transcription use **Your language** (default: detect). SenseVoice detects the language when yours is not one of its five. Whisper detects it when yours is Cantonese. Qwen3-ASR detects it when yours is not one of its 30. Canary can't detect it: without a setting that it knows, it uses your phone's language, or else English. A cloud service gets your language only when it is one of 57 common ones, and detects it otherwise.
 
-The setup assistant suggests a model for your language. **Runs well on your phone** and **May be slow on this phone** go by the phone's total memory: from 5 GB on, every model runs well. Budgie reads that on the phone and sends it nowhere.
+The setup assistant suggests the most accurate model that runs well on your phone and knows both the language you dictate in and your phone's language. If only Whisper knows both, it suggests the best one for the language you dictate in. **Another option** is a model that knows both, if the first doesn't, else a more accurate one that may be slow on your phone, else the next best. Each says why in normal text, and what speaks against it in red.
+
+**Runs well on your phone** and **May be slow on this phone** go by the phone's total memory: Whisper Small and Parakeet Ultra need a phone sold with 6 GB, Qwen3-ASR one with 12 GB, and the others run well on any. Budgie reads that on the phone and sends it nowhere.
 
 Parakeet 0.6B v3, Moonshine Tiny and the English-only Whisper Base stay usable while installed. Budgie no longer offers them for download.
 

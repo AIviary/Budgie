@@ -369,12 +369,12 @@ class SetupWizardActivity : StatusScreen() {
 
     private fun phoneLanguage(): String = dictationLanguage(Locale.getDefault())
 
-    private fun suggestion(): ModelSuggestion = suggestModels(shownLanguage(), phoneLanguage(), hasEnoughMemory())
+    private fun suggestion(): ModelSuggestion = suggestModels(shownLanguage(), phoneLanguage(), phoneMemory())
 
     private fun modePage(page: LinearLayout) {
         page.addView(body(getString(R.string.setup_mode_question)))
         val offline = listOf(
-            getString(R.string.setup_mode_offline_note, downloadSizeRangeMb()), getString(suggestion().first.accuracy.offline),
+            getString(R.string.setup_mode_offline_note, downloadSizeRangeMb()), getString(suggestion().first.model.accuracy.offline),
         ).joinToString("\n")
         page.addView(option(getString(R.string.setup_mode_offline), offline, R.drawable.ic_sym_memory, checked = { useLocal() }) { chooseMode(local = true) })
         page.addView(option(
@@ -393,12 +393,12 @@ class SetupWizardActivity : StatusScreen() {
         page.addView(body(getString(R.string.setup_model_note)))
         val (first, second) = suggestion()
         page.addView(sectionHeader(getString(R.string.suggested_model)))
-        page.addView(modelRowView(modelRows, first))
+        page.addView(modelRowView(modelRows, first.model, first))
         if (second != null) {
             page.addView(sectionHeader(getString(R.string.another_option)))
-            page.addView(modelRowView(modelRows, second, secondReason(first, second)))
+            page.addView(modelRowView(modelRows, second.model, second))
         }
-        val others = MODEL_CATALOG - setOfNotNull(first, second)
+        val others = MODEL_CATALOG - setOfNotNull(first.model, second?.model)
         // The model in use is never hidden.
         if (others.any { it.archive == prefs()[Prefs.MODEL_NAME] && ModelDownloader.isInstalled(this, it) }) allModelsShown = true
         val list = vertical(0)
