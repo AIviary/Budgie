@@ -52,9 +52,9 @@ jobs:
     # both meant for main only.
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Stop a hung job after 20 minutes. Successful jobs finish in about 11 minutes (the native
+    # Stop a hung job after 40 minutes. Successful jobs finish in 13 to 19 minutes (the native
     # build is most of it; app/.cxx isn't cached, since checkout makes every source look newer).
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       # Actions are pinned to commits; the comment names the release.
       # Full history lets a pull request compare its base commit with its head commit.
