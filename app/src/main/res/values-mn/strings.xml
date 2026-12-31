@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Загвар татаж байна</string>
     <string name="missing_set_it_in_budgie">Дутуу: %1$s. Budgie-д тохируулна уу.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android-ийн хандалтын үйлчилгээг гурван зүйлд ашигладаг:</string>
+    <string name="did_android_refuse">Android татгалзсан уу?</string>
+    <string name="open_app_info_then_turn_on_again">Аппын мэдээллийг нээж, баруун дээд буланд ⋮ дээр товшоод, “Хязгаарласан тохиргоог зөвшөөрөх”-ийг сонгоно уу. Дараа нь Budgie-г дахин асаана уу</string>
+    <string name="android_may_refuse_the_first_time">APK-г өөрөө суулгасан бол Android эхний удаа татгалзаж болно (“Хязгаарласан тохиргоо” эсвэл “Аппын хандалтыг татгалзсан”). Зөвхөн үүний дараа ⋮ цэсэнд “Хязгаарласан тохиргоог зөвшөөрөх” гарч ирнэ.</string>
     <plurals name="installing_models">
         <item quantity="one">%d загвар суулгаж байна</item>
         <item quantity="other">%d загвар суулгаж байна</item>

@@ -826,6 +826,9 @@
     <string name="downloading_a_model">మోడల్ డౌన్‌లోడ్ అవుతోంది</string>
     <string name="missing_set_it_in_budgie">లేనివి: %1$s. Budgieలో సెట్ చేయండి.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android యాక్సెసిబిలిటీ సర్వీస్‌ను మూడు పనుల కోసం ఉపయోగిస్తుంది:</string>
+    <string name="did_android_refuse">Android నిరాకరించిందా?</string>
+    <string name="open_app_info_then_turn_on_again">యాప్ సమాచారాన్ని తెరిచి, పైన కుడివైపు ఉన్న ⋮ను ట్యాప్ చేసి, ‘పరిమితం చేసిన సెట్టింగ్‌లను అనుమతించు’ను ఎంచుకోండి. తర్వాత Budgieని మళ్లీ ఆన్ చేయండి</string>
+    <string name="android_may_refuse_the_first_time">మీరు APKని స్వయంగా ఇన్‌స్టాల్ చేసి ఉంటే, Android మొదటిసారి నిరాకరించవచ్చు (‘పరిమితం చేసిన సెట్టింగ్’ లేదా “యాప్‌కు యాక్సెస్ నిరాకరించబడింది”). ఆ తర్వాతే ⋮ మెనూలో ‘పరిమితం చేసిన సెట్టింగ్‌లను అనుమతించు’ కనిపిస్తుంది.</string>
     <plurals name="installing_models">
         <item quantity="one">%d మోడల్ ఇన్‌స్టాల్ అవుతోంది</item>
         <item quantity="other">%d మోడల్స్ ఇన్‌స్టాల్ అవుతున్నాయి</item>

@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Mudeli allalaadimine</string>
     <string name="missing_set_it_in_budgie">Puudu: %1$s. Määrake see Budgies.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie kasutab Androidi juurdepääsetavuse teenust kolmeks asjaks:</string>
+    <string name="did_android_refuse">Kas Android keeldus?</string>
+    <string name="open_app_info_then_turn_on_again">Avage Rakenduse teave, puudutage paremas ülanurgas ikooni ⋮ ja valige „Luba piiratud seaded“. Seejärel lülitage Budgie uuesti sisse</string>
+    <string name="android_may_refuse_the_first_time">Android võib esimesel korral keelduda („Piiratud seade“ või „Rakendusel keelati juurdepääs“), kui installisite APK ise. Alles pärast seda pakub menüü ⋮ valikut „Luba piiratud seaded“.</string>
     <plurals name="installing_models">
         <item quantity="one">%d mudeli installimine</item>
         <item quantity="other">%d mudeli installimine</item>

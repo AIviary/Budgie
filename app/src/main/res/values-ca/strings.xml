@@ -826,6 +826,9 @@
     <string name="downloading_a_model">S\'està baixant un model</string>
     <string name="missing_set_it_in_budgie">Falta: %1$s. Configura-ho a Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie fa servir el servei d\'accessibilitat d\'Android per a tres coses:</string>
+    <string name="did_android_refuse">Android ho ha denegat?</string>
+    <string name="open_app_info_then_turn_on_again">Obre Informació de l\'aplicació, toca ⋮ a dalt a la dreta i tria «Permet la configuració restringida». Després, torna a activar Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android ho pot denegar la primera vegada («Configuració restringida» o «S\'ha denegat l\'accés a l\'aplicació») si has instal·lat l\'APK tu mateix. Només després d\'això el menú ⋮ ofereix «Permet la configuració restringida».</string>
     <plurals name="installing_models">
         <item quantity="one">S\'està instal·lant %d model</item>
         <item quantity="many">S\'estan instal·lant %d de models</item>

@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Боргирии модел</string>
     <string name="missing_set_it_in_budgie">Намерасад: %1$s. Онро дар Budgie танзим кунед.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie хидмати имкониятҳои махсуси Android-ро барои се кор истифода мебарад:</string>
+    <string name="did_android_refuse">Android рад кард?</string>
+    <string name="open_app_info_then_turn_on_again">Маълумот дар бораи барномаро кушоед, дар боло аз рост ⋮-ро пахш кунед ва «Иҷозат ба танзимоти маҳдудшуда»-ро интихоб кунед. Баъд Budgie-ро аз нав фаъол кунед</string>
+    <string name="android_may_refuse_the_first_time">Агар APK-ро худатон насб карда бошед, Android метавонад бори аввал рад кунад («Танзимоти маҳдудшуда» ё «Ба барнома дастрасӣ дода нашуд»). Танҳо пас аз ин дар менюи ⋮ «Иҷозат ба танзимоти маҳдудшуда» пайдо мешавад.</string>
     <plurals name="installing_models">
         <item quantity="one">%d модел насб мешавад</item>
         <item quantity="other">%d модел насб мешавад</item>

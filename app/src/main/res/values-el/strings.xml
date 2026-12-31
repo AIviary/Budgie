@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Λήψη μοντέλου</string>
     <string name="missing_set_it_in_budgie">Λείπουν: %1$s. Ρυθμίστε τα στο Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Το Budgie χρησιμοποιεί την υπηρεσία προσβασιμότητας του Android για τρία πράγματα:</string>
+    <string name="did_android_refuse">Αρνήθηκε το Android;</string>
+    <string name="open_app_info_then_turn_on_again">Ανοίξτε τις Πληροφορίες εφαρμογής, πατήστε ⋮ πάνω δεξιά και επιλέξτε «Να επιτρέπονται οι περιορισμένες ρυθμίσεις». Στη συνέχεια, ενεργοποιήστε ξανά το Budgie</string>
+    <string name="android_may_refuse_the_first_time">Το Android ενδέχεται να αρνηθεί την πρώτη φορά («Περιορισμένη ρύθμιση» ή «Δεν επιτράπηκε η πρόσβαση στην εφαρμογή»), αν εγκαταστήσατε μόνοι σας το APK. Μόνο μετά από αυτό το μενού ⋮ προσφέρει την επιλογή «Να επιτρέπονται οι περιορισμένες ρυθμίσεις».</string>
     <plurals name="installing_models">
         <item quantity="one">Εγκατάσταση %d μοντέλου</item>
         <item quantity="other">Εγκατάσταση %d μοντέλων</item>

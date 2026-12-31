@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Kotelesharje modɛlɛ</string>
     <string name="missing_set_it_in_budgie">Ezangi: %1$s. Tya yango na Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie esalelaka service ya accessibilité ya Android mpo na makambo misato:</string>
+    <string name="did_android_refuse">Android eboyi?</string>
+    <string name="open_app_info_then_turn_on_again">Fungola Nsango ya aplikasio (Infos sur l’appli), fina ⋮ na likolo na lobɔkɔ ya mobali, pona \"Pesa nzela na ba paramètres oyo epekisami\" (Autoriser les paramètres restreints). Na nsima, pelisa Budgie lisusu</string>
+    <string name="android_may_refuse_the_first_time">Android ekoki koboya na mbala ya liboso (\"Paramètre restreint\" to \"Accès refusé à l\'application\") soki otyaki APK yo moko. Kaka nsima na yango nde menu ⋮ elakisaka \"Pesa nzela na ba paramètres oyo epekisami\".</string>
     <plurals name="installing_models">
         <item quantity="one">Ezali kotya modɛlɛ %d na telefone</item>
         <item quantity="other">Ezali kotya ba modɛlɛ %d na telefone</item>

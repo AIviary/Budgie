@@ -826,6 +826,9 @@
     <string name="downloading_a_model">মডেল ডাউনলোড হচ্ছে</string>
     <string name="missing_set_it_in_budgie">যা নেই: %1$s। Budgie-তে সেট করুন।</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie তিনটি কাজে Android-এর অ্যাক্সেসিবিলিটি পরিষেবা ব্যবহার করে:</string>
+    <string name="did_android_refuse">Android কি অনুমতি দেয়নি?</string>
+    <string name="open_app_info_then_turn_on_again">অ্যাপের তথ্য খুলুন, উপরে ডানদিকে ⋮ ট্যাপ করুন, “সীমাবদ্ধ সেটিংসের অনুমতি দিন” বেছে নিন। তারপর Budgie আবার চালু করুন</string>
+    <string name="android_may_refuse_the_first_time">আপনি নিজে APK ইনস্টল করে থাকলে Android প্রথমবার অনুমতি নাও দিতে পারে (“সীমাবদ্ধ সেটিং” বা “অ্যাপটিকে অ্যাক্সেস দেওয়া হয়নি”)। তার পরেই ⋮ মেনুতে “সীমাবদ্ধ সেটিংসের অনুমতি দিন” দেখা যায়।</string>
     <plurals name="installing_models">
         <item quantity="one">%dটি মডেল ইনস্টল হচ্ছে</item>
         <item quantity="other">%dটি মডেল ইনস্টল হচ্ছে</item>

@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Modell wird heruntergeladen</string>
     <string name="missing_set_it_in_budgie">Es fehlt: %1$s. Lege es in Budgie fest.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie verwendet den Bedienungshilfen-Dienst von Android für drei Dinge:</string>
+    <string name="did_android_refuse">Hat Android abgelehnt?</string>
+    <string name="open_app_info_then_turn_on_again">Öffne die App-Info, tippe oben rechts auf ⋮ und wähle „Eingeschränkte Einstellungen zulassen“. Aktiviere Budgie danach noch einmal</string>
+    <string name="android_may_refuse_the_first_time">Android lehnt beim ersten Mal möglicherweise ab („Eingeschränkte Einstellung“ oder „App wurde der Zugriff verweigert“), wenn du die APK selbst installiert hast. Erst danach bietet das ⋮-Menü „Eingeschränkte Einstellungen zulassen“ an.</string>
     <plurals name="installing_models">
         <item quantity="one">%d Modell wird installiert</item>
         <item quantity="other">%d Modelle werden installiert</item>

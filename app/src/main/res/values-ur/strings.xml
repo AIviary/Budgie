@@ -826,6 +826,9 @@
     <string name="downloading_a_model">ماڈل ڈاؤن لوڈ ہو رہا ہے</string>
     <string name="missing_set_it_in_budgie">کمی ہے: %1$s۔ اسے Budgie میں سیٹ کریں۔</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie تین کاموں کے لیے Android کی ایکسیسبیلٹی سروس استعمال کرتی ہے:</string>
+    <string name="did_android_refuse">کیا Android نے انکار کیا؟</string>
+    <string name="open_app_info_then_turn_on_again">\"ایپ کی معلومات\" کھولیں، اوپر کونے میں ⋮ پر تھپتھپائیں، \"محدود کردہ ترتیبات کی اجازت دیں\" منتخب کریں۔ پھر Budgie کو دوبارہ آن کریں</string>
+    <string name="android_may_refuse_the_first_time">اگر آپ نے APK خود انسٹال کی ہے تو Android پہلی بار انکار کر سکتا ہے (\"محدود کردہ ترتیب\" یا \"ایپ کو رسائی سے انکار کر دیا گیا\")۔ اس کے بعد ہی ⋮ مینیو میں \"محدود کردہ ترتیبات کی اجازت دیں\" کا اختیار آتا ہے۔</string>
     <plurals name="installing_models">
         <item quantity="one">%d ماڈل انسٹال ہو رہا ہے</item>
         <item quantity="other">%d ماڈلز انسٹال ہو رہے ہیں</item>

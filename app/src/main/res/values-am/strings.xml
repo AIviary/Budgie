@@ -826,6 +826,9 @@
     <string name="downloading_a_model">ሞዴል በማውረድ ላይ</string>
     <string name="missing_set_it_in_budgie">የሚጎድል፦ %1$s። በBudgie ውስጥ ያቀናብሩት።</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie የAndroid ተደራሽነት አገልግሎትን ለሦስት ነገሮች ይጠቀማል፦</string>
+    <string name="did_android_refuse">Android ከለከለ?</string>
+    <string name="open_app_info_then_turn_on_again">“የመተግበሪያ መረጃ”ን ይክፈቱ፣ ከላይ በስተቀኝ ያለውን ⋮ መታ ያድርጉ፣ “የተገደቡ ቅንብሮችን ፍቀድ”ን ይምረጡ። ከዚያ Budgieን እንደገና ያብሩ</string>
+    <string name="android_may_refuse_the_first_time">APKውን ራስዎ ከጫኑት፣ Android በመጀመሪያው ጊዜ ሊከለክል ይችላል (“የተገደበ ቅንብር” ወይም “መተግበሪያው መዳረሻ ተከልክሏል”)። የ⋮ ምናሌው “የተገደቡ ቅንብሮችን ፍቀድ” የሚለውን የሚያቀርበው ከዚያ በኋላ ብቻ ነው።</string>
     <plurals name="installing_models">
         <item quantity="one">%d ሞዴል በመጫን ላይ</item>
         <item quantity="other">%d ሞዴሎች በመጫን ላይ</item>

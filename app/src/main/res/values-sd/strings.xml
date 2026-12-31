@@ -826,6 +826,9 @@
     <string name="downloading_a_model">ماڊل ڊائون لوڊ ٿي رهيو آهي</string>
     <string name="missing_set_it_in_budgie">هي موجود ناهي: %1$s. ان کي Budgie ۾ مقرر ڪريو.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ٽن ڪمن لاءِ Android جي رسائي سروس استعمال ڪري ٿو:</string>
+    <string name="did_android_refuse">ڇا Android انڪار ڪيو؟</string>
+    <string name="open_app_info_then_turn_on_again">“ايپ جي معلومات” کوليو، مٿئين ڪنڊ ۾ ⋮ تي ٽيپ ڪريو، “پابندي وارين سيٽنگن جي اجازت ڏيو” چونڊيو. پوءِ Budgie ٻيهر چالو ڪريو</string>
+    <string name="android_may_refuse_the_first_time">جيڪڏهن توهان APK پاڻ انسٽال ڪئي آهي ته Android پهريون ڀيرو انڪار ڪري سگهي ٿو (“پابندي واري سيٽنگ” يا “ايپ کي رسائي نه ڏني وئي”). ان کان پوءِ ئي ⋮ مينيو ۾ “پابندي وارين سيٽنگن جي اجازت ڏيو” ڏيکاربو.</string>
     <plurals name="installing_models">
         <item quantity="one">%d ماڊل انسٽال ٿي رهيو آهي</item>
         <item quantity="other">%d ماڊل انسٽال ٿي رهيا آهن</item>

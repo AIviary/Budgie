@@ -826,6 +826,9 @@
     <string name="downloading_a_model">मॉडेल डाउनलोड होत आहे</string>
     <string name="missing_set_it_in_budgie">हे नाही: %1$s. ते Budgie मध्ये सेट करा.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie तीन गोष्टींसाठी Android ची ॲक्सेसिबिलिटी सेवा वापरते:</string>
+    <string name="did_android_refuse">Android ने नकार दिला का?</string>
+    <string name="open_app_info_then_turn_on_again">\"ॲपची माहिती\" उघडा, वर उजवीकडे ⋮ वर टॅप करा, \"प्रतिबंधित सेटिंग्जना परवानगी द्या\" निवडा. त्यानंतर Budgie पुन्हा सुरू करा</string>
+    <string name="android_may_refuse_the_first_time">तुम्ही APK स्वतः इंस्टॉल केले असल्यास, Android पहिल्यांदा नकार देऊ शकते (\"प्रतिबंधित सेटिंग\" किंवा \"ॲपला ॲक्सेस नाकारला गेला\"). त्यानंतरच ⋮ मेनूमध्ये \"प्रतिबंधित सेटिंग्जना परवानगी द्या\" हा पर्याय दिसतो.</string>
     <plurals name="installing_models">
         <item quantity="one">%d मॉडेल इंस्टॉल होत आहे</item>
         <item quantity="other">%d मॉडेल इंस्टॉल होत आहेत</item>

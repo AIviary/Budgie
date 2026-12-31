@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Downloader en model</string>
     <string name="missing_set_it_in_budgie">Mangler: %1$s. Angiv det i Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie bruger Androids tilgængelighedstjeneste til tre ting:</string>
+    <string name="did_android_refuse">Afviste Android?</string>
+    <string name="open_app_info_then_turn_on_again">Åbn Appinfo, tryk på ⋮ øverst til højre, og vælg ”Tillad begrænsede indstillinger”. Slå derefter Budgie til igen</string>
+    <string name="android_may_refuse_the_first_time">Android afviser måske første gang (”Begrænset indstilling” eller ”Appen blev nægtet adgang”), hvis du selv har installeret APK-filen. Først derefter tilbyder menuen ⋮ ”Tillad begrænsede indstillinger”.</string>
     <plurals name="installing_models">
         <item quantity="one">Installerer %d model</item>
         <item quantity="other">Installerer %d modeller</item>

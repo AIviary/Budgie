@@ -826,6 +826,9 @@
     <string name="downloading_a_model">O pellgargañ ur patrom</string>
     <string name="missing_set_it_in_budgie">Mankout a ra : %1$s. Kefluniit an dra-se e Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie a implij servij haezadusted Android evit tri zra :</string>
+    <string name="did_android_refuse">Ha nac\'het en deus Android?</string>
+    <string name="open_app_info_then_turn_on_again">Digorit Titouroù an arload, stokit ouzh ⋮ e-krec\'h a-zehou, dibabit « Aotren an arventennoù strishaet ». Goude-se, gweredekait Budgie en-dro</string>
+    <string name="android_may_refuse_the_first_time">Gallout a ra Android nac\'hañ ar wech kentañ (« Arventenn strishaet » pe « Nac\'het eo bet ar moned d\'an arload ») m\'hoc\'h eus staliet an APK hoc\'h-unan. Goude-se hepken e kinnig al lañser ⋮ « Aotren an arventennoù strishaet ».</string>
     <plurals name="installing_models">
         <item quantity="one">O staliañ %d patrom</item>
         <item quantity="two">O staliañ %d batrom</item>

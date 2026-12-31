@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Մոդելի ներբեռնում</string>
     <string name="missing_set_it_in_budgie">Բացակայում է՝ %1$s։ Կարգավորեք Budgie-ում։</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie-ն Android-ի հատուկ գործառույթների ծառայությունն օգտագործում է երեք բանի համար.</string>
+    <string name="did_android_refuse">Android-ը մերժե՞ց</string>
+    <string name="open_app_info_then_turn_on_again">Բացեք «Հավելվածի մասին», հպեք ⋮ վերևի աջ անկյունում և ընտրեք «Թույլատրել սահմանափակված կարգավորումները»։ Ապա նորից միացրեք Budgie-ն</string>
+    <string name="android_may_refuse_the_first_time">Եթե APK-ն ինքներդ եք տեղադրել, Android-ը կարող է առաջին անգամ մերժել («Սահմանափակված կարգավորում» կամ «Հավելվածի հասանելիությունը մերժվել է»)։ Միայն դրանից հետո ⋮ ընտրացանկն առաջարկում է «Թույլատրել սահմանափակված կարգավորումները» տարբերակը։</string>
     <plurals name="installing_models">
         <item quantity="one">Տեղադրվում է %d մոդել</item>
         <item quantity="other">Տեղադրվում է %d մոդել</item>

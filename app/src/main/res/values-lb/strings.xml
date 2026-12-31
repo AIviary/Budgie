@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Modell gëtt erofgelueden</string>
     <string name="missing_set_it_in_budgie">Et feelt: %1$s. Leet et a Budgie fest.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie benotzt den Accessibilitéits-Service vun Android fir dräi Saachen:</string>
+    <string name="did_android_refuse">Huet Android refuséiert?</string>
+    <string name="open_app_info_then_turn_on_again">Maacht d\'App-Infoen op, tippt uewe riets op ⋮ a wielt „Limitéiert Astellungen erlaben“. Schalt Budgie duerno nach eng Kéier un</string>
+    <string name="android_may_refuse_the_first_time">Android refuséiert vläicht déi éischte Kéier („Limitéiert Astellung“ oder „App krut keen Zougrëff“), wann Dir d\'APK selwer installéiert hutt. Eréischt duerno bitt de ⋮-Menü „Limitéiert Astellungen erlaben“ un.</string>
     <plurals name="installing_models">
         <item quantity="one">%d Modell gëtt installéiert</item>
         <item quantity="other">%d Modeller ginn installéiert</item>

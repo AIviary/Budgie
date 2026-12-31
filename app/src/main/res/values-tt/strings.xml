@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Модель йөкләп алына</string>
     <string name="missing_set_it_in_budgie">Җитми: %1$s. Budgie кушымтасында көйләгез.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android махсус мөмкинлекләр хезмәтен өч нәрсә өчен куллана:</string>
+    <string name="did_android_refuse">Android кире кактымы?</string>
+    <string name="open_app_info_then_turn_on_again">Кушымта турында мәгълүматны ачыгыз, өске уң яктагы ⋮ билгесенә басыгыз, «Чикләнгән көйләүләргә рөхсәт бирү» вариантын сайлагыз. Аннары Budgie хезмәтен яңадан кабызыгыз</string>
+    <string name="android_may_refuse_the_first_time">APK файлын үзегез урнаштырган булсагыз, Android беренче тапкыр кире кагарга мөмкин («Чикләнгән көйләү» яки «Кушымтага рөхсәт бирелмәде»). Шуннан соң гына ⋮ менюсында «Чикләнгән көйләүләргә рөхсәт бирү» барлыкка килә.</string>
     <plurals name="installing_models">
         <item quantity="other">%d модель урнаштырыла</item>
     </plurals>

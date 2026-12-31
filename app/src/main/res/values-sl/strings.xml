@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Prenašanje modela</string>
     <string name="missing_set_it_in_budgie">Manjka: %1$s. Nastavite v Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Androidovo storitev dostopnosti uporablja za tri stvari:</string>
+    <string name="did_android_refuse">Je Android zavrnil?</string>
+    <string name="open_app_info_then_turn_on_again">Odprite Podatki o aplikaciji, zgoraj desno se dotaknite ⋮ in izberite „Dovoli omejene nastavitve“. Nato znova vklopite Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android lahko prvič zavrne („Omejena nastavitev“ ali „Aplikaciji je bil zavrnjen dostop“), če ste APK namestili sami. Šele po tem meni ⋮ ponuja možnost „Dovoli omejene nastavitve“.</string>
     <plurals name="installing_models">
         <item quantity="one">Nameščanje %d modela</item>
         <item quantity="two">Nameščanje %d modelov</item>

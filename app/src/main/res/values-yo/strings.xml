@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Ìgbàwálẹ̀ àwòṣe kan</string>
     <string name="missing_set_it_in_budgie">Ohun tó kù: %1$s. Ṣètò rẹ̀ nínú Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ń lo iṣẹ́ ìráyèsí Android fún nǹkan mẹ́ta:</string>
+    <string name="did_android_refuse">Ṣé Android kọ̀?</string>
+    <string name="open_app_info_then_turn_on_again">Ṣí Ìwífún áàpù, tẹ ⋮ ní òkè lápá ọ̀tún, yan \"Gba ààtò tí a ní ìhámọ́ láàyè\" (Allow restricted settings). Lẹ́yìn náà, tan Budgie lẹ́ẹ̀kan sí i</string>
+    <string name="android_may_refuse_the_first_time">Android lè kọ̀ ní ìgbà àkọ́kọ́ (\"Ààtò tí a ní ìhámọ́\" tàbí \"A kọ ìráyèsí fún áàpù\") tí o bá fi APK sórí ẹ̀rọ fúnra rẹ. Lẹ́yìn ìyẹn nìkan ni àkójọ ⋮ máa ń fi \"Gba ààtò tí a ní ìhámọ́ láàyè\" hàn.</string>
     <plurals name="installing_models">
         <item quantity="other">Ń fi àwòṣe %d sórí ẹ̀rọ</item>
     </plurals>

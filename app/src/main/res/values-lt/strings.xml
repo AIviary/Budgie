@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Atsisiunčiamas modelis</string>
     <string name="missing_set_it_in_budgie">Trūksta: %1$s. Nustatykite programoje Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie naudoja „Android“ pritaikymo neįgaliesiems paslaugą trims dalykams:</string>
+    <string name="did_android_refuse">Ar „Android“ atsisakė?</string>
+    <string name="open_app_info_then_turn_on_again">Atidarykite programos informaciją, viršuje dešinėje palieskite ⋮ ir pasirinkite „Leisti apribotus nustatymus“. Tada vėl įjunkite Budgie</string>
+    <string name="android_may_refuse_the_first_time">„Android“ pirmą kartą gali atsisakyti („Apribotas nustatymas“ arba „Programai nesuteikta prieiga“), jei APK įdiegėte patys. Tik po to meniu ⋮ pasiūlo „Leisti apribotus nustatymus“.</string>
     <plurals name="installing_models">
         <item quantity="one">Diegiamas %d modelis</item>
         <item quantity="few">Diegiami %d modeliai</item>

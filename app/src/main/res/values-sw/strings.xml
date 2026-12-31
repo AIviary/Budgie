@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Kupakua modeli</string>
     <string name="missing_set_it_in_budgie">Kinachokosekana: %1$s. Kiweke katika Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie hutumia huduma ya ufikivu ya Android kwa mambo matatu:</string>
+    <string name="did_android_refuse">Je, Android ilikataa?</string>
+    <string name="open_app_info_then_turn_on_again">Fungua Maelezo ya programu, gusa ⋮ juu kulia, uchague \"Ruhusu mipangilio iliyodhibitiwa\". Kisha washa Budgie tena</string>
+    <string name="android_may_refuse_the_first_time">Android inaweza kukataa mara ya kwanza (\"Mpangilio uliodhibitiwa\" au \"Programu ilinyimwa ufikiaji\") ikiwa ulisakinisha APK mwenyewe. Ni baada ya hapo tu ambapo menyu ya ⋮ huonyesha \"Ruhusu mipangilio iliyodhibitiwa\".</string>
     <plurals name="installing_models">
         <item quantity="one">Inasakinisha modeli %d</item>
         <item quantity="other">Inasakinisha modeli %d</item>

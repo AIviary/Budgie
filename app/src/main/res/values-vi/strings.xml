@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Đang tải một mô hình xuống</string>
     <string name="missing_set_it_in_budgie">Còn thiếu: %1$s. Hãy đặt trong Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie dùng dịch vụ hỗ trợ tiếp cận của Android cho ba việc:</string>
+    <string name="did_android_refuse">Android đã từ chối?</string>
+    <string name="open_app_info_then_turn_on_again">Mở Thông tin ứng dụng, nhấn vào ⋮ ở trên cùng bên phải, chọn “Cho phép chế độ cài đặt bị hạn chế”. Sau đó bật lại Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android có thể từ chối lần đầu (“Chế độ cài đặt bị hạn chế” hoặc “Ứng dụng bị từ chối quyền truy cập”) nếu bạn tự cài đặt APK. Chỉ sau đó trình đơn ⋮ mới có mục “Cho phép chế độ cài đặt bị hạn chế”.</string>
     <plurals name="installing_models">
         <item quantity="other">Đang cài đặt %d mô hình</item>
     </plurals>

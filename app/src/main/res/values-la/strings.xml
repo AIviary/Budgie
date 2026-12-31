@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Exemplar depromitur</string>
     <string name="missing_set_it_in_budgie">Deest: %1$s. Constitue id in Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ministerio accessibilitatis Android ad tres res utitur:</string>
+    <string name="did_android_refuse">Recusavitne Android?</string>
+    <string name="open_app_info_then_turn_on_again">Aperi informationes applicationis, tange ⋮ in angulo dextro superiore, elige «Permitte optiones restrictas». Deinde Budgie iterum accende</string>
+    <string name="android_may_refuse_the_first_time">Android primum recusare potest («Optio restricta» aut «Applicationi accessus negatus est»), si ipse APK installavisti. Tantum postea index ⋮ offert «Permitte optiones restrictas».</string>
     <plurals name="installing_models">
         <item quantity="other">Exemplaria quae installantur: %d</item>
     </plurals>

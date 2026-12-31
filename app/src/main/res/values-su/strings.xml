@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Keur ngunduh modél</string>
     <string name="missing_set_it_in_budgie">Kurang: %1$s. Setél dina Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie maké layanan aksésibilitas Android pikeun tilu hal:</string>
+    <string name="did_android_refuse">Naha Android nampik?</string>
+    <string name="open_app_info_then_turn_on_again">Buka Inpo aplikasi, ketok ⋮ di katuhu luhur, pilih \"Idinan setélan anu diwatesan\". Teras hurungkeun deui Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android tiasa nampik dina kahiji kalina (\"Setélan anu diwatesan\" atanapi \"Aksés aplikasi ditolak\") upami anjeun masang APK sorangan. Ngan saatos éta menu ⋮ nawarkeun \"Idinan setélan anu diwatesan\".</string>
     <plurals name="installing_models">
         <item quantity="other">Keur masang %d modél</item>
     </plurals>

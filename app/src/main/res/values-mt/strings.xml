@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Qed jitniżżel mudell</string>
     <string name="missing_set_it_in_budgie">Nieqes: %1$s. Issettjah f\'Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie juża s-servizz tal-aċċessibbiltà ta\' Android għal tliet affarijiet:</string>
+    <string name="did_android_refuse">Irrifjuta Android?</string>
+    <string name="open_app_info_then_turn_on_again">Iftaħ l-informazzjoni dwar l-app, agħfas ⋮ fuq fil-lemin, agħżel “Ippermetti settings ristretti”. Imbagħad erġa\' ixgħel Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android jista\' jirrifjuta l-ewwel darba (“Setting ristrett” jew “L-app ġiet miċħuda aċċess”) jekk installajt l-APK int stess. Biss wara dan il-menu ⋮ joffri “Ippermetti settings ristretti”.</string>
     <plurals name="installing_models">
         <item quantity="one">Qed jiġi installat %d mudell</item>
         <item quantity="two">Qed jiġu installati %d mudelli</item>

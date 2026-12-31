@@ -826,6 +826,9 @@
     <string name="downloading_a_model">മോഡൽ ഡൗൺലോഡ് ചെയ്യുന്നു</string>
     <string name="missing_set_it_in_budgie">ഇല്ലാത്തത്: %1$s. Budgie-യിൽ സജ്ജീകരിക്കുക.</string>
     <string name="budgie_uses_androids_accessibility_service">Android-ന്റെ ഉപയോഗസഹായി സേവനം Budgie മൂന്ന് കാര്യങ്ങൾക്കായി ഉപയോഗിക്കുന്നു:</string>
+    <string name="did_android_refuse">Android നിരസിച്ചോ?</string>
+    <string name="open_app_info_then_turn_on_again">ആപ്പ് വിവരങ്ങൾ തുറന്ന്, മുകളിൽ വലതുവശത്തുള്ള ⋮ ടാപ്പ് ചെയ്ത്, ‘നിയന്ത്രിത ക്രമീകരണം അനുവദിക്കുക’ തിരഞ്ഞെടുക്കുക. തുടർന്ന് Budgie വീണ്ടും ഓണാക്കുക</string>
+    <string name="android_may_refuse_the_first_time">APK നിങ്ങൾ സ്വയം ഇൻസ്റ്റാൾ ചെയ്തതാണെങ്കിൽ, Android ആദ്യ തവണ നിരസിച്ചേക്കാം (‘നിയന്ത്രിത ക്രമീകരണം’ അല്ലെങ്കിൽ “ആപ്പിന് ആക്സസ് നിഷേധിച്ചു”). അതിനുശേഷം മാത്രമേ ⋮ മെനുവിൽ ‘നിയന്ത്രിത ക്രമീകരണം അനുവദിക്കുക’ കാണിക്കൂ.</string>
     <plurals name="installing_models">
         <item quantity="one">%d മോഡൽ ഇൻസ്റ്റാൾ ചെയ്യുന്നു</item>
         <item quantity="other">%d മോഡലുകൾ ഇൻസ്റ്റാൾ ചെയ്യുന്നു</item>

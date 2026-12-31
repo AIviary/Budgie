@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Po shkarkohet një model</string>
     <string name="missing_set_it_in_budgie">Mungon: %1$s. Caktoje te Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie e përdor shërbimin e qasshmërisë të Android për tri gjëra:</string>
+    <string name="did_android_refuse">A refuzoi Android?</string>
+    <string name="open_app_info_then_turn_on_again">Hap informacionin e aplikacionit, trokit ⋮ lart djathtas dhe zgjidh „Lejo cilësimet e kufizuara“. Pastaj aktivizoje përsëri Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android mund të refuzojë herën e parë („Cilësim i kufizuar“ ose „Aplikacionit iu refuzua qasja“) nëse e ke instaluar vetë APK-në. Vetëm pas kësaj menyja ⋮ ofron „Lejo cilësimet e kufizuara“.</string>
     <plurals name="installing_models">
         <item quantity="one">Po instalohet %d model</item>
         <item quantity="other">Po instalohen %d modele</item>

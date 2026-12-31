@@ -826,6 +826,9 @@
     <string name="downloading_a_model">प्रतिरूपम् अवारोप्यते</string>
     <string name="missing_set_it_in_budgie">न्यूनम्: %1$s। तत् Budgie मध्ये स्थापयतु।</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie त्रिभ्यः कार्येभ्यः Android इत्यस्य सुगम्यतासेवाम् उपयुङ्क्ते:</string>
+    <string name="did_android_refuse">किम् Android निषेधम् अकरोत्?</string>
+    <string name="open_app_info_then_turn_on_again">अनुप्रयोगसूचनाम् उद्घाटयतु, उपरि दक्षिणतः ⋮ स्पृशतु, \"प्रतिबन्धितविन्यासान् अनुमन्यताम्\" इति चिनोतु। ततः Budgie पुनः सक्रियं करोतु</string>
+    <string name="android_may_refuse_the_first_time">यदि भवान् APK स्वयं संस्थापितवान्, तर्हि Android प्रथमवारं निषेद्धुं शक्नोति (\"प्रतिबन्धितविन्यासः\" अथवा \"अनुप्रयोगाय प्रवेशः निषिद्धः\")। ततः परम् एव ⋮ सूच्यां \"प्रतिबन्धितविन्यासान् अनुमन्यताम्\" इति विकल्पः दृश्यते।</string>
     <plurals name="installing_models">
         <item quantity="other">%d प्रतिरूपाणां संस्थापनं प्रचलति</item>
     </plurals>

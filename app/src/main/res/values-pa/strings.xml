@@ -826,6 +826,9 @@
     <string name="downloading_a_model">ਮਾਡਲ ਡਾਊਨਲੋਡ ਹੋ ਰਿਹਾ ਹੈ</string>
     <string name="missing_set_it_in_budgie">ਨਹੀਂ ਹੈ: %1$s। ਇਸਨੂੰ Budgie ਵਿੱਚ ਸੈੱਟ ਕਰੋ।</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ਤਿੰਨ ਚੀਜ਼ਾਂ ਲਈ Android ਦੀ ਪਹੁੰਚਯੋਗਤਾ ਸੇਵਾ ਵਰਤਦੀ ਹੈ:</string>
+    <string name="did_android_refuse">ਕੀ Android ਨੇ ਮਨ੍ਹਾ ਕੀਤਾ?</string>
+    <string name="open_app_info_then_turn_on_again">ਐਪ ਜਾਣਕਾਰੀ ਖੋਲ੍ਹੋ, ਉੱਪਰ ਸੱਜੇ ਪਾਸੇ ⋮ \'ਤੇ ਟੈਪ ਕਰੋ, “ਪ੍ਰਤਿਬੰਧਿਤ ਸੈਟਿੰਗਾਂ ਦੀ ਆਗਿਆ ਦਿਓ” ਚੁਣੋ। ਫਿਰ Budgie ਨੂੰ ਦੁਬਾਰਾ ਚਾਲੂ ਕਰੋ</string>
+    <string name="android_may_refuse_the_first_time">ਜੇ ਤੁਸੀਂ APK ਖੁਦ ਸਥਾਪਤ ਕੀਤੀ ਹੈ, ਤਾਂ Android ਪਹਿਲੀ ਵਾਰ ਮਨ੍ਹਾ ਕਰ ਸਕਦਾ ਹੈ (“ਪ੍ਰਤਿਬੰਧਿਤ ਸੈਟਿੰਗ” ਜਾਂ “ਐਪ ਨੂੰ ਪਹੁੰਚ ਤੋਂ ਇਨਕਾਰ ਕੀਤਾ ਗਿਆ”)। ਉਸ ਤੋਂ ਬਾਅਦ ਹੀ ⋮ ਮੀਨੂ ਵਿੱਚ “ਪ੍ਰਤਿਬੰਧਿਤ ਸੈਟਿੰਗਾਂ ਦੀ ਆਗਿਆ ਦਿਓ” ਦਿਸਦਾ ਹੈ।</string>
     <plurals name="installing_models">
         <item quantity="one">%d ਮਾਡਲ ਸਥਾਪਤ ਹੋ ਰਿਹਾ ਹੈ</item>
         <item quantity="other">%d ਮਾਡਲ ਸਥਾਪਤ ਹੋ ਰਹੇ ਹਨ</item>

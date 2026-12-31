@@ -826,6 +826,9 @@
     <string name="downloading_a_model">מתבצעת הורדה של מודל</string>
     <string name="missing_set_it_in_budgie">חסר: %1$s. אפשר להגדיר ב-Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie משתמש בשירות הנגישות של Android לשלוש מטרות:</string>
+    <string name="did_android_refuse">Android סירב?</string>
+    <string name="open_app_info_then_turn_on_again">פותחים את \"פרטי האפליקציה\", מקישים על ⋮ בפינה העליונה ובוחרים \"התרת ההגדרות המוגבלות\". לאחר מכן מפעילים שוב את Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android עשוי לסרב בפעם הראשונה (\"הגדרה מוגבלת\" או \"הגישה של האפליקציה נדחתה\") אם התקנת את ה-APK בעצמך. רק אחרי זה מופיעה בתפריט ⋮ האפשרות \"התרת ההגדרות המוגבלות\".</string>
     <plurals name="installing_models">
         <item quantity="one">מתבצעת התקנה של מודל אחד</item>
         <item quantity="two">מתבצעת התקנה של %d מודלים</item>

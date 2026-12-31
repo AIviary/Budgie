@@ -826,6 +826,9 @@
     <string name="downloading_a_model">正在下載模型</string>
     <string name="missing_set_it_in_budgie">缺少：%1$s。請在 Budgie 中設定。</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie 將 Android 的無障礙服務用於三件事：</string>
+    <string name="did_android_refuse">Android 拒絕了嗎？</string>
+    <string name="open_app_info_then_turn_on_again">開啟「應用程式資訊」，輕觸右上角的 ⋮，選擇「允許受限制的設定」。然後再次開啟 Budgie</string>
+    <string name="android_may_refuse_the_first_time">如果你自行安裝 APK，Android 第一次可能會拒絕（「受限制的設定」或「系統拒絕應用程式存取」）。只有在這之後，⋮ 選單才會提供「允許受限制的設定」。</string>
     <plurals name="installing_models">
         <item quantity="other">正在安裝 %d 個模型</item>
     </plurals>

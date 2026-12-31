@@ -826,6 +826,9 @@
     <string name="downloading_a_model">درحال بارگیری مدل</string>
     <string name="missing_set_it_in_budgie">کم است: %1$s. آن را در Budgie تنظیم کنید.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie از سرویس دسترس‌پذیری Android برای سه کار استفاده می‌کند:</string>
+    <string name="did_android_refuse">آیا Android مخالفت کرد؟</string>
+    <string name="open_app_info_then_turn_on_again">«اطلاعات برنامه» را باز کنید، روی ⋮ در گوشه بالا ضربه بزنید و «اجازه دادن به تنظیمات محدودشده» را انتخاب کنید. سپس Budgie را دوباره روشن کنید</string>
+    <string name="android_may_refuse_the_first_time">اگر خودتان APK را نصب کرده باشید، ممکن است Android بار اول مخالفت کند («تنظیم محدودشده» یا «دسترسی برنامه رد شد»). فقط پس‌از آن، منوی ⋮ گزینه «اجازه دادن به تنظیمات محدودشده» را نشان می‌دهد.</string>
     <plurals name="installing_models">
         <item quantity="one">درحال نصب %d مدل</item>
         <item quantity="other">درحال نصب %d مدل</item>

@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Model ýüklenip alynýar</string>
     <string name="missing_set_it_in_budgie">Ýetmeýär: %1$s. Budgie-de sazlaň.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android-iň elýeterlilik hyzmatyny üç zat üçin ulanýar:</string>
+    <string name="did_android_refuse">Android ret etdimi?</string>
+    <string name="open_app_info_then_turn_on_again">Programma barada maglumaty açyň, ýokarda sagdaky ⋮ nyşanyna basyň, “Çäklendirilen sazlamalara rugsat ber” saýlaň. Soňra Budgie-ni täzeden işlediň</string>
+    <string name="android_may_refuse_the_first_time">APK-ny özüňiz gurnan bolsaňyz, Android ilkinji gezek ret edip biler (“Çäklendirilen sazlama” ýa-da “Programma rugsat berilmedi”). ⋮ menýusynda “Çäklendirilen sazlamalara rugsat ber” saýlawy diňe şondan soň görünýär.</string>
     <plurals name="installing_models">
         <item quantity="one">%d model gurnalýar</item>
         <item quantity="other">%d model gurnalýar</item>

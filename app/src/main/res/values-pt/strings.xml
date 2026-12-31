@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Baixando um modelo</string>
     <string name="missing_set_it_in_budgie">Falta: %1$s. Configure no Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">O Budgie usa o serviço de acessibilidade do Android para três coisas:</string>
+    <string name="did_android_refuse">O Android recusou?</string>
+    <string name="open_app_info_then_turn_on_again">Abra Informações do app, toque em ⋮ no canto superior direito e escolha \"Permitir configurações restritas\". Depois, ative o Budgie novamente</string>
+    <string name="android_may_refuse_the_first_time">O Android pode recusar na primeira vez (\"Configuração restrita\" ou \"O acesso ao app foi negado\") se você mesmo instalou o APK. Só depois disso o menu ⋮ oferece \"Permitir configurações restritas\".</string>
     <plurals name="installing_models">
         <item quantity="one">Instalando %d modelo</item>
         <item quantity="many">Instalando %d de modelos</item>

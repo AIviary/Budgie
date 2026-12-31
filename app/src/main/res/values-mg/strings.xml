@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Misintona modely</string>
     <string name="missing_set_it_in_budgie">Tsy ampy: %1$s. Apetraho ao amin’i Budgie izany.</string>
     <string name="budgie_uses_androids_accessibility_service">Mampiasa ny serivisy accessibilité an’i Android amin’ny zavatra telo i Budgie:</string>
+    <string name="did_android_refuse">Nandà ve i Android?</string>
+    <string name="open_app_info_then_turn_on_again">Sokafy ny « Momba ny rindranasa », tsindrio ny ⋮ eo ambony havanana, safidio ny « Avelao ny fandrindrana voafetra ». Avy eo, velomy indray i Budgie</string>
+    <string name="android_may_refuse_the_first_time">Mety handà i Android amin’ny voalohany (« Fandrindrana voafetra » na « Nolavina ny fidiran\'ny rindranasa ») raha ianao mihitsy no nametraka ny APK. Aorian’izay ihany vao aseho ao amin’ny menio ⋮ ny « Avelao ny fandrindrana voafetra ».</string>
     <plurals name="installing_models">
         <item quantity="one">Mametraka modely %d</item>
         <item quantity="other">Mametraka modely %d</item>

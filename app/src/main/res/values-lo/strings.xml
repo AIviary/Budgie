@@ -826,6 +826,9 @@
     <string name="downloading_a_model">ກຳລັງດາວໂຫຼດໂມເດລ</string>
     <string name="missing_set_it_in_budgie">ຍັງຂາດ: %1$s. ຕັ້ງໃນ Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ໃຊ້ບໍລິການການຊ່ວຍເຂົ້າເຖິງຂອງ Android ເພື່ອສາມຢ່າງ:</string>
+    <string name="did_android_refuse">Android ປະຕິເສດບໍ?</string>
+    <string name="open_app_info_then_turn_on_again">ເປີດຂໍ້ມູນແອັບ, ແຕະ ⋮ ຢູ່ມຸມຂວາເທິງ, ເລືອກ “ອະນຸຍາດການຕັ້ງຄ່າທີ່ຈຳກັດໄວ້”. ຈາກນັ້ນເປີດ Budgie ອີກຄັ້ງ</string>
+    <string name="android_may_refuse_the_first_time">Android ອາດຈະປະຕິເສດໃນຄັ້ງທຳອິດ (“ການຕັ້ງຄ່າທີ່ຈຳກັດໄວ້” ຫຼື “ແອັບຖືກປະຕິເສດການເຂົ້າເຖິງ”) ຖ້າທ່ານຕິດຕັ້ງ APK ເອງ. ຫຼັງຈາກນັ້ນເທົ່ານັ້ນ ເມນູ ⋮ ຈຶ່ງຈະມີ “ອະນຸຍາດການຕັ້ງຄ່າທີ່ຈຳກັດໄວ້”.</string>
     <plurals name="installing_models">
         <item quantity="other">ກຳລັງຕິດຕັ້ງ %d ໂມເດລ</item>
     </plurals>

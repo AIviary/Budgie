@@ -826,6 +826,9 @@
     <string name="downloading_a_model">མ་དཔེ་ཞིག་ཕབ་ལེན་བྱེད་བཞིན་པ</string>
     <string name="missing_set_it_in_budgie">མེད་པ: %1$s། Budgie ནང་སྒྲིག་རོགས།</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ཡིས་ Android ཀྱི་སྤྱོད་བདེའི་ཞབས་ཞུ་དོན་གསུམ་གྱི་ཆེད་བེད་སྤྱོད་བྱེད:</string>
+    <string name="did_android_refuse">Android ཡིས་ངོས་ལེན་མ་བྱས་སམ།</string>
+    <string name="open_app_info_then_turn_on_again">མཉེན་ཆས་ཀྱི་ཆ་འཕྲིན་ཁ་ཕྱེ་ནས་གཡས་སྟེང་གི་ ⋮ མནན་ཏེ། “བཀག་སྡོམ་བྱས་པའི་སྒྲིག་འགོད་ལ་ཆོག་མཆན་སྤྲོད”འདེམས་རོགས། དེ་ནས་ Budgie བསྐྱར་དུ་སྤོར་རོགས</string>
+    <string name="android_may_refuse_the_first_time">ཁྱེད་རང་གིས་ APK སྒྲིག་འཇུག་བྱས་ཡོད་ན། Android ཡིས་ཐེངས་དང་པོར་ངོས་ལེན་མི་བྱེད་སྲིད། (“བཀག་སྡོམ་བྱས་པའི་སྒྲིག་འགོད” ཡང་ན་ “མཉེན་ཆས་ལ་འཛུལ་སྤྱོད་བཀག་ཟིན”) དེའི་རྗེས་སུ་མ་གཏོགས་ ⋮ ཐོའི་ནང་ “བཀག་སྡོམ་བྱས་པའི་སྒྲིག་འགོད་ལ་ཆོག་མཆན་སྤྲོད” མི་སྟོན།</string>
     <plurals name="installing_models">
         <item quantity="other">མ་དཔེ་ %d སྒྲིག་འཇུག་བྱེད་བཞིན་ཡོད</item>
     </plurals>

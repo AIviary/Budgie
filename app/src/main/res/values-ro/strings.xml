@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Se descarcă un model</string>
     <string name="missing_set_it_in_budgie">Lipsește: %1$s. Setează în Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie folosește serviciul de accesibilitate Android pentru trei lucruri:</string>
+    <string name="did_android_refuse">Android a refuzat?</string>
+    <string name="open_app_info_then_turn_on_again">Deschide Informații despre aplicație, atinge ⋮ în dreapta sus și alege „Permite setările restricționate”. Apoi activează din nou Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android poate refuza prima dată („Setare restricționată” sau „Accesul la aplicație a fost refuzat”) dacă ai instalat chiar tu APK-ul. Abia după aceea meniul ⋮ oferă opțiunea „Permite setările restricționate”.</string>
     <plurals name="installing_models">
         <item quantity="one">Se instalează %d model</item>
         <item quantity="few">Se instalează %d modele</item>

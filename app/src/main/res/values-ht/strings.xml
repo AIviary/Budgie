@@ -826,6 +826,9 @@
     <string name="downloading_a_model">L ap telechaje yon modèl</string>
     <string name="missing_set_it_in_budgie">Sa ki manke: %1$s. Mete l nan Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie sèvi ak sèvis aksesibilite Android la pou twa bagay:</string>
+    <string name="did_android_refuse">Èske Android refize?</string>
+    <string name="open_app_info_then_turn_on_again">Louvri Enfòmasyon aplikasyon an, peze ⋮ anwo adwat, chwazi “Pèmèt paramèt limite yo”. Apre sa, limen Budgie ankò</string>
+    <string name="android_may_refuse_the_first_time">Android ka refize premye fwa a (“Paramèt limite” oswa “Aplikasyon an pa jwenn aksè”) si ou te enstale APK a ou menm. Se sèlman apre sa meni ⋮ la ofri “Pèmèt paramèt limite yo”.</string>
     <plurals name="installing_models">
         <item quantity="other">L ap enstale %d modèl</item>
     </plurals>

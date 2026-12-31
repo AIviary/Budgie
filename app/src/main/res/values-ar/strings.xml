@@ -826,6 +826,9 @@
     <string name="downloading_a_model">جارٍ تنزيل نموذج</string>
     <string name="missing_set_it_in_budgie">ينقص: %1$s. اضبطه في Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">يستخدم Budgie خدمة تسهيل الاستخدام في Android لثلاثة أغراض:</string>
+    <string name="did_android_refuse">هل رفض Android؟</string>
+    <string name="open_app_info_then_turn_on_again">افتح \"معلومات التطبيق\"، وانقر على ⋮ في الزاوية العلوية، واختَر \"السماح بالإعدادات المحظورة\"، ثم فعِّل Budgie مرة أخرى</string>
+    <string name="android_may_refuse_the_first_time">قد يرفض Android في المرة الأولى (\"إعداد محظور\" أو \"تم رفض وصول التطبيق\") إذا ثبَّتَّ ملف APK بنفسك. وبعد ذلك فقط تعرض قائمة ⋮ الخيار \"السماح بالإعدادات المحظورة\".</string>
     <plurals name="installing_models">
         <item quantity="zero">جارٍ تثبيت %d نموذج</item>
         <item quantity="one">جارٍ تثبيت نموذج واحد</item>

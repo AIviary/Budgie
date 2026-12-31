@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Preuzimanje modela</string>
     <string name="missing_set_it_in_budgie">Nedostaje: %1$s. Postavite u Budgieju.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie koristi Androidovu uslugu pristupačnosti za tri stvari:</string>
+    <string name="did_android_refuse">Je li Android odbio?</string>
+    <string name="open_app_info_then_turn_on_again">Otvorite Informacije o aplikaciji, dodirnite ⋮ gore desno i odaberite \"Dopusti ograničene postavke\". Zatim ponovno uključite Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android može prvi put odbiti („Ograničena postavka” ili „Aplikaciji je uskraćen pristup”) ako ste APK sami instalirali. Tek nakon toga izbornik ⋮ nudi \"Dopusti ograničene postavke\".</string>
     <plurals name="installing_models">
         <item quantity="one">Instaliranje %d modela</item>
         <item quantity="few">Instaliranje %d modela</item>

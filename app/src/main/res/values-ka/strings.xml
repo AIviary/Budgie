@@ -826,6 +826,9 @@
     <string name="downloading_a_model">მოდელის ჩამოტვირთვა</string>
     <string name="missing_set_it_in_budgie">აკლია: %1$s. მიუთითეთ Budgie-ში.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android-ის მისაწვდომობის სერვისს სამი რამისთვის იყენებს:</string>
+    <string name="did_android_refuse">Android-მა უარი თქვა?</string>
+    <string name="open_app_info_then_turn_on_again">გახსენით აპის ინფორმაცია, შეეხეთ ⋮-ს ზედა მარჯვენა კუთხეში, აირჩიეთ „შეზღუდული პარამეტრების დაშვება“. შემდეგ ხელახლა ჩართეთ Budgie</string>
+    <string name="android_may_refuse_the_first_time">თუ APK თავად დააინსტალირეთ, Android-მა პირველად შეიძლება უარი თქვას („შეზღუდული პარამეტრი“ ან „აპს წვდომაზე უარი ეთქვა“). მხოლოდ ამის შემდეგ ჩნდება ⋮ მენიუში „შეზღუდული პარამეტრების დაშვება“.</string>
     <plurals name="installing_models">
         <item quantity="one">ინსტალირდება %d მოდელი</item>
         <item quantity="other">ინსტალირდება %d მოდელი</item>

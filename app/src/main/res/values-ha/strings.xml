@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Sauke samfuri</string>
     <string name="missing_set_it_in_budgie">Abin da babu: %1$s. Saita shi a Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie tana amfani da sabis na samun dama na Android don abubuwa uku:</string>
+    <string name="did_android_refuse">Android ta ƙi?</string>
+    <string name="open_app_info_then_turn_on_again">Buɗe Bayanin manhaja, danna ⋮ a sama daga dama, zaɓi \"Ba da izinin saituna masu iyaka\" (Allow restricted settings). Sannan ku sake kunna Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android tana iya ƙi a karon farko (\"Saiti mai iyaka\" ko \"An hana manhaja samun dama\") idan kun shigar da APK da kanku. Sai bayan haka ne menu na ⋮ yake nuna \"Ba da izinin saituna masu iyaka\".</string>
     <plurals name="installing_models">
         <item quantity="one">Ana shigar da samfuri %d</item>
         <item quantity="other">Ana shigar da samfura %d</item>

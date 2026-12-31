@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Yn lawrlwytho model</string>
     <string name="missing_set_it_in_budgie">Ar goll: %1$s. Gosodwch hyn yn Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Mae Budgie yn defnyddio gwasanaeth hygyrchedd Android ar gyfer tri pheth:</string>
+    <string name="did_android_refuse">A wnaeth Android wrthod?</string>
+    <string name="open_app_info_then_turn_on_again">Agorwch wybodaeth am yr ap, tapiwch ⋮ yn y gornel dde uchaf, dewiswch “Caniatáu gosodiadau cyfyngedig”. Yna trowch Budgie ymlaen eto</string>
+    <string name="android_may_refuse_the_first_time">Gall Android wrthod y tro cyntaf (“Gosodiad cyfyngedig” neu “Gwrthodwyd mynediad i\'r ap”) os gosodoch chi\'r APK eich hun. Dim ond ar ôl hynny mae\'r ddewislen ⋮ yn cynnig “Caniatáu gosodiadau cyfyngedig”.</string>
     <plurals name="installing_models">
         <item quantity="zero">Yn gosod %d model</item>
         <item quantity="one">Yn gosod %d model</item>

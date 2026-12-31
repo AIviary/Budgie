@@ -826,6 +826,9 @@
     <string name="downloading_a_model">モデルをダウンロード中</string>
     <string name="missing_set_it_in_budgie">不足：%1$s。Budgie で設定してください。</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie は Android のユーザー補助サービスを次の3つの目的で使います：</string>
+    <string name="did_android_refuse">Android に拒否されましたか？</string>
+    <string name="open_app_info_then_turn_on_again">アプリ情報を開き、右上の ⋮ をタップして「制限付き設定を許可」を選んでください。その後、もう一度 Budgie をオンにしてください</string>
+    <string name="android_may_refuse_the_first_time">APK を自分でインストールした場合、最初は Android に拒否されることがあります（「制限付き設定」または「アプリへのアクセスは拒否されました」）。⋮ メニューに「制限付き設定を許可」が表示されるのは、その後だけです。</string>
     <plurals name="installing_models">
         <item quantity="other">%d 個のモデルをインストール中</item>
     </plurals>

@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Laai tans ’n model af</string>
     <string name="missing_set_it_in_budgie">Ontbreek: %1$s. Stel dit in Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie gebruik Android se toeganklikheidsdiens vir drie dinge:</string>
+    <string name="did_android_refuse">Het Android geweier?</string>
+    <string name="open_app_info_then_turn_on_again">Maak Appinligting oop, tik op ⋮ regs bo, kies “Laat beperkte instellings toe”. Skakel Budgie daarna weer aan</string>
+    <string name="android_may_refuse_the_first_time">Android kan die eerste keer weier (“Beperkte instelling” of “App is toegang geweier”) as jy die APK self geïnstalleer het. Eers daarna bied die ⋮-kieslys “Laat beperkte instellings toe” aan.</string>
     <plurals name="installing_models">
         <item quantity="one">Installeer tans %d model</item>
         <item quantity="other">Installeer tans %d modelle</item>

@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Модель жүктеп алынуда</string>
     <string name="missing_set_it_in_budgie">Жетіспейді: %1$s. Budgie қолданбасында орнатыңыз.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android арнайы мүмкіндіктер қызметін үш нәрсеге пайдаланады:</string>
+    <string name="did_android_refuse">Android бас тартты ма?</string>
+    <string name="open_app_info_then_turn_on_again">Қолданба ақпаратын ашып, жоғарғы оң жақтағы ⋮ белгішесін түртіңіз де, «Шектелген параметрлерге рұқсат беру» пәрменін таңдаңыз. Содан кейін Budgie қызметін қайта қосыңыз</string>
+    <string name="android_may_refuse_the_first_time">APK файлын өзіңіз орнатқан болсаңыз, Android бірінші рет бас тартуы мүмкін («Шектелген параметр» немесе «Қолданбаға рұқсат берілмеді»). ⋮ мәзірінде «Шектелген параметрлерге рұқсат беру» пәрмені содан кейін ғана шығады.</string>
     <plurals name="installing_models">
         <item quantity="one">%d модель орнатылуда</item>
         <item quantity="other">%d модель орнатылуда</item>

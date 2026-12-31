@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Moodal baa la soo dejinayaa</string>
     <string name="missing_set_it_in_budgie">Waxaa maqan: %1$s. Ka deji Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie waxay adeegga helitaanka ee Android u isticmaashaa saddex shay:</string>
+    <string name="did_android_refuse">Android ma diiday?</string>
+    <string name="open_app_info_then_turn_on_again">Fur “Macluumaadka app-ka”, taabo ⋮ ee midigta sare, dooro “Oggolow dejinta xaddidan”. Kaddib mar kale shid Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android waxaa laga yaabaa inuu diido marka hore (“Dejin xaddidan” ama “App-ka gelitaankii waa loo diiday”) haddii aad adigu APK-ga rakibtay. Intaas ka dib oo keliya ayay menu-ka ⋮ soo bandhigtaa “Oggolow dejinta xaddidan”.</string>
     <plurals name="installing_models">
         <item quantity="one">%d moodal ayaa la rakibayaa</item>
         <item quantity="other">%d moodal ayaa la rakibayaa</item>

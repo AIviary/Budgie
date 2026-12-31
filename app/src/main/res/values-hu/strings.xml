@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Modell letöltése</string>
     <string name="missing_set_it_in_budgie">Hiányzik: %1$s. Állítsa be a Budgie-ban.</string>
     <string name="budgie_uses_androids_accessibility_service">A Budgie három dologra használja az Android kisegítő szolgáltatását:</string>
+    <string name="did_android_refuse">Az Android elutasította?</string>
+    <string name="open_app_info_then_turn_on_again">Nyissa meg az Alkalmazásinformáció képernyőt, koppintson a jobb felső sarokban a ⋮ ikonra, és válassza a „Korlátozott beállítások engedélyezése” lehetőséget. Ezután kapcsolja be újra a Budgie-t</string>
+    <string name="android_may_refuse_the_first_time">Ha Ön telepítette az APK-t, az Android első alkalommal elutasíthatja („Korlátozott beállítás” vagy „Az alkalmazás hozzáférése megtagadva”). A ⋮ menüben csak ezután jelenik meg az „Korlátozott beállítások engedélyezése” lehetőség.</string>
     <plurals name="installing_models">
         <item quantity="one">%d modell telepítése</item>
         <item quantity="other">%d modell telepítése</item>

@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Изтегляне на модел</string>
     <string name="missing_set_it_in_budgie">Липсва: %1$s. Задайте го в Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie използва услугата за достъпност на Android за три неща:</string>
+    <string name="did_android_refuse">Android отказа ли?</string>
+    <string name="open_app_info_then_turn_on_again">Отворете информацията за приложението, докоснете ⋮ горе вдясно и изберете „Разрешаване на ограничените настройки“. След това включете Budgie отново</string>
+    <string name="android_may_refuse_the_first_time">Android може да откаже първия път („Ограничена настройка“ или „Достъпът на приложението бе отказан“), ако сами сте инсталирали APK файла. Едва след това менюто ⋮ предлага „Разрешаване на ограничените настройки“.</string>
     <plurals name="installing_models">
         <item quantity="one">Инсталиране на %d модел</item>
         <item quantity="other">Инсталиране на %d модела</item>

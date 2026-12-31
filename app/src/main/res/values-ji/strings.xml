@@ -826,6 +826,9 @@
     <string name="downloading_a_model">מע לאָדט אַראָפּ אַ מאָדעל</string>
     <string name="missing_set_it_in_budgie">עס פֿעלט: %1$s. שטעלט עס אײַן אין Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie ניצט דעם צוטריטלעכקייט־סערוויס פֿון Android אויף דרײַ זאַכן:</string>
+    <string name="did_android_refuse">האָט Android אָפּגעזאָגט?</string>
+    <string name="open_app_info_then_turn_on_again">עפֿנט „אַפּ־אינפֿאָרמאַציע“, דריקט אויף ⋮ אויבן אין ווינקל, און קלײַבט אויס „דערלויבן באַגרענעצטע אײַנשטעלונגען“. דערנאָך צינדט ווידער אָן Budgie</string>
+    <string name="android_may_refuse_the_first_time">אויב איר האָט אַליין אינסטאַלירט די APK, קען Android דאָס ערשטע מאָל אָפּזאָגן („באַגרענעצטע אײַנשטעלונג“ אָדער „דער אַפּ האָט מען אָפּגעזאָגט צוטריט“). ערשט דערנאָך ווײַזט דער מעניו ⋮ „דערלויבן באַגרענעצטע אײַנשטעלונגען“.</string>
     <plurals name="installing_models">
         <item quantity="one">מע אינסטאַלירט %d מאָדעל</item>
         <item quantity="other">מע אינסטאַלירט %d מאָדעלן</item>

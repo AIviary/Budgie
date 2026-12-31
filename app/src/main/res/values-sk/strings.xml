@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Sťahuje sa model</string>
     <string name="missing_set_it_in_budgie">Chýba: %1$s. Nastavte to v Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie používa službu dostupnosti Androidu na tri veci:</string>
+    <string name="did_android_refuse">Android odmietol?</string>
+    <string name="open_app_info_then_turn_on_again">Otvorte Informácie o aplikácii, vpravo hore klepnite na ⋮ a zvoľte „Povoliť obmedzené nastavenia“. Potom Budgie znova zapnite</string>
+    <string name="android_may_refuse_the_first_time">Ak ste súbor APK nainštalovali sami, Android môže prvýkrát odmietnuť („Obmedzené nastavenie“ alebo „Aplikácii bol zamietnutý prístup“). Až potom ponuka ⋮ obsahuje možnosť „Povoliť obmedzené nastavenia“.</string>
     <plurals name="installing_models">
         <item quantity="one">Inštaluje sa %d model</item>
         <item quantity="few">Inštalujú sa %d modely</item>

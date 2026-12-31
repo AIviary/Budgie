@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Завантаження моделі</string>
     <string name="missing_set_it_in_budgie">Бракує: %1$s. Налаштуйте це в Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie використовує службу спеціальних можливостей Android для трьох речей:</string>
+    <string name="did_android_refuse">Android відмовив?</string>
+    <string name="open_app_info_then_turn_on_again">Відкрийте «Про додаток», натисніть ⋮ угорі праворуч і виберіть «Дозволити налаштування з обмеженим доступом». Потім знову ввімкніть Budgie</string>
+    <string name="android_may_refuse_the_first_time">Якщо ви встановили APK самостійно, Android може відмовити першого разу («Налаштування з обмеженим доступом» або «Додатку відмовлено в доступі»). Лише після цього в меню ⋮ з’являється пункт «Дозволити налаштування з обмеженим доступом».</string>
     <plurals name="installing_models">
         <item quantity="one">Установлення %d моделі</item>
         <item quantity="few">Установлення %d моделей</item>

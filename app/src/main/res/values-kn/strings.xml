@@ -826,6 +826,9 @@
     <string name="downloading_a_model">ಮಾಡೆಲ್ ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ</string>
     <string name="missing_set_it_in_budgie">ಇಲ್ಲದಿರುವುದು: %1$s. ಅದನ್ನು Budgie ನಲ್ಲಿ ಸೆಟ್ ಮಾಡಿ.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie Android ನ ಪ್ರವೇಶಿಸುವಿಕೆ ಸೇವೆಯನ್ನು ಮೂರು ಕೆಲಸಗಳಿಗೆ ಬಳಸುತ್ತದೆ:</string>
+    <string name="did_android_refuse">Android ನಿರಾಕರಿಸಿತೇ?</string>
+    <string name="open_app_info_then_turn_on_again">ಆ್ಯಪ್ ಮಾಹಿತಿ ತೆರೆಯಿರಿ, ಮೇಲಿನ ಬಲಭಾಗದಲ್ಲಿರುವ ⋮ ಟ್ಯಾಪ್ ಮಾಡಿ, ‘ನಿರ್ಬಂಧಿತ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಅನುಮತಿಸಿ’ ಆಯ್ಕೆಮಾಡಿ. ನಂತರ Budgie ಅನ್ನು ಮತ್ತೆ ಆನ್ ಮಾಡಿ</string>
+    <string name="android_may_refuse_the_first_time">ನೀವು APK ಅನ್ನು ಸ್ವತಃ ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿದ್ದರೆ, Android ಮೊದಲ ಬಾರಿ ನಿರಾಕರಿಸಬಹುದು (‘ನಿರ್ಬಂಧಿತ ಸೆಟ್ಟಿಂಗ್’ ಅಥವಾ “ಆ್ಯಪ್‌ಗೆ ಪ್ರವೇಶವನ್ನು ನಿರಾಕರಿಸಲಾಗಿದೆ”). ಅದರ ನಂತರವೇ ⋮ ಮೆನುವಿನಲ್ಲಿ ‘ನಿರ್ಬಂಧಿತ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಅನುಮತಿಸಿ’ ಕಾಣಿಸುತ್ತದೆ.</string>
     <plurals name="installing_models">
         <item quantity="one">%d ಮಾಡೆಲ್ ಇನ್‌ಸ್ಟಾಲ್ ಆಗುತ್ತಿದೆ</item>
         <item quantity="other">%d ಮಾಡೆಲ್‌ಗಳು ಇನ್‌ಸ್ಟಾಲ್ ಆಗುತ್ತಿವೆ</item>

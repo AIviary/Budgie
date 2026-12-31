@@ -826,6 +826,9 @@
     <string name="downloading_a_model">Telecargament d\'un modèl</string>
     <string name="missing_set_it_in_budgie">Manca : %1$s. Configuratz-o dins Budgie.</string>
     <string name="budgie_uses_androids_accessibility_service">Budgie utiliza lo servici d\'accessibilitat d\'Android per tres causas :</string>
+    <string name="did_android_refuse">Android a refusat ?</string>
+    <string name="open_app_info_then_turn_on_again">Dobrissètz las infòs de l\'aplicacion, tocatz ⋮ ennaut a drecha, causissètz « Autorizar los paramètres restrenhuts ». Puèi activatz tornarmai Budgie</string>
+    <string name="android_may_refuse_the_first_time">Android pòt refusar lo primièr còp (« Paramètre restrenhut » o « L\'accès es estat refusat a l\'aplicacion ») s\'avètz installat l\'APK vos. Es pas qu\'aprèp aquò que lo menú ⋮ prepausa « Autorizar los paramètres restrenhuts ».</string>
     <plurals name="installing_models">
         <item quantity="other">Installacion de %d modèls</item>
     </plurals>
