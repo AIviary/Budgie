@@ -827,8 +827,8 @@ class SetupWizardActivity : StatusScreen() {
         private const val STATE_PICKED_MODE = "picked_cleanup_mode"
 
 
-        private const val AUDIO_NOTE = R.string.on_this_phone_your_recording
+        private val AUDIO_NOTE: Int = R.string.on_this_phone_your_recording
 
-        private const val RESTRICTED_NOTE = R.string.android_may_refuse_the_first_time
+        private val RESTRICTED_NOTE: Int = R.string.android_may_refuse_the_first_time
     }
 }

@@ -43,4 +43,13 @@ class TranslatedStringsTest {
             .filterNot { File(res, "values-${folders[it] ?: it}/strings.xml").exists() }
         assertEquals(emptyList<String>(), missing)
     }
+
+    @Test
+    fun `no const copies a resource ID`() {
+        // The IDs are still 0 when Kotlin compiles, and a const keeps that 0: showing it ends the app.
+        val copied = Regex("""const val \w+(: Int)?\s*=\s*(\w+\.)*M?R\.\w+\.\w+""")
+        val found = File("src/main/kotlin").walk().filter { it.extension == "kt" }
+            .flatMap { file -> copied.findAll(file.readText()).map { "${file.name}: ${it.value}" } }.toList()
+        assertEquals(emptyList<String>(), found)
+    }
 }

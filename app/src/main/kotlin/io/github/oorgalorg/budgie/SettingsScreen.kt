@@ -1231,7 +1231,7 @@ abstract class SettingsScreen protected constructor() : AppCompatActivity() {
         const val REQUEST_MIC_ROW: Int = 4
 
         private const val PICKER_LIST_DP = 300
-        private const val CANCEL = R.string.cancel
+        private val CANCEL: Int = R.string.cancel
     }
 }
 

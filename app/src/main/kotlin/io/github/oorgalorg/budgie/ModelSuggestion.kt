@@ -119,5 +119,5 @@ internal fun fitText(model: Model, memory: PhoneMemory): UiText =
 internal fun languagesText(model: Model, spoken: String): UiText {
     val including = model.languages.including
     return if (including == null || spoken !in model.languages.codes) UiText(model.languages.text)
-    else UiText(including, Translation.languageName(spoken))
+    else UiText(including, UiText.Language(spoken))
 }
