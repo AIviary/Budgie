@@ -13,7 +13,7 @@ This is a beta of 2.6.0.
 - Qwen3-ASR 0.6B, a local model for 30 languages, such as Hindi, Turkish, Thai, Indonesian and Malay (987 MB), for phones with 12 GB of memory or more.
 
 ### Changed
-- The setup assistant suggests a speech model that knows both the language you dictate in and your phone's language, where a good one does.
+- The setup assistant now looks at both the language you dictate in and your phone's language. It suggests a model that knows both. If only a less accurate model does, it suggests the best one for the language you dictate in.
 - Each suggested model says why it is suggested, and in red what speaks against it, such as "Doesn't support Hindi".
 
 ## 2.6.0-beta.1 – 2026-12-31
