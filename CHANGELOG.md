@@ -4,6 +4,10 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+## 2.6.0-beta.3 – 2026-12-31
+
+This is a beta of 2.6.0.
+
 ### Fixed
 - The setup assistant no longer closes after the language page. Its pages for offline or cloud, the floating button and keyboard voice typing ended the app, and so did the lists to choose from, such as the languages.
 - The number of languages a model knows now names your language in the app's language, not in English.

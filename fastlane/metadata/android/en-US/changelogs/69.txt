@@ -1,0 +1,1 @@
+Beta. The setup assistant no longer closes after the language page. Its pages for offline or cloud, the floating button and keyboard voice typing ended the app, and so did the lists to choose from, such as the languages. The number of languages a model knows now names your language in the app's language, not in English.
