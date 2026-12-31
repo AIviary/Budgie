@@ -7,6 +7,7 @@ import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import java.io.File
@@ -19,22 +20,21 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
     /** A multilingual Whisper, which can translate into English; computed once, on first use. */
     val canTranslateToEnglish: Boolean by lazy { isMultilingualWhisper(config) }
 
-    val isWhisper: Boolean get() = config.modelConfig.whisper.encoder.isNotEmpty()
+    /** Whisper and SenseVoice: loaded with the user's language, and accurate only on short pieces. */
+    val usesLanguage: Boolean
+        get() = config.modelConfig.whisper.encoder.isNotEmpty() || config.modelConfig.senseVoice.model.isNotEmpty()
 
-    /** The language a Whisper was loaded with ("" = detect). */
-    val language: String get() = config.modelConfig.whisper.language
-
-    /** Blocking. Whisper audio is decoded in [WhisperChunks] pieces. */
+    /** Blocking. Whisper and SenseVoice audio is decoded in [WhisperChunks] pieces. */
     fun transcribe(samples: FloatArray, sampleRate: Int = Audio.SAMPLE_RATE, translateToEnglish: Boolean = false): String {
         val translating = translateToEnglish && canTranslateToEnglish
         try {
             // Inside the try: a switch that throws half-way is still switched back below.
             if (translating) recognizer.setConfig(withWhisperTask(config, "translate"))
-            val ranges = if (isWhisper) WhisperChunks.pieces(samples, sampleRate) else listOf(samples.indices)
+            val ranges = if (usesLanguage) WhisperChunks.pieces(samples, sampleRate) else listOf(samples.indices)
             val whole = ranges.singleOrNull()?.let { it.first == 0 && it.last == samples.lastIndex } == true
             if (whole) return decode(samples, sampleRate)
             val seconds = samples.size.toFloat() / sampleRate
-            Log.i(TAG, "Whisper: ${"%.1f".format(java.util.Locale.ROOT, seconds)}s of audio in ${ranges.size} pieces")
+            Log.i(TAG, "Decoding ${"%.1f".format(java.util.Locale.ROOT, seconds)}s of audio in ${ranges.size} pieces")
             return LiveSegmenter.joinParts(ranges.map { decode(samples.copyOfRange(it.first, it.last + 1), sampleRate) })
         } finally {
             // Also after a failed decode: the next dictation must transcribe, not translate.
@@ -59,6 +59,8 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
 
     companion object Loader {
         private const val TAG: String = "LocalTranscriber"
+
+        private val SENSE_VOICE_LANGUAGES = setOf("zh", "yue", "ja", "ko", "en")
 
         /** The thread count for an install that never stored `num_threads`: the cores, 1 to 4. */
         val DEFAULT_THREADS: Int get() = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
@@ -124,6 +126,7 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
                 model.moonshine.preprocessor, model.moonshine.encoder,
                 model.moonshine.uncachedDecoder, model.moonshine.cachedDecoder,
                 model.nemo.model,
+                model.senseVoice.model,
             )
             return paths.filter { it.isNotEmpty() }.distinct().map(::File)
         }
@@ -201,6 +204,11 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
                     model.modelType = "nemo_transducer"
                 }
                 ModelFamily.NEMO_CTC -> model.nemo = OfflineNemoEncDecCtcModelConfig(model = path("model") ?: return null)
+                ModelFamily.SENSE_VOICE -> model.senseVoice = OfflineSenseVoiceModelConfig(
+                    model = path("model") ?: return null,
+                    // sherpa-onnx refuses any other language; "" detects.
+                    language = language.takeIf { it in SENSE_VOICE_LANGUAGES }.orEmpty(),
+                )
             }
             return OfflineRecognizerConfig(modelConfig = model)
         }
@@ -222,7 +230,13 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
                     ModelFamily.NEMO_TRANSDUCER.takeIf { type("encoder").startsWith("EncDec") }
                 encoder && decoder -> ModelFamily.WHISPER.takeIf { type("encoder").startsWith("whisper") }
                 pick(names, "model") != null ->
-                    type("model").let { t -> ModelFamily.NEMO_CTC.takeIf { t.startsWith("EncDec") && "CTC" in t } }
+                    type("model").let { t ->
+                        when {
+                            t == "sense_voice_ctc" -> ModelFamily.SENSE_VOICE
+                            t.startsWith("EncDec") && "CTC" in t -> ModelFamily.NEMO_CTC
+                            else -> null
+                        }
+                    }
                 else -> null
             }
             if (family == null) Log.w(TAG, "Unknown model layout in ${dir.name}: ${names.sorted()}")

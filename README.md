@@ -118,18 +118,17 @@ Insert order: [docs/using.md](docs/using.md).
 
 **Offline (default).** Audio never leaves the phone.
 
-| Model | Size | Languages | Notes |
+| Model | Size | Languages | Accuracy |
 |---|---:|---|---|
-| Parakeet 110M | 132 MB | English | Best value |
-| Moonshine Tiny | 124 MB | English | Fastest |
-| Whisper Base | 161 MB | 99 languages | Small, many languages |
-| Whisper Small | 375 MB | 99 languages | More accurate Whisper |
-| Parakeet 0.6B | 671 MB | 25 European languages | Best quality |
-| Parakeet Ultra | 672 MB | 25 European languages | Most accurate |
+| Parakeet 110M | 132 MB | English | Good |
+| Whisper Base | 161 MB | 99 languages | Basic |
+| Whisper Small | 375 MB | 99 languages | Fair |
+| SenseVoice Small | 240 MB | Mandarin, Cantonese, Japanese, Korean, English | Good |
+| Parakeet Ultra | 672 MB | 25 European languages | Excellent |
 
 Tap a model to download it. Tap again to select it. Use the bin icon to delete it. **✕** cancels a download and throws away what it fetched. An interrupted download can continue. Tap the row. A damaged download shows "The download was damaged. Try again."
 
-Whisper and cloud transcription use **Your language** (default: detect).
+Whisper, SenseVoice and cloud transcription use **Your language** (default: detect).
 
 Downloads: [docs/using.md](docs/using.md).
 
@@ -267,6 +266,7 @@ Budgie started as a fork of [Phone Whisper](https://github.com/kafkasl/phone-whi
 | Parakeet 110M, Parakeet 0.6B v3 | NVIDIA | CC BY 4.0 |
 | [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) | Moondream | CC BY 4.0 |
 | Whisper Base, Whisper Small | OpenAI | Apache 2.0 (weights), MIT (code) |
+| [SenseVoice Small](https://github.com/FunAudioLLM/SenseVoice) | FunAudioLLM, Alibaba Group | [FunASR Model License 1.1](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE) |
 | Moonshine Tiny | Useful Sensors | MIT |
 | sherpa-onnx conversions | Fangjun Kuang ([csukuangfj](https://huggingface.co/csukuangfj)) | as the original models |
 | OkHttp, AndroidX, Material Components, Apache Commons Compress | Square, Google, Apache Software Foundation | Apache 2.0 |

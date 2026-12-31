@@ -597,7 +597,7 @@ class SetupFlowTest {
     fun `the recommended models are in the catalog and differ by language`() {
         val offered = MODEL_CATALOG.filter { !it.legacy }.map { it.name }
         assertEquals("Parakeet 110M", recommendedModelName("en"))
-        assertEquals("Parakeet 0.6B", recommendedModelName("de"))
+        assertEquals("Parakeet Ultra", recommendedModelName("de"))
         for (language in listOf("en", "de", "fr", "")) assertTrue(language, recommendedModelName(language) in offered)
         assertNotEquals(recommendedModelName("en"), recommendedModelName("de"))
     }

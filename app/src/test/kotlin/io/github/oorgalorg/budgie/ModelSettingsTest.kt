@@ -112,8 +112,8 @@ class ModelSettingsTest {
     private val parakeet = ModelLoadKey(model = "parakeet-0.6b", threads = 4, cluster = "auto", language = "")
 
     @Test fun `the same key needs no reload`() {
-        assertFalse(needsReload(parakeet, loadedIsWhisper = false, wanted = parakeet.copy()))
-        assertFalse(needsReload(parakeet, loadedIsWhisper = true, wanted = parakeet.copy()))
+        assertFalse(needsReload(parakeet, loadedUsesLanguage = false, wanted = parakeet.copy()))
+        assertFalse(needsReload(parakeet, loadedUsesLanguage = true, wanted = parakeet.copy()))
     }
 
     @Test fun `a different model, thread count or cluster needs a reload`() {
@@ -124,9 +124,9 @@ class ModelSettingsTest {
         }
     }
 
-    @Test fun `the language counts only for Whisper`() {
-        assertFalse(needsReload(parakeet, loadedIsWhisper = false, wanted = parakeet.copy(language = "de")))
-        assertTrue(needsReload(parakeet, loadedIsWhisper = true, wanted = parakeet.copy(language = "de")))
+    @Test fun `the language counts only for a model that uses it`() {
+        assertFalse(needsReload(parakeet, loadedUsesLanguage = false, wanted = parakeet.copy(language = "de")))
+        assertTrue(needsReload(parakeet, loadedUsesLanguage = true, wanted = parakeet.copy(language = "de")))
     }
 
     // --- What the sync does ---
@@ -187,7 +187,7 @@ class ModelSettingsTest {
         val loaded = modelLoadKey("parakeet-0.6b", storedThreads = 4, cores = 8, cluster = "1", language = "")
         val wanted = modelLoadKey("parakeet-0.6b", storedThreads = 4, cores = 8, cluster = "1", language = "de")
         assertEquals(4, wanted.threads)
-        assertEquals(NONE, modelSyncAction(true, loaded, loadedIsWhisper = false, wanted = wanted, allowLoad = false))
-        assertEquals(RELOAD, modelSyncAction(true, loaded, loadedIsWhisper = true, wanted = wanted, allowLoad = false))
+        assertEquals(NONE, modelSyncAction(true, loaded, loadedUsesLanguage = false, wanted = wanted, allowLoad = false))
+        assertEquals(RELOAD, modelSyncAction(true, loaded, loadedUsesLanguage = true, wanted = wanted, allowLoad = false))
     }
 }
