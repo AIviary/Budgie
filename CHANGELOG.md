@@ -4,6 +4,25 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+## 2.5.0 – 2026-12-30
+
+### Added
+- A custom server on this phone may use `http://`, for example `http://127.0.0.1:9931`. Budgie shows no warning for loopback HTTP.
+- A custom server on the local network may use `http://`. Budgie warns that others on the network can see the text and the API key. A public host still needs `https://`.
+- Budgie trusts a user-installed certificate authority for a custom server when the resolved address is loopback or LAN. Public hosts still use the system certificate authorities only.
+- **Button and hot bar** has a **Screen** row when more than one screen is connected. The floating button can sit on another screen, such as the bottom screen of a dual-screen handheld.
+
+### Changed
+- **Report a problem** opens the GitHub issues page. Tap **New issue** there to pick a template.
+- The setup assistant's AI cleanup page and the **Cleanup** screen say that a third-party model can return incomplete, incorrect, or unexpected text. Review the text before you use it. The privacy policy says the same.
+- Budgie checks the resolved address of a custom server. A name that looks local and resolves to a public IP is refused for HTTP, with "This name resolves to a public address. Use https."
+- New Parakeet Ultra downloads come from the official sherpa-onnx Hugging Face pack. The installed size is 672 MB. An Ultra model already on the phone still works. Delete it and download it again to get the official files.
+
+### Fixed
+- Turning on the accessibility service no longer crashes. The overlay asked Android for the window manager while the service was still being created.
+- The LAN HTTP warning stays under the server address while you type an IP address. It disappeared at the first period.
+- **Button and hot bar** shows the **Screen** row on a dual-screen device such as the AYN Thor.
+
 ## 2.5.0-beta.3 – 2026-12-30
 
 This is a beta of 2.5.0.
