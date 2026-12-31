@@ -39,15 +39,15 @@ internal class BatterySettingsActivity : SettingsScreen() {
     }
 
     override fun buildScreen(savedInstanceState: Bundle?) {
-        setScreen("Battery and speed") {
-            addView(note("These settings are for speech to text on this phone. The cloud doesn't use them."))
+        setScreen(getString(R.string.battery_and_speed)) {
+            addView(note(getString(R.string.these_settings_are_for_speech)))
             for (preset in SpeedPreset.entries) addView(presetRow(preset))
-            val own = settingsRow(SpeedPreset.OWN_MIX, "The settings below, as you set them", radio(checked = true))
+            val own = settingsRow(getString(SpeedPreset.OWN_MIX), getString(R.string.the_settings_below_as_you), radio(checked = true))
             markCheckable(own, CheckableKind.RADIO, true)
             onRefresh { own.isVisible = shownPreset == null }
             addView(own)
-            addView(sectionHeader("What it is made of"))
-            val threads = settingsRow("CPU threads", "", icon = R.drawable.ic_sym_memory) { pickThreads() }
+            addView(sectionHeader(getString(R.string.what_it_is_made_of)))
+            val threads = settingsRow(getString(R.string.cpu_threads), "", icon = R.drawable.ic_sym_memory) { pickThreads() }
             val threadsShown = threads.subtitle()
             onRefresh {
                 val shown = shownThreads()
@@ -55,49 +55,43 @@ internal class BatterySettingsActivity : SettingsScreen() {
                 threadsShown.visibility = View.VISIBLE
             }
             addView(threads)
-            addView(note("More threads transcribe faster but use more battery."))
+            addView(note(getString(R.string.more_threads_transcribe_faster_but)))
             val capNote = note("")
             onRefresh { showCap(capNote) }
             addView(capNote)
 
             if (clusters.size >= 2) {
-                val coreOptions = listOf(Pair(CpuClusters.AUTO, "Automatic")) +
-                    clusters.map { Pair(it.index.toString(), it.label) }
+                val coreOptions = listOf(Pair(CpuClusters.AUTO, getString(R.string.automatic))) +
+                    clusters.map { Pair(it.index.toString(), text(it.label)) }
                 addView(choiceRow(
-                    "CPU cores", coreOptions, R.drawable.ic_sym_memory,
+                    getString(R.string.cpu_cores), coreOptions, R.drawable.ic_sym_memory,
                     // A stored cluster this phone doesn't have runs as Automatic, and shows so.
                     current = { prefs()[Prefs.CPU_CLUSTER].takeIf { stored -> coreOptions.any { it.first == stored } } ?: CpuClusters.AUTO },
                     onPick = { choice -> prefs().edit { put(Prefs.CPU_CLUSTER, choice) } },
                 ))
                 addView(note(
-                    "Automatic lets Android spread transcription over all cores. Little cores use less battery " +
-                        "but transcribe slower; big cores are fastest."
+                    getString(R.string.automatic_lets_android_spread_transcription)
                 ))
             }
 
-            val idleOptions = Prefs.IDLE_RELEASE_CHOICES.map { Pair(it, if (it == 0) "Never" else "After $it minutes") }
-            addView(choiceRow("Free model memory when idle", idleOptions, R.drawable.ic_sym_memory_alt, Prefs.IDLE_RELEASE_MINUTES))
+            val idleOptions = Prefs.IDLE_RELEASE_CHOICES.map { Pair(it, if (it == 0) getString(R.string.never) else resources.getQuantityString(R.plurals.after_minutes, it, it)) }
+            addView(choiceRow(getString(R.string.free_model_memory_when_idle), idleOptions, R.drawable.ic_sym_memory_alt, Prefs.IDLE_RELEASE_MINUTES))
             addView(note(
-                "Large models use several hundred MB while loaded, which makes Android more likely to stop the " +
-                    "service. Once freed, the model loads again while you speak; the first dictation after a pause " +
-                    "can take a few seconds longer. Sleep time counts. Budgie frees the model when the phone next " +
-                    "wakes, and it doesn't wake the phone for this."
+                getString(R.string.large_models_use_several_hundred)
             ))
             addView(switchRow(
-                "Free the model when the screen turns off",
-                "Saves memory while the phone is locked. The next dictation loads it again and can take a few " +
-                    "seconds longer.",
+                getString(R.string.free_the_model_when_the),
+                getString(R.string.saves_memory_while_the_phone),
                 Prefs.RELEASE_ON_SCREEN_OFF, R.drawable.ic_sym_lock,
             ))
             addView(switchRow(
-                "Load the model at the first dictation",
-                "Saves memory after the phone starts until you first dictate; that dictation takes a few seconds longer",
+                getString(R.string.load_the_model_at_the),
+                getString(R.string.saves_memory_after_the_phone),
                 Prefs.LAZY_MODEL_LOAD, R.drawable.ic_sym_rocket_launch,
             ))
             val live = switchRow(
-                "Transcribe while you speak",
-                "Each part is transcribed after a pause while you keep talking, so the text is ready sooner. " +
-                    "Needs \"Skip silence\" under Recording.",
+                getString(R.string.transcribe_while_you_speak),
+                getString(R.string.each_part_is_transcribed_after),
                 Prefs.LIVE_TRANSCRIPTION, R.drawable.ic_sym_speed,
             )
             onRefresh {
@@ -119,7 +113,7 @@ internal class BatterySettingsActivity : SettingsScreen() {
 
     private fun presetRow(preset: SpeedPreset): LinearLayout {
         val radio = radio(checked = false)
-        val row = settingsRow(preset.title, preset.subtitle, radio) { pick(preset) }
+        val row = settingsRow(getString(preset.title), getString(preset.subtitle), radio) { pick(preset) }
         onRefresh {
             radio.isChecked = shownPreset == preset
             markCheckable(row, CheckableKind.RADIO, radio.isChecked)
@@ -135,22 +129,22 @@ internal class BatterySettingsActivity : SettingsScreen() {
         }
         if (shownPreset != null) return use()
         showDialog(MaterialAlertDialogBuilder(this)
-            .setTitle("Use ${preset.title}?")
-            .setMessage("This replaces the settings below, which you set yourself.")
-            .setPositiveButton("Replace") { _, _ -> use() }
-            .setNegativeButton("Cancel", null)
+            .setTitle(getString(R.string.use_question, getString(preset.title)))
+            .setMessage(getString(R.string.this_replaces_the_settings_below))
+            .setPositiveButton(getString(R.string.replace)) { _, _ -> use() }
+            .setNegativeButton(getString(R.string.cancel), null)
             .create())
     }
 
     private fun shownThreads(): Int = CpuClusters.shownThreads(prefs()[Prefs.NUM_THREADS], cores, clusterSize)
 
     private fun threadChoices(): List<Pair<Int, String>> =
-        CpuClusters.threadChoices(cores, clusterSize, prefs().threadChoiceDefault(cores))
+        CpuClusters.threadChoices(cores, clusterSize, prefs().threadChoiceDefault(cores)).map { (n, label) -> n to text(label) }
 
     private fun pickThreads() {
         val choices = threadChoices()
         val shown = shownThreads()
-        chooseOne("CPU threads", choices.map { it.second }, choices.indexOfFirst { it.first == shown }) { index ->
+        chooseOne(getString(R.string.cpu_threads), choices.map { it.second }, choices.indexOfFirst { it.first == shown }) { index ->
             val stored = prefs()[Prefs.NUM_THREADS]
             CpuClusters.threadsToStore(choices[index].first, stored, cores, clusterSize)?.let { count ->
                 prefs().edit { put(Prefs.NUM_THREADS, count) }
@@ -167,11 +161,10 @@ internal class BatterySettingsActivity : SettingsScreen() {
             capNote.visibility = View.GONE
             return
         }
-        capNote.text = getString(R.string.cluster_thread_cap, counted(usable, "core"), counted(shown, "thread"), saved)
+        capNote.text = getString(R.string.cluster_thread_cap, resources.getQuantityString(R.plurals.cores, usable, usable),
+            resources.getQuantityString(R.plurals.threads, shown, shown), saved)
         capNote.visibility = View.VISIBLE
     }
-
-    private fun counted(n: Int, noun: String) = if (n == 1) "1 $noun" else "$n ${noun}s"
 
     private companion object {
         /** Material's opacity for disabled content. */

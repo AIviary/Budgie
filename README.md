@@ -34,6 +34,7 @@ Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.m
 - Floating button over the focused text field. Tap to record. Hold to clean up or translate.
 - Keyboard voice typing. Turn it on in Android keyboard settings. A keyboard microphone key can open Budgie.
 - Local transcription.
+- The app itself in 100 languages. All but English are machine translations: [corrections are welcome](CONTRIBUTING.md#translations).
 - Optional cleanup and translation with your own API key. No Budgie account.
 - Inserts text into the field where you started. Never writes into a password field.
 - Vocabulary for names and spellings. Cleanup styles you can switch and adjust.
@@ -66,12 +67,13 @@ The setup assistant walks through:
 
 1. Welcome, with a link to the privacy policy
 2. Microphone permission
-3. Offline or online transcription. This page says where your recording goes.
-4. A local model, or a cloud provider and API key
-5. Floating button, keyboard voice typing, or both
-6. Each chosen path. The floating button needs the accessibility service. Read the explanation and agree first. Keyboard voice typing opens Android keyboard settings. A keyboard-only first run skips the accessibility explanation.
-7. AI cleanup, yes or not now. A yes walks you through the service and its key, when to clean up, a style with a live example, and a tone
-8. A last page with the status card, anything still to do, a field to try a dictation in, and links to your settings
+3. The language you dictate in. It starts with your phone's language
+4. Offline or online transcription. This page says where your recording goes.
+5. A local model, or a cloud provider and API key. Budgie suggests one or two models for your language and your phone's memory; the others are under **See all models**
+6. Floating button, keyboard voice typing, or both
+7. Each chosen path. The floating button needs the accessibility service. Read the explanation and agree first. Keyboard voice typing opens Android keyboard settings. A keyboard-only first run skips the accessibility explanation.
+8. AI cleanup, yes or not now. A yes walks you through the service and its key, when to clean up, a style with a live example, and a tone
+9. A last page with the status card, anything still to do, a field to try a dictation in, and links to your settings
 
 Skip the assistant if you prefer. Run it again under **Help and about → Run setup again**.
 

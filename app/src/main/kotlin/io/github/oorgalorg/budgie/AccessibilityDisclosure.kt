@@ -17,22 +17,15 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
  */
 internal object AccessibilityDisclosure {
     /** The approved wording (D2): the parts are separated by one blank line. */
-    val TEXT: String = listOf(
-        "Budgie uses Android's accessibility service for three things:",
+    val TEXT: UiText = listOf(
+        UiText(R.string.budgie_uses_androids_accessibility_service),
         listOf(
-            "• to put your dictation into the text field you are typing in, after you use the button",
-            "• to notice when a text field takes input or a keyboard is open, so the button can appear " +
-                "only then and never over a password field, and which app is in front, if you pick apps " +
-                "for the button",
-            "• to see which app you are dictating into, so the style, tone and language you pick there can be " +
-                "used there again; only the name of an app you pick them in, or set up on the App by app screen, is saved, " +
-                "on your phone and in your Android backup",
-        ).joinToString("\n"),
-        "Apart from noticing text fields and the keyboard, it does nothing until you use the button. " +
-            "To place your text at the cursor and check that it arrived, it reads the text of that one " +
-            "field, in memory only. It never logs, saves or sends what your text fields or your screen " +
-            "contain.",
-    ).joinToString("\n\n")
+            UiText(R.string.to_put_your_dictation_into),
+            UiText(R.string.to_notice_when_a_text),
+            UiText(R.string.to_see_which_app_you),
+        ).joined("\n"),
+        UiText(R.string.apart_from_noticing_text_fields),
+    ).joined("\n\n")
 
     // The consent pref is read and written only here, so its meaning has one home.
 
@@ -61,13 +54,13 @@ internal object AccessibilityDisclosure {
             return
         }
         val disclosure = MaterialAlertDialogBuilder(activity).apply {
-            setTitle("Accessibility permission")
-            setMessage(TEXT)
-            setPositiveButton("Agree and continue") { _, _ ->
+            setTitle(activity.getString(R.string.accessibility_permission))
+            setMessage(activity.text(TEXT))
+            setPositiveButton(activity.getString(R.string.agree_and_continue)) { _, _ ->
                 giveConsent(activity)
                 openSettings(activity)
             }
-            setNegativeButton("Not now") { _, _ -> }
+            setNegativeButton(activity.getString(R.string.not_now)) { _, _ -> }
         }.create()
         show(disclosure)
     }
@@ -77,7 +70,7 @@ internal object AccessibilityDisclosure {
         ServiceWatch.noteSettingsOpened()
         activity.startFirst(
             listOf(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)),
-            "Can't open the accessibility settings on this phone",
+            R.string.cant_open_the_accessibility_settings,
         )
     }
 
@@ -87,6 +80,6 @@ internal object AccessibilityDisclosure {
      */
     fun openAppInfo(activity: Activity) {
         val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null))
-        activity.startFirst(listOf(details), "Can't open the app info screen on this phone")
+        activity.startFirst(listOf(details), R.string.cant_open_the_app_info)
     }
 }

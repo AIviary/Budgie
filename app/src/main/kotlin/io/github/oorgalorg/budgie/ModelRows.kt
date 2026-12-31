@@ -14,6 +14,7 @@ import com.google.android.material.R as MR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.progressindicator.LinearProgressIndicator
+import java.util.Locale
 
 // docs/specs/04-models-and-downloads.md, "The model row: built here, viewed in PR 7".
 
@@ -25,12 +26,17 @@ data class ModelRowInput(
     val model: Model,
     val installed: Boolean,
     val download: DownloadState?,
-    val lastError: String?,
+    val lastError: UiText?,
     val paused: Float?,
     val selected: String?,
     val pending: String?,
     val deleting: Boolean,
     val style: RowStyle,
+    val enoughMemory: Boolean,
+    /** The dictation language, or the phone's while it is detected. */
+    val language: String,
+    /** Why to pick the assistant's second suggestion. */
+    val reason: UiText? = null,
 )
 
 /** The row's second line; the binder turns it into text. */
@@ -42,12 +48,13 @@ sealed interface RowSubtitle {
     data object Installing : RowSubtitle
 
     /** The last error, in the theme's error color. */
-    data class Failed(val message: String) : RowSubtitle
+    data class Failed(val message: UiText) : RowSubtitle
 
     /** "Paused at N%. Tap to continue." */
     data class Paused(val percent: Int) : RowSubtitle
 
-    data class Info(val text: String) : RowSubtitle
+    /** One line each. */
+    data class Info(val lines: List<UiText>) : RowSubtitle
 }
 
 sealed interface RowProgress {
@@ -69,9 +76,9 @@ data class ModelRowState(
     val progress: RowProgress,
     val subtitle: RowSubtitle,
     val button: RowButton,
-    val buttonDescription: String?,
+    val buttonDescription: UiText?,
     val delete: RowDelete,
-    val deleteDescription: String?,
+    val deleteDescription: UiText?,
     val tap: RowTap,
 )
 
@@ -87,9 +94,13 @@ fun modelRowState(input: ModelRowInput): ModelRowState {
         // An installed model never shows an error of an earlier attempt.
         !input.installed && input.lastError != null -> RowSubtitle.Failed(input.lastError)
         !input.installed && input.paused != null -> RowSubtitle.Paused(wholePercent(input.paused))
-        list -> RowSubtitle.Info("${model.accuracy.word} accuracy · ${model.sizeMb} MB\n${model.languages}")
-        input.installed -> RowSubtitle.Info("Installed · ${model.languages}")
-        else -> RowSubtitle.Info("${model.sizeMb} MB · ${model.languages}")
+        else -> RowSubtitle.Info(listOfNotNull(
+            input.reason,
+            UiText(model.accuracy.text),
+            languagesText(model, input.language),
+            fitText(model, input.enoughMemory),
+            if (input.installed) UiText(R.string.model_installed, model.sizeMb) else UiText(R.string.download_size, model.sizeMb),
+        ))
     }
     val button = when {
         running -> RowButton.CANCEL
@@ -115,14 +126,14 @@ fun modelRowState(input: ModelRowInput): ModelRowState {
         subtitle = subtitle,
         button = button,
         buttonDescription = when (button) {
-            RowButton.DOWNLOAD -> "Download ${model.name}"
-            RowButton.CANCEL -> "Cancel download of ${model.name}"
+            RowButton.DOWNLOAD -> UiText(R.string.download_named, model.name)
+            RowButton.CANCEL -> UiText(R.string.cancel_download_of, model.name)
             RowButton.NONE -> null
         },
         delete = delete,
         deleteDescription = when (delete) {
-            RowDelete.INSTALLED -> "Delete ${model.name}"
-            RowDelete.PARTIAL -> "Delete the paused download of ${model.name}"
+            RowDelete.INSTALLED -> UiText(R.string.delete_named, model.name)
+            RowDelete.PARTIAL -> UiText(R.string.delete_the_paused_download_of, model.name)
             RowDelete.NONE -> null
         },
         tap = when {
@@ -160,7 +171,7 @@ internal class ModelRowBinder(
         val delete: MaterialButton? = null,
     )
 
-    private class Bound(val model: Model, val views: Views) {
+    private class Bound(val model: Model, val views: Views, val reason: UiText?) {
         var shown: ModelRowState? = null
     }
 
@@ -168,8 +179,8 @@ internal class ModelRowBinder(
     private var listening = false
     private val listener: (Model, DownloadState) -> Unit = { model, state -> onEvent(model, state) }
 
-    fun bind(model: Model, views: Views) {
-        rows[model.archive] = Bound(model, views)
+    fun bind(model: Model, views: Views, reason: UiText? = null) {
+        rows[model.archive] = Bound(model, views, reason)
         views.row.setOnClickListener { onTap(model) }
         views.action?.setOnClickListener {
             when (rows[model.archive]?.shown?.button) {
@@ -202,6 +213,9 @@ internal class ModelRowBinder(
             pending = ModelDownloader.pendingSelection(),
             deleting = isDeleting(model),
             style = style,
+            enoughMemory = screen.hasEnoughMemory(),
+            language = prefs[Prefs.LANGUAGE].ifEmpty { dictationLanguage(Locale.getDefault()) },
+            reason = bound.reason,
         ))
         show(bound, state)
     }
@@ -337,11 +351,11 @@ internal class ModelRowBinder(
                 RowButton.CANCEL -> button.setIconResource(R.drawable.ic_sym_close)
                 RowButton.NONE -> Unit
             }
-            button.contentDescription = state.buttonDescription
+            button.contentDescription = state.buttonDescription?.let(screen::text)
         }
         views.delete?.let {
             it.visibility = if (state.delete == RowDelete.NONE) View.GONE else View.VISIBLE
-            it.contentDescription = state.deleteDescription
+            it.contentDescription = state.deleteDescription?.let(screen::text)
         }
         bound.shown = state
     }
@@ -351,9 +365,9 @@ internal class ModelRowBinder(
         view.text = when (subtitle) {
             is RowSubtitle.Progress -> screen.getString(R.string.download_progress, subtitle.percent)
             RowSubtitle.Installing -> screen.getString(R.string.installing)
-            is RowSubtitle.Failed -> subtitle.message
-            is RowSubtitle.Paused -> "Paused at ${subtitle.percent}%. Tap to continue."
-            is RowSubtitle.Info -> subtitle.text
+            is RowSubtitle.Failed -> screen.text(subtitle.message)
+            is RowSubtitle.Paused -> screen.getString(R.string.paused_at_tap_to_continue, subtitle.percent)
+            is RowSubtitle.Info -> subtitle.lines.joinToString("\n") { screen.text(it) }
         }
         val color = if (subtitle is RowSubtitle.Failed) androidx.appcompat.R.attr.colorError else MR.attr.colorOnSurfaceVariant
         view.setTextColor(MaterialColors.getColor(view, color))

@@ -75,7 +75,7 @@ public object TranscriberClient {
         val missing = target.missingSetup
         val offer = target.provider?.transcription
         if (missing != null || offer == null) {
-            callback(Result(null, "Set the ${missing ?: "cloud provider"} in Budgie")); return
+            callback(Result(null, NOT_SET_UP)); return
         }
         val upload: RequestBody = when (offer.wire) {
             TranscriptionWire.OPENAI_MULTIPART -> openAiBody(pcm, target.model, language)
@@ -101,6 +101,16 @@ public object TranscriberClient {
     }
 
     /**
+     * The languages sent to a cloud service: those OpenAI has long documented for transcription.
+     * A service may refuse the code of any other, which would lose the dictation, so it detects them.
+     */
+    val CLOUD_LANGUAGES: Set<String> = setOf(
+        "af", "ar", "hy", "az", "be", "bs", "bg", "ca", "zh", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "gl", "de",
+        "el", "he", "hi", "hu", "is", "id", "it", "ja", "kn", "kk", "ko", "lv", "lt", "mk", "ms", "mr", "mi", "ne", "no",
+        "fa", "pl", "pt", "ro", "ru", "sr", "sk", "sl", "es", "sw", "sv", "tl", "ta", "th", "tr", "uk", "ur", "vi", "cy",
+    )
+
+    /**
      * The multipart form OpenAI and custom servers get: model, response_format, language (if set),
      * and the WAV as `audio.wav`, written from [pcm] itself with an exact length.
      */
@@ -108,7 +118,7 @@ public object TranscriberClient {
         MultipartBody.Builder().setType(MultipartBody.FORM).apply {
             addFormDataPart("model", model)
             addFormDataPart("response_format", "json")
-            if (language.isNotEmpty()) addFormDataPart("language", language)
+            if (language in CLOUD_LANGUAGES) addFormDataPart("language", language)
             addFormDataPart("file", "audio.wav", WavWriter.requestBody(pcm))
         }.build()
 
@@ -119,7 +129,7 @@ public object TranscriberClient {
     fun openRouterBody(pcm: ByteArray, model: String, language: String = ""): RequestBody {
         val head = buildString {
             append("{\"model\":").append(JSONObject.quote(model))
-            if (language.isNotEmpty()) append(",\"language\":").append(JSONObject.quote(language))
+            if (language in CLOUD_LANGUAGES) append(",\"language\":").append(JSONObject.quote(language))
             append(",\"input_audio\":{\"data\":\"")
         }
         return base64WavJson(head, pcm, "\",\"format\":\"wav\"}}")

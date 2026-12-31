@@ -1,15 +1,17 @@
 package io.github.oorgalorg.budgie
 
+import androidx.annotation.StringRes
+
 // Pure status lines of the two input paths and rules of keyboard voice typing in the settings. No Android types.
 
-internal const val FLOATING_BUTTON_ON = "Floating button is on"
-internal const val FLOATING_BUTTON_OFF = "Floating button is off"
-internal const val KEYBOARD_VOICE_TYPING_ON = "Keyboard voice typing is on"
-internal const val KEYBOARD_VOICE_TYPING_OFF = "Keyboard voice typing is off"
-internal const val KEYBOARD_VOICE_TYPING_WARNING =
-    "When voice typing is on, Budgie can see the selected text field. Budgie does not read that field. The permission is required."
-internal const val KEYBOARD_VOICE_TYPING_GBOARD =
-    "Keyboard voice typing does not work with Gboard. The Floating button still works with Gboard."
+internal val FLOATING_BUTTON_ON: Int = R.string.floating_button_is_on
+internal val FLOATING_BUTTON_OFF: Int = R.string.floating_button_is_off
+internal val KEYBOARD_VOICE_TYPING_ON: Int = R.string.keyboard_voice_typing_is_on
+internal val KEYBOARD_VOICE_TYPING_OFF: Int = R.string.keyboard_voice_typing_is_off
+internal val KEYBOARD_VOICE_TYPING_WARNING: Int =
+    R.string.when_voice_typing_is_on
+internal val KEYBOARD_VOICE_TYPING_GBOARD: Int =
+    R.string.keyboard_voice_typing_does_not
 
 /**
  * Settings actions to try, in order. Input-method settings list voice methods so the user can
@@ -20,10 +22,10 @@ internal val KEYBOARD_VOICE_TYPING_SETTINGS_ACTIONS = listOf(
     "android.settings.VOICE_INPUT_SETTINGS",
 )
 
-internal const val KEYBOARD_VOICE_TYPING_SETTINGS_FAILED =
-    "Can't open the keyboard settings on this phone"
+internal val KEYBOARD_VOICE_TYPING_SETTINGS_FAILED: Int =
+    R.string.cant_open_the_keyboard_settings
 
-internal data class InputPathStatus(val floatingButton: String, val keyboardVoiceTyping: String)
+internal data class InputPathStatus(@StringRes val floatingButton: Int, @StringRes val keyboardVoiceTyping: Int)
 
 /** The lines at the top of main settings. [floatingButtonOn] is true while the accessibility service is switched on. */
 internal fun inputPathStatus(floatingButtonOn: Boolean, keyboardVoiceTypingOn: Boolean): InputPathStatus =
@@ -33,8 +35,8 @@ internal fun inputPathStatus(floatingButtonOn: Boolean, keyboardVoiceTypingOn: B
     )
 
 /** Subtitle of the row that opens keyboard settings. Android holds the only switch. */
-internal fun keyboardVoiceTypingRowSubtitle(on: Boolean): String =
-    if (on) "On" else "Tap to turn on in keyboard settings"
+internal fun keyboardVoiceTypingRowSubtitle(on: Boolean): UiText =
+    if (on) UiText(R.string.on) else UiText(R.string.tap_to_turn_on_in_keyboard)
 
 /**
  * Whether an enabled input method is this package and class.

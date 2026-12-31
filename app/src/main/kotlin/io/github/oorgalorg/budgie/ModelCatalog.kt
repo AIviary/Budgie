@@ -1,5 +1,7 @@
 package io.github.oorgalorg.budgie
 
+import androidx.annotation.StringRes
+
 // docs/specs/04-models-and-downloads.md, "The catalog". Each size and SHA-256 below is the
 // published file's, pinned to a commit, so a download can be checked byte for byte; ModelCatalogTest
 // compares every value with app/src/test/resources/model_catalog.txt so none changes by accident.
@@ -19,15 +21,37 @@ sealed interface ModelSource {
 /** How sherpa-onnx loads a model; an installed catalog model is configured by this. */
 enum class ModelFamily { NEMO_CTC, NEMO_TRANSDUCER, WHISPER, MOONSHINE, SENSE_VOICE }
 
-/** How accurate a model is, best first; [word] is shown as "Good accuracy". */
-enum class Accuracy(val word: String) { EXCELLENT("Excellent"), GOOD("Good"), FAIR("Fair"), BASIC("Basic") }
+/** How accurate a model is, best first: its line in a model row, and the sentence of the assistant's offline choice. */
+enum class Accuracy(@StringRes val text: Int, @StringRes val offline: Int) {
+    EXCELLENT(R.string.accuracy_excellent, R.string.offline_accuracy_excellent),
+    GOOD(R.string.accuracy_good, R.string.offline_accuracy_good),
+    FAIR(R.string.accuracy_fair, R.string.offline_accuracy_fair),
+    BASIC(R.string.accuracy_basic, R.string.offline_accuracy_basic),
+}
+
+/** The languages a model understands ([Prefs.LANGUAGES] codes); [including] names one of them. */
+enum class ModelLanguages(val codes: Set<String>, @StringRes val text: Int, @StringRes val including: Int? = null) {
+    ENGLISH(setOf("en"), R.string.languages_english),
+    EUROPEAN(
+        setOf(
+            "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it",
+            "lv", "lt", "mt", "pl", "pt", "ro", "ru", "sk", "sl", "es", "sv", "uk",
+        ),
+        R.string.languages_european, R.string.languages_european_including,
+    ),
+    WHISPER(
+        Prefs.LANGUAGES.map { it.first }.toSet() - setOf("", "yue"),
+        R.string.languages_whisper, R.string.languages_whisper_including,
+    ),
+    SENSE_VOICE(setOf("zh", "yue", "ja", "ko", "en"), R.string.languages_sense_voice),
+}
 
 /**
  * A model Budgie offers. [archive] names the install folder under `files/models/` and is the
  * value stored in `model_name`; [sizeMb] is the installed size in decimal MB. A [legacy] model is
  * no longer offered and is listed only while installed.
  */
-data class Model(val name: String, val archive: String, val sizeMb: Int, val accuracy: Accuracy, val languages: String,
+data class Model(val name: String, val archive: String, val sizeMb: Int, val accuracy: Accuracy, val languages: ModelLanguages,
                  val family: ModelFamily, val source: ModelSource, val legacy: Boolean = false)
 
 /** One file to fetch for a model. */
@@ -57,7 +81,7 @@ val MODEL_CATALOG: List<Model> = listOf(
         archive = "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8",
         sizeMb = 132,
         accuracy = Accuracy.GOOD,
-        languages = "English only",
+        languages = ModelLanguages.ENGLISH,
         family = ModelFamily.NEMO_CTC,
         // No complete mirror of this model exists, so it comes as the release archive.
         source = ModelSource.Archive(
@@ -71,7 +95,7 @@ val MODEL_CATALOG: List<Model> = listOf(
         archive = "sherpa-onnx-whisper-base",
         sizeMb = 161,
         accuracy = Accuracy.BASIC,
-        languages = "99 languages",
+        languages = ModelLanguages.WHISPER,
         family = ModelFamily.WHISPER,
         source = huggingFace(
             repo = "csukuangfj/sherpa-onnx-whisper-base",
@@ -89,7 +113,7 @@ val MODEL_CATALOG: List<Model> = listOf(
         archive = "sherpa-onnx-whisper-small",
         sizeMb = 375,
         accuracy = Accuracy.FAIR,
-        languages = "99 languages",
+        languages = ModelLanguages.WHISPER,
         family = ModelFamily.WHISPER,
         source = huggingFace(
             repo = "csukuangfj/sherpa-onnx-whisper-small",
@@ -107,7 +131,7 @@ val MODEL_CATALOG: List<Model> = listOf(
         archive = "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17",
         sizeMb = 240,
         accuracy = Accuracy.GOOD,
-        languages = "Mandarin, Cantonese, Japanese, Korean, English",
+        languages = ModelLanguages.SENSE_VOICE,
         family = ModelFamily.SENSE_VOICE,
         // Not the 2025-09-09 pack: that one is a Cantonese fine-tune, which garbles Japanese and Korean.
         source = huggingFace(
@@ -124,7 +148,7 @@ val MODEL_CATALOG: List<Model> = listOf(
         archive = "sherpa-onnx-parakeet-ultra-int8",
         sizeMb = 672,
         accuracy = Accuracy.EXCELLENT,
-        languages = "25 European languages",
+        languages = ModelLanguages.EUROPEAN,
         family = ModelFamily.NEMO_TRANSDUCER,
         source = huggingFace(
             repo = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8",
@@ -145,7 +169,7 @@ val MODEL_CATALOG: List<Model> = listOf(
         archive = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
         sizeMb = 671,
         accuracy = Accuracy.EXCELLENT,
-        languages = "25 European languages",
+        languages = ModelLanguages.EUROPEAN,
         family = ModelFamily.NEMO_TRANSDUCER,
         source = huggingFace(
             repo = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
@@ -167,7 +191,7 @@ val MODEL_CATALOG: List<Model> = listOf(
         archive = "sherpa-onnx-moonshine-tiny-en-int8",
         sizeMb = 124,
         accuracy = Accuracy.FAIR,
-        languages = "English only",
+        languages = ModelLanguages.ENGLISH,
         family = ModelFamily.MOONSHINE,
         source = huggingFace(
             repo = "csukuangfj/sherpa-onnx-moonshine-tiny-en-int8",
@@ -191,7 +215,7 @@ val MODEL_CATALOG: List<Model> = listOf(
         archive = "sherpa-onnx-whisper-base.en",
         sizeMb = 161,
         accuracy = Accuracy.BASIC,
-        languages = "English only",
+        languages = ModelLanguages.ENGLISH,
         family = ModelFamily.WHISPER,
         source = huggingFace(
             repo = "csukuangfj/sherpa-onnx-whisper-base.en",

@@ -65,7 +65,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun controlsDictation(): Boolean =
         pathControlsDictation(owner?.dictationPath, DictationPath.FLOATING_BUTTON, dictation)
 
-    private fun tellBusyElsewhere() = showFeedback("Finish the dictation on the voice screen")
+    private fun tellBusyElsewhere() = showFeedback(getString(R.string.finish_the_dictation_on_the))
 
     private val haptics = Haptics(this) { prefs()[Prefs.HAPTICS] }
 
@@ -78,7 +78,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         override val translateTo: String? get() = owner?.translateTo
         override val cleanupMode: String get() = prefs().cleanupMode()
         override val pickLabel: String?
-            get() = Perch.label(owner?.pickThisDictation, owner?.translateTo)
+            get() = Perch.label(owner?.pickThisDictation, owner?.translateTo)?.let(::text)
         override val spokenActions: List<PerchPick>
             get() {
                 val live = owner
@@ -447,9 +447,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         override fun insert(text: String, onResult: (InsertResult) -> Unit) {
             inserter.insert(text, onResult)
         }
-        override fun reportInsert(result: InsertResult, feedback: String?) {
+        override fun reportInsert(result: InsertResult, feedback: UiText?) {
             val (message, durationMs) = insertMessage(result, feedback)
-            message?.let { showFeedback(it, durationMs) }
+            message?.let { showFeedback(text(it), durationMs) }
         }
     }
 
@@ -485,7 +485,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             is Dictation.Retry -> live.discardFailed()
             is Dictation.Transcribing -> {
                 haptics.play(Haptic.DISCARD)
-                live.stopWaiting("Stopped waiting")
+                live.stopWaiting(UiText(R.string.stopped_waiting))
             }
             is Dictation.Inserting -> {
                 haptics.play(Haptic.DISCARD)
@@ -533,7 +533,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             live.requestWhisperCheck(recording.sessionId)
         }
         if (chosen == PerchPick(null)) {
-            if (live.cleanupThisDictation) showFeedback("Recording with AI cleanup", 1500)
+            if (live.cleanupThisDictation) showFeedback(getString(R.string.recording_with_ai_cleanup), 1500)
         } else {
             live.applyPick(chosen)
         }

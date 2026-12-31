@@ -12,11 +12,11 @@ class InputPathStatusTest {
     @Test
     fun `on and off lines use the user-facing names`() {
         assertEquals(
-            InputPathStatus("Floating button is on", "Keyboard voice typing is off"),
+            InputPathStatus(R.string.floating_button_is_on, R.string.keyboard_voice_typing_is_off),
             inputPathStatus(floatingButtonOn = true, keyboardVoiceTypingOn = false),
         )
         assertEquals(
-            InputPathStatus("Floating button is off", "Keyboard voice typing is on"),
+            InputPathStatus(R.string.floating_button_is_off, R.string.keyboard_voice_typing_is_on),
             inputPathStatus(floatingButtonOn = false, keyboardVoiceTypingOn = true),
         )
     }
@@ -30,12 +30,12 @@ class InputPathStatusTest {
             ),
             KEYBOARD_VOICE_TYPING_SETTINGS_ACTIONS,
         )
-        assertEquals(
+        assertShown(
             "Can't open the keyboard settings on this phone",
-            KEYBOARD_VOICE_TYPING_SETTINGS_FAILED,
+            KEYBOARD_VOICE_TYPING_SETTINGS_FAILED.shown,
         )
-        assertEquals("On", keyboardVoiceTypingRowSubtitle(on = true))
-        assertEquals("Tap to turn on in keyboard settings", keyboardVoiceTypingRowSubtitle(on = false))
+        assertShown("On", keyboardVoiceTypingRowSubtitle(on = true))
+        assertShown("Tap to turn on in keyboard settings", keyboardVoiceTypingRowSubtitle(on = false))
     }
 
     @Test

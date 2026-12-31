@@ -6,12 +6,17 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ### Added
 - SenseVoice Small, a local model for Mandarin, Cantonese, Japanese, Korean and English (240 MB).
+- The setup assistant asks what language you dictate in. It starts with your phone's language.
+- **Your language** has every language a local model knows: 100 in place of 23, Cantonese included. The same languages can be picked for translation.
+- The setup assistant suggests a speech model, and a second one, for your language and your phone's memory. All other models are under **See all models**.
+
+- The app is in 100 languages, every one a speech model understands, plus Traditional Chinese. All but English are machine translations that still need a check by native speakers: see [CONTRIBUTING.md](CONTRIBUTING.md). On Android 13 and later you can pick the app's language in Android's app settings.
 
 ### Changed
+- Each model says how accurate it is, which languages it knows, and whether it runs well on your phone.
 - sherpa-onnx, the library that runs the local models, is now 2.0.4 (was 1.13.8).
-- Each model shows one word for its accuracy (Excellent, Good, Fair or Basic) in place of stars.
+- The stars of the models are gone. One word says how accurate a model is: Excellent, Good, Fair or Basic.
 - Parakeet 0.6B is now called Parakeet 0.6B v3. It and Moonshine Tiny are no longer offered for download. An installed one keeps working.
-- The setup assistant recommends Parakeet Ultra in place of Parakeet 0.6B.
 
 ### Fixed
 - A local model that sherpa-onnx cannot load, for example because a file is damaged, no longer ends the app. Budgie reports that the model could not be loaded.

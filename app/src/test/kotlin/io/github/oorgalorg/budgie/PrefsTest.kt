@@ -329,19 +329,18 @@ class PrefsTest {
         assertEquals(listOf(0, 2, 5, 15, 30), Prefs.IDLE_RELEASE_CHOICES)
         assertEquals(
             listOf("hold" to "Only when I hold the button", "always" to "Always", "never" to "Never"),
-            Prefs.CLEANUP_CHOICES,
+            Prefs.CLEANUP_CHOICES.map { (mode, name) -> mode to name.shown },
         )
     }
 
-    @Test fun `the language list`() {
-        val expected = listOf(
-            "" to "Detect automatically", "en" to "English", "de" to "German", "fr" to "French",
-            "es" to "Spanish", "it" to "Italian", "nl" to "Dutch", "pl" to "Polish", "pt" to "Portuguese",
-            "cs" to "Czech", "sv" to "Swedish", "da" to "Danish", "fi" to "Finnish", "hu" to "Hungarian",
-            "ro" to "Romanian", "el" to "Greek", "uk" to "Ukrainian", "ru" to "Russian", "tr" to "Turkish",
-            "ar" to "Arabic", "hi" to "Hindi", "zh" to "Chinese", "ja" to "Japanese", "ko" to "Korean",
-        )
-        assertEquals(expected, Prefs.LANGUAGES)
+    @Test fun `the language list has each language once, by name, after detection`() {
+        assertEquals("" to "Detect automatically", Prefs.LANGUAGES.first())
+        val rest = Prefs.LANGUAGES.drop(1)
+        assertEquals("Whisper's 99 and Cantonese", 100, rest.map { it.first }.distinct().size)
+        assertEquals(rest.map { it.second }.distinct().sorted(), rest.map { it.second })
+        val earlier = "en de fr es it nl pl pt cs sv da fi hu ro el uk ru tr ar hi zh ja ko".split(" ")
+        val added = "bg hr et lv lt mt sk sl vi th id ms yue".split(" ")
+        assertTrue(rest.map { it.first }.containsAll(earlier + added))
     }
 
     @Test fun `the recording limit is the minutes in milliseconds, at most an eighth of the heap`() {
@@ -460,11 +459,11 @@ class PrefsTest {
         val always = "Every dictation is cleaned up (the button turns purple). " +
             "To skip cleanup once, hold the button and slide to As spoken."
         val never = "Dictations are inserted as recognized, without cleanup."
-        assertEquals(hold, Prefs.cleanupHint("hold"))
-        assertEquals(always, Prefs.cleanupHint("always"))
-        assertEquals(never, Prefs.cleanupHint("never"))
-        assertEquals(hold, Prefs.cleanupHint("sometimes"))
-        assertEquals(hold, Prefs.cleanupHint(""))
+        assertShown(hold, Prefs.cleanupHint("hold"))
+        assertShown(always, Prefs.cleanupHint("always"))
+        assertShown(never, Prefs.cleanupHint("never"))
+        assertShown(hold, Prefs.cleanupHint("sometimes"))
+        assertShown(hold, Prefs.cleanupHint(""))
     }
 
     // --- First start ---

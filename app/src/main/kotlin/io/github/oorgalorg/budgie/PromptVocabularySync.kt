@@ -30,7 +30,7 @@ internal class PromptVocabularySync(private val context: Context) {
     val watching: Boolean get() = watch != null
 
     /** What stopped the last check, for the settings screen; null when it went through. */
-    var problem: String? = null
+    var problem: UiText? = null
         private set(value) {
             if (field == value) return
             field = value
@@ -100,26 +100,26 @@ internal class PromptVocabularySync(private val context: Context) {
             } catch (e: SecurityException) {
                 // The class only: the message can name the folder.
                 Log.w(TAG, "Prompt sync has no access: ${e.javaClass.simpleName}")
-                "Budgie can't open the folder any more. Pick it again."
+                UiText(R.string.budgie_cant_open_the_folder)
             } catch (t: Throwable) {
                 Log.w(TAG, "Prompt sync failed: ${t.javaClass.simpleName}")
-                "The file in the folder can't be read or written."
+                UiText(R.string.the_file_in_the_folder)
             }
             onMain { problem = result }
         }
 
         /** Returns what is in the way, or null. */
         @WorkerThread
-        private fun compare(): String? {
+        private fun compare(): UiText? {
             // The new list is open before the old one closes, so the provider keeps watching.
             val current = folder.list(observer)
             listing?.close()
             listing = current
             // The list reports when it is complete.
-            if (current.loading) return "The folder is still loading"
+            if (current.loading) return UiText(R.string.the_folder_is_still_loading)
             val prefs = Prefs.of(context)
             val phone = PromptVocabularyFile.fromPhone(prefs)
-                ?: return "The saved prompts on this phone can't be read in full. Open Cleanup first."
+                ?: return UiText(R.string.the_saved_prompts_on_this)
             val content = current.file?.let { SharedFolder.read(context.contentResolver, it) } ?: PromptVocabularyContent.Empty
             val file = when (content) {
                 is PromptVocabularyContent.Lists -> content

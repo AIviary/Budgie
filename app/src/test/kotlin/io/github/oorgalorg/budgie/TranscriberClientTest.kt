@@ -199,13 +199,13 @@ internal class TranscriberClientTest {
     }
 
     @Test fun `a target that isn't set up sends nothing`() {
-        assertEquals(listOf(TranscriberClient.Result(null, "Set the cloud provider in Budgie")), transcribeUnsent(CloudTarget(null, "", "")))
+        assertShown(listOf(TranscriberClient.Result(null, NOT_SET_UP)), transcribeUnsent(CloudTarget(null, "", "")))
         assertEquals(
-            listOf(TranscriberClient.Result(null, "Set the custom server address in Budgie")),
+            listOf(TranscriberClient.Result(null, NOT_SET_UP)),
             transcribeUnsent(CloudTarget(CloudProvider.CUSTOM, "", "whisper-1", "")),
         )
         assertEquals(
-            listOf(TranscriberClient.Result(null, "Set the Google (Gemini) API key in Budgie")),
+            listOf(TranscriberClient.Result(null, NOT_SET_UP)),
             transcribeUnsent(CloudTarget(CloudProvider.GEMINI, "", "gemini-transcribe-1")),
         )
     }
@@ -277,6 +277,7 @@ internal class TranscriberClientTest {
         )
         assertEquals("de", json("de").getString("language"))
         assertFalse(json("").has("language"))
+        assertFalse("a code a service may refuse is left out", json("yue").has("language"))
         // A model name with quotes stays one JSON string.
         val quoted = JSONObject(okio.Buffer().also { TranscriberClient.openRouterBody(ByteArray(5), "a/\"b\"").writeTo(it) }.readUtf8())
         assertEquals("a/\"b\"", quoted.getString("model"))

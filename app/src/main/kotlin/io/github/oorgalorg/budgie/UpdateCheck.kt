@@ -17,7 +17,7 @@ internal object UpdateCheck {
     const val DAY_MS = 24L * 60 * 60 * 1000
     const val RELEASES_API = "https://api.github.com/repos/AIviary/Budgie/releases?per_page=100"
     const val RELEASES_PAGE = "https://github.com/AIviary/Budgie/releases"
-    const val QUIET_SUBTITLE = "Opens the GitHub release page"
+    val QUIET_SUBTITLE: UiText = UiText(R.string.opens_the_github_release_page)
 
     private val VERSION_CODE = Regex("""(?i)versionCode\s*[:=]?\s*(\d+)""")
     private val CI_SUFFIX = Regex("""-[0-9a-fA-F]{7}$""")
@@ -75,8 +75,8 @@ internal object UpdateCheck {
         else compareNames(release.versionName, installed.versionName) > 0
     }
 
-    fun rowSubtitle(offer: Release?): String =
-        if (offer == null) QUIET_SUBTITLE else "Update available: ${offer.versionName}"
+    fun rowSubtitle(offer: Release?): UiText =
+        if (offer == null) QUIET_SUBTITLE else UiText(R.string.update_available, offer.versionName)
 
     fun openUrl(offer: Release?): String = offer?.url ?: RELEASES_PAGE
 
