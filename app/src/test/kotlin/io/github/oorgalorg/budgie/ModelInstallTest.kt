@@ -227,14 +227,14 @@ internal class ModelInstallTest {
     // --- Space ---
 
     private val loose = Model(
-        "Loose", "sherpa-onnx-test-loose", 1, "★", "English only", ModelFamily.WHISPER,
+        "Loose", "sherpa-onnx-test-loose", 1, Accuracy.FAIR, "English only", ModelFamily.WHISPER,
         ModelSource.Files(
             "https://example.test/resolve/x",
             listOf(ModelFile("a", 1_000, "0".repeat(64)), ModelFile("b", 2_000, "1".repeat(64)), ModelFile("c", 3_000, "2".repeat(64))),
         ),
     )
     private val packed = Model(
-        "Packed", "sherpa-onnx-test-packed", 2, "★", "English only", ModelFamily.NEMO_CTC,
+        "Packed", "sherpa-onnx-test-packed", 2, Accuracy.FAIR, "English only", ModelFamily.NEMO_CTC,
         ModelSource.Archive("https://example.test/packed.tar.bz2", 10_000, "3".repeat(64)),
     )
 

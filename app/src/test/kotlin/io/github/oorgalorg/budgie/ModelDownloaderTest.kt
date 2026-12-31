@@ -50,7 +50,7 @@ internal class ModelDownloaderTest {
     private val decoder = testBytes(150_000, seed = 2)
     private val tokens = testBytes(1_000, seed = 3)
     private val whisper = Model(
-        "Test Whisper", WHISPER, 1, "★", "99 languages", ModelFamily.WHISPER,
+        "Test Whisper", WHISPER, 1, Accuracy.FAIR, "99 languages", ModelFamily.WHISPER,
         ModelSource.Files(
             "https://example.test/whisper",
             listOf(
@@ -156,7 +156,7 @@ internal class ModelDownloaderTest {
         }.toByteArray()
         val url = "https://example.test/$CTC.tar.bz2"
         fake.serve(url, archive)
-        val ctc = Model("Test CTC", CTC, 1, "★", "English only", ModelFamily.NEMO_CTC, ModelSource.Archive(url, archive.size.toLong(), sha256Hex(archive)))
+        val ctc = Model("Test CTC", CTC, 1, Accuracy.FAIR, "English only", ModelFamily.NEMO_CTC, ModelSource.Archive(url, archive.size.toLong(), sha256Hex(archive)))
 
         assertEquals(DownloadState.Done, runDownload(ctc))
         val states = eventsOf(ctc)
@@ -765,7 +765,7 @@ internal class ModelDownloaderTest {
         val old = leftover(small.archive, "small-tokens.txt.part", ageMs = 8 * day)
         val moonshine = MODEL_CATALOG.first { it.name == "Moonshine Tiny" }
         val paused = leftover(moonshine.archive, "preprocess.onnx.part", ageMs = day)
-        val parakeet = MODEL_CATALOG.first { it.name == "Parakeet 0.6B" }
+        val parakeet = MODEL_CATALOG.first { it.name == "Parakeet 0.6B v3" }
         val running = leftover(parakeet.archive, "tokens.txt.part", ageMs = 30 * day)
         assertTrue(ModelDownloader.reserve(parakeet))
 
@@ -864,7 +864,7 @@ internal class ModelDownloaderTest {
         }.toByteArray()
         val url = "https://example.test/$CTC.tar.bz2"
         fake.serve(url, archive)
-        return Model("Test CTC", CTC, 1, "★", "English only", ModelFamily.NEMO_CTC, ModelSource.Archive(url, archive.size.toLong(), sha256Hex(archive)))
+        return Model("Test CTC", CTC, 1, Accuracy.FAIR, "English only", ModelFamily.NEMO_CTC, ModelSource.Archive(url, archive.size.toLong(), sha256Hex(archive)))
     }
 
     private companion object {

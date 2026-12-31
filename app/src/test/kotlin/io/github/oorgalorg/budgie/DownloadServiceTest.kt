@@ -7,7 +7,7 @@ import org.junit.Test
 /** The service's pure parts (docs/specs/04-models-and-downloads.md, "The service"). */
 internal class DownloadServiceTest {
     private fun model(name: String, archive: String) = Model(
-        name, archive, 10, "★", "English only", ModelFamily.WHISPER,
+        name, archive, 10, Accuracy.FAIR, "English only", ModelFamily.WHISPER,
         ModelSource.Archive("https://example.test/$archive.tar.bz2", 1, "0".repeat(64)),
     )
 

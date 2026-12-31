@@ -87,7 +87,7 @@ fun modelRowState(input: ModelRowInput): ModelRowState {
         // An installed model never shows an error of an earlier attempt.
         !input.installed && input.lastError != null -> RowSubtitle.Failed(input.lastError)
         !input.installed && input.paused != null -> RowSubtitle.Paused(wholePercent(input.paused))
-        list -> RowSubtitle.Info("${model.quality} · ${model.sizeMb} MB\n${model.languages}")
+        list -> RowSubtitle.Info("${model.accuracy.word} accuracy · ${model.sizeMb} MB\n${model.languages}")
         input.installed -> RowSubtitle.Info("Installed · ${model.languages}")
         else -> RowSubtitle.Info("${model.sizeMb} MB · ${model.languages}")
     }

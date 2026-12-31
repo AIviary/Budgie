@@ -38,13 +38,13 @@ What the user sees stays the same, except where "What changes" and D1 say otherw
 
 ### The catalog
 
-Seven models, in this order (the list order on both screens): Parakeet 110M, Moonshine Tiny, Whisper Base, Whisper Small, Parakeet 0.6B, Parakeet Ultra, and the legacy English-only Whisper Base.
+Eight models, in this order (the list order on both screens): Parakeet 110M, Whisper Base, Whisper Small, SenseVoice Small, Parakeet Ultra, and the legacy Parakeet 0.6B v3, Moonshine Tiny and English-only Whisper Base.
 
 - **`archive`** is the install folder's name under `files/models/` and the value stored in the `model_name` pref. It never changes for an existing model.
 - **`sizeMb`** is the installed size in decimal MB, shown on the rows and in the delete dialog. For a model of loose files it is within 1 MB of the sum of its file sizes.
-- **`quality`** and **`languages`** are display strings.
+- **`accuracy`** is one word (`Accuracy`: Excellent, Good, Fair, Basic), shown as "Good accuracy". **`languages`** is a display string.
 - **`legacy`**: not offered for download; shown only while installed, so it can be used or deleted.
-- **`family`**: how sherpa-onnx loads it (`NEMO_CTC`, `NEMO_TRANSDUCER`, `WHISPER`, `MOONSHINE`). An installed catalog model is configured by its family, never by guessing.
+- **`family`**: how sherpa-onnx loads it (`NEMO_CTC`, `NEMO_TRANSDUCER`, `WHISPER`, `MOONSHINE`, `SENSE_VOICE`). An installed catalog model is configured by its family, never by guessing.
 - **`source`**, one of:
   - **Loose files** from Hugging Face: a `baseUrl` pinned to a 40-hex commit (`…/resolve/<commit>`), and per file its name, byte size and SHA-256. Only the int8 weights and the tokens are listed. Downloading these is faster than decoding a bz2 archive on the phone.
   - **An archive** (`<archive>.tar.bz2` from the sherpa-onnx `asr-models` GitHub release), with its byte size and SHA-256. Only Parakeet 110M, which has no complete mirror. Its size, **104 337 827 bytes**, is new: it was read from the release on 2026-12-21, and the file then hashed to the pinned SHA-256. The archive holds `./<archive>/model.int8.onnx`, `tokens.txt` and two test WAVs.
@@ -268,7 +268,7 @@ What a tap does (the binder): `SELECT` clears the pending selection and, if the 
 - `preprocess` present: Moonshine;
 - encoder + decoder + joiner: NeMo transducer, only if the encoder's `model_type` starts with `EncDec`;
 - encoder + decoder: Whisper, only if the encoder's `model_type` starts with `whisper`;
-- a single `model`: NeMo CTC, only if its `model_type` starts with `EncDec` and contains `CTC`;
+- a single `model`: NeMo CTC, only if its `model_type` starts with `EncDec` and contains `CTC`, or SenseVoice, only if it is `sense_voice_ctc`;
 - otherwise unknown (logged with the folder's file names).
 
 File names come from `pick` (kept): `<part>.onnx` or `<part>.int8.onnx`, optionally with a `<name>-` prefix; int8 preferred; `.ort` never. Then the config, all paths absolute, `tokens` and `numThreads` set:
@@ -276,6 +276,7 @@ File names come from `pick` (kept): `<part>.onnx` or `<part>.int8.onnx`, optiona
 - **Whisper:** `encoder`, `decoder`, `language` = the argument ("" detects; sherpa-onnx's default "en" makes a multilingual Whisper translate into English), `task = "transcribe"`, `tailPaddings = 2000` (with the default 1000, Whisper Base drops the last sentence), `modelType = "whisper"`.
 - **NeMo transducer:** `encoder`, `decoder`, `joiner`, `modelType = "nemo_transducer"`.
 - **NeMo CTC:** `nemo.model` ← `model`.
+- **SenseVoice:** `senseVoice.model` ← `model`, `language` = the argument if it is `zh`, `yue`, `ja`, `ko` or `en` (sherpa-onnx refuses any other), else "" (detect).
 
 **`usedFiles(dir, archive): List<File>?`**: the files that config loads (tokens and every non-empty model path), or null if there is no model. **`hasModelFiles(dir, archive)`**: a config can be built (`detectModelConfig(dir, 1) != null` for a folder named `archive`). (deep review) Only these forms remain: `archive` names the model also when the folder has another name (`unpacked/`, a staging root); the one-argument forms, which only tests called, are gone.
 
@@ -286,7 +287,7 @@ File names come from `pick` (kept): `<part>.onnx` or `<part>.int8.onnx`, optiona
 **`modelsDir(ctx)`** = `files/models`. **`DEFAULT_THREADS`** = the core count clamped to 1–4 (the fallback for an install that never stored `num_threads`). **`defaultThreadsForInstall(cores)`** kept: half the cores, at least 1, at most 4.
 
 **The transcriber** (not thread-safe; the service serializes every call on the model thread under `transcriberLock`, and never releases during a transcribe):
-- `isWhisper`: the config has a Whisper encoder. `language`: the Whisper language it was loaded with.
+- `usesLanguage`: a Whisper or SenseVoice model. Its audio is cut with `WhisperChunks`, and it is loaded again when the language changes.
 - `canTranslateToEnglish`: `isMultilingualWhisper(config)`, computed once, on first use.
 - **`transcribe(samples, sampleRate = Audio.SAMPLE_RATE, translateToEnglish = false): String`**, blocking:
   1. If `translateToEnglish` and the model can: switch the recognizer to `task = "translate"` with `setConfig` (no reload). (review round 1) The switch is inside the `try` of step 5, so a switch that throws half-way is switched back too.
@@ -419,7 +420,7 @@ Either way, the space check counts the bytes already present, and the messages f
 - **The last error stays on the row** until that model's next download (the screen may be closed when it fails).
 - **Cancel stops a stalled read at once** (the registered OkHttp call) and leaves nothing behind; a cancel before the thread starts is honoured.
 - **Path traversal guard,** including a sibling folder with the same prefix; the bz2 reader's constructor reads the header and can throw, so the file stream is closed on its own.
-- **Catalog models are configured by family,** without reading their files; other folders must match a known layout exactly and their `model_type` must agree. SenseVoice, Paraformer, zipformer and Moonshine v2 are refused instead of loaded wrongly (1.6.0). `.ort` files are never picked, since `OnnxMetadata` reads ONNX protobuf only.
+- **Catalog models are configured by family,** without reading their files; other folders must match a known layout exactly and their `model_type` must agree. Paraformer, zipformer and Moonshine v2 are refused instead of loaded wrongly (1.6.0). `.ort` files are never picked, since `OnnxMetadata` reads ONNX protobuf only.
 - **`is_multilingual` from the encoder** decides whether a Whisper can translate; names only when it is missing, so an English-only Whisper copied in with plain names isn't offered (1.12.0).
 - **Whisper's language "" (detect), never sherpa-onnx's default "en"**, `task = "transcribe"`, `tailPaddings = 2000`.
 - **Whisper's 7 s pieces** (`WhisperChunks`, kept): Whisper Base drops later sentences in longer windows, and sherpa-onnx drops audio after 30 s. The 7 s length is deliberate. Silent pieces are skipped; the pieces are joined with `joinParts`.
@@ -452,9 +453,10 @@ sealed interface ModelSource {
     data class Files(val baseUrl: String, val files: List<ModelFile>) : ModelSource
     data class Archive(val url: String, val size: Long, val sha256: String) : ModelSource
 }
-enum class ModelFamily { NEMO_CTC, NEMO_TRANSDUCER, WHISPER, MOONSHINE }
+enum class ModelFamily { NEMO_CTC, NEMO_TRANSDUCER, WHISPER, MOONSHINE, SENSE_VOICE }
+enum class Accuracy(val word: String) { EXCELLENT, GOOD, FAIR, BASIC }
 data class Model(
-    val name: String, val archive: String, val sizeMb: Int, val quality: String, val languages: String,
+    val name: String, val archive: String, val sizeMb: Int, val accuracy: Accuracy, val languages: String,
     val family: ModelFamily, val source: ModelSource, val legacy: Boolean = false,
 )
 data class RemoteFile(val url: String, val fileName: String, val size: Long, val sha256: String)
@@ -581,41 +583,44 @@ fun modelRowState(input: ModelRowInput): ModelRowState
 ## Tests (JVM)
 
 - **`ModelCatalogTest`:**
-  - **Golden file.** The test renders `MODEL_CATALOG` as text and compares it with `app/src/test/resources/model_catalog.txt` (below), line by line. Format, UTF-8, every line ending in `\n`: per model `<archive> | <name> | <sizeMb> MB | <quality> | <languages> | <FAMILY> | offered|legacy`, then per entry of `downloads` two spaces and `<url> | <size> | <sha256>`. The file's SHA-256 is `0c67c1c299ca4acfb1e6e1f9f41c69f85228c47dd93ed71444c29d02a799c725` (30 lines).
+  - **Golden file.** The test renders `MODEL_CATALOG` as text and compares it with `app/src/test/resources/model_catalog.txt` (below), line by line. Format, UTF-8, every line ending in `\n`: per model `<archive> | <name> | <sizeMb> MB | <accuracy> | <languages> | <FAMILY> | offered|legacy`, then per entry of `downloads` two spaces and `<url> | <size> | <sha256>`. The file's SHA-256 is `0c67c1c299ca4acfb1e6e1f9f41c69f85228c47dd93ed71444c29d02a799c725` (30 lines).
   - Archives are distinct, start with `sherpa-onnx-`, every `sizeMb` > 0, every model has languages.
   - Every Hugging Face base URL ends in `/resolve/<40 hex>`; every SHA-256 is 64 lowercase hex; every loose-file model has a tokens file; `sizeMb` is within 1 MB of the loose files' sum.
-  - The only legacy model is `sherpa-onnx-whisper-base.en`; the offered Whisper models say "99 languages"; Parakeet 0.6B and Ultra say "25 European languages".
+  - The legacy models are Parakeet 0.6B v3, Moonshine Tiny and `sherpa-onnx-whisper-base.en`, last in the list; the offered Whisper models say "99 languages"; Parakeet 0.6B v3 and Ultra say "25 European languages".
   - Catalog folders are detected by family: covered in `LocalTranscriberTest`.
   - The golden file, exactly (copy it byte for byte; a single trailing newline):
 
 ```text
-sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8 | Parakeet 110M | 132 MB | ★★★ Best value | English only | NEMO_CTC | offered
+sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8 | Parakeet 110M | 132 MB | Good | English only | NEMO_CTC | offered
   https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8.tar.bz2 | 104337827 | 17f945007b52ccd8b7200ffc7c5652e9e8e961dfdf479cefcabd06cf5703630b
-sherpa-onnx-moonshine-tiny-en-int8 | Moonshine Tiny | 124 MB | ★★☆ Fast | English only | MOONSHINE | offered
+sherpa-onnx-whisper-base | Whisper Base | 161 MB | Basic | 99 languages | WHISPER | offered
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-encoder.int8.onnx | 29120534 | 0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-decoder.int8.onnx | 130672026 | 9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-tokens.txt | 816730 | b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126
+sherpa-onnx-whisper-small | Whisper Small | 375 MB | Fair | 99 languages | WHISPER | offered
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-encoder.int8.onnx | 112442483 | 4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-decoder.int8.onnx | 262226114 | acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-tokens.txt | 816730 | b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126
+sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17 | SenseVoice Small | 240 MB | Good | Mandarin, Cantonese, Japanese, Korean, English | SENSE_VOICE | offered
+  https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/model.int8.onnx | 239233841 | c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51
+  https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/tokens.txt | 315894 | f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc
+sherpa-onnx-parakeet-ultra-int8 | Parakeet Ultra | 672 MB | Excellent | 25 European languages | NEMO_TRANSDUCER | offered
+  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/4b0343cafa24552cee726dedd0c36d7aaf97d87d/encoder.int8.onnx | 653312951 | 11c856ea0e80397aeff33bdb14ff80e7adf67d331da1797626a9c57b16aa1250
+  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/4b0343cafa24552cee726dedd0c36d7aaf97d87d/decoder.int8.onnx | 11845274 | 1fab98fe6c12aded87d2da66272cc9e148d0a0044ce3850a12fe56302ec4a922
+  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/4b0343cafa24552cee726dedd0c36d7aaf97d87d/joiner.int8.onnx | 6355277 | 8a71aaccfdba3d451775507a889afd2257d2e754463fd81095a8c8f290f924c2
+  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/4b0343cafa24552cee726dedd0c36d7aaf97d87d/tokens.txt | 93939 | d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d
+sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8 | Parakeet 0.6B v3 | 671 MB | Excellent | 25 European languages | NEMO_TRANSDUCER | legacy
+  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78/encoder.int8.onnx | 652184281 | acfc2b4456377e15d04f0243af540b7fe7c992f8d898d751cf134c3a55fd2247
+  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78/decoder.int8.onnx | 11845275 | 179e50c43d1a9de79c8a24149a2f9bac6eb5981823f2a2ed88d655b24248db4e
+  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78/joiner.int8.onnx | 6355277 | 3164c13fc2821009440d20fcb5fdc78bff28b4db2f8d0f0b329101719c0948b3
+  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78/tokens.txt | 93939 | d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d
+sherpa-onnx-moonshine-tiny-en-int8 | Moonshine Tiny | 124 MB | Fair | English only | MOONSHINE | legacy
   https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/bf2b762c076d8ea61e2af0b3851c9564fb77552e/preprocess.onnx | 6800738 | f33addce61a143460fe753b5ee5b7db255e5140b5b779c065b94f6c83ff0bf4e
   https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/bf2b762c076d8ea61e2af0b3851c9564fb77552e/encode.int8.onnx | 18249187 | 8774dfba578de027ec6595c2c654a0836434489bc963a0db124a7f181f571acb
   https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/bf2b762c076d8ea61e2af0b3851c9564fb77552e/uncached_decode.int8.onnx | 53216096 | 216737000dd5881a17aa043f6bbd286add33e4c3b0ae257153e2ec15438bdc41
   https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/bf2b762c076d8ea61e2af0b3851c9564fb77552e/cached_decode.int8.onnx | 45264830 | 2aff28bba6a03d8dcf5c9feac45462629bae37317442299f28115ad09da773f6
   https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/bf2b762c076d8ea61e2af0b3851c9564fb77552e/tokens.txt | 436688 | 1165c2aeb9f72f457a83be2d459a09054f27490acd9b41bd43794dfd25e296ea
-sherpa-onnx-whisper-base | Whisper Base | 161 MB | ★★★ Many languages | 99 languages | WHISPER | offered
-  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-encoder.int8.onnx | 29120534 | 0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11
-  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-decoder.int8.onnx | 130672026 | 9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d
-  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-tokens.txt | 816730 | b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126
-sherpa-onnx-whisper-small | Whisper Small | 375 MB | ★★★★ Many languages | 99 languages | WHISPER | offered
-  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-encoder.int8.onnx | 112442483 | 4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9
-  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-decoder.int8.onnx | 262226114 | acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee
-  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-tokens.txt | 816730 | b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126
-sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8 | Parakeet 0.6B | 671 MB | ★★★★ Best quality | 25 European languages | NEMO_TRANSDUCER | offered
-  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78/encoder.int8.onnx | 652184281 | acfc2b4456377e15d04f0243af540b7fe7c992f8d898d751cf134c3a55fd2247
-  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78/decoder.int8.onnx | 11845275 | 179e50c43d1a9de79c8a24149a2f9bac6eb5981823f2a2ed88d655b24248db4e
-  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78/joiner.int8.onnx | 6355277 | 3164c13fc2821009440d20fcb5fdc78bff28b4db2f8d0f0b329101719c0948b3
-  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78/tokens.txt | 93939 | d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d
-sherpa-onnx-parakeet-ultra-int8 | Parakeet Ultra | 672 MB | ★★★★★ Most accurate | 25 European languages | NEMO_TRANSDUCER | offered
-  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/4b0343cafa24552cee726dedd0c36d7aaf97d87d/encoder.int8.onnx | 653312951 | 11c856ea0e80397aeff33bdb14ff80e7adf67d331da1797626a9c57b16aa1250
-  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/4b0343cafa24552cee726dedd0c36d7aaf97d87d/decoder.int8.onnx | 11845274 | 1fab98fe6c12aded87d2da66272cc9e148d0a0044ce3850a12fe56302ec4a922
-  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/4b0343cafa24552cee726dedd0c36d7aaf97d87d/joiner.int8.onnx | 6355277 | 8a71aaccfdba3d451775507a889afd2257d2e754463fd81095a8c8f290f924c2
-  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/4b0343cafa24552cee726dedd0c36d7aaf97d87d/tokens.txt | 93939 | d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d
-sherpa-onnx-whisper-base.en | Whisper Base (English, older) | 161 MB | ★★★ | English only | WHISPER | legacy
+sherpa-onnx-whisper-base.en | Whisper Base (English, older) | 161 MB | Basic | English only | WHISPER | legacy
   https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base.en/resolve/59eea950fc76df2453efb57e6c0fd334548e8ffe/base.en-encoder.int8.onnx | 29120534 | ef6b936f4c9b1d90a3b68634b60c4ed8576b26172b33c2535ec0e933c9edb823
   https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base.en/resolve/59eea950fc76df2453efb57e6c0fd334548e8ffe/base.en-decoder.int8.onnx | 130669978 | f7162ad6db2dbef16cfaeaa7f945b9d7dd9c1b8d472f6aca82f2273d185e4d41
   https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base.en/resolve/59eea950fc76df2453efb57e6c0fd334548e8ffe/base.en-tokens.txt | 835554 | 306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930
@@ -806,6 +811,6 @@ These are for the pull request's test APK (Android 15+ where it says so).
 
 - Unit tests, Lint, and the debug and release builds.
 - `inherited_lines.py` shows zero for the files in Scope and the replaced functions of `MainActivity` and `SetupWizardActivity`. Reword any line it flags, the catalog's included.
-- `make integration-test` with all seven models and `WAV_DE`, and once with `DOWNLOAD=1`.
+- `make integration-test` with all eight models and `WAV_DE`, and once with `DOWNLOAD=1`.
 - No new R8 keep rule: nothing new is reached by name.
 - The build files don't change (the Makefile's `DOWNLOAD` switch isn't a build file).

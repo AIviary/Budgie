@@ -45,7 +45,7 @@ class ModelHolderTest {
             live--
             if (releaseThrows) throw IllegalStateException("native release failed")
         }
-        override fun isWhisper(model: FakeModel) = whisper
+        override fun usesLanguage(model: FakeModel) = whisper
         override fun afterUnload() {
             afterUnloads++
             events += "afterUnload"
