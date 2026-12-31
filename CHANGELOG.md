@@ -4,6 +4,10 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+## 2.6.0-beta.1 – 2026-12-31
+
+This is a beta of 2.6.0.
+
 ### Added
 - SenseVoice Small, a local model for Mandarin, Cantonese, Japanese, Korean and English (240 MB).
 - The setup assistant asks what language you dictate in. It starts with your phone's language.
