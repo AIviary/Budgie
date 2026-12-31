@@ -116,7 +116,7 @@ object GeminiTranscribe {
     private fun interactionTail(language: String): String = buildString {
         append("]")
         append(",\"generation_config\":{\"transcription_config\":{\"mode\":\"verbatim\"")
-        if (language.isNotEmpty()) {
+        if (language in TranscriberClient.CLOUD_LANGUAGES) {
             append(",\"language_codes\":[").append(JSONObject.quote(language)).append(']')
         }
         append("}}}")

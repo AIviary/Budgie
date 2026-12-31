@@ -13,6 +13,7 @@ import io.github.oorgalorg.budgie.SetupStep.CLEANUP_WHEN
 import io.github.oorgalorg.budgie.SetupStep.CLOUD
 import io.github.oorgalorg.budgie.SetupStep.DONE
 import io.github.oorgalorg.budgie.SetupStep.KEYBOARD
+import io.github.oorgalorg.budgie.SetupStep.LANGUAGE
 import io.github.oorgalorg.budgie.SetupStep.LOCAL_MODEL
 import io.github.oorgalorg.budgie.SetupStep.MICROPHONE
 import io.github.oorgalorg.budgie.SetupStep.MODE
@@ -28,10 +29,10 @@ import org.junit.Test
 /** The setup assistant's pure rules (docs/specs/07-main-screen-and-setup.md, D1 (c)). */
 class SetupFlowTest {
 
-    private val localSequence = listOf(WELCOME, MICROPHONE, MODE, LOCAL_MODEL, PATHS, ACCESSIBILITY, CLEANUP, DONE)
-    private val cloudSequence = listOf(WELCOME, MICROPHONE, MODE, CLOUD, PATHS, ACCESSIBILITY, CLEANUP, DONE)
-    private val localKeyboard = listOf(WELCOME, MICROPHONE, MODE, LOCAL_MODEL, PATHS, KEYBOARD, CLEANUP, DONE)
-    private val localBoth = listOf(WELCOME, MICROPHONE, MODE, LOCAL_MODEL, PATHS, ACCESSIBILITY, KEYBOARD, CLEANUP, DONE)
+    private val localSequence = listOf(WELCOME, MICROPHONE, LANGUAGE, MODE, LOCAL_MODEL, PATHS, ACCESSIBILITY, CLEANUP, DONE)
+    private val cloudSequence = listOf(WELCOME, MICROPHONE, LANGUAGE, MODE, CLOUD, PATHS, ACCESSIBILITY, CLEANUP, DONE)
+    private val localKeyboard = listOf(WELCOME, MICROPHONE, LANGUAGE, MODE, LOCAL_MODEL, PATHS, KEYBOARD, CLEANUP, DONE)
+    private val localBoth = listOf(WELCOME, MICROPHONE, LANGUAGE, MODE, LOCAL_MODEL, PATHS, ACCESSIBILITY, KEYBOARD, CLEANUP, DONE)
     private val allCleanup = listOf(CLEANUP_SERVICE, CLEANUP_WHEN, CLEANUP_STYLE, CLEANUP_TONE)
 
     /** Everything in place, in local mode, unless an argument says otherwise. */
@@ -39,17 +40,24 @@ class SetupFlowTest {
         mic: Boolean = true, shown: ServiceShown = ON, local: Boolean = true,
         model: Boolean = true, downloading: Boolean = false, cloudReady: Boolean = true,
         keyboard: Boolean = false, paths: InputPaths = InputPaths.FLOATING, pathsPicked: Boolean = true,
-        cleanupAnswered: Boolean = true,
+        cleanupAnswered: Boolean = true, languageAnswered: Boolean = true,
     ) = SetupReading(
         micGranted = mic, micBlocked = false, shown = shown, useLocal = local, hasLocalModel = model,
         modelDownloading = downloading,
         transcription = CloudTarget(CloudProvider.OPENAI, if (cloudReady) "sk-test" else "", "gpt-4o-mini-transcribe"),
         cleanupMode = Prefs.CLEANUP_HOLD, cleanup = CloudTarget(null, "", ""), vendorLabel = "",
         keyboardVoiceTypingOn = keyboard, paths = paths, pathsPicked = pathsPicked,
-        cleanupAnswered = cleanupAnswered,
+        cleanupAnswered = cleanupAnswered, languageAnswered = languageAnswered,
     )
 
     // --- Steps and navigation ---
+
+    @Test
+    fun `a first run that stopped before the language resumes there, but not once speech to text is in place`() {
+        assertEquals(LANGUAGE, resumeSetupStep(facts(model = false, languageAnswered = false)))
+        assertEquals(LANGUAGE, resumeSetupStep(facts(local = false, cloudReady = false, languageAnswered = false)))
+        assertEquals(DONE, resumeSetupStep(facts(languageAnswered = false)))
+    }
 
     @Test
     fun `an unknown or absent path pick is the floating button`() {
@@ -142,10 +150,10 @@ class SetupFlowTest {
     fun `a step of the other mode navigates as the matching step`() {
         assertEquals(PATHS, nextSetupStep(LOCAL_MODEL, useLocal = false))
         assertEquals(MODE, previousSetupStep(LOCAL_MODEL, useLocal = false))
-        assertEquals(4, setupStepNumber(LOCAL_MODEL, useLocal = false))
+        assertEquals(5, setupStepNumber(LOCAL_MODEL, useLocal = false))
         assertEquals(PATHS, nextSetupStep(CLOUD, useLocal = true))
         assertEquals(MODE, previousSetupStep(CLOUD, useLocal = true))
-        assertEquals(4, setupStepNumber(CLOUD, useLocal = true))
+        assertEquals(5, setupStepNumber(CLOUD, useLocal = true))
         // From the step before or after, the mode decides which of the two comes.
         assertEquals(CLOUD, nextSetupStep(MODE, useLocal = false))
         assertEquals(PATHS, previousSetupStep(ACCESSIBILITY, useLocal = true))
@@ -154,10 +162,10 @@ class SetupFlowTest {
     @Test
     fun `steps are numbered from 1`() {
         for ((local, sequence) in listOf(true to localSequence, false to cloudSequence)) {
-            assertEquals((1..8).toList(), sequence.map { setupStepNumber(it, local) })
+            assertEquals((1..9).toList(), sequence.map { setupStepNumber(it, local) })
         }
-        assertEquals((1..9).toList(), localBoth.map { setupStepNumber(it, useLocal = true, paths = InputPaths.BOTH) })
-        assertEquals(12, setupStepNumber(DONE, useLocal = true, cleanup = allCleanup))
+        assertEquals((1..10).toList(), localBoth.map { setupStepNumber(it, useLocal = true, paths = InputPaths.BOTH) })
+        assertEquals(13, setupStepNumber(DONE, useLocal = true, cleanup = allCleanup))
         assertEquals(KEYBOARD, resolveSetupStep(ACCESSIBILITY, useLocal = true, paths = InputPaths.KEYBOARD))
         assertEquals(ACCESSIBILITY, resolveSetupStep(KEYBOARD, useLocal = true, paths = InputPaths.FLOATING))
     }
@@ -592,15 +600,6 @@ class SetupFlowTest {
     }
 
     // --- Kept from today ---
-
-    @Test
-    fun `the recommended models are in the catalog and differ by language`() {
-        val offered = MODEL_CATALOG.filter { !it.legacy }.map { it.name }
-        assertEquals("Parakeet 110M", recommendedModelName("en"))
-        assertEquals("Parakeet Ultra", recommendedModelName("de"))
-        for (language in listOf("en", "de", "fr", "")) assertTrue(language, recommendedModelName(language) in offered)
-        assertNotEquals(recommendedModelName("en"), recommendedModelName("de"))
-    }
 
     @Test
     fun `the download size range spans the offered models`() {

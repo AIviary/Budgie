@@ -84,7 +84,7 @@ internal class LocalTranscriberIntegrationTest {
 
     @Test fun `multilingual models keep German in German`() {
         val audio = germanWithModels()
-        for (model in MODEL_CATALOG.filter { it.languages != "English only" && it.family != ModelFamily.SENSE_VOICE }) {
+        for (model in MODEL_CATALOG.filter { "de" in it.languages.codes }) {
             val languages = if (model.family == ModelFamily.WHISPER) listOf("", "de") else listOf("")
             for (language in languages) withModel(model, language) { transcriber ->
                 val text = transcriber.transcribe(audio, 16_000)

@@ -6,7 +6,7 @@ package io.github.oorgalorg.budgie
 
 /** In order; [setupSteps] leaves out those that a choice makes pointless. */
 internal enum class SetupStep {
-    WELCOME, MICROPHONE, MODE, LOCAL_MODEL, CLOUD, PATHS, ACCESSIBILITY, KEYBOARD,
+    WELCOME, MICROPHONE, LANGUAGE, MODE, LOCAL_MODEL, CLOUD, PATHS, ACCESSIBILITY, KEYBOARD,
     /** The yes or no question; the four after it are the walkthrough behind a yes. */
     CLEANUP, CLEANUP_SERVICE, CLEANUP_WHEN, CLEANUP_STYLE, CLEANUP_TONE,
     DONE,
@@ -51,6 +51,7 @@ internal fun setupSteps(
 ): List<SetupStep> = buildList {
     add(SetupStep.WELCOME)
     add(SetupStep.MICROPHONE)
+    add(SetupStep.LANGUAGE)
     add(SetupStep.MODE)
     add(if (useLocal) SetupStep.LOCAL_MODEL else SetupStep.CLOUD)
     add(SetupStep.PATHS)
@@ -128,6 +129,8 @@ internal data class SetupReading(
     val pathsPicked: Boolean = true,
     /** A cleanup mode is stored: the assistant's question was answered, or the settings were used. */
     val cleanupAnswered: Boolean = true,
+    /** A dictation language is stored: the assistant's language step was passed, or the settings were used. */
+    val languageAnswered: Boolean = true,
 ) {
     val cleanupAlways: Boolean get() = cleanupMode == Prefs.CLEANUP_ALWAYS
 }
@@ -150,8 +153,10 @@ internal fun isConfigured(now: SetupReading): Boolean {
 internal fun resumeSetupStep(now: SetupReading): SetupStep = when {
     !now.micGranted -> SetupStep.MICROPHONE
     // A download that is running finishes by itself; the model step has nothing left to do.
-    now.useLocal && !now.hasLocalModel && !now.modelDownloading -> SetupStep.LOCAL_MODEL
-    !now.useLocal && !now.transcription.isConfigured -> SetupStep.CLOUD
+    now.useLocal && !now.hasLocalModel && !now.modelDownloading ->
+        if (now.languageAnswered) SetupStep.LOCAL_MODEL else SetupStep.LANGUAGE
+    !now.useLocal && !now.transcription.isConfigured ->
+        if (now.languageAnswered) SetupStep.CLOUD else SetupStep.LANGUAGE
     !now.pathsPicked -> SetupStep.PATHS
     now.paths.needsFloating && now.shown != ServiceShown.ON -> SetupStep.ACCESSIBILITY
     now.paths.needsKeyboard && !now.keyboardVoiceTypingOn -> SetupStep.KEYBOARD
@@ -357,13 +362,6 @@ internal fun assistantServiceSubtitle(shown: ServiceShown): String = when (shown
     ServiceShown.NOT_RUNNING -> "On, but not running. Turn it off and on again in the accessibility settings."
     ServiceShown.OFF -> "Opens the accessibility settings: find \"Budgie\" under installed apps and turn it on"
 }
-
-/**
- * The model the assistant marks "(recommended)": the small English model on a phone set to
- * English, else Parakeet Ultra. A test checks that the catalog has both names.
- */
-internal fun recommendedModelName(language: String): String =
-    if (language == "en") "Parakeet 110M" else "Parakeet Ultra"
 
 /** The sizes of the smallest and the largest model the assistant offers, as "min–max" in MB. */
 internal fun downloadSizeRangeMb(): String {

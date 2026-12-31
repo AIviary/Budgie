@@ -11,7 +11,7 @@ internal class ModelCatalogTest {
     private fun render(catalog: List<Model>): String = buildString {
         for (m in catalog) {
             val offer = if (m.legacy) "legacy" else "offered"
-            append("${m.archive} | ${m.name} | ${m.sizeMb} MB | ${m.accuracy.word} | ${m.languages} | ${m.family.name} | $offer\n")
+            append("${m.archive} | ${m.name} | ${m.sizeMb} MB | ${m.accuracy.name} | ${m.languages.name} | ${m.family.name} | $offer\n")
             for (d in m.downloads) append("  ${d.url} | ${d.size} | ${d.sha256}\n")
         }
     }
@@ -43,14 +43,13 @@ internal class ModelCatalogTest {
         }
     }
 
-    @Test fun `archives are distinct catalog names with a size and languages`() {
+    @Test fun `archives are distinct catalog names with a size`() {
         val archives = MODEL_CATALOG.map { it.archive }
         assertEquals(archives.size, archives.toSet().size)
         assertEquals(8, MODEL_CATALOG.size)
         for (m in MODEL_CATALOG) {
             assertTrue(m.archive, m.archive.startsWith("sherpa-onnx-"))
             assertTrue(m.archive, m.sizeMb > 0)
-            assertTrue(m.archive, m.languages.isNotBlank())
         }
     }
 
@@ -86,8 +85,8 @@ internal class ModelCatalogTest {
         assertEquals(legacy, MODEL_CATALOG.takeLast(legacy.size).map { it.archive })
         val offeredWhisper = MODEL_CATALOG.filter { !it.legacy && it.family == ModelFamily.WHISPER }
         assertEquals(listOf("Whisper Base", "Whisper Small"), offeredWhisper.map { it.name })
-        assertTrue(offeredWhisper.all { it.languages == "99 languages" })
-        val european = MODEL_CATALOG.filter { it.languages == "25 European languages" }.map { it.name }
+        assertTrue(offeredWhisper.all { it.languages == ModelLanguages.WHISPER })
+        val european = MODEL_CATALOG.filter { it.languages == ModelLanguages.EUROPEAN }.map { it.name }
         assertEquals(listOf("Parakeet Ultra", "Parakeet 0.6B v3"), european)
     }
 }

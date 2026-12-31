@@ -333,15 +333,14 @@ class PrefsTest {
         )
     }
 
-    @Test fun `the language list`() {
-        val expected = listOf(
-            "" to "Detect automatically", "en" to "English", "de" to "German", "fr" to "French",
-            "es" to "Spanish", "it" to "Italian", "nl" to "Dutch", "pl" to "Polish", "pt" to "Portuguese",
-            "cs" to "Czech", "sv" to "Swedish", "da" to "Danish", "fi" to "Finnish", "hu" to "Hungarian",
-            "ro" to "Romanian", "el" to "Greek", "uk" to "Ukrainian", "ru" to "Russian", "tr" to "Turkish",
-            "ar" to "Arabic", "hi" to "Hindi", "zh" to "Chinese", "ja" to "Japanese", "ko" to "Korean",
-        )
-        assertEquals(expected, Prefs.LANGUAGES)
+    @Test fun `the language list has each language once, by name, after detection`() {
+        assertEquals("" to "Detect automatically", Prefs.LANGUAGES.first())
+        val rest = Prefs.LANGUAGES.drop(1)
+        assertEquals("Whisper's 99 and Cantonese", 100, rest.map { it.first }.distinct().size)
+        assertEquals(rest.map { it.second }.distinct().sorted(), rest.map { it.second })
+        val earlier = "en de fr es it nl pl pt cs sv da fi hu ro el uk ru tr ar hi zh ja ko".split(" ")
+        val added = "bg hr et lv lt mt sk sl vi th id ms yue".split(" ")
+        assertTrue(rest.map { it.first }.containsAll(earlier + added))
     }
 
     @Test fun `the recording limit is the minutes in milliseconds, at most an eighth of the heap`() {

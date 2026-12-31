@@ -173,6 +173,9 @@ internal class LocalTranscriberTest {
         assertEquals("transcribe", detected.task)
         val german = LocalTranscriber.detectModelConfig(dir, 2, language = "de")!!.modelConfig
         assertEquals("de", german.whisper.language)
+        fun language(picked: String) = LocalTranscriber.detectModelConfig(dir, 2, picked)!!.modelConfig.whisper.language
+        assertEquals("sherpa-onnx ends the process on a code Whisper lacks", "", language("yue"))
+        assertEquals("Whisper's own code for Javanese", "jw", language("jv"))
         assertEquals("transcribe", german.whisper.task)
     }
 
@@ -181,7 +184,7 @@ internal class LocalTranscriberTest {
     ) { dir ->
         val config = detect(dir)!!.modelConfig
         assertEquals(2000, config.whisper.tailPaddings)
-        assertEquals("whisper", config.modelType)
+        assertEquals("the family sherpa-onnx is told", "whisper", config.modelType)
     }
 
     @Test fun `usedFiles lists exactly the files the recognizer loads`() {

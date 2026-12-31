@@ -80,7 +80,9 @@ Budgie keeps an unfinished download until 7 days have passed since the last atte
 
 Before a download starts, Budgie checks that the phone has room for it. Every file is checked against a pinned SHA-256.
 
-Parakeet detects the spoken language. Whisper, SenseVoice and cloud transcription use **Your language** (default: detect). SenseVoice detects the language when yours is not one of its five.
+Parakeet detects the spoken language. Whisper, SenseVoice and cloud transcription use **Your language** (default: detect). SenseVoice detects the language when yours is not one of its five. Whisper detects it when yours is Cantonese. A cloud service gets your language only when it is one of 57 common ones, and detects it otherwise.
+
+The setup assistant suggests a model for your language. **Runs well on your phone** and **May be slow on this phone** go by the phone's total memory: from 5 GB on, every model runs well. Budgie reads that on the phone and sends it nowhere.
 
 Parakeet 0.6B v3, Moonshine Tiny and the English-only Whisper Base stay usable while installed. Budgie no longer offers them for download.
 

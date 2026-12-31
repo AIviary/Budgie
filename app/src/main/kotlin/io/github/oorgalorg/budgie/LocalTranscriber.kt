@@ -60,8 +60,6 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
     companion object Loader {
         private const val TAG: String = "LocalTranscriber"
 
-        private val SENSE_VOICE_LANGUAGES = setOf("zh", "yue", "ja", "ko", "en")
-
         /** The thread count for an install that never stored `num_threads`: the cores, 1 to 4. */
         val DEFAULT_THREADS: Int get() = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
 
@@ -188,7 +186,8 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
                         encoder = path("encoder") ?: return null,
                         decoder = path("decoder") ?: return null,
                         // "" detects; sherpa-onnx's own default "en" makes a multilingual Whisper translate.
-                        language = language,
+                        // Any other code (Cantonese) would end the process in sherpa-onnx.
+                        language = language.takeIf { it in ModelLanguages.WHISPER.codes }.orEmpty().let { if (it == "jv") "jw" else it },
                         task = "transcribe",
                         // With 1000, Whisper Base drops the last sentence.
                         tailPaddings = 2000,
@@ -207,7 +206,7 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
                 ModelFamily.SENSE_VOICE -> model.senseVoice = OfflineSenseVoiceModelConfig(
                     model = path("model") ?: return null,
                     // sherpa-onnx refuses any other language; "" detects.
-                    language = language.takeIf { it in SENSE_VOICE_LANGUAGES }.orEmpty(),
+                    language = language.takeIf { it in ModelLanguages.SENSE_VOICE.codes }.orEmpty(),
                 )
             }
             return OfflineRecognizerConfig(modelConfig = model)

@@ -21,7 +21,9 @@ internal class ModelRowsTest {
         pending: String? = null,
         deleting: Boolean = false,
         style: RowStyle = RowStyle.LIST,
-    ) = modelRowState(ModelRowInput(model, installed, download, lastError, paused, selected, pending, deleting, style))
+        enoughMemory: Boolean = true,
+        reason: UiText? = null,
+    ) = modelRowState(ModelRowInput(model, installed, download, lastError, paused, selected, pending, deleting, style, enoughMemory, "th", reason))
 
     private val both = RowStyle.entries
 
@@ -75,11 +77,18 @@ internal class ModelRowsTest {
             assertEquals(RowSubtitle.Failed("No connection. Tap to continue."), row(lastError = "No connection. Tap to continue.", paused = 0.4f, style = style).subtitle)
             assertEquals(RowSubtitle.Paused(45), row(paused = 0.456f, style = style).subtitle)
         }
-        assertEquals(RowSubtitle.Info("Fair accuracy · 375 MB\n99 languages"), row().subtitle)
-        assertEquals("an installed model doesn't show an old error", RowSubtitle.Info("Fair accuracy · 375 MB\n99 languages"), row(installed = true, lastError = "x").subtitle)
-        assertEquals(RowSubtitle.Info("375 MB · 99 languages"), row(style = RowStyle.SETUP).subtitle)
-        assertEquals(RowSubtitle.Info("Installed · 99 languages"), row(installed = true, style = RowStyle.SETUP).subtitle)
-        assertEquals(RowSubtitle.Info("Installed · 99 languages"), row(installed = true, lastError = "x", style = RowStyle.SETUP).subtitle)
+        fun lines(row: ModelRowState) = (row.subtitle as RowSubtitle.Info).lines.map(TestStrings::of)
+        for (style in both) {
+            val model = listOf("Fair accuracy", "99 languages, including Thai", "Runs well on your phone")
+            assertEquals(model + "Download: 375 MB", lines(row(style = style)))
+            assertEquals(model + "Installed, 375 MB", lines(row(installed = true, style = style)))
+            assertEquals("an installed model doesn't show an old error", model + "Installed, 375 MB", lines(row(installed = true, lastError = "x", style = style)))
+        }
+        val second = row(style = RowStyle.SETUP, enoughMemory = false, reason = UiText(R.string.reason_more_accurate))
+        assertEquals(
+            listOf("More accurate, larger download", "Fair accuracy", "99 languages, including Thai", "May be slow on this phone", "Download: 375 MB"),
+            lines(second),
+        )
     }
 
     @Test fun `the button downloads or cancels, in both styles`() {
