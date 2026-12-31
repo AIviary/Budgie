@@ -34,6 +34,7 @@ Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.m
 - Floating button over the focused text field. Tap to record. Hold to clean up or translate.
 - Keyboard voice typing. Turn it on in Android keyboard settings. A keyboard microphone key can open Budgie.
 - Local transcription.
+- The app itself in 100 languages. All but English are machine translations: [corrections are welcome](CONTRIBUTING.md#translations).
 - Optional cleanup and translation with your own API key. No Budgie account.
 - Inserts text into the field where you started. Never writes into a password field.
 - Vocabulary for names and spellings. Cleanup styles you can switch and adjust.

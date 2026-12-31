@@ -7,24 +7,23 @@ import androidx.core.view.isVisible
 internal class KeyboardSettingsActivity : SettingsScreen() {
 
     override fun buildScreen(savedInstanceState: Bundle?) {
-        setScreen("Keyboard voice typing") {
-            addView(note("Dictate with the microphone key of your keyboard. Budgie opens its voice screen in the keyboard's place."))
-            addView(note(KEYBOARD_VOICE_TYPING_GBOARD))
+        setScreen(getString(R.string.keyboard_voice_typing)) {
+            addView(note(getString(R.string.dictate_with_the_microphone_key)))
+            addView(note(getString(KEYBOARD_VOICE_TYPING_GBOARD)))
             addView(reportAsButton(valueRow(
-                "Keyboard voice typing", R.drawable.ic_sym_mic,
-                { keyboardVoiceTypingRowSubtitle(VoiceInputMethodService.isEnabled(this@KeyboardSettingsActivity)) },
+                getString(R.string.keyboard_voice_typing), R.drawable.ic_sym_mic,
+                { text(keyboardVoiceTypingRowSubtitle(VoiceInputMethodService.isEnabled(this@KeyboardSettingsActivity))) },
             ) { openKeyboardVoiceTypingSettings() }))
-            val warning = note(KEYBOARD_VOICE_TYPING_WARNING)
+            val warning = note(getString(KEYBOARD_VOICE_TYPING_WARNING))
             onRefresh { warning.isVisible = VoiceInputMethodService.isEnabled(this@KeyboardSettingsActivity) }
             addView(warning)
             addView(switchRow(
-                "Keep the floating button while the keyboard is open",
-                "Matters only while the floating button and keyboard voice typing are both on",
+                getString(R.string.keep_the_floating_button_while),
+                getString(R.string.matters_only_while_the_floating),
                 Prefs.KEEP_BUTTON_WITH_KEYBOARD, R.drawable.ic_sym_touch_app,
             ))
             addView(note(
-                "A keyboard dictation uses your style, tone, language and cleanup settings, and what an app has of its " +
-                    "own under App by app. The voice screen has no hot bar."
+                getString(R.string.a_keyboard_dictation_uses_your)
             ))
         }
     }

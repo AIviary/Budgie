@@ -12,9 +12,9 @@ class MicPermissionTest {
     private val blocked = MicMemory.BLOCKED
     private val reset = MicOutcome(MicMemory.NONE, openAppInfo = false, message = null)
 
-    private val blockedNote = "Microphone blocked. Tap again to allow it in app info."
-    private val unclearNote = "Microphone not allowed. Tap again if no prompt appeared."
-    private val appInfoNote = "Allow the microphone under Permissions"
+    private val blockedNote = R.string.microphone_blocked_tap_again_to
+    private val unclearNote = R.string.microphone_not_allowed_tap_again
+    private val appInfoNote = R.string.allow_the_microphone_under_permissions
 
     // --- The answer ---
 

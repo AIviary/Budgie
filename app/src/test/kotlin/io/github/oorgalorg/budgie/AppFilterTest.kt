@@ -63,20 +63,20 @@ class AppFilterTest {
     }
 
     @Test fun `the summary counts the apps`() {
-        assertEquals("The floating button can show in every app", none.summary())
-        assertEquals("The floating button can show in every app", none.copy(onlyListed = true).summary())
-        assertEquals("Hidden in 2 apps", hidden.summary())
-        assertEquals("Shown only in 1 app", only.summary())
+        assertShown("The floating button can show in every app", none.summary())
+        assertShown("The floating button can show in every app", none.copy(onlyListed = true).summary())
+        assertShown("Hidden in 2 apps", hidden.summary())
+        assertShown("Shown only in 1 app", only.summary())
     }
 
     @Test fun `an app's own row says what the list means there, and a tap turns it around`() {
-        assertEquals("Hidden here", hidden.describe("com.bank"))
-        assertEquals("Shows here", hidden.describe("com.chat"))
-        assertEquals("Shows here", only.describe("com.chat"))
-        assertEquals("Hidden here", only.describe("com.bank"))
+        assertShown("Hidden here", hidden.describe("com.bank"))
+        assertShown("Shows here", hidden.describe("com.chat"))
+        assertShown("Shows here", only.describe("com.chat"))
+        assertShown("Hidden here", only.describe("com.bank"))
         // An empty list hides nothing, also in "only" mode.
-        assertEquals("Shows in every app. Tap to show it only in the apps you pick.", none.copy(onlyListed = true).describe("com.chat"))
-        assertEquals("Shows here", none.describe("com.chat"))
+        assertShown("Shows in every app. Tap to show it only in the apps you pick.", none.copy(onlyListed = true).describe("com.chat"))
+        assertShown("Shows here", none.describe("com.chat"))
         assertEquals(setOf("com.game"), hidden.toggled("com.bank"))
         assertEquals(setOf("com.chat", "com.bank"), only.toggled("com.bank"))
     }

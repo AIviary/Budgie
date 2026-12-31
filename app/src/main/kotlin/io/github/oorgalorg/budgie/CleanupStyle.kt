@@ -1,36 +1,38 @@
 package io.github.oorgalorg.budgie
 
+import androidx.annotation.StringRes
+
 /** How much cleanup may change the speaker's words. [stored] is the value of `simple_rewrite_level`. */
 enum class Wording(
     val stored: String,
-    val label: String,
-    val description: String,
+    @StringRes val label: Int,
+    @StringRes val description: Int,
     /** Compact length uses a shorter line. Other choices reuse [description]. */
-    val compactDescription: String = description,
+    @StringRes val compactDescription: Int = description,
 ) {
     /** 1.13's Light and Standard: they differed only in what the switches say now. */
     KEEP(
-        "standard", "Keep my words",
-        "Changes only what the other settings name. Other words and sentences stay.",
+        "standard", R.string.keep_my_words,
+        R.string.changes_only_what_the_other,
     ),
     POLISH(
-        "polished", "Better grammar and flow",
-        "Fixes grammar and smoother sentences. Keeps your words where they work. Leaves nothing out.",
+        "polished", R.string.better_grammar_and_flow,
+        R.string.fixes_grammar_and_smoother_sentences,
     ),
     REWRITE(
-        "rewrite", "Rewrite as written text",
-        "Says it in new words and a new order. Cuts repeats and side comments. Keeps every point, name, number, and request. Adds nothing.",
+        "rewrite", R.string.rewrite_as_written_text,
+        R.string.says_it_in_new_words,
     ),
     /** The two lengths of [CleanupStyle.COMPACT]. */
     SHORTEN(
-        "shorten", "Short, natural sentences",
-        "Cuts rambling, repeats, and side comments. Keeps full sentences and every request, name, number, and date.",
-        "Cuts rambling. Keeps full sentences, requests, names, numbers, and dates.",
+        "shorten", R.string.short_natural_sentences,
+        R.string.cuts_rambling_repeats_and_side,
+        R.string.cuts_rambling_keeps_full_sentences,
     ),
     MINIMAL(
-        "minimal", "As few words as possible",
-        "Cuts to a short note. Fragments are fine. Keeps every request, name, number, and date.",
-        "Cuts to a short note. Fragments are fine. Keeps requests, names, numbers, and dates.",
+        "minimal", R.string.as_few_words_as_possible,
+        R.string.cuts_to_a_short_note,
+        R.string.cuts_to_a_short_note_fragments,
     );
 
     companion object {
@@ -45,11 +47,11 @@ enum class Wording(
  * How the result sounds. A choice of its own beside the [CleanupStyle], which says how much
  * changes: every style but Quick fix goes with every tone.
  */
-enum class Tone(val stored: String, val label: String, val subtitle: String) {
-    MINE("mine", "My tone", "However you were already talking"),
-    CASUAL("casual", "Casual", "Like a message to a friend"),
-    PROFESSIONAL("professional", "Professional", "For a colleague or a client: polite and direct"),
-    FORMAL("formal", "Formal", "No contractions or everyday expressions");
+enum class Tone(val stored: String, @StringRes val label: Int, @StringRes val subtitle: Int) {
+    MINE("mine", R.string.my_tone, R.string.however_you_were_already_talking),
+    CASUAL("casual", R.string.casual, R.string.like_a_message_to_a),
+    PROFESSIONAL("professional", R.string.professional, R.string.for_a_colleague_or_a),
+    FORMAL("formal", R.string.formal, R.string.no_contractions_or_everyday_expressions);
 
     companion object {
         fun of(stored: String): Tone = entries.firstOrNull { it.stored == stored } ?: MINE
@@ -82,12 +84,12 @@ data class CleanupSettings(
     }
 
     /** One line for a list row, such as "Better grammar and flow, no filler words, no lists". */
-    fun summary(): String {
-        val parts = mutableListOf(wording.label)
-        parts += if (removeFillers) "no filler words" else "keeps filler words"
-        parts += if (formatLists) "lists" else "no lists"
-        if (technical) parts += "technical terms"
-        return parts.joinToString(", ")
+    internal fun summary(): UiText {
+        val parts = mutableListOf(UiText(wording.label))
+        parts += if (removeFillers) UiText(R.string.no_filler_words) else UiText(R.string.keeps_filler_words)
+        parts += if (formatLists) UiText(R.string.lists) else UiText(R.string.no_lists)
+        if (technical) parts += UiText(R.string.technical_terms_in_list)
+        return parts.joined(", ")
     }
 
     /** For a [SavedCleanupPrompt]; [parse] reads it back. */
@@ -109,18 +111,18 @@ data class CleanupSettings(
 }
 
 /** The presets, in list order. [id] is what the hot bar remembers for an app. */
-enum class CleanupStyle(val id: String, val title: String, val subtitle: String, val settings: CleanupSettings) {
+enum class CleanupStyle(val id: String, @StringRes val title: Int, @StringRes val subtitle: Int, val settings: CleanupSettings) {
     QUICK_FIX(
-        "quick_fix", "Quick fix", "Only errors: misheard words, typos and punctuation",
+        "quick_fix", R.string.quick_fix, R.string.only_errors_misheard_words_typos,
         CleanupSettings(dropRestarts = false, keepCorrections = false, removeFillers = false, formatLists = false),
     ),
-    EVERYDAY("everyday", "Everyday", "Your words, without filler words and slips; lists where they help", CleanupSettings()),
-    POLISHED("polished", "Polished", "Also better grammar and smoother sentences", CleanupSettings(wording = Wording.POLISH)),
-    REWORKED("reworked", "Reworked", "Says it better in new words, and keeps your points", CleanupSettings(wording = Wording.REWRITE)),
+    EVERYDAY("everyday", R.string.everyday, R.string.your_words_without_filler_words, CleanupSettings()),
+    POLISHED("polished", R.string.polished, R.string.also_better_grammar_and_smoother, CleanupSettings(wording = Wording.POLISH)),
+    REWORKED("reworked", R.string.reworked, R.string.says_it_better_in_new, CleanupSettings(wording = Wording.REWRITE)),
     /** Its length is a choice of the user's ([CleanupPrompts.preset]). */
-    COMPACT("compact", "Compact", "Cuts the rambling and keeps what matters", CleanupSettings(wording = Wording.SHORTEN)),
+    COMPACT("compact", R.string.compact, R.string.cuts_the_rambling_and_keeps, CleanupSettings(wording = Wording.SHORTEN)),
     DEV(
-        "dev", "Dev", "For coding: technical names, symbols and commands",
+        "dev", R.string.dev, R.string.for_coding_technical_names_symbols,
         CleanupSettings(technical = true),
     ),
 }

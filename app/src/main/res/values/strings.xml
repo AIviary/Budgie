@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Budgie</string>
+    <string name="app_name" translatable="false">Budgie</string>
     <string name="accessibility_description">Puts your dictation into the text field you type in, and shows the dictation button only when you need it.</string>
     <string name="voice_screen_close">Close</string>
     <string name="voice_screen_record">Record</string>
@@ -66,4 +66,995 @@
     <string name="see_all_models">See all models</string>
     <string name="list_shown">Shown</string>
     <string name="list_hidden">Hidden</string>
+    <string name="to_put_your_dictation_into">• to put your dictation into the text field you are typing in, after you use the button</string>
+    <string name="to_notice_when_a_text">• to notice when a text field takes input or a keyboard is open, so the button can appear only then and never over a password field, and which app is in front, if you pick apps for the button</string>
+    <string name="to_see_which_app_you">• to see which app you are dictating into, so the style, tone and language you pick there can be used there again; only the name of an app you pick them in, or set up on the App by app screen, is saved, on your phone and in your Android backup</string>
+    <string name="apart_from_noticing_text_fields">Apart from noticing text fields and the keyboard, it does nothing until you use the button. To place your text at the cursor and check that it arrived, it reads the text of that one field, in memory only. It never logs, saves or sends what your text fields or your screen contain.</string>
+    <string name="accessibility_permission">Accessibility permission</string>
+    <string name="agree_and_continue">Agree and continue</string>
+    <string name="not_now">Not now</string>
+    <string name="cant_open_the_accessibility_settings">Can\'t open the accessibility settings on this phone</string>
+    <string name="cant_open_the_app_info">Can\'t open the app info screen on this phone</string>
+    <string name="ai_services">AI services</string>
+    <string name="add_a_services_key_once">Add a service\'s key once, then pick the service under Speech to text or Cleanup. Dictating on this phone needs none.</string>
+    <string name="hosted_providers">Hosted providers</string>
+    <string name="custom_server">Custom server</string>
+    <string name="not_set">Not set</string>
+    <string name="paste_your_api_key">Paste your API key</string>
+    <!-- %1$s: the start and end of the key -->
+    <string name="saved_key_leave_empty_to">Saved key %1$s: leave empty to keep it</string>
+    <!-- %1$s: a service, such as OpenAI -->
+    <string name="named_api_key">%1$s API key</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="remove">Remove</string>
+    <string name="server_address">Server address</string>
+    <string name="an_https_host_an_address">An https host, an address that ends in /v1, or a full /audio/transcriptions URL. HTTP is allowed for this phone and the local network.</string>
+    <string name="not_a_valid_address">Not a valid address</string>
+    <!-- %1$s: a server address -->
+    <string name="blocked_budgie_only_connects_to">%1$s\nBlocked: Budgie only connects to a public host over https</string>
+    <string name="app_by_app">App by app</string>
+    <string name="hide_it_in_the_apps">Hide it in the apps I pick</string>
+    <string name="show_it_only_in_the">Show it only in the apps I pick</string>
+    <string name="floating_button">Floating button</string>
+    <string name="this_doesnt_turn_off_keyboard">This doesn\'t turn off keyboard voice typing. A dictation that already runs keeps the button until it ends. The list stays on this phone and in your Android backup.</string>
+    <string name="apps">Apps</string>
+    <string name="what_you_set_to_be">What you set to be remembered for all apps (Button and hot bar) is the same in every app, whatever an app has here.</string>
+    <string name="search_all_apps">Search all apps</string>
+    <string name="loading_the_apps">Loading the apps…</string>
+    <string name="no_apps_match_this_filter">No apps match this filter.</string>
+    <string name="add_app">Add app</string>
+    <string name="pick_an_installed_app_or">Pick an installed app, or type a package name</string>
+    <string name="forget_all_apps">Forget all apps</string>
+    <string name="no_app_has_settings_of">No app has settings of its own yet. Add one, or pick something on the hot bar while you type in an app.</string>
+    <string name="tap_an_app_to_change">Tap an app to change its settings. Picks you make on the hot bar show up here by themselves.</string>
+    <string name="button_hidden">Button hidden</string>
+    <string name="button_shown">Button shown</string>
+    <string name="not_installed">Not installed</string>
+    <string name="same_as_everywhere">Same as everywhere</string>
+    <string name="pick_an_installed_app">Pick an installed app</string>
+    <string name="type_a_package_name">Type a package name</string>
+    <string name="no_other_installed_app_to">No other installed app to add.</string>
+    <string name="package_name">Package name</string>
+    <string name="the_name_android_uses_for">The name Android uses for the app, such as org.example.chat.</string>
+    <string name="add">Add</string>
+    <string name="enter_a_package_name_such">Enter a package name, such as org.example.chat.</string>
+    <string name="forget">Forget</string>
+    <string name="done">Done</string>
+    <string name="style">Style</string>
+    <string name="tone">Tone</string>
+    <string name="language">Language</string>
+    <!-- %1$s: an app -->
+    <string name="forget_named">Forget %1$s?</string>
+    <string name="dictations_there_use_your_settings">Dictations there use your settings again, until you pick something there. The app also leaves the floating button\'s list.</string>
+    <string name="forget_all_apps_question">Forget all apps?</string>
+    <string name="dictations_in_every_app_use">Dictations in every app use your settings again, until you pick something there. The floating button can show in every app again.</string>
+    <string name="battery_and_speed">Battery and speed</string>
+    <string name="these_settings_are_for_speech">These settings are for speech to text on this phone. The cloud doesn\'t use them.</string>
+    <string name="the_settings_below_as_you">The settings below, as you set them</string>
+    <string name="what_it_is_made_of">What it is made of</string>
+    <string name="cpu_threads">CPU threads</string>
+    <string name="more_threads_transcribe_faster_but">More threads transcribe faster but use more battery.</string>
+    <string name="automatic">Automatic</string>
+    <string name="cpu_cores">CPU cores</string>
+    <string name="automatic_lets_android_spread_transcription">Automatic lets Android spread transcription over all cores. Little cores use less battery but transcribe slower; big cores are fastest.</string>
+    <string name="never">Never</string>
+    <string name="free_model_memory_when_idle">Free model memory when idle</string>
+    <string name="large_models_use_several_hundred">Large models use several hundred MB while loaded, which makes Android more likely to stop the service. Once freed, the model loads again while you speak; the first dictation after a pause can take a few seconds longer. Sleep time counts. Budgie frees the model when the phone next wakes, and it doesn\'t wake the phone for this.</string>
+    <string name="free_the_model_when_the">Free the model when the screen turns off</string>
+    <string name="saves_memory_while_the_phone">Saves memory while the phone is locked. The next dictation loads it again and can take a few seconds longer.</string>
+    <string name="load_the_model_at_the">Load the model at the first dictation</string>
+    <string name="saves_memory_after_the_phone">Saves memory after the phone starts until you first dictate; that dictation takes a few seconds longer</string>
+    <string name="transcribe_while_you_speak">Transcribe while you speak</string>
+    <string name="each_part_is_transcribed_after">Each part is transcribed after a pause while you keep talking, so the text is ready sooner. Needs \"Skip silence\" under Recording.</string>
+    <!-- %1$s: a preset, such as Balanced -->
+    <string name="use_question">Use %1$s?</string>
+    <string name="this_replaces_the_settings_below">This replaces the settings below, which you set yourself.</string>
+    <string name="replace">Replace</string>
+    <string name="discard_the_text">Discard the text</string>
+    <string name="discard_the_recording">Discard the recording</string>
+    <string name="button_and_hot_bar">Button and hot bar</string>
+    <string name="only_while_typing_in_a">Only while typing in a text field</string>
+    <string name="always">Always</string>
+    <string name="show_the_button">Show the button</string>
+    <string name="the_button_shows_while_a">The button shows while a text field is focused, even if you close the keyboard. It never shows over password fields or on the lock screen. While recording, transcribing or offering a retry, it stays visible. If it never shows in an app, choose \"Always\".</string>
+    <!-- Which screen of a phone with two screens -->
+    <string name="screen">Screen</string>
+    <string name="main_screen">Main screen</string>
+    <string name="the_floating_button_shows_on">The floating button shows on this screen. Drag moves it on that screen only. If that screen is gone, the button returns to the main screen.</string>
+    <string name="hot_bar">Hot bar</string>
+    <string name="the_hot_bar_opens_when">The hot bar opens when you hold the button. Budgie can remember what you pick on it. Remembered picks apply when you hold the button, and to every dictation if cleanup is set to Always.</string>
+    <string name="remember_the_style_i_pick">Remember the style I pick</string>
+    <string name="remember_the_tone_i_pick">Remember the tone I pick</string>
+    <string name="remember_the_language_i_pick">Remember the language I pick</string>
+    <!-- %1$s: For all apps -->
+    <string name="with_a_style_or_tone">With \"%1$s\", a style or tone you pick also becomes the one on the Cleanup screen. As spoken always counts for one dictation.</string>
+    <string name="language_in_use">Language in use</string>
+    <!-- %1$s: a language -->
+    <string name="in_every_app_tap_to">%1$s, in every app. Tap to stop translating.</string>
+    <!-- How long to hold the button -->
+    <string name="length_short">Short</string>
+    <string name="size_normal">Normal</string>
+    <!-- How long to hold the button -->
+    <string name="length_long">Long</string>
+    <string name="hold_time">Hold time</string>
+    <string name="how_long_you_hold_the">How long you hold the button before the hot bar opens. The ring around the button fills in this time.</string>
+    <string name="short_32_dp">Short (32 dp)</string>
+    <string name="long_56_dp">Long (56 dp)</string>
+    <string name="medium_40_dp">Medium (40 dp)</string>
+    <string name="slide_distance">Slide distance</string>
+    <string name="how_far_you_slide_to">How far you slide to move to the next hot bar option. A longer slide is easier to stop on the name you want.</string>
+    <string name="size_default">Default</string>
+    <string name="large">Large</string>
+    <string name="larger">Larger</string>
+    <string name="largest">Largest</string>
+    <string name="text_size">Text size</string>
+    <string name="the_size_of_the_hot">The size of the hot bar text and the label beside the button. Larger rows show fewer options at a time. Slide on to see the others. Android\'s font size and Bold text settings also apply.</string>
+    <string name="styles_and_tones_on_it">Styles and tones on it</string>
+    <string name="languages_on_it">Languages on it</string>
+    <string name="none_picked">None picked</string>
+    <string name="look_of_the_button">Look of the button</string>
+    <string name="extra_large">Extra large</string>
+    <string name="button_size">Button size</string>
+    <string name="the_ring_around_the_button">The ring around the button grows with it.</string>
+    <string name="the_ring_around_the_button_and">The ring around the button and the glowing screen edge use these colors too, always solid. While Budgie transcribes or offers a retry, the button is solid and keeps its own colors. A recording with AI cleanup also shows a sparkle on the button.</string>
+    <string name="outline">Outline</string>
+    <string name="a_thin_black_or_white">A thin black or white ring around the button, so you see it on any background.</string>
+    <string name="show_the_state_in_words">Show the state in words</string>
+    <string name="a_label_beside_the_button">A label beside the button says Recording, Recording with cleanup, Working or Tap to retry.</string>
+    <string name="animations">Animations</string>
+    <string name="the_budgie_moves_and_the">The budgie moves and the hot bar unfolds. The ring that shows how long to hold always fills.</string>
+    <!-- Vibration and the glowing screen edge -->
+    <string name="feedback">Feedback</string>
+    <string name="vibrate">Vibrate</string>
+    <string name="off">Off</string>
+    <string name="thin">Thin</string>
+    <string name="wide">Wide</string>
+    <string name="glowing_screen_edge">Glowing screen edge</string>
+    <string name="while_recording_the_screen_edges">While recording, the screen edges glow in the button\'s color, so you see it even when your thumb covers the button.</string>
+    <string name="if_the_button_disappears">If the button disappears</string>
+    <string name="keep_running">Keep running</string>
+    <!-- %1$s: a phone maker -->
+    <string name="background_and_battery_settings_for">Background and battery settings for %1$s</string>
+    <string name="how_the_text_gets_in">How the text gets in</string>
+    <string name="on_android_13_and_later">On Android 13 and later, Budgie types the text into the focused field the way a keyboard does. Where that isn\'t possible, it writes the text at the cursor, and pastes it from the clipboard only as a last resort. Copied text is marked sensitive, so Android hides it in the clipboard preview. If you switch to another app or field while Budgie transcribes, the text is only copied. Text dictated in a password field is never typed or copied.</string>
+    <string name="default_color">Default color</string>
+    <!-- %1$s: a name, %2$s: a number from 0 to 100 -->
+    <string name="name_and_opacity">%1$s, %2$d%% opacity</string>
+    <string name="brightness">Brightness</string>
+    <string name="opacity">Opacity</string>
+    <string name="use_default">Use default</string>
+    <string name="click_when_recording_starts_and">Click when recording starts and stops, double pulse for AI cleanup, long buzz when discarding. Battery Saver mutes it.</string>
+    <string name="muted_while_battery_saver_is">Muted while Battery Saver is on: Android silences app vibrations to save battery. Turn Battery Saver off to feel the clicks again.</string>
+    <string name="no_saved_prompts_yet_add">No saved prompts yet. Add one to reuse it later.</string>
+    <!-- AI cleanup: a language model tidies the dictated text -->
+    <string name="cleanup">Cleanup</string>
+    <string name="clean_up_with_ai">Clean up with AI</string>
+    <!-- %1$s: a whole sentence -->
+    <string name="a_language_model_fixes_punctuation">A language model fixes punctuation, grammar and recognition errors. %1$s</string>
+    <string name="style_how_much_changes">Style: how much changes</string>
+    <string name="style_is_how_much_budgie">Style is how much Budgie changes. Tone is how the result sounds. Both are used for AI cleanup and for translation.\nTap a style to see and change what it does. Tap its circle to use it.</string>
+    <string name="an_app_where_you_picked">An app where you picked another style or tone on the hot bar keeps that one. What you choose here is for all other apps.</string>
+    <string name="new_style">New style</string>
+    <string name="start_from_one_of_these">Start from one of these and change what you like</string>
+    <string name="compact_length">Compact length</string>
+    <string name="used_when_compact_is_the">Used when Compact is the style.</string>
+    <string name="tone_how_it_sounds">Tone: how it sounds</string>
+    <string name="a_saved_prompt_is_sent">A saved prompt is sent as you wrote it, so it has no tone.</string>
+    <!-- %1$s: Quick fix -->
+    <string name="only_corrects_errors_so_it">%1$s only corrects errors, so it has no tone. Pick another style to choose one.</string>
+    <string name="your_prompts">Your prompts</string>
+    <string name="add_prompt">Add prompt</string>
+    <string name="name_it_and_write_the">Name it and write the instructions</string>
+    <string name="for_every_style">For every style</string>
+    <string name="done_by">Done by</string>
+    <string name="service">Service</string>
+    <string name="cleanup_and_translation_model">Cleanup and translation model</string>
+    <string name="translation_uses_the_same_service">Translation uses the same service and model.</string>
+    <string name="the_text_of_a_cleaned">The text of a cleaned-up or translated dictation goes to this service. The recording does not.</string>
+    <string name="backup_and_sync">Backup and sync</string>
+    <string name="move_your_styles_prompts_and">Move your styles, prompts and words to another phone</string>
+    <string name="extra_instructions">Extra instructions</string>
+    <string name="none_empty_adds_nothing">None. Empty adds nothing.</string>
+    <string name="these_lines_are_added_after">These lines are added after the selected prompt. Leave the box empty to add nothing.</string>
+    <!-- %1$s: a cleanup style -->
+    <string name="use_named">Use %1$s</string>
+    <!-- %1$s: a cleanup style -->
+    <string name="view_named">View %1$s</string>
+    <string name="start_from">Start from</string>
+    <!-- %1$s: the name of a prompt, model or word -->
+    <string name="edit_named">Edit %1$s</string>
+    <!-- %1$s: the name of a prompt, model or word -->
+    <string name="delete_named">Delete %1$s</string>
+    <string name="copy_to_your_prompts">Copy to your prompts</string>
+    <string name="name">Name</string>
+    <string name="meeting_notes">Meeting notes</string>
+    <string name="prompt">Prompt</string>
+    <!-- %1$s: a cleanup style -->
+    <string name="insert_the_style">Insert the %1$s style</string>
+    <string name="edit_prompt">Edit prompt</string>
+    <string name="enter_a_name">Enter a name</string>
+    <string name="enter_a_prompt">Enter a prompt</string>
+    <!-- %1$s: the name of a prompt, model or word -->
+    <string name="delete_question">Delete %1$s?</string>
+    <string name="this_prompt_is_removed_from">This prompt is removed from the list. If it is selected, the built-in style you used last is used instead.</string>
+    <string name="delete">Delete</string>
+    <string name="save_as_my_own_style">Save as my own style</string>
+    <!-- %1$s: a cleanup style -->
+    <string name="itself_stays_as_it_was">%1$s itself stays as it was</string>
+    <string name="change_anything_below_to_make">Change anything below to make a style of your own from this one.</string>
+    <string name="word_changes">Word changes</string>
+    <string name="how_much_the_words_may">How much the words may change</string>
+    <string name="speech">Speech</string>
+    <string name="remove_filler_words">Remove filler words</string>
+    <!-- Filler words of your language -->
+    <string name="um_uh_hmm_huh_like">Um, uh, hmm, huh, like, you know</string>
+    <string name="drop_restarted_phrases">Drop restarted phrases</string>
+    <!-- An example in your language: a phrase begun twice -->
+    <string name="i_need_i_know_we">\"I need, I know we need eggs\" becomes \"I know we need eggs\"</string>
+    <string name="keep_only_the_correction">Keep only the correction</string>
+    <!-- An example in your language: the speaker corrects a word -->
+    <string name="tuesday_i_mean_wednesday_becomes">\"Tuesday, I mean Wednesday\" becomes \"Wednesday\"</string>
+    <string name="punctuation_and_layout">Punctuation and layout</string>
+    <string name="fix_punctuation_and_capitalization">Fix punctuation and capitalization</string>
+    <string name="counts_for_keep_my_words">Counts for Keep my words; rewritten sentences always have it</string>
+    <string name="end_questions_with_a_question">End questions with a question mark</string>
+    <string name="spoken_punctuation">Spoken punctuation</string>
+    <!-- An example in your language: a spoken punctuation word -->
+    <string name="hello_comma_world_becomes_hello">\"Hello comma world\" becomes \"Hello, world\"</string>
+    <string name="make_lists">Make lists</string>
+    <string name="three_or_more_items_go">3 or more items go on separate lines</string>
+    <string name="special">Special</string>
+    <string name="technical_terms">Technical terms</string>
+    <string name="names_of_programs_spoken_symbols">Names of programs, spoken symbols, and \"command: …\" for a shell command</string>
+    <string name="misheard_words_and_missing_letters">Misheard words and missing letters are always repaired.</string>
+    <string name="this_style">This style</string>
+    <string name="rename">Rename</string>
+    <string name="use_this_style">Use this style</string>
+    <string name="for_every_app_without_a">For every app without a style of its own</string>
+    <string name="work_emails">Work emails</string>
+    <string name="save_as_my_own_style_question">Save as my own style?</string>
+    <string name="rename_style">Rename style</string>
+    <!-- %1$s: a cleanup style -->
+    <string name="it_joins_your_styles_and">It joins your styles and the hot bar. %1$s stays as it was.</string>
+    <string name="discard">Discard</string>
+    <!-- %1$s: a name -->
+    <string name="is_saved_and_in_use">%1$s is saved and in use</string>
+    <string name="if_it_is_in_use">If it is in use, the built-in style you used last is used instead.</string>
+    <string name="couldnt_start">Couldn\'t start</string>
+    <string name="no_sound_the_microphone_is">No sound: the microphone is off, or a call or another app is using it</string>
+    <string name="not_translated_the_recording_ended">Not translated: the recording ended before Budgie had checked for a Whisper model</string>
+    <string name="recording_discarded_the_phone_is">Recording discarded: the phone is out of memory</string>
+    <string name="stopped">Stopped</string>
+    <string name="no_reply_from_the_server">No reply from the server</string>
+    <string name="ai_cleanup_is_not_set">AI cleanup is not set up: add a provider and API key in Budgie</string>
+    <string name="text_discarded">Text discarded</string>
+    <string name="recording_discarded">Recording discarded</string>
+    <string name="allow_the_microphone_in_the">Allow the microphone in the Budgie app</string>
+    <string name="microphone_not_available">Microphone not available</string>
+    <string name="microphone_not_allowed">Microphone not allowed</string>
+    <string name="microphone_is_busy">Microphone is busy</string>
+    <string name="recording_limit_reached">Recording limit reached</string>
+    <string name="something_went_wrong">Something went wrong</string>
+    <string name="no_audio_captured">No audio captured</string>
+    <!-- %1$s: a technical error name -->
+    <string name="something_went_wrong_cause">Something went wrong (%1$s)</string>
+    <string name="screen_off_recording_cancelled">Screen off: recording cancelled</string>
+    <string name="retrying">Retrying…</string>
+    <string name="translating_with_whisper">Translating with Whisper…</string>
+    <string name="no_local_model_download_one">No local model. Download one in the Budgie app.</string>
+    <string name="loading_model">Loading model…</string>
+    <string name="couldnt_load_the_local_model">Couldn\'t load the local model</string>
+    <string name="couldnt_load_the_whisper_model">Couldn\'t load the Whisper model for translation</string>
+    <string name="no_whisper_model_for_offline">No Whisper model for offline translation</string>
+    <string name="couldnt_load_whisper_for_translation">Couldn\'t load Whisper for translation</string>
+    <string name="stopped_waiting_for_the_app">Stopped waiting for the app</string>
+    <!-- %1$s: a name -->
+    <string name="downloading_named">Downloading %1$s</string>
+    <!-- %1$s: a name -->
+    <string name="installing_named">Installing %1$s</string>
+    <string name="model_downloads">Model downloads</string>
+    <!-- %1$s: a speech model -->
+    <string name="download_cancelled">%1$s: download cancelled</string>
+    <string name="help_and_about">Help and about</string>
+    <string name="run_setup_again">Run setup again</string>
+    <string name="walk_through_the_setup_assistant">Walk through the setup assistant</string>
+    <string name="updates">Updates</string>
+    <string name="opens_budgie_in_the_play">Opens Budgie in the Play Store</string>
+    <string name="include_beta_releases">Include beta releases</string>
+    <string name="also_offer_github_pre_releases">Also offer GitHub pre-releases</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="what_budgie_keeps_on_your">What Budgie keeps on your phone and what it sends</string>
+    <string name="report_a_problem">Report a problem</string>
+    <string name="open_the_github_issues_page">Open the GitHub issues page</string>
+    <string name="about">About</string>
+    <string name="color_chart">Color chart</string>
+    <string name="next_hue">Next hue</string>
+    <string name="previous_hue">Previous hue</string>
+    <string name="stronger_color">Stronger color</string>
+    <string name="paler_color">Paler color</string>
+    <!-- %1$s: a number from 0 to 360, %2$s: a number from 0 to 100 -->
+    <string name="hue_degrees_strength_percent">Hue %1$d degrees, strength %2$d percent</string>
+    <string name="keyboard_voice_typing">Keyboard voice typing</string>
+    <string name="dictate_with_the_microphone_key">Dictate with the microphone key of your keyboard. Budgie opens its voice screen in the keyboard\'s place.</string>
+    <string name="keep_the_floating_button_while">Keep the floating button while the keyboard is open</string>
+    <string name="matters_only_while_the_floating">Matters only while the floating button and keyboard voice typing are both on</string>
+    <string name="a_keyboard_dictation_uses_your">A keyboard dictation uses your style, tone, language and cleanup settings, and what an app has of its own under App by app. The voice screen has no hot bar.</string>
+    <string name="your_text">Your text</string>
+    <string name="speech_to_text">Speech to text</string>
+    <string name="vocabulary">Vocabulary</string>
+    <string name="names_and_words_to_always">Names and words to always spell your way</string>
+    <string name="translation">Translation</string>
+    <string name="dictating">Dictating</string>
+    <string name="on_only_while_typing_in">On, only while typing in a text field</string>
+    <string name="on_always_visible">On, always visible</string>
+    <string name="on">On</string>
+    <string name="recording">Recording</string>
+    <string name="syncing_with_a_folder">Syncing with a folder</string>
+    <string name="your_words_styles_and_prompts">Your words, styles and prompts</string>
+    <!-- %1$s: a version, such as 2.5.0 -->
+    <string name="setup_updates_version">Setup, updates, version %1$s</string>
+    <!-- %1$s: a speech model -->
+    <string name="download_named">Download %1$s</string>
+    <!-- %1$s: a speech model -->
+    <string name="cancel_download_of">Cancel download of %1$s</string>
+    <!-- %1$s: a speech model -->
+    <string name="delete_the_paused_download_of">Delete the paused download of %1$s</string>
+    <!-- %1$s: a number -->
+    <string name="paused_at_tap_to_continue">Paused at %1$d%%. Tap to continue.</string>
+    <string name="this_folder_cant_be_used">This folder can\'t be used. Pick another one.</string>
+    <string name="moves_your_vocabulary_your_cleanup">Moves your vocabulary, your cleanup prompts, and your cleanup style to another phone, in one file. It holds no API keys. The file includes extra instructions. Android\'s backup already includes both lists, extra instructions, and the cleanup style.</string>
+    <string name="file">File</string>
+    <string name="export_file">Export</string>
+    <string name="save_both_lists_to_a">Save both lists to a file</string>
+    <string name="import_file">Import</string>
+    <string name="add_a_files_lists_to">Add a file\'s lists to yours, or replace yours</string>
+    <string name="folder">Folder</string>
+    <string name="keep_in_sync">Keep in sync</string>
+    <string name="save_to_the_folder">Save to the folder</string>
+    <string name="replaces_the_file_there">Replaces the file there</string>
+    <string name="load_from_the_folder">Load from the folder</string>
+    <string name="add_its_lists_to_yours">Add its lists to yours, or replace yours</string>
+    <string name="forget_the_folder">Forget the folder</string>
+    <string name="the_file_stays_where_it">The file stays where it is</string>
+    <string name="pick_a_folder_that_something">Pick a folder that something else copies between your phones, such as Syncthing. While it is kept in sync, an edit on one phone reaches the other; if both changed, the lists are merged. It runs only while Budgie\'s accessibility service is on.</string>
+    <string name="edits_here_go_to_the">Edits here go to the file in the folder, and its edits come here</string>
+    <string name="waiting_budgies_accessibility_service_is">Waiting: Budgie\'s accessibility service is off</string>
+    <string name="pick_a_folder_for_the">Pick a folder for the file</string>
+    <string name="this_phone_has_no_file">This phone has no file picker</string>
+    <string name="the_saved_prompts_cant_be">The saved prompts can\'t be read in full. Open Cleanup first.</string>
+    <string name="saved">Saved</string>
+    <string name="the_file_couldnt_be_saved">The file couldn\'t be saved</string>
+    <string name="the_file_couldnt_be_read">The file couldn\'t be read</string>
+    <string name="the_folder_has_no_file">The folder has no file yet</string>
+    <string name="this_file_is_empty">This file is empty</string>
+    <string name="merge">Merge</string>
+    <string name="merged">Merged</string>
+    <string name="replace_your_lists">Replace your lists?</string>
+    <string name="your_vocabulary_your_saved_prompts">Your vocabulary, your saved prompts, your extra instructions, and your cleanup style on this phone are deleted.</string>
+    <string name="replaced">Replaced</string>
+    <string name="microphone">Microphone</string>
+    <string name="microphone_access">Microphone access</string>
+    <string name="tuned_for_speech_recommended">Tuned for speech (recommended)</string>
+    <string name="standard_microphone">Standard microphone</string>
+    <string name="microphone_mode">Microphone mode</string>
+    <string name="try_standard_microphone_if_recordings">Try \"Standard microphone\" if recordings are too quiet on your phone.</string>
+    <string name="while_you_talk">While you talk</string>
+    <string name="recording_limit">Recording limit</string>
+    <string name="a_recording_stops_and_is">A recording stops and is transcribed after this long, with a warning 30 seconds before. OpenAI accepts about 13 minutes of audio.</string>
+    <string name="keep_the_screen_on_while">Keep the screen on while dictating</string>
+    <string name="the_screen_doesnt_time_out">The screen doesn\'t time out while you speak or the text is transcribed</string>
+    <string name="cancel_when_the_screen_turns">Cancel when the screen turns off</string>
+    <string name="discards_the_recording_so_audio">Discards the recording, so audio from a pocket isn\'t transcribed</string>
+    <string name="sound">Sound</string>
+    <string name="skip_silence">Skip silence</string>
+    <string name="cuts_pauses_before_transcribing_faster">Cuts pauses before transcribing: faster, cheaper, and fewer invented words</string>
+    <string name="even_out_the_sound">Even out the sound</string>
+    <string name="filters_out_low_rumble_and">Filters out low rumble and balances the volume before transcribing</string>
+    <string name="model_id">Model ID</string>
+    <string name="gemini_thinking">Gemini thinking</string>
+    <string name="a_saved_prompt_is_sent_as">A saved prompt is sent as you wrote it, so there is no example.</string>
+    <!-- %1$s: example text, in English -->
+    <string name="you_get">You get:\n%1$s</string>
+    <!-- %1$s: example text, in English -->
+    <string name="example_you_say">Example. You say: “%1$s”</string>
+    <string name="no_browser_installed">No browser installed</string>
+    <string name="remove_the_saved_api_key">Remove the saved API key?</string>
+    <string name="remove_key">Remove key</string>
+    <string name="keep_key">Keep key</string>
+    <string name="welcome_to_budgie">Welcome to Budgie</string>
+    <string name="start_setup">Start setup</string>
+    <string name="speech_service">Speech service</string>
+    <string name="how_will_you_dictate">How will you dictate?</string>
+    <string name="ai_cleanup">AI cleanup</string>
+    <string name="cleanup_service">Cleanup service</string>
+    <string name="when_to_clean_up">When to clean up</string>
+    <string name="finish">Finish</string>
+    <string name="download_a_model_first_or">Download a model first, or go back and pick In the cloud</string>
+    <!-- %1$s: a number, %2$s: a number -->
+    <string name="step_of">Step %1$d of %2$d</string>
+    <string name="speak_and_your_words_appear">Speak, and your words appear in almost any app. A few questions and you\'re ready. It takes about two minutes, plus a download if your speech stays on this phone.</string>
+    <string name="what_you_set_up">What you set up</string>
+    <string name="the_microphone_and_what_turns">The microphone, and what turns your speech into text</string>
+    <string name="a_floating_button_your_keyboards">A floating button, your keyboard\'s microphone key, or both</string>
+    <string name="if_you_like_tidies_up">If you like: tidies up what you said</string>
+    <string name="you_can_change_all_of">You can change all of it later in the settings.</string>
+    <string name="skip_setup">Skip setup</string>
+    <string name="set_everything_up_yourself_in">Set everything up yourself in the settings</string>
+    <string name="allow_microphone">Allow microphone</string>
+    <!-- %1$s: a whole sentence -->
+    <string name="pick_the_service_that_turns">Pick the service that turns your speech into text, then add your API key for it. %1$s</string>
+    <string name="claude_anthropic_cant_turn_speech">Claude (Anthropic) can\'t turn speech into text. You can pick it for AI cleanup in a later step.</string>
+    <string name="pick_what_suits_you_you">Pick what suits you. You can run this setup again to change it.</string>
+    <string name="floating_button_recommended">Floating button (recommended)</string>
+    <string name="a_small_button_appears_next">A small button appears next to your keyboard while you type. Works with every keyboard. Needs Android\'s accessibility permission.</string>
+    <string name="the_microphone_key_of_your">The microphone key of your keyboard opens Budgie. Depends on the keyboard.</string>
+    <string name="both">Both</string>
+    <string name="the_floating_button_and_the">The floating button and the microphone key.</string>
+    <string name="tap_below_to_open_androids">Tap below to open Android\'s keyboard settings, turn on Budgie in the list, then come back.</string>
+    <string name="turn_on_keyboard_voice_typing">Turn on keyboard voice typing</string>
+    <string name="step_1_allow_restricted_settings">1. Allow restricted settings</string>
+    <string name="open_app_info_tap_in">Open App info, tap ⋮ in the top right, choose \"Allow restricted settings\"</string>
+    <string name="please_read_and_agree_first">Please read and agree first</string>
+    <string name="try_it">Try it</string>
+    <string name="tap_here_and_dictate_something">Tap here and dictate something</string>
+    <string name="your_settings">Your settings</string>
+    <string name="run_this_setup_again_any">Run this setup again any time under Help and about.</string>
+    <string name="people_dont_speak_the_way">People don\'t speak the way they write. AI cleanup turns what you said into text you can send.</string>
+    <string name="you_say">You say</string>
+    <!-- An example of raw speech in your language, with a filler word, a repeated phrase and a correction -->
+    <string name="um_can_you_can_you">um can you can you send me the report by tuesday i mean wednesday</string>
+    <string name="can_you_send_me_the">Can you send me the report by Wednesday?</string>
+    <string name="the_text_of_your_dictation">The text of your dictation, never the recording, goes to an AI service you pick. You need an API key for it, and most services charge a little for each use.</string>
+    <string name="do_you_want_ai_cleanup">Do you want AI cleanup?</string>
+    <string name="yes_set_it_up">Yes, set it up</string>
+    <string name="pick_a_service_a_style">Pick a service, a style and a tone in the next steps</string>
+    <string name="your_words_are_inserted_as">Your words are inserted as they were recognized</string>
+    <!-- %1$s: a whole sentence -->
+    <string name="pick_the_ai_service_that">Pick the AI service that tidies up your text, then add your API key for it. %1$s</string>
+    <string name="no_key_yet">No key yet?</string>
+    <string name="set_up_later">Set up later</string>
+    <string name="go_on_without_ai_cleanup">Go on without AI cleanup. You can add it any time under Cleanup in the settings.</string>
+    <string name="should_budgie_clean_up_everything">Should Budgie clean up everything you dictate, or only when you ask for it?</string>
+    <string name="always_recommended">Always (recommended)</string>
+    <string name="only_when_i_hold_the">Only when I hold the button</string>
+    <string name="with_keyboard_voice_typing_both">With keyboard voice typing, both clean up every dictation.</string>
+    <string name="how_much_may_budgie_change">How much may Budgie change? Tap a style and watch the example below.</string>
+    <!-- %1$s: a cleanup style or tone -->
+    <string name="recommended_named">%1$s (recommended)</string>
+    <string name="under_cleanup_in_the_settings">Under Cleanup in the settings you can make a style of your own.</string>
+    <string name="how_should_the_result_sound">How should the result sound?</string>
+    <string name="for_a_single_dictation_hold">For a single dictation, hold the button and slide to pick another style or tone.</string>
+    <string name="your_server">Your server</string>
+    <string name="your_key">Your key</string>
+    <string name="get_a_key">Get a key</string>
+    <!-- %1$s: a service, such as OpenAI -->
+    <string name="opens_the_website_sign_in">Opens the %1$s website. Sign in, create a key and copy it. Then paste it below.</string>
+    <string name="pick_a_provider">Pick a provider</string>
+    <string name="key_saved_paste_a_new">Key saved: paste a new one to replace it</string>
+    <string name="api_key_optional">API key (optional)</string>
+    <string name="pick_a_service">Pick a service</string>
+    <!-- %1$s: a service, such as OpenAI -->
+    <string name="paste_your_named_api_key">Paste your %1$s API key</string>
+    <string name="enter_the_server_address">Enter the server address</string>
+    <string name="next">Next</string>
+    <string name="on_this_phone_your_recording">On this phone: your recording stays here. In the cloud: Budgie sends your recording to the provider you pick. AI cleanup and translation send the text, not the recording, to the provider you pick.</string>
+    <string name="only_needed_if_you_installed">Only needed if you installed the APK yourself. If the ⋮ menu doesn\'t offer it, go on with step 2: some Android versions show it only after Android has refused once (\"App was denied access\").</string>
+    <string name="use_cloud_transcription">Use cloud transcription</string>
+    <string name="off_your_speech_stays_on">Off: your speech stays on this phone. On: your recording goes to the service you pick.</string>
+    <string name="transcription_model">Transcription model</string>
+    <string name="models_on_this_phone">Models on this phone</string>
+    <!-- %1$s: a number -->
+    <string name="frees_about_mb_you_can">Frees about %1$d MB. You can download it again later.</string>
+    <!-- %1$s: a speech model -->
+    <string name="couldnt_delete">Couldn\'t delete %1$s</string>
+    <string name="next_steps">Next steps</string>
+    <string name="how_it_works">How it works</string>
+    <string name="languages">Languages</string>
+    <string name="pick_up_to_6_budgie">Pick up to 6. Budgie offers them in this order when you hold the button. Your own language (set under Speech to text) is left out.</string>
+    <string name="translated_by">Translated by</string>
+    <string name="service_and_model">Service and model</string>
+    <string name="no_service_picked">No service picked</string>
+    <!-- %1$s: a service and its model -->
+    <string name="the_same_as_for_cleanup">%1$s. The same as for cleanup, and set there.</string>
+    <!-- %1$s: a number -->
+    <string name="only_languages_fit_switch_one">Only %1$d languages fit: switch one off first</string>
+    <string name="each_row_is_the_spelling">Each row is the spelling you want. Heard spellings are replaced with that term, as whole words. AI cleanup sees only the entries that appear in this dictation. AI cleanup may use a term only for a listed heard spelling. A name like iPhone is fixed when only the capitals differ.</string>
+    <string name="filter">Filter</string>
+    <string name="claude" translatable="false">Claude</string>
+    <string name="add_word">Add word</string>
+    <string name="correct_spelling_and_what_the">Correct spelling, and what the transcript says instead</string>
+    <string name="edit_as_text">Edit as text</string>
+    <string name="paste_or_edit_the_whole">Paste or edit the whole list</string>
+    <string name="move_your_words_and_prompts">Move your words and prompts to another phone</string>
+    <string name="no_words_yet_add_a">No words yet. Add a name or a word you want spelled your way.</string>
+    <string name="no_words_match_this_filter">No words match this filter.</string>
+    <string name="spell_this_way">Spell this way</string>
+    <string name="correct_spelling">Correct spelling</string>
+    <string name="claude_code" translatable="false">Claude Code</string>
+    <string name="heard_as">Heard as</string>
+    <string name="cloud_code_clawed_code" translatable="false">cloud code\nclawed code</string>
+    <string name="edit_word">Edit word</string>
+    <string name="one_heard_spelling_per_line">One heard spelling per line. Each one is replaced with the correct spelling.</string>
+    <string name="words_and_names">Words and names</string>
+    <string name="claude_code_cloud_code_clawed" translatable="false">Claude Code = cloud code, clawed code\niPhone</string>
+    <!-- %1$s: a number -->
+    <string name="one_word_or_name_per">One word or name per line. After \"=\", list what the transcript says instead, separated by commas. Lines that start with # are comments. Only the first %1$d words are used.</string>
+    <string name="finish_the_dictation_on_the">Finish the dictation on the voice screen</string>
+    <string name="stopped_waiting">Stopped waiting</string>
+    <string name="recording_with_ai_cleanup">Recording with AI cleanup</string>
+    <string name="the_anthropic_key_is_for">The Anthropic key is for AI cleanup and translation with Claude; it doesn\'t transcribe. Create one in the Claude Console (platform.claude.com) under API keys.</string>
+    <string name="the_gemini_key_is_for">The Gemini key is for transcription, AI cleanup and translation with Google Gemini. Create one in Google AI Studio (aistudio.google.com).</string>
+    <string name="any_openai_compatible_server_e">Any OpenAI-compatible server, e.g. Groq (https://api.groq.com/openai/v1) or a Whisper server on your computer. Pick \"Custom\" as transcription or cleanup provider to use it.</string>
+    <string name="cloud_provider">cloud provider</string>
+    <string name="custom_server_address">custom server address</string>
+    <string name="https_address_for_the_custom">https address for the custom server</string>
+    <string name="leave_out_the_user_name">Leave out the user name and password: Budgie doesn\'t send them. Put a key under API key instead.</string>
+    <string name="use_an_https_address_plain">Use an https address: plain http is only for this phone and the local network</string>
+    <string name="plain_http_is_not_encrypted">Plain HTTP is not encrypted. Others on this network can see your text and API key.</string>
+    <string name="this_name_resolves_to_a">This name resolves to a public address. Use https.</string>
+    <string name="microphone_permission">microphone permission</string>
+    <string name="accessibility_service">accessibility service</string>
+    <string name="keyboard_voice_typing_in_list">keyboard voice typing</string>
+    <string name="a_local_model_download_one">a local model (download one under Speech to text)</string>
+    <!-- %1$s: what is missing -->
+    <string name="for_ai_cleanup">%1$s (for AI cleanup)</string>
+    <!-- %1$s: a list of what is missing -->
+    <string name="missing_list">Missing: %1$s.</string>
+    <string name="the_accessibility_service_is_on">The accessibility service is on but not running.</string>
+    <string name="tap_the_budgie_button_in">Tap the Budgie button in any text field to dictate</string>
+    <string name="tap_the_keyboard_microphone_key">Tap the keyboard microphone key in any text field to dictate</string>
+    <string name="use_the_floating_button_or">Use the floating button or the keyboard microphone key to dictate</string>
+    <string name="setup_needed">Setup needed</string>
+    <string name="not_running">Not running</string>
+    <string name="starting_title">Starting</string>
+    <string name="budgie_is_starting_this_takes">Budgie is starting. This takes a moment.</string>
+    <string name="ready">Ready</string>
+    <string name="allow_the_microphone">Allow the microphone</string>
+    <string name="turn_on_the_floating_button">Turn on the floating button</string>
+    <string name="in_the_accessibility_settings_budgie">In the accessibility settings. Budgie needs it to insert your text.</string>
+    <string name="turn_budgie_off_and_on">Turn Budgie off and on again</string>
+    <string name="android_stopped_the_service_opens">Android stopped the service. Opens the accessibility settings.</string>
+    <string name="keep_budgie_running">Keep Budgie running</string>
+    <!-- %1$s: a phone maker -->
+    <string name="so_android_doesnt_stop_it">So Android doesn\'t stop it again: settings for %1$s</string>
+    <string name="in_android_keyboard_settings_budgie">In Android keyboard settings. Budgie has no in-app switch.</string>
+    <string name="wait_for_the_model_download">Wait for the model download</string>
+    <string name="a_download_is_running_see">A download is running: see Speech to text</string>
+    <string name="download_a_model">Download a model</string>
+    <string name="pick_one_under_speech_to">Pick one under Speech to text</string>
+    <string name="finish_cloud_transcription">Finish cloud transcription</string>
+    <string name="finish_ai_cleanup">Finish AI cleanup</string>
+    <!-- %1$s: what is missing -->
+    <string name="missing_cleanup_is_set_to">Missing: %1$s. Cleanup is set to Always.</string>
+    <string name="allowed">Allowed</string>
+    <string name="blocked_tap_to_allow_it">Blocked: tap to allow it in app info</string>
+    <string name="tap_to_allow">Tap to allow</string>
+    <string name="starting_ellipsis">Starting…</string>
+    <string name="on_but_not_running_turn">On, but not running. Turn it off and on again, then check \"Keep running\" so it doesn\'t happen again.</string>
+    <string name="tap_to_turn_on_in">Tap to turn on in settings</string>
+    <!-- %1$s: a service, such as OpenAI -->
+    <string name="in_the_cloud_with">In the cloud, %1$s</string>
+    <string name="in_the_cloud_no_service">In the cloud, no service picked</string>
+    <string name="on_this_phone_no_model">On this phone, no model yet</string>
+    <!-- %1$s: a speech model -->
+    <string name="on_this_phone_with">On this phone, %1$s</string>
+    <!-- %1$s: a style and tone, such as Everyday · Casual -->
+    <string name="always_with">Always: %1$s</string>
+    <!-- %1$s: a style and tone, such as Everyday · Casual -->
+    <string name="when_you_hold_the_button">When you hold the button: %1$s</string>
+    <string name="the_microphone_isnt_allowed_yet">The microphone isn\'t allowed yet</string>
+    <string name="no_time_limit">No time limit</string>
+    <string name="every_app_works_the_same">Every app works the same</string>
+    <string name="none_added">None added</string>
+    <string name="key_already_added">Key already added</string>
+    <string name="one_key_for_the_models">One key for the models of many companies</string>
+    <string name="for_experts_your_own_server">For experts: your own server, or a service such as Groq</string>
+    <string name="all_set">All set</string>
+    <string name="almost_done">Almost done</string>
+    <string name="tap_into_a_text_field">Tap into a text field in any app. The Budgie button appears next to the keyboard. Tap it, speak, and tap again to stop.</string>
+    <string name="tap_into_a_text_field_in">Tap into a text field in any app, then tap the keyboard microphone key. Close the voice screen to give the previous keyboard back.</string>
+    <string name="tap_into_a_text_field_in_any">Tap into a text field in any app. Use the floating button, or tap the keyboard microphone key.</string>
+    <string name="ai_cleanup_isnt_set_up">AI cleanup isn\'t set up yet, so dictations are inserted as recognized.</string>
+    <string name="every_dictation_is_cleaned_up">Every dictation is cleaned up before it is inserted.</string>
+    <string name="orange_button_something_went_wrong">Orange button: something went wrong. Tap it to retry, or tap the ✕ next to it to discard.</string>
+    <!-- %1$s: a phone maker -->
+    <string name="recommended_for">Recommended for %1$s</string>
+    <string name="battery_settings_for_this_phone">Battery settings for this phone</string>
+    <string name="step_2_turn_on_budgie">2. Turn on Budgie</string>
+    <string name="turn_on_budgie">Turn on Budgie</string>
+    <string name="on_but_not_running_turn_it">On, but not running. Turn it off and on again in the accessibility settings.</string>
+    <string name="opens_the_accessibility_settings_find">Opens the accessibility settings: find \"Budgie\" under installed apps and turn it on</string>
+    <string name="budgie_dictation">Budgie dictation</string>
+    <string name="start_dictation">start dictation</string>
+    <string name="dictate_with_ai_cleanup">dictate with AI cleanup</string>
+    <string name="budgie_recording">Budgie, recording</string>
+    <string name="stop_and_transcribe">stop and transcribe</string>
+    <string name="budgie_transcribing">Budgie, transcribing</string>
+    <string name="stop_waiting">stop waiting</string>
+    <string name="budgie_inserting_the_text">Budgie, inserting the text</string>
+    <string name="budgie_cleanup_or_translation_failed">Budgie, cleanup or translation failed</string>
+    <string name="action_discard_the_text">discard the text</string>
+    <string name="budgie_transcription_failed">Budgie, transcription failed</string>
+    <string name="action_discard_the_recording">discard the recording</string>
+    <string name="while_waiting">While waiting</string>
+    <string name="while_recording">While recording</string>
+    <string name="while_recording_with_ai_cleanup">While recording with AI cleanup</string>
+    <string name="recording_with_cleanup">Recording with cleanup</string>
+    <!-- Beside the button while Budgie transcribes -->
+    <string name="working">Working</string>
+    <string name="tap_to_retry">Tap to retry</string>
+    <string name="style_heading">STYLE</string>
+    <string name="tone_heading">TONE</string>
+    <string name="language_heading">LANGUAGE</string>
+    <!-- A dictation without AI cleanup -->
+    <string name="as_spoken">As spoken</string>
+    <string name="settings">Settings</string>
+    <string name="for_this_dictation_only">For this dictation only</string>
+    <!-- The dictation stays in its own language -->
+    <string name="original">Original</string>
+    <string name="add_more">Add more</string>
+    <string name="original_language">Original language</string>
+    <string name="add_languages">Add languages</string>
+    <!-- %1$s: a language -->
+    <string name="dictate_and_translate_into">Dictate and translate into %1$s</string>
+    <string name="dictate_without_translation">Dictate without translation</string>
+    <string name="dictate_in_my_own_tone">Dictate in my own tone</string>
+    <!-- %1$s: a tone, such as Casual -->
+    <string name="dictate_tone">Dictate, tone: %1$s</string>
+    <string name="dictate_without_ai_cleanup">Dictate without AI cleanup</string>
+    <!-- %1$s: a cleanup style, such as Everyday -->
+    <string name="dictate_style">Dictate, style: %1$s</string>
+    <string name="none">None</string>
+    <string name="tap_to_retry_to_discard">Tap to retry, ✕ to discard</string>
+    <string name="no_speech_detected">No speech detected</string>
+    <string name="translation_needs_an_ai_cleanup">Translation needs an AI cleanup provider (API key)</string>
+    <string name="ai_cleanup_is_not_set_up">AI cleanup is not set up (provider or API key). Raw text inserted.</string>
+    <!-- %1$s: an error message -->
+    <string name="ai_cleanup_failed_raw_text">AI cleanup failed (%1$s). Raw text inserted.</string>
+    <!-- %1$s: an error message -->
+    <string name="translation_failed">Translation failed: %1$s</string>
+    <string name="pasted_also_on_the_clipboard">Pasted (also on the clipboard)</string>
+    <string name="you_switched_apps_copied_to">You switched apps: copied to the clipboard</string>
+    <string name="you_switched_to_another_field">You switched to another field: copied to the clipboard</string>
+    <string name="no_text_field_focused_copied">No text field focused: copied to the clipboard</string>
+    <string name="not_typed_into_a_password">Not typed into a password field</string>
+    <string name="couldnt_confirm_the_text_went">Couldn\'t confirm the text went in: also copied to the clipboard</string>
+    <string name="couldnt_insert_copied_to_the">Couldn\'t insert: copied to the clipboard</string>
+    <string name="to_translate_set_up_an">To translate, set up an AI cleanup provider, or install Whisper Base or Small for English</string>
+    <!-- %1$s: a language -->
+    <string name="translating_into">Translating into %1$s</string>
+    <!-- %1$s: a language -->
+    <string name="translating_into_with_whisper_on">Translating into %1$s with Whisper, on the phone</string>
+    <string name="hold_the_button_until_the">Hold the button until the ring closes, then slide your thumb towards the middle of the screen, down to a language, and let go. Budgie transcribes as usual, then translates the text.</string>
+    <string name="your_cleanup_and_translation_model">Your cleanup and translation model translates into the language you pick.</string>
+    <!-- %1$s: a language -->
+    <string name="your_cleanup_and_translation_model_translates">Your cleanup and translation model translates from %1$s into the language you pick.</string>
+    <string name="no_cleanup_and_translation_provider">No cleanup and translation provider is set up, so only English is offered: an installed Whisper model translates into English on the phone. Add an API key to translate into other languages.</string>
+    <string name="translation_needs_a_cleanup_and">Translation needs a cleanup and translation provider with an API key. For English only, Whisper Base or Small can translate on the phone instead.</string>
+    <string name="no_languages_picked_yet">No languages picked yet.</string>
+    <string name="none_of_them_is_offered">None of them is offered right now.</string>
+    <!-- %1$s: a list of languages -->
+    <string name="offered">Offered: %1$s.</string>
+    <!-- %1$s: a language -->
+    <string name="is_your_own_language_so">%1$s is your own language, so it is left out.</string>
+    <!-- %1$s: a list of languages -->
+    <string name="these_need_a_provider">These need a provider: %1$s.</string>
+    <string name="hold_the_button_then_slide">Hold the button, then slide inward: pick languages</string>
+    <string name="hold_the_button_then_slide_inward">Hold the button, then slide inward: none offered now</string>
+    <!-- %1$s: language codes -->
+    <string name="hold_the_button_then_slide_inward_offered">Hold the button, then slide inward: %1$s</string>
+    <string name="keep_my_words">Keep my words</string>
+    <string name="changes_only_what_the_other">Changes only what the other settings name. Other words and sentences stay.</string>
+    <string name="better_grammar_and_flow">Better grammar and flow</string>
+    <string name="fixes_grammar_and_smoother_sentences">Fixes grammar and smoother sentences. Keeps your words where they work. Leaves nothing out.</string>
+    <string name="rewrite_as_written_text">Rewrite as written text</string>
+    <string name="says_it_in_new_words">Says it in new words and a new order. Cuts repeats and side comments. Keeps every point, name, number, and request. Adds nothing.</string>
+    <string name="short_natural_sentences">Short, natural sentences</string>
+    <string name="cuts_rambling_repeats_and_side">Cuts rambling, repeats, and side comments. Keeps full sentences and every request, name, number, and date.</string>
+    <string name="cuts_rambling_keeps_full_sentences">Cuts rambling. Keeps full sentences, requests, names, numbers, and dates.</string>
+    <string name="as_few_words_as_possible">As few words as possible</string>
+    <string name="cuts_to_a_short_note">Cuts to a short note. Fragments are fine. Keeps every request, name, number, and date.</string>
+    <string name="cuts_to_a_short_note_fragments">Cuts to a short note. Fragments are fine. Keeps requests, names, numbers, and dates.</string>
+    <string name="my_tone">My tone</string>
+    <string name="however_you_were_already_talking">However you were already talking</string>
+    <string name="casual">Casual</string>
+    <string name="like_a_message_to_a">Like a message to a friend</string>
+    <string name="professional">Professional</string>
+    <string name="for_a_colleague_or_a">For a colleague or a client: polite and direct</string>
+    <string name="formal">Formal</string>
+    <string name="no_contractions_or_everyday_expressions">No contractions or everyday expressions</string>
+    <string name="no_filler_words">no filler words</string>
+    <string name="keeps_filler_words">keeps filler words</string>
+    <string name="no_lists">no lists</string>
+    <string name="technical_terms_in_list">technical terms</string>
+    <string name="quick_fix">Quick fix</string>
+    <string name="only_errors_misheard_words_typos">Only errors: misheard words, typos and punctuation</string>
+    <string name="everyday">Everyday</string>
+    <string name="your_words_without_filler_words">Your words, without filler words and slips; lists where they help</string>
+    <string name="polished">Polished</string>
+    <string name="also_better_grammar_and_smoother">Also better grammar and smoother sentences</string>
+    <string name="reworked">Reworked</string>
+    <string name="says_it_better_in_new">Says it better in new words, and keeps your points</string>
+    <string name="compact">Compact</string>
+    <string name="cuts_the_rambling_and_keeps">Cuts the rambling and keeps what matters</string>
+    <!-- The cleanup style for software developers -->
+    <string name="dev">Dev</string>
+    <string name="for_coding_technical_names_symbols">For coding: technical names, symbols and commands</string>
+    <string name="the_floating_button_can_show">The floating button can show in every app</string>
+    <string name="shows_in_every_app_tap">Shows in every app. Tap to show it only in the apps you pick.</string>
+    <string name="shows_here">Shows here</string>
+    <string name="hidden_here">Hidden here</string>
+    <string name="separately_for_each_app">Separately for each app</string>
+    <string name="for_all_apps">For all apps</string>
+    <string name="no_only_for_one_dictation">No, only for one dictation</string>
+    <string name="save_battery">Save battery</string>
+    <string name="slower_and_frees_memory_quickly">Slower, and frees memory quickly</string>
+    <string name="balanced">Balanced</string>
+    <string name="ready_soon_after_a_pause">Ready soon after a pause</string>
+    <string name="always_ready">Always ready</string>
+    <string name="keeps_the_model_in_memory">Keeps the model in memory, so nothing has to load first</string>
+    <string name="my_mix">My mix</string>
+    <string name="many_phones_stop_apps_in">Many phones stop apps in the background to save battery, or when you clear the recent apps. Android then often doesn\'t restart Budgie: the accessibility settings show it as not working until you turn it off and on again. These settings prevent that.</string>
+    <string name="cant_open_this_setting_on">Can\'t open this setting on this phone</string>
+    <string name="xiaomi_redmi_and_poco_hyperos">Xiaomi, Redmi and POCO (HyperOS, MIUI)</string>
+    <string name="allow_autostart">Allow Autostart</string>
+    <string name="turn_on_autostart_for_budgie">Turn on Autostart for Budgie. Without it the system won\'t restart the service after clearing recent apps.</string>
+    <string name="battery_saver_no_restrictions">Battery saver: No restrictions</string>
+    <string name="tap_battery_saver_and_choose">Tap Battery saver and choose \"No restrictions\"</string>
+    <string name="samsung_one_ui" translatable="false">Samsung (One UI)</string>
+    <string name="battery_unrestricted">Battery: Unrestricted</string>
+    <string name="tap_battery_and_choose_unrestricted">Tap Battery and choose \"Unrestricted\"</string>
+    <string name="never_auto_sleeping_apps">Never auto sleeping apps</string>
+    <string name="background_usage_limits_never_auto">Background usage limits → Never auto sleeping apps (Never sleeping apps on older versions) → + → Budgie. Also make sure it isn\'t under Sleeping or Deep sleeping apps.</string>
+    <string name="honor_magicos" translatable="false">Honor (MagicOS)</string>
+    <string name="app_launch_manage_manually">App launch: manage manually</string>
+    <string name="turn_off_manage_automatically_for">Turn off \"Manage automatically\" for Budgie, then keep Auto-launch, Secondary launch and Run in background on</string>
+    <string name="battery_optimization_dont_allow">Battery optimization: Don\'t allow</string>
+    <string name="choose_all_apps_find_budgie">Choose \"All apps\", find Budgie and choose \"Don\'t allow\"</string>
+    <string name="huawei_and_older_honor_emui">Huawei and older Honor (EMUI)</string>
+    <string name="oppo_oneplus_and_realme_coloros">OPPO, OnePlus and realme (ColorOS, OxygenOS, realme UI)</string>
+    <string name="allow_auto_launch">Allow auto launch</string>
+    <string name="turn_on_auto_launch_auto">Turn on auto launch (Auto startup) for Budgie. Where Budgie\'s app info opens instead, it\'s under Battery usage.</string>
+    <string name="battery_allow_background_activity">Battery: allow background activity</string>
+    <string name="tap_battery_usage_and_turn">Tap Battery usage and turn on \"Allow background activity\"</string>
+    <string name="vivo_and_iqoo_originos_funtouch">vivo and iQOO (OriginOS, Funtouch OS)</string>
+    <string name="allow_background_and_auto_start">Allow background and auto start</string>
+    <string name="allow_auto_start_and_high">Allow auto start and high background power consumption for Budgie</string>
+    <string name="tap_battery_and_choose_unrestricted_or">Tap Battery and choose \"Unrestricted\" or allow high background usage</string>
+    <string name="asus" translatable="false">ASUS</string>
+    <string name="allow_auto_start">Allow auto-start</string>
+    <string name="allow_auto_start_for_budgie">Allow auto-start for Budgie</string>
+    <string name="meizu_flyme" translatable="false">Meizu (Flyme)</string>
+    <string name="allow_running_in_the_background">Allow running in the background</string>
+    <string name="allow_budgie_to_run_in">Allow Budgie to run in the background</string>
+    <string name="tecno_infinix_and_itel">Tecno, Infinix and itel</string>
+    <string name="allow_auto_start_spaced">Allow auto start</string>
+    <string name="turn_on_auto_start_for">Turn on auto start for Budgie</string>
+    <string name="this_phone">this phone</string>
+    <string name="tap_app_battery_usage_battery">Tap App battery usage (Battery on older versions), turn on \"Allow background usage\" if it\'s there, and choose \"Unrestricted\"</string>
+    <!-- %1$s: a whole sentence -->
+    <string name="done_with">Done · %1$s</string>
+    <!-- %1$s: a phone maker -->
+    <string name="settings_for_if_a_steps">Settings for %1$s. If a step\'s screen doesn\'t exist on this phone, the next screen Budgie knows opens instead, ending at Budgie\'s app info. Makers move these settings between versions: if the screen that opens doesn\'t have it, search the phone\'s settings for its name.</string>
+    <string name="also_lock_budgie_in_the">Also lock Budgie in the recent apps: open this screen, open the recent apps, then long-press (or swipe down on) Budgie and tap the lock. \"Clear all\" then leaves it running.</string>
+    <string name="also_keep_budgie_open_in">Also keep Budgie open in the recent apps: open this screen, open the recent apps, tap Budgie\'s icon above its preview and choose \"Keep open\". \"Close all\" then leaves it running.</string>
+    <string name="microphone_blocked_tap_again_to">Microphone blocked. Tap again to allow it in app info.</string>
+    <string name="microphone_not_allowed_tap_again">Microphone not allowed. Tap again if no prompt appeared.</string>
+    <string name="allow_the_microphone_under_permissions">Allow the microphone under Permissions</string>
+    <string name="floating_button_is_on">Floating button is on</string>
+    <string name="floating_button_is_off">Floating button is off</string>
+    <string name="keyboard_voice_typing_is_on">Keyboard voice typing is on</string>
+    <string name="keyboard_voice_typing_is_off">Keyboard voice typing is off</string>
+    <string name="when_voice_typing_is_on">When voice typing is on, Budgie can see the selected text field. Budgie does not read that field. The permission is required.</string>
+    <string name="keyboard_voice_typing_does_not">Keyboard voice typing does not work with Gboard. The Floating button still works with Gboard.</string>
+    <string name="cant_open_the_keyboard_settings">Can\'t open the keyboard settings on this phone</string>
+    <string name="tap_to_turn_on_in_keyboard">Tap to turn on in keyboard settings</string>
+    <!-- %1$s: a number, %2$s: a number -->
+    <string name="of_default">%1$s of %2$s (default)</string>
+    <string name="little_cores">Little cores</string>
+    <string name="big_cores">Big cores</string>
+    <string name="mid_cores">Mid cores</string>
+    <!-- %1$s: a number -->
+    <string name="cluster">Cluster %1$s</string>
+    <string name="budgie_cant_open_the_folder">Budgie can\'t open the folder any more. Pick it again.</string>
+    <string name="the_file_in_the_folder">The file in the folder can\'t be read or written.</string>
+    <string name="the_folder_is_still_loading">The folder is still loading</string>
+    <string name="the_saved_prompts_on_this">The saved prompts on this phone can\'t be read in full. Open Cleanup first.</string>
+    <string name="this_is_not_a_prompts">This is not a prompts and vocabulary file</string>
+    <string name="this_file_needs_a_newer">This file needs a newer version of Budgie</string>
+    <string name="the_vocabulary_in_this_file">The vocabulary in this file is damaged</string>
+    <string name="the_prompts_in_this_file">The prompts in this file are damaged</string>
+    <string name="the_extra_instructions_in_this">The extra instructions in this file are damaged</string>
+    <string name="the_cleanup_style_in_this">The cleanup style in this file is damaged</string>
+    <string name="a_built_in_style">A built-in style</string>
+    <string name="what_the_file_has">What the file has:</string>
+    <!-- %1$s: a number -->
+    <string name="vocabulary_words">Vocabulary words: %1$s</string>
+    <!-- %1$s: a number -->
+    <string name="styles_of_your_own">Styles of your own: %1$s</string>
+    <!-- %1$s: a number -->
+    <string name="saved_prompts">Saved prompts: %1$s</string>
+    <!-- %1$s: a cleanup style -->
+    <string name="selected">Selected: %1$s</string>
+    <string name="every_dictation_is_cleaned_up_the">Every dictation is cleaned up (the button turns purple). To skip cleanup once, hold the button and slide to As spoken.</string>
+    <string name="dictations_are_inserted_as_recognized">Dictations are inserted as recognized, without cleanup.</string>
+    <string name="tap_the_button_for_a">Tap the button for a plain dictation; hold it to dictate with cleanup (the button turns purple).</string>
+    <string name="opens_the_github_release_page">Opens the GitHub release page</string>
+    <!-- %1$s: a version -->
+    <string name="update_available">Update available: %1$s</string>
+    <string name="enter_the_correct_spelling">Enter the correct spelling</string>
+    <string name="the_correct_spelling_cant_contain">The correct spelling can\'t contain =</string>
+    <string name="the_correct_spelling_cant_contain_a">The correct spelling can\'t contain a comma</string>
+    <string name="the_correct_spelling_cant_start">The correct spelling can\'t start with #</string>
+    <!-- %1$s: a number -->
+    <string name="at_most_words_fit_in">At most %1$s words fit in the vocabulary</string>
+    <string name="that_spelling_is_already_in">That spelling is already in the list</string>
+    <string name="a_heard_spelling_cant_contain">A heard spelling can\'t contain a comma</string>
+    <string name="each_heard_spelling_can_appear">Each heard spelling can appear only once</string>
+    <string name="custom">Custom</string>
+    <string name="ai_cleanup_and_translation_use">AI cleanup and translation use a third-party model. Results can be incomplete, incorrect, or unexpected. Budgie sends instructions that aim to keep your meaning. The model may not follow those instructions. Review the text before you use it.</string>
+    <string name="api_key_rejected">API key rejected</string>
+    <string name="no_credit_left_on_the">No credit left on the API account</string>
+    <string name="rate_limited_try_again_shortly">Rate limited, try again shortly</string>
+    <string name="recording_too_long_for_this">Recording too long for this provider</string>
+    <string name="model_not_found_check_the">Model not found: check the model setting</string>
+    <string name="not_found_404_check_the">Not found (404): check the model and the server address</string>
+    <!-- %1$s: a number -->
+    <string name="server_error">Server error (%1$s)</string>
+    <string name="local_network_access_is_off">Local network access is off for Budgie: allow it in app info, under Permissions</string>
+    <string name="the_servers_certificate_isnt_trusted">The server\'s certificate isn\'t trusted by this phone</string>
+    <string name="no_transcript_returned">No transcript returned</string>
+    <string name="tap_to_continue">Tap to continue.</string>
+    <string name="try_again">Try again.</string>
+    <string name="tap_to_continue_later">Tap to continue later.</string>
+    <string name="try_again_later">Try again later.</string>
+    <!-- %1$s: a number, %2$s: a number -->
+    <string name="not_enough_storage_mb_needed">Not enough storage: %1$s MB needed, %2$s MB free.</string>
+    <!-- %1$s: a number -->
+    <string name="other_downloads_still_need_mb">Other downloads still need %1$s MB of it.</string>
+    <string name="storage_is_full">Storage is full.</string>
+    <string name="no_connection">No connection.</string>
+    <string name="the_connection_was_lost">The connection was lost.</string>
+    <!-- %1$s: a number -->
+    <string name="the_model_file_isnt_on">The model file isn\'t on the server (HTTP %1$s).</string>
+    <!-- %1$s: a number -->
+    <string name="the_server_refused_the_download">The server refused the download (HTTP %1$s).</string>
+    <string name="the_server_is_busy">The server is busy.</string>
+    <!-- %1$s: a number -->
+    <string name="the_server_had_a_problem">The server had a problem (HTTP %1$s).</string>
+    <!-- %1$s: a number -->
+    <string name="download_failed_http">Download failed (HTTP %1$s).</string>
+    <string name="the_download_was_damaged_try">The download was damaged. Try again.</string>
+    <string name="couldnt_install_the_model_try">Couldn\'t install the model. Try again.</string>
+    <string name="downloads_cant_start_right_now">Downloads can\'t start right now. Try again later.</string>
+    <string name="androids_daily_time_for_downloads">Android\'s daily time for downloads is used up.</string>
+    <string name="download_failed">Download failed.</string>
+    <string name="not_enough_memory_try_a">Not enough memory: try a shorter recording or a smaller model</string>
+    <!-- %1$s: a technical message -->
+    <string name="local_transcription_failed">Local transcription failed: %1$s</string>
+    <string name="downloading_a_model">Downloading a model</string>
+    <!-- %1$s: what is missing -->
+    <string name="missing_set_it_in_budgie">Missing: %1$s. Set it in Budgie.</string>
+    <string name="budgie_uses_androids_accessibility_service">Budgie uses Android\'s accessibility service for three things:</string>
+    <plurals name="installing_models">
+        <item quantity="one">Installing %d model</item>
+        <item quantity="other">Installing %d models</item>
+    </plurals>
+    <plurals name="downloading_models">
+        <item quantity="one">Downloading %d model</item>
+        <item quantity="other">Downloading %d models</item>
+    </plurals>
+    <plurals name="seconds_left">
+        <item quantity="one">%d second left</item>
+        <item quantity="other">%d seconds left</item>
+    </plurals>
+    <plurals name="stops_after_minutes">
+        <item quantity="one">Stops after %d minute</item>
+        <item quantity="other">Stops after %d minutes</item>
+    </plurals>
+    <plurals name="apps_with_settings">
+        <item quantity="one">%d app has settings of its own</item>
+        <item quantity="other">%d apps have settings of their own</item>
+    </plurals>
+    <plurals name="shown_only_in_apps">
+        <item quantity="one">Shown only in %d app</item>
+        <item quantity="other">Shown only in %d apps</item>
+    </plurals>
+    <plurals name="hidden_in_apps">
+        <item quantity="one">Hidden in %d app</item>
+        <item quantity="other">Hidden in %d apps</item>
+    </plurals>
+    <plurals name="cores">
+        <item quantity="one">%d core</item>
+        <item quantity="other">%d cores</item>
+    </plurals>
+    <!-- The language of this file, as a tag: language names are shown in it. -->
+    <string name="app_language">en</string>
+    <plurals name="after_minutes">
+        <item quantity="one">After %d minute</item>
+        <item quantity="other">After %d minutes</item>
+    </plurals>
+    <!-- %1$s: a server name -->
+    <string name="keep_key_same_server">The custom server key was saved for %1$s. Keep it only if you\'ll use it with this server again.</string>
+    <!-- %1$s: a server name, %2$s: the new server name -->
+    <string name="keep_key_new_server">The custom server key was saved for %1$s. Keep it only if %2$s should receive it.</string>
+    <!-- %1$s: a size, such as Large, %2$s: a number -->
+    <string name="name_and_dp" translatable="false">%1$s (%2$d dp)</string>
+    <plurals name="minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <!-- %1$s: a cleanup style. The name of a new style made from it -->
+    <string name="my_style">My %1$s</string>
+    <!-- %1$s: a cleanup style. The name of a copy of it -->
+    <string name="copy_of_style">%1$s copy</string>
+    <string name="lists">lists</string>
+    <!-- A number of CPU threads: 2 of 8 -->
+    <string name="of_max">%1$s of %2$s</string>
+    <string name="unexpected_response">Unexpected response from the server</string>
+    <!-- What a double tap does, read by TalkBack -->
+    <string name="action_retry">retry</string>
+    <string name="merge_or_replace">Merge keeps your lists and adds what is new. A prompt that differs is added as a second one. Replace deletes your lists and takes the file\'s.</string>
+    <string name="key_explained">The key is like a password for your account there. Budgie keeps it on this phone and sends it only to that service.</string>
+    <!-- %1$s: a list of words -->
+    <string name="heard_as_list">Heard as: %1$s</string>
+    <string name="detect_automatically">Detect automatically</string>
+    <!-- %1$s: a speech model that was just installed -->
+    <string name="model_ready">%1$s ready</string>
+    <!-- %1$s: a speech model, %2$s: a whole sentence -->
+    <string name="model_and_error" translatable="false">%1$s: %2$s</string>
+    <string name="provider_overloaded">The provider is overloaded, try again shortly</string>
+    <string name="request_timed_out">Request timed out</string>
+    <string name="plain_http_is_blocked">Plain http is blocked: use an https address</string>
+    <string name="no_connection_short">No connection</string>
+    <string name="unknown_error">unknown error</string>
+    <string name="this_file_is_too_large">This file is too large</string>
+    <string name="the_picked_folder">The picked folder</string>
+    <string name="button_refused">Budgie can\'t show its button right now. If it doesn\'t come back, turn Budgie off and on in the accessibility settings.</string>
+    <string name="budgie_records_only_while_you">Budgie records only while you dictate: from your tap until your second tap.</string>
+    <!-- Above an example of a cleaned text -->
+    <string name="budgie_writes">Budgie writes</string>
+    <!-- %1$s: the version, such as 2.1.0 -->
+    <string name="about_budgie">Budgie %1$s · started from Phone Whisper and evilknivel\'s fork</string>
+    <!-- A notification channel in the Android settings -->
+    <string name="app_updates">App updates</string>
+    <string name="budgie_was_updated">Budgie was updated. Tap to turn it back on.</string>
+    <!-- How much an AI model thinks before it answers -->
+    <string name="level_minimal">Minimal</string>
+    <string name="level_minimal_off">Minimal (thinking off)</string>
+    <!-- How much an AI model thinks -->
+    <string name="level_low">Low</string>
+    <!-- How much an AI model thinks -->
+    <string name="level_medium">Medium</string>
+    <!-- How much an AI model thinks -->
+    <string name="level_high">High</string>
+    <string name="error_not_set_up">The service is not set up</string>
+    <string name="error_invalid_server_address">Invalid server address</string>
+    <string name="error_invalid_model_or_server_address">Invalid model or server address</string>
+    <string name="error_api_key_characters">The API key contains invalid characters</string>
+    <string name="error_redirect_refused">The server sent Budgie on to an address that is not allowed</string>
+    <string name="error_response_unreadable">The response could not be read</string>
+    <string name="error_transcript_cut_off">The transcript was cut off (too long)</string>
+    <string name="error_result_cut_off">The result was cut off (too long)</string>
+    <string name="error_empty_response">Empty response</string>
+    <string name="error_api_error">API error</string>
+    <string name="error_content_filter">Blocked by the provider\'s content filter</string>
+    <string name="error_claude_declined">Claude declined to process this text</string>
+    <string name="error_gemini_declined">Gemini declined to process this text</string>
+    <string name="error_gemini_language">Gemini doesn\'t support this language</string>
+    <string name="error_gemini_transcription_failed">Gemini transcription failed</string>
+    <string name="error_gemini_recording">Gemini could not process the recording</string>
+    <string name="error_gemini_upload_start">Gemini file upload did not start</string>
+    <string name="error_gemini_upload_no_file">Gemini file upload returned no file</string>
+    <!-- %1$s: what the AI model said -->
+    <string name="error_model_declined">The model declined: %1$s</string>
+    <plurals name="threads">
+        <item quantity="one">%d thread</item>
+        <item quantity="other">%d threads</item>
+    </plurals>
+    <plurals name="words">
+        <item quantity="one">%d word</item>
+        <item quantity="other">%d words</item>
+    </plurals>
 </resources>

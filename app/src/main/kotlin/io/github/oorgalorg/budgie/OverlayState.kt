@@ -1,6 +1,7 @@
 package io.github.oorgalorg.budgie
 
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
 import kotlin.math.pow
 
 /**
@@ -39,7 +40,7 @@ internal object OverlaySizes {
 }
 
 /** What TalkBack reads for the button, and the labels of its tap and hold actions (null: no such action). */
-data class ButtonDescription(val text: String, val click: String?, val longClick: String?)
+data class ButtonDescription(val text: UiText, val click: UiText?, val longClick: UiText?)
 
 /** The ring's color for a press in [state], or null when a hold there shows no ring. */
 internal fun holdRingColor(state: Dictation, cleanupMode: String): Int? = when (state) {
@@ -73,16 +74,16 @@ internal fun recordingHotBarApplies(pick: PerchPick?): Boolean =
 
 internal fun buttonDescription(state: Dictation, cleanupMode: String): ButtonDescription = when (state) {
     Dictation.Idle -> ButtonDescription(
-        text = "Budgie dictation",
-        click = "start dictation",
-        longClick = "dictate with AI cleanup".takeUnless { cleanupMode == Prefs.CLEANUP_NEVER },
+        text = UiText(R.string.budgie_dictation),
+        click = UiText(R.string.start_dictation),
+        longClick = UiText(R.string.dictate_with_ai_cleanup).takeUnless { cleanupMode == Prefs.CLEANUP_NEVER },
     )
-    is Dictation.Recording -> ButtonDescription("Budgie, recording", click = "stop and transcribe", longClick = null)
-    is Dictation.Transcribing -> ButtonDescription("Budgie, transcribing", click = null, longClick = "stop waiting")
-    is Dictation.Inserting -> ButtonDescription("Budgie, inserting the text", click = null, longClick = "stop waiting")
+    is Dictation.Recording -> ButtonDescription(UiText(R.string.budgie_recording), click = UiText(R.string.stop_and_transcribe), longClick = null)
+    is Dictation.Transcribing -> ButtonDescription(UiText(R.string.budgie_transcribing), click = null, longClick = UiText(R.string.stop_waiting))
+    is Dictation.Inserting -> ButtonDescription(UiText(R.string.budgie_inserting_the_text), click = null, longClick = UiText(R.string.stop_waiting))
     is Dictation.Retry -> when (state.payload) {
-        is RetryPayload.Text -> ButtonDescription("Budgie, cleanup or translation failed", "retry", "discard the text")
-        is RetryPayload.Audio -> ButtonDescription("Budgie, transcription failed", "retry", "discard the recording")
+        is RetryPayload.Text -> ButtonDescription(UiText(R.string.budgie_cleanup_or_translation_failed), UiText(R.string.action_retry), UiText(R.string.action_discard_the_text))
+        is RetryPayload.Audio -> ButtonDescription(UiText(R.string.budgie_transcription_failed), UiText(R.string.action_retry), UiText(R.string.action_discard_the_recording))
     }
 }
 
@@ -94,10 +95,10 @@ fun recordingColor(cleanupThisDictation: Boolean): Int =
 internal enum class ButtonTone { THEME, RECORDING, CLEANUP, BUSY, RETRY }
 
 /** The states whose color and opacity the user can change. The others stay solid, in their own colors. */
-internal enum class PaintedState(val tone: ButtonTone, val title: String, val color: IntPref, private val opacityPref: IntPref) {
-    IDLE(ButtonTone.THEME, "While waiting", Prefs.COLOR_IDLE, Prefs.OPACITY_IDLE),
-    RECORDING(ButtonTone.RECORDING, "While recording", Prefs.COLOR_RECORDING, Prefs.OPACITY_RECORDING),
-    CLEANUP(ButtonTone.CLEANUP, "While recording with AI cleanup", Prefs.COLOR_CLEANUP, Prefs.OPACITY_CLEANUP);
+internal enum class PaintedState(val tone: ButtonTone, @StringRes val title: Int, val color: IntPref, private val opacityPref: IntPref) {
+    IDLE(ButtonTone.THEME, R.string.while_waiting, Prefs.COLOR_IDLE, Prefs.OPACITY_IDLE),
+    RECORDING(ButtonTone.RECORDING, R.string.while_recording, Prefs.COLOR_RECORDING, Prefs.OPACITY_RECORDING),
+    CLEANUP(ButtonTone.CLEANUP, R.string.while_recording_with_ai_cleanup, Prefs.COLOR_CLEANUP, Prefs.OPACITY_CLEANUP);
 
     /** The picked color, or null for the default. */
     fun customColor(prefs: SharedPreferences): Int? = prefs[color].takeIf { it != 0 }
@@ -176,22 +177,22 @@ internal fun buttonLook(state: Dictation, cleanupThisDictation: Boolean): Button
 }
 
 /** The state in words for [Prefs.BUTTON_STATE_WORDS]; null in Idle. */
-internal fun stateWords(state: Dictation, cleanupThisDictation: Boolean): String? = when (state) {
+internal fun stateWords(state: Dictation, cleanupThisDictation: Boolean): UiText? = when (state) {
     Dictation.Idle -> null
-    is Dictation.Recording -> if (cleanupThisDictation) "Recording with cleanup" else "Recording"
-    is Dictation.Transcribing, is Dictation.Inserting -> "Working"
-    is Dictation.Retry -> "Tap to retry"
+    is Dictation.Recording -> if (cleanupThisDictation) UiText(R.string.recording_with_cleanup) else UiText(R.string.recording)
+    is Dictation.Transcribing, is Dictation.Inserting -> UiText(R.string.working)
+    is Dictation.Retry -> UiText(R.string.tap_to_retry)
 }
 
 /**
  * The label beside the button: the state in words when [showState], then the picks ([pickLabel])
  * while native work runs. Null: no label.
  */
-internal fun buttonLabel(state: Dictation, cleanupThisDictation: Boolean, pickLabel: String?, showState: Boolean): String? =
+internal fun buttonLabel(state: Dictation, cleanupThisDictation: Boolean, pickLabel: UiText?, showState: Boolean): UiText? =
     listOfNotNull(
         stateWords(state, cleanupThisDictation)?.takeIf { showState },
         pickLabel?.takeIf { state.holdsNative },
-    ).joinToString(" · ").ifEmpty { null }
+    ).ifEmpty { null }?.joined(" · ")
 
 /**
  * The pref keys that [Perch.actions] depends on: [Translation.offered] (picked languages, spoken

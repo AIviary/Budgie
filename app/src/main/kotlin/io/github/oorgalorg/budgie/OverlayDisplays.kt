@@ -44,11 +44,11 @@ internal object OverlayDisplays {
         return screens.firstOrNull { eligible(it) && storedKey(it) == stored } ?: main
     }
 
-    fun choices(screens: List<OverlayScreen>): List<Pair<String, String>> {
+    fun choices(screens: List<OverlayScreen>): List<Pair<String, UiText>> {
         val shown = screens.filter { it.id == Display.DEFAULT_DISPLAY || eligible(it) }
         return shown.map { screen ->
             val key = storedKey(screen)
-            val label = if (key == MAIN) "Main screen" else "${storedKey(screen)} (${screen.width}×${screen.height})"
+            val label = if (key == MAIN) UiText(R.string.main_screen) else UiText.Raw("${storedKey(screen)} (${screen.width}×${screen.height})")
             key to label
         }
     }

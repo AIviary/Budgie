@@ -174,7 +174,7 @@ internal object PostProcessor {
         val text = stripTranscriptTags(messageText(message?.opt("content")))
         if (text.isNotEmpty()) return Result(text, null)
         val refusal = message?.stringOrNull("refusal")?.trim()?.takeIf { it.isNotEmpty() }
-        return Result(null, if (refusal != null) "The model declined: ${refusal.take(80)}" else "Empty response")
+        return Result(null, if (refusal != null) MODEL_DECLINED + refusal.take(80) else "Empty response")
     }
 
     /** A choice error's `code` when it is an HTTP error status, for [ErrorMessages.cloud]. */
@@ -420,18 +420,16 @@ internal object PostProcessor {
     }
 
     /** Label for a thinking level. Gemma MINIMAL turns thinking off. */
-    fun geminiThinkingLabel(level: String, model: String): String {
+    fun geminiThinkingLabel(level: String, model: String): UiText {
         val name = level.trim().uppercase()
-        val word = when (name) {
-            "MINIMAL" -> "Minimal"
-            "LOW" -> "Low"
-            "MEDIUM" -> "Medium"
-            "HIGH" -> "High"
-            else -> name.lowercase().replaceFirstChar { it.titlecase() }
+        return when (name) {
+            "MINIMAL" ->
+                UiText(if (geminiModelId(model).startsWith("gemma-")) R.string.level_minimal_off else R.string.level_minimal)
+            "LOW" -> UiText(R.string.level_low)
+            "MEDIUM" -> UiText(R.string.level_medium)
+            "HIGH" -> UiText(R.string.level_high)
+            else -> UiText.Raw(name.lowercase().replaceFirstChar { it.titlecase() })
         }
-        return if (name == "MINIMAL" && geminiModelId(model).startsWith("gemma-"))
-            "$word (thinking off)"
-        else word
     }
 
     /**
@@ -581,7 +579,7 @@ internal object PostProcessor {
         val missing = target.missingSetup
         val offer = target.provider?.cleanup
         if (missing != null || offer == null) {
-            callback(Result(null, "Set the ${missing ?: "cloud provider"} in Budgie")); return
+            callback(Result(null, NOT_SET_UP)); return
         }
         val client = withDeadline(baseClient.forKeyOf(target), callTimeoutMs(target, text, geminiThinkingLevel))
         when (offer.wire) {

@@ -117,10 +117,10 @@ class VoiceInputMethodService : InputMethodService() {
             main.post { onResult(insertDictatedText(text)) }
         }
 
-        override fun reportInsert(result: InsertResult, feedback: String?) {
+        override fun reportInsert(result: InsertResult, feedback: UiText?) {
             val (message, _) = insertMessage(result, feedback)
             // The screen returns to the previous keyboard in this turn, so its status line is gone.
-            message?.let { Toast.makeText(this@VoiceInputMethodService, it, Toast.LENGTH_LONG).show() }
+            message?.let { Toast.makeText(this@VoiceInputMethodService, text(it), Toast.LENGTH_LONG).show() }
         }
     }
 
@@ -155,12 +155,12 @@ class VoiceInputMethodService : InputMethodService() {
             setTextAppearance(MR.style.TextAppearance_Material3_TitleMedium)
             setTextColor(themeColor(themed, MR.attr.colorOnSurface))
             text = getString(R.string.app_name)
-            setPadding(pad, 0, 0, 0)
+            setPaddingRelative(pad, 0, 0, 0)
         }
         val pick = TextView(themed).apply {
             setTextAppearance(MR.style.TextAppearance_Material3_BodyMedium)
             setTextColor(themeColor(themed, MR.attr.colorOnSurfaceVariant))
-            setPadding(pad, 0, 0, 0)
+            setPaddingRelative(pad, 0, 0, 0)
             visibility = View.GONE
         }
         pickLabelView = pick
@@ -379,14 +379,14 @@ class VoiceInputMethodService : InputMethodService() {
     /** Style and tone in use for this dictation, with the floating-button label names. */
     private fun voicePickLabel(): String? {
         val live = owner ?: return null
-        live.pickThisDictation?.let { return keyboardPickLabel(it) }
+        live.pickThisDictation?.let { return keyboardPickLabel(it)?.let(::text) }
         if (!live.cleanupThisDictation) return null
         val prefs = Prefs.of(this)
         val app = live.appThisDictation ?: keyboardEditorApp(currentInputEditorInfo?.packageName)
         val inUse = HotBar.inUse(prefs, app)
         val option = CleanupPrompts.options(prefs, inUse.style, inUse.tone).firstOrNull { it.selected } ?: return null
         val tone = inUse.tone.takeIf { option.settings != null }
-        return keyboardPickLabel(PerchPick(PerchStyle.Cleanup(option), tone = tone))
+        return keyboardPickLabel(PerchPick(PerchStyle.Cleanup(option), tone = tone))?.let(::text)
     }
 
     private fun renderBudgie(dictation: Dictation) {

@@ -22,6 +22,8 @@ val onnxRuntimeAar = configurations.create("onnxRuntimeAar") {
 android {
     namespace = "io.github.oorgalorg.budgie"
     compileSdk = 37
+    // Android 13+ then offers the app's languages, one file under res/values-<language>/ each.
+    androidResources { generateLocaleConfig = true }
     buildFeatures {
         resValues = true
     }

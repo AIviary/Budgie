@@ -43,7 +43,7 @@ internal fun buttonState(owner: DictationPath?, dictation: Dictation): Dictation
 internal fun keyboardRetryListens(payload: RetryPayload): Boolean = payload is RetryPayload.Audio
 
 /** Style and tone beside the voice-screen icon. Same names as the floating-button label. */
-internal fun keyboardPickLabel(pick: PerchPick?): String? = Perch.label(pick, languageCode = null)
+internal fun keyboardPickLabel(pick: PerchPick?): UiText? = Perch.label(pick, languageCode = null)
 
 /** What a path does to its own dictation when it goes away: the voice screen dismissed, hidden or finished, the service ended. */
 internal enum class PathStop { NONE, ABORT, STOP_WAITING, DISCARD, STOP_INSERT }

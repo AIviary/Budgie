@@ -16,7 +16,7 @@ data class CpuCluster(
     val coreIds: List<Int>,
     val capacity: Long?,
     val maxFreqKHz: Long?,
-    val label: String,
+    val label: UiText,
 ) {
     val size get() = coreIds.size
 }
@@ -113,11 +113,11 @@ object CpuClusters {
     }
 
     /** The thread choices of Battery and speed: "n of max", and without a cluster the default marked "(default)". */
-    fun threadChoices(cores: Int, clusterSize: Int?, default: Int): List<Pair<Int, String>> {
+    fun threadChoices(cores: Int, clusterSize: Int?, default: Int): List<Pair<Int, UiText>> {
         val max = threadChoiceMax(cores, clusterSize)
         return (1..max).map { n ->
             val marked = clusterSize == null && n == default
-            Pair(n, if (marked) "$n of $max (default)" else "$n of $max")
+            Pair(n, if (marked) UiText(R.string.of_default, n, max) else UiText(R.string.of_max, n, max))
         }
     }
 
@@ -169,18 +169,18 @@ object CpuClusters {
         coreCount: Int,
         maxFreqKHz: Long?,
         named: Boolean,
-    ): String {
+    ): UiText {
         val kind = when {
-            named && clusterCount == 2 && index == 0 -> "Little cores"
-            named && clusterCount == 2 && index == 1 -> "Big cores"
-            named && clusterCount == 3 && index == 0 -> "Little cores"
-            named && clusterCount == 3 && index == 1 -> "Mid cores"
-            named && clusterCount == 3 && index == 2 -> "Big cores"
-            else -> "Cluster $index"
+            named && clusterCount == 2 && index == 0 -> UiText(R.string.little_cores)
+            named && clusterCount == 2 && index == 1 -> UiText(R.string.big_cores)
+            named && clusterCount == 3 && index == 0 -> UiText(R.string.little_cores)
+            named && clusterCount == 3 && index == 1 -> UiText(R.string.mid_cores)
+            named && clusterCount == 3 && index == 2 -> UiText(R.string.big_cores)
+            else -> UiText(R.string.cluster, index)
         }
-        val cores = if (coreCount == 1) "1 core" else "$coreCount cores"
+        val cores = UiText.Plural(R.plurals.cores, coreCount)
         val speed = formatFreq(maxFreqKHz)
-        return if (speed == null) "$kind, $cores" else "$kind, $cores, $speed"
+        return listOfNotNull(kind, cores, speed?.let(UiText::Raw)).joined(", ")
     }
 
     internal fun formatFreq(kHz: Long?): String? {

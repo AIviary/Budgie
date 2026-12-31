@@ -329,7 +329,7 @@ class PrefsTest {
         assertEquals(listOf(0, 2, 5, 15, 30), Prefs.IDLE_RELEASE_CHOICES)
         assertEquals(
             listOf("hold" to "Only when I hold the button", "always" to "Always", "never" to "Never"),
-            Prefs.CLEANUP_CHOICES,
+            Prefs.CLEANUP_CHOICES.map { (mode, name) -> mode to name.shown },
         )
     }
 
@@ -459,11 +459,11 @@ class PrefsTest {
         val always = "Every dictation is cleaned up (the button turns purple). " +
             "To skip cleanup once, hold the button and slide to As spoken."
         val never = "Dictations are inserted as recognized, without cleanup."
-        assertEquals(hold, Prefs.cleanupHint("hold"))
-        assertEquals(always, Prefs.cleanupHint("always"))
-        assertEquals(never, Prefs.cleanupHint("never"))
-        assertEquals(hold, Prefs.cleanupHint("sometimes"))
-        assertEquals(hold, Prefs.cleanupHint(""))
+        assertShown(hold, Prefs.cleanupHint("hold"))
+        assertShown(always, Prefs.cleanupHint("always"))
+        assertShown(never, Prefs.cleanupHint("never"))
+        assertShown(hold, Prefs.cleanupHint("sometimes"))
+        assertShown(hold, Prefs.cleanupHint(""))
     }
 
     // --- First start ---

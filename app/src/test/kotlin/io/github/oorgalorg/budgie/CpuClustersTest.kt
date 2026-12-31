@@ -21,9 +21,9 @@ class CpuClustersTest {
         assertEquals(listOf(0, 1, 2, 3), clusters[0].coreIds)
         assertEquals(listOf(4, 5, 6), clusters[1].coreIds)
         assertEquals(listOf(7), clusters[2].coreIds)
-        assertEquals("Little cores, 4 cores, 1.8 GHz", clusters[0].label)
-        assertEquals("Mid cores, 3 cores, 2.4 GHz", clusters[1].label)
-        assertEquals("Big cores, 1 core, 3.1 GHz", clusters[2].label)
+        assertShown("Little cores, 4 cores, 1.8 GHz", clusters[0].label)
+        assertShown("Mid cores, 3 cores, 2.4 GHz", clusters[1].label)
+        assertShown("Big cores, 1 core, 3.1 GHz", clusters[2].label)
     }
 
     @Test fun `groups two frequency bands when capacity is equal`() {
@@ -35,16 +35,16 @@ class CpuClustersTest {
         )
         val clusters = CpuClusters.group(cores)
         assertEquals(2, clusters.size)
-        assertEquals("Little cores, 2 cores, 1.8 GHz", clusters[0].label)
-        assertEquals("Big cores, 2 cores, 2.8 GHz", clusters[1].label)
+        assertShown("Little cores, 2 cores, 1.8 GHz", clusters[0].label)
+        assertShown("Big cores, 2 cores, 2.8 GHz", clusters[1].label)
     }
 
     @Test fun `four groups use cluster index and frequency`() {
         val cores = (0..3).map { CoreReading(it, capacity = (it + 1) * 100L, maxFreqKHz = (it + 1) * 1_000_000L) }
         val clusters = CpuClusters.group(cores)
         assertEquals(4, clusters.size)
-        assertEquals("Cluster 0, 1 core, 1.0 GHz", clusters[0].label)
-        assertEquals("Cluster 3, 1 core, 4.0 GHz", clusters[3].label)
+        assertShown("Cluster 0, 1 core, 1.0 GHz", clusters[0].label)
+        assertShown("Cluster 3, 1 core, 4.0 GHz", clusters[3].label)
     }
 
     @Test fun `equal cores or missing files do not form clusters`() {
@@ -136,7 +136,7 @@ class CpuClustersTest {
         assertEquals(3, clusters.size)
         assertEquals(listOf(2, 3), CpuClusters.selectedCluster("1", clusters)?.coreIds)
         assertEquals(listOf(4), CpuClusters.selectedCluster("2", clusters)?.coreIds)
-        assertEquals("Mid cores, 2 cores", clusters[1].label)
+        assertShown("Mid cores, 2 cores", clusters[1].label)
         // The same index names the same cores once they are back.
         val back = cores.map { if (it.capacity == 600L) it.copy(maxFreqKHz = 2_400_000) else it }
         assertEquals(clusters.map { it.coreIds }, CpuClusters.groupPresent(back, setOf(0, 1, 2, 3, 4))!!.map { it.coreIds })
@@ -209,21 +209,21 @@ class CpuClustersTest {
     }
 
     @Test fun `thread choices without a cluster label the default`() {
-        assertEquals(
+        assertShown(
             listOf(1 to "1 of 4", 2 to "2 of 4 (default)", 3 to "3 of 4", 4 to "4 of 4"),
             CpuClusters.threadChoices(cores = 4, clusterSize = null, default = 2),
         )
     }
 
     @Test fun `thread choices with a cluster stop at its size and name no default`() {
-        assertEquals(
+        assertShown(
             listOf(1 to "1 of 3", 2 to "2 of 3", 3 to "3 of 3"),
             CpuClusters.threadChoices(cores = 8, clusterSize = 3, default = 2),
         )
     }
 
     @Test fun `a default above the choices labels nothing`() {
-        assertEquals(listOf(1 to "1 of 2", 2 to "2 of 2"), CpuClusters.threadChoices(cores = 2, clusterSize = null, default = 4))
+        assertShown(listOf(1 to "1 of 2", 2 to "2 of 2"), CpuClusters.threadChoices(cores = 2, clusterSize = null, default = 4))
     }
 
     private fun clusters(count: Int): List<CpuCluster> =

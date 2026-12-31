@@ -1,6 +1,7 @@
 package io.github.oorgalorg.budgie
 
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
 import androidx.core.content.edit
 
 /**
@@ -9,14 +10,14 @@ import androidx.core.content.edit
  * reloads the model at most once.
  */
 internal enum class SpeedPreset(
-    val title: String, val subtitle: String,
+    @StringRes val title: Int, @StringRes val subtitle: Int,
     private val idleMinutes: Int, private val freeOnScreenOff: Boolean, private val lazyLoad: Boolean,
     private val role: CpuRole?,
 ) {
     // shortcut: values not measured on phones, adjust them once battery and speed were compared there.
-    SAVE_BATTERY("Save battery", "Slower, and frees memory quickly", 2, true, true, CpuRole.LITTLE),
-    BALANCED("Balanced", "Ready soon after a pause", 5, false, true, null),
-    ALWAYS_READY("Always ready", "Keeps the model in memory, so nothing has to load first", 0, false, false, null);
+    SAVE_BATTERY(R.string.save_battery, R.string.slower_and_frees_memory_quickly, 2, true, true, CpuRole.LITTLE),
+    BALANCED(R.string.balanced, R.string.ready_soon_after_a_pause, 5, false, true, null),
+    ALWAYS_READY(R.string.always_ready, R.string.keeps_the_model_in_memory, 0, false, false, null);
 
     private fun threads(cores: Int): Int = when (this) {
         SAVE_BATTERY -> 2
@@ -45,7 +46,7 @@ internal enum class SpeedPreset(
     }
 
     companion object {
-        const val OWN_MIX = "My mix"
+        val OWN_MIX: Int = R.string.my_mix
 
         /** The preset the settings match, or null for the user's own mix. */
         fun of(prefs: SharedPreferences, cores: Int, clusters: List<CpuCluster>): SpeedPreset? =

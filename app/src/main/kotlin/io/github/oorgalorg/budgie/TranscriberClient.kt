@@ -75,7 +75,7 @@ public object TranscriberClient {
         val missing = target.missingSetup
         val offer = target.provider?.transcription
         if (missing != null || offer == null) {
-            callback(Result(null, "Set the ${missing ?: "cloud provider"} in Budgie")); return
+            callback(Result(null, NOT_SET_UP)); return
         }
         val upload: RequestBody = when (offer.wire) {
             TranscriptionWire.OPENAI_MULTIPART -> openAiBody(pcm, target.model, language)

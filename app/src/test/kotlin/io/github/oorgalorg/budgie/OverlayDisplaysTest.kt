@@ -41,7 +41,7 @@ class OverlayDisplaysTest {
 
     @Test fun `choices list the main screen first and skip private displays`() {
         val labels = OverlayDisplays.choices(listOf(main, thorBottom, privateDisplay, off))
-        assertEquals(
+        assertShown(
             listOf("" to "Main screen", "Screen-2" to "Screen-2 (1240×1080)"),
             labels,
         )

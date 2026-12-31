@@ -1,6 +1,7 @@
 package io.github.oorgalorg.budgie
 
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
 import io.github.oorgalorg.budgie.Prefs.cleanupMode
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -11,7 +12,7 @@ import kotlin.math.roundToInt
  * [CleanupStyle.id] or that of the [SavedCleanupPrompt]: what the hot bar remembers.
  */
 internal data class StyleOption(
-    val id: String, val title: String, val text: String, val selected: Boolean, val settings: CleanupSettings? = null,
+    val id: String, val title: UiText, val text: String, val selected: Boolean, val settings: CleanupSettings? = null,
 ) {
     /** The prompt in [tone], or in the tone in use for null. */
     fun prompt(tone: Tone?): String =
@@ -39,23 +40,23 @@ internal sealed interface PerchLanguage {
 internal data class PerchPick(val style: PerchStyle?, val language: PerchLanguage? = null, val tone: Tone? = null)
 
 /** The Perch's lists: the main one beside the thumb, and one of the others beside it at a time. */
-internal enum class PerchList(val title: String?, val rowDp: Float) {
+internal enum class PerchList(@StringRes val title: Int?, val rowDp: Float) {
     /** Its rows have two lines: what they set, and to what. */
-    MAIN(null, 46f), STYLES("STYLE", 36f), TONES("TONE", 36f), LANGUAGES("LANGUAGE", 36f);
+    MAIN(null, 46f), STYLES(R.string.style_heading, 36f), TONES(R.string.tone_heading, 36f), LANGUAGES(R.string.language_heading, 36f);
 
     /** Above the first row: padding and the title. */
     val headDp: Float get() = Perch.PADDING_DP + if (title != null) Perch.TITLE_DP else 0f
 }
 
 /** The rows of the main list, and the list that opens inwards from each. */
-internal enum class PerchRow(val title: String, val opens: PerchList?) {
-    STYLE("Style", PerchList.STYLES),
-    TONE("Tone", PerchList.TONES),
-    LANGUAGE("Language", PerchList.LANGUAGES),
+internal enum class PerchRow(@StringRes val title: Int, val opens: PerchList?) {
+    STYLE(R.string.style, PerchList.STYLES),
+    TONE(R.string.tone, PerchList.TONES),
+    LANGUAGE(R.string.language, PerchList.LANGUAGES),
     /** This dictation without AI cleanup. */
-    AS_SPOKEN("As spoken", null),
+    AS_SPOKEN(R.string.as_spoken, null),
     /** Open the main screen. Recording does not start. */
-    SETTINGS("Settings", null),
+    SETTINGS(R.string.settings, null),
 }
 
 /**
@@ -68,7 +69,7 @@ internal data class PerchMenu(
     /** The main list's rows. The recording menu leaves Settings out. */
     val rows: List<PerchRow> = PerchRow.entries,
     /** A short line over the main list, or null. The recording menu uses it. */
-    val hint: String? = null,
+    @StringRes val hint: Int? = null,
 ) {
     /** Where the budgie sits when the Perch opens: letting go there changes nothing. */
     val start: PerchRow get() = if (never) PerchRow.AS_SPOKEN else PerchRow.STYLE
@@ -156,7 +157,7 @@ internal object Perch {
         pick != null && pick.style != PerchStyle.Settings && pick.language != PerchLanguage.Add
 
     /** The recording menu's line: a pick there lasts for this dictation only. */
-    const val RECORDING_HINT = "For this dictation only"
+    val RECORDING_HINT: Int = R.string.for_this_dictation_only
 
     /** The menu for [app] with the settings in [prefs]. */
     fun menu(prefs: SharedPreferences, app: String?): PerchMenu {
@@ -199,22 +200,22 @@ internal object Perch {
         )
     }
 
-    fun title(style: PerchStyle): String = when (style) {
+    fun title(style: PerchStyle): UiText = when (style) {
         is PerchStyle.Cleanup -> style.option.title
-        PerchStyle.AsSpoken -> "As spoken"
-        PerchStyle.Settings -> "Settings"
+        PerchStyle.AsSpoken -> UiText(R.string.as_spoken)
+        PerchStyle.Settings -> UiText(R.string.settings)
     }
 
-    fun title(language: PerchLanguage): String = when (language) {
-        PerchLanguage.Original -> "Original"
-        is PerchLanguage.Into -> Translation.languageName(language.code)
-        PerchLanguage.Add -> "Add more"
+    fun title(language: PerchLanguage): UiText = when (language) {
+        PerchLanguage.Original -> UiText(R.string.original)
+        is PerchLanguage.Into -> UiText.Language(language.code)
+        PerchLanguage.Add -> UiText(R.string.add_more)
     }
 
     /** What TalkBack reads for a row under the thumb. */
-    fun description(language: PerchLanguage): String = when (language) {
-        PerchLanguage.Original -> "Original language"
-        PerchLanguage.Add -> "Add languages"
+    fun description(language: PerchLanguage): UiText = when (language) {
+        PerchLanguage.Original -> UiText(R.string.original_language)
+        PerchLanguage.Add -> UiText(R.string.add_languages)
         is PerchLanguage.Into -> title(language)
     }
 
@@ -228,8 +229,8 @@ internal object Perch {
     fun color(language: PerchLanguage): Int = if (language == PerchLanguage.Add) SignalColors.RETRY else SignalColors.CLEANUP
 
     /** What the label beside the button says about this dictation, or null when it follows the settings. */
-    fun label(pick: PerchPick?, languageCode: String?): String? =
-        listOfNotNull(pick?.style?.let(::title), pick?.tone?.label, languageCode?.let(Translation::languageName)).joinToString(" · ").ifEmpty { null }
+    fun label(pick: PerchPick?, languageCode: String?): UiText? =
+        listOfNotNull(pick?.style?.let(::title), pick?.tone?.let { UiText(it.label) }, languageCode?.let(UiText::Language)).ifEmpty { null }?.joined(" · ")
 
     /** TalkBack's actions in [app] with the settings in [prefs]. Styles need a provider: without one they could do nothing. */
     fun actions(prefs: SharedPreferences, app: String?): List<PerchPick> {
@@ -276,13 +277,13 @@ internal object Perch {
         return recordingActions(styles, Translation.offered(prefs), cleanup, toneNow, language)
     }
 
-    fun actionLabel(pick: PerchPick): String = when {
-        pick.language is PerchLanguage.Into -> "Dictate and translate into ${title(pick.language)}"
-        pick.language == PerchLanguage.Original -> "Dictate without translation"
-        pick.tone == Tone.MINE -> "Dictate in my own tone"
-        pick.tone != null -> "Dictate in a ${pick.tone.label.lowercase()} tone"
-        pick.style == PerchStyle.AsSpoken -> "Dictate without AI cleanup"
-        pick.style is PerchStyle.Cleanup -> "Dictate as ${title(pick.style)}"
+    fun actionLabel(pick: PerchPick): UiText = when {
+        pick.language is PerchLanguage.Into -> UiText(R.string.dictate_and_translate_into, title(pick.language))
+        pick.language == PerchLanguage.Original -> UiText(R.string.dictate_without_translation)
+        pick.tone == Tone.MINE -> UiText(R.string.dictate_in_my_own_tone)
+        pick.tone != null -> UiText(R.string.dictate_tone, UiText(pick.tone.label))
+        pick.style == PerchStyle.AsSpoken -> UiText(R.string.dictate_without_ai_cleanup)
+        pick.style is PerchStyle.Cleanup -> UiText(R.string.dictate_style, title(pick.style))
         else -> throw IllegalArgumentException("$pick is not a TalkBack action")
     }
 
@@ -375,18 +376,18 @@ internal class PerchNavigator(
     fun opens(row: PerchRow): PerchList? = row.opens.takeIf { row != PerchRow.TONE || takesTone }
 
     /** What [row] of the main list is set to, or null for a row that sets nothing. */
-    fun value(row: PerchRow): String? = when (row) {
-        PerchRow.STYLE -> if (styleOn) style.title else "Off"
-        PerchRow.TONE -> if (takesTone) tone.label else "None"
+    fun value(row: PerchRow): UiText? = when (row) {
+        PerchRow.STYLE -> if (styleOn) style.title else UiText(R.string.off)
+        PerchRow.TONE -> if (takesTone) UiText(tone.label) else UiText(R.string.none)
         PerchRow.LANGUAGE -> Perch.title(language)
         PerchRow.AS_SPOKEN, PerchRow.SETTINGS -> null
     }
 
     /** What TalkBack reads for the row under the thumb. */
-    fun description(): String = when (list) {
-        PerchList.MAIN -> listOfNotNull(mainRow.title, value(mainRow)).joinToString(", ")
+    fun description(): UiText = when (list) {
+        PerchList.MAIN -> listOfNotNull(UiText(mainRow.title), value(mainRow)).joined(", ")
         PerchList.STYLES -> style.title
-        PerchList.TONES -> tone.label
+        PerchList.TONES -> UiText(tone.label)
         PerchList.LANGUAGES -> Perch.description(language)
     }
 

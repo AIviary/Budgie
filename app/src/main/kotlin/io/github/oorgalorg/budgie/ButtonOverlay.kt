@@ -474,7 +474,7 @@ internal class ButtonOverlay(
                 failedAdds++
                 if (ButtonRetry.tellNow(failedAdds, toldUser)) {
                     toldUser = true
-                    Toast.makeText(service, BUTTON_REFUSED, Toast.LENGTH_LONG).show()
+                    Toast.makeText(service, R.string.button_refused, Toast.LENGTH_LONG).show()
                 }
                 handler.postDelayed(retryAttach, ButtonRetry.delayMs(failedAdds))
             }
@@ -847,7 +847,7 @@ internal class ButtonOverlay(
         val (view, params) = ui.discard
         val state = host.state
         if (state is Dictation.Retry && shown) {
-            view.contentDescription = if (state.payload is RetryPayload.Text) "Discard the text" else "Discard the recording"
+            view.contentDescription = if (state.payload is RetryPayload.Text) service.getString(R.string.discard_the_text) else service.getString(R.string.discard_the_recording)
             view.visibility = View.VISIBLE
             params.moveTo(crossSpot(buttonSpot(ui), params))
             attachWindow(ui.discard)
@@ -870,7 +870,7 @@ internal class ButtonOverlay(
         if (pick != null && pick != labelText) announce(pick)
         labelText = pick
         val words = Prefs.of(service)[Prefs.BUTTON_STATE_WORDS]
-        val text = if (perch == null) buttonLabel(state, host.cleanupThisDictation, host.pickLabel, words) else null
+        val text = if (perch == null) buttonLabel(state, host.cleanupThisDictation, host.pickLabel?.let(UiText::Raw), words)?.let(service::text) else null
         val view = ui.label.view
         if (text == null || !shown) {
             view.animate().cancel()
@@ -925,18 +925,20 @@ internal class ButtonOverlay(
 
     private fun describe(view: View, state: Dictation, mode: String) {
         val description = buttonDescription(state, mode)
+        val tap = description.click?.let(service::text)
+        val hold = description.longClick?.let(service::text)
         // Building them composes every style's prompt: only after a read, to compare; null is "not built".
         val actions = when {
             state !is Dictation.Idle && state !is Dictation.Recording -> emptyList()
             actionsRead -> host.spokenActions
             else -> null
         }
-        val actionsChanged = description.click != tapLabel || description.longClick != holdLabel || actions != spokenActions
+        val actionsChanged = tap != tapLabel || hold != holdLabel || actions != spokenActions
         if (actions != spokenActions) actionsRead = false
-        tapLabel = description.click
-        holdLabel = description.longClick
+        tapLabel = tap
+        holdLabel = hold
         spokenActions = actions
-        view.contentDescription = description.text
+        view.contentDescription = service.text(description.text)
         // A new description is reported by the view itself; new actions alone are not.
         if (actionsChanged) view.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     }
@@ -958,7 +960,7 @@ internal class ButtonOverlay(
             actionsRead = true
             advertisedActions = actions()
             advertisedActions.forEachIndexed { i, pick ->
-                if (i < ACTION_IDS.size) info.addAction(AccessibilityAction(ACTION_IDS[i], Perch.actionLabel(pick)))
+                if (i < ACTION_IDS.size) info.addAction(AccessibilityAction(ACTION_IDS[i], service.text(Perch.actionLabel(pick))))
             }
         }
 
@@ -1154,7 +1156,7 @@ internal class ButtonOverlay(
         // The Perch's window is untouchable, so Android doesn't report it to TalkBack: the button speaks.
         if (accessibility.isTouchExplorationEnabled) {
             announce(
-                navigator.description(),
+                service.text(navigator.description()),
             )
         }
     }
@@ -1366,8 +1368,6 @@ internal class ButtonOverlay(
         val SENTENCE_ENDS = setOf('.', '!', '?', '…', ':')
 
         const val UNTOUCHABLE = WindowParams.FLAG_NOT_FOCUSABLE or WindowParams.FLAG_NOT_TOUCHABLE
-
-        const val BUTTON_REFUSED = "Budgie can't show its button right now. If it doesn't come back, turn Budgie off and on in the accessibility settings."
 
         /** One per possible action, [Perch.MAX_ACTIONS]. */
         val ACTION_IDS = intArrayOf(

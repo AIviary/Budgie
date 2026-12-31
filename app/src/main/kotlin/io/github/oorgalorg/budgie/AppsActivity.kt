@@ -43,24 +43,22 @@ internal class AppsActivity : SettingsScreen() {
     }
 
     override fun buildScreen(savedInstanceState: Bundle?) {
-        setScreen("App by app") {
+        setScreen(getString(R.string.app_by_app)) {
             val modes = listOf(
-                Prefs.APPS_HIDE to "Hide it in the apps I pick",
-                Prefs.APPS_SHOW_ONLY to "Show it only in the apps I pick",
+                Prefs.APPS_HIDE to getString(R.string.hide_it_in_the_apps),
+                Prefs.APPS_SHOW_ONLY to getString(R.string.show_it_only_in_the),
             )
-            addView(choiceRow("Floating button", modes, R.drawable.ic_sym_touch_app, Prefs.APP_LIST_MODE))
+            addView(choiceRow(getString(R.string.floating_button), modes, R.drawable.ic_sym_touch_app, Prefs.APP_LIST_MODE))
             val listNote = note("")
-            onRefresh { listNote.text = AppFilter.from(prefs()).summary() }
+            onRefresh { listNote.text = AppFilter.from(prefs()).summary().let(::text) }
             addView(listNote)
             addView(note(
-                "This doesn't turn off keyboard voice typing. A dictation that already runs keeps the button until it " +
-                    "ends. The list stays on this phone and in your Android backup."
+                getString(R.string.this_doesnt_turn_off_keyboard)
             ))
 
-            addView(sectionHeader("Apps"))
+            addView(sectionHeader(getString(R.string.apps)))
             val everywhere = note(
-                "What you set to be remembered for all apps (Button and hot bar) is the same in every app, " +
-                    "whatever an app has here."
+                getString(R.string.what_you_set_to_be)
             )
             onRefresh {
                 everywhere.isVisible = listOf(HotBar.styleMode(prefs()), HotBar.toneMode(prefs()), HotBar.languageMode(prefs()))
@@ -69,7 +67,7 @@ internal class AppsActivity : SettingsScreen() {
             addView(everywhere)
             none = note("")
             addView(none)
-            val field = textField("Search all apps", placeholder = "Search all apps") {
+            val field = textField(getString(R.string.search_all_apps), placeholder = getString(R.string.search_all_apps)) {
                 isSingleLine = true
                 doAfterTextChanged {
                     query = it?.toString().orEmpty().trim()
@@ -80,18 +78,18 @@ internal class AppsActivity : SettingsScreen() {
             addView(field, LinearLayout.LayoutParams(LP_MATCH, LP_WRAP).apply {
                 setMargins(dp(16), dp(8), dp(16), dp(8))
             })
-            status = note("Loading the apps…").also { addView(it) }
+            status = note(getString(R.string.loading_the_apps)).also { addView(it) }
             list = vertical(0).also { addView(it) }
-            noMatch = note("No apps match this filter.").also { addView(it) }
+            noMatch = note(getString(R.string.no_apps_match_this_filter)).also { addView(it) }
             noMatch.isVisible = false
-            addView(reportAsButton(settingsRow("Add app", "Pick an installed app, or type a package name") { addApp() }))
-            forgetAll = settingsRow("Forget all apps", "", icon = R.drawable.ic_sym_delete) { confirmForgetAll() }
+            addView(reportAsButton(settingsRow(getString(R.string.add_app), getString(R.string.pick_an_installed_app_or)) { addApp() }))
+            forgetAll = settingsRow(getString(R.string.forget_all_apps), "", icon = R.drawable.ic_sym_delete) { confirmForgetAll() }
             addView(forgetAll)
             onRefresh {
                 listed = appsWithSettings()
                 none.text = when {
-                    listed.isEmpty() -> "No app has settings of its own yet. Add one, or pick something on the hot bar while you type in an app."
-                    else -> "Tap an app to change its settings. Picks you make on the hot bar show up here by themselves."
+                    listed.isEmpty() -> getString(R.string.no_app_has_settings_of)
+                    else -> getString(R.string.tap_an_app_to_change)
                 }
                 forgetAll.isVisible = listed.size > 1
                 showListed()
@@ -181,15 +179,15 @@ internal class AppsActivity : SettingsScreen() {
 
     private fun subtitle(entry: AppEntry, filter: AppFilter, picks: AppPicks?): String {
         val button = when {
-            !filter.allows(entry.app) -> "Button hidden"
-            filter.onlyListed && entry.app in filter.apps -> "Button shown"
+            !filter.allows(entry.app) -> getString(R.string.button_hidden)
+            filter.onlyListed && entry.app in filter.apps -> getString(R.string.button_shown)
             else -> null
         }
-        val described = picks?.let { HotBar.describe(prefs(), it) }.orEmpty()
+        val described = picks?.let { text(HotBar.describe(prefs(), it)) }.orEmpty()
         return when {
             described.isNotEmpty() -> described
-            !entry.installed -> "Not installed"
-            button == null -> "Same as everywhere"
+            !entry.installed -> getString(R.string.not_installed)
+            button == null -> getString(R.string.same_as_everywhere)
             else -> ""
         }.let { rest -> listOfNotNull(button, rest.ifEmpty { null }).joinToString(" · ") }
     }
@@ -212,11 +210,11 @@ internal class AppsActivity : SettingsScreen() {
     }
 
     private fun addApp() {
-        val choices = arrayOf("Pick an installed app", "Type a package name")
+        val choices = arrayOf(getString(R.string.pick_an_installed_app), getString(R.string.type_a_package_name))
         showDialog(MaterialAlertDialogBuilder(this)
-            .setTitle("Add app")
+            .setTitle(getString(R.string.add_app))
             .setItems(choices) { _, which -> if (which == 0) pickInstalled() else typePackage() }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(getString(R.string.cancel), null)
             .create(), DialogTags.HOT_BAR_ADD)
     }
 
@@ -238,37 +236,37 @@ internal class AppsActivity : SettingsScreen() {
                 if (isDestroyed) return@runOnUiThread
                 names += entries.associate { it.app to it.label }
                 if (entries.isEmpty()) {
-                    toast("No other installed app to add.")
+                    toast(getString(R.string.no_other_installed_app_to))
                     return@runOnUiThread
                 }
                 showDialog(MaterialAlertDialogBuilder(this)
-                    .setTitle("Pick an installed app")
+                    .setTitle(getString(R.string.pick_an_installed_app))
                     .setItems(entries.map { it.label }.toTypedArray()) { _, which ->
                         editApp(entries[which].app)
                     }
-                    .setNegativeButton("Cancel", null)
+                    .setNegativeButton(getString(R.string.cancel), null)
                     .create(), DialogTags.HOT_BAR_PICK)
             }
         }
     }
 
     private fun typePackage() {
-        val field = textField("Package name", placeholder = "org.example.chat") {
+        val field = textField(getString(R.string.package_name), placeholder = "org.example.chat") {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             isSingleLine = true
         }
         val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle("Type a package name")
-            .setMessage("The name Android uses for the app, such as org.example.chat.")
+            .setTitle(getString(R.string.type_a_package_name))
+            .setMessage(getString(R.string.the_name_android_uses_for))
             .setView(dialogContent(field))
-            .setPositiveButton("Add", null)
-            .setNegativeButton("Cancel", null)
+            .setPositiveButton(getString(R.string.add), null)
+            .setNegativeButton(getString(R.string.cancel), null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val name = HotBar.packageName(field.input.text.toString())
                 if (name == null) {
-                    toast("Enter a package name, such as org.example.chat.")
+                    toast(getString(R.string.enter_a_package_name_such))
                     return@setOnClickListener
                 }
                 dialog.dismiss()
@@ -286,20 +284,20 @@ internal class AppsActivity : SettingsScreen() {
         val style = styles.firstOrNull { it.id == (picks.style ?: CleanupPrompts.selectedId(prefs())) }
         val offered = Translation.offered(prefs())
         val languages = buildList {
-            add("" to Perch.title(PerchLanguage.Original))
-            offered.forEach { add(it to Translation.languageName(it)) }
-            picks.language?.takeIf { it.isNotEmpty() && it !in offered }?.let { add(it to Translation.languageName(it)) }
+            add("" to text(Perch.title(PerchLanguage.Original)))
+            offered.forEach { add(it to text(UiText.Language(it))) }
+            picks.language?.takeIf { it.isNotEmpty() && it !in offered }?.let { add(it to text(UiText.Language(it))) }
         }
         val body = vertical(0)
         val editor = MaterialAlertDialogBuilder(this)
             .setTitle(nameOf(app))
             .setView(dialogContent(body))
-            .setNeutralButton("Forget") { _, _ -> confirmForget(app) }
-            .setPositiveButton("Done", null)
+            .setNeutralButton(getString(R.string.forget)) { _, _ -> confirmForget(app) }
+            .setPositiveButton(getString(R.string.done), null)
             .create()
         fun <T> pickRow(title: String, options: List<Pair<T, String>>, current: T?, save: (AppPicks, T?) -> AppPicks) {
-            val choices = listOf(null to SAME) + options
-            body.addView(settingsRow(title, choices.firstOrNull { it.first == current }?.second ?: SAME) {
+            val choices = listOf(null to getString(R.string.same_as_everywhere)) + options
+            body.addView(settingsRow(title, choices.firstOrNull { it.first == current }?.second ?: getString(R.string.same_as_everywhere)) {
                 chooseOne(title, choices.map { it.second }, choices.indexOfFirst { it.first == current }) { index ->
                     editor.dismiss()
                     // Read again: the hot bar can have changed the app's picks meanwhile.
@@ -308,29 +306,29 @@ internal class AppsActivity : SettingsScreen() {
                 }
             })
         }
-        body.addView(settingsRow("Floating button", AppFilter.from(prefs()).describe(app)) {
+        body.addView(settingsRow(getString(R.string.floating_button), text(AppFilter.from(prefs()).describe(app))) {
             editor.dismiss()
             prefs().edit { put(Prefs.APP_LIST, AppFilter.format(AppFilter.from(prefs()).toggled(app))) }
             refresh()
             editApp(app)
         })
-        pickRow("Style", styles.map { it.id to it.title }, picks.style) { now, id -> now.copy(style = id) }
+        pickRow(getString(R.string.style), styles.map { it.id to text(it.title) }, picks.style) { now, id -> now.copy(style = id) }
         if (style?.settings != null) {
-            pickRow("Tone", Tone.entries.map { it to it.label }, picks.tone) { now, tone -> now.copy(tone = tone) }
+            pickRow(getString(R.string.tone), Tone.entries.map { it to getString(it.label) }, picks.tone) { now, tone -> now.copy(tone = tone) }
         }
-        pickRow("Language", languages, picks.language) { now, code -> now.copy(language = code) }
+        pickRow(getString(R.string.language), languages, picks.language) { now, code -> now.copy(language = code) }
         showDialog(editor, DialogTags.HOT_BAR_APP, bundleOf(DialogTags.ARG_ID to app))
     }
 
     private fun confirmForget(app: String) = confirm(
-        "Forget ${nameOf(app)}?", "Dictations there use your settings again, until you pick something there. The app also leaves the floating button's list.",
+        getString(R.string.forget_named, nameOf(app)), getString(R.string.dictations_there_use_your_settings),
     ) {
         HotBar.forget(prefs(), app)
         prefs().edit { put(Prefs.APP_LIST, AppFilter.format(AppFilter.from(prefs()).apps - app)) }
     }
 
     private fun confirmForgetAll() = confirm(
-        "Forget all apps?", "Dictations in every app use your settings again, until you pick something there. The floating button can show in every app again.",
+        getString(R.string.forget_all_apps_question), getString(R.string.dictations_in_every_app_use),
     ) {
         HotBar.forgetAll(prefs())
         prefs().edit { put(Prefs.APP_LIST, "") }
@@ -340,16 +338,12 @@ internal class AppsActivity : SettingsScreen() {
         showDialog(MaterialAlertDialogBuilder(this)
             .setTitle(title)
             .setMessage(message)
-            .setPositiveButton("Forget") { _, _ ->
+            .setPositiveButton(getString(R.string.forget)) { _, _ ->
                 forget()
                 refresh()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(getString(R.string.cancel), null)
             .create())
-    }
-
-    private companion object {
-        const val SAME = "Same as everywhere"
     }
 }
 

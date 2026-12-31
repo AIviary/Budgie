@@ -66,32 +66,32 @@ internal class OverlayStateTest {
     // --- TalkBack: the button's description and actions ---
 
     @Test fun `Idle offers dictation, and a hold with cleanup unless the mode is Never`() {
-        assertEquals(
-            ButtonDescription("Budgie dictation", "start dictation", "dictate with AI cleanup"),
+        assertShown(
+            ButtonDescription(ui("Budgie dictation"), ui("start dictation"), ui("dictate with AI cleanup")),
             buttonDescription(Dictation.Idle, Prefs.CLEANUP_HOLD),
         )
-        assertEquals(
-            ButtonDescription("Budgie dictation", "start dictation", "dictate with AI cleanup"),
+        assertShown(
+            ButtonDescription(ui("Budgie dictation"), ui("start dictation"), ui("dictate with AI cleanup")),
             buttonDescription(Dictation.Idle, Prefs.CLEANUP_ALWAYS),
         )
-        assertEquals(
-            ButtonDescription("Budgie dictation", "start dictation", null),
+        assertShown(
+            ButtonDescription(ui("Budgie dictation"), ui("start dictation"), null),
             buttonDescription(Dictation.Idle, Prefs.CLEANUP_NEVER),
         )
     }
 
     @Test fun `the other states read the same in every mode`() {
         val expected = listOf(
-            recording to ButtonDescription("Budgie, recording", "stop and transcribe", null),
-            transcribing to ButtonDescription("Budgie, transcribing", null, "stop waiting"),
-            polishing to ButtonDescription("Budgie, transcribing", null, "stop waiting"),
-            inserting to ButtonDescription("Budgie, inserting the text", null, "stop waiting"),
-            retryText to ButtonDescription("Budgie, cleanup or translation failed", "retry", "discard the text"),
-            retryAudio to ButtonDescription("Budgie, transcription failed", "retry", "discard the recording"),
+            recording to ButtonDescription(ui("Budgie, recording"), ui("stop and transcribe"), null),
+            transcribing to ButtonDescription(ui("Budgie, transcribing"), null, ui("stop waiting")),
+            polishing to ButtonDescription(ui("Budgie, transcribing"), null, ui("stop waiting")),
+            inserting to ButtonDescription(ui("Budgie, inserting the text"), null, ui("stop waiting")),
+            retryText to ButtonDescription(ui("Budgie, cleanup or translation failed"), ui("retry"), ui("discard the text")),
+            retryAudio to ButtonDescription(ui("Budgie, transcription failed"), ui("retry"), ui("discard the recording")),
         )
         for (mode in modes) {
             for ((state, description) in expected) {
-                assertEquals("$mode $state", description, buttonDescription(state, mode))
+                assertShown("$mode $state", description, buttonDescription(state, mode))
             }
         }
     }
@@ -189,27 +189,27 @@ internal class OverlayStateTest {
     @Test
     fun `the state in words names each busy state`() {
         assertNull(stateWords(Dictation.Idle, cleanupThisDictation = true))
-        assertEquals("Recording", stateWords(Dictation.Recording(1), false))
-        assertEquals("Recording with cleanup", stateWords(Dictation.Recording(1), true))
-        assertEquals("Working", stateWords(Dictation.Transcribing(1), false))
-        assertEquals("Working", stateWords(Dictation.Inserting(1), true))
-        assertEquals("Tap to retry", stateWords(Dictation.Retry(RetryPayload.Text("t")), false))
+        assertShown("Recording", stateWords(Dictation.Recording(1), false))
+        assertShown("Recording with cleanup", stateWords(Dictation.Recording(1), true))
+        assertShown("Working", stateWords(Dictation.Transcribing(1), false))
+        assertShown("Working", stateWords(Dictation.Inserting(1), true))
+        assertShown("Tap to retry", stateWords(Dictation.Retry(RetryPayload.Text("t")), false))
     }
 
     @Test
     fun `without the state in words the label shows only the picks, as before`() {
         assertNull(buttonLabel(Dictation.Recording(1), true, null, showState = false))
-        assertEquals("Polished", buttonLabel(Dictation.Recording(1), true, "Polished", showState = false))
-        assertEquals("Polished", buttonLabel(Dictation.Inserting(1), true, "Polished", showState = false))
-        assertNull(buttonLabel(Dictation.Retry(RetryPayload.Text("t")), true, "Polished", showState = false))
-        assertNull(buttonLabel(Dictation.Idle, true, "Polished", showState = false))
+        assertShown("Polished", buttonLabel(Dictation.Recording(1), true, ui("Polished"), showState = false))
+        assertShown("Polished", buttonLabel(Dictation.Inserting(1), true, ui("Polished"), showState = false))
+        assertNull(buttonLabel(Dictation.Retry(RetryPayload.Text("t")), true, ui("Polished"), showState = false))
+        assertNull(buttonLabel(Dictation.Idle, true, ui("Polished"), showState = false))
     }
 
     @Test
     fun `with the state in words the label says the state, then the picks`() {
-        assertEquals("Recording", buttonLabel(Dictation.Recording(1), false, null, showState = true))
-        assertEquals("Recording with cleanup · Polished", buttonLabel(Dictation.Recording(1), true, "Polished", showState = true))
-        assertEquals("Tap to retry", buttonLabel(Dictation.Retry(RetryPayload.Text("t")), true, "Polished", showState = true))
+        assertShown("Recording", buttonLabel(Dictation.Recording(1), false, null, showState = true))
+        assertShown("Recording with cleanup · Polished", buttonLabel(Dictation.Recording(1), true, ui("Polished"), showState = true))
+        assertShown("Tap to retry", buttonLabel(Dictation.Retry(RetryPayload.Text("t")), true, ui("Polished"), showState = true))
         assertNull(buttonLabel(Dictation.Idle, false, null, showState = true))
     }
 }

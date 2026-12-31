@@ -33,144 +33,136 @@ internal class ButtonSettingsActivity : StatusScreen() {
     }
 
     override fun buildScreen(savedInstanceState: Bundle?) {
-        setScreen("Button and hot bar") {
+        setScreen(getString(R.string.button_and_hot_bar)) {
             addView(reportAsButton(valueRow(
-                "Floating button", R.drawable.ic_sym_accessibility_new, { serviceRowSubtitle(service.shown(service.state())) },
+                getString(R.string.floating_button), R.drawable.ic_sym_accessibility_new, { text(serviceRowSubtitle(service.shown(service.state()))) },
             ) { openDisclosure() }))
             val showOptions = listOf(
-                Pair(Prefs.OVERLAY_KEYBOARD, "Only while typing in a text field"),
-                Pair(Prefs.OVERLAY_ALWAYS, "Always"),
+                Pair(Prefs.OVERLAY_KEYBOARD, getString(R.string.only_while_typing_in_a)),
+                Pair(Prefs.OVERLAY_ALWAYS, getString(R.string.always)),
             )
             addView(choiceRow(
-                "Show the button", showOptions, R.drawable.ic_sym_touch_app,
+                getString(R.string.show_the_button), showOptions, R.drawable.ic_sym_touch_app,
                 // Any value but "keyboard" shows the button always, as the service reads it.
                 current = { if (prefs().overlayKeyboardOnly()) Prefs.OVERLAY_KEYBOARD else Prefs.OVERLAY_ALWAYS },
                 onPick = { mode -> prefs().edit { put(Prefs.OVERLAY_MODE, mode) } },
             ))
             addView(note(
-                "The button shows while a text field is focused, even if you close the keyboard. It never shows " +
-                    "over password fields or on the lock screen. While recording, transcribing or offering a " +
-                    "retry, it stays visible. If it never shows in an app, choose \"Always\"."
+                getString(R.string.the_button_shows_while_a)
             ))
             val screens = OverlayDisplays.screens(this@ButtonSettingsActivity)
             val screenChoices = OverlayDisplays.choices(screens)
             if (screenChoices.size > 1) {
                 addView(choiceRow(
-                    "Screen", screenChoices, R.drawable.ic_sym_touch_app,
+                    getString(R.string.screen), screenChoices.map { (key, name) -> key to text(name) }, R.drawable.ic_sym_touch_app,
                     current = { prefs()[Prefs.BUTTON_DISPLAY] },
                     onPick = { name -> prefs().edit { put(Prefs.BUTTON_DISPLAY, name) } },
-                    unknownLabel = "Main screen",
+                    unknownLabel = getString(R.string.main_screen),
                 ))
                 addView(note(
-                    "The floating button shows on this screen. Drag moves it on that screen only. " +
-                        "If that screen is gone, the button returns to the main screen."
+                    getString(R.string.the_floating_button_shows_on)
                 ))
             }
-            addView(reportAsButton(navRow("App by app", AppsActivity::class.java, R.drawable.ic_sym_tune) { AppFilter.from(prefs()).summary() }))
+            addView(reportAsButton(navRow(getString(R.string.app_by_app), AppsActivity::class.java, R.drawable.ic_sym_tune) { text(AppFilter.from(prefs()).summary()) }))
 
-            addView(sectionHeader("Hot bar"))
+            addView(sectionHeader(getString(R.string.hot_bar)))
             addView(note(
-                "The hot bar opens when you hold the button. Budgie can remember what you pick on it. " +
-                    "Remembered picks apply when you hold the button, and to every dictation if cleanup is set to Always."
+                getString(R.string.the_hot_bar_opens_when)
             ))
-            addView(rememberRow("Remember the style I pick", R.drawable.ic_sym_auto_awesome, Prefs.REMEMBER_STYLE))
-            addView(rememberRow("Remember the tone I pick", R.drawable.ic_sym_edit_note, Prefs.REMEMBER_TONE))
-            addView(rememberRow("Remember the language I pick", R.drawable.ic_sym_translate, Prefs.REMEMBER_LANGUAGE))
+            addView(rememberRow(getString(R.string.remember_the_style_i_pick), R.drawable.ic_sym_auto_awesome, Prefs.REMEMBER_STYLE))
+            addView(rememberRow(getString(R.string.remember_the_tone_i_pick), R.drawable.ic_sym_edit_note, Prefs.REMEMBER_TONE))
+            addView(rememberRow(getString(R.string.remember_the_language_i_pick), R.drawable.ic_sym_translate, Prefs.REMEMBER_LANGUAGE))
             addView(note(
-                "With \"${Remember.EVERYWHERE.label}\", a style or tone you pick also becomes the one on the Cleanup " +
-                    "screen. As spoken always counts for one dictation."
+                getString(R.string.with_a_style_or_tone, getString(Remember.EVERYWHERE.label))
             ))
-            val language = valueRow("Language in use", R.drawable.ic_sym_language, {
-                "${Translation.languageName(languageEverywhere().orEmpty())}, in every app. Tap to stop translating."
+            val language = valueRow(getString(R.string.language_in_use), R.drawable.ic_sym_language, {
+                getString(R.string.in_every_app_tap_to, text(UiText.Language(languageEverywhere().orEmpty())))
             }) {
                 prefs().edit { put(Prefs.HOT_BAR_LANGUAGE, null) }
                 refresh()
             }
             onRefresh { language.isVisible = languageEverywhere() != null }
             addView(language)
-            val holdNames = listOf("Short", "Normal", "Long")
+            val holdNames = listOf(getString(R.string.length_short), getString(R.string.size_normal), getString(R.string.length_long))
             addView(choiceRow(
-                "Hold time", OverlaySizes.HOLD_CHOICES.zip(holdNames) { ms, name -> ms to "$name (${ms / 1000.0} s)" },
+                getString(R.string.hold_time), OverlaySizes.HOLD_CHOICES.zip(holdNames) { ms, name -> ms to "$name (${ms / 1000.0} s)" },
                 R.drawable.ic_sym_timer,
                 current = { OverlaySizes.holdMs(prefs()[Prefs.HOLD_MS]).toInt() },
                 onPick = { ms -> prefs().edit { put(Prefs.HOLD_MS, ms) } },
             ))
             addView(note(
-                "How long you hold the button before the hot bar opens. The ring around the button fills in this time."
+                getString(R.string.how_long_you_hold_the)
             ))
             val stepOptions = Perch.STEP_CHOICES.map { dp ->
                 Pair(dp, when (dp) {
-                    32 -> "Short (32 dp)"
-                    56 -> "Long (56 dp)"
-                    else -> "Medium (40 dp)"
+                    32 -> getString(R.string.short_32_dp)
+                    56 -> getString(R.string.long_56_dp)
+                    else -> getString(R.string.medium_40_dp)
                 })
             }
             addView(choiceRow(
-                "Slide distance", stepOptions, R.drawable.ic_sym_touch_app,
+                getString(R.string.slide_distance), stepOptions, R.drawable.ic_sym_touch_app,
                 current = { Perch.stepDp(prefs()[Prefs.PERCH_STEP_DP]) },
                 onPick = { dp -> prefs().edit { put(Prefs.PERCH_STEP_DP, dp) } },
             ))
             addView(note(
-                "How far you slide to move to the next hot bar option. A longer slide is easier to stop on the name you want."
+                getString(R.string.how_far_you_slide_to)
             ))
-            val sizeNames = listOf("Default", "Large", "Larger", "Largest")
+            val sizeNames = listOf(getString(R.string.size_default), getString(R.string.large), getString(R.string.larger), getString(R.string.largest))
             addView(choiceRow(
-                "Text size", Perch.TEXT_CHOICES.zip(sizeNames) { percent, name -> percent to "$name ($percent%)" },
+                getString(R.string.text_size), Perch.TEXT_CHOICES.zip(sizeNames) { percent, name -> percent to "$name ($percent%)" },
                 R.drawable.ic_sym_spellcheck, Prefs.PERCH_TEXT_PERCENT,
             ))
             addView(note(
-                "The size of the hot bar text and the label beside the button. Larger rows show fewer options at a time. " +
-                    "Slide on to see the others. Android's font size and Bold text settings also apply."
+                getString(R.string.the_size_of_the_hot)
             ))
-            addView(reportAsButton(navRow("Styles and tones on it", CleanupPromptsActivity::class.java, R.drawable.ic_sym_auto_awesome) {
-                CleanupPrompts.selectedStyleAndTone(prefs())
+            addView(reportAsButton(navRow(getString(R.string.styles_and_tones_on_it), CleanupPromptsActivity::class.java, R.drawable.ic_sym_auto_awesome) {
+                text(CleanupPrompts.selectedStyleAndTone(prefs()))
             }))
-            addView(reportAsButton(navRow("Languages on it", TranslationSettingsActivity::class.java, R.drawable.ic_sym_translate) {
-                prefs().translationLanguages().joinToString(", ") { Translation.languageName(it) }.ifEmpty { "None picked" }
+            addView(reportAsButton(navRow(getString(R.string.languages_on_it), TranslationSettingsActivity::class.java, R.drawable.ic_sym_translate) {
+                prefs().translationLanguages().joinToString(", ") { text(UiText.Language(it)) }.ifEmpty { getString(R.string.none_picked) }
             }))
 
-            addView(sectionHeader("Look of the button"))
-            val sizeOptions = OverlaySizes.BUTTON_CHOICES.zip(listOf("Normal", "Large", "Extra large")) { dp, name -> dp to "$name ($dp dp)" }
+            addView(sectionHeader(getString(R.string.look_of_the_button)))
+            val sizeOptions = OverlaySizes.BUTTON_CHOICES.zip(listOf(getString(R.string.size_normal), getString(R.string.large), getString(R.string.extra_large))) { dp, name -> dp to getString(R.string.name_and_dp, name, dp) }
             addView(choiceRow(
-                "Button size", sizeOptions, R.drawable.ic_sym_crop_free,
+                getString(R.string.button_size), sizeOptions, R.drawable.ic_sym_crop_free,
                 current = { OverlaySizes.buttonDp(prefs()[Prefs.BUTTON_SIZE_DP]) },
                 onPick = { dp -> prefs().edit { put(Prefs.BUTTON_SIZE_DP, dp) } },
             ))
-            addView(note("The ring around the button grows with it."))
+            addView(note(getString(R.string.the_ring_around_the_button)))
             for (state in PaintedState.entries) addView(lookRow(state))
             addView(note(
-                "The ring around the button and the glowing screen edge use these colors too, always solid. While Budgie " +
-                    "transcribes or offers a retry, the button is solid and keeps its own colors. A recording with " +
-                    "AI cleanup also shows a sparkle on the button."
+                getString(R.string.the_ring_around_the_button_and)
             ))
             addView(switchRow(
-                "Outline", "A thin black or white ring around the button, so you see it on any background.",
+                getString(R.string.outline), getString(R.string.a_thin_black_or_white),
                 Prefs.BUTTON_OUTLINE, R.drawable.ic_sym_brightness_high,
             ))
             addView(switchRow(
-                "Show the state in words",
-                "A label beside the button says Recording, Recording with cleanup, Working or Tap to retry.",
+                getString(R.string.show_the_state_in_words),
+                getString(R.string.a_label_beside_the_button),
                 Prefs.BUTTON_STATE_WORDS, R.drawable.ic_sym_spellcheck,
             ))
             addView(switchRow(
-                "Animations", "The budgie moves and the hot bar unfolds. The ring that shows how long to hold always fills.",
+                getString(R.string.animations), getString(R.string.the_budgie_moves_and_the),
                 Prefs.ANIMATIONS, R.drawable.ic_sym_auto_awesome,
             ))
 
-            addView(sectionHeader("Feedback"))
-            val vibrate = switchRow("Vibrate", VIBRATE_NOTE, Prefs.HAPTICS, R.drawable.ic_sym_vibration)
+            addView(sectionHeader(getString(R.string.feedback)))
+            val vibrate = switchRow(getString(R.string.vibrate), getString(R.string.click_when_recording_starts_and), Prefs.HAPTICS, R.drawable.ic_sym_vibration)
             val vibrateNote = vibrate.subtitle()
             onRefresh {
                 // Android mutes app vibrations under Battery Saver; without this the switch looks broken.
                 val saving = getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
-                vibrateNote.text = if (saving) VIBRATE_MUTED else VIBRATE_NOTE
+                vibrateNote.text = getString(if (saving) R.string.muted_while_battery_saver_is else R.string.click_when_recording_starts_and)
             }
             addView(vibrate)
 
-            val glowOptions = listOf(0 to "Off") +
-                OverlaySizes.GLOW_CHOICES.zip(listOf("Thin", "Wide")) { dp, name -> dp to "$name ($dp dp)" }
+            val glowOptions = listOf(0 to getString(R.string.off)) +
+                OverlaySizes.GLOW_CHOICES.zip(listOf(getString(R.string.thin), getString(R.string.wide))) { dp, name -> dp to getString(R.string.name_and_dp, name, dp) }
             addView(choiceRow(
-                "Glowing screen edge", glowOptions, R.drawable.ic_sym_crop_free,
+                getString(R.string.glowing_screen_edge), glowOptions, R.drawable.ic_sym_crop_free,
                 current = { if (prefs()[Prefs.EDGE_GLOW]) OverlaySizes.glowDp(prefs()[Prefs.EDGE_GLOW_WIDTH_DP]) else 0 },
                 onPick = { dp ->
                     prefs().edit {
@@ -180,23 +172,18 @@ internal class ButtonSettingsActivity : StatusScreen() {
                 },
             ))
             addView(note(
-                "While recording, the screen edges glow in the button's color, so you see it even " +
-                    "when your thumb covers the button."
+                getString(R.string.while_recording_the_screen_edges)
             ))
 
-            addView(sectionHeader("If the button disappears"))
+            addView(sectionHeader(getString(R.string.if_the_button_disappears)))
             addView(reportAsButton(navRow(
-                "Keep running", "Background and battery settings for ${KeepRunningScreens.current().label}",
+                getString(R.string.keep_running), getString(R.string.background_and_battery_settings_for, getString(KeepRunningScreens.current().label)),
                 KeepRunningActivity::class.java, R.drawable.ic_sym_battery_full,
             )))
 
-            addView(sectionHeader("How the text gets in"))
+            addView(sectionHeader(getString(R.string.how_the_text_gets_in)))
             addView(note(
-                "On Android 13 and later, Budgie types the text into the focused field the way a keyboard does. " +
-                    "Where that isn't possible, it writes the text at the cursor, and pastes it from the clipboard " +
-                    "only as a last resort. Copied text is marked sensitive, so Android hides it in the clipboard " +
-                    "preview. If you switch to another app or field while Budgie transcribes, the text is only " +
-                    "copied. Text dictated in a password field is never typed or copied."
+                getString(R.string.on_android_13_and_later)
             ))
         }
     }
@@ -204,7 +191,7 @@ internal class ButtonSettingsActivity : StatusScreen() {
     /** A row with the button as it looks in [state]; a tap opens [pickLook]. */
     private fun lookRow(state: PaintedState): LinearLayout {
         val preview = buttonPreview()
-        val row = reportAsButton(settingsRow(state.title, " ", preview) { pickLook(state) })
+        val row = reportAsButton(settingsRow(getString(state.title), " ", preview) { pickLook(state) })
         val subtitle = row.subtitle()
         onRefresh {
             val color = state.customColor(prefs())
@@ -216,8 +203,8 @@ internal class ButtonSettingsActivity : StatusScreen() {
     }
 
     private fun lookText(color: Int?, opacity: Int): String {
-        val name = color?.let { String.format(Locale.ROOT, "#%06X", it and 0xFFFFFF) } ?: "Default color"
-        return "$name, $opacity% opacity"
+        val name = color?.let { String.format(Locale.ROOT, "#%06X", it and 0xFFFFFF) } ?: getString(R.string.default_color)
+        return getString(R.string.name_and_opacity, name, opacity)
     }
 
     private fun buttonPreview() = ImageView(this).apply {
@@ -244,8 +231,8 @@ internal class ButtonSettingsActivity : StatusScreen() {
         val hsv = args.getFloatArray(HSV) ?: return
         val preview = buttonPreview()
         val chart = HueChartView(this)
-        val brightness = percentSlider("Brightness", 0, (hsv[2] * 100).roundToInt())
-        val opacity = percentSlider("Opacity", PaintedState.MIN_OPACITY, args.getInt(OPACITY))
+        val brightness = percentSlider(getString(R.string.brightness), 0, (hsv[2] * 100).roundToInt())
+        val opacity = percentSlider(getString(R.string.opacity), PaintedState.MIN_OPACITY, args.getInt(OPACITY))
         fun custom(): Int? = if (args.getBoolean(PICKED)) Color.HSVToColor(hsv) else null
         fun show() = paint(preview, state, custom(), args.getInt(OPACITY))
         fun colorPicked() {
@@ -289,9 +276,9 @@ internal class ButtonSettingsActivity : StatusScreen() {
             MaterialAlertDialogBuilder(this)
                 .setTitle(state.title)
                 .setView(NestedScrollView(this).apply { addView(content) })
-                .setPositiveButton("Save") { _, _ -> save(custom(), args.getInt(OPACITY)) }
-                .setNegativeButton("Cancel", null)
-                .setNeutralButton("Use default") { _, _ -> save(null, 100) }
+                .setPositiveButton(getString(R.string.save)) { _, _ -> save(custom(), args.getInt(OPACITY)) }
+                .setNegativeButton(getString(R.string.cancel), null)
+                .setNeutralButton(getString(R.string.use_default)) { _, _ -> save(null, 100) }
                 .create(),
             DialogTags.BUTTON_LOOK, args,
         )
@@ -321,7 +308,7 @@ internal class ButtonSettingsActivity : StatusScreen() {
     }
 
     private fun rememberRow(title: String, icon: Int, pref: StringPref) = choiceRow(
-        title, Remember.entries.map { it to it.label }, icon,
+        title, Remember.entries.map { it to getString(it.label) }, icon,
         current = { Remember.of(prefs()[pref]) }, onPick = { how -> prefs().edit { put(pref, how.stored) } },
     )
 
@@ -347,10 +334,5 @@ internal class ButtonSettingsActivity : StatusScreen() {
         const val HSV = "hsv"
         const val PICKED = "picked"
         const val OPACITY = "opacity"
-
-        const val VIBRATE_NOTE = "Click when recording starts and stops, double pulse for AI cleanup, long buzz " +
-            "when discarding. Battery Saver mutes it."
-        const val VIBRATE_MUTED = "Muted while Battery Saver is on: Android silences app vibrations to save " +
-            "battery. Turn Battery Saver off to feel the clicks again."
     }
 }
