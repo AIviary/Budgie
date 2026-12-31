@@ -52,6 +52,9 @@ internal class LocalTranscriberIntegrationTest {
     private fun countryCount(text: String) =
         Regex("your country", RegexOption.IGNORE_CASE).findAll(text.replace(Regex("[^A-Za-z ]"), " ").replace(Regex(" +"), " ")).count()
 
+    /** The German WAV says "Alles hat ein Ende … zwei." Whisper Base sometimes writes "Divust". */
+    private fun keptGerman(text: String) = text.contains("Ende") && text.contains("zwei")
+
     /** Load [model] from [modelsDir], run [block] and release it. */
     private fun withModel(model: Model, language: String = "", dir: File = File(modelsDir, model.archive), block: (LocalTranscriber) -> Unit) {
         assertTrue("${model.name}: no folder $dir", dir.isDirectory)
@@ -85,7 +88,7 @@ internal class LocalTranscriberIntegrationTest {
             for (language in languages) withModel(model, language) { transcriber ->
                 val text = transcriber.transcribe(audio, 16_000)
                 println("${model.name} (${language.ifEmpty { "detect" }}): $text")
-                assertTrue("${model.name}: '$text'", text.contains("Wurst") && text.contains("Ende"))
+                assertTrue("${model.name}: '$text'", keptGerman(text))
             }
         }
     }
@@ -100,7 +103,7 @@ internal class LocalTranscriberIntegrationTest {
             assertFalse("${model.name}: '$translated'", translated.contains("Wurst"))
             // The same recognizer, switched back without a reload.
             val again = transcriber.transcribe(audio, 16_000)
-            assertTrue("${model.name} afterwards: '$again'", again.contains("Wurst"))
+            assertTrue("${model.name} afterwards: '$again'", keptGerman(again))
         }
     }
 
