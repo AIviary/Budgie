@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Changed
+- The ring around the button while you hold it is now made of feathers. They fan out from the bottom, up both sides at once, and flick outward when the ring is full. With the button at a screen edge, you now see the progress from start to end.
+
 ## 2.6.0-beta.3 – 2026-12-31
 
 This is a beta of 2.6.0.

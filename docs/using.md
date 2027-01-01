@@ -40,7 +40,7 @@ The button shows while a text field has focus. On Android 13 and later it still 
 
 The budgie on the button sings while you speak, nods while it transcribes, and flaps a wing during cleanup.
 
-A ring grows around the button while you hold it (0.8 s by default; **Button and hot bar → Hold time** changes it). A recording with AI cleanup shows a sparkle on the button. A click, a double pulse, or a long buzz marks start, cleanup, and discard. A tick marks each step on the hot bar. These vibrations also work with touch vibration turned off in Android's settings. Power saving mode mutes them.
+A ring of feathers fans out around the button, up both sides, while you hold it (0.8 s by default; **Button and hot bar → Hold time** changes it). A recording with AI cleanup shows a sparkle on the button. A click, a double pulse, or a long buzz marks start, cleanup, and discard. A tick marks each step on the hot bar. These vibrations also work with touch vibration turned off in Android's settings. Power saving mode mutes them.
 
 TalkBack names the button action in each state and reads the hot bar. While the button is idle, TalkBack's actions menu also offers "Dictate and translate into …" for each language, "Dictate in a … tone" for each other tone, "Dictate as …" for each other cleanup style, and, when cleanup is Always, "Dictate without AI cleanup". The actions menu follows what the app remembers, and it offers "Dictate without translation" where a language is remembered.
 
