@@ -142,7 +142,8 @@ internal object CleanupComposer {
     // Real newlines, so the model sees the list shape. Do not flatten this to markdown.
     private const val LISTS = "Write 3 or more listed items as a list, also when spoken as one sentence: " +
         "\"for the trip we need sunscreen towels and a cooler\" becomes \"For the trip we need:\n" +
-        "- Sunscreen\n- Towels\n- A cooler\". Number ordered steps. Keep a passing mention in its sentence."
+        "- Sunscreen\n- Towels\n- A cooler\".\n" +
+        "Number ordered steps. Keep a passing mention in its sentence."
 
     private fun wording(wording: Wording) = when (wording) {
         Wording.KEEP -> "Make only the changes named here. Keep the other words and sentences."
