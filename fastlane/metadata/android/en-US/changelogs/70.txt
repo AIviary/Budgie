@@ -1,0 +1,1 @@
+Beta. The ring around the button while you hold it is now made of feathers. They fan out from the bottom, up both sides at once, and flick outward when the ring is full. With the button at a screen edge, you now see the progress from start to end.
