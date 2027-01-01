@@ -4,6 +4,9 @@ All notable changes. Budgie starts at 1.4.0, based on [evilknivel/phone-whisper]
 
 ## [Unreleased]
 
+### Fixed
+- In a cleanup prompt, the text after the list example now starts on a new line.
+
 ## 2.6.0-beta.4 – 2027-01-01
 
 This is a beta of 2.6.0.
