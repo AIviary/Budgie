@@ -32,7 +32,7 @@ class CleanupStyleTest {
                 "Keep only the restart of a broken phrase (\"I need, I know we need eggs\" becomes \"I know we need eggs\"). Keep intended repetition. " +
                 "When the speaker corrects themselves, keep only the correction (\"Tuesday, I mean Wednesday\"). " +
                 "Write 3 or more listed items as a list, also when spoken as one sentence: " +
-                "\"for the trip we need sunscreen towels and a cooler\" becomes \"For the trip we need:\n- Sunscreen\n- Towels\n- A cooler\". " +
+                "\"for the trip we need sunscreen towels and a cooler\" becomes \"For the trip we need:\n- Sunscreen\n- Towels\n- A cooler\".\n" +
                 "Number ordered steps. Keep a passing mention in its sentence. " +
                 "Keep the original meaning and the original language: never translate. Return only the cleaned text, with no quotes or labels.",
             PostProcessor.SIMPLE_PROMPT,
