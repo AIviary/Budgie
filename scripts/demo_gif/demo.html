@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Budgie demo</title>
+<!-- Drawn by render.py, which sets window.APP and calls start() and render(seconds). 1 px is 1 dp. -->
+<style>
+* { box-sizing: border-box; margin: 0 }
+body { width: 480px; height: 936px; overflow: hidden; background: #0F1E34; font-family: Roboto, sans-serif; color: #FDF7E7 }
+#caption { position: absolute; inset: 0 24px auto; height: 120px; display: flex; flex-direction: column; justify-content: center; text-align: center }
+#title { font-size: 27px; font-weight: 700; color: #FDC42C; line-height: 34px }
+#sub { font-size: 17px; line-height: 23px; min-height: 46px; margin-top: 3px }
+#phone { position: absolute; left: 39px; top: 122px; width: 402px; height: 790px; border-radius: 44px; background: #05070b; border: 1.5px solid #41557a }
+#screen { position: absolute; left: 7.5px; top: 9.5px; width: 384px; height: 768px; border-radius: 35px; overflow: hidden; background: #111418 }
+#over { position: absolute; inset: 0; width: 384px; height: 768px }
+#bar { position: absolute; inset: 0 0 auto; height: 24px; padding: 4px 20px 0; font-size: 14px; font-weight: 500; color: #fff; display: flex; justify-content: space-between }
+#home { position: absolute; left: 157px; bottom: 6px; width: 70px; height: 2.5px; border-radius: 2px; background: #fff }
+.page { position: absolute; inset: 0; overflow: hidden }
+
+#note h1 { font-size: 27px; font-weight: 400; color: #e3e3e8; margin: 62px 23px 12px }
+#note p { font-size: 18px; line-height: 26px; color: #c4c7cc; margin: 0 23px }
+#cursor { display: inline-block; width: 2px; height: 20px; background: #A8C8FF; vertical-align: -4px; margin-left: 2px }
+#keys { position: absolute; inset: auto 0 0; height: 272px; background: #292e33; padding: 12px 4px 0 }
+#keys div { display: flex; justify-content: center; gap: 4px; margin-bottom: 9px }
+#keys b { width: 33.6px; height: 44px; border-radius: 6px; background: #484c4f; color: #eee; font-size: 21px; font-weight: 400; display: grid; place-items: center }
+#keys .dark { background: #373c41; width: 52px; font-size: 15px }
+
+.app { background: var(--surface); color: var(--on) }
+.head { position: absolute; inset: 0 0 auto; background: var(--surface); z-index: 1; overflow: hidden }
+.head svg { position: absolute; left: 16px; top: 43px; fill: var(--onv) }
+.big { position: absolute; left: 16px; bottom: 10px; font-size: 36px; white-space: nowrap }
+.small { position: absolute; left: 56px; top: 42px; font-size: 20px }
+.list { position: absolute; inset: 156px 0 auto; padding-bottom: 32px }
+.row { position: relative; margin: 1px 16px; padding: 16px; min-height: 64px; background: var(--card); border-radius: 4px; display: flex; align-items: center; gap: 16px; overflow: hidden }
+.first { border-top-left-radius: 22px; border-top-right-radius: 22px }
+.last { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px }
+.row > svg { fill: var(--primary); flex: none }
+.row > .text { flex: 1 }
+.t { font-size: 16px; line-height: 19px; letter-spacing: .4px }
+.d { font-size: 14px; line-height: 16.5px; letter-spacing: .25px; color: var(--onv); margin-top: 3px; white-space: pre-line }
+.h { padding: 27px 32px 11px; font-size: 14px; font-weight: 500; color: var(--primary); letter-spacing: .1px }
+.n { padding: 9px 32px; font-size: 12px; line-height: 14px; letter-spacing: .35px; color: var(--onv); white-space: pre-line }
+.radio { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--onv); flex: none; margin: 0 9px; display: grid; place-items: center }
+.radio.on { border-color: var(--primary) }
+.radio.on::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--primary) }
+.switch { width: 50px; height: 31px; border-radius: 16px; border: 2px solid #8D919B; flex: none; padding: 5.5px }
+.switch::after { content: ""; display: block; width: 16px; height: 16px; border-radius: 50%; background: #8D919B }
+.switch.on { background: var(--primary); border-color: var(--primary); padding: 2px 0 0 21px }
+.switch.on::after { width: 23px; height: 23px; background: #0B305F }
+.round { width: 40px; height: 40px; border-radius: 50%; background: #3F4756; display: grid; place-items: center; flex: none }
+.round svg { fill: #DBE2F5 }
+.bin { fill: var(--onv); margin: 4px -4px 0 0 }
+.ink { position: absolute; inset: 0; background: var(--on); opacity: 0; z-index: 2 }
+.progress { height: 4px; border-radius: 2px; background: #3F4756; margin-top: 8px }
+.progress i { display: block; height: 4px; border-radius: 2px; background: var(--primary) }
+.status { border-radius: 22px; margin: 16px 16px 14px; padding: 18px 16px }
+.face { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none }
+.example { position: absolute; inset: auto 0 0; background: var(--container); color: #D5E3FF; padding: 14px 32px 30px; font-size: 14px; line-height: 16.5px; letter-spacing: .25px; white-space: pre-line; z-index: 1 }
+#scrim { position: absolute; inset: 0; background: #000 }
+.dialog { position: absolute; left: 24px; right: 24px; border-radius: 28px; background: #282A2E; padding: 24px; color: var(--on) }
+.dialog h2 { font-size: 24px; font-weight: 400; margin-bottom: 16px; line-height: 29px }
+.dialog .row { background: none; margin: 0 -24px; padding: 0 15px; min-height: 52px }
+.buttons { display: flex; justify-content: flex-end; gap: 24px; margin-top: 20px; font-size: 14px; font-weight: 500; color: var(--primary) }
+.chart { height: 150px; margin: 16px 0; position: relative; background: linear-gradient(#fff0, #fff), linear-gradient(90deg, red, #ff0, lime, cyan, blue, #f0f, red) }
+.chart i { position: absolute; width: 20px; height: 20px; margin: -10px; border-radius: 50%; border: 2.5px solid #fff; box-shadow: 0 0 0 1.25px #000, inset 0 0 0 1.25px #000 }
+.slider { height: 16px; margin: 10px 0 14px; border-radius: 8px; background: var(--primary); position: relative }
+.slider::after { content: ""; position: absolute; right: -4px; top: -10px; width: 12px; height: 36px; border-radius: 6px; background: var(--primary); border: solid #282A2E; border-width: 0 4px }
+</style>
+<div id="caption"><div id="title"></div><div id="sub"></div></div>
+<div id="phone"><div id="screen"></div></div>
+<script>
+'use strict'
+const DURATION = 37.5
+const $ = id => document.getElementById(id)
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+const smooth = x => x * x * (3 - 2 * x)
+const out = x => 1 - (1 - x) ** 3
+/** 0..1 while t goes from a to b. */
+const part = (t, a, b) => clamp((t - a) / (b - a))
+/** The value at t through [time, value] stops, eased between them. */
+function along(t, stops) {
+  let i = 0
+  while (i + 1 < stops.length && stops[i + 1][0] <= t) i++
+  if (i + 1 === stops.length || t <= stops[0][0]) return stops[i][1]
+  const [[a, v], [b, w]] = [stops[i], stops[i + 1]]
+  const p = smooth(part(t, a, b))
+  return Array.isArray(v) ? v.map((x, k) => x + (w[k] - x) * p) : v + (w - v) * p
+}
+/** The last of [time, value] stops that t has reached. */
+const since = (t, stops) => stops.filter(([at]) => at <= t).at(-1)
+
+let S, C, BIRD, over
+const RED = '#E5484D', PURPLE = '#8B5CF6', PICKED = '#FDC42C'
+const fmt = (s, ...a) => S[s].replace(/%(\d)\$[sd]/g, (_, n) => a[n - 1]).replace('%%', '%')
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+const icon = (name, size = 24) => {
+  const { size: box, d } = APP.icons[name]
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${box} ${box}"><path fill-rule="evenodd" d="${d}"/></svg>`
+}
+const row = (title, detail, { id = '', lead = '', end = '', extra = '' } = {}) =>
+  `<div class="row" ${id && `id="${id}"`}><div class="ink"></div>${lead}<div class="text"><div class="t">${esc(title)}</div>` +
+  `${detail ? `<div class="d">${esc(detail)}</div>` : ''}${extra}</div>${end}</div>`
+const sym = name => icon('ic_sym_' + name)
+const nav = (id, title, detail, lead) => row(title, detail, { id, lead: sym(lead), end: `<span style="margin-right:4px">${sym('chevron_right').replace('<svg', '<svg style="fill:var(--onv)"')}</span>` })
+const head = s => `<div class="h">${esc(S[s])}</div>`
+const note = text => `<div class="n">${esc(text)}</div>`
+const radio = id => `<div class="radio" id="${id}"></div>`
+const toggle = on => `<div class="switch ${on ? 'on' : ''}"></div>`
+const face = id => `<div class="face" id="${id}">${icon('ic_budgie', 28)}</div>`
+
+// --- The screens ---
+
+function page(id, title, body, back = true, bottom = '') {
+  return `<div class="page app" id="${id}"><div class="head">${back ? sym('arrow_back') : ''}<div class="small"${back ? '' : ' style="left:16px"'}>${title}</div>` +
+    `<div class="big">${title}</div></div><div class="list">${body}</div>${bottom}</div>`
+}
+
+function build() {
+  const keys = ['QWERTYUIOP', 'ASDFGHJKL'].map(r => `<div>${[...r].map(k => `<b>${k}</b>`).join('')}</div>`).join('') +
+    `<div><b class="dark">⇧</b>${[...'ZXCVBNM'].map(k => `<b>${k}</b>`).join('')}<b class="dark">⌫</b></div>` +
+    '<div><b class="dark">?123</b><b>,</b><b style="width:190px"></b><b>.</b><b class="dark" style="background:#5e97f6">↵</b></div>'
+  const styles = [
+    ['quick_fix', 'only_errors_misheard_words_typos'], ['everyday', 'your_words_without_filler_words'],
+    ['polished', 'also_better_grammar_and_smoother'], ['reworked', 'says_it_better_in_new'],
+    ['compact', 'cuts_the_rambling_and_keeps'], ['dev', 'for_coding_technical_names_symbols'],
+  ]
+  const look = (id, state) => row(S[state], ' ', { id, end: face(id + '-face') })
+  $('screen').innerHTML = `
+    <div class="page" id="note"><h1>Weekend plans</h1><p><span id="typed"></span><i id="cursor"></i></p><div id="keys">${keys}</div></div>` +
+    page('main', 'Budgie', `<div class="row status"><div class="text"><div class="t">${S.floating_button_is_on}</div>
+        <div class="t" style="margin-top:6px">${S.keyboard_voice_typing_is_off}</div></div></div>
+      <div class="row status" style="background:var(--container);color:#D5E3FF"><div class="face" style="background:var(--primary);fill:#0B305F">${icon('ic_budgie', 28)}</div>
+        <div class="text"><div class="t" style="font-weight:500">${S.ready}</div><div class="d" style="color:inherit">${S.tap_the_budgie_button_in}</div></div></div>` +
+      head('your_text') + nav('go-speech', S.speech_to_text, ' ', 'mic') +
+      nav('go-cleanup', S.cleanup, ' ', 'auto_awesome') +
+      nav('', S.vocabulary, S.names_and_words_to_always, 'spellcheck') +
+      nav('', S.translation, fmt('hold_the_button_then_slide_inward_offered', 'ES · FR · DE · JA'), 'translate') +
+      head('dictating') + nav('go-button', S.button_and_hot_bar, S.on_only_while_typing_in, 'touch_app') +
+      nav('', S.keyboard_voice_typing, S.off, 'edit_note') + nav('', S.recording, '', 'timer') + nav('', S.app_by_app, '', 'tune') +
+      '<div class="h">Budgie</div>' + nav('', S.ai_services, '', 'key') + nav('', S.battery_and_speed, '', 'battery_full'), false) +
+    page('speech', S.speech_to_text, row(S.use_cloud_transcription, S.off_your_speech_stays_on, { lead: sym('cloud'), end: toggle(false) }) +
+      row(S.your_language, S.detect_automatically, { lead: sym('language') }) + note(S.your_language_note) + head('models_on_this_phone') +
+      APP.models.slice(0, 7).map((m, i) => row(m.name, ' ', {
+        id: 'model' + i, extra: i === ULTRA ? '<div class="progress"><i></i></div>' : '',
+        end: `<div class="round">${sym('download')}</div>` + (i === 0 || i === ULTRA ? `<span class="bin">${sym('delete')}</span>` + radio('pick' + i) : ''),
+      })).join('')) +
+    page('cleanup', S.cleanup, row(S.clean_up_with_ai, S.only_when_i_hold_the, { lead: sym('auto_awesome') }) +
+      head('style_how_much_changes') + note(S.style_is_how_much_budgie) +
+      styles.map(([id, detail]) => row(S[id], S[detail], {
+        id: 'style-' + id, end: `<span style="margin:4px -8px 0 0">${sym('info').replace('<svg', '<svg style="fill:var(--onv)"')}</span>` + radio('use-' + id),
+      })).join('')) +
+    page('polished-page', S.polished, note(fmt('example_you_say', 'um can you can you send me the report by tuesday i mean wednesday for the meeting me and him need chairs tables and a projector thanks comma sam')) +
+      row(S.use_this_style, S.for_every_app_without_a, { id: 'use-it', end: radio('use-it-radio') }) + note(S.change_anything_below_to_make) +
+      head('word_changes') + row(S.how_much_the_words_may, S.better_grammar_and_flow) +
+      head('speech') + row(S.remove_filler_words, S.um_uh_hmm_huh_like, { end: toggle(true) }) + row(S.drop_restarted_phrases, S.i_need_i_know_we, { end: toggle(true) }), true,
+      `<div class="example">${fmt('you_get', 'Can you send me the report by Wednesday?\nFor the meeting, he and I need:\n- Chairs\n- Tables\n- A projector\nThanks, Sam.')}</div>`) +
+    page('button', S.button_and_hot_bar, row(S.floating_button, S.on, { lead: sym('accessibility_new') }) +
+      row(S.show_the_button, S.only_while_typing_in_a, { lead: sym('touch_app') }) + row(S.app_by_app, '', { lead: sym('tune') }) +
+      head('hot_bar') + row(S.hold_time, `${S.size_normal} (0.8 s)`, { lead: sym('timer') }) + row(S.slide_distance, S.medium_40_dp, { lead: sym('touch_app') }) +
+      row(S.text_size, `${S.size_default} (100%)`, { lead: sym('spellcheck') }) +
+      head('look_of_the_button') + row(S.button_size, fmt('name_and_dp', S.size_normal, 44), { lead: sym('crop_free') }) +
+      look('idle', 'while_waiting') + look('red', 'while_recording') + look('purple', 'while_recording_with_ai_cleanup') +
+      row(S.animations, S.the_budgie_moves_and_the, { lead: sym('auto_awesome'), end: toggle(true) }) +
+      head('feedback') + row(S.vibrate, S.click_when_recording_starts_and, { lead: sym('vibration'), end: toggle(true) }) +
+      row(S.glowing_screen_edge, ' ', { id: 'glow', lead: sym('crop_free') }) + note(S.while_recording_the_screen_edges)) +
+    `<div id="scrim"></div>
+    <div class="dialog" id="color" style="top:130px"><h2>${S.while_waiting}</h2><div class="face" id="preview" style="width:56px;height:56px;margin:auto">${icon('ic_budgie', 36)}</div>
+      <div class="chart"><i></i></div><div class="n" style="padding:0">${S.brightness}</div><div class="slider"></div>
+      <div class="n" style="padding:0">${S.opacity}</div><div class="slider"></div>
+      <div class="buttons"><span style="margin-right:auto">${S.use_default}</span><span>${S.cancel}</span><span id="save">${S.save}</span></div></div>
+    <div class="dialog" id="glows" style="top:250px"><h2>${S.glowing_screen_edge}</h2>${[S.off, fmt('name_and_dp', S.thin, 14), fmt('name_and_dp', S.wide, 32)]
+      .map((name, i) => `<div class="row" id="glow${i}"><div class="ink"></div>${radio('glowpick' + i)}<div class="t">${name}</div></div>`).join('')}
+      <div class="buttons"><span>${S.cancel}</span></div></div>
+    <canvas id="over"></canvas>
+    <div id="bar"><span>10:00</span><svg width="34" height="16" fill="#fff"><path d="M0 5Q8-2 16 5L8 14Z"/><path d="M22 3h2V1h4v2h2v12h-8z"/></svg></div><div id="home"></div>`
+  // Round the corners of each group, as the app does.
+  for (const list of document.querySelectorAll('.list')) for (const r of list.querySelectorAll('.row:not(.status)')) {
+    if (!r.previousElementSibling?.matches('.row:not(.status)')) r.classList.add('first')
+    if (!r.nextElementSibling?.matches('.row:not(.status)')) r.classList.add('last')
+  }
+}
+
+const detail = (id, text) => { $(id).querySelector('.d').textContent = text }
+const check = (id, on) => $(id).classList.toggle('on', on)
+function paint(id, color) {
+  $(id).style.background = color
+  $(id).style.fill = color === PICKED ? '#000' : color === C.m3_primary ? '#0B305F' : '#fff'
+}
+
+// --- The story: times in seconds ---
+
+const BUTTON = [348, 385]
+/** When each page comes in, and from which side: 1 opens, -1 goes back, 0 switches apps. */
+const PAGES = [
+  [0, 'note', 0], [13.1, 'main', 0], [14.9, 'speech', 1], [18.9, 'main', -1], [19.9, 'cleanup', 1], [21.6, 'polished-page', 1],
+  [24, 'cleanup', -1], [24.5, 'main', -1], [25.8, 'button', 1], [33, 'note', 0],
+]
+const CAPTIONS = [
+  [0, 'Tap the button and speak', 'In any app, with your own keyboard'],
+  [4.5, 'Hold it for the hot bar', 'Slide to a style, tone or language, then let go'],
+  [7.8, 'Ramble. Budgie tidies it up', 'No “um”, no slip, just what you meant'],
+  [13.1, 'Everything in one place', 'Each row shows what is in use'],
+  [14.9, 'Transcribe on your phone', 'Pick a local model. No account, no cloud needed'],
+  [18.9, 'Choose how much changes', 'Cleanup runs on a service you pick'],
+  [21.6, 'See an example first', 'What you say, and what you get'],
+  [24.5, 'Make the button yours', 'Its size, its colors, a glow at the screen edge'],
+  [33, 'Your voice, typed into any app', 'Free and open source'],
+]
+/** What is being said: start, end, words. */
+const SPOKEN = [
+  [1.1, 3.1, 'pick up the tent from sam on friday'],
+  [7.9, 10.9, 'um so leave early on saturday no i mean sunday before the traffic starts'],
+  [34.1, 35.4, 'and bring the good coffee'],
+]
+const TYPED = [[0, ''], [4, 'Pick up the tent from Sam on Friday. '], [12, 'Pick up the tent from Sam on Friday. Leave early on Sunday, before the traffic starts. '],
+  [36.1, 'Pick up the tent from Sam on Friday. Leave early on Sunday, before the traffic starts. And bring the good coffee. ']]
+/** The button's state, from Dictation. */
+const STATES = [[0, 'idle'], [.9, 'red'], [3.3, 'bob'], [4, 'idle'], [7.6, 'purple'], [11.1, 'bob'], [11.4, 'flap'], [12, 'idle'], [33.9, 'red'], [35.6, 'bob'], [36.1, 'idle']]
+const PRESS = 4.7, HELD = PRESS + .8, LET_GO = 7.6
+/** The model that is downloaded, by its place in the catalog. */
+const ULTRA = 4
+const DOWNLOAD = [17, 18.2], USED = 22.9, SAVED = 30.2, GLOW_ON = 32.3
+const SCROLL = {
+  speech: [[15.5, 0], [16.5, 560]], cleanup: [[20.4, 0], [21.1, 90]], main: [[24.8, 0], [25.4, 230]],
+  button: [[26.2, 0], [27, 455], [30.6, 455], [31.1, 690]],
+}
+/** Taps on a row: time, and the element or place. */
+const TAPS = [
+  [.9, BUTTON], [3.3, BUTTON], [11.1, BUTTON], [14.75, 'go-speech'], [17, 'model4', 331], [19.75, 'go-cleanup'],
+  [21.45, 'style-polished'], [USED, 'use-it', 333], [25.65, 'go-button'], [27.5, 'idle'], [SAVED, 'save'], [31.4, 'glow'], [GLOW_ON, 'glow2'], [33.9, BUTTON], [35.6, BUTTON],
+]
+
+// --- The overlay, in the app's own geometry ---
+
+/** HoldFeathers.fill. */
+function feather(step, progress) {
+  const time = (progress - step * .8 / 14) / .2
+  return time <= 0 ? 0 : time >= .999 ? 1 : 1 - Math.exp(-6 * time) * Math.cos(9 * time)
+}
+
+/** HoldRingView. */
+function drawRing(t) {
+  const progress = part(t, PRESS + .15, HELD), fade = 1 - part(t, HELD + .4, HELD + .55)
+  if (!progress || !fade) return
+  const flick = progress < 1 ? 0 : Math.sin(Math.PI * part(t, HELD, HELD + .27))
+  over.save(); over.translate(...BUTTON)
+  over.lineWidth = 5; over.lineCap = 'round'; over.strokeStyle = PURPLE
+  const start = 40 + 4 * flick
+  for (let step = 0; step <= 14; step++) for (const side of step % 14 ? [1, -1] : [1]) {
+    const fill = feather(step, progress)
+    over.globalAlpha = fade * (.22 + .78 * clamp(fill))
+    over.save(); over.rotate(side * Math.PI * step / 14)
+    over.beginPath(); over.moveTo(0, start); over.lineTo(0, start + 2 + 13 * fill); over.stroke(); over.restore()
+  }
+  over.restore()
+}
+
+function polygon(points, outside) {
+  const path = new Path2D()
+  if (outside) path.rect(-20, -20, 64, 64)
+  points.forEach(([x, y], i) => i ? path.lineTo(x, y) : path.moveTo(x, y)); path.closePath()
+  return path
+}
+const pairs = (...n) => n.reduce((a, x, i) => (i % 2 ? a.at(-1).push(x) : a.push([x]), a), [])
+const PERCH = pairs(5.8, 15.85, 14.3, 15.85, 14.3, 17.35, 5.8, 17.35)
+const HEAD = pairs(-3, -3, 15, -3, 10.6, 4.5, 4.2, 6.1, -3, 6.1)
+const HEADLESS = pairs(-3, -3, 15, -3, 10.3, 3.2, 4.2, 4.6, -3, 4.6)
+const WING = pairs(7.95, 9.3, 9, 11.15, 10.9, 12.3, 11.4, 12.6, 15.4, 14.75, 16.3, 15.2, 19.5, 15.7, 19.5, 2, 10.8, 2, 10.6, 4.5, 8.9, 6.3, 7.8, 8.2)
+const TIP = pairs(15.45, 14.95, 14.9, 13.2, 15.6, 12.2, 20, 12, 20, 15.6, 16.5, 15.6, 16.1, 15.35)
+const GAP = new Path2D('M18.0 15.1C18.0 15.7 14.6 14.4 12.4 12.9C12.2 12.8 11.8 12.6 11.6 12.4C11.3 12.1 11.2 12.1 11.0 12.0C10.2 11.9 9.1 10.9 8.4 9.8L8.2 9.5L8.1 9.5L7.9 9.5L7.9 9.7C7.9 9.9 8.5 10.8 9.1 11.4C9.7 12.0 10.2 12.4 10.8 12.5C11.0 12.6 11.1 12.6 11.3 12.8C12.4 13.6 13.9 14.4 15.5 15.0Z')
+
+/** The glyph, kept inside and outside these shapes, turned about a point. */
+function piece(g, color, inside, outside, angle = 0, x = 0, y = 0) {
+  g.save(); g.translate(x, y); g.rotate(angle * Math.PI / 180); g.translate(-x, -y)
+  if (inside) g.clip(polygon(inside))
+  for (const o of outside) g.clip(polygon(o, true), 'evenodd')
+  g.fillStyle = color; g.fill(BIRD, 'evenodd'); g.restore()
+}
+
+/** BudgieView.keyframes, in pairs. */
+const loop = (t, period, stops) => along(t % period / period, stops)
+const layer = document.createElement('canvas')
+
+/** Shapes.drawFlapping: on a layer, since the gap under the wing is cut out. */
+function drawFlap(angle, color) {
+  const g = layer.getContext('2d'), zoom = 12
+  layer.width = layer.height = 36 * zoom
+  g.scale(zoom, zoom); g.translate(6, 6)
+  if (Math.abs(angle) < .1) piece(g, color, null, [])
+  else {
+    piece(g, color, null, [TIP]); g.fill(GAP)
+    g.translate(9.3, 7); g.rotate(angle * Math.PI / 180); g.translate(-9.3, -7)
+    g.globalCompositeOperation = 'destination-out'; g.fill(GAP); g.globalCompositeOperation = 'source-over'
+    piece(g, color, WING, [])
+  }
+  over.drawImage(layer, -6, -6, 36, 36)
+}
+
+/** BudgieView in 24 units: what the bird does in this state. */
+function drawBird(state, t, color, level) {
+  if (state === 'red' || state === 'purple') {
+    piece(over, color, PERCH, [])
+    over.save(); over.translate(8.4, 15.6); over.rotate(12 * level * Math.PI / 180); over.translate(-8.4, -15.6)
+    piece(over, color, null, [PERCH])
+    over.strokeStyle = color; over.lineWidth = 1.1; over.lineCap = 'round'
+    for (let i = 0; i < 3; i++) {
+      const phase = (t + i * .367) % 1.1 / 1.1, scale = .6 + .9 * phase
+      over.globalAlpha = (.1 + .9 * clamp(1.5 * level)) * (phase < .3 ? phase / .3 : (1 - phase) / .7)
+      over.save(); over.translate(3.3, 3.2); over.scale(scale, scale); over.translate(-3.3, -3.2)
+      over.stroke(new Path2D('M2.1 1.6Q1.1 3.2 2.1 4.8')); over.restore()
+    }
+    over.restore()
+  } else if (state === 'bob') {
+    const angle = loop(t, 1.3, [[0, 0], [.18, -10], [.36, 0], [.54, -10], [.72, 0], [1, 0]]), nod = angle / -10
+    if (nod < .01) return piece(over, color, null, [])
+    piece(over, color, PERCH, [])
+    over.save(); over.translate(14.3, 17.35); over.rotate(-5 * nod * Math.PI / 180); over.translate(-14.3, -17.35)
+    piece(over, color, null, [HEADLESS, PERCH])
+    over.translate(7.4, 5.3); over.rotate(angle * Math.PI / 180); over.translate(-7.4 + .2 * nod, -5.3 + .5 * nod)
+    piece(over, color, HEAD, []); over.restore()
+  } else drawFlap(state === 'flap' ? loop(t, 1.5, [[0, 0], [.09, -11], [.18, -1.5], [.27, -11], [.36, -1.5], [.45, -11], [.54, 0], [1, 0]]) : 0, color)
+}
+
+function circle(x, y, r, color) { over.fillStyle = color; over.beginPath(); over.arc(x, y, r, 0, 7); over.fill() }
+function box(x, y, w, h, r) { over.beginPath(); over.roundRect(x, y, w, h, r) }
+function shadow(blur, y, color) { over.shadowBlur = blur * devicePixelRatio; over.shadowOffsetY = y * devicePixelRatio; over.shadowColor = color }
+
+function drawButton(t, since, state, level) {
+  const [x, y] = BUTTON, idle = t > SAVED ? PICKED : C.m3_primary
+  const fill = { idle, red: RED, purple: PURPLE }[state] ?? C.m3_primaryContainer
+  over.save(); shadow(5, 2, '#0009'); circle(x, y, 22, fill); over.restore()
+  over.save(); over.translate(x - 14, y - 14); over.scale(28 / 24, 28 / 24)
+  drawBird(state, t - since, state === 'idle' ? (t > SAVED ? '#000' : '#0B305F') : state === 'red' || state === 'purple' ? '#fff' : '#D5E3FF', level)
+  over.restore()
+  if (state === 'purple') {
+    circle(x + 20, y - 20, 8, C.m3_inverseSurface)
+    over.save(); over.translate(x + 14, y - 26); over.scale(.5, .5); over.fillStyle = C.m3_inverseOnSurface
+    over.fill(new Path2D(APP.icons.ic_sym_auto_awesome.d)); over.restore()
+  }
+  // The pick of the hot bar, while it counts.
+  if (t > LET_GO + .15 && t < 12) {
+    over.font = '700 12px Roboto'
+    const w = over.measureText(S.polished).width + 24
+    over.fillStyle = C.perch_menu; box(x - 36 - w, y - 13, w, 26, 13); over.fill()
+    over.fillStyle = C.budgie_cream; over.fillText(S.polished, x - 24 - w, y + 4.3)
+  }
+}
+
+/** EdgeGlowView, at its wide setting. */
+function drawGlow(level) {
+  over.globalAlpha = (140 + 115 * level) / 255
+  for (const [x0, y0, x1, y1] of [[0, 0, 0, 32], [0, 768, 0, 736], [0, 0, 32, 0], [384, 0, 352, 0]]) {
+    const g = over.createLinearGradient(x0, y0, x1, y1)
+    g.addColorStop(0, RED); g.addColorStop(1, RED + '00')
+    over.fillStyle = g; over.fillRect(0, 0, 384, 768)
+  }
+  over.globalAlpha = 1
+}
+
+// The hot bar (PerchView): which list and row the thumb is on.
+const INTO = 6.1, DOWN = 6.7
+const PANEL = { w: 120, x: BUTTON[0] - 180, y: BUTTON[1] - 31 }
+
+function drawPanel(x, rows, head, index, dim, rowDp, marked) {
+  const height = head + rows.length * rowDp + 8, top = PANEL.y
+  over.save(); shadow(8, 3, '#00000059'); over.fillStyle = C.perch_menu; box(x, top, PANEL.w, height, 20); over.fill(); over.restore()
+  const small = (text, size, y, color, alpha) => {
+    over.font = `700 ${size}px Roboto`; over.letterSpacing = size / 10 + 'px'; over.fillStyle = color; over.globalAlpha = alpha
+    over.fillText(text, x + 14, y); over.letterSpacing = '0px'
+  }
+  if (head > 8) small(S.style_heading, 11, top + head - 8, C.budgie_yellow, 1)
+  over.globalAlpha = 1 - .45 * dim; over.fillStyle = PURPLE
+  box(x + 6, top + head + index * rowDp + 2, PANEL.w - 12, rowDp - 4, 14); over.fill()
+  rows.forEach(([label, caption, opens], i) => {
+    const y = top + head + i * rowDp, lit = clamp(1 - Math.abs(i - index)), rest = .78 - .42 * dim, alpha = rest + (1 - rest) * lit
+    if (i === marked) {
+      over.globalAlpha = .35; over.strokeStyle = C.budgie_cream; over.lineWidth = 1.5
+      box(x + 6, y + 2, PANEL.w - 12, rowDp - 4, 14); over.stroke()
+    }
+    if (caption) small(caption.toUpperCase(), 9.5, y + 17, lit > .5 ? C.budgie_cream : C.budgie_yellow, alpha)
+    over.globalAlpha = alpha; over.fillStyle = C.budgie_cream; over.font = `${lit > .5 ? 700 : 500} 14px Roboto`
+    over.fillText(label, x + 14, y + rowDp / 2 + (caption ? 7.5 : 0) + 5)
+    if (opens) arrow(x + PANEL.w - 16, y + rowDp / 2, (rest - .2) * (1 - lit))
+  })
+  over.globalAlpha = 1; over.strokeStyle = '#ffffff24'; over.lineWidth = 1; box(x, top, PANEL.w, height, 20); over.stroke()
+}
+
+function arrow(x, y, alpha) {
+  over.globalAlpha = alpha; over.strokeStyle = C.budgie_cream; over.lineWidth = 1.8; over.lineCap = over.lineJoin = 'round'
+  over.beginPath(); over.moveTo(x + 1.6, y - 3.6); over.lineTo(x - 2, y); over.lineTo(x + 1.6, y + 3.6); over.stroke(); over.globalAlpha = 1
+}
+
+function drawHotBar(t) {
+  const opening = part(t, HELD, HELD + .22), closing = part(t, LET_GO, LET_GO + .14)
+  if (!opening || closing === 1) return
+  const size = closing ? 1 - .5 * closing : .5 + .5 * (1 + 2.2 * (opening - 1) ** 3 + 1.2 * (opening - 1) ** 2)
+  over.save(); over.globalAlpha = 1
+  over.translate(BUTTON[0] - 60, BUTTON[1]); over.scale(size, size); over.translate(60 - BUTTON[0], -BUTTON[1])
+  $('over').style.opacity = 1
+  const chase = at => t < at ? 0 : 1 - Math.exp(-(t - at) * 20)
+  const reveal = chase(INTO), index = 1 + chase(DOWN), besideX = PANEL.x - PANEL.w - 6
+  if (reveal > .01) {
+    over.save(); over.translate((1 - reveal) * 50, 0)
+    drawPanel(besideX, ['quick_fix', 'everyday', 'polished', 'reworked', 'compact', 'dev'].map(s => [S[s]]), 30, index, 0, 36, 1)
+    over.restore()
+  }
+  drawPanel(PANEL.x, [[t < DOWN ? S.everyday : S.polished, S.style, true], [S.my_tone, S.tone, true], [S.original, S.language, true], [S.as_spoken], [S.settings]], 8, 0, reveal, 46, -1)
+  if (reveal < .2) { circle(PANEL.x - 12, BUTTON[1], 9, C.perch_menu); arrow(PANEL.x - 12, BUTTON[1], 1) }
+  // The budgie at the end of the picked row: it flies between the lists and hops between the rows.
+  const places = [[PANEL.x + 103, PANEL.y + 31], [besideX + 103, PANEL.y + 84], [besideX + 103, PANEL.y + 120]]
+  const flies = t < DOWN, p = flies ? part(t, INTO, INTO + .42) : part(t, DOWN, DOWN + .2)
+  const [from, to] = flies ? places : places.slice(1), arch = Math.sin(Math.PI * p)
+  over.translate(from[0] + (to[0] - from[0]) * smooth(p), from[1] + (to[1] - from[1]) * smooth(p) - (flies ? 24 : 9) * arch)
+  over.scale(21 / 24, 21 / 24); over.rotate(8 * arch * Math.PI / 180); over.translate(-12, -12)
+  drawFlap(flies ? -28 * Math.abs(Math.sin(p * Math.PI * 4)) * (p < 1) : -20 * arch, C.budgie_yellow)
+  over.restore()
+}
+
+/** Where the finger is: on the way to each tap, or along the hold and the color drag. */
+function drawFinger(t) {
+  let at, press = 0, shown = 0
+  if (t > PRESS - .35 && t < LET_GO + .25) {
+    at = along(t, [[INTO - .15, BUTTON], [INTO + .05, [310, 387]], [DOWN - .2, [308, 388]], [DOWN + .05, [307, 428]]])
+    press = part(t, PRESS - .1, PRESS) * (1 - part(t, LET_GO, LET_GO + .1)); shown = part(t, PRESS - .35, PRESS - .1) * (1 - part(t, LET_GO, LET_GO + .25))
+  } else if (t > DRAG[0][0] - .35 && t < DRAG.at(-1)[0] + .25) {
+    const [x, y] = along(t, DRAG), chart = place(document.querySelector('.chart'))
+    at = [chart.x + x * chart.w, chart.y + y * chart.h]
+    press = part(t, DRAG[0][0] - .1, DRAG[0][0]) * (1 - part(t, DRAG.at(-1)[0], DRAG.at(-1)[0] + .1)); shown = part(t, DRAG[0][0] - .35, DRAG[0][0] - .1) * (1 - part(t, DRAG.at(-1)[0], DRAG.at(-1)[0] + .25))
+  } else {
+    const tap = TAPS.find(([a]) => t > a - .4 && t < a + .3)
+    if (!tap) return
+    at = spots.get(tap) ?? target(tap); press = part(t, tap[0] - .1, tap[0]) * (1 - part(t, tap[0] + .05, tap[0] + .2)); shown = part(t, tap[0] - .4, tap[0] - .1) * (1 - part(t, tap[0] + .1, tap[0] + .3))
+    if (t < tap[0]) spots.delete(tap); else spots.set(tap, at)
+  }
+  over.globalAlpha = shown
+  const r = 17 - 3 * press
+  circle(...at, r, `rgba(255,255,255,${.3 + .2 * press})`)
+  over.strokeStyle = '#ffffffd0'; over.lineWidth = 1.5; over.stroke(); over.globalAlpha = 1
+}
+/** Where each tap landed, so a page that slides away doesn't drag the finger along. */
+const spots = new Map()
+const DRAG = [[28.1, [.6, .44]], [28.9, [.9, .2]], [29.5, [.121, .175]]]
+function place(element) {
+  const r = element.getBoundingClientRect(), s = $('screen').getBoundingClientRect()
+  return { x: r.x - s.x, y: r.y - s.y, w: r.width, h: r.height }
+}
+function target([, what, x]) {
+  if (Array.isArray(what)) return what
+  const r = place($(what))
+  return [x ?? r.x + Math.min(r.w / 2, 150), r.y + r.h / 2]
+}
+
+// --- One frame ---
+
+function render(t) {
+  const [, title, sub] = since(t, CAPTIONS), spoken = SPOKEN.find(([a, b]) => t >= a && t < b + .9)
+  $('title').textContent = title
+  const words = spoken?.[2].split(' ')
+  $('sub').textContent = spoken ? `“${words.slice(0, Math.ceil(words.length * part(t, spoken[0], spoken[1]))).join(' ')}${t > spoken[1] ? '”' : '…'}` : sub
+
+  // Pages: the new one slides over while the old one leaves.
+  const now = PAGES.findLastIndex(([at]) => at <= t), [at, name, side] = PAGES[now], p = out(part(t, at, at + .3))
+  for (const el of document.querySelectorAll('.page')) el.style.display = 'none'
+  const put = (id, x, scale, opacity, z) => Object.assign($(id).style, { display: '', transform: `translateX(${x}px) scale(${scale})`, opacity, zIndex: z })
+  if (p < 1 && now) put(PAGES[now - 1][1], side * -90 * p, 1, 1, side < 0 ? 1 : 0)
+  if (side < 0 && p < 1) { put(PAGES[now - 1][1], 384 * p, 1, 1, 1); put(name, -90 * (1 - p), 1, 1, 0) }
+  else put(name, side * 384 * (1 - p), side ? 1 : .88 + .12 * p, side || !now ? 1 : p, 1)
+  for (const id of ['over', 'bar', 'home', 'scrim', 'color', 'glows']) $(id).style.zIndex = 3
+
+  for (const el of document.querySelectorAll('.app')) {
+    const s = SCROLL[el.id] ? along(t, SCROLL[el.id]) : 0, c = Math.min(s, 64), head = el.querySelector('.head')
+    head.style.height = 152 - c + 'px'
+    head.querySelector('.big').style.opacity = 1 - part(c, 0, 40)
+    head.querySelector('.small').style.opacity = part(c, 36, 64)
+    el.querySelector('.list').style.transform = `translateY(${-s}px)`
+  }
+
+  // The note.
+  $('typed').textContent = since(t, TYPED)[1]
+  $('cursor').style.opacity = t % 1 < .5 ? 1 : 0
+
+  // The settings as they stand at t.
+  const downloading = part(t, ...DOWNLOAD), installed = downloading === 1
+  APP.models.slice(0, 7).forEach((m, i) => {
+    const here = i === 0 || i === ULTRA && installed
+    detail('model' + i, i === ULTRA && downloading > 0 && !installed ? fmt('download_progress', Math.floor(downloading * 100)) :
+      [S['accuracy_' + m.accuracy.toLowerCase()], S['languages_' + m.languages.toLowerCase()], S.fit_runs_well, fmt(here ? 'model_installed' : 'download_size', m.mb)].join('\n'))
+    const el = $('model' + i)
+    el.querySelector('.round').style.display = here ? 'none' : ''
+    if (i === 0 || i === ULTRA) {
+      $('pick' + i).style.display = el.querySelector('.bin').style.display = here ? '' : 'none'
+      check('pick' + i, i === (installed ? ULTRA : 0))
+    }
+  })
+  const bar = document.querySelector('.progress')
+  bar.style.display = downloading > 0 && !installed ? '' : 'none'
+  bar.firstChild.style.width = downloading * 100 + '%'
+  $('model' + ULTRA).querySelector('.round').innerHTML = sym(downloading > 0 ? 'close' : 'download')
+  detail('go-speech', fmt('on_this_phone_with', APP.models[installed ? ULTRA : 0].name))
+  const used = t >= USED, style = used ? S.polished : S.everyday
+  detail('go-cleanup', fmt('when_you_hold_the_button', `${style} · ${S.my_tone}`))
+  check('use-everyday', !used); check('use-polished', used); check('use-it-radio', used)
+
+  // The color dialog: the chart's place is a hue and a strength.
+  const [x, y] = along(t, DRAG), mark = document.querySelector('.chart i')
+  Object.assign(mark.style, { left: x * 100 + '%', top: y * 100 + '%' })
+  const f = n => { const k = (n + x * 6) % 6; return Math.round(255 * (1 - (1 - y) * Math.max(0, Math.min(k, 4 - k, 1)))) }
+  const hex = '#' + [f(5), f(3), f(1)].map(v => v.toString(16).padStart(2, '0')).join('')
+  paint('preview', t < DRAG[0][0] ? C.m3_primary : t >= DRAG.at(-1)[0] ? PICKED : hex)
+  paint('idle-face', t > SAVED ? PICKED : C.m3_primary); paint('red-face', RED); paint('purple-face', PURPLE)
+  detail('idle', fmt('name_and_opacity', t > SAVED ? PICKED : S.default_color, 100))
+  for (const id of ['red', 'purple']) detail(id, fmt('name_and_opacity', S.default_color, 100))
+  const wide = t >= GLOW_ON
+  detail('glow', wide ? fmt('name_and_dp', S.wide, 32) : S.off)
+  for (const i of [0, 1, 2]) check('glowpick' + i, i === (wide ? 2 : 0))
+  let dim = 0
+  for (const [id, from, to] of [['color', 27.6, SAVED + .1], ['glows', 31.5, GLOW_ON + .25]]) {
+    const shown = part(t, from, from + .18) * (1 - part(t, to, to + .12))
+    Object.assign($(id).style, { display: shown ? '' : 'none', opacity: shown, transform: `scale(${.92 + .08 * out(shown)})` })
+    dim = Math.max(dim, shown)
+  }
+  $('scrim').style.opacity = .5 * dim
+
+  for (const [when, what] of TAPS) if (typeof what === 'string') {
+    const ink = $(what).querySelector('.ink')
+    if (ink) ink.style.opacity = .14 * part(t, when - .05, when) * (1 - part(t, when + .1, when + .35))
+  }
+
+  over.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0)
+  over.clearRect(0, 0, 384, 768)
+  if (name === 'note' && p === 1) {
+    const [start, state] = since(t, STATES), level = state === 'red' || state === 'purple' ? .68 + .2 * Math.sin(t * 9) + .12 * Math.sin(t * 23) : 0
+    if (wide && state === 'red') drawGlow(level)
+    drawRing(t); drawButton(t, start, state, level); drawHotBar(t)
+  }
+  drawFinger(t)
+}
+
+function start() {
+  S = APP.s; C = APP.c
+  const vars = { surface: 'surfaceContainer', card: 'surfaceBright', on: 'onSurface', onv: 'onSurfaceVariant', primary: 'primary', container: 'primaryContainer' }
+  for (const [k, v] of Object.entries(vars)) document.body.style.setProperty('--' + k, C['m3_' + v])
+  BIRD = new Path2D(APP.icons.ic_budgie.d)
+  build()
+  const canvas = $('over')
+  canvas.width = 384 * devicePixelRatio; canvas.height = 768 * devicePixelRatio
+  over = canvas.getContext('2d')
+}
+</script>
+</html>
