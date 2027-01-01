@@ -1,5 +1,9 @@
 name: CodeQL config
 
+# paths-ignore skips third_party for languages that honor it (Actions, Python,
+# Java/Kotlin). The C++ job traces the native build, and CodeQL ignores
+# paths-ignore for that build. The workflow then drops C++ SARIF results under
+# third_party/ with scripts/filter_codeql_sarif.py.
 paths-ignore:
   - third_party
   - third_party/**

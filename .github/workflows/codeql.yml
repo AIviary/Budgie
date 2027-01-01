@@ -76,7 +76,27 @@ jobs:
             sleep 60
           done
           exit 1
-      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      - if: matrix.language != 'c-cpp'
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: "/language:${{ matrix.language }}"
+      # C++ traces the native build, so CodeQL still reports third_party/. Write
+      # SARIF, drop those results, then upload. Keep the same category so GitHub
+      # replaces the previous C++ analysis instead of opening a second stream.
+      - if: matrix.language == 'c-cpp'
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:c-cpp"
+          output: sarif-results
+          upload: failure-only
+      - if: matrix.language == 'c-cpp'
+        name: Drop third-party C++ results
+        run: |
+          python3 scripts/filter_codeql_sarif.py --check
+          python3 scripts/filter_codeql_sarif.py sarif-results
+      - if: matrix.language == 'c-cpp'
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: sarif-results
+          category: "/language:c-cpp"
 
