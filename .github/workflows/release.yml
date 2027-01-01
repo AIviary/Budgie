@@ -1,7 +1,8 @@
 name: Release
 
-# Push a tag like v1.4.0 or v1.4.0-beta.1 to build the signed release APK and attach it to a
-# GitHub release. Tags with a "-" suffix are published as pre-releases. The release notes are the
+# Push a tag like v1.4.0 or v1.4.0-beta.1, or press "Run workflow" on main, to build the signed
+# release APK and attach it to a GitHub release. The button releases main's versionName from the
+# commit that set it, and creates the tag only after the build passes. Tags with a "-" suffix are published as pre-releases. The release notes are the
 # version's section of CHANGELOG.md ("## 1.6.0 – date"), so rename "Unreleased" before tagging.
 #
 # Signing: set the repository secrets RELEASE_KEYSTORE_BASE64 (base64 of a .jks/.keystore
@@ -17,6 +18,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -34,12 +36,36 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
+          # The button searches the history for the release commit.
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && 0 || 1 }}
+      - name: Pick the tag
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
+            echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Run this workflow on main, not on $GITHUB_REF_NAME."
+            exit 1
+          fi
+          version=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            echo "::error::Tag v$version exists. Merge a release pull request first."
+            exit 1
+          fi
+          # Later merges may sit on main: release the commit that set this versionName.
+          commit=$(git log --first-parent --diff-merges=first-parent --no-patch -1 --format=%H \
+            -S"versionName = \"$version\"" -- app/build.gradle.kts)
+          git checkout -q "$commit"
+          git submodule update --init --recursive
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+          echo "TARGET=$commit" >> "$GITHUB_ENV"
       # The cheap checks come first, so a wrong tag fails before the SDK install and the build.
       - name: Tag matches versionName
         run: |
           version=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME doesn't match versionName $version in app/build.gradle.kts."
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::Tag $TAG doesn't match versionName $version in app/build.gradle.kts."
             exit 1
           fi
       # F-Droid shows this file as the version's "what's new"; its limit is 500 characters.
@@ -107,12 +133,12 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
       - run: |
-          cp app/build/outputs/apk/foss/release/app-foss-release.apk "budgie-${GITHUB_REF_NAME}.apk"
+          cp app/build/outputs/apk/foss/release/app-foss-release.apk "budgie-${TAG}.apk"
           # Release builds are shrunk with R8; this file turns the short names in a crash log back.
-          cp app/build/outputs/mapping/fossRelease/mapping.txt "budgie-${GITHUB_REF_NAME}-mapping.txt"
+          cp app/build/outputs/mapping/fossRelease/mapping.txt "budgie-${TAG}-mapping.txt"
       - name: Release notes from CHANGELOG.md
         run: |
-          tag="${GITHUB_REF_NAME#v}"
+          tag="${TAG#v}"
           section() {
             awk -v v="$1" '
               /^## / { if (found) exit; h = substr($0, 4); found = (h == v || index(h, v " ") == 1); next }
@@ -137,13 +163,16 @@ jobs:
             esac
           fi
           printf '\n**Full changelog:** [CHANGELOG.md](%s/%s/blob/%s/CHANGELOG.md)\n' \
-            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >> release-notes.md
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$TAG" >> release-notes.md
       - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
+          tag_name: ${{ env.TAG }}
+          # Where a button run creates the tag. Empty for a tag push: the tag exists.
+          target_commitish: ${{ env.TARGET }}
           files: |
-            budgie-${{ github.ref_name }}.apk
-            budgie-${{ github.ref_name }}-mapping.txt
-          prerelease: ${{ contains(github.ref_name, '-') }}
+            budgie-${{ env.TAG }}.apk
+            budgie-${{ env.TAG }}-mapping.txt
+          prerelease: ${{ contains(env.TAG, '-') }}
           body_path: release-notes.md
           # A file missing from the list above fails the release instead of being left out.
           fail_on_unmatched_files: true
@@ -172,10 +201,10 @@ jobs:
             echo "::warning::UPLOAD_* secrets are absent. The release key signs the bundle. Play accepts it only if the release key is the upload key."
           fi
           ./gradlew bundlePlayRelease
-          cp app/build/outputs/bundle/playRelease/app-play-release.aab "budgie-${GITHUB_REF_NAME}-play.aab"
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab "budgie-${TAG}-play.aab"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: vars.PLAY_BUNDLE == 'true'
         with:
-          path: budgie-${{ github.ref_name }}-play.aab
+          path: budgie-${{ env.TAG }}-play.aab
           archive: false
           if-no-files-found: error
