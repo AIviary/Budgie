@@ -12,22 +12,13 @@ Needs Android 11 or later, on a 64-bit ARM phone (`arm64-v8a`).
 
 Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.md).
 
-[Screenshots](#screenshots) · [Install](#install) · [Test builds](#test-builds) · [Setup](#setup) · [Dictate](#dictate) · [Transcription](#transcription) · [Privacy](#privacy) · [Using](docs/using.md) · [Cleanup](docs/cleanup.md) · [Settings](docs/settings.md) · [Build](BUILDING.md)
+[Demo](#demo) · [Install](#install) · [Test builds](#test-builds) · [Setup](#setup) · [Dictate](#dictate) · [Transcription](#transcription) · [Privacy](#privacy) · [Using](docs/using.md) · [Cleanup](docs/cleanup.md) · [Settings](docs/settings.md) · [Build](BUILDING.md)
 
-## Screenshots
+## Demo
 
-<table>
-<tr>
-<td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="240" alt="A note with the keyboard open and the round Budgie button at the edge of the screen"><br>Tap the button in any text field and speak</td>
-<td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="240" alt="The hot bar open beside the button, with the list of cleanup styles"><br>Hold for the hot bar: style, tone, language</td>
-<td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="240" alt="The main screen with the status card Ready and a row for each topic"><br>See what is in use</td>
-</tr>
-<tr>
-<td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="240" alt="The Speech to text screen with the list of models on the phone"><br>Pick a model that runs on your phone</td>
-<td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="240" alt="The Cleanup screen with the styles from Quick fix to Compact"><br>Choose how much cleanup changes</td>
-<td align="center"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="240" alt="The Polished style with its settings and an example before and after"><br>Adjust a style and see its example</td>
-</tr>
-</table>
+<p align="center"><img src="docs/images/demo.gif" width="420" alt="Animated tour of Budgie. A tap on the floating button records a sentence and types it into a note. Holding the button opens the hot bar, where a slide picks the Polished cleanup style, the button records in purple, and a rambling sentence comes out tidy. Then the settings: the main screen, a speech model that downloads to the phone, the Polished style with its example, and a new color and edge glow for the button."></p>
+
+The demo is a redrawn tour of the app, not a screen recording. Screenshots are in [fastlane/metadata](fastlane/metadata/android/en-US/images/phoneScreenshots).
 
 ## Features
 

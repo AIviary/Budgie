@@ -84,6 +84,8 @@ RELEASE_KEY_ALIAS=... RELEASE_KEY_PASSWORD=... ./gradlew bundlePlayRelease
 
 Store listing text, the 512×512 icon, phone screenshots and the changelog for each `versionCode` live in `fastlane/metadata/android/en-US/`. For a new release, add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. Use the integer `versionCode`, not `versionName`. Keep that file at most 500 characters. [docs/fdroid-release.md](docs/fdroid-release.md) describes the clean-tree tag and the APK check against an F-Droid rebuild. [docs/beta-release.md](docs/beta-release.md) describes a beta tag on `main`.
 
+The README's `docs/images/demo.gif` is drawn by `scripts/demo_gif/render.py`, not recorded. Its texts, icons, colors and model list come from the app's sources. Render it again when a screen it shows changes; the setup is at the top of the script.
+
 ## CI APKs
 
 GitHub Actions keeps APKs for 7 days.
