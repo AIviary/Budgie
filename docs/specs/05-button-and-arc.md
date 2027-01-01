@@ -173,7 +173,7 @@ Only the first pointer counts (`actionMasked`). Other pointer events return fals
 ### The hold ring
 
 - An untouchable window (`FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCHABLE | FLAG_LAYOUT_NO_LIMITS`), 128 dp square, centred on the button's centre. The ring reaches past the screen edge, and without `FLAG_LAYOUT_NO_LIMITS` Android would shift the window and the ring would be off-centre.
-- `HoldRingView` draws an arc from the top, clockwise, 6 dp stroke, round caps, over `progress` × 360°. Its color is always made opaque. Nothing is drawn at progress 0.
+- `HoldRingView` draws 28 short strokes ("feathers", 5 dp wide, round caps) around the button. They grow out from the bottom, up both sides at once, and meet at the top (`HoldFeathers.fill`), so a button at a screen edge always shows half of the progress. Feathers still to fill are short and faint; the color is otherwise opaque. A full ring flicks outward once (270 ms), not with Budgie's or Android's animations off. Nothing is drawn at progress 0.
 - **Color** (`holdRingColor`): Idle is purple, or red when the mode is Never. Retry, Transcribing and Inserting are orange (discard or stop). Recording gets no ring. (tests prep) Only `never` gives red: an unknown stored mode is treated like Hold, purple.
 - **Timing:**
   - It appears 150 ms after the press (`HOLD_RING_DELAY_MS`), from a handler delay, not an animator's start delay. Cancelling an animator during its start delay still runs `onAnimationStart`, which once added the ring's window for every short tap.
