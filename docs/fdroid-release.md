@@ -171,6 +171,8 @@ git tag -a v<versionName> -m "Budgie <versionName>"
 git push origin v<versionName>
 ```
 
+You can also use **Run workflow** instead of the tag push: see [beta-release.md](beta-release.md#run-workflow-button). That tag is not annotated.
+
 The release workflow checks that the tag matches `versionName`, builds the signed `foss` APK and attaches `budgie-v<versionName>.apk` to the GitHub release. Every release is signed with the same key (the `RELEASE_*` secrets), so it installs over the previous one. Changes to APK signing or alignment are not part of a release: they affect the comparison with the F-Droid rebuild, so make them as a change of their own and repeat the checks below.
 
 ## Verify two local release builds

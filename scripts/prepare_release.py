@@ -550,9 +550,8 @@ def next_action_lines(branch: str, version: str, pushed: bool, version_code: Opt
             "Wait until every check on that pull request passes. Subscribe to CI. Do not poll in a loop.",
             "Do not merge while a check is pending or failed. A failed check can pass after a re-run.",
             "Merge with ManagePullRequest merge_pr. Set merge_method to merge. Never squash.",
-            f"After that merge commit is on origin/main, tag that commit v{version} and push the tag.",
-            f'  git tag -a v{version} <merge-commit> -m "Budgie {version}"',
-            f"  git push origin v{version}",
+            "A cloud agent cannot push a tag. Ask the person to start the release:",
+            f"  GitHub > Actions > Release > Run workflow, branch main. It tags v{version}.",
             "Wait until the release workflow finishes.",
             "Report the pull request URL, the merge commit, the tag, and the GitHub Release URL.",
         ]

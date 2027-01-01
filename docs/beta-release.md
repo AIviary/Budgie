@@ -158,24 +158,24 @@ body: Release <versionName> with versionCode <versionCode>.
 18. If the task asks only to open the pull request, stop after step 15 and report the pull request URL.
 19. Merge only when the release task asks to publish the beta.
 20. Merge with ManagePullRequest `merge_pr`. Set `merge_method` to `merge`. Never squash. Never rebase-merge.
-21. Read the merge commit SHA from the merged pull request. Do not tag GitHub's preview `merge_commit_sha` before the merge. After that commit is on `origin/main`, tag that commit. Do not tag a later `main` tip.
-
-```bash
-git fetch origin main
-git checkout main
-git pull origin main
-git tag -a v<versionName> <merge-commit> -m "Budgie <versionName>"
-git push origin v<versionName>
-```
-
-22. Wait until the release workflow ends. A branch CI subscription does not cover a tag push. Use a one-shot timer, then read the `release.yml` run. A successful job takes about 8 minutes. The job stops after 20 minutes.
+21. A cloud session cannot push a tag. Ask the person to start the release: GitHub, **Actions**, **Release**, **Run workflow**, branch `main`. Do not work around the block.
+22. Wait until the release workflow ends. Use a one-shot timer, then read the `release.yml` run. A successful job takes about 8 minutes. The job stops after 20 minutes.
 23. Report the pull request URL, the merge commit, the tag, and the GitHub Release URL.
 24. Confirm that the GitHub Release is a pre-release. Confirm that `budgie-v<versionName>.apk` and `budgie-v<versionName>-mapping.txt` are attached.
 25. If `release/<versionName>` already exists, do not run the script again. Do not create a second branch. Push the branch if origin does not have it. Then continue from step 15.
 
+## Run workflow button
+
+**Actions**, **Release**, **Run workflow** on `main` releases the `versionName` on `main`. Use it instead of a tag push.
+
+1. The job builds the commit that set that `versionName`, even if `main` has later commits.
+2. The job creates the tag `v<versionName>` only after the build passes.
+3. The job stops if that tag exists, or if the branch is not `main`.
+4. If GitHub refuses to create the tag because workflow files changed after the release commit, push the tag by hand.
+
 ## What `release.yml` checks
 
-A push of a `v*` tag starts the release job. That job:
+A push of a `v*` tag, or **Run workflow**, starts the release job. That job:
 
 1. Fails if the tag is not `v` plus `versionName`.
 2. Fails if `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` is missing, empty, or longer than 500 characters.
