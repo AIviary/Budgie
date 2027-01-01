@@ -69,7 +69,6 @@ body { width: 480px; height: 936px; overflow: hidden; background: #0F1E34; font-
 <div id="phone"><div id="screen"></div></div>
 <script>
 'use strict'
-const DURATION = 37.5
 const $ = id => document.getElementById(id)
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const smooth = x => x * x * (3 - 2 * x)
@@ -186,7 +185,26 @@ function paint(id, color) {
   $(id).style.fill = color === PICKED ? '#000' : color === C.m3_primary ? '#0B305F' : '#fff'
 }
 
-// --- The story: times in seconds ---
+// --- The story: times in seconds, before PACE and PAUSES stretch it ---
+
+const END = 39.4, PACE = .85
+/** Where the story stands still to be read: when, and for how many seconds of the GIF. */
+const PAUSES = [
+  [.3, .7], [4.3, .9], [5.95, .8], [6.55, .7], [7.35, .6], [12.8, 1.6], [14.2, 1.1], [15.4, .8], [18.5, .8], [21.02, 1.1],
+  [22.3, 2.2], [23.5, .6], [27.05, .6], [29.77, .4], [30.5, .5], [32.8, .6], [END, 1.2],
+]
+const DURATION = Math.round(END / PACE + PAUSES.reduce((sum, [, length]) => sum + length, 0))
+/** The story's time at t seconds into the GIF. */
+function story(t) {
+  let waited = 0
+  for (const [at, length] of PAUSES) {
+    const begins = at / PACE + waited
+    if (t < begins) break
+    if (t < begins + length) return at
+    waited += length
+  }
+  return Math.min((t - waited) * PACE, END)
+}
 
 const BUTTON = [348, 385]
 /** When each page comes in, and from which side: 1 opens, -1 goes back, 0 switches apps. */
@@ -195,9 +213,9 @@ const PAGES = [
   [24, 'cleanup', -1], [24.5, 'main', -1], [25.8, 'button', 1], [33, 'note', 0],
 ]
 const CAPTIONS = [
-  [0, 'Tap the button and speak', 'In any app, with your own keyboard'],
+  [0, 'Tap the button and speak', 'Red: typed just as you said it'],
   [4.5, 'Hold it for the hot bar', 'Slide to a style, tone or language, then let go'],
-  [7.8, 'Ramble. Budgie tidies it up', 'No “um”, no slip, just what you meant'],
+  [7.8, 'Ramble. Budgie tidies it up', 'Purple: recorded for AI cleanup'],
   [13.1, 'Everything in one place', 'Each row shows what is in use'],
   [14.9, 'Transcribe on your phone', 'Pick a local model. No account, no cloud needed'],
   [18.9, 'Choose how much changes', 'Cleanup runs on a service you pick'],
@@ -209,24 +227,27 @@ const CAPTIONS = [
 const SPOKEN = [
   [1.1, 3.1, 'pick up the tent from sam on friday'],
   [7.9, 10.9, 'um so leave early on saturday no i mean sunday before the traffic starts'],
-  [34.1, 35.4, 'and bring the good coffee'],
+  [35.5, 37, 'um and uh bring the the good coffee'],
 ]
 const TYPED = [[0, ''], [4, 'Pick up the tent from Sam on Friday. '], [12, 'Pick up the tent from Sam on Friday. Leave early on Sunday, before the traffic starts. '],
-  [36.1, 'Pick up the tent from Sam on Friday. Leave early on Sunday, before the traffic starts. And bring the good coffee. ']]
+  [38.1, 'Pick up the tent from Sam on Friday. Leave early on Sunday, before the traffic starts. And bring the good coffee. ']]
 /** The button's state, from Dictation. */
-const STATES = [[0, 'idle'], [.9, 'red'], [3.3, 'bob'], [4, 'idle'], [7.6, 'purple'], [11.1, 'bob'], [11.4, 'flap'], [12, 'idle'], [33.9, 'red'], [35.6, 'bob'], [36.1, 'idle']]
-const PRESS = 4.7, HELD = PRESS + .8, LET_GO = 7.6
+const STATES = [[0, 'idle'], [.9, 'red'], [3.3, 'bob'], [4, 'idle'], [7.6, 'purple'], [11.1, 'bob'], [11.4, 'flap'], [12, 'idle'], [35.3, 'purple'], [37.2, 'bob'], [37.5, 'flap'], [38.1, 'idle']]
+/** The holds: pressed, let go, and when the thumb slides into the styles and down a row, if it does. */
+const HOLDS = [{ press: 4.7, letGo: 7.6, into: 6.1, down: 6.7 }, { press: 33.9, letGo: 35.3, into: 1e9, down: 1e9 }]
+const HOLD = .8
+const holdAt = t => HOLDS.findLast(h => t > h.press - .35) ?? HOLDS[0]
 /** The model that is downloaded, by its place in the catalog. */
 const ULTRA = 4
 const DOWNLOAD = [17, 18.2], USED = 22.9, SAVED = 30.2, GLOW_ON = 32.3
 const SCROLL = {
-  speech: [[15.5, 0], [16.5, 560]], cleanup: [[20.4, 0], [21.1, 90]], main: [[24.8, 0], [25.4, 230]],
+  speech: [[15.5, 0], [16.5, 560]], cleanup: [[20.3, 0], [21, 90]], main: [[24.8, 0], [25.4, 230]],
   button: [[26.2, 0], [27, 455], [30.6, 455], [31.1, 690]],
 }
 /** Taps on a row: time, and the element or place. */
 const TAPS = [
   [.9, BUTTON], [3.3, BUTTON], [11.1, BUTTON], [14.75, 'go-speech'], [17, 'model4', 331], [19.75, 'go-cleanup'],
-  [21.45, 'style-polished'], [USED, 'use-it', 333], [25.65, 'go-button'], [27.5, 'idle'], [SAVED, 'save'], [31.4, 'glow'], [GLOW_ON, 'glow2'], [33.9, BUTTON], [35.6, BUTTON],
+  [21.45, 'style-polished'], [USED, 'use-it', 333], [25.65, 'go-button'], [27.5, 'idle'], [SAVED, 'save'], [31.4, 'glow'], [GLOW_ON, 'glow2'], [37.2, BUTTON],
 ]
 
 // --- The overlay, in the app's own geometry ---
@@ -239,7 +260,8 @@ function feather(step, progress) {
 
 /** HoldRingView. */
 function drawRing(t) {
-  const progress = part(t, PRESS + .15, HELD), fade = 1 - part(t, HELD + .4, HELD + .55)
+  const { press } = holdAt(t), HELD = press + HOLD
+  const progress = part(t, press + .15, HELD), fade = 1 - part(t, HELD + .4, HELD + .55)
   if (!progress || !fade) return
   const flick = progress < 1 ? 0 : Math.sin(Math.PI * part(t, HELD, HELD + .27))
   over.save(); over.translate(...BUTTON)
@@ -337,7 +359,7 @@ function drawButton(t, since, state, level) {
     over.fill(new Path2D(APP.icons.ic_sym_auto_awesome.d)); over.restore()
   }
   // The pick of the hot bar, while it counts.
-  if (t > LET_GO + .15 && t < 12) {
+  if (t > HOLDS[0].letGo + .15 && t < 12) {
     over.font = '700 12px Roboto'
     const w = over.measureText(S.polished).width + 24
     over.fillStyle = C.perch_menu; box(x - 36 - w, y - 13, w, 26, 13); over.fill()
@@ -346,18 +368,17 @@ function drawButton(t, since, state, level) {
 }
 
 /** EdgeGlowView, at its wide setting. */
-function drawGlow(level) {
+function drawGlow(level, color) {
   over.globalAlpha = (140 + 115 * level) / 255
   for (const [x0, y0, x1, y1] of [[0, 0, 0, 32], [0, 768, 0, 736], [0, 0, 32, 0], [384, 0, 352, 0]]) {
     const g = over.createLinearGradient(x0, y0, x1, y1)
-    g.addColorStop(0, RED); g.addColorStop(1, RED + '00')
+    g.addColorStop(0, color); g.addColorStop(1, color + '00')
     over.fillStyle = g; over.fillRect(0, 0, 384, 768)
   }
   over.globalAlpha = 1
 }
 
 // The hot bar (PerchView): which list and row the thumb is on.
-const INTO = 6.1, DOWN = 6.7
 const PANEL = { w: 120, x: BUTTON[0] - 180, y: BUTTON[1] - 31 }
 
 function drawPanel(x, rows, head, index, dim, rowDp, marked) {
@@ -390,12 +411,12 @@ function arrow(x, y, alpha) {
 }
 
 function drawHotBar(t) {
+  const { press, letGo: LET_GO, into: INTO, down: DOWN } = holdAt(t), HELD = press + HOLD
   const opening = part(t, HELD, HELD + .22), closing = part(t, LET_GO, LET_GO + .14)
   if (!opening || closing === 1) return
   const size = closing ? 1 - .5 * closing : .5 + .5 * (1 + 2.2 * (opening - 1) ** 3 + 1.2 * (opening - 1) ** 2)
   over.save(); over.globalAlpha = 1
   over.translate(BUTTON[0] - 60, BUTTON[1]); over.scale(size, size); over.translate(60 - BUTTON[0], -BUTTON[1])
-  $('over').style.opacity = 1
   const chase = at => t < at ? 0 : 1 - Math.exp(-(t - at) * 20)
   const reveal = chase(INTO), index = 1 + chase(DOWN), besideX = PANEL.x - PANEL.w - 6
   if (reveal > .01) {
@@ -403,7 +424,7 @@ function drawHotBar(t) {
     drawPanel(besideX, ['quick_fix', 'everyday', 'polished', 'reworked', 'compact', 'dev'].map(s => [S[s]]), 30, index, 0, 36, 1)
     over.restore()
   }
-  drawPanel(PANEL.x, [[t < DOWN ? S.everyday : S.polished, S.style, true], [S.my_tone, S.tone, true], [S.original, S.language, true], [S.as_spoken], [S.settings]], 8, 0, reveal, 46, -1)
+  drawPanel(PANEL.x, [[t < Math.min(DOWN, USED) ? S.everyday : S.polished, S.style, true], [S.my_tone, S.tone, true], [S.original, S.language, true], [S.as_spoken], [S.settings]], 8, 0, reveal, 46, -1)
   if (reveal < .2) { circle(PANEL.x - 12, BUTTON[1], 9, C.perch_menu); arrow(PANEL.x - 12, BUTTON[1], 1) }
   // The budgie at the end of the picked row: it flies between the lists and hops between the rows.
   const places = [[PANEL.x + 103, PANEL.y + 31], [besideX + 103, PANEL.y + 84], [besideX + 103, PANEL.y + 120]]
@@ -417,6 +438,7 @@ function drawHotBar(t) {
 
 /** Where the finger is: on the way to each tap, or along the hold and the color drag. */
 function drawFinger(t) {
+  const { press: PRESS, letGo: LET_GO, into: INTO, down: DOWN } = holdAt(t)
   let at, press = 0, shown = 0
   if (t > PRESS - .35 && t < LET_GO + .25) {
     at = along(t, [[INTO - .15, BUTTON], [INTO + .05, [310, 387]], [DOWN - .2, [308, 388]], [DOWN + .05, [307, 428]]])
@@ -451,7 +473,9 @@ function target([, what, x]) {
 
 // --- One frame ---
 
-function render(t) {
+const render = t => draw(story(t))
+
+function draw(t) {
   const [, title, sub] = since(t, CAPTIONS), spoken = SPOKEN.find(([a, b]) => t >= a && t < b + .9)
   $('title').textContent = title
   const words = spoken?.[2].split(' ')
@@ -529,7 +553,7 @@ function render(t) {
   over.clearRect(0, 0, 384, 768)
   if (name === 'note' && p === 1) {
     const [start, state] = since(t, STATES), level = state === 'red' || state === 'purple' ? .68 + .2 * Math.sin(t * 9) + .12 * Math.sin(t * 23) : 0
-    if (wide && state === 'red') drawGlow(level)
+    if (wide && level) drawGlow(level, state === 'red' ? RED : PURPLE)
     drawRing(t); drawButton(t, start, state, level); drawHotBar(t)
   }
   drawFinger(t)

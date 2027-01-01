@@ -16,7 +16,7 @@ Budgie is not affiliated with Wispr. Version history: [CHANGELOG.md](CHANGELOG.m
 
 ## Demo
 
-<p align="center"><img src="docs/images/demo.gif" width="420" alt="Animated tour of Budgie. A tap on the floating button records a sentence and types it into a note. Holding the button opens the hot bar, where a slide picks the Polished cleanup style, and a rambling sentence comes out tidy. Then the settings: the main screen, a speech model that downloads to the phone, the Polished style with its example, and a new color and edge glow for the button."></p>
+<p align="center"><img src="docs/images/demo.gif" width="420" alt="Animated tour of Budgie. A tap on the floating button records a sentence and types it into a note. Holding the button opens the hot bar, where a slide picks the Polished cleanup style, the button records in purple, and a rambling sentence comes out tidy. Then the settings: the main screen, a speech model that downloads to the phone, the Polished style with its example, and a new color and edge glow for the button."></p>
 
 The demo is a redrawn tour of the app, not a screen recording. Screenshots are in [fastlane/metadata](fastlane/metadata/android/en-US/images/phoneScreenshots).
 
