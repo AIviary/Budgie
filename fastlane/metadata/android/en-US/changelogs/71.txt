@@ -1,0 +1,1 @@
+Beta. In a cleanup prompt, the text after the list example now starts on a new line.
