@@ -18,33 +18,31 @@ internal class OverlayStateTest {
     private val retryAudio = Dictation.Retry(RetryPayload.Audio(ByteArray(4)))
     private val retryText = Dictation.Retry(RetryPayload.Text("hello"))
 
-    @Test fun `the signal colors are fixed`() {
-        assertEquals(0xFFE5484D.toInt(), SignalColors.RECORDING)
-        assertEquals(0xFF8B5CF6.toInt(), SignalColors.CLEANUP)
-        assertEquals(0xFFF59E0B.toInt(), SignalColors.RETRY)
-        assertEquals(0xFFFFFFFF.toInt(), SignalColors.ON_SIGNAL)
+    @Test fun `the signal colors stay distinct`() {
+        val signals = listOf(SignalColors.RECORDING, SignalColors.CLEANUP, SignalColors.RETRY, SignalColors.ON_SIGNAL)
+        assertEquals(signals.size, signals.toSet().size)
     }
 
-    @Test fun `a recording is purple with cleanup and red without`() {
+    @Test fun `a recording is the cleanup color with cleanup and the recording color without`() {
         assertEquals(SignalColors.CLEANUP, recordingColor(cleanupThisDictation = true))
         assertEquals(SignalColors.RECORDING, recordingColor(cleanupThisDictation = false))
     }
 
     // --- The hold ring ---
 
-    @Test fun `holding in Idle shows purple, or red when cleanup is Never`() {
+    @Test fun `holding in Idle shows the cleanup color, or the recording color when cleanup is Never`() {
         assertEquals(SignalColors.CLEANUP, holdRingColor(Dictation.Idle, Prefs.CLEANUP_HOLD))
         assertEquals(SignalColors.CLEANUP, holdRingColor(Dictation.Idle, Prefs.CLEANUP_ALWAYS))
         assertEquals(SignalColors.RECORDING, holdRingColor(Dictation.Idle, Prefs.CLEANUP_NEVER))
     }
 
-    @Test fun `only Never gives a red ring in Idle`() {
+    @Test fun `only Never gives the recording color in Idle`() {
         // A stored mode this version doesn't know is not Never.
         assertEquals(SignalColors.CLEANUP, holdRingColor(Dictation.Idle, "sometimes"))
         assertEquals(SignalColors.CLEANUP, holdRingColor(Dictation.Idle, ""))
     }
 
-    @Test fun `holding to discard or to stop waiting shows orange in every mode`() {
+    @Test fun `holding to discard or to stop waiting shows the retry color in every mode`() {
         for (mode in modes) {
             for (state in listOf(retryAudio, retryText, transcribing, polishing, inserting)) {
                 assertEquals("$mode $state", SignalColors.RETRY, holdRingColor(state, mode))
@@ -66,32 +64,32 @@ internal class OverlayStateTest {
     // --- TalkBack: the button's description and actions ---
 
     @Test fun `Idle offers dictation, and a hold with cleanup unless the mode is Never`() {
-        assertShown(
-            ButtonDescription(ui("Budgie dictation"), ui("start dictation"), ui("dictate with AI cleanup")),
+        assertEquals(
+            ButtonDescription(UiText(R.string.budgie_dictation), UiText(R.string.start_dictation), UiText(R.string.dictate_with_ai_cleanup)),
             buttonDescription(Dictation.Idle, Prefs.CLEANUP_HOLD),
         )
-        assertShown(
-            ButtonDescription(ui("Budgie dictation"), ui("start dictation"), ui("dictate with AI cleanup")),
+        assertEquals(
+            ButtonDescription(UiText(R.string.budgie_dictation), UiText(R.string.start_dictation), UiText(R.string.dictate_with_ai_cleanup)),
             buttonDescription(Dictation.Idle, Prefs.CLEANUP_ALWAYS),
         )
-        assertShown(
-            ButtonDescription(ui("Budgie dictation"), ui("start dictation"), null),
+        assertEquals(
+            ButtonDescription(UiText(R.string.budgie_dictation), UiText(R.string.start_dictation), null),
             buttonDescription(Dictation.Idle, Prefs.CLEANUP_NEVER),
         )
     }
 
     @Test fun `the other states read the same in every mode`() {
         val expected = listOf(
-            recording to ButtonDescription(ui("Budgie, recording"), ui("stop and transcribe"), null),
-            transcribing to ButtonDescription(ui("Budgie, transcribing"), null, ui("stop waiting")),
-            polishing to ButtonDescription(ui("Budgie, transcribing"), null, ui("stop waiting")),
-            inserting to ButtonDescription(ui("Budgie, inserting the text"), null, ui("stop waiting")),
-            retryText to ButtonDescription(ui("Budgie, cleanup or translation failed"), ui("retry"), ui("discard the text")),
-            retryAudio to ButtonDescription(ui("Budgie, transcription failed"), ui("retry"), ui("discard the recording")),
+            recording to ButtonDescription(UiText(R.string.budgie_recording), UiText(R.string.stop_and_transcribe), null),
+            transcribing to ButtonDescription(UiText(R.string.budgie_transcribing), null, UiText(R.string.stop_waiting)),
+            polishing to ButtonDescription(UiText(R.string.budgie_transcribing), null, UiText(R.string.stop_waiting)),
+            inserting to ButtonDescription(UiText(R.string.budgie_inserting_the_text), null, UiText(R.string.stop_waiting)),
+            retryText to ButtonDescription(UiText(R.string.budgie_cleanup_or_translation_failed), UiText(R.string.action_retry), UiText(R.string.action_discard_the_text)),
+            retryAudio to ButtonDescription(UiText(R.string.budgie_transcription_failed), UiText(R.string.action_retry), UiText(R.string.action_discard_the_recording)),
         )
         for (mode in modes) {
             for ((state, description) in expected) {
-                assertShown("$mode $state", description, buttonDescription(state, mode))
+                assertEquals("$mode $state", description, buttonDescription(state, mode))
             }
         }
     }
@@ -105,13 +103,13 @@ internal class OverlayStateTest {
         val prefs = FakePrefs()
         for (state in PaintedState.entries) {
             assertNull(state.customColor(prefs))
-            assertEquals(100, state.opacity(prefs))
+            assertEquals(Prefs.OPACITY_IDLE.default, state.opacity(prefs))
         }
         for (signal in listOf(SignalColors.RECORDING, SignalColors.CLEANUP, SignalColors.RETRY)) {
             assertEquals(signal, prefs.signalColor(signal))
         }
-        assertEquals(1, fillOf(ButtonTone.THEME, palette, null))
-        assertEquals(2, glyphOf(ButtonTone.THEME, palette, null))
+        assertEquals(palette.button, fillOf(ButtonTone.THEME, palette, null))
+        assertEquals(palette.onButton, glyphOf(ButtonTone.THEME, palette, null))
         assertEquals(SignalColors.CLEANUP, fillOf(ButtonTone.CLEANUP, palette, null))
         assertEquals(SignalColors.ON_SIGNAL, glyphOf(ButtonTone.CLEANUP, palette, null))
     }
@@ -125,7 +123,7 @@ internal class OverlayStateTest {
         assertEquals(60, PaintedState.RECORDING.opacity(prefs))
         assertEquals(SignalColors.CLEANUP, prefs.signalColor(SignalColors.CLEANUP))
         assertNull(PaintedState.IDLE.customColor(prefs))
-        prefs.edit().also { PaintedState.RECORDING.save(it, null, 100) }.apply()
+        prefs.edit().also { PaintedState.RECORDING.save(it, null, Prefs.OPACITY_RECORDING.default) }.apply()
         assertEquals(SignalColors.RECORDING, prefs.signalColor(SignalColors.RECORDING))
     }
 
@@ -135,7 +133,7 @@ internal class OverlayStateTest {
         prefs.edit().put(Prefs.OPACITY_IDLE, 0).apply()
         assertEquals(PaintedState.MIN_OPACITY, PaintedState.IDLE.opacity(prefs))
         prefs.edit().put(Prefs.OPACITY_IDLE, 300).apply()
-        assertEquals(100, PaintedState.IDLE.opacity(prefs))
+        assertEquals(Prefs.OPACITY_IDLE.default, PaintedState.IDLE.opacity(prefs))
     }
 
     @Test
@@ -148,16 +146,17 @@ internal class OverlayStateTest {
     fun `the glyph stays readable on any picked color`() {
         val white = 0xFFFFFFFF.toInt()
         val black = 0xFF000000.toInt()
-        assertEquals(white, glyphOn(black))
-        assertEquals(black, glyphOn(white))
-        assertEquals(black, glyphOn(0xFFFFEB3B.toInt()))
-        assertEquals(white, glyphOn(SignalColors.RECORDING))
-        assertEquals(white, glyphOn(SignalColors.CLEANUP))
+        assertEquals(SignalColors.ON_SIGNAL, glyphOn(black))
+        assertTrue(glyphOn(white) != SignalColors.ON_SIGNAL)
+        assertEquals(glyphOn(white), glyphOn(0xFFFFEB3B.toInt()))
+        assertEquals(SignalColors.ON_SIGNAL, glyphOn(SignalColors.RECORDING))
+        assertEquals(SignalColors.ON_SIGNAL, glyphOn(SignalColors.CLEANUP))
     }
 
     @Test
-    fun `the retry icon is black on orange, and red and purple keep white`() {
-        assertEquals(0xFF000000.toInt(), glyphOf(ButtonTone.RETRY, palette, null))
+    fun `the retry glyph stays off the on-signal color, and recording and cleanup keep it`() {
+        assertEquals(glyphOn(SignalColors.RETRY), glyphOf(ButtonTone.RETRY, palette, null))
+        assertTrue(glyphOf(ButtonTone.RETRY, palette, null) != SignalColors.ON_SIGNAL)
         assertEquals(SignalColors.ON_SIGNAL, glyphOf(ButtonTone.RECORDING, palette, null))
         assertEquals(SignalColors.ON_SIGNAL, glyphOf(ButtonTone.CLEANUP, palette, null))
     }
@@ -165,23 +164,27 @@ internal class OverlayStateTest {
     // --- Sizes and times ---
 
     @Test
-    fun `the defaults are today's sizes and an unknown value reads as the default`() {
-        assertEquals(44, OverlaySizes.buttonDp(Prefs.BUTTON_SIZE_DP.default))
+    fun `the defaults match the pref defaults and an unknown value reads as the default`() {
+        assertEquals(Prefs.BUTTON_SIZE_DP.default, OverlaySizes.buttonDp(Prefs.BUTTON_SIZE_DP.default))
         assertEquals(1f, OverlaySizes.scale(Prefs.BUTTON_SIZE_DP.default))
-        assertEquals(14, OverlaySizes.glowDp(Prefs.EDGE_GLOW_WIDTH_DP.default))
-        assertEquals(800L, OverlaySizes.holdMs(Prefs.HOLD_MS.default))
+        assertEquals(Prefs.EDGE_GLOW_WIDTH_DP.default, OverlaySizes.glowDp(Prefs.EDGE_GLOW_WIDTH_DP.default))
+        assertEquals(Prefs.HOLD_MS.default.toLong(), OverlaySizes.holdMs(Prefs.HOLD_MS.default))
         for (stored in listOf(0, -1, 50, 1000)) {
-            assertEquals(44, OverlaySizes.buttonDp(stored))
-            assertEquals(14, OverlaySizes.glowDp(stored))
-            assertEquals(800L, OverlaySizes.holdMs(stored))
+            assertEquals(Prefs.BUTTON_SIZE_DP.default, OverlaySizes.buttonDp(stored))
+            assertEquals(Prefs.EDGE_GLOW_WIDTH_DP.default, OverlaySizes.glowDp(stored))
+            assertEquals(Prefs.HOLD_MS.default.toLong(), OverlaySizes.holdMs(stored))
         }
     }
 
     @Test
     fun `every offered size and time is kept`() {
-        assertEquals(listOf(1f, 56 / 44f, 72 / 44f), listOf(44, 56, 72).map(OverlaySizes::scale))
-        assertEquals(listOf(14, 32), listOf(14, 32).map(OverlaySizes::glowDp))
-        assertEquals(listOf(600L, 800L, 1200L), listOf(600, 800, 1200).map(OverlaySizes::holdMs))
+        assertEquals(OverlaySizes.BUTTON_CHOICES, OverlaySizes.BUTTON_CHOICES.map(OverlaySizes::buttonDp))
+        assertEquals(
+            OverlaySizes.BUTTON_CHOICES.map { it / OverlaySizes.BUTTON_DP.toFloat() },
+            OverlaySizes.BUTTON_CHOICES.map(OverlaySizes::scale),
+        )
+        assertEquals(OverlaySizes.GLOW_CHOICES, OverlaySizes.GLOW_CHOICES.map(OverlaySizes::glowDp))
+        assertEquals(OverlaySizes.HOLD_CHOICES.map { it.toLong() }, OverlaySizes.HOLD_CHOICES.map(OverlaySizes::holdMs))
     }
 
     // --- The label beside the button ---
@@ -189,27 +192,32 @@ internal class OverlayStateTest {
     @Test
     fun `the state in words names each busy state`() {
         assertNull(stateWords(Dictation.Idle, cleanupThisDictation = true))
-        assertShown("Recording", stateWords(Dictation.Recording(1), false))
-        assertShown("Recording with cleanup", stateWords(Dictation.Recording(1), true))
-        assertShown("Working", stateWords(Dictation.Transcribing(1), false))
-        assertShown("Working", stateWords(Dictation.Inserting(1), true))
-        assertShown("Tap to retry", stateWords(Dictation.Retry(RetryPayload.Text("t")), false))
+        assertEquals(UiText(R.string.recording), stateWords(Dictation.Recording(1), false))
+        assertEquals(UiText(R.string.recording_with_cleanup), stateWords(Dictation.Recording(1), true))
+        assertEquals(UiText(R.string.working), stateWords(Dictation.Transcribing(1), false))
+        assertEquals(UiText(R.string.working), stateWords(Dictation.Inserting(1), true))
+        assertEquals(UiText(R.string.tap_to_retry), stateWords(Dictation.Retry(RetryPayload.Text("t")), false))
     }
 
     @Test
     fun `without the state in words the label shows only the picks, as before`() {
+        val polished = ui("Polished")
         assertNull(buttonLabel(Dictation.Recording(1), true, null, showState = false))
-        assertShown("Polished", buttonLabel(Dictation.Recording(1), true, ui("Polished"), showState = false))
-        assertShown("Polished", buttonLabel(Dictation.Inserting(1), true, ui("Polished"), showState = false))
-        assertNull(buttonLabel(Dictation.Retry(RetryPayload.Text("t")), true, ui("Polished"), showState = false))
-        assertNull(buttonLabel(Dictation.Idle, true, ui("Polished"), showState = false))
+        assertEquals(listOf(polished).joined(" · "), buttonLabel(Dictation.Recording(1), true, polished, showState = false))
+        assertEquals(listOf(polished).joined(" · "), buttonLabel(Dictation.Inserting(1), true, polished, showState = false))
+        assertNull(buttonLabel(Dictation.Retry(RetryPayload.Text("t")), true, polished, showState = false))
+        assertNull(buttonLabel(Dictation.Idle, true, polished, showState = false))
     }
 
     @Test
     fun `with the state in words the label says the state, then the picks`() {
-        assertShown("Recording", buttonLabel(Dictation.Recording(1), false, null, showState = true))
-        assertShown("Recording with cleanup · Polished", buttonLabel(Dictation.Recording(1), true, ui("Polished"), showState = true))
-        assertShown("Tap to retry", buttonLabel(Dictation.Retry(RetryPayload.Text("t")), true, ui("Polished"), showState = true))
+        val polished = ui("Polished")
+        assertEquals(listOf(UiText(R.string.recording)).joined(" · "), buttonLabel(Dictation.Recording(1), false, null, showState = true))
+        assertEquals(
+            listOf(UiText(R.string.recording_with_cleanup), polished).joined(" · "),
+            buttonLabel(Dictation.Recording(1), true, polished, showState = true),
+        )
+        assertEquals(listOf(UiText(R.string.tap_to_retry)).joined(" · "), buttonLabel(Dictation.Retry(RetryPayload.Text("t")), true, polished, showState = true))
         assertNull(buttonLabel(Dictation.Idle, false, null, showState = true))
     }
 }

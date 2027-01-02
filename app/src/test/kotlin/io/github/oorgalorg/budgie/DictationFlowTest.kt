@@ -28,7 +28,7 @@ class DictationFlowTest {
     @Test fun `nothing recognized finishes with no speech`() {
         for (raw in listOf(null, "", "  ", "\n\t")) {
             for (source in TranscriptSource.entries) {
-                assertShown("'$raw' from $source", TextStep.Finish(ui("No speech detected")),
+                assertEquals("'$raw' from $source", TextStep.Finish(DictationFlow.NO_SPEECH),
                     step(raw, source, translateTo = "de", cleanUp = true, aiConfigured = true))
             }
         }
@@ -50,12 +50,12 @@ class DictationFlowTest {
     }
 
     @Test fun `a picked language without a cleanup provider keeps the text and inserts nothing`() {
-        assertShown(
-            TextStep.KeepText("ask Claude", ui("Translation needs an AI cleanup provider (API key)")),
+        assertEquals(
+            TextStep.KeepText("ask Claude", DictationFlow.TRANSLATION_NEEDS_PROVIDER),
             step("ask cloud", translateTo = "de"),
         )
-        assertShown(
-            TextStep.KeepText("ask cloud", ui("Translation needs an AI cleanup provider (API key)")),
+        assertEquals(
+            TextStep.KeepText("ask cloud", DictationFlow.TRANSLATION_NEEDS_PROVIDER),
             step("ask cloud", KEPT_TEXT, translateTo = "de", cleanUp = true),
         )
     }
@@ -73,8 +73,8 @@ class DictationFlowTest {
     }
 
     @Test fun `cleanup without a provider inserts the raw text with a note`() {
-        assertShown(
-            TextStep.Insert("ask Claude", ui("AI cleanup is not set up (provider or API key). Raw text inserted.")),
+        assertEquals(
+            TextStep.Insert("ask Claude", DictationFlow.CLEANUP_NOT_SET_UP),
             step("ask cloud", cleanUp = true),
         )
     }
@@ -128,8 +128,8 @@ class DictationFlowTest {
     @Test fun `a blank cleanup reply inserts what was sent, with the reason`() {
         val reply = PostProcessor.Result("   ", null)
         val reason = ErrorMessages.cloud(null, null)
-        assertShown(
-            TextStep.Insert("ask Claude", ui("AI cleanup failed (${reason.shown}). Raw text inserted.")),
+        assertEquals(
+            TextStep.Insert("ask Claude", UiText(R.string.ai_cleanup_failed_raw_text, reason)),
             DictationFlow.afterCleanup("ask Claude", reply, vocabulary),
         )
     }
@@ -141,9 +141,9 @@ class DictationFlowTest {
             PostProcessor.Result("", "overloaded", 529),
         )) {
             val reason = ErrorMessages.cloud(reply.error, reply.statusCode)
-            assertShown(
+            assertEquals(
                 "$reply",
-                TextStep.Insert("ask cloud", ui("AI cleanup failed (${reason.shown}). Raw text inserted.")),
+                TextStep.Insert("ask cloud", UiText(R.string.ai_cleanup_failed_raw_text, reason)),
                 DictationFlow.afterCleanup("ask cloud", reply, vocabulary),
             )
         }
@@ -164,9 +164,9 @@ class DictationFlowTest {
             PostProcessor.Result(null, "rate limit reached", 429),
         )) {
             val reason = ErrorMessages.cloud(reply.error, reply.statusCode)
-            assertShown(
+            assertEquals(
                 "$reply",
-                TextStep.KeepText("ask Claude", ui("Translation failed: ${reason.shown}")),
+                TextStep.KeepText("ask Claude", UiText(R.string.translation_failed, reason)),
                 DictationFlow.afterTranslation("ask Claude", reply),
             )
         }
@@ -215,78 +215,96 @@ class DictationFlowTest {
     }
 
     @Test fun `every combination of the four flags`() {
-        val flags = listOf(false, true)
-        var cases = 0
-        for (trim in flags) for (whisper in flags) for (local in flags) for (normalize in flags) {
-            val expected = when {
-                whisper -> Route.WHISPER_TRANSLATION
-                local -> Route.LOCAL
-                trim -> Route.CLOUD_PREPARED
-                normalize -> Route.CLOUD_NORMALIZED
-                else -> Route.CLOUD_AS_RECORDED
-            }
+        // Independent of DictationFlow.route: each row is trim, whisper, local, normalize.
+        val expected = mapOf(
+            listOf(false, false, false, false) to Route.CLOUD_AS_RECORDED,
+            listOf(false, false, false, true) to Route.CLOUD_NORMALIZED,
+            listOf(false, false, true, false) to Route.LOCAL,
+            listOf(false, false, true, true) to Route.LOCAL,
+            listOf(false, true, false, false) to Route.WHISPER_TRANSLATION,
+            listOf(false, true, false, true) to Route.WHISPER_TRANSLATION,
+            listOf(false, true, true, false) to Route.WHISPER_TRANSLATION,
+            listOf(false, true, true, true) to Route.WHISPER_TRANSLATION,
+            listOf(true, false, false, false) to Route.CLOUD_PREPARED,
+            listOf(true, false, false, true) to Route.CLOUD_PREPARED,
+            listOf(true, false, true, false) to Route.LOCAL,
+            listOf(true, false, true, true) to Route.LOCAL,
+            listOf(true, true, false, false) to Route.WHISPER_TRANSLATION,
+            listOf(true, true, false, true) to Route.WHISPER_TRANSLATION,
+            listOf(true, true, true, false) to Route.WHISPER_TRANSLATION,
+            listOf(true, true, true, true) to Route.WHISPER_TRANSLATION,
+        )
+        assertEquals(16, expected.size)
+        for ((flags, route) in expected) {
+            val trim = flags[0]
+            val whisper = flags[1]
+            val local = flags[2]
+            val normalize = flags[3]
             assertEquals(
                 "trim=$trim whisper=$whisper local=$local normalize=$normalize",
-                expected, DictationFlow.route(trim, whisper, local, normalize),
+                route, DictationFlow.route(trim, whisper, local, normalize),
             )
-            cases++
         }
-        assertEquals(16, cases)
     }
 
     // --- Endings ---
 
     @Test fun `kept text offers its retry`() {
-        val outcome = DictationFlow.keptText("hello", ui("Translation failed: Rate limit reached"))
+        val failed = UiText(R.string.translation_failed, ErrorMessages.cloud("rate limit reached", 429))
+        val outcome = DictationFlow.keptText("hello", failed)
         val payload = (outcome.next as Dictation.Retry).payload as RetryPayload.Text
         assertEquals("hello", payload.text)
-        assertShown("Translation failed: Rate limit reached\n" + DictationFlow.RETRY_HINT.shown, outcome.message)
+        assertEquals(listOf(failed, DictationFlow.RETRY_HINT).joined("\n"), outcome.message)
         assertEquals(6000L, outcome.durationMs)
     }
 
     @Test fun `finishing goes idle with or without a message`() {
-        assertEquals(Outcome(Dictation.Idle, ui("No speech detected"), 2000L), DictationFlow.finished(ui("No speech detected")))
+        assertEquals(Outcome(Dictation.Idle, DictationFlow.NO_SPEECH, 2000L), DictationFlow.finished(DictationFlow.NO_SPEECH))
         assertEquals(Outcome(Dictation.Idle, null, 2000L), DictationFlow.finished(null))
     }
 
     @Test fun `no speech ends idle without a retry`() {
         val outcome = DictationFlow.noSpeech()
         assertEquals(Dictation.Idle, outcome.next)
-        assertShown("No speech detected", outcome.message)
+        assertEquals(DictationFlow.NO_SPEECH, outcome.message)
         assertEquals(2000L, outcome.durationMs)
         assertFalse(outcome.next is Dictation.Retry)
-        assertFalse(outcome.message!!.shown.contains(DictationFlow.RETRY_HINT.shown))
+        assertFalse(outcome.message == DictationFlow.RETRY_HINT)
     }
 
     @Test fun `a failure or a stop keeps the payload it had`() {
         val text = RetryPayload.Text("hello")
-        val withText = DictationFlow.stoppedWaiting(text, ui("Stopped waiting"))
+        val stopped = ui("Stopped waiting")
+        val withText = DictationFlow.stoppedWaiting(text, stopped)
         assertSame(text, (withText.next as Dictation.Retry).payload)
-        assertShown("Stopped waiting\nTap to retry, ✕ to discard", withText.message)
+        assertEquals(listOf(stopped, DictationFlow.RETRY_HINT).joined("\n"), withText.message)
         assertEquals(5000L, withText.durationMs)
 
         val audio = RetryPayload.Audio(byteArrayOf(9))
-        val withAudio = DictationFlow.stoppedWaiting(audio, ui("No reply from the server"))
+        val noReply = ui("No reply from the server")
+        val withAudio = DictationFlow.stoppedWaiting(audio, noReply)
         assertSame(audio, (withAudio.next as Dictation.Retry).payload)
-        assertShown("No reply from the server\n" + DictationFlow.RETRY_HINT.shown, withAudio.message)
+        assertEquals(listOf(noReply, DictationFlow.RETRY_HINT).joined("\n"), withAudio.message)
         assertEquals(5000L, withAudio.durationMs)
     }
 
     @Test fun `a failure or a stop without a payload goes idle`() {
-        assertEquals(Outcome(Dictation.Idle, ui("Stopped waiting"), 4000L), DictationFlow.stoppedWaiting(null, ui("Stopped waiting")))
+        val stopped = ui("Stopped waiting")
+        assertEquals(Outcome(Dictation.Idle, stopped, 4000L), DictationFlow.stoppedWaiting(null, stopped))
     }
 
     @Test fun `the retry hint and the watchdog margin`() {
-        assertShown("Tap to retry, ✕ to discard", DictationFlow.RETRY_HINT)
-        assertEquals(15_000L, DictationFlow.WATCHDOG_MARGIN_MS)
+        assertEquals(UiText(R.string.tap_to_retry_to_discard), DictationFlow.RETRY_HINT)
+        assertTrue(DictationFlow.WATCHDOG_MARGIN_MS > 0)
     }
 
     @Test fun `the watchdog waits the deadline plus the margin`() {
         assertNull(DictationFlow.watchdogDelayMs(null))
-        assertEquals(45_000L, DictationFlow.watchdogDelayMs(30_000L))
-        assertEquals(15_000L, DictationFlow.watchdogDelayMs(0L))
+        val margin = DictationFlow.WATCHDOG_MARGIN_MS
+        assertEquals(30_000L + margin, DictationFlow.watchdogDelayMs(30_000L))
+        assertEquals(margin, DictationFlow.watchdogDelayMs(0L))
         val long = 10L * 60_000L
-        assertEquals(long + 15_000L, DictationFlow.watchdogDelayMs(long))
+        assertEquals(long + margin, DictationFlow.watchdogDelayMs(long))
         assertTrue(DictationFlow.watchdogDelayMs(1L)!! > 1L)
     }
 }

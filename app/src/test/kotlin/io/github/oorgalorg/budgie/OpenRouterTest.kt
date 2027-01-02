@@ -171,17 +171,21 @@ internal class OpenRouterTest {
         val rejected = fetch(401, """{"error": {"message": "Incorrect API key provided: sk-wr***ng"}}""") { client, cb ->
             OpenAiModels.listModels(target, CloudTask.POST_PROCESSING, client, cb)
         }
-        assertShown(null to "API key rejected", rejected.models to rejected.error)
+        assertNull(rejected.models)
+        assertEquals(UiText(R.string.api_key_rejected), rejected.error)
         val down = fetch(503, "") { client, cb -> OpenRouter.listModels("text", client, cb) }
-        assertShown(null to "The provider is overloaded, try again shortly", down.models to down.error)
+        assertNull(down.models)
+        assertEquals(UiText(R.string.provider_overloaded), down.error)
     }
 
     @Test fun `an unreadable list is an unexpected response`() {
         val target = CloudTarget(CloudProvider.CUSTOM, "", "m", "https://pc.example/v1")
         val custom = fetch(200, "<html>Welcome</html>") { client, cb -> OpenAiModels.listModels(target, CloudTask.TRANSCRIPTION, client, cb) }
-        assertShown(null to UNEXPECTED_RESPONSE, custom.models to custom.error)
+        assertNull(custom.models)
+        assertEquals(UiText(R.string.unexpected_response), custom.error)
         val openRouter = fetch(200, """{"models": []}""") { client, cb -> OpenRouter.listModels("text", client, cb) }
-        assertShown(null to UNEXPECTED_RESPONSE, openRouter.models to openRouter.error)
+        assertNull(openRouter.models)
+        assertEquals(UiText(R.string.unexpected_response), openRouter.error)
     }
 
     @Test fun `a list request that can't be built says why, once`() {
@@ -193,8 +197,8 @@ internal class OpenRouterTest {
         val badKey = CloudTarget(CloudProvider.CUSTOM, "gsk\u0001", "m", "https://pc.example/v1")
         OpenAiModels.listModels(badKey, CloudTask.TRANSCRIPTION, client) { models, error -> answers += models to error }
         Thread.sleep(50)
-        assertShown(
-            listOf(null to "Invalid server address", null to "The API key contains invalid characters"),
+        assertEquals(
+            listOf(null to UiText.Raw("Invalid server address"), null to UiText.Raw("The API key contains invalid characters")),
             answers,
         )
         assertEquals(0, seen.size)

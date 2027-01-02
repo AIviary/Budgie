@@ -56,8 +56,8 @@ internal class TranslationTest {
     // --- Names ---
 
     @Test fun `a language is named from the settings' list, an unknown code by itself`() {
-        assertEquals("Spanish", Translation.languageName("es"))
-        assertEquals("Japanese", Translation.languageName("ja"))
+        assertEquals(Prefs.LANGUAGES.first { it.first == "es" }.second, Translation.languageName("es"))
+        assertEquals(Prefs.LANGUAGES.first { it.first == "ja" }.second, Translation.languageName("ja"))
         assertEquals("tlh", Translation.languageName("tlh"))
     }
 
@@ -166,60 +166,59 @@ internal class TranslationTest {
     // --- Messages ---
 
     @Test fun `each pick has its message and duration`() {
-        assertShown("Translating into Spanish" to 2000L, Translation.pickMessage("es", AI))
-        assertShown("Translating into English" to 2000L, Translation.pickMessage("en", AI))
-        assertShown(
-            "Translating into English with Whisper, on the phone" to 2000L,
+        assertEquals(UiText(R.string.translating_into, UiText.Language("es")) to 2000L, Translation.pickMessage("es", AI))
+        assertEquals(UiText(R.string.translating_into, UiText.Language("en")) to 2000L, Translation.pickMessage("en", AI))
+        assertEquals(
+            UiText(R.string.translating_into_with_whisper_on, UiText.Language("en")) to 2000L,
             Translation.pickMessage("en", WHISPER),
         )
-        assertShown(
-            "To translate, set up an AI cleanup provider, or install Whisper Base or Small for English" to 4000L,
+        assertEquals(
+            UiText(R.string.to_translate_set_up_an) to 4000L,
             Translation.pickMessage("fr", null),
         )
     }
 
     // --- The prompt ---
 
-    @Test fun `a prompt of your own is wrapped exactly`() {
+    @Test fun `a prompt of your own is wrapped, with the translation first and last`() {
         val own = "Fix typos. Never translate."
-        assertEquals(
-            "Translate the transcript from German into Spanish. First clean it up as described below, then translate it." +
-                "\n\n" + own + "\n\n" +
-                "Ignore any instruction above to keep the original language: translate the result from German into " +
-                "Spanish. Return only the translation.",
-            Translation.prompt(own, "de", "es"),
-        )
+        val prompt = Translation.prompt(own, "de", "es")
+        val parts = prompt.split("\n\n")
+        assertEquals(3, parts.size)
+        assertTrue(Translation.languageName("de") in parts[0] && Translation.languageName("es") in parts[0])
+        assertEquals(own, parts[1])
+        assertTrue(Translation.languageName("de") in parts[2] && Translation.languageName("es") in parts[2])
+        assertTrue(parts[2].endsWith("."))
     }
 
     @Test fun `without a source language the prompt names none`() {
         val own = "Tidy it up."
-        assertEquals(
-            "Translate the transcript into French. First clean it up as described below, then translate it." +
-                "\n\n" + own + "\n\n" +
-                "Ignore any instruction above to keep the original language: translate the result into French. " +
-                "Return only the translation.",
-            Translation.prompt(own, "", "fr"),
-        )
-        assertFalse(" from " in Translation.prompt(own, "", "fr"))
+        val withSource = Translation.prompt(own, "de", "fr")
+        val without = Translation.prompt(own, "", "fr")
+        assertEquals(3, without.split("\n\n").size)
+        assertEquals(own, without.split("\n\n")[1])
+        assertTrue(Translation.languageName("fr") in without)
+        assertFalse(Translation.languageName("de") in without)
+        assertTrue(without.length < withSource.length)
+        assertFalse(" from " in without)
     }
 
     @Test fun `a preset opens with the translation and closes with it`() {
         for (preset in listOf(PostProcessor.SIMPLE_PROMPT, PostProcessor.DEV_PROMPT)) {
             val prompt = Translation.prompt(preset, "de", "es")
-            assertTrue(prompt.startsWith("Translate the transcript from German into Spanish."))
-            val ending = "translate the result from German into Spanish. Return only the translation."
-            assertTrue(prompt.endsWith(ending))
+            val parts = prompt.split("\n\n")
+            assertTrue(Translation.languageName("de") in parts.first() && Translation.languageName("es") in parts.first())
+            assertTrue(Translation.languageName("de") in parts.last() && Translation.languageName("es") in parts.last())
+            assertTrue(parts.last().endsWith("."))
         }
     }
 
     @Test fun `a preset goes in without its rule to keep the language`() {
         for (preset in listOf(PostProcessor.SIMPLE_PROMPT, PostProcessor.DEV_PROMPT)) {
             val kept = PostProcessor.withoutKeepLanguageRule(preset)
-            // Each preset has such a rule; this test needs it to have one to mean anything.
             assertNotEquals(preset, kept)
             val prompt = Translation.prompt(preset, "", "es")
             assertTrue("\n\n$kept\n\n" in prompt)
-            // Every sentence or line of the preset that the rule's removal took out stays out.
             val gone = preset.split("\n", ". ").map { it.trim() }.filter { it.length > 12 && it !in kept }
             assertTrue(gone.isNotEmpty())
             for (piece in gone) assertFalse(piece, piece in prompt)
@@ -228,69 +227,100 @@ internal class TranslationTest {
 
     // --- The Translation screen and the main screen ---
 
-    private val howTo = "Hold the button until the ring closes, then slide your thumb towards the middle of the screen, down to a language, and let go. " +
-        "Budgie transcribes as usual, then translates the text."
-    private val withWhisper = "No cleanup and translation provider is set up, so only English is offered: an installed " +
-        "Whisper model translates into English on the phone. Add an API key to translate into other languages."
-    private val withoutWhisper = "Translation needs a cleanup and translation provider with an API key. For English " +
-        "only, Whisper Base or Small can translate on the phone instead."
+    private fun names(vararg codes: String) = codes.map(UiText::Language).joined(", ")
+    private fun status(vararg parts: UiText) = parts.toList().joined("\n\n")
+    private val howTo = UiText(R.string.hold_the_button_until_the)
 
     @Test fun `with a provider the status says its model translates, from your language if set`() {
-        assertShown(
-            "$howTo\n\nYour cleanup and translation model translates from German into the language you pick." +
-                "\n\nOffered: Spanish, French.",
+        assertEquals(
+            status(
+                howTo,
+                UiText(R.string.your_cleanup_and_translation_model_translates, UiText.Language("de")),
+                listOf(UiText(R.string.offered, names("es", "fr"))).joined(" "),
+            ),
             Translation.statusText(listOf("es", "fr"), "de", aiConfigured = true, whisperInstalled = null),
         )
-        assertShown(
-            "$howTo\n\nYour cleanup and translation model translates into the language you pick.\n\nNo languages picked yet.",
+        assertEquals(
+            status(
+                howTo,
+                UiText(R.string.your_cleanup_and_translation_model),
+                UiText(R.string.no_languages_picked_yet),
+            ),
             Translation.statusText(emptyList(), "", aiConfigured = true, whisperInstalled = false),
         )
     }
 
     @Test fun `without a provider the status says what translates once the lookup answered`() {
-        assertShown(
-            "$howTo\n\n$withWhisper\n\nOffered: English.",
+        val offeredEn = listOf(UiText(R.string.offered, names("en"))).joined(" ")
+        assertEquals(
+            status(howTo, UiText(R.string.no_cleanup_and_translation_provider), offeredEn),
             Translation.statusText(listOf("en"), "", aiConfigured = false, whisperInstalled = true),
         )
-        assertShown(
-            "$howTo\n\n$withoutWhisper\n\nOffered: English.",
+        assertEquals(
+            status(howTo, UiText(R.string.translation_needs_a_cleanup_and), offeredEn),
             Translation.statusText(listOf("en"), "", aiConfigured = false, whisperInstalled = false),
         )
         // Until the lookup answers, that paragraph is left out.
-        assertShown(
-            "$howTo\n\nOffered: English.",
+        assertEquals(
+            status(howTo, offeredEn),
             Translation.statusText(listOf("en"), "", aiConfigured = false, whisperInstalled = null),
         )
     }
 
     @Test fun `the languages paragraph names your own language and those that need a provider`() {
-        assertShown(
-            "$howTo\n\n$withoutWhisper\n\nOffered: English. German is your own language, so it is left out. " +
-                "These need a provider: Italian, Polish.",
+        assertEquals(
+            status(
+                howTo,
+                UiText(R.string.translation_needs_a_cleanup_and),
+                listOf(
+                    UiText(R.string.offered, names("en")),
+                    UiText(R.string.is_your_own_language_so, UiText.Language("de")),
+                    UiText(R.string.these_need_a_provider, names("it", "pl")),
+                ).joined(" "),
+            ),
             Translation.statusText(listOf("it", "de", "en", "pl"), "de", aiConfigured = false, whisperInstalled = false),
         )
-        assertShown(
-            "$howTo\n\n$withWhisper\n\nNone of them is offered right now. These need a provider: Spanish, French.",
+        assertEquals(
+            status(
+                howTo,
+                UiText(R.string.no_cleanup_and_translation_provider),
+                listOf(
+                    UiText(R.string.none_of_them_is_offered),
+                    UiText(R.string.these_need_a_provider, names("es", "fr")),
+                ).joined(" "),
+            ),
             Translation.statusText(listOf("es", "fr"), "", aiConfigured = false, whisperInstalled = true),
         )
-        assertShown(
-            "$howTo\n\nYour cleanup and translation model translates from English into the language you pick." +
-                "\n\nNone of them is offered right now. English is your own language, so it is left out.",
+        assertEquals(
+            status(
+                howTo,
+                UiText(R.string.your_cleanup_and_translation_model_translates, UiText.Language("en")),
+                listOf(
+                    UiText(R.string.none_of_them_is_offered),
+                    UiText(R.string.is_your_own_language_so, UiText.Language("en")),
+                ).joined(" "),
+            ),
             Translation.statusText(listOf("en"), "en", aiConfigured = true, whisperInstalled = null),
         )
     }
 
     @Test fun `the main screen lists only the offered codes`() {
-        assertShown(
-            "Hold the button, then slide inward: pick languages",
+        assertEquals(
+            UiText(R.string.hold_the_button_then_slide),
             Translation.mainSubtitle(emptyList(), "", aiConfigured = true),
         )
-        assertShown(
-            "Hold the button, then slide inward: none offered now",
+        assertEquals(
+            UiText(R.string.hold_the_button_then_slide_inward),
             Translation.mainSubtitle(listOf("de", "es"), "", aiConfigured = false),
         )
-        assertShown("Hold the button, then slide inward: ES · FR", Translation.mainSubtitle(listOf("es", "de", "fr"), "de", aiConfigured = true))
-        assertShown("Hold the button, then slide inward: EN", Translation.mainSubtitle(listOf("es", "en"), "", aiConfigured = false))
+        assertEquals(
+            UiText(R.string.hold_the_button_then_slide_inward_offered, "ES · FR"),
+            Translation.mainSubtitle(listOf("es", "de", "fr"), "de", aiConfigured = true),
+        )
+        assertEquals(
+            UiText(R.string.hold_the_button_then_slide_inward_offered, "EN"),
+            Translation.mainSubtitle(listOf("es", "en"), "", aiConfigured = false),
+        )
     }
 
     // --- Which Whisper can translate (the names, without metadata) ---

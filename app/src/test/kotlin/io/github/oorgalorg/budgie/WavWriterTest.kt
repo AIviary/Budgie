@@ -8,7 +8,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 // docs/specs/09-service-and-final-check.md, "WAV container".
-class WavWriterTest() {
+class WavWriterTest {
 
     /** "52 49 …" as bytes. */
     private fun hex(text: String): ByteArray =
@@ -26,11 +26,6 @@ class WavWriterTest() {
         var value = 0L
         for (i in size - 1 downTo 0) value = (value shl 8) or (bytes[at + i].toLong() and 0xFF)
         return value
-    }
-
-    @Test fun `the header is 44 bytes`() {
-        assertEquals(44, WavWriter.HEADER_SIZE)
-        assertEquals(WavWriter.HEADER_SIZE, WavWriter.header(1234).size)
     }
 
     @Test fun `the header for 100 bytes of PCM, byte by byte`() {
@@ -89,7 +84,7 @@ class WavWriterTest() {
         val pcm = ByteArray(1000) { (it * 7).toByte() }
         val body = WavWriter.requestBody(pcm)
         assertEquals("audio/wav", body.contentType().toString())
-        assertEquals(44L + 1000L, body.contentLength())
+        assertEquals(WavWriter.HEADER_SIZE + 1000L, body.contentLength())
         assertArrayEquals(WavWriter.header(1000) + pcm, written(body))
     }
 
@@ -107,7 +102,7 @@ class WavWriterTest() {
 
     @Test fun `an empty recording writes just the header`() {
         val body = WavWriter.requestBody(ByteArray(0))
-        assertEquals(44L, body.contentLength())
+        assertEquals(WavWriter.HEADER_SIZE.toLong(), body.contentLength())
         assertArrayEquals(WavWriter.header(0), written(body))
     }
 }

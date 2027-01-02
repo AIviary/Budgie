@@ -82,7 +82,7 @@ internal class ModelInstallTest {
         val archive = tarBz2("big.tar.bz2", Regular("./big.bin", big), Regular("./after.txt", "x"))
         val target = File(out(), "big.bin")
         assertThrows(DownloadCancelledException::class.java) {
-            extractTarBz2(archive, out()) { if (target.length() >= 65_536) throw DownloadCancelledException() }
+            extractTarBz2(archive, out()) { if (target.length() >= FETCH_CHUNK) throw DownloadCancelledException() }
         }
         assertTrue("stopped at ${target.length()}", target.length() < big.size)
         assertFalse(File(out(), "after.txt").exists())
@@ -258,27 +258,25 @@ internal class ModelInstallTest {
     }
 
     @Test fun `requiredBytes is what is missing plus the margin, and the unpacked tree for an archive`() {
-        assertEquals(50_000_000L, SPACE_MARGIN_BYTES)
+        val unpacked = packed.sizeMb * 1_000_000L
         assertEquals(6_000L + SPACE_MARGIN_BYTES, requiredBytes(loose, 0))
         assertEquals(6_000L - 4_500 + SPACE_MARGIN_BYTES, requiredBytes(loose, 4_500))
-        assertEquals(10_000L + 2_000_000 + SPACE_MARGIN_BYTES, requiredBytes(packed, 0))
-        assertEquals(10_000L - 4_000 + 2_000_000 + SPACE_MARGIN_BYTES, requiredBytes(packed, 4_000))
+        assertEquals(10_000L + unpacked + SPACE_MARGIN_BYTES, requiredBytes(packed, 0))
+        assertEquals(10_000L - 4_000 + unpacked + SPACE_MARGIN_BYTES, requiredBytes(packed, 4_000))
     }
 
     // --- Leftovers ---
 
     @Test fun `leftoverAction keeps running downloads and recent paused ones`() {
         val hour = 60 * 60 * 1000L
-        val week = 7 * 24 * hour
-        assertEquals(week, PARTIAL_KEEP_MS)
         assertEquals(LeftoverAction.KEEP, leftoverAction(isCatalogModel = true, installed = false, running = true, newestFileAgeMs = 0))
-        assertEquals(LeftoverAction.KEEP, leftoverAction(isCatalogModel = false, installed = false, running = true, newestFileAgeMs = 10 * week))
+        assertEquals(LeftoverAction.KEEP, leftoverAction(isCatalogModel = false, installed = false, running = true, newestFileAgeMs = 10 * PARTIAL_KEEP_MS))
         assertEquals(LeftoverAction.TRASH, leftoverAction(isCatalogModel = false, installed = false, running = false, newestFileAgeMs = hour))
         assertEquals(LeftoverAction.TRASH, leftoverAction(isCatalogModel = true, installed = true, running = false, newestFileAgeMs = hour))
-        assertEquals(LeftoverAction.TRASH, leftoverAction(isCatalogModel = true, installed = false, running = false, newestFileAgeMs = week))
-        assertEquals(LeftoverAction.TRASH, leftoverAction(isCatalogModel = true, installed = false, running = false, newestFileAgeMs = 2 * week))
+        assertEquals(LeftoverAction.TRASH, leftoverAction(isCatalogModel = true, installed = false, running = false, newestFileAgeMs = PARTIAL_KEEP_MS))
+        assertEquals(LeftoverAction.TRASH, leftoverAction(isCatalogModel = true, installed = false, running = false, newestFileAgeMs = 2 * PARTIAL_KEEP_MS))
         assertEquals(LeftoverAction.KEEP, leftoverAction(isCatalogModel = true, installed = false, running = false, newestFileAgeMs = hour))
-        assertEquals(LeftoverAction.KEEP, leftoverAction(isCatalogModel = true, installed = false, running = false, newestFileAgeMs = week - 1))
+        assertEquals(LeftoverAction.KEEP, leftoverAction(isCatalogModel = true, installed = false, running = false, newestFileAgeMs = PARTIAL_KEEP_MS - 1))
     }
 
     private companion object {

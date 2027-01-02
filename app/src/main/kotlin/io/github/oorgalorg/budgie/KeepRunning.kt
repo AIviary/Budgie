@@ -7,8 +7,8 @@ import androidx.annotation.StringRes
  * "clear all" and the maker's battery saving (docs/specs/08-phone-makers.md). Pure Kotlin, no
  * Android types: the Android side is [KeepRunningScreens].
  *
- * KeepRunningTableTest pins [KeepRunning.TABLE]; KeepRunningTest pins the table's rules and the
- * functions.
+ * KeepRunningTableTest pins the maker screens, extras, fallbacks and status sources of
+ * [KeepRunning.TABLE]; KeepRunningTest pins the table's rules and the functions.
  */
 enum class Maker { XIAOMI, SAMSUNG, HONOR, HUAWEI, OPPO, VIVO, ASUS, MEIZU, TRANSSION, OTHER }
 

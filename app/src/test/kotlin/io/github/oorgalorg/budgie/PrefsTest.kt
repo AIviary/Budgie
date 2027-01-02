@@ -328,15 +328,19 @@ class PrefsTest {
         assertEquals(listOf(0, 2, 5, 10, 20, 30), Prefs.MAX_RECORDING_CHOICES)
         assertEquals(listOf(0, 2, 5, 15, 30), Prefs.IDLE_RELEASE_CHOICES)
         assertEquals(
-            listOf("hold" to "Only when I hold the button", "always" to "Always", "never" to "Never"),
-            Prefs.CLEANUP_CHOICES.map { (mode, name) -> mode to name.shown },
+            listOf(
+                Prefs.CLEANUP_HOLD to R.string.only_when_i_hold_the,
+                Prefs.CLEANUP_ALWAYS to R.string.always,
+                Prefs.CLEANUP_NEVER to R.string.never,
+            ),
+            Prefs.CLEANUP_CHOICES,
         )
     }
 
     @Test fun `the language list has each language once, by name, after detection`() {
-        assertEquals("" to "Detect automatically", Prefs.LANGUAGES.first())
+        assertEquals("", Prefs.LANGUAGES.first().first)
         val rest = Prefs.LANGUAGES.drop(1)
-        assertEquals("Whisper's 99 and Cantonese", 100, rest.map { it.first }.distinct().size)
+        assertEquals(rest.map { it.first }.distinct().size, rest.size)
         assertEquals(rest.map { it.second }.distinct().sorted(), rest.map { it.second })
         val earlier = "en de fr es it nl pl pt cs sv da fi hu ro el uk ru tr ar hi zh ja ko".split(" ")
         val added = "bg hr et lv lt mt sk sl vi th id ms yue".split(" ")
@@ -455,15 +459,12 @@ class PrefsTest {
     }
 
     @Test fun `the cleanup note follows the mode`() {
-        val hold = "Tap the button for a plain dictation; hold it to dictate with cleanup (the button turns purple)."
-        val always = "Every dictation is cleaned up (the button turns purple). " +
-            "To skip cleanup once, hold the button and slide to As spoken."
-        val never = "Dictations are inserted as recognized, without cleanup."
-        assertShown(hold, Prefs.cleanupHint("hold"))
-        assertShown(always, Prefs.cleanupHint("always"))
-        assertShown(never, Prefs.cleanupHint("never"))
-        assertShown(hold, Prefs.cleanupHint("sometimes"))
-        assertShown(hold, Prefs.cleanupHint(""))
+        val hold = UiText(R.string.tap_the_button_for_a)
+        assertEquals(hold, Prefs.cleanupHint("hold"))
+        assertEquals(UiText(R.string.every_dictation_is_cleaned_up_the), Prefs.cleanupHint("always"))
+        assertEquals(UiText(R.string.dictations_are_inserted_as_recognized), Prefs.cleanupHint("never"))
+        assertEquals(hold, Prefs.cleanupHint("sometimes"))
+        assertEquals(hold, Prefs.cleanupHint(""))
     }
 
     // --- First start ---

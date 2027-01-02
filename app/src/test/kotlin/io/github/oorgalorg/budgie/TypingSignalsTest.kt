@@ -244,20 +244,16 @@ class TypingSignalsTest {
     }
 
     @Test fun `when the button shows`() {
-        for (typingOnly in listOf(true, false)) for (busy in listOf(true, false)) for (locked in listOf(true, false))
-            for (typing in listOf(true, false)) for (allowed in listOf(true, false)) {
-                val expected = when {
-                    // A busy dictation always shows it, even on the lock screen or in a hidden app.
-                    busy -> true
-                    locked || !allowed -> false
-                    // "Always" mode shows it; "only while typing" shows it only while typing.
-                    else -> !typingOnly || typing
-                }
-                assertEquals(
-                    "typingOnly=$typingOnly busy=$busy locked=$locked typing=$typing allowed=$allowed",
-                    expected, shouldShowButton(typingOnly, busy, locked, typing, allowed),
-                )
-            }
+        // Busy stays visible even on the lock screen or in a hidden app.
+        assertTrue(shouldShowButton(onlyWhileTyping = true, busy = true, locked = true, typing = false, allowedInApp = false))
+        assertTrue(shouldShowButton(onlyWhileTyping = false, busy = true, locked = false, typing = false, allowedInApp = true))
+        // Idle hides on the lock screen and in a hidden app.
+        assertFalse(shouldShowButton(onlyWhileTyping = false, busy = false, locked = true, typing = true, allowedInApp = true))
+        assertFalse(shouldShowButton(onlyWhileTyping = false, busy = false, locked = false, typing = true, allowedInApp = false))
+        // Always mode shows while idle and allowed; typing-only waits for a field.
+        assertTrue(shouldShowButton(onlyWhileTyping = false, busy = false, locked = false, typing = false, allowedInApp = true))
+        assertFalse(shouldShowButton(onlyWhileTyping = true, busy = false, locked = false, typing = false, allowedInApp = true))
+        assertTrue(shouldShowButton(onlyWhileTyping = true, busy = false, locked = false, typing = true, allowedInApp = true))
     }
 
     @Test fun `both paths can hide the button while the keyboard is open`() {

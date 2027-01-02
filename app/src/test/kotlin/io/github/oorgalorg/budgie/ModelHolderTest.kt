@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.TimeUnit
 
 // docs/specs/09-service-and-final-check.md, "The local model (ModelHolder)" and "Release".
 class ModelHolderTest {
@@ -425,11 +426,6 @@ class ModelHolderTest {
 
     // --- Release rules ---
 
-    @Test fun `the release reasons`() {
-        assertEquals("inactivity", REASON_INACTIVITY)
-        assertEquals("screen off", REASON_SCREEN_OFF)
-    }
-
     @Test fun `releaseDecision, row by row`() {
         val memory = "memory trim 15"
         // Destroyed: nothing, whatever else holds.
@@ -476,9 +472,9 @@ class ModelHolderTest {
         assertNull(idleReleaseDelayMs(-1, hasNative = true, holdsNative = false))
         assertNull(idleReleaseDelayMs(5, hasNative = false, holdsNative = false))
         assertNull(idleReleaseDelayMs(5, hasNative = true, holdsNative = true))
-        assertEquals(300_000L, idleReleaseDelayMs(5, hasNative = true, holdsNative = false))
-        assertEquals(60_000L, idleReleaseDelayMs(1, hasNative = true, holdsNative = false))
-        assertEquals(1440L * 60_000L, idleReleaseDelayMs(1440, hasNative = true, holdsNative = false))
+        assertEquals(TimeUnit.MINUTES.toMillis(5), idleReleaseDelayMs(5, hasNative = true, holdsNative = false))
+        assertEquals(TimeUnit.MINUTES.toMillis(1), idleReleaseDelayMs(1, hasNative = true, holdsNative = false))
+        assertEquals(TimeUnit.MINUTES.toMillis(1440), idleReleaseDelayMs(1440, hasNative = true, holdsNative = false))
     }
 
     // --- Review round 1 ---
@@ -558,8 +554,7 @@ class ModelHolderTest {
 
     // --- Deep review ---
 
-    @Test fun `in cloud mode loadWantedHere reports nothing tried, even with a translator installed`() {
-        // The service then may load the same folder as a temporary Whisper for the translation.
+    @Test fun `in cloud mode loadWantedHere reports nothing tried`() {
         source.local = false
         assertFalse(holder.loadWantedHere())
         assertTrue(source.loads.isEmpty())

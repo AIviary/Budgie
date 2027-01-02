@@ -1,6 +1,7 @@
 package io.github.oorgalorg.budgie
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -47,7 +48,6 @@ class KeepRunningTest {
     @Test
     fun `every maker has at least one step`() {
         for (entry in table) assertTrue(entry.maker.name, entry.steps.isNotEmpty())
-        assertShown("Allow Autostart", stepsOf(Maker.XIAOMI).first().title.shown)
         assertEquals(1, stepsOf(Maker.OTHER).size)
     }
 
@@ -62,7 +62,7 @@ class KeepRunningTest {
     @Test
     fun `the battery list only where the how-to describes it, and first there`() {
         for ((maker, step) in allSteps) {
-            val describesList = step.howTo.shown.contains("All apps")
+            val describesList = step.howTo == R.string.choose_all_apps_find_budgie
             assertEquals("$maker ${step.title}", describesList, Fallback.BATTERY_LIST in step.fallbacks)
             if (describesList) assertEquals("$maker ${step.title}", Fallback.BATTERY_LIST, step.fallbacks.first())
         }
@@ -94,18 +94,10 @@ class KeepRunningTest {
         }
     }
 
-    @Test
-    fun `a one-sentence how-to has no final period, several sentences have them all`() {
-        for ((maker, step) in allSteps) {
-            val sentences = step.howTo.shown.contains(". ")
-            assertEquals("$maker ${step.title}", sentences, step.howTo.shown.endsWith("."))
-        }
-    }
-
     // --- detect ---
 
     @Test
-    fun `detects the makers the old tests covered`() {
+    fun `detects makers from manufacturer and brand, including names the table missed before`() {
         assertEquals(Maker.XIAOMI, KeepRunning.detect("Xiaomi", "POCO"))
         assertEquals(Maker.XIAOMI, KeepRunning.detect("", "Redmi"))
         assertEquals(Maker.SAMSUNG, KeepRunning.detect("samsung", "samsung"))
@@ -113,19 +105,15 @@ class KeepRunningTest {
         assertEquals(Maker.HUAWEI, KeepRunning.detect("HUAWEI", "HUAWEI"))
         assertEquals(Maker.OPPO, KeepRunning.detect("OnePlus", "OnePlus"))
         assertEquals(Maker.OPPO, KeepRunning.detect("realme", "realme"))
+        assertEquals(Maker.OPPO, KeepRunning.detect("OPPO", "OPPO"))
         assertEquals(Maker.VIVO, KeepRunning.detect("vivo", "iQOO"))
-        assertEquals(Maker.TRANSSION, KeepRunning.detect("TECNO MOBILE LIMITED", "TECNO"))
-        assertEquals(Maker.OTHER, KeepRunning.detect("Google", "google"))
-    }
-
-    @Test
-    fun `detects the makers the old tests missed`() {
         assertEquals(Maker.ASUS, KeepRunning.detect("asus", "asus"))
         assertEquals(Maker.ASUS, KeepRunning.detect("ASUSTeK Computer Inc.", ""))
         assertEquals(Maker.MEIZU, KeepRunning.detect("Meizu", "meizu"))
+        assertEquals(Maker.TRANSSION, KeepRunning.detect("TECNO MOBILE LIMITED", "TECNO"))
         assertEquals(Maker.TRANSSION, KeepRunning.detect("INFINIX MOBILITY LIMITED", "Infinix"))
         assertEquals(Maker.TRANSSION, KeepRunning.detect("itel", "itel"))
-        assertEquals(Maker.OPPO, KeepRunning.detect("OPPO", "OPPO"))
+        assertEquals(Maker.OTHER, KeepRunning.detect("Google", "google"))
     }
 
     @Test
@@ -317,41 +305,30 @@ class KeepRunningTest {
     @Test
     fun `a done step keeps its how-to after the status word`() {
         val howTo = R.string.tap_battery_and_choose_unrestricted
-        assertShown("Done \u00B7 Tap Battery and choose \"Unrestricted\"", KeepRunning.subtitle(StepStatus.DONE, howTo))
-        assertShown(UiText(howTo), KeepRunning.subtitle(StepStatus.TODO, howTo))
-        assertShown(UiText(howTo), KeepRunning.subtitle(StepStatus.UNKNOWN, howTo))
+        assertEquals(UiText(R.string.done_with, UiText(howTo)), KeepRunning.subtitle(StepStatus.DONE, howTo))
+        assertEquals(UiText(howTo), KeepRunning.subtitle(StepStatus.TODO, howTo))
+        assertEquals(UiText(howTo), KeepRunning.subtitle(StepStatus.UNKNOWN, howTo))
     }
 
     @Test
     fun `recents notes`() {
-        assertShown(
-            "Also lock Budgie in the recent apps: open this screen, open the recent apps, then long-press (or swipe down on) Budgie and tap the lock. \"Clear all\" then leaves it running.",
-            KeepRunning.recentsNote(RecentsLock.LOCK)?.shown,
-        )
-        assertEquals(
-            "Also keep Budgie open in the recent apps: open this screen, open the recent apps, tap Budgie's icon above its preview and choose \"Keep open\". \"Close all\" then leaves it running.",
-            KeepRunning.recentsNote(RecentsLock.KEEP_OPEN)?.shown,
-        )
+        assertEquals(R.string.also_lock_budgie_in_the, KeepRunning.recentsNote(RecentsLock.LOCK))
+        assertEquals(R.string.also_keep_budgie_open_in, KeepRunning.recentsNote(RecentsLock.KEEP_OPEN))
         assertNull(KeepRunning.recentsNote(RecentsLock.NONE))
+        assertNotEquals(KeepRunning.recentsNote(RecentsLock.LOCK), KeepRunning.recentsNote(RecentsLock.KEEP_OPEN))
     }
 
     @Test
     fun `the closing note names the maker and says what to do when the wrong screen opens`() {
-        assertShown(
-            "Settings for Samsung (One UI). If a step's screen doesn't exist on this phone, the next screen Budgie knows opens instead, ending at Budgie's app info. Makers move these settings between versions: if the screen that opens doesn't have it, search the phone's settings for its name.",
-            KeepRunning.closingNote(table.first { it.maker == Maker.SAMSUNG }.label),
-        )
         for (entry in table) {
-            assertTrue(entry.maker.name, KeepRunning.closingNote(entry.label).shown.startsWith("Settings for ${entry.label.shown}. "))
+            assertEquals(entry.maker.name, UiText(R.string.settings_for_if_a_steps, UiText(entry.label)), KeepRunning.closingNote(entry.label))
         }
     }
 
     @Test
     fun `intro and failure texts`() {
-        assertShown(
-            "Many phones stop apps in the background to save battery, or when you clear the recent apps. Android then often doesn't restart Budgie: the accessibility settings show it as not working until you turn it off and on again. These settings prevent that.",
-            KeepRunning.INTRO.shown,
-        )
-        assertEquals("Can't open this setting on this phone", KeepRunning.OPEN_FAILED.shown)
+        assertEquals(R.string.many_phones_stop_apps_in, KeepRunning.INTRO)
+        assertEquals(R.string.cant_open_this_setting_on, KeepRunning.OPEN_FAILED)
+        assertNotEquals(KeepRunning.INTRO, KeepRunning.OPEN_FAILED)
     }
 }

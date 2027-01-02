@@ -200,7 +200,11 @@ internal class LocalTranscriberTest {
     }
 
     @Test fun `the fallback thread count is the cores, from 1 to 4`() {
-        assertEquals(Runtime.getRuntime().availableProcessors().coerceIn(1, 4), LocalTranscriber.DEFAULT_THREADS)
+        val cores = Runtime.getRuntime().availableProcessors()
+        val threads = LocalTranscriber.DEFAULT_THREADS
+        assertTrue(threads in 1..4)
+        if (cores in 1..4) assertEquals(cores, threads)
+        if (cores > 4) assertEquals(4, threads)
     }
 
     @Test fun `Whisper transcribes in the picked language, or detects it, and never translates by default`() = withDir(

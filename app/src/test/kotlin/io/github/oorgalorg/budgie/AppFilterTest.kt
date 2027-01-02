@@ -63,20 +63,20 @@ class AppFilterTest {
     }
 
     @Test fun `the summary counts the apps`() {
-        assertShown("The floating button can show in every app", none.summary())
-        assertShown("The floating button can show in every app", none.copy(onlyListed = true).summary())
-        assertShown("Hidden in 2 apps", hidden.summary())
-        assertShown("Shown only in 1 app", only.summary())
+        assertEquals(UiText(R.string.the_floating_button_can_show), none.summary())
+        assertEquals(UiText(R.string.the_floating_button_can_show), none.copy(onlyListed = true).summary())
+        assertEquals(UiText.Plural(R.plurals.hidden_in_apps, 2), hidden.summary())
+        assertEquals(UiText.Plural(R.plurals.shown_only_in_apps, 1), only.summary())
     }
 
     @Test fun `an app's own row says what the list means there, and a tap turns it around`() {
-        assertShown("Hidden here", hidden.describe("com.bank"))
-        assertShown("Shows here", hidden.describe("com.chat"))
-        assertShown("Shows here", only.describe("com.chat"))
-        assertShown("Hidden here", only.describe("com.bank"))
+        assertEquals(UiText(R.string.hidden_here), hidden.describe("com.bank"))
+        assertEquals(UiText(R.string.shows_here), hidden.describe("com.chat"))
+        assertEquals(UiText(R.string.shows_here), only.describe("com.chat"))
+        assertEquals(UiText(R.string.hidden_here), only.describe("com.bank"))
         // An empty list hides nothing, also in "only" mode.
-        assertShown("Shows in every app. Tap to show it only in the apps you pick.", none.copy(onlyListed = true).describe("com.chat"))
-        assertShown("Shows here", none.describe("com.chat"))
+        assertEquals(UiText(R.string.shows_in_every_app_tap), none.copy(onlyListed = true).describe("com.chat"))
+        assertEquals(UiText(R.string.shows_here), none.describe("com.chat"))
         assertEquals(setOf("com.game"), hidden.toggled("com.bank"))
         assertEquals(setOf("com.chat", "com.bank"), only.toggled("com.bank"))
     }

@@ -77,9 +77,17 @@ class KeyboardDictationTest {
     }
 
     @Test fun `the voice screen uses the floating-button style and tone names`() {
-        val polished = PerchStyle.Cleanup(StyleOption("polished", ui("Polished"), "", selected = true))
-        assertShown("Polished · Formal", keyboardPickLabel(PerchPick(polished, tone = Tone.FORMAL)))
-        assertShown("Everyday", keyboardPickLabel(PerchPick(PerchStyle.Cleanup(StyleOption("everyday", ui("Everyday"), "", selected = true)))))
+        val polishedOption = StyleOption(CleanupStyle.POLISHED.id, UiText(CleanupStyle.POLISHED.title), "", selected = true)
+        val polished = PerchStyle.Cleanup(polishedOption)
+        val withTone = PerchPick(polished, tone = Tone.FORMAL)
+        assertEquals(Perch.label(withTone, null), keyboardPickLabel(withTone))
+        assertEquals(
+            listOf(polishedOption.title, UiText(Tone.FORMAL.label)).joined(" · "),
+            keyboardPickLabel(withTone),
+        )
+        val everydayOption = StyleOption(CleanupStyle.EVERYDAY.id, UiText(CleanupStyle.EVERYDAY.title), "", selected = true)
+        val everyday = PerchPick(PerchStyle.Cleanup(everydayOption))
+        assertEquals(listOf(everydayOption.title).joined(" · "), keyboardPickLabel(everyday))
         assertNull(keyboardPickLabel(null))
     }
 

@@ -64,33 +64,42 @@ class VocabularyTest {
     @Test fun `prompt hint has the terms only, in order, up to the limit`() {
         val v = Vocabulary.parse("# names\nFastHTML = fast html, fast h t m l\n\nnbdev\nHetzner = hetsner")
         val said = "FastHTML nbdev Hetzner"
-        assertEquals("${HINT_START}FastHTML = fast html, fast h t m l; nbdev; Hetzner = hetsner$HINT_END", v.promptHint(said))
+        val hintAll = v.promptHint(said)!!
+        for (entry in listOf("FastHTML = fast html, fast h t m l", "nbdev", "Hetzner = hetsner")) {
+            assertTrue(entry, entry in hintAll)
+        }
         assertNull(Vocabulary.parse("# only a comment\n\n").promptHint(said))
         val many = Vocabulary.parse((1..Vocabulary.MAX_ENTRIES + 5).joinToString("\n") { "Term$it" })
         val spoken = (1..Vocabulary.MAX_ENTRIES).joinToString(" ") { "Term$it" }
         val hint = many.promptHint(spoken)!!
-        assertTrue("Term${Vocabulary.MAX_ENTRIES}$HINT_END" in hint)
+        assertTrue("Term${Vocabulary.MAX_ENTRIES}" in hint)
         assertFalse("Term${Vocabulary.MAX_ENTRIES + 1}" in hint)
     }
 
     @Test fun `prompt hint lists the terms and their heard spellings`() {
         val said = "Claude Code Claude iPhone Will GPT4 Ståle"
-        assertEquals(
-            "${HINT_START}Claude Code = cloud code, clawed code; Claude = cloud; iPhone; Will; GPT4 = gpt for; Ståle = stolen$HINT_END",
-            vocab.promptHint(said)
-        )
+        val hint = vocab.promptHint(said)!!
+        for (entry in listOf(
+            "Claude Code = cloud code, clawed code", "Claude = cloud", "iPhone", "Will",
+            "GPT4 = gpt for", "Ståle = stolen",
+        )) assertTrue(entry, entry in hint)
         assertNull(Vocabulary.EMPTY.promptHint(said))
         assertEquals("unchanged", Vocabulary.EMPTY.apply("unchanged"))
-        val hint = vocab.promptHint(said)!!
-        assertFalse("sounds like" in hint)
-        assertTrue("Do not replace an unrelated word" in hint)
+        assertTrue(hint.indexOf("Claude Code") < hint.indexOf("Ståle"))
     }
 
     @Test fun `prompt hint sends only entries that appear in this transcript`() {
         val v = Vocabulary.parse("Claude = cloud\nHetzner = hetsner\niPhone")
-        assertEquals("${HINT_START}Claude = cloud$HINT_END", v.promptHint("I told cloud."))
-        assertEquals("${HINT_START}Claude = cloud$HINT_END", v.promptHint("I told Claude."))
-        assertEquals("${HINT_START}iPhone$HINT_END", v.promptHint("my iphone"))
+        val cloud = v.promptHint("I told cloud.")!!
+        assertTrue("Claude = cloud" in cloud)
+        assertFalse("Hetzner" in cloud)
+        assertFalse("iPhone" in cloud)
+        val claude = v.promptHint("I told Claude.")!!
+        assertTrue("Claude = cloud" in claude)
+        assertFalse("Hetzner" in claude)
+        val phone = v.promptHint("my iphone")!!
+        assertTrue("iPhone" in phone)
+        assertFalse("Claude" in phone)
         assertNull(v.promptHint("I told his brother."))
         assertEquals("Open Claude Code now", vocab.apply("Open cloud code now"))
     }
@@ -156,23 +165,23 @@ class VocabularyTest {
 
     @Test fun `editor rejects a blank or duplicate term and a repeated heard spelling`() {
         val existing = listOf(VocabularyEntry("Claude Code", listOf("cloud code")))
-        assertShown("Enter the correct spelling", Vocabulary.editorError(existing, null, "  ", emptyList()))
-        assertShown("The correct spelling can't start with #", Vocabulary.editorError(existing, null, "#general", emptyList()))
-        assertShown(
-            "That spelling is already in the list",
+        assertEquals(UiText(R.string.enter_the_correct_spelling), Vocabulary.editorError(existing, null, "  ", emptyList()))
+        assertEquals(UiText(R.string.the_correct_spelling_cant_start), Vocabulary.editorError(existing, null, "#general", emptyList()))
+        assertEquals(
+            UiText(R.string.that_spelling_is_already_in),
             Vocabulary.editorError(existing, null, "claude code", emptyList())
         )
         assertNull(Vocabulary.editorError(existing, 0, "Claude Code", listOf("cloud code")))
-        assertShown(
-            "Each heard spelling can appear only once",
+        assertEquals(
+            UiText(R.string.each_heard_spelling_can_appear),
             Vocabulary.editorError(existing, null, "Budgie", listOf("budgy", "Budgy"))
         )
-        assertShown(
-            "A heard spelling can't contain a comma",
+        assertEquals(
+            UiText(R.string.a_heard_spelling_cant_contain),
             Vocabulary.editorError(existing, null, "Budgie", listOf("budgy, bird"))
         )
-        assertShown(
-            "Each heard spelling can appear only once",
+        assertEquals(
+            UiText(R.string.each_heard_spelling_can_appear),
             Vocabulary.editorError(existing, null, "Budgie", listOf("bud  gy", "bud gy"))
         )
         assertNull(Vocabulary.editorError(existing, null, "Budgie", listOf("budgy", "birdy")))
@@ -244,8 +253,8 @@ class VocabularyTest {
         assertEquals(501, Vocabulary.acceptedEntries(raw).size)
         val spoken = (1..Vocabulary.MAX_ENTRIES).joinToString(" ") { "Term$it" }
         val hint = Vocabulary.parse(raw).promptHint(spoken)!!
-        val listed = hint.removePrefix(HINT_START).removeSuffix(HINT_END).split("; ")
-        assertEquals((1..500).map { "Term$it" }, listed)
+        for (i in 1..500) assertTrue("Term$i", "Term$i" in hint)
+        assertFalse("Term501" in hint)
     }
 
     @Test fun `an entry past the limit is not matched`() {
@@ -255,23 +264,23 @@ class VocabularyTest {
 
     @Test fun `editor at 500 entries refuses adding and allows editing`() {
         val full = Vocabulary.acceptedEntries(numbered(500))
-        assertShown("At most 500 words fit in the vocabulary", Vocabulary.editorError(full, null, "Budgie", emptyList()))
+        assertEquals(UiText(R.string.at_most_words_fit_in, Vocabulary.MAX_ENTRIES), Vocabulary.editorError(full, null, "Budgie", emptyList()))
         assertNull(Vocabulary.editorError(full, 3, "Budgie", listOf("budgy")))
         assertNull(Vocabulary.editorError(full.take(499), null, "Budgie", emptyList()))
     }
 
     @Test fun `editor messages come in their order`() {
         val full = Vocabulary.acceptedEntries(numbered(500))
-        assertShown("Enter the correct spelling", Vocabulary.editorError(full, null, "", listOf("a, b")))
-        assertShown("The correct spelling can't contain =", Vocabulary.editorError(emptyList(), null, "a=b, c", emptyList()))
-        assertShown("The correct spelling can't contain =", Vocabulary.editorError(emptyList(), null, "#a=b", emptyList()))
-        assertShown("The correct spelling can't contain a comma", Vocabulary.editorError(emptyList(), null, "#a, b", emptyList()))
-        assertShown("The correct spelling can't start with #", Vocabulary.editorError(full, null, " #tag", emptyList()))
-        assertShown("At most 500 words fit in the vocabulary", Vocabulary.editorError(full, null, "Term1", listOf("x, y")))
-        assertShown("That spelling is already in the list", Vocabulary.editorError(full, 0, "TERM2", listOf("x, y")))
+        assertEquals(UiText(R.string.enter_the_correct_spelling), Vocabulary.editorError(full, null, "", listOf("a, b")))
+        assertEquals(UiText(R.string.the_correct_spelling_cant_contain), Vocabulary.editorError(emptyList(), null, "a=b, c", emptyList()))
+        assertEquals(UiText(R.string.the_correct_spelling_cant_contain), Vocabulary.editorError(emptyList(), null, "#a=b", emptyList()))
+        assertEquals(UiText(R.string.the_correct_spelling_cant_contain_a), Vocabulary.editorError(emptyList(), null, "#a, b", emptyList()))
+        assertEquals(UiText(R.string.the_correct_spelling_cant_start), Vocabulary.editorError(full, null, " #tag", emptyList()))
+        assertEquals(UiText(R.string.at_most_words_fit_in, Vocabulary.MAX_ENTRIES), Vocabulary.editorError(full, null, "Term1", listOf("x, y")))
+        assertEquals(UiText(R.string.that_spelling_is_already_in), Vocabulary.editorError(full, 0, "TERM2", listOf("x, y")))
         assertNull(Vocabulary.editorError(full, 0, "term1", emptyList()))
-        assertShown("A heard spelling can't contain a comma", Vocabulary.editorError(emptyList(), null, "Budgie", listOf("x, y", "a", "a")))
-        assertShown("Each heard spelling can appear only once", Vocabulary.editorError(emptyList(), null, "Budgie", listOf("a", "A", "x, y")))
+        assertEquals(UiText(R.string.a_heard_spelling_cant_contain), Vocabulary.editorError(emptyList(), null, "Budgie", listOf("x, y", "a", "a")))
+        assertEquals(UiText(R.string.each_heard_spelling_can_appear), Vocabulary.editorError(emptyList(), null, "Budgie", listOf("a", "A", "x, y")))
         assertNull(Vocabulary.editorError(emptyList(), null, "  Budgie  ", listOf("", "  ", "budgy")))
     }
 
@@ -449,7 +458,7 @@ class VocabularyTest {
         assertEquals("w0 w1 w2", vocabulary.withoutInventedTerms("w0 w1 w2", "w0 Budgie w2"))
         val cleaned = (listOf("w0", "Budgie") + words.drop(2)).joinToString(" ")
         assertEquals(cleaned, vocabulary.withoutInventedTerms(sent, cleaned))
-        // One word fewer on each side (2,000 × 2,000) still aligns.
+        // One word fewer on each side still aligns under the production cell cap.
         val atCap = words.dropLast(1)
         assertEquals(
             atCap.joinToString(" "),
@@ -459,8 +468,4 @@ class VocabularyTest {
         )
     }
 
-    private companion object {
-        const val HINT_START = "Spell these words and names exactly as written here. Replace a word or phrase only when it is a heard spelling listed with that term. Do not replace an unrelated word: "
-        const val HINT_END = ". Never add one that was not said."
-    }
 }

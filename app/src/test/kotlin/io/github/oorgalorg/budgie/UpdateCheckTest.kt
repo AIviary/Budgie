@@ -84,7 +84,7 @@ class UpdateCheckTest {
             release("v1.13.3", pre = false),
         )
         assertEquals("1.13.3", UpdateCheck.offer(releases, onStable, includeBeta = false)?.versionName)
-        assertShown("Update available: 1.13.3", UpdateCheck.rowSubtitle(UpdateCheck.offer(releases, onStable, false)))
+        assertEquals(UiText(R.string.update_available, "1.13.3"), UpdateCheck.rowSubtitle(UpdateCheck.offer(releases, onStable, false)))
     }
 
     // --- Failed check ---
@@ -92,8 +92,8 @@ class UpdateCheckTest {
     @Test fun `a failed parse leaves no list, and the row stays quiet`() {
         assertNull(UpdateCheck.parseReleases("<html>no</html>"))
         assertNull(UpdateCheck.parseReleases("""{"message":"API rate limit"}"""))
-        assertEquals(UpdateCheck.QUIET_SUBTITLE, UpdateCheck.rowSubtitle(null))
-        assertEquals(UpdateCheck.RELEASES_PAGE, UpdateCheck.openUrl(null))
+        assertEquals(UiText(R.string.opens_the_github_release_page), UpdateCheck.rowSubtitle(null))
+        assertEquals("https://github.com/AIviary/Budgie/releases", UpdateCheck.openUrl(null))
     }
 
     @Test fun `a failed check does not replace a stored list`() {
@@ -103,11 +103,11 @@ class UpdateCheckTest {
         UpdateCheck.storeFailure(prefs, 10_000L)
         assertEquals(stored, UpdateCheck.cachedReleases(prefs))
         assertEquals(10_000L, UpdateCheck.lastCheckMs(prefs))
-        assertShown("Update available: 2.0.3", UpdateCheck.rowSubtitle(UpdateCheck.offer(stored, installed, false)))
+        assertEquals(UiText(R.string.update_available, "2.0.3"), UpdateCheck.rowSubtitle(UpdateCheck.offer(stored, installed, false)))
         val empty = FakePrefs()
         UpdateCheck.storeFailure(empty, 10_000L)
         assertNull(UpdateCheck.cachedReleases(empty))
-        assertEquals(UpdateCheck.QUIET_SUBTITLE, UpdateCheck.rowSubtitle(null))
+        assertEquals(UiText(R.string.opens_the_github_release_page), UpdateCheck.rowSubtitle(null))
     }
 
     @Test fun `GitHub JSON keeps drafts out and reads a versionCode in the body`() {

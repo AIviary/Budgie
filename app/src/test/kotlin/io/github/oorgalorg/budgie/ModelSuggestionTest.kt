@@ -19,7 +19,7 @@ class ModelSuggestionTest {
         suggestModels(spoken, phone, memory).let { it.first.model.name to it.second?.model?.name }
 
     /** What the assistant shows of a suggestion: the model, why, and the red lines. */
-    private fun Suggested.said() = listOf(model.name, reason?.shown) + issues.map { it.shown }
+    private fun Suggested.said() = listOf(model.name, reason) + issues
 
     @Test fun `the models when the phone has the same language`() {
         assertEquals("Parakeet Ultra" to "Parakeet 110M", names("en", from6))
@@ -65,25 +65,38 @@ class ModelSuggestionTest {
         fun said(spoken: String, memory: PhoneMemory, phone: String) = suggestModels(spoken, phone, memory).let { listOfNotNull(it.first.said(), it.second?.said()) }
         assertEquals(
             listOf(
-                listOf("Parakeet Ultra", "Best model for English on this phone", "Doesn't support Hindi"),
-                listOf("Whisper Small", "Supports both English and Hindi", "Only fair accuracy in English"),
+                listOf(
+                    "Parakeet Ultra",
+                    UiText(R.string.reason_best_for, UiText.Language("en")),
+                    UiText(R.string.issue_not_supported, UiText.Language("hi")),
+                ),
+                listOf(
+                    "Whisper Small",
+                    UiText(R.string.reason_supports_both, UiText.Language("en"), UiText.Language("hi")),
+                    UiText(R.string.issue_fair, UiText.Language("en")),
+                ),
             ),
             said("en", from6, "hi"),
         )
         assertEquals(
             listOf(
                 listOf(
-                    "Canary 180M Flash", "Best model for both English and Spanish on this phone",
-                    "Can't detect which language you speak: change Your language in the settings each time you switch",
+                    "Canary 180M Flash",
+                    UiText(R.string.reason_best_for_both, UiText.Language("en"), UiText.Language("es")),
+                    UiText(R.string.issue_one_language),
                 ),
-                listOf("Parakeet Ultra", "More accurate than the suggested model", "May be slow on this phone"),
+                listOf("Parakeet Ultra", UiText(R.string.reason_better), UiText(R.string.fit_may_be_slow)),
             ),
             said("en", under6, "es"),
         )
         assertEquals(
             listOf(
-                listOf("Parakeet Ultra", "Best model for German on this phone"),
-                listOf("Canary 180M Flash", "Smaller download than the suggested model", "Less accurate than Parakeet Ultra"),
+                listOf("Parakeet Ultra", UiText(R.string.reason_best_for, UiText.Language("de"))),
+                listOf(
+                    "Canary 180M Flash",
+                    UiText(R.string.reason_smaller_download),
+                    UiText(R.string.issue_less_accurate, "Parakeet Ultra"),
+                ),
             ),
             said("de", from6, "de"),
         )
@@ -151,18 +164,18 @@ class ModelSuggestionTest {
     }
 
     @Test fun `the languages line names the language when the model knows it among many`() {
-        fun line(name: String, spoken: String) = TestStrings.of(languagesText(MODEL_CATALOG.first { it.name == name }, spoken))
-        assertEquals("25 European languages, including Spanish", line("Parakeet Ultra", "es"))
-        assertEquals("25 European languages", line("Parakeet Ultra", "th"))
-        assertEquals("99 languages, including Thai", line("Whisper Small", "th"))
-        assertEquals("99 languages", line("Whisper Small", "yue"))
-        assertEquals("English only", line("Parakeet 110M", "en"))
-        assertEquals("Mandarin, Cantonese, Japanese, Korean and English", line("SenseVoice Small", "yue"))
-        assertEquals("English, German, French and Spanish", line("Canary 180M Flash", "de"))
-        assertEquals("30 languages, including Hindi", line("Qwen3-ASR 0.6B", "hi"))
-        assertEquals(30, ModelLanguages.QWEN.codes.size)
-        assertEquals(25, ModelLanguages.EUROPEAN.codes.size)
-        assertEquals(99, ModelLanguages.WHISPER.codes.size)
-        for (set in ModelLanguages.entries) assertTrue(set.name, languages.containsAll(set.codes))
+        fun line(archive: String, spoken: String) = languagesText(MODEL_CATALOG.first { it.archive == archive }, spoken)
+        assertEquals(UiText(R.string.languages_european_including, UiText.Language("es")), line("sherpa-onnx-parakeet-ultra-int8", "es"))
+        assertEquals(UiText(R.string.languages_european), line("sherpa-onnx-parakeet-ultra-int8", "th"))
+        assertEquals(UiText(R.string.languages_whisper_including, UiText.Language("th")), line("sherpa-onnx-whisper-small", "th"))
+        assertEquals(UiText(R.string.languages_whisper), line("sherpa-onnx-whisper-small", "yue"))
+        assertEquals(UiText(R.string.languages_english), line("sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8", "en"))
+        assertEquals(UiText(R.string.languages_sense_voice), line("sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17", "yue"))
+        assertEquals(UiText(R.string.languages_canary), line("sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8", "de"))
+        assertEquals(UiText(R.string.languages_qwen_including, UiText.Language("hi")), line("sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25", "hi"))
+        for (set in ModelLanguages.entries) {
+            assertTrue(set.name, set.codes.isNotEmpty())
+            assertTrue(set.name, languages.containsAll(set.codes))
+        }
     }
 }

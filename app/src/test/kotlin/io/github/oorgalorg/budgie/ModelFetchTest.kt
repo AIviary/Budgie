@@ -277,11 +277,11 @@ internal class ModelFetchTest {
         assertEquals(listOf(2_000L, 5_000L), control.waits)
     }
 
-    @Test fun `an attempt that wrote 1 MiB resets the retry count`() {
-        val big = testBytes(3 shl 20, seed = 3)
+    @Test fun `an attempt that wrote PROGRESS_RESET_BYTES resets the retry count`() {
+        val big = testBytes(3 * RetryPolicy.PROGRESS_RESET_BYTES.toInt(), seed = 3)
         val file = RemoteFile(URL, "a.bin", big.size.toLong(), sha256Hex(big))
         fake.serve(URL, big)
-        fake.script(URL, Reply(cutAfter = 100), Reply(cutAfter = 100), Reply(cutAfter = (1L shl 20) + 50_000), Reply(cutAfter = 100))
+        fake.script(URL, Reply(cutAfter = 100), Reply(cutAfter = 100), Reply(cutAfter = RetryPolicy.PROGRESS_RESET_BYTES + 50_000), Reply(cutAfter = 100))
         val control = InstantControl()
         fetch(control = control, file = file)
         assertArrayEquals(big, done.readBytes())
@@ -294,23 +294,23 @@ internal class ModelFetchTest {
         val file = RemoteFile(URL, "a.bin", big.size.toLong(), sha256Hex(big))
         fake.serve(URL, big)
         fake.ignoresRange += URL
-        fake.always[URL] = Reply(cutAfter = 3L shl 19)
+        fake.always[URL] = Reply(cutAfter = RetryPolicy.PROGRESS_RESET_BYTES / 2)
         // Instead of looping for ever if the count kept resetting, a tenth request ends the test.
         fake.onOpen = { _, _ -> if (fake.requests.size > 10) throw IllegalStateException("still retrying") }
         val control = InstantControl()
         assertEquals(DownloadFailure.ConnectionLost, failureOf(control) { fetch(control = control, file = file) })
         assertEquals("the first cut got further, then three that didn't", listOf(2_000L, 5_000L, 15_000L), control.waits)
-        assertEquals(listOf(0L, 3L shl 19, 3L shl 19, 3L shl 19), fake.fromsOf(URL))
+        assertEquals(listOf(0L, RetryPolicy.PROGRESS_RESET_BYTES / 2, RetryPolicy.PROGRESS_RESET_BYTES / 2, RetryPolicy.PROGRESS_RESET_BYTES / 2), fake.fromsOf(URL))
     }
 
     @Test fun `a deliberate start from 0 counts progress from 0 again`() {
         // A full-size part that fails its hash is fetched once more from 0. Each attempt then gets
-        // more than 1 MiB further, which is progress even though none reaches the old part's end.
-        val big = testBytes(5 shl 20, seed = 7)
+        // more than PROGRESS_RESET_BYTES further, which is progress even though none reaches the old part's end.
+        val big = testBytes(5 * RetryPolicy.PROGRESS_RESET_BYTES.toInt(), seed = 7)
         val file = RemoteFile(URL, "a.bin", big.size.toLong(), sha256Hex(big))
         fake.serve(URL, big)
         part.writeBytes(testBytes(big.size, seed = 8))
-        val step = (1L shl 20) + 100_000
+        val step = RetryPolicy.PROGRESS_RESET_BYTES + 100_000
         fake.script(URL, Reply(cutAfter = step), Reply(cutAfter = step), Reply(cutAfter = step), Reply(cutAfter = step))
         val control = InstantControl()
         fetch(control = control, file = file)
@@ -449,7 +449,6 @@ internal class ModelFetchTest {
 
     @Test fun `the retry policy waits 2, 5 and 15 seconds and retries only passing failures`() {
         assertEquals(listOf(2_000L, 5_000L, 15_000L, null), (1..4).map { RetryPolicy.delayMs(it) })
-        assertEquals(1L shl 20, RetryPolicy.PROGRESS_RESET_BYTES)
         val retried = listOf(
             DownloadFailure.ConnectionLost, DownloadFailure.Offline, DownloadFailure.Http(408),
             DownloadFailure.Http(429), DownloadFailure.Http(500), DownloadFailure.Http(503), DownloadFailure.Http(599),

@@ -89,7 +89,7 @@ class CleanupPromptsTest {
         val prefs = FakePrefs()
         CleanupPrompts.migratePrefs(prefs)
         assertEquals(CleanupPrompts.SIMPLE, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT.key, null))
-        assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.selectedText(prefs))
+        assertEquals(CleanupComposer.compose(CleanupStyle.EVERYDAY.settings), CleanupPrompts.selectedText(prefs))
 
         val prompt = SavedCleanupPrompt("p1", "Mail", "Write as an email.")
         CleanupPrompts.upsert(prefs, prompt)
@@ -99,12 +99,12 @@ class CleanupPromptsTest {
 
         CleanupPrompts.select(prefs, CleanupPrompts.DEV)
         assertEquals(CleanupPrompts.DEV, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT.key, null))
-        assertEquals(PostProcessor.DEV_PROMPT, CleanupPrompts.selectedText(prefs))
+        assertEquals(CleanupComposer.compose(CleanupStyle.DEV.settings), CleanupPrompts.selectedText(prefs))
 
         CleanupPrompts.select(prefs, "p1")
         CleanupPrompts.delete(prefs, "p1")
         assertEquals(CleanupPrompts.SIMPLE, prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT.key, null))
-        assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.selectedText(prefs))
+        assertEquals(CleanupComposer.compose(CleanupStyle.EVERYDAY.settings), CleanupPrompts.selectedText(prefs))
         assertTrue(CleanupPrompts.load(prefs).custom.isEmpty())
     }
 
@@ -113,7 +113,7 @@ class CleanupPromptsTest {
             Prefs.SELECTED_CLEANUP_PROMPT.key to CleanupPrompts.DEV,
             Prefs.POST_PROCESSING_PROMPT.key to PostProcessor.SIMPLE_PROMPT,
         )
-        assertEquals(PostProcessor.DEV_PROMPT, CleanupPrompts.selectedText(prefs))
+        assertEquals(CleanupComposer.compose(CleanupStyle.DEV.settings), CleanupPrompts.selectedText(prefs))
     }
 
     @Test fun `copy names`() {
@@ -128,8 +128,8 @@ class CleanupPromptsTest {
         val copied = SavedCleanupPrompt("copy", "Everyday copy", PostProcessor.SIMPLE_PROMPT)
         CleanupPrompts.upsert(prefs, copied)
         assertEquals("copy", prefs.getString(Prefs.SELECTED_CLEANUP_PROMPT.key, null))
-        assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.selectedText(prefs))
-        assertShown("Everyday copy", CleanupPrompts.selectedName(prefs))
+        assertEquals(CleanupComposer.compose(CleanupStyle.EVERYDAY.settings), CleanupPrompts.selectedText(prefs))
+        assertEquals(UiText.Raw("Everyday copy"), CleanupPrompts.selectedName(prefs))
     }
 
     @Test fun `migratePrefs keeps an old custom prompt from the string keys`() {
@@ -203,7 +203,7 @@ class CleanupPromptsTest {
         )
         // Reading alone changes nothing.
         CleanupPrompts.migratePrefs(prefs)
-        assertEquals(PostProcessor.SIMPLE_PROMPT, CleanupPrompts.selectedText(prefs))
+        assertEquals(CleanupComposer.compose(CleanupStyle.EVERYDAY.settings), CleanupPrompts.selectedText(prefs))
         assertEquals(broken, prefs.getString(Prefs.CUSTOM_CLEANUP_PROMPTS.key, null))
         assertFalse(prefs.contains(CleanupPrompts.UNREADABLE_BACKUP))
 
@@ -329,7 +329,7 @@ class CleanupPromptsTest {
         assertEquals(4, oldSimplePrompts.toSet().size)
         for (old in oldSimplePrompts + oldSimplePrompts113) {
             assertNotEquals(PostProcessor.SIMPLE_PROMPT, old)
-            assertEquals(old.take(40), PostProcessor.SIMPLE_PROMPT, PostProcessor.migratePrompt(old))
+            assertEquals(old.take(40), CleanupComposer.compose(CleanupStyle.EVERYDAY.settings), PostProcessor.migratePrompt(old))
         }
     }
 
@@ -337,7 +337,7 @@ class CleanupPromptsTest {
         for (file in listOf("legacy_dev_prompt.txt", "legacy_dev_prompt_rule0.txt")) {
             val old = javaClass.classLoader!!.getResource(file)!!.readText()
             assertNotEquals(PostProcessor.DEV_PROMPT, old)
-            assertEquals(file, PostProcessor.DEV_PROMPT, PostProcessor.migratePrompt(old))
+            assertEquals(file, CleanupComposer.compose(CleanupStyle.DEV.settings), PostProcessor.migratePrompt(old))
         }
     }
 
@@ -352,9 +352,10 @@ class CleanupPromptsTest {
         assertEquals("", PostProcessor.migratePrompt(""))
     }
 
-    @Test fun `the current Simple prompt still covers what the old ones added`() {
-        for (phrase in listOf("restart of a broken phrase", "End questions", "corrects themselves", "Number ordered steps", "listed items as a list")) {
-            assertTrue(phrase, phrase in PostProcessor.SIMPLE_PROMPT)
-        }
+    @Test fun `the current Simple prompt is the Everyday composer output`() {
+        assertEquals(CleanupComposer.compose(CleanupStyle.EVERYDAY.settings), PostProcessor.SIMPLE_PROMPT)
+        assertEquals(CleanupComposer.compose(CleanupStyle.DEV.settings), PostProcessor.DEV_PROMPT)
+        assertTrue(PostProcessor.KEEP_LANGUAGE in PostProcessor.SIMPLE_PROMPT)
+        assertTrue(PostProcessor.DEV_PROMPT.endsWith(PostProcessor.TECHNICAL_KEEP_LANGUAGE))
     }
 }

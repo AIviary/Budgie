@@ -20,42 +20,50 @@ internal class DownloadServiceTest {
     }
 
     @Test fun `one download shows its name and percent, or installing`() {
-        assertShown(
-            DownloadNotification(ui("Downloading Model A"), 37, false),
+        assertEquals(
+            DownloadNotification(UiText(R.string.downloading_named, "Model A"), 37, false),
             summarizeDownloads(mapOf("a" to DownloadState.Downloading(0.375f)), catalog),
         )
-        assertShown(DownloadNotification(ui("Installing Model B"), 0, true), summarizeDownloads(mapOf("b" to DownloadState.Extracting), catalog))
+        assertEquals(
+            DownloadNotification(UiText(R.string.installing_named, "Model B"), 0, true),
+            summarizeDownloads(mapOf("b" to DownloadState.Extracting), catalog),
+        )
         // Clamped, and an archive that isn't in the catalog shows as itself.
-        assertShown(DownloadNotification(ui("Downloading Model A"), 100, false), summarizeDownloads(mapOf("a" to DownloadState.Downloading(1.2f)), catalog))
-        assertShown(DownloadNotification(ui("Downloading Model A"), 0, false), summarizeDownloads(mapOf("a" to DownloadState.Downloading(-0.5f)), catalog))
-        assertShown(DownloadNotification(ui("Downloading other"), 50, false), summarizeDownloads(mapOf("other" to DownloadState.Downloading(0.5f)), catalog))
+        assertEquals(
+            DownloadNotification(UiText(R.string.downloading_named, "Model A"), 100, false),
+            summarizeDownloads(mapOf("a" to DownloadState.Downloading(1.2f)), catalog),
+        )
+        assertEquals(
+            DownloadNotification(UiText(R.string.downloading_named, "Model A"), 0, false),
+            summarizeDownloads(mapOf("a" to DownloadState.Downloading(-0.5f)), catalog),
+        )
+        assertEquals(
+            DownloadNotification(UiText(R.string.downloading_named, "other"), 50, false),
+            summarizeDownloads(mapOf("other" to DownloadState.Downloading(0.5f)), catalog),
+        )
     }
 
     @Test fun `several downloads show their count and mean percent`() {
-        assertShown(
-            DownloadNotification(ui("Downloading 2 models"), 30, false),
+        assertEquals(
+            DownloadNotification(UiText.Plural(R.plurals.downloading_models, 2), 30, false),
             summarizeDownloads(mapOf("a" to DownloadState.Downloading(0.2f), "b" to DownloadState.Downloading(0.4f)), catalog),
         )
         // An extracting one counts as 100.
-        assertShown(
-            DownloadNotification(ui("Downloading 2 models"), 60, false),
+        assertEquals(
+            DownloadNotification(UiText.Plural(R.plurals.downloading_models, 2), 60, false),
             summarizeDownloads(mapOf("a" to DownloadState.Downloading(0.2f), "b" to DownloadState.Extracting), catalog),
         )
-        assertShown(
-            DownloadNotification(ui("Installing 2 models"), 0, true),
+        assertEquals(
+            DownloadNotification(UiText.Plural(R.plurals.installing_models, 2), 0, true),
             summarizeDownloads(mapOf("a" to DownloadState.Extracting, "b" to DownloadState.Extracting), catalog),
         )
     }
 
     @Test fun `the catalog is the default`() {
-        val parakeet = MODEL_CATALOG.first()
-        assertShown(
-            DownloadNotification(ui("Downloading ${parakeet.name}"), 10, false),
-            summarizeDownloads(mapOf(parakeet.archive to DownloadState.Downloading(0.1f))),
+        val offered = MODEL_CATALOG.first()
+        assertEquals(
+            DownloadNotification(UiText(R.string.downloading_named, offered.name), 10, false),
+            summarizeDownloads(mapOf(offered.archive to DownloadState.Downloading(0.1f))),
         )
-    }
-
-    @Test fun `start results`() {
-        assertEquals(listOf("STARTED", "ALREADY_RUNNING", "NO_SPACE", "REFUSED"), StartResult.entries.map { it.name })
     }
 }

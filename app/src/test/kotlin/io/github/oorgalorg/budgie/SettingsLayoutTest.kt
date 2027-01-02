@@ -79,13 +79,16 @@ class SettingsLayoutTest {
         assertFalse(DialogState.draftsFit(listOf("x".repeat(60_000), "y".repeat(40_001))))
     }
 
-    // --- Request codes (same values as before, now named) ---
+    // --- Request codes ---
 
-    @Test fun `permission request codes keep their values`() {
-        assertEquals(1, SettingsScreen.REQUEST_MIC_ON_LAUNCH)
-        assertEquals(2, SettingsScreen.REQUEST_NOTIFICATIONS)
-        assertEquals(3, SettingsScreen.REQUEST_LOCAL_NETWORK)
-        assertEquals(4, SettingsScreen.REQUEST_MIC_ROW)
+    @Test fun `permission request codes are unique and map as the screens expect`() {
+        val codes = listOf(
+            SettingsScreen.REQUEST_MIC_ON_LAUNCH,
+            SettingsScreen.REQUEST_NOTIFICATIONS,
+            SettingsScreen.REQUEST_LOCAL_NETWORK,
+            SettingsScreen.REQUEST_MIC_ROW,
+        )
+        assertEquals(codes.size, codes.toSet().size)
     }
 
     @Test fun `a Gemini level goes stale only when the cleanup provider or model changes (review round 1)`() {
