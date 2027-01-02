@@ -76,12 +76,21 @@ android {
         }
     }
 
-    // foss: GitHub and F-Droid, with no Google Play library. play: Google Play. Both keep one
+    // foss: GitHub and F-Droid, with no Google Play library. play: Google Play. These two keep one
     // applicationId, so a Play install and a GitHub install are the same app.
     flavorDimensions += "store"
     productFlavors {
         create("foss") { dimension = "store" }
         create("play") { dimension = "store" }
+        // Budgie Lab keeps every dictation for study (docs/lab.md). It is never published, and its
+        // own app ID lets it sit beside Budgie.
+        create("lab") {
+            dimension = "store"
+            applicationIdSuffix = ".lab"
+            manifestPlaceholders["appLabel"] = "Budgie Lab"
+            manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher_test"
+            resValue("string", "ime_subtype_label", "Budgie Lab")
+        }
     }
 
     // Release builds are signed with a fixed key from the environment (see .github/workflows/release.yml),
@@ -145,6 +154,9 @@ android {
             res.srcDir("src/testApp/res")
         }
     }
+
+    // Lab wears the test icon, to tell it from Budgie.
+    sourceSets.named("lab") { res.srcDir("src/testApp/res") }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

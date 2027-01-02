@@ -220,13 +220,13 @@ jobs:
       # The release build runs R8, which only fails here, not in a debug build.
       # On a pull request that release APK is the install build: not debuggable, test app ID,
       # signed with the debug key. The release key stays off pull request jobs.
-      # Only foss APKs are built. play gets its unit tests, a compile and Lint. A play APK
+      # Only foss APKs are built. play and lab get their unit tests, a compile and Lint. A play APK
       # would reuse the foss native build, so it would add only about a minute.
       - if: steps.scope.outputs.docs_only != 'true'
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
-          ./gradlew testFossDebugUnitTest testPlayDebugUnitTest assembleFossDebug assembleFossRelease \
-            lintFossDebug compilePlayDebugKotlin lintPlayDebug
+          ./gradlew testFossDebugUnitTest testPlayDebugUnitTest testLabDebugUnitTest assembleFossDebug assembleFossRelease \
+            lintFossDebug compilePlayDebugKotlin lintPlayDebug lintLabDebug
         env:
           DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
           DEBUG_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}

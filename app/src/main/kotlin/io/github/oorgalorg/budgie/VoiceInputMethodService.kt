@@ -111,6 +111,12 @@ class VoiceInputMethodService : InputMethodService() {
 
         override fun captureTarget() = Unit
 
+        override fun inPassword(onResult: (Boolean) -> Unit) {
+            main.post {
+                onResult(startedInPassword || currentInputEditorInfo?.let { InputTypes.isPassword(it.inputType) } == true)
+            }
+        }
+
         override fun currentApp(): String? = keyboardEditorApp(currentInputEditorInfo?.packageName)
 
         override fun insert(text: String, onResult: (InsertResult) -> Unit) {

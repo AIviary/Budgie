@@ -1,5 +1,6 @@
 package io.github.oorgalorg.budgie
 
+import android.content.Context
 import android.util.Log
 import android.view.View
 import androidx.activity.ComponentActivity
@@ -22,6 +23,11 @@ import com.google.android.play.core.install.model.UpdateAvailability
  */
 internal object Store {
     const val PLAY = true
+
+    /** Dictations are kept only by the `lab` flavor. */
+    @Suppress("UNUSED_PARAMETER")
+    fun archive(context: Context): DictationArchive? = null
+    val row: StoreRow? = null
 
     /**
      * Play's flexible In-App Updates on [activity]: at each resume, asks Play at most once a day

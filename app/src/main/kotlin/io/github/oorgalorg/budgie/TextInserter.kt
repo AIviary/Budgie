@@ -155,6 +155,23 @@ internal class TextInserter(
         }
     }
 
+    /**
+     * Asks on the insert thread, after any capture, whether the dictation started in a password
+     * field or one has focus now. True when that can't be told.
+     */
+    @AnyThread
+    fun inPassword(onResult: (Boolean) -> Unit) {
+        val posted = post {
+            onResult(try {
+                target.password || typingInput().second || focusedInput()?.password == true
+            } catch (t: Throwable) {
+                Log.w(TAG, "Looking for a password field failed", t)
+                true
+            })
+        }
+        if (!posted) onResult(true)
+    }
+
     /** Frees the captured field after any queued work, then ends the thread. Later calls do nothing. */
     @AnyThread
     fun close() {

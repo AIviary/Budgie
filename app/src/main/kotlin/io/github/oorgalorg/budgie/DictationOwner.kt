@@ -26,6 +26,7 @@ import io.github.oorgalorg.budgie.Prefs.cleanupMode
 import io.github.oorgalorg.budgie.Prefs.geminiThinkingLevel
 import java.util.concurrent.CompletableFuture
 import java.io.File
+import java.time.Instant
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -47,6 +48,8 @@ internal interface DictationHost {
     fun onOwnerStateChanged()
     fun dismissPerch()
     fun captureTarget()
+    /** Whether the dictation started in a password field or is in one now; true when unknown. Any thread. */
+    fun inPassword(onResult: (Boolean) -> Unit)
     fun currentApp(): String?
     fun insert(text: String, onResult: (InsertResult) -> Unit)
     fun reportInsert(result: InsertResult, feedback: UiText?)
@@ -580,7 +583,72 @@ internal class DictationOwner(private val context: Context) {
     /** Applies an ending from [DictationFlow]: its state, and its message if there is one. */
     @AnyThread
     private fun conclude(outcome: Outcome, sessionId: Long?) {
-        enter(outcome.next, sessionId) { outcome.message?.let { showFeedback(it, outcome.durationMs) } }
+        enter(outcome.next, sessionId) {
+            outcome.message?.let { showFeedback(it, outcome.durationMs) }
+            archiveEnding(outcome)
+        }
+    }
+
+    // --- The dictation archive (only the lab flavor has one) ---
+
+    private val archive: DictationArchive? = Store.archive(context)
+    /** The current dictation, kept over its retries. Written on the main thread; null without an [archive]. */
+    @Volatile private var record: DictationRecord? = null
+    /** When the last stop or retry began transcribing. */
+    @Volatile private var transcribingSince = 0L
+
+    @AnyThread
+    private fun recordOf(sessionId: Long): DictationRecord? = record?.takeIf { it.sessionId == sessionId }
+
+    @MainThread
+    private fun checkRecordField() {
+        val checked = record ?: return
+        host?.inPassword(checked::sawField)
+    }
+
+    /** An ending without an insert. A retry goes on with the same record, so a later save replaces this one. */
+    @MainThread
+    private fun archiveEnding(outcome: Outcome) {
+        val ended = record ?: return
+        if (outcome.next is Dictation.Idle) record = null
+        ended.status = if (outcome.message === DictationFlow.NO_SPEECH) DictationRecord.NO_SPEECH else DictationRecord.FAILED
+        ended.message = outcome.message?.let(context::text)
+        // Nothing was inserted, so no insert looked for a password field.
+        val place = host ?: return store(ended.apply { forbid() })
+        place.inPassword { password ->
+            ended.sawField(password)
+            store(ended)
+        }
+    }
+
+    @AnyThread
+    private fun store(record: DictationRecord) {
+        if (record.mayBeSaved) archive?.save(record) else archive?.delete(record.id)
+    }
+
+    /** The user discarded the dictation, so what an earlier failure saved goes too. */
+    @MainThread
+    private fun discardRecord() {
+        val discarded = record ?: return
+        record = null
+        discarded.forbid()
+        store(discarded)
+    }
+
+    @WorkerThread
+    private fun recordSpeech(into: DictationRecord, trim: Boolean) {
+        val prefs = prefs()
+        val local = prefs[Prefs.USE_LOCAL]
+        val cloud = prefs.transcriptionTarget()
+        into.speech = mapOf(
+            "local" to local,
+            "provider" to if (local) null else cloud.provider?.label,
+            "model" to if (local) wantedLoadKey()?.model else cloud.model,
+            "language" to prefs[Prefs.LANGUAGE],
+            "trim_silence" to trim,
+            "live_transcription" to prefs[Prefs.LIVE_TRANSCRIPTION],
+            "even_out_sound" to prefs[Prefs.CLEAN_AUDIO],
+        )
     }
 
     // --- Network steps and the watchdog ---
@@ -809,6 +877,7 @@ internal class DictationOwner(private val context: Context) {
         translateTo = null
         pickThisDictation = null
         cleanupThisDictation = false
+        record = null
         enter(Dictation.Idle, sessionId)
         releaseRecorder()?.live?.cancelLive()
         return true
@@ -825,6 +894,7 @@ internal class DictationOwner(private val context: Context) {
         translateTo = null
         pickThisDictation = null
         cleanupThisDictation = false
+        if (message == null) discardRecord() else record = null
         if (message == null) haptics.play(Haptic.DISCARD)
         enter(Dictation.Idle, sessionId) {
             if (message != null) showFeedback(message, 4000)
@@ -899,6 +969,10 @@ internal class DictationOwner(private val context: Context) {
         host?.captureTarget()
         val sessionId = advanceSession()
         dictationPath = path
+        record = archive?.let {
+            DictationRecord(Instant.now(), UpdateCheck.installed(context).versionName).also { new -> new.sessionId = sessionId }
+        }
+        checkRecordField()
         enter(Dictation.Recording(sessionId), sessionId)
         haptics.play(if (held && cleanup) Haptic.CLEANUP else Haptic.CLICK)
         handler.postDelayed(recordingLimit, limitMs)
@@ -1104,6 +1178,7 @@ internal class DictationOwner(private val context: Context) {
     fun stopAndTranscribe() {
         if (!dictation.recording) return
         val sessionId = state.activeSession
+        transcribingSince = SystemClock.elapsedRealtime()
         enter(Dictation.Transcribing(sessionId), sessionId)
         val session = releaseRecorder()
         haptics.play(Haptic.CLICK)
@@ -1129,6 +1204,10 @@ internal class DictationOwner(private val context: Context) {
             if (audio.isNotEmpty()) {
                 pcm = audio
                 state.setPending(sessionId, RetryPayload.Audio(audio))
+            }
+            recordOf(sessionId)?.let {
+                it.pcm = pcm
+                recordSpeech(it, trim)
             }
             // Decided before the segmenter is taken, so nothing between the two can throw.
             val whisper = whisperTranslates()
@@ -1190,6 +1269,9 @@ internal class DictationOwner(private val context: Context) {
         if (kept == null) return
         val sessionId = advanceSession()
         host?.captureTarget()
+        transcribingSince = SystemClock.elapsedRealtime()
+        record?.sessionId = sessionId
+        checkRecordField()
         // The payload stays on the state: a hold or the watchdog during the retry keeps it.
         enter(Dictation.Transcribing(sessionId, kept), sessionId)
         showFeedback(UiText(R.string.retrying), 1200)
@@ -1197,7 +1279,10 @@ internal class DictationOwner(private val context: Context) {
             // With a language still picked it translates again; otherwise it is cleaned up again.
             is RetryPayload.Text -> handleTranscriptionResult(kept.text, TranscriptSource.KEPT_TEXT, sessionId)
             // Untrimmed: a failed transcription retries the raw recording.
-            is RetryPayload.Audio -> worker(kept.pcm, sessionId) { transcribe(kept.pcm, trim = false, sessionId = sessionId) }
+            is RetryPayload.Audio -> worker(kept.pcm, sessionId) {
+                recordOf(sessionId)?.let { recordSpeech(it, trim = false) }
+                transcribe(kept.pcm, trim = false, sessionId = sessionId)
+            }
         }
     }
 
@@ -1505,6 +1590,13 @@ internal class DictationOwner(private val context: Context) {
         if (!state.isActive(sessionId)) return
         val words = vocabulary()
         val aiConfigured = prefs().postProcessingTarget().isConfigured
+        // A kept text was recorded when it was first heard.
+        if (source != TranscriptSource.KEPT_TEXT) recordOf(sessionId)?.let {
+            it.source = source
+            it.transcriptRaw = raw
+            it.transcript = if (source == TranscriptSource.RECOGNIZED) raw?.let(words::apply) else raw
+            it.transcribeMs = SystemClock.elapsedRealtime() - transcribingSince
+        }
         follow(DictationFlow.afterTranscript(raw, source, translateTo, cleanupThisDictation, aiConfigured, words), words, sessionId)
     }
 
@@ -1545,7 +1637,19 @@ internal class DictationOwner(private val context: Context) {
         val thinking = prefs.geminiThinkingLevel()
         // Every request the step may send; none on a custom server (a slow model on the user's computer).
         val handle = startNetworkStep(sessionId, PostProcessor.cleanupCallTimeoutMs(target, text, thinking))
+        val sentAt = SystemClock.elapsedRealtime()
+        val request = mapOf(
+            "provider" to target.provider?.label,
+            "model" to target.model,
+            "thinking_level" to thinking,
+            "translate_to" to translateTo,
+            "system" to "${PostProcessor.TRANSCRIPT_NOTE}\n\n$prompt",
+            "user" to PostProcessor.wrapTranscript(text),
+        )
+        recordOf(sessionId)?.cleanup = request
         PostProcessor.process(text, prompt, target, handle, thinking) { reply ->
+            recordOf(sessionId)?.cleanup =
+                request + mapOf("reply" to reply.text, "error" to reply.error, "ms" to SystemClock.elapsedRealtime() - sentAt)
             if (state.isActive(sessionId)) follow(read(reply), words, sessionId)
         }
     }
@@ -1626,7 +1730,18 @@ internal class DictationOwner(private val context: Context) {
                 finish(sessionId = sessionId)
                 return@runOnMain
             }
+            // Taken here: a hold during the insert frees the button for a new dictation.
+            val inserted = record
+            record = null
             inserter.insert(text) { result ->
+                inserted?.let {
+                    it.finalText = text
+                    it.insertResult = result
+                    it.status = if (result.inserted) DictationRecord.INSERTED else DictationRecord.NOT_INSERTED
+                    it.message = feedback?.let(context::text)
+                    it.sawField(result == InsertResult.PASSWORD)
+                    store(it)
+                }
                 handler.post {
                     if (!destroyed) inserter.reportInsert(result, feedback)
                     finish(sessionId = sessionId)

@@ -443,6 +443,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         override fun captureTarget() {
             inserter.captureTarget(hooksInput())
         }
+        override fun inPassword(onResult: (Boolean) -> Unit) = inserter.inPassword(onResult)
         override fun currentApp(): String? = this@WhisperAccessibilityService.currentApp()
         override fun insert(text: String, onResult: (InsertResult) -> Unit) {
             inserter.insert(text, onResult)

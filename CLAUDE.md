@@ -9,13 +9,14 @@ Budgie supports Gemini 3.1 and later only. Models older than Gemini 3.1 are unsu
 
 ## What this is
 
-Budgie is a single-module Android app (Kotlin package and namespace `io.github.oorgalorg.budgie`; app ID `io.github.oorgalorg.budgie` on `main`, tags, and local builds, and `io.github.oorgalorg.budgie.test` when CI sets `BUDGIE_TEST_BUILD=1` on pull requests; minSdk 30, targetSdk 37, compileSdk 37, JDK 17, arm64-v8a only; AGP 9 with its built-in Kotlin, Gradle 9; two product flavors with the same app ID: `foss` for GitHub and F-Droid, `play` for Google Play). It shows a floating push-to-talk overlay button, records audio, trims silence (Silero VAD), transcribes it locally (sherpa-onnx: Parakeet, Whisper, SenseVoice, Canary, Qwen3-ASR, Moonshine) or in the cloud (OpenAI, OpenRouter, Google Gemini, or a custom OpenAI-compatible server), optionally cleans up the text with a chat model from one of those providers, Claude (Anthropic Messages API), or Gemini (Google Gemini API), and inserts the result into the focused text field of whatever app is in the foreground. This repo (AIviary/Budgie) started as a fork of evilknivel/phone-whisper 1.3.0, itself a fork of kafkasl/phone-whisper; the code inherited from both has since been rewritten from written descriptions (docs/rewrite-plan.md, docs/specs/), and CI checks that none of it comes back. Version history lives in CHANGELOG.md.
+Budgie is a single-module Android app (Kotlin package and namespace `io.github.oorgalorg.budgie`; app ID `io.github.oorgalorg.budgie` on `main`, tags, and local builds, and `io.github.oorgalorg.budgie.test` when CI sets `BUDGIE_TEST_BUILD=1` on pull requests; minSdk 30, targetSdk 37, compileSdk 37, JDK 17, arm64-v8a only; AGP 9 with its built-in Kotlin, Gradle 9; two product flavors with the same app ID: `foss` for GitHub and F-Droid, `play` for Google Play; a third, `lab`, is an unpublished developer build that saves dictations, [docs/lab.md](docs/lab.md)). It shows a floating push-to-talk overlay button, records audio, trims silence (Silero VAD), transcribes it locally (sherpa-onnx: Parakeet, Whisper, SenseVoice, Canary, Qwen3-ASR, Moonshine) or in the cloud (OpenAI, OpenRouter, Google Gemini, or a custom OpenAI-compatible server), optionally cleans up the text with a chat model from one of those providers, Claude (Anthropic Messages API), or Gemini (Google Gemini API), and inserts the result into the focused text field of whatever app is in the foreground. This repo (AIviary/Budgie) started as a fork of evilknivel/phone-whisper 1.3.0, itself a fork of kafkasl/phone-whisper; the code inherited from both has since been rewritten from written descriptions (docs/rewrite-plan.md, docs/specs/), and CI checks that none of it comes back. Version history lives in CHANGELOG.md.
 
 ## Commands
 
 ```bash
 make build         # ./gradlew assembleFossDebug → app/build/outputs/apk/foss/debug/app-foss-debug.apk
-make test          # ./gradlew testFossDebugUnitTest testPlayDebugUnitTest
+make build-lab     # ./gradlew assembleLabDebug
+make test          # ./gradlew testFossDebugUnitTest testPlayDebugUnitTest testLabDebugUnitTest
 make integration-test MODELS=/dir WAV=/file.wav   # run every catalog model through the real JNI (Linux x64)
 make adb-install   # build + adb install -r
 make install       # build + scp the APK to a phone running Termux over SSH and open it there (PHONE_HOST is required, in .env or on the command line; SSH_PORT defaults to 8022)
@@ -50,6 +51,7 @@ Read the linked file before you change that subsystem. Do not use `@` imports fo
 - Logs: show field shape and methods tried; never dictated text or field text.
 - API keys: never put them in backups or saved state.
 - Local mode never falls back to the cloud.
+- Only the `lab` flavor may write a recording or dictated text to storage.
 - Accessibility consent is required before the accessibility settings.
 - Run `make test` and `make build`.
 - After a change to local transcription, the model catalog, or sherpa-onnx, run `make integration-test`.

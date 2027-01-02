@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English only: Budgie Lab is a developer build and isn't published. -->
+<resources>
+    <string name="lab_saved_dictations" translatable="false">Saved dictations</string>
+    <string name="lab_row" translatable="false">Budgie Lab keeps the audio and text of every dictation</string>
+    <string name="lab_note" translatable="false">Budgie Lab saves the recording, the transcript and the cleaned-up text of each dictation on this phone. Dictations into password fields and discarded ones are not saved. Nothing leaves the phone until you export it.</string>
+    <string name="lab_reading" translatable="false">Counting…</string>
+    <plurals name="lab_summary" translatable="false">
+        <item quantity="one">%1$d dictation, %2$s</item>
+        <item quantity="other">%1$d dictations, %2$s</item>
+    </plurals>
+    <string name="lab_export" translatable="false">Export</string>
+    <string name="lab_export_detail" translatable="false">Save everything as one ZIP file</string>
+    <string name="lab_exporting" translatable="false">Exporting…</string>
+    <string name="lab_exported" translatable="false">Exported</string>
+    <string name="lab_export_failed" translatable="false">The export failed. The saved dictations are still here.</string>
+    <string name="lab_delete_all" translatable="false">Delete all</string>
+    <string name="lab_delete_detail" translatable="false">Remove every saved dictation from this phone</string>
+    <string name="lab_delete_question" translatable="false">Delete all saved dictations?</string>
+    <string name="lab_delete_warning" translatable="false">Export them first if you still need them. This can\'t be undone.</string>
+    <string name="lab_delete_failed" translatable="false">Some dictations couldn\'t be deleted</string>
+    <string name="lab_save_failed" translatable="false">Budgie Lab couldn\'t save this dictation</string>
+</resources>

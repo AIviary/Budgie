@@ -29,12 +29,13 @@ The debug APK is `app/build/outputs/apk/foss/debug/app-foss-debug.apk`. With a p
 
 ## Flavors
 
-The app has two product flavors with the same `applicationId`:
+The app has two published product flavors with the same `applicationId`, and a developer build:
 
 - `foss`: the GitHub release and F-Droid. It has no Google Play, Play services or Firebase library. Each `foss` build runs `checkFossDependencies`, which fails when a `com.google.android.play`, `com.google.android.gms` or `com.google.firebase` module gets into `foss`.
 - `play`: Google Play. It adds Play's In-App Updates library (`com.google.android.play:app-update-ktx`).
+- `lab`: Budgie Lab, which saves every dictation for study. It has its own `applicationId` and is never published. See [docs/lab.md](docs/lab.md).
 
-Gradle task names contain the flavor: `assembleFossDebug`, `assembleFossRelease`, `testFossDebugUnitTest`, `testPlayDebugUnitTest`, `lintPlayDebug`, `bundlePlayRelease`. A task without a flavor, such as `assembleDebug`, builds both flavors. Both flavors share one native build for each build type, because their CMake settings are the same.
+Gradle task names contain the flavor: `assembleFossDebug`, `assembleFossRelease`, `testFossDebugUnitTest`, `testPlayDebugUnitTest`, `lintPlayDebug`, `bundlePlayRelease`. A task without a flavor, such as `assembleDebug`, builds every flavor. The flavors share one native build for each build type, because their CMake settings are the same.
 
 ## Native libraries
 
@@ -44,7 +45,8 @@ Gradle builds the sherpa-onnx v2.0.4 JNI library from the pinned submodules unde
 
 ```bash
 make build             # foss debug APK
-make test              # unit tests of both flavors
+make build-lab         # Budgie Lab debug APK
+make test              # unit tests of every flavor
 make integration-test MODELS=/dir WAV=en.wav [WAV_DE=de.wav] [WAVS_SENSE_VOICE=/dir] [DOWNLOAD=1]
 make adb-install       # build + install via ADB
 make clean

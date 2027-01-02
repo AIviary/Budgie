@@ -156,6 +156,7 @@ class MainActivity : StatusScreen() {
         }
 
         page.addView(sectionHeader("Budgie"))
+        Store.row?.let { row -> page.addHomeRow(getString(row.title), row.screen, R.drawable.ic_sym_download) { getString(row.subtitle) } }
         page.addHomeRow(getString(R.string.ai_services), ApiKeysActivity::class.java, R.drawable.ic_sym_key) { text(servicesSummary(prefs())) }
         page.addHomeRow(getString(R.string.battery_and_speed), BatterySettingsActivity::class.java, R.drawable.ic_sym_battery_full) {
             getString(SpeedPreset.of(prefs(), Runtime.getRuntime().availableProcessors(), CpuLayout.clusters())?.title ?: SpeedPreset.OWN_MIX)

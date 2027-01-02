@@ -28,15 +28,20 @@ ADB := $(if $(ANDROID_HOME),$(ANDROID_HOME)/platform-tools/adb,adb)
 SHERPA_LINUX_NAME := sherpa-onnx-v$(SHERPA_VERSION)-linux-x64-jni
 SHERPA_LINUX_JNI  := build/$(SHERPA_LINUX_NAME)/lib
 
-.PHONY: build test integration-test install adb-install push-model clean
+.PHONY: build build-lab test integration-test install adb-install push-model clean
 
 ## Build the foss debug app. Gradle extracts ONNX Runtime 1.32.0 from Maven Central.
 build:
 	./gradlew assembleFossDebug
 	@echo "APK: $(APK)"
 
+## Budgie Lab, the developer build that saves dictations (docs/lab.md).
+build-lab:
+	./gradlew assembleLabDebug
+	@echo "APK: app/build/outputs/apk/lab/debug/app-lab-debug.apk"
+
 test:
-	./gradlew testFossDebugUnitTest testPlayDebugUnitTest
+	./gradlew testFossDebugUnitTest testPlayDebugUnitTest testLabDebugUnitTest
 
 ## Load every catalog model through the real JNI and transcribe a WAV (Linux x64).
 ## Usage: make integration-test MODELS=/dir/with/one/subdir/per/model WAV=/path/en.wav [WAV_DE=/path/de.wav] [WAVS_SENSE_VOICE=/dir] [DOWNLOAD=1]
