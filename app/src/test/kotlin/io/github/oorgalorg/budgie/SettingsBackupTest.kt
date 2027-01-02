@@ -79,7 +79,7 @@ class SettingsBackupTest {
         SettingsBackup.applyRestore(prefs, SettingsBackup.encode(custom, "Pixel 8", 8), model = "Pixel 8", cores = 8)
         // The next start.
         CleanupPrompts.migratePrefs(prefs)
-        assertShown("Custom", CleanupPrompts.selectedName(prefs))
+        assertEquals(UiText.Raw("Custom"), CleanupPrompts.selectedName(prefs))
     }
 
     @Test fun `backup leaves out API keys and the setup flags`() {

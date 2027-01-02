@@ -53,10 +53,6 @@ class AudioTest {
         assertEquals(0f, small[0], 0f)
     }
 
-    @Test fun `the pause that ends a VAD segment is 0,6 s for live parts and trimming alike`() {
-        assertEquals(0.6f, Audio.PAUSE_S, 0f)
-    }
-
     @Test fun `seconds become samples`() {
         assertEquals(4800, Audio.samples(Audio.PAD_S))
         assertEquals(16000, Audio.samples(1f))

@@ -164,10 +164,15 @@ internal class LocalTranscriberIntegrationTest {
         val speech = englishWithModels()
         val pause = FloatArray(16_000)
         val audio = listOf(pause, speech, pause, speech, pause, speech, pause).reduce(FloatArray::plus)
-        val parakeet = MODEL_CATALOG
-            .filter { it.name.startsWith("Parakeet") && File(modelsDir, it.archive).isDirectory }
-            .sortedBy { if (it.name == "Parakeet 0.6B v3") 0 else 1 }
-            .firstOrNull()
+        // Prefer the 0.6B v3 archive (its en.wav is the English recording); otherwise any Parakeet folder.
+        val parakeetArchives = listOf(
+            "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+            "sherpa-onnx-parakeet-ultra-int8",
+            "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8",
+        )
+        val parakeet = parakeetArchives.mapNotNull { archive ->
+            MODEL_CATALOG.firstOrNull { it.archive == archive && File(modelsDir, it.archive).isDirectory }
+        }.firstOrNull()
         assumeTrue("no Parakeet in $modelsDir", parakeet != null)
         val detector = SileroDetector.load(VAD_MODEL)!!
         val decoder = Executors.newSingleThreadExecutor()
@@ -206,7 +211,7 @@ internal class LocalTranscriberIntegrationTest {
             withModel(first) { transcriber ->
                 val text = transcriber.transcribe(trimmed, 16_000)
                 println("${first.name} after trimming: $text")
-                assertEquals(2, countryCount(text) / 2)
+                assertEquals(4, countryCount(text))
             }
         }
     }
@@ -332,20 +337,23 @@ internal class LocalTranscriberIntegrationTest {
         ModelDownloader.callbackExecutor = Executor { it.run() }
         ModelDownloader.addListener(listener)
         afterwards({ ModelDownloader.removeListener(listener); ModelDownloader.resetForTest(); root.deleteRecursively() }) {
-            for (name in listOf("Moonshine Tiny", "Parakeet 110M")) {
-                val model = MODEL_CATALOG.first { it.name == name }
+            for (archive in listOf(
+                "sherpa-onnx-moonshine-tiny-en-int8",
+                "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8",
+            )) {
+                val model = MODEL_CATALOG.first { it.archive == archive }
                 val largest = model.downloads.maxBy { it.size }
                 val fetcher = CuttingFetcher(OkHttpFetcher(), largest.url, largest.size / 2)
                 val env = DownloadEnv(File(root, "files"), FakePrefs(), fetcher)
                 assertTrue(ModelDownloader.reserve(model))
                 assertTrue(ModelDownloader.download(env, model))
-                assertEquals(name, DownloadState.Done, ends.poll(30, TimeUnit.MINUTES))
-                assertTrue("$name: the connection was cut", fetcher.cut)
-                assertEquals("$name: resumed where it was cut", listOf(0L, largest.size / 2), fetcher.froms.toList())
+                assertEquals(archive, DownloadState.Done, ends.poll(30, TimeUnit.MINUTES))
+                assertTrue("$archive: the connection was cut", fetcher.cut)
+                assertEquals("$archive: resumed where it was cut", listOf(0L, largest.size / 2), fetcher.froms.toList())
                 withModel(model, dir = File(root, "files/models/${model.archive}")) { transcriber ->
                     val text = transcriber.transcribe(audio, 16_000)
-                    println("$name, downloaded: $text")
-                    assertTrue("$name: '$text'", countryCount(text) >= 2)
+                    println("$archive, downloaded: $text")
+                    assertTrue("$archive: '$text'", countryCount(text) >= 2)
                 }
             }
         }

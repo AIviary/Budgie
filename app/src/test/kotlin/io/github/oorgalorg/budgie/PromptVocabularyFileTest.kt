@@ -69,15 +69,15 @@ class PromptVocabularyFileTest {
     }
 
     @Test fun `other files are refused as a whole`() {
-        val other = "This is not a prompts and vocabulary file"
-        for (text in listOf("not json", "[]", "{}", """{"format":null}""", "{\"format\":1,")) assertShown(text, other, reason(text))
-        assertShown("This file needs a newer version of Budgie", reason("""{"format":2}"""))
-        assertShown("The vocabulary in this file is damaged", reason("""{"format":1,"vocabulary":["iPhone"]}"""))
-        assertShown("The extra instructions in this file are damaged", reason("""{"format":1,"extra_instructions":["x"]}"""))
-        val damaged = "The prompts in this file are damaged"
-        assertShown(damaged, reason("""{"format":1,"prompts":{}}"""))
-        assertShown("no text", damaged, reason("""{"format":1,"prompts":[{"id":"a","name":"A"}]}"""))
-        assertShown("one id twice", damaged, reason("""{"format":1,"prompts":[{"id":"a","name":"A","text":"x"},{"id":"a","name":"B","text":"y"}]}"""))
+        val other = UiText(R.string.this_is_not_a_prompts)
+        for (text in listOf("not json", "[]", "{}", """{"format":null}""", "{\"format\":1,")) assertEquals(text, other, reason(text))
+        assertEquals(UiText(R.string.this_file_needs_a_newer), reason("""{"format":2}"""))
+        assertEquals(UiText(R.string.the_vocabulary_in_this_file), reason("""{"format":1,"vocabulary":["iPhone"]}"""))
+        assertEquals(UiText(R.string.the_extra_instructions_in_this), reason("""{"format":1,"extra_instructions":["x"]}"""))
+        val damaged = UiText(R.string.the_prompts_in_this_file)
+        assertEquals(damaged, reason("""{"format":1,"prompts":{}}"""))
+        assertEquals("no text", damaged, reason("""{"format":1,"prompts":[{"id":"a","name":"A"}]}"""))
+        assertEquals("one id twice", damaged, reason("""{"format":1,"prompts":[{"id":"a","name":"A","text":"x"},{"id":"a","name":"B","text":"y"}]}"""))
     }
 
     @Test fun `the file holds the lists and extra instructions, and no keys`() {
@@ -113,16 +113,28 @@ class PromptVocabularyFileTest {
         assertEquals(exported, parsed)
         val other = FakePrefs(Prefs.SIMPLE_REWRITE_LEVEL to "standard")
         PromptVocabularyFile.store(other, parsed)
-        assertShown("Letters", CleanupPrompts.selectedName(other))
+        assertEquals(UiText.Raw("Letters"), CleanupPrompts.selectedName(other))
         assertEquals(CleanupSettings(formatLists = false, tone = Tone.CASUAL), CleanupPrompts.settings(other))
-        assertTrue(PromptVocabularyFile.describe(parsed).shown.endsWith("Styles of your own: 1\nSaved prompts: 0\nSelected: Letters"))
+        assertEquals(
+            listOf(
+                UiText(R.string.what_the_file_has),
+                UiText(R.string.vocabulary_words, 0),
+                UiText(R.string.styles_of_your_own, 1),
+                UiText(R.string.saved_prompts, 0),
+                UiText(R.string.selected, UiText.Raw("Letters")),
+            ).joined("\n"),
+            PromptVocabularyFile.describe(parsed),
+        )
     }
 
     @Test fun `the Custom style in an older version's file becomes a saved style, once`() {
         val file = parsed("""{"format":1,"selected":"simple","simple_format_lists":false,"cleanup_tone":"casual"}""")
         val prefs = FakePrefs()
         repeat(2) { PromptVocabularyFile.store(prefs, file.copy(prompts = CleanupPrompts.load(prefs).custom)) }
-        assertShown("Custom · Casual", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertEquals(
+            listOf(UiText.Raw("Custom"), UiText(Tone.CASUAL.label)).joined(" · "),
+            CleanupPrompts.selectedStyleAndTone(prefs),
+        )
         assertEquals(listOf(CleanupSettings(formatLists = false)), CleanupPrompts.load(prefs).custom.map { it.settings })
     }
 
@@ -130,11 +142,11 @@ class PromptVocabularyFileTest {
         val prefs = FakePrefs(Prefs.SELECTED_CLEANUP_PROMPT to "simple", Prefs.SIMPLE_FORMAT_LISTS to false)
         PromptVocabularyFile.store(prefs, parsed("""{"format":1,"vocabulary":"iPhone"}"""))
         assertEquals("iPhone", prefs[Prefs.VOCABULARY])
-        assertShown("Custom", CleanupPrompts.selectedName(prefs))
+        assertEquals(UiText.Raw("Custom"), CleanupPrompts.selectedName(prefs))
     }
 
     @Test fun `a damaged cleanup style is refused`() {
-        assertShown("The cleanup style in this file is damaged", reason("""{"format":1,"simple_format_lists":"no"}"""))
+        assertEquals(UiText(R.string.the_cleanup_style_in_this), reason("""{"format":1,"simple_format_lists":"no"}"""))
     }
 
     // --- The phone's side ---
@@ -168,7 +180,9 @@ class PromptVocabularyFileTest {
         val file = base.copy(prompts = listOf(notes.copy(text = "Other.")))
         val once = PromptVocabularyFile.merge(base, file)
         assertEquals(notes, once.prompts[0])
-        assertEquals(listOf("Notes (from the file)" to "Other."), once.prompts.drop(1).map { it.name to it.text })
+        val extra = once.prompts.drop(1).single()
+        assertEquals("Other.", extra.text)
+        assertTrue(extra.name != notes.name && extra.name.startsWith(notes.name))
         assertEquals(once, PromptVocabularyFile.merge(once, file))
     }
 
@@ -318,11 +332,22 @@ class PromptVocabularyFileTest {
     // --- Texts ---
 
     @Test fun `the import says what the file has`() {
-        assertShown(
-            "What the file has:\nVocabulary words: 1\nSaved prompts: 1\nSelected: Notes", PromptVocabularyFile.describe(base),
+        assertEquals(
+            listOf(
+                UiText(R.string.what_the_file_has),
+                UiText(R.string.vocabulary_words, 1),
+                UiText(R.string.saved_prompts, 1),
+                UiText(R.string.selected, UiText.Raw("Notes")),
+            ).joined("\n"),
+            PromptVocabularyFile.describe(base),
         )
-        assertShown(
-            "What the file has:\nVocabulary words: 0\nSaved prompts: 2\nSelected: Dev",
+        assertEquals(
+            listOf(
+                UiText(R.string.what_the_file_has),
+                UiText(R.string.vocabulary_words, 0),
+                UiText(R.string.saved_prompts, 2),
+                UiText(R.string.selected, UiText(CleanupStyle.DEV.title)),
+            ).joined("\n"),
             PromptVocabularyFile.describe(PromptVocabularyLists("# none", listOf(notes, mail), "dev")),
         )
     }

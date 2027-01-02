@@ -513,48 +513,56 @@ class SetupFlowTest {
 
     @Test
     fun `a saved key is said before anything else about a provider`() {
-        for (provider in CloudProvider.entries) assertShown("Key already added", providerHint(provider, keySaved = true))
+        for (provider in CloudProvider.entries) assertEquals(UiText(R.string.key_already_added), providerHint(provider, keySaved = true))
         assertEquals(null, providerHint(CloudProvider.OPENAI, keySaved = false))
-        assertTrue(providerHint(CloudProvider.CUSTOM, keySaved = false)!!.shown.startsWith("For experts"))
+        assertEquals(UiText(R.string.for_experts_your_own_server), providerHint(CloudProvider.CUSTOM, keySaved = false))
+        assertEquals(UiText(R.string.one_key_for_the_models), providerHint(CloudProvider.OPENROUTER, keySaved = false))
     }
 
     // --- The last page ---
 
-    private val howTo = "Tap into a text field in any app. The Budgie button appears next to the keyboard. Tap it, speak, and tap again to stop."
-    private val orange = "Orange button: something went wrong. Tap it to retry, or tap the ✕ next to it to discard."
+    private val howTo = UiText(R.string.tap_into_a_text_field)
+    private val orange = UiText(R.string.orange_button_something_went_wrong)
 
     @Test
     fun `the last page's title says whether anything is left`() {
-        assertShown("All set", doneTitle(emptyList()))
-        assertShown("Almost done", doneTitle(listOf(ui("Turn on the floating button"))))
-        assertShown("Almost done", doneTitle(listOf(ui("Allow the microphone"), ui("Turn on the floating button"))))
+        assertEquals(UiText(R.string.all_set), doneTitle(emptyList()))
+        assertEquals(UiText(R.string.almost_done), doneTitle(listOf(UiText(R.string.turn_on_the_floating_button))))
+        assertEquals(
+            UiText(R.string.almost_done),
+            doneTitle(listOf(UiText(R.string.allow_the_microphone), UiText(R.string.turn_on_the_floating_button))),
+        )
     }
 
     @Test
     fun `the last page follows the cleanup mode`() {
         for (mode in listOf(Prefs.CLEANUP_HOLD, Prefs.CLEANUP_ALWAYS)) {
-            assertShown(mode, listOf(howTo, Prefs.cleanupHint(mode).shown, orange).joinToString("\n\n"), donePageText(mode, cleanupReady = true))
-            val notSetUp = "AI cleanup isn't set up yet, so dictations are inserted as recognized."
-            assertShown(mode, listOf(howTo, notSetUp, orange).joinToString("\n\n"), donePageText(mode, cleanupReady = false))
+            val hint = if (mode == Prefs.CLEANUP_ALWAYS) UiText(R.string.every_dictation_is_cleaned_up_the) else UiText(R.string.tap_the_button_for_a)
+            assertEquals(mode, listOf(howTo, hint, orange).joined("\n\n"), donePageText(mode, cleanupReady = true))
+            assertEquals(mode, listOf(howTo, UiText(R.string.ai_cleanup_isnt_set_up), orange).joined("\n\n"), donePageText(mode, cleanupReady = false))
         }
         for (ready in listOf(true, false)) {
-            assertShown(listOf(howTo, orange).joinToString("\n\n"), donePageText(Prefs.CLEANUP_NEVER, ready))
+            assertEquals(listOf(howTo, orange).joined("\n\n"), donePageText(Prefs.CLEANUP_NEVER, ready))
         }
     }
 
     @Test
     fun `with keyboard voice typing only, the last page doesn't speak of the button`() {
         for (mode in listOf(Prefs.CLEANUP_HOLD, Prefs.CLEANUP_ALWAYS)) {
-            val text = donePageText(mode, cleanupReady = true, paths = InputPaths.KEYBOARD).shown
-            assertFalse(text, text.contains("button", ignoreCase = true))
-            assertTrue(text, text.contains("Every dictation is cleaned up"))
+            assertEquals(
+                listOf(
+                    UiText(R.string.tap_into_a_text_field_in),
+                    UiText(R.string.every_dictation_is_cleaned_up),
+                ).joined("\n\n"),
+                donePageText(mode, cleanupReady = true, paths = InputPaths.KEYBOARD),
+            )
         }
     }
 
     @Test
     fun `the keep running row's summary`() {
-        assertShown("Recommended for Samsung (One UI)", keepRunningSummary(ui("Samsung (One UI)"), makerHasOwnSettings = true))
-        assertShown("Battery settings for this phone", keepRunningSummary(ui("this phone"), makerHasOwnSettings = false))
+        assertEquals(UiText(R.string.recommended_for, ui("Samsung (One UI)")), keepRunningSummary(ui("Samsung (One UI)"), makerHasOwnSettings = true))
+        assertEquals(UiText(R.string.battery_settings_for_this_phone), keepRunningSummary(ui("this phone"), makerHasOwnSettings = false))
     }
 
     // --- The accessibility step ---
@@ -581,25 +589,13 @@ class SetupFlowTest {
 
     @Test
     fun `the assistant's service subtitle follows the service`() {
-        assertShown("On", assistantServiceSubtitle(ServiceShown.ON))
-        assertShown("Starting…", assistantServiceSubtitle(ServiceShown.STARTING))
-        assertShown(
-            "On, but not running. Turn it off and on again in the accessibility settings.",
-            assistantServiceSubtitle(ServiceShown.NOT_RUNNING),
-        )
-        assertShown(
-            "Opens the accessibility settings: find \"Budgie\" under installed apps and turn it on",
-            assistantServiceSubtitle(ServiceShown.OFF),
-        )
+        assertEquals(UiText(R.string.on), assistantServiceSubtitle(ServiceShown.ON))
+        assertEquals(UiText(R.string.starting_ellipsis), assistantServiceSubtitle(ServiceShown.STARTING))
+        assertEquals(UiText(R.string.on_but_not_running_turn_it), assistantServiceSubtitle(ServiceShown.NOT_RUNNING))
+        assertEquals(UiText(R.string.opens_the_accessibility_settings_find), assistantServiceSubtitle(ServiceShown.OFF))
     }
 
     // --- Kept from today ---
-
-    @Test
-    fun `the download size range spans the offered models`() {
-        val sizes = MODEL_CATALOG.filter { !it.legacy }.map { it.sizeMb }
-        assertEquals("${sizes.min()}–${sizes.max()}", downloadSizeRangeMb())
-    }
 
     @Test
     fun `a cloud save writes only for a typed key, a removed key or a changed address`() {

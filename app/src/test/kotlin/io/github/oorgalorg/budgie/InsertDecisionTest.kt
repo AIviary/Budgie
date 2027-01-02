@@ -268,27 +268,30 @@ class InsertDecisionTest {
     @Test fun `a typed insert says nothing unless the caller has a message`() {
         assertNull(insertMessage(InsertResult.COMMITTED, null).first)
         assertNull(insertMessage(InsertResult.SET_TEXT, null).first)
-        assertShown("Cleanup failed" to 3500L, insertMessage(InsertResult.COMMITTED, ui("Cleanup failed")))
-        assertShown("Cleanup failed" to 3500L, insertMessage(InsertResult.SET_TEXT, ui("Cleanup failed")))
+        val feedback = ui("Cleanup failed")
+        assertEquals(feedback to 3500L, insertMessage(InsertResult.COMMITTED, feedback))
+        assertEquals(feedback to 3500L, insertMessage(InsertResult.SET_TEXT, feedback))
     }
 
     @Test fun `a paste says so unless the caller has a message`() {
-        assertShown("Pasted (also on the clipboard)" to 2000L, insertMessage(InsertResult.PASTED, null))
-        assertShown("Cleanup failed" to 3500L, insertMessage(InsertResult.PASTED, ui("Cleanup failed")))
+        assertEquals(UiText(R.string.pasted_also_on_the_clipboard) to 2000L, insertMessage(InsertResult.PASTED, null))
+        val feedback = ui("Cleanup failed")
+        assertEquals(feedback to 3500L, insertMessage(InsertResult.PASTED, feedback))
     }
 
     @Test fun `every result that did not insert has its own message, whatever the caller passed`() {
         val expected = mapOf(
-            InsertResult.OTHER_APP to "You switched apps: copied to the clipboard",
-            InsertResult.FIELD_CHANGED to "You switched to another field: copied to the clipboard",
-            InsertResult.NO_FIELD to "No text field focused: copied to the clipboard",
-            InsertResult.PASSWORD to "Not typed into a password field",
-            InsertResult.UNCONFIRMED to "Couldn't confirm the text went in: also copied to the clipboard",
-            InsertResult.FAILED to "Couldn't insert: copied to the clipboard",
+            InsertResult.OTHER_APP to UiText(R.string.you_switched_apps_copied_to),
+            InsertResult.FIELD_CHANGED to UiText(R.string.you_switched_to_another_field),
+            InsertResult.NO_FIELD to UiText(R.string.no_text_field_focused_copied),
+            InsertResult.PASSWORD to UiText(R.string.not_typed_into_a_password),
+            InsertResult.UNCONFIRMED to UiText(R.string.couldnt_confirm_the_text_went),
+            InsertResult.FAILED to UiText(R.string.couldnt_insert_copied_to_the),
         )
+        val feedback = ui("Cleanup failed")
         for ((result, message) in expected) {
-            assertShown(result.name, message to 3500L, insertMessage(result, null))
-            assertShown(result.name, message to 3500L, insertMessage(result, ui("Cleanup failed")))
+            assertEquals(result.name, message to 3500L, insertMessage(result, null))
+            assertEquals(result.name, message to 3500L, insertMessage(result, feedback))
         }
     }
 

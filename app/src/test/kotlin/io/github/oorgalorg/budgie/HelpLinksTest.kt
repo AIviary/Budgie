@@ -7,6 +7,8 @@ class HelpLinksTest {
 
     @Test
     fun `the report row opens the issues list`() {
-        assertEquals("${HelpActivity.REPO_URL}/issues", HelpActivity.REPORT_URL)
+        assertEquals("https://github.com/AIviary/Budgie", HelpActivity.REPO_URL)
+        assertEquals("https://github.com/AIviary/Budgie/issues", HelpActivity.REPORT_URL)
+        assertEquals("https://aiviary.github.io/Budgie/PRIVACY.html", HelpActivity.PRIVACY_URL)
     }
 }

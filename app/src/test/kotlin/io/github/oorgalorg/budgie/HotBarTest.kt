@@ -1,7 +1,6 @@
 package io.github.oorgalorg.budgie
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,6 +24,7 @@ class HotBarTest {
         return PerchPick(PerchStyle.Cleanup(options.single { it.id == (id ?: inUse.style) }), tone = tone)
     }
     private fun FakePrefs.remember(app: String?, id: String? = null, tone: Tone? = null) = HotBar.rememberPick(this, app, pick(this, app, id, tone))
+    private fun PerchPick.styleId() = (style as? PerchStyle.Cleanup)?.option?.id
 
     @Test fun `by default a pick is used again in its app only`() {
         val prefs = prefs()
@@ -36,7 +36,8 @@ class HotBarTest {
             assertEquals(InUse("everyday", Tone.MINE, null), HotBar.inUse(prefs, other))
             assertNull(HotBar.startPick(prefs, other))
         }
-        assertShown("the settings stay", "Everyday · My tone", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertEquals(CleanupStyle.EVERYDAY.id, CleanupPrompts.selectedId(prefs))
+        assertEquals(Tone.MINE, CleanupPrompts.tone(prefs))
     }
 
     @Test fun `a dictation in the app is sent the remembered style and tone`() {
@@ -45,7 +46,8 @@ class HotBarTest {
         val start = HotBar.startPick(prefs, chat)!!
         val expected = CleanupComposer.compose(CleanupSettings(Wording.POLISH, Tone.FORMAL))
         assertEquals(expected, (start.style as PerchStyle.Cleanup).option.prompt(start.tone))
-        assertShown("Polished · Formal", Perch.label(start, null))
+        assertEquals("polished", start.styleId())
+        assertEquals(Tone.FORMAL, start.tone)
         val menu = Perch.menu(prefs, chat)
         assertEquals("polished", menu.styles[menu.style].id)
         assertEquals(Tone.FORMAL, menu.tone)
@@ -57,7 +59,9 @@ class HotBarTest {
         assertEquals(mapOf(chat to AppPicks(tone = Tone.CASUAL)), HotBar.apps(prefs))
         CleanupPrompts.selectStyle(prefs, CleanupStyle.POLISHED)
         assertEquals(InUse("polished", Tone.CASUAL, null), HotBar.inUse(prefs, chat))
-        assertShown("Polished · Casual", Perch.label(HotBar.startPick(prefs, chat), null))
+        val start = HotBar.startPick(prefs, chat)!!
+        assertEquals("polished", start.styleId())
+        assertEquals(Tone.CASUAL, start.tone)
         // Going back to the settings' own tone is a pick too: it stays when the settings change.
         prefs.remember(chat, tone = Tone.MINE)
         assertNull(HotBar.startPick(prefs, chat))
@@ -67,9 +71,9 @@ class HotBarTest {
 
     @Test fun `in every app, a pick becomes the setting itself`() {
         val prefs = prefs(Prefs.REMEMBER_STYLE to "everywhere", Prefs.REMEMBER_TONE to "everywhere", Prefs.REMEMBER_LANGUAGE to "everywhere")
-        for ((id, name) in listOf("dev" to "Dev", "compact" to "Compact", "a" to "My emails", "quick_fix" to "Quick fix")) {
+        for (id in listOf("dev", "compact", "a", "quick_fix")) {
             prefs.remember(chat, id)
-            assertShown(name, CleanupPrompts.selectedName(prefs))
+            assertEquals(id, CleanupPrompts.selectedId(prefs))
             assertEquals(id, HotBar.inUse(prefs, mail).style)
         }
         prefs.remember(null, "everyday", Tone.CASUAL)
@@ -111,7 +115,10 @@ class HotBarTest {
         HotBar.rememberLanguage(prefs, chat, "fr")
         assertEquals(before, prefs.all.toMap())
         assertEquals(InUse("dev", Tone.CASUAL, "es"), HotBar.inUse(prefs, chat))
-        assertShown("Dev · Casual · Spanish", HotBar.describe(prefs, HotBar.apps(prefs).getValue(chat)))
+        assertEquals(
+            listOf(UiText(CleanupStyle.DEV.title), UiText(Tone.CASUAL.label), UiText.Language("es")).joined(" · "),
+            HotBar.describe(prefs, HotBar.apps(prefs).getValue(chat)),
+        )
         assertTrue(HotBar.remembersByApp(prefs))
     }
 
@@ -144,7 +151,7 @@ class HotBarTest {
         prefs.remember(chat, "dev")
         prefs.edit().put(Prefs.REMEMBER_STYLE, "once").apply()
         assertEquals("dev", HotBar.inUse(prefs, chat).style)
-        assertShown("Dev", HotBar.describe(prefs, HotBar.apps(prefs).getValue(chat)))
+        assertEquals(listOf(UiText(CleanupStyle.DEV.title)).joined(" · "), HotBar.describe(prefs, HotBar.apps(prefs).getValue(chat)))
         prefs.remember(chat, "compact")
         assertEquals("dev", HotBar.inUse(prefs, chat).style)
         prefs.edit().put(Prefs.REMEMBER_STYLE, "app").apply()
@@ -155,7 +162,7 @@ class HotBarTest {
         val prefs = prefs()
         prefs.remember(chat, "a")
         HotBar.rememberLanguage(prefs, chat, "es")
-        assertShown("My emails", Perch.label(HotBar.startPick(prefs, chat), null))
+        assertEquals("a", HotBar.startPick(prefs, chat)!!.styleId())
         CleanupPrompts.delete(prefs, "a")
         prefs.edit().put(Prefs.TRANSLATION_LANGUAGES, "fr").apply()
         assertEquals(InUse("everyday", Tone.MINE, null), HotBar.inUse(prefs, chat))
@@ -164,14 +171,16 @@ class HotBarTest {
         // Custom of an older version is a saved style now, under the id the app remembers.
         val custom = prefs(picks, Prefs.CLEANUP_CUSTOM_STYLE to CleanupSettings(formatLists = false).encode())
         assertEquals("custom", HotBar.inUse(custom, chat).style)
-        assertShown("Custom", Perch.label(HotBar.startPick(custom, chat), null))
+        assertEquals(CleanupPrompts.CUSTOM_ID, HotBar.startPick(custom, chat)!!.styleId())
     }
 
     @Test fun `a style without a tone starts without one`() {
         val prefs = prefs()
         prefs.remember(chat, tone = Tone.CASUAL)
         prefs.remember(chat, "quick_fix")
-        assertShown("Quick fix", Perch.label(HotBar.startPick(prefs, chat), null))
+        val start = HotBar.startPick(prefs, chat)!!
+        assertEquals("quick_fix", start.styleId())
+        assertNull(start.tone)
         // Only the tone differs, and the style in use has none.
         CleanupPrompts.selectStyle(prefs, CleanupStyle.QUICK_FIX)
         assertNull(HotBar.startPick(prefs, chat))
@@ -180,11 +189,14 @@ class HotBarTest {
     @Test fun `another style picked in the app names the tone it keeps`() {
         val prefs = prefs()
         prefs.remember(chat, tone = Tone.CASUAL)
-        fun label(id: String, tone: Tone? = null) = Perch.label(HotBar.withTone(prefs, chat, pick(prefs, chat, id, tone)), null)
-        assertShown("Compact · Casual", label("compact"))
-        assertShown("Compact · Formal", label("compact", Tone.FORMAL))
-        assertShown("Quick fix", label("quick_fix"))
-        assertShown("Compact", Perch.label(HotBar.withTone(prefs, mail, pick(prefs, mail, "compact")), null))
+        fun withTone(id: String, tone: Tone? = null, app: String = chat) = HotBar.withTone(prefs, app, pick(prefs, app, id, tone))
+        assertEquals(Tone.CASUAL, withTone("compact").tone)
+        assertEquals("compact", withTone("compact").styleId())
+        assertEquals(Tone.FORMAL, withTone("compact", Tone.FORMAL).tone)
+        assertNull(withTone("quick_fix").tone)
+        assertEquals("quick_fix", withTone("quick_fix").styleId())
+        assertNull(withTone("compact", app = mail).tone)
+        assertEquals("compact", withTone("compact", app = mail).styleId())
     }
 
     @Test fun `back to the original language is remembered by app`() {
@@ -192,7 +204,8 @@ class HotBarTest {
         HotBar.rememberLanguage(prefs, chat, "es")
         HotBar.rememberLanguage(prefs, chat, null)
         assertNull(HotBar.inUse(prefs, chat).language)
-        assertShown("Original", HotBar.describe(prefs, HotBar.apps(prefs).getValue(chat)))
+        assertEquals("", HotBar.apps(prefs).getValue(chat).language)
+        assertEquals(listOf(Perch.title(PerchLanguage.Original)).joined(" · "), HotBar.describe(prefs, HotBar.apps(prefs).getValue(chat)))
     }
 
     @Test fun `an app with only a tone of its own follows the settings for the rest`() {
@@ -210,14 +223,21 @@ class HotBarTest {
         HotBar.put(prefs, chat, AppPicks("polished", Tone.FORMAL, "fr"))
         assertEquals(InUse("polished", Tone.FORMAL, "fr"), HotBar.inUse(prefs, chat))
         assertEquals(InUse("everyday", Tone.MINE, null), HotBar.inUse(prefs, mail))
-        assertShown("Everyday · My tone", CleanupPrompts.selectedStyleAndTone(prefs))
+        assertEquals(CleanupStyle.EVERYDAY.id, CleanupPrompts.selectedId(prefs))
+        assertEquals(Tone.MINE, CleanupPrompts.tone(prefs))
         HotBar.rememberLanguage(prefs, chat, null)
-        assertShown("Polished · Formal · Original", HotBar.describe(prefs, HotBar.apps(prefs).getValue(chat)))
+        assertEquals(
+            listOf(UiText(CleanupStyle.POLISHED.title), UiText(Tone.FORMAL.label), Perch.title(PerchLanguage.Original)).joined(" · "),
+            HotBar.describe(prefs, HotBar.apps(prefs).getValue(chat)),
+        )
         prefs.edit().put(Prefs.REMEMBER_STYLE, "once").put(Prefs.REMEMBER_TONE, "once").put(Prefs.REMEMBER_LANGUAGE, "once").apply()
         assertEquals(InUse("polished", Tone.FORMAL, null), HotBar.inUse(prefs, chat))
         HotBar.put(prefs, chat, AppPicks("compact", Tone.CASUAL, "es"))
         assertEquals(InUse("compact", Tone.CASUAL, "es"), HotBar.inUse(prefs, chat))
-        assertShown("Compact · Casual · Spanish", HotBar.describe(prefs, HotBar.apps(prefs).getValue(chat)))
+        assertEquals(
+            listOf(UiText(CleanupStyle.COMPACT.title), UiText(Tone.CASUAL.label), UiText.Language("es")).joined(" · "),
+            HotBar.describe(prefs, HotBar.apps(prefs).getValue(chat)),
+        )
     }
 
     @Test fun `a typed package name is trimmed, and a bad one is refused`() {
@@ -252,7 +272,10 @@ class HotBarTest {
 
     @Test fun `the screen says what is remembered`() {
         val prefs = prefs()
-        assertShown("Compact · Casual · Spanish", HotBar.describe(prefs, AppPicks("compact", Tone.CASUAL, "es")))
+        assertEquals(
+            listOf(UiText(CleanupStyle.COMPACT.title), UiText(Tone.CASUAL.label), UiText.Language("es")).joined(" · "),
+            HotBar.describe(prefs, AppPicks("compact", Tone.CASUAL, "es")),
+        )
         assertEquals(Remember.BY_APP, Remember.of("from the future"))
     }
 }

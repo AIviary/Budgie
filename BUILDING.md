@@ -1,6 +1,6 @@
 # Building Budgie
 
-This file holds the build-from-source steps, the test commands, CI APK details, and the signed release build. Google Play steps are in [docs/play-release.md](docs/play-release.md). User install steps stay in [README.md](README.md). Architecture lives in [docs/architecture/](docs/architecture/). [CLAUDE.md](CLAUDE.md) holds the short map. F-Droid tag and rebuild checks stay in [docs/fdroid-release.md](docs/fdroid-release.md). Beta tags are in [docs/beta-release.md](docs/beta-release.md).
+This file holds the build-from-source steps, the test commands, CI APK details, and the signed release build. Read [TESTS.md](TESTS.md) before you create, modify, or review a test. Google Play steps are in [docs/play-release.md](docs/play-release.md). User install steps stay in [README.md](README.md). Architecture lives in [docs/architecture/](docs/architecture/). [CLAUDE.md](CLAUDE.md) holds the short map. F-Droid tag and rebuild checks stay in [docs/fdroid-release.md](docs/fdroid-release.md). Beta tags are in [docs/beta-release.md](docs/beta-release.md).
 
 ## Requirements
 

@@ -1,6 +1,6 @@
 # Build, tests, native code, CI, and releases
 
-Read this file before you change the build, tests, native code, CI, or a release.
+Read this file before you change the build, tests, native code, CI, or a release. Read [TESTS.md](../TESTS.md) before you create, modify, or review a test.
 
 On macOS the Makefile defaults `JAVA_HOME`/`ANDROID_HOME` to the Homebrew/Android Studio paths. Elsewhere, set them yourself or put `sdk.dir` in `local.properties`.
 

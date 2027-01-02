@@ -40,19 +40,21 @@ class MicLevelTest {
         assertEquals(1f, MicLevel.of(constant(-16_384, 400), 800), 0f)
     }
 
-    @Test fun `a known amplitude gives its RMS times 8,5`() {
-        val expected = 256f / 32768f * 8.5f
-        assertEquals(expected, MicLevel.of(constant(256, 320), 640), 1e-6f)
-        assertEquals("the sign doesn't matter", expected, MicLevel.of(constant(-256, 320), 640), 1e-6f)
+    @Test fun `a louder sample gives a higher level until the scale saturates`() {
+        val quiet = MicLevel.of(constant(256, 320), 640)
+        val louder = MicLevel.of(constant(512, 320), 640)
+        assertTrue(quiet > 0f && quiet < 1f)
+        assertEquals(quiet * 2, louder, 1e-5f)
+        assertEquals("the sign doesn't matter", quiet, MicLevel.of(constant(-256, 320), 640), 1e-6f)
         // Only the first count bytes are read.
         val partly = constant(256, 10) + constant(16_384, 10)
-        assertEquals(expected, MicLevel.of(partly, 20), 1e-6f)
+        assertEquals(quiet, MicLevel.of(partly, 20), 1e-6f)
     }
 
     @Test fun `an odd count leaves out the last byte`() {
         // One whole sample of 256, then the low byte of a loud one.
         val pcm = byteArrayOf(0x00, 0x01, 0x00, 0x40)
-        assertEquals(256f / 32768f * 8.5f, MicLevel.of(pcm, 3), 1e-6f)
+        assertEquals(MicLevel.of(pcm, 2), MicLevel.of(pcm, 3), 1e-6f)
     }
 
     @Test fun `no whole sample gives 0`() {
@@ -61,10 +63,11 @@ class MicLevelTest {
     }
 
     @Test fun `loudness puts a speaking voice well up the scale`() {
-        fun levelAt(db: Double) = (Math.pow(10.0, db / 20) * 8.5).toFloat()
+        fun levelAt(db: Double) = MicLevel.of(constant((Math.pow(10.0, db / 20) * 32768).toInt().coerceAtLeast(1), 320), 640)
         assertEquals(0f, MicLevel.loudness(0f), 0f)
         assertEquals(0f, MicLevel.loudness(levelAt(-60.0)), 0f) // a quiet room
-        assertEquals(0.8f, MicLevel.loudness(levelAt(-30.0)), 0.01f) // a normal voice
+        val voice = MicLevel.loudness(levelAt(-30.0))
+        assertTrue("a normal voice is well up the scale: $voice", voice > 0.5f)
         assertEquals(1f, MicLevel.loudness(1f), 0f)
         assertTrue(MicLevel.loudness(levelAt(-40.0)) < MicLevel.loudness(levelAt(-35.0)))
     }

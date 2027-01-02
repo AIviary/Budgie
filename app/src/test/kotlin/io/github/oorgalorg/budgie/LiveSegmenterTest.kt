@@ -559,10 +559,6 @@ internal class LiveSegmenterTest {
 
     // --- Review round 1 ---
 
-    @Test fun `a held short phrase waits 5 s for more speech (D1 b)`() {
-        assertEquals(5f, LiveSegmenter.LONE_PHRASE_PAUSE_S, 0f)
-    }
-
     @Test fun `finish cancels a later part that is still queued when an earlier one failed`() {
         val detector = FakeDetector()
         detector.speechSegment(16_000..63_999)

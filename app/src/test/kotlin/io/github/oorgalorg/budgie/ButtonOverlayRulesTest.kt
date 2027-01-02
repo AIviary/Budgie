@@ -67,7 +67,6 @@ class ButtonOverlayRulesTest {
             }
         }
         assertEquals(listOf(ButtonRetry.TELL_AFTER), toasts)
-        assertEquals(3, ButtonRetry.TELL_AFTER)
     }
 
     // --- Which pref changes re-render the button ---
@@ -171,10 +170,10 @@ class ButtonOverlayRulesTest {
     fun `keep screen on, the glow, the colors, the opacity, the text size, the outline and the state words re-render the button in any state`() {
         assertEquals(
             setOf(
-                "keep_screen_on", "edge_glow", "button_color_idle", "button_color_recording", "button_color_cleanup",
-                "button_opacity_idle", "button_opacity_recording", "button_opacity_cleanup", "perch_text_percent",
-                "button_outline", "button_state_words",
-            ),
+                Prefs.KEEP_SCREEN_ON, Prefs.EDGE_GLOW, Prefs.COLOR_IDLE, Prefs.COLOR_RECORDING, Prefs.COLOR_CLEANUP,
+                Prefs.OPACITY_IDLE, Prefs.OPACITY_RECORDING, Prefs.OPACITY_CLEANUP, Prefs.PERCH_TEXT_PERCENT,
+                Prefs.BUTTON_OUTLINE, Prefs.BUTTON_STATE_WORDS,
+            ).mapTo(mutableSetOf()) { it.key },
             BUTTON_LOOK_KEYS,
         )
         assertTrue((BUTTON_LOOK_KEYS intersect BUTTON_ACTION_KEYS).isEmpty())

@@ -66,53 +66,65 @@ internal class DownloadFailureTest {
 
     private fun message(failure: DownloadFailure, kept: Boolean) = ErrorMessages.download(failure, kept)
 
+    private fun suffixA(kept: Boolean) = if (kept) UiText(R.string.tap_to_continue) else UiText(R.string.try_again)
+    private fun suffixB(kept: Boolean) = if (kept) UiText(R.string.tap_to_continue_later) else UiText(R.string.try_again_later)
+
     @Test fun `messages without a suffix`() {
         for (kept in listOf(true, false)) {
-            assertShown("Not enough storage: 151 MB needed, 99 MB free.", message(DownloadFailure.NoSpace(150_000_001, 99_999_999), kept))
-            assertShown("Not enough storage: 150 MB needed, 1 MB free.", message(DownloadFailure.NoSpace(150_000_000, 1_000_000), kept))
-            assertShown("Not enough storage: 1 MB needed, 0 MB free.", message(DownloadFailure.NoSpace(1, 999_999), kept))
-            assertShown(
-                "the space other downloads still need is named (round-2 review)",
-                "Not enough storage: 600 MB needed, 3000 MB free. Other downloads still need 2901 MB of it.",
+            assertEquals(
+                listOf(UiText(R.string.not_enough_storage_mb_needed, 151L, 99L)).joined(" "),
+                message(DownloadFailure.NoSpace(150_000_001, 99_999_999), kept),
+            )
+            assertEquals(
+                listOf(UiText(R.string.not_enough_storage_mb_needed, 150L, 1L)).joined(" "),
+                message(DownloadFailure.NoSpace(150_000_000, 1_000_000), kept),
+            )
+            assertEquals(
+                listOf(UiText(R.string.not_enough_storage_mb_needed, 1L, 0L)).joined(" "),
+                message(DownloadFailure.NoSpace(1, 999_999), kept),
+            )
+            assertEquals(
+                listOf(
+                    UiText(R.string.not_enough_storage_mb_needed, 600L, 3000L),
+                    UiText(R.string.other_downloads_still_need_mb, 2901L),
+                ).joined(" "),
                 message(DownloadFailure.NoSpace(600_000_000, 3_000_000_000, 2_900_000_001), kept),
             )
-            assertShown("The model file isn't on the server (HTTP 404).", message(DownloadFailure.Http(404), kept))
-            assertShown("The model file isn't on the server (HTTP 410).", message(DownloadFailure.Http(410), kept))
-            assertShown("The server refused the download (HTTP 401).", message(DownloadFailure.Http(401), kept))
-            assertShown("The server refused the download (HTTP 403).", message(DownloadFailure.Http(403), kept))
-            assertShown("Downloads can't start right now. Try again later.", message(DownloadFailure.CantStart, kept))
-            assertShown("The download was damaged. Try again.", message(DownloadFailure.Damaged, kept))
-            assertShown("Couldn't install the model. Try again.", message(DownloadFailure.InstallFailed, kept))
+            assertEquals(UiText(R.string.the_model_file_isnt_on, 404), message(DownloadFailure.Http(404), kept))
+            assertEquals(UiText(R.string.the_model_file_isnt_on, 410), message(DownloadFailure.Http(410), kept))
+            assertEquals(UiText(R.string.the_server_refused_the_download, 401), message(DownloadFailure.Http(401), kept))
+            assertEquals(UiText(R.string.the_server_refused_the_download, 403), message(DownloadFailure.Http(403), kept))
+            assertEquals(UiText(R.string.downloads_cant_start_right_now), message(DownloadFailure.CantStart, kept))
+            assertEquals(UiText(R.string.the_download_was_damaged_try), message(DownloadFailure.Damaged, kept))
+            assertEquals(UiText(R.string.couldnt_install_the_model_try), message(DownloadFailure.InstallFailed, kept))
         }
     }
 
     @Test fun `suffix A says tap to continue when the data was kept`() {
         val bases = mapOf(
-            DownloadFailure.DiskFull to "Storage is full.",
-            DownloadFailure.Offline to "No connection.",
-            DownloadFailure.ConnectionLost to "The connection was lost.",
-            DownloadFailure.Http(418) to "Download failed (HTTP 418).",
-            DownloadFailure.Http(400) to "Download failed (HTTP 400).",
-            DownloadFailure.Http(408) to "Download failed (HTTP 408).",
-            DownloadFailure.Unknown to "Download failed.",
+            DownloadFailure.DiskFull to UiText(R.string.storage_is_full),
+            DownloadFailure.Offline to UiText(R.string.no_connection),
+            DownloadFailure.ConnectionLost to UiText(R.string.the_connection_was_lost),
+            DownloadFailure.Http(418) to UiText(R.string.download_failed_http, 418),
+            DownloadFailure.Http(400) to UiText(R.string.download_failed_http, 400),
+            DownloadFailure.Http(408) to UiText(R.string.download_failed_http, 408),
+            DownloadFailure.Unknown to UiText(R.string.download_failed),
         )
-        for ((failure, base) in bases) {
-            assertShown("$base Tap to continue.", message(failure, kept = true))
-            assertShown("$base Try again.", message(failure, kept = false))
+        for (kept in listOf(true, false)) for ((failure, base) in bases) {
+            assertEquals(listOf(base, suffixA(kept)).joined(" "), message(failure, kept))
         }
     }
 
     @Test fun `suffix B says later`() {
         val bases = mapOf(
-            DownloadFailure.Http(429) to "The server is busy.",
-            DownloadFailure.Http(500) to "The server had a problem (HTTP 500).",
-            DownloadFailure.Http(503) to "The server had a problem (HTTP 503).",
-            DownloadFailure.Http(599) to "The server had a problem (HTTP 599).",
-            DownloadFailure.TimeLimit to "Android's daily time for downloads is used up.",
+            DownloadFailure.Http(429) to UiText(R.string.the_server_is_busy),
+            DownloadFailure.Http(500) to UiText(R.string.the_server_had_a_problem, 500),
+            DownloadFailure.Http(503) to UiText(R.string.the_server_had_a_problem, 503),
+            DownloadFailure.Http(599) to UiText(R.string.the_server_had_a_problem, 599),
+            DownloadFailure.TimeLimit to UiText(R.string.androids_daily_time_for_downloads),
         )
-        for ((failure, base) in bases) {
-            assertShown("$base Tap to continue later.", message(failure, kept = true))
-            assertShown("$base Try again later.", message(failure, kept = false))
+        for (kept in listOf(true, false)) for ((failure, base) in bases) {
+            assertEquals(listOf(base, suffixB(kept)).joined(" "), message(failure, kept))
         }
     }
 
@@ -122,11 +134,21 @@ internal class DownloadFailureTest {
             DownloadFailure.Http(302), DownloadFailure.Damaged, DownloadFailure.InstallFailed, DownloadFailure.CantStart,
             DownloadFailure.TimeLimit, DownloadFailure.Unknown,
         )
+        fun rawParts(text: UiText): List<String> = when (text) {
+            is UiText.Raw -> listOf(text.text)
+            is UiText.Res -> text.args.filterIsInstance<UiText>().flatMap(::rawParts) +
+                text.args.filterIsInstance<String>()
+            is UiText.Plural -> emptyList()
+            is UiText.Joined -> text.parts.flatMap(::rawParts)
+            is UiText.Language -> listOf(text.code)
+        }
         for (failure in all) for (kept in listOf(true, false)) {
-            val text = message(failure, kept).shown
-            assertFalse(text, "/" in text.replace("HTTP", ""))
-            assertFalse(text, "Exception" in text)
-            assertTrue(text, text.endsWith("."))
+            val text = message(failure, kept)
+            for (part in rawParts(text)) {
+                assertFalse(part, "/" in part)
+                assertFalse(part, "Exception" in part)
+                assertFalse(part, "http" in part.lowercase())
+            }
         }
     }
 }

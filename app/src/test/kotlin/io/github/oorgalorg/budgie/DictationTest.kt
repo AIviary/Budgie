@@ -62,9 +62,9 @@ class DictationTest {
     }
 
     @Test fun `warning comes 30 seconds before the limit`() {
-        assertEquals(570_000L, recordingWarningMs(600_000L))
-        assertEquals(90_000L, recordingWarningMs(120_000L))
-        assertEquals(null, recordingWarningMs(60_000L))
+        assertEquals(600_000L - RECORDING_WARNING_MS, recordingWarningMs(600_000L))
+        assertEquals(120_000L - RECORDING_WARNING_MS, recordingWarningMs(120_000L))
+        assertNull(recordingWarningMs(60_000L))
     }
 
     @Suppress("DEPRECATION")

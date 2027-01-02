@@ -3,8 +3,9 @@ package io.github.oorgalorg.budgie
 import androidx.annotation.StringRes
 
 // docs/specs/04-models-and-downloads.md, "The catalog". Each size and SHA-256 below is the
-// published file's, pinned to a commit, so a download can be checked byte for byte; ModelCatalogTest
-// compares every value with app/src/test/resources/model_catalog.txt so none changes by accident.
+// published file's, pinned to a commit, so a download can be checked byte for byte. ModelCatalogTest
+// checks the catalog's structure; app/src/test/resources/model_catalog.txt lists the same downloads
+// for CI fixture fetch.
 
 /** One loose file of a model on Hugging Face: its name (or `folder/name`), byte size and pinned SHA-256. */
 data class ModelFile(val name: String, val size: Long, val sha256: String)

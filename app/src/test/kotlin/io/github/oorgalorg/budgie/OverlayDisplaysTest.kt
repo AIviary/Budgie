@@ -17,9 +17,10 @@ class OverlayDisplaysTest {
     )
 
     @Test fun `the main screen stores an empty key`() {
-        assertEquals("", OverlayDisplays.storedKey(main))
-        assertEquals("Screen-2", OverlayDisplays.storedKey(bottom))
-        assertEquals("Display 2", OverlayDisplays.storedKey(screen(id = 2, name = "")))
+        assertEquals(OverlayDisplays.MAIN, OverlayDisplays.storedKey(main))
+        assertEquals(bottom.name, OverlayDisplays.storedKey(bottom))
+        val unnamed = screen(id = 2, name = "")
+        assertEquals("Display ${unnamed.id}", OverlayDisplays.storedKey(unnamed))
     }
 
     @Test fun `a private or off display is not eligible`() {
@@ -33,18 +34,19 @@ class OverlayDisplaysTest {
 
     @Test fun `pick uses the stored name and falls back to the main screen`() {
         val screens = listOf(main, bottom)
-        assertEquals(main, OverlayDisplays.pick("", screens))
-        assertEquals(bottom, OverlayDisplays.pick("Screen-2", screens))
-        assertEquals(main, OverlayDisplays.pick("Screen-2", listOf(main, off)))
+        assertEquals(main, OverlayDisplays.pick(OverlayDisplays.MAIN, screens))
+        assertEquals(bottom, OverlayDisplays.pick(OverlayDisplays.storedKey(bottom), screens))
+        assertEquals(main, OverlayDisplays.pick(OverlayDisplays.storedKey(bottom), listOf(main, off)))
         assertEquals(main, OverlayDisplays.pick("Missing", screens))
     }
 
     @Test fun `choices list the main screen first and skip private displays`() {
         val labels = OverlayDisplays.choices(listOf(main, thorBottom, privateDisplay, off))
-        assertShown(
-            listOf("" to "Main screen", "Screen-2" to "Screen-2 (1240×1080)"),
-            labels,
-        )
+        assertEquals(listOf(OverlayDisplays.MAIN, OverlayDisplays.storedKey(thorBottom)), labels.map { it.first })
+        assertEquals(UiText(R.string.main_screen), labels.first().second)
+        val other = labels[1].second as UiText.Raw
+        assertTrue(OverlayDisplays.storedKey(thorBottom) in other.text)
+        assertTrue("${thorBottom.width}" in other.text && "${thorBottom.height}" in other.text)
     }
 
     private fun screen(

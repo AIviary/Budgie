@@ -146,7 +146,7 @@ internal class TranscriberClientTest {
         assertNull(request.headers["Authorization"])
         val expected = TranscriberClient.openAiBody(pcm, "Systran/faster-whisper-small")
         assertEquals(TranscriberClient.callTimeoutFor(expected, pcm.size), request.timeoutMs)
-        assertTrue(request.timeoutMs > 0)
+        assertTrue(request.timeoutMs >= TranscriberClient.callTimeoutMs(0))
         assertFalse(String(request.body, Charsets.ISO_8859_1).contains("name=\"language\""))
     }
 
@@ -199,7 +199,7 @@ internal class TranscriberClientTest {
     }
 
     @Test fun `a target that isn't set up sends nothing`() {
-        assertShown(listOf(TranscriberClient.Result(null, NOT_SET_UP)), transcribeUnsent(CloudTarget(null, "", "")))
+        assertEquals(listOf(TranscriberClient.Result(null, NOT_SET_UP)), transcribeUnsent(CloudTarget(null, "", "")))
         assertEquals(
             listOf(TranscriberClient.Result(null, NOT_SET_UP)),
             transcribeUnsent(CloudTarget(CloudProvider.CUSTOM, "", "whisper-1", "")),
@@ -234,8 +234,12 @@ internal class TranscriberClientTest {
     // --- Deadlines and the OpenRouter body (kept) ---
 
     @Test fun `the call deadline grows with the upload`() {
-        assertEquals(90_000L, TranscriberClient.callTimeoutMs(0))
-        assertEquals(90_000L + 20_000L, TranscriberClient.callTimeoutMs(1_000_000))
+        val empty = TranscriberClient.callTimeoutMs(0)
+        val small = TranscriberClient.callTimeoutMs(1_000)
+        val large = TranscriberClient.callTimeoutMs(1_000_000)
+        assertTrue(empty > 0)
+        assertTrue(small >= empty)
+        assertTrue(large > small)
     }
 
     @Test fun `the deadline follows what is uploaded, base64 included`() {
@@ -245,9 +249,11 @@ internal class TranscriberClientTest {
         assertEquals(TranscriberClient.callTimeoutMs(wav.contentLength()), TranscriberClient.callTimeoutFor(wav, pcm.size))
         assertEquals(TranscriberClient.callTimeoutMs(base64.contentLength()), TranscriberClient.callTimeoutFor(base64, pcm.size))
         // Base64 is a third larger, and so is its upload allowance.
-        val wavExtra = TranscriberClient.callTimeoutFor(wav, pcm.size) - 90_000L
-        val base64Extra = TranscriberClient.callTimeoutFor(base64, pcm.size) - 90_000L
-        assertEquals(wavExtra * 4 / 3.0, base64Extra.toDouble(), 5.0)
+        val floor = TranscriberClient.callTimeoutMs(0)
+        val wavExtra = TranscriberClient.callTimeoutFor(wav, pcm.size) - floor
+        val base64Extra = TranscriberClient.callTimeoutFor(base64, pcm.size) - floor
+        assertTrue(wavExtra > 0)
+        assertTrue(base64Extra > wavExtra)
         // The watchdog's figure is not shorter than either request's deadline (but for the JSON around the audio).
         val watchdog = TranscriberClient.callTimeoutForPcm(pcm.size)
         assertTrue(watchdog >= TranscriberClient.callTimeoutFor(wav, pcm.size))

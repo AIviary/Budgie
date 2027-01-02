@@ -110,6 +110,12 @@ internal class ModelDownloaderTest {
 
     private fun awaitEnd(): DownloadState = ends.poll(10, TimeUnit.SECONDS) ?: throw AssertionError("the download didn't end")
 
+    /** The row text for [failure]; [kept] when the partial data stays (docs/specs/04, "Error messages"). */
+    private fun shownError(failure: DownloadFailure, kept: Boolean) = DownloadState.Error(ErrorMessages.download(failure, kept))
+
+    private fun lastErrorOf(model: Model, failure: DownloadFailure, kept: Boolean) =
+        assertEquals(ErrorMessages.download(failure, kept), ModelDownloader.lastError(model))
+
     private fun trashEmpty(): Boolean = File(filesDir, "model-trash").let { !it.exists() || it.list()!!.isEmpty() }
 
     /** Polls [condition] for up to 5 s: for what the download thread does after its last event. */
@@ -172,9 +178,8 @@ internal class ModelDownloaderTest {
 
     @Test fun `a failed second file keeps the first and the part, and the next download fetches only the rest`() {
         fake.script(decoderUrl, Reply(cutAfter = 40_000), Reply(cutAfter = 0), Reply(cutAfter = 0), Reply(cutAfter = 0))
-        val message = ui("The connection was lost. Tap to continue.")
-        assertShown(DownloadState.Error(message), runDownload())
-        assertShown(message, ModelDownloader.lastError(whisper))
+        assertEquals(shownError(DownloadFailure.ConnectionLost, kept = true), runDownload())
+        lastErrorOf(whisper, DownloadFailure.ConnectionLost, kept = true)
         assertTrue(File(staging(whisper), "base-encoder.int8.onnx").exists())
         assertEquals(40_000L, File(staging(whisper), "base-decoder.int8.onnx.part").length())
         assertEquals((encoder.size + 40_000) / total, ModelDownloader.pausedProgress(whisper)!!, 0.001f)
@@ -191,7 +196,7 @@ internal class ModelDownloaderTest {
 
     @Test fun `a damaged file deletes only itself and keeps the files verified before it`() {
         fake.serve(tokensUrl, testBytes(tokens.size, seed = 9))
-        assertShown(DownloadState.Error(ui("The download was damaged. Try again.")), runDownload())
+        assertEquals(shownError(DownloadFailure.Damaged, kept = true), runDownload())
         assertEquals(setOf("base-encoder.int8.onnx", "base-decoder.int8.onnx"), staging(whisper).list()!!.toSet())
         assertEquals((encoder.size + decoder.size) / total, ModelDownloader.pausedProgress(whisper)!!, 0.001f)
 
@@ -246,7 +251,7 @@ internal class ModelDownloaderTest {
         val url = "https://example.test/whisper/notes.txt"
         fake.serve(url, notes)
         val noModel = whisper.copy(source = ModelSource.Files("https://example.test/whisper", listOf(ModelFile("notes.txt", 1_000, sha256Hex(notes)))))
-        assertShown(DownloadState.Error(ui("Couldn't install the model. Try again.")), runDownload(noModel))
+        assertEquals(shownError(DownloadFailure.InstallFailed, kept = false), runDownload(noModel))
         assertFalse(staging(noModel).exists())
         assertNull(ModelDownloader.pausedProgress(noModel))
         assertFalse(installed(noModel).exists())
@@ -264,9 +269,8 @@ internal class ModelDownloaderTest {
     @Test fun `stopAll ends a download with its failure and keeps its data`() {
         startStalled()
         ModelDownloader.stopAll(DownloadFailure.TimeLimit)
-        val message = ui("Android's daily time for downloads is used up. Tap to continue later.")
-        assertShown(DownloadState.Error(message), awaitEnd())
-        assertShown(message, ModelDownloader.lastError(whisper))
+        assertEquals(shownError(DownloadFailure.TimeLimit, kept = true), awaitEnd())
+        lastErrorOf(whisper, DownloadFailure.TimeLimit, kept = true)
         assertEquals(40_000L, File(staging(whisper), "base-decoder.int8.onnx.part").length())
         assertNotNull(ModelDownloader.pausedProgress(whisper))
 
@@ -308,7 +312,7 @@ internal class ModelDownloaderTest {
         ModelDownloader.addListener { model, state ->
             if (model == ctc && state == DownloadState.Extracting) ModelDownloader.stopAll(DownloadFailure.TimeLimit)
         }
-        assertShown(DownloadState.Error(ui("Android's daily time for downloads is used up. Tap to continue later.")), runDownload(ctc))
+        assertEquals(shownError(DownloadFailure.TimeLimit, kept = true), runDownload(ctc))
         assertTrue(File(staging(ctc), "$CTC.tar.bz2").exists())
         // The next attempt's space check comes before its own delete of this folder.
         assertFalse(File(staging(ctc), "unpacked").exists())
@@ -333,7 +337,7 @@ internal class ModelDownloaderTest {
 
     @Test fun `a cancel before the thread starts drops what an earlier attempt kept`() {
         fake.always[decoderUrl] = Reply(failOpen = UnknownHostException("example.test"))
-        assertShown(DownloadState.Error(ui("No connection. Tap to continue.")), runDownload())
+        assertEquals(shownError(DownloadFailure.Offline, kept = true), runDownload())
         assertNotNull(ModelDownloader.pausedProgress(whisper))
         assertTrue(ModelDownloader.reserve(whisper))
         dropReservation()
@@ -419,7 +423,6 @@ internal class ModelDownloaderTest {
 
     @Test fun `refuseStart drops only that reservation and its own pending selection`() {
         val other = MODEL_CATALOG.first()
-        val cantStart = ui("Downloads can't start right now. Try again later.")
         assertTrue(ModelDownloader.reserve(other))
         assertTrue(ModelDownloader.reserve(whisper))
         ModelDownloader.selectWhenDone(whisper)
@@ -427,8 +430,8 @@ internal class ModelDownloaderTest {
         assertNull(ModelDownloader.state(whisper))
         assertEquals(DownloadState.Downloading(0f), ModelDownloader.state(other))
         assertNull(ModelDownloader.pendingSelection())
-        assertShown(cantStart, ModelDownloader.lastError(whisper))
-        assertShown(listOf(DownloadState.Error(cantStart)), eventsOf(whisper))
+        lastErrorOf(whisper, DownloadFailure.CantStart, kept = true)
+        assertEquals(listOf(shownError(DownloadFailure.CantStart, kept = true)), eventsOf(whisper))
 
         assertTrue(ModelDownloader.reserve(whisper))
         assertNull("a new reservation clears the last error", ModelDownloader.lastError(whisper))
@@ -458,8 +461,7 @@ internal class ModelDownloaderTest {
         assertTrue(ModelDownloader.reserve(whisper))
         ModelDownloader.selectWhenDone(whisper)
         ModelDownloader.stopAll(DownloadFailure.TimeLimit)
-        val message = ui("Android's daily time for downloads is used up. Tap to continue later.")
-        assertShown(listOf(DownloadState.Error(message)), eventsOf(whisper))
+        assertEquals(listOf(shownError(DownloadFailure.TimeLimit, kept = true)), eventsOf(whisper))
         assertNull(ModelDownloader.state(whisper))
         assertNull(ModelDownloader.pendingSelection())
         assertFalse("nothing to start later", ModelDownloader.download(env, whisper))
@@ -476,11 +478,10 @@ internal class ModelDownloaderTest {
     @Test fun `a refusal after stopAll ended the reservation keeps the first error and posts nothing`() {
         assertTrue(ModelDownloader.reserve(whisper))
         ModelDownloader.stopAll(DownloadFailure.TimeLimit)
-        val timeLimit = ui("Android's daily time for downloads is used up. Tap to continue later.")
         // The service's late startForeground is refused too.
         assertFalse(ModelDownloader.refuseStart(whisper, DownloadFailure.CantStart))
-        assertShown(timeLimit, ModelDownloader.lastError(whisper))
-        assertShown(listOf(DownloadState.Error(timeLimit)), eventsOf(whisper))
+        lastErrorOf(whisper, DownloadFailure.TimeLimit, kept = true)
+        assertEquals(listOf(shownError(DownloadFailure.TimeLimit, kept = true)), eventsOf(whisper))
     }
 
     /** A model of [whisper]'s files under another name, so it can run next to it. */
@@ -515,8 +516,9 @@ internal class ModelDownloaderTest {
         assertTrue(ModelDownloader.reserve(archive))
         val promised = requiredBytes(archive, 0) - SPACE_MARGIN_BYTES
         val needed = requiredBytes(whisper, 0)
-        assertEquals(StartResult.NO_SPACE, ModelDownloader.prepareStart(filesDir, whisper, select = false) { needed + promised - 1 })
-        assertTrue(ModelDownloader.lastError(whisper)!!.shown.contains("Other downloads still need"))
+        val short = needed + promised - 1
+        assertEquals(StartResult.NO_SPACE, ModelDownloader.prepareStart(filesDir, whisper, select = false) { short })
+        lastErrorOf(whisper, DownloadFailure.NoSpace(needed, short, promised), kept = true)
         assertEquals(StartResult.STARTED, ModelDownloader.prepareStart(filesDir, whisper, select = false) { needed + promised })
         dropReservation(whisper)
         dropReservation(archive)
@@ -527,11 +529,11 @@ internal class ModelDownloaderTest {
         ModelDownloader.selectWhenDone(other)
         val small: (File) -> Long = { 10_000_000L }
         assertEquals(StartResult.NO_SPACE, ModelDownloader.prepareStart(filesDir, whisper, select = true, freeBytes = small))
-        val noSpace = ui("Not enough storage: 51 MB needed, 10 MB free.")
+        val noSpace = DownloadFailure.NoSpace(requiredBytes(whisper, 0), 10_000_000L)
         assertNull("nothing is reserved", ModelDownloader.state(whisper))
         assertEquals(other.archive, ModelDownloader.pendingSelection())
-        assertShown(noSpace, ModelDownloader.lastError(whisper))
-        assertShown(listOf(DownloadState.Error(noSpace)), eventsOf(whisper))
+        lastErrorOf(whisper, noSpace, kept = true)
+        assertEquals(listOf(shownError(noSpace, kept = true)), eventsOf(whisper))
 
         val plenty: (File) -> Long = { Long.MAX_VALUE }
         assertEquals(StartResult.STARTED, ModelDownloader.prepareStart(filesDir, whisper, select = false, freeBytes = plenty))
@@ -545,16 +547,16 @@ internal class ModelDownloaderTest {
     @Test fun `the space check counts what a paused download already holds`() {
         staging(whisper).mkdirs()
         File(staging(whisper), "base-encoder.int8.onnx").writeBytes(encoder)
-        // 301 000 bytes in all, 150 000 present: 151 000 plus the margin are needed.
-        assertEquals(StartResult.STARTED, ModelDownloader.prepareStart(filesDir, whisper, select = false) { 50_160_000L })
+        val withKept = requiredBytes(whisper, encoder.size.toLong())
+        assertEquals(StartResult.STARTED, ModelDownloader.prepareStart(filesDir, whisper, select = false) { withKept })
         dropReservation()
         File(staging(whisper), "base-encoder.int8.onnx").delete()
-        assertEquals(StartResult.NO_SPACE, ModelDownloader.prepareStart(filesDir, whisper, select = false) { 50_160_000L })
+        assertEquals(StartResult.NO_SPACE, ModelDownloader.prepareStart(filesDir, whisper, select = false) { withKept })
     }
 
     @Test fun `the download thread checks the space again`() {
         free = 1_000_000L
-        assertShown(DownloadState.Error(ui("Not enough storage: 51 MB needed, 1 MB free.")), runDownload())
+        assertEquals(shownError(DownloadFailure.NoSpace(requiredBytes(whisper, 0), free), kept = false), runDownload())
         assertTrue(fake.requests.isEmpty())
         assertFalse("checked before the staging folder is made", staging(whisper).exists())
     }
@@ -569,7 +571,7 @@ internal class ModelDownloaderTest {
 
     @Test fun `a failure before any byte leaves no staging folder and says try again`() {
         fake.always[encoderUrl] = Reply(failOpen = UnknownHostException("example.test"))
-        assertShown(DownloadState.Error(ui("No connection. Try again.")), runDownload())
+        assertEquals(shownError(DownloadFailure.Offline, kept = false), runDownload())
         assertFalse(staging(whisper).exists())
         assertNull(ModelDownloader.pausedProgress(whisper))
     }
@@ -683,11 +685,11 @@ internal class ModelDownloaderTest {
         staging(whisper).mkdirs()
         File(staging(whisper), "base-encoder.int8.onnx").writeBytes(encoder)
         File(staging(whisper), "base-decoder.int8.onnx.part").writeBytes(decoder.copyOf(40_000))
-        val eightDaysAgo = System.currentTimeMillis() - 8 * 24 * 60 * 60 * 1000L
-        staging(whisper).walk().forEach { it.setLastModified(eightDaysAgo) }
+        val olderThanKeep = System.currentTimeMillis() - PARTIAL_KEEP_MS - TimeUnit.DAYS.toMillis(1)
+        staging(whisper).walk().forEach { it.setLastModified(olderThanKeep) }
         // This attempt writes nothing: only the attempt itself makes the folder recent.
         fake.always[decoderUrl] = Reply(failOpen = UnknownHostException("example.test"))
-        assertShown(DownloadState.Error(ui("No connection. Tap to continue.")), runDownload())
+        assertEquals(shownError(DownloadFailure.Offline, kept = true), runDownload())
         ModelDownloader.pruneInstalled(filesDir, cacheDir)
         assertTrue(File(staging(whisper), "base-decoder.int8.onnx.part").exists())
         assertNotNull(ModelDownloader.pausedProgress(whisper))
@@ -761,11 +763,11 @@ internal class ModelDownloaderTest {
         val day = 24 * 60 * 60 * 1000L
         val unknown = leftover("not-a-model", "x.part")
         val ofInstalled = leftover(WHISPER, "base-tokens.txt.part")
-        val small = MODEL_CATALOG.first { it.name == "Whisper Small" }
-        val old = leftover(small.archive, "small-tokens.txt.part", ageMs = 8 * day)
-        val moonshine = MODEL_CATALOG.first { it.name == "Moonshine Tiny" }
+        val small = MODEL_CATALOG.first { it.archive == "sherpa-onnx-whisper-small" }
+        val old = leftover(small.archive, "small-tokens.txt.part", ageMs = PARTIAL_KEEP_MS + day)
+        val moonshine = MODEL_CATALOG.first { it.archive == "sherpa-onnx-moonshine-tiny-en-int8" }
         val paused = leftover(moonshine.archive, "preprocess.onnx.part", ageMs = day)
-        val parakeet = MODEL_CATALOG.first { it.name == "Parakeet 0.6B v3" }
+        val parakeet = MODEL_CATALOG.first { it.archive == "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8" }
         val running = leftover(parakeet.archive, "tokens.txt.part", ageMs = 30 * day)
         assertTrue(ModelDownloader.reserve(parakeet))
 
@@ -784,7 +786,7 @@ internal class ModelDownloaderTest {
         assertFalse(ofInstalled.exists())
         assertFalse(old.exists())
         assertTrue("a recent paused download stays", paused.exists())
-        assertEquals(1_000f / 123_967_539f, ModelDownloader.pausedProgress(moonshine)!!, 1e-7f)
+        assertEquals(1_000f / moonshine.downloads.sumOf { it.size }, ModelDownloader.pausedProgress(moonshine)!!, 1e-7f)
         assertTrue("a running download's folder stays", running.exists())
         assertFalse(File(cacheDir, "sherpa-onnx-old.tar.bz2").exists())
         assertTrue(File(cacheDir, "keep.txt").exists())

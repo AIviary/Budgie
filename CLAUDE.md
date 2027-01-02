@@ -32,7 +32,7 @@ Run a single test class or method:
 ./gradlew testFossDebugUnitTest --tests "io.github.oorgalorg.budgie.TranscriberClientTest.a reply's text is the transcript"
 ```
 
-Read [docs/build.md](docs/build.md) before you change the build, tests, native code, CI, or a release.
+Read [docs/build.md](docs/build.md) before you change the build, tests, native code, CI, or a release. Read [TESTS.md](TESTS.md) before you create, modify, or review a test.
 
 ## Architecture
 
